@@ -1458,7 +1458,8 @@ numberInput({
 ```
 
 - **`value`** is a number, or `null` for an empty field. The `value` attribute and the form use plain text
-  (`1234.5`) in every locale. The field shows the number in the locale's format once it is committed.
+  (`1234.5`) in every locale. The field shows the number in the locale's format. While the user is in it, the
+  group separators are left out, so that a digit can be added or removed anywhere: `1,234.5` becomes `1234.5`.
 - **Locale.** `locale`, else `messageLocale` of the message catalog, else the browser's, as for the date picker.
 - **Reading is strict.** The field refuses a text that is not clearly one number. In English `1,234` is
   1234 and `1,5` is refused; in German `1,5` is one and a half and `1.5` is refused. A group separator is

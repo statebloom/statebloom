@@ -1,6 +1,6 @@
 // Numbers as text and back, in each engine, whose `Intl` data differ in marks and apostrophes.
 import { describe, expect, it } from 'vitest';
-import { numberWriting, readPlainNumber } from './number-text.js';
+import { caretInEdit, numberWriting, readPlainNumber } from './number-text.js';
 
 const LOCALES = [
   'en',
@@ -72,6 +72,22 @@ describe('what a field shows', () => {
     expect(numberWriting('en', { minimumFractionDigits: 2 }).format(1234.5)).toBe('1,234.50');
     expect(numberWriting('en', { maximumFractionDigits: 1 }).format(1.25)).toBe('1.25');
     expect(numberWriting('de', { style: 'percent' }).format(0.25)).toBe('25\u00a0%');
+  });
+
+  it.each([
+    ['en', undefined, '1234567.5'],
+    ['de', undefined, '1234567,5'],
+    ['ar-EG', undefined, '١٢٣٤٥٦٧٫٥'],
+    ['pl', { currency: 'PLN', style: 'currency' }, '1234567,50\u00a0zł'],
+  ] as const)('has no group separators for editing in %s', (locale, options, text) => {
+    const { edit, read } = numberWriting(locale, options);
+    expect(edit(1_234_567.5)).toBe(text);
+    expect(read(text)).toBe(1_234_567.5);
+  });
+
+  it('keeps the caret between the same digits', () => {
+    const at = (position: number) => caretInEdit('-1,234,567.5', '-1234567.5', position);
+    expect([0, 1, 2, 3, 4, 6, 7, 10, 12].map(at)).toEqual([0, 1, 2, 2, 3, 5, 5, 8, 10]);
   });
 
   it('has no direction marks, which would move the minus sign', () => {

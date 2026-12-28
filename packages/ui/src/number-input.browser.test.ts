@@ -114,6 +114,118 @@ describe.each(engines)('sb-number-input in %s', (_engine, type) => {
   };
   const weight = '[name="weight"] input';
 
+  /** Shows 1234567.5 in the first field, and writes down which events it fires, and the digits before the
+   * selection as the browser placed it: a listener on the window runs before that of the element. */
+  const large = (tab: Page, locale: string) =>
+    tab.evaluate(async (tag) => {
+      const el = document.querySelector('sb-number-input') as HTMLElement & {
+        locale: string;
+        updateComplete: Promise<void>;
+        value: number;
+      };
+      Object.assign(el, { locale: tag, value: 1_234_567.5 });
+      await el.updateComplete;
+      const heard: string[] = [];
+      Object.assign(globalThis, { heard });
+      for (const type of ['input', 'change']) el.addEventListener(type, () => heard.push(type));
+      const digits = (): string[] => {
+        const { selectionEnd, selectionStart, value } = el.querySelector('input')!;
+        return [selectionStart, selectionEnd].map((at) =>
+          value.slice(0, at ?? 0).replaceAll(/\D/g, '')
+        );
+      };
+      Object.assign(globalThis, { digits });
+      window.addEventListener(
+        'mouseup',
+        () => Object.assign(globalThis, { placed: [el.querySelector('input')!.value, digits()] }),
+        true
+      );
+    }, locale);
+  const state = (tab: Page) =>
+    tab.locator(weight).evaluate((node) => {
+      const input = node as HTMLInputElement;
+      return {
+        heard: (globalThis as unknown as { heard: string[] }).heard,
+        selected: [input.selectionStart, input.selectionEnd],
+        spoken: input.getAttribute('aria-valuetext')?.replaceAll(/\s/g, ' '),
+        text: input.value.replaceAll(/\s/g, ' '),
+      };
+    });
+  /** A place among the digits before the decimal separator, and some way into them. */
+  const position = { x: 38, y: 20 };
+  const text = '1234567,5';
+
+  it('shows the number without group separators while the user is in the field', async () => {
+    const tab = await open();
+    await large(tab, 'de');
+    await tab.click(weight, { position });
+    const [was, digits] = (await tab.evaluate('placed')) as [string, string[]];
+    expect(was).toBe('1.234.567,5');
+    expect(digits[0]).toMatch(/^123/);
+    expect(await tab.evaluate('digits()')).toEqual(digits);
+    expect(await state(tab)).toMatchObject({ heard: [], spoken: '1.234.567,5', text });
+    // What is typed goes where the user pointed, and the number stays readable.
+    await tab.keyboard.press('Backspace');
+    await tab.keyboard.type('9');
+    await tab.keyboard.press('Tab');
+    const edited = `${digits[0]!.slice(0, -1)}9${'12345675'.slice(digits[0]!.length)}`;
+    await expect.poll(async () => (await state(tab)).text.replaceAll(/\D/g, '')).toBe(edited);
+    expect((await state(tab)).text).toMatch(/^\d\.\d{3}\.\d{3},\d$/);
+    expect((await state(tab)).heard.filter((type) => type === 'change')).toHaveLength(1);
+    await tab.context().close();
+  });
+
+  it('keeps the caret at the digit a finger pointed at', async () => {
+    const tab = await open({ hasTouch: true });
+    await large(tab, 'de');
+    await tab.tap(weight, { position });
+    await expect.poll(async () => (await state(tab)).text).toBe(text);
+    const [was, digits] = (await tab.evaluate('placed')) as [string, string[]];
+    expect(was).toBe('1.234.567,5');
+    expect(await tab.evaluate('digits()')).toEqual(digits);
+    await tab.context().close();
+  });
+
+  it('selects the whole number with Tab and a double click, and what a drag covered', async () => {
+    const tab = await open();
+    // French groups with spaces, where a double click finds one group.
+    await large(tab, 'fr');
+    const whole = { heard: [], selected: [0, text.length], spoken: '1 234 567,5', text };
+    const leave = async () => {
+      await tab.locator(weight).evaluate((input) => (input as HTMLElement).blur());
+      expect((await state(tab)).text).toBe('1 234 567,5');
+    };
+    await tab.evaluate(() => {
+      const before = document.createElement('input');
+      document.querySelector('form')!.prepend(before);
+      before.focus();
+    });
+    await tab.keyboard.press('Tab');
+    expect(await state(tab)).toEqual(whole);
+    await leave();
+    await tab.dblclick(weight, { position });
+    expect(await state(tab)).toEqual(whole);
+    await leave();
+    const box = (await tab.locator(weight).boundingBox())!;
+    const y = box.y + box.height / 2;
+    await tab.mouse.move(box.x + 2, y);
+    await tab.mouse.down();
+    await tab.mouse.move(box.x + position.x, y, { steps: 3 });
+    await tab.mouse.up();
+    const [, digits] = (await tab.evaluate('placed')) as [string, string[]];
+    expect(digits[0]).toBe('');
+    expect(digits[1]).toMatch(/^123/);
+    expect(await tab.evaluate('digits()')).toEqual(digits);
+    await leave();
+    // A drag that ends outside of the field.
+    await tab.mouse.move(box.x + position.x, y);
+    await tab.mouse.down();
+    await tab.mouse.move(box.x + 2, y + 200, { steps: 3 });
+    await tab.mouse.up();
+    expect((await state(tab)).text).toBe(text);
+    await tab.context().close();
+  });
+
   it('leaves the wheel over the focused field to the page', async () => {
     const tab = await open();
     // Chromium changes a native number field only on a page that listens for the wheel.

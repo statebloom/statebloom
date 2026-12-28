@@ -15,6 +15,8 @@ import { normalizeDigits } from './digits.js';
 
 /** One locale's way to write numbers. */
 export interface NumberWriting {
+  /** The text for a number while the user edits it: {@link format} without its group separators. */
+  readonly edit: (value: number) => string;
   /** The text for a number. {@link read} gives the same number back. */
   readonly format: (value: number) => string;
   /** The number a user typed, or `null` for a text that is not clearly one. */
@@ -163,13 +165,29 @@ function createWriting(
     return exactNumber(decimal, before || after, percent ? 'e-2' : '');
   };
 
-  return {
-    format: (value) =>
-      formats
-        .map((format) => format.format(value + 0).replaceAll(DIRECTION_MARKS, ''))
-        .find((text) => read(text) === value) ?? String(value),
-    read,
+  const write = (format: Intl.NumberFormat, value: number, grouped: boolean): string =>
+    format
+      .formatToParts(value + 0)
+      .filter(({ type }) => grouped || type !== 'group')
+      .map((part) => part.value)
+      .join('')
+      .replaceAll(DIRECTION_MARKS, '');
+  const text = (value: number, grouped: boolean): string => {
+    const format = formats.find((each) => read(write(each, value, true)) === value);
+    return format === undefined ? String(value) : write(format, value, grouped);
   };
+  return { edit: (value) => text(value, false), format: (value) => text(value, true), read };
+}
+
+/** Where the caret at `position` of a {@link NumberWriting.format} goes in the `edit` of the same number:
+ * between the same two digits. */
+export function caretInEdit(formatted: string, edit: string, position: number): number {
+  let at = 0;
+  for (const char of formatted.slice(0, position).split('')) {
+    // What `edit` lacks is a separator, and a digit follows it.
+    if (char === edit[at]) at += 1;
+  }
+  return at;
 }
 
 const writings = new Map<string, NumberWriting>();

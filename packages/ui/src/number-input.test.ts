@@ -27,7 +27,9 @@ function mount(options: Options = {}) {
   form.addEventListener('submit', (event) => event.preventDefault());
   const el = document.createElement('sb-number-input');
   Object.assign(el, { label: 'Seats', name: 'seats', ...options });
-  form.append(el);
+  // Tab goes here, and not around the page back into the field.
+  const after = document.createElement('input');
+  form.append(el, after);
   document.body.append(form);
   const heard: string[] = [];
   for (const type of ['input', 'change']) {
@@ -87,6 +89,50 @@ describe('typing', () => {
     await userEvent.fill(input, '1');
     await taskEnd();
     expect([el.validity.valid, el.value, alertOf(el)]).toEqual([true, 1, undefined]);
+  });
+
+  it('writes no separators while the user is in the field, and takes those that are pasted', async () => {
+    const { el, heard, input } = mount({ step: 1, value: 1234 });
+    expect(input.value).toBe('1,234');
+    input.focus();
+    expect(input.value).toBe('1234');
+    el.value = 5678;
+    expect(input.value).toBe('5678');
+    expect(heard).toEqual([]);
+    await pressKeys('{ArrowUp}');
+    await el.updateComplete;
+    expect([input.value, input.getAttribute('aria-valuetext')]).toEqual(['5679', '5,679']);
+    await userEvent.fill(input, '9,876');
+    expect([input.value, el.value]).toEqual(['9,876', 9876]);
+    await tabFrom(input);
+    expect(input.value).toBe('9,876');
+  });
+
+  it('puts the caret back when the user comes back from another window', () => {
+    const { input } = mount({ value: 1234 });
+    input.focus();
+    input.setSelectionRange(3, 3);
+    // The field keeps the focus of its page meanwhile.
+    input.dispatchEvent(new FocusEvent('blur'));
+    expect(input.value).toBe('1,234');
+    input.dispatchEvent(new FocusEvent('focus'));
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['1234', 3, 3]);
+  });
+
+  it('is formatted again when it was removed with the focus', async () => {
+    const { el, form, input } = mount({ value: 1234 });
+    input.focus();
+    el.remove();
+    form.append(el);
+    await el.updateComplete;
+    expect(input.value).toBe('1,234');
+  });
+
+  it('leaves the text of a readonly field as it is', () => {
+    const { input } = mount({ value: 1234 });
+    input.readOnly = true;
+    input.focus();
+    expect(input.value).toBe('1,234');
   });
 
   it('keeps the text while the host writes the same value, and drops it for another', async () => {

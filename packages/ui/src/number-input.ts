@@ -14,7 +14,9 @@
 // Rules:
 //   - `value` is the number, or `null`. It follows the typing: text that is no number makes it `null` and
 //     the field `badInput`, as in a native number field, and the text stays until the user changes it.
-//   - The text is written in the locale's format when it is committed, never while the user types.
+//   - The field shows the number in the locale's format. While it has the focus it leaves the group
+//     separators out, so an edited digit does not put one in the wrong place. Typed text is not touched
+//     before it is committed.
 //   - A number outside of `min`, `max` or `step` is kept and reported through `validity`.
 //   - The wheel does nothing: there is no listener, and a text field has no such behavior.
 //   - `readonly` on the inner `<input>` stops the keys and hides the buttons. `sb-declarative-form` sets it.
@@ -51,7 +53,7 @@ import { controlLocale } from './locale.js';
 import type { NumberInputMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { denoise, stepFrom, stepsAround } from './number-steps.js';
-import { numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
+import { caretInEdit, numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TARGET_SIZE_MIN_INLINE_CLASS } from './target-size.js';
 import { TypedCommit } from './typed-commit.js';
@@ -171,6 +173,12 @@ export class NumberInputElement
   #draft: string | null = null;
   /** Whether {@link #draft} is a text that is no number. */
   #unread = false;
+  /** Whether the user is in the field, which then shows the number without group separators. */
+  #editing = false;
+  /** The selection when the user went to another window, and the text it was in. */
+  #left: { readonly selection: readonly [number, number]; readonly text: string } | undefined;
+  /** Whether the mouse is down on the field, which places the caret in the text as it is. */
+  #placing = false;
   /** Whether the user has left such a text, which shows the message. */
   #refused = false;
   /** The pointer press that is under way while the field has the focus. Settles after its click. */
@@ -205,6 +213,13 @@ export class NumberInputElement
 
   get #numbers(): NumberWriting {
     return numberWriting(controlLocale(this.locale), this.formatOptions);
+  }
+
+  public override disconnectedCallback(): void {
+    // Not every browser fires `blur` for a field that is removed with the focus.
+    this.ownerDocument.removeEventListener('pointerdown', this.#onPress, true);
+    this.#editing = false;
+    super.disconnectedCallback();
   }
 
   protected override formDisabledChanged(): void {
@@ -291,7 +306,29 @@ export class NumberInputElement
   /** What the field shows: the text being typed, else the number in the locale's format. */
   #text(): string {
     const { value } = this;
-    return this.#draft ?? (value === null ? '' : this.#numbers.format(value));
+    if (this.#draft !== null) return this.#draft;
+    if (value === null) return '';
+    return this.#editing ? this.#numbers.edit(value) : this.#numbers.format(value);
+  }
+
+  /** The user is in the field: take the group separators out, and keep the selection at its digits. */
+  #startEditing(): void {
+    const input = this.#input;
+    if (this.#editing || input === null || input.readOnly) return;
+    this.#editing = true;
+    const shown = input.value;
+    const text = this.#text();
+    if (shown === text) return;
+    const { selectionDirection, selectionEnd, selectionStart } = input;
+    const left = this.#left;
+    const whole = selectionStart === 0 && selectionEnd === shown.length;
+    const [start, end] =
+      left?.text === text && !whole && !this.#placing
+        ? left.selection
+        : [selectionStart, selectionEnd].map((at) => caretInEdit(shown, text, at ?? 0));
+    input.value = text;
+    input.setSelectionRange(start!, end!, selectionDirection ?? 'none');
+    this.requestUpdate();
   }
 
   /** Bring the rendered field up to date, and tell the form. */
@@ -360,9 +397,11 @@ export class NumberInputElement
           .value=${live(this.#text())}
           @blur=${this.#onBlur}
           @change=${this.#onCommit}
+          @dblclick=${this.#onDoubleClick}
           @focus=${this.#onFocus}
           @input=${this.#onInput}
           @keydown=${this.#onKeydown}
+          @mousedown=${this.#onMouseDown}
         />
         <div class=${stepButtonsClass}>
           ${this.#stepButton(-1, '\u2212', text.decrease(name))}
@@ -468,20 +507,48 @@ export class NumberInputElement
 
   readonly #onFocus = (): void => {
     this.ownerDocument.addEventListener('pointerdown', this.#onPress, true);
+    if (!this.#placing) this.#startEditing();
   };
+
+  /** The browser focuses the field before it places the caret, so the text changes when the button is let
+   * go. That is early enough for a double click to find the number in one piece. */
+  readonly #onMouseDown = (): void => {
+    if (this.#editing) return;
+    this.#placing = true;
+    const placed = (): void => {
+      if (this.#hasFocus()) this.#startEditing();
+      this.#placing = false;
+    };
+    this.ownerDocument.addEventListener('mouseup', placed, { capture: true, once: true });
+  };
+
+  /** A double click takes the word under the pointer. Firefox ends it at the decimal separator, and no
+   * browser counts the minus sign in. */
+  readonly #onDoubleClick = (): void => {
+    if (!this.#unread) this.#input?.select();
+  };
+
+  #hasFocus(): boolean {
+    return (this.getRootNode() as Document | ShadowRoot).activeElement === this.#input;
+  }
 
   readonly #onBlur = (): void => {
     this.ownerDocument.removeEventListener('pointerdown', this.#onPress, true);
+    // When the user goes to another window the field keeps the focus of its page, and the browser would
+    // put the caret back into a text that is another one now.
+    const input = this.#input;
+    this.#left =
+      this.#editing && input !== null && this.#hasFocus()
+        ? { selection: [input.selectionStart ?? 0, input.selectionEnd ?? 0], text: input.value }
+        : undefined;
+    this.#editing = false;
+    this.#syncInput();
+    this.requestUpdate();
     this.#commit();
   };
 
   readonly #onPress = (event: PointerEvent): void => {
     const document = event.currentTarget as Document;
-    if (!this.isConnected) {
-      // Removed while it had the focus, for which not every browser fires `blur`.
-      document.removeEventListener('pointerdown', this.#onPress, true);
-      return;
-    }
     const { promise, resolve } = Promise.withResolvers<void>();
     this.#press = promise;
     const listening = new AbortController();
@@ -501,6 +568,7 @@ export class NumberInputElement
   readonly #onKeydown = (event: KeyboardEvent): void => {
     // The Enter that ends a composition, see `date-picker.ts`.
     if (event.isComposing || event.keyCode === 229) return;
+    this.#startEditing(); // where the mouse button was let go out of reach
     if (event.key === 'Enter') {
       this.#commit(); // and the browser submits the form
       return;

@@ -710,6 +710,12 @@ become another number.
 **A format never hides the number.** `format()` reads its own text back. If that gives another number, because
 of rounding, a short form or a hidden sign, the field shows the full number. The user sees what is submitted.
 
+**No group separators while the user is in the field.** Reading is strict, so deleting a digit of `1,234` would
+leave `1,23`, which is refused. The separators go when the field gets the focus and come back when it is left.
+With the mouse they go when the button is let go: the browser focuses the field first and then places the
+caret by the text it shows. The selection moves to the same digits. A double click selects the whole text by
+script, because Firefox ends a word at the decimal separator.
+
 **While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
 would submit one that is nowhere on the screen when the form has `novalidate`.
 
