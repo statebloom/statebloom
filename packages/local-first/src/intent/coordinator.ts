@@ -57,9 +57,10 @@ export interface IntentSubmitPort<V extends object> {
 
 /**
  * A calm-notice read model for an intent the coordinator is retrying after a failed attempt: a
- * `retry` verdict, or a submit that threw while the server answered other writes in the same flush.
+ * `retry` verdict, or a submit that threw while the server decided other writes in the same flush.
  * The intent is not rejected: its optimistic overlay stays live and it stays queued. `attempt` counts
- * the failed attempts so far; once it reaches the coordinator's retry cap the intent leaves this list
+ * those attempts so far, also the ones that do not count towards the retry cap (see
+ * {@link CoordinatorOptions.retryAttemptCap}). At the cap the intent leaves this list
  * for {@link WritePathCoordinator.listRejects}, as an `'unanswered'` {@link SurfacedReject}.
  */
 export interface IntentRetrying<V> {
@@ -100,8 +101,8 @@ export interface SyncState<V> {
 }
 
 /**
- * How many failed attempts at one intent the coordinator makes before it surfaces the intent as
- * unanswered: `retry` verdicts, and submits that threw while the server answered other writes.
+ * How many failed attempts at one intent the coordinator makes, in flushes in which the server decided
+ * another write, before it surfaces the intent as unanswered.
  */
 export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
 
@@ -200,8 +201,10 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    *
    * A failed attempt (the submit throws, or the server answers `retry`) leaves the intent queued and
    * the flush goes on with the other entities' writes; that entity's later writes stay held. After a
-   * `retry` verdict the intent waits out the verdict's delay, then the coordinator flushes it again;
-   * a flush that runs before then does not send it. At the retry cap it is surfaced on `listRejects`.
+   * `retry` verdict the intent waits out the verdict's delay, counted from the end of the flush, then
+   * the coordinator flushes it again; a flush that runs before then does not send it. A `rateLimited`
+   * verdict (a 429) ends the flush instead, and no flush sends anything until its delay is over. At
+   * the retry cap an intent is surfaced on `listRejects`.
    *
    * A write is sent, and shows as `pending`, once its row says so.
    *
@@ -300,10 +303,11 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
   persistence: IntentPersistence<V>;
   /**
    * How many failed attempts at one intent the coordinator makes before it surfaces the intent on
-   * `listRejects` as `'unanswered'` and stops sending it: `retry` verdicts, and submits that threw
-   * in a flush in which the server answered another write. A submit that throws while every submit
-   * of its flush throws is not counted: that is the device being offline, and an offline write is
-   * sent when the connection returns. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
+   * `listRejects` as `'unanswered'` and stops sending it. An attempt fails when the submit throws or
+   * the server answers `retry`, and it counts only when the server accepted or refused another write
+   * in the same flush. When it decided none, the device is offline or the server is down, which says
+   * nothing about the write: it is sent again when the connection or the server returns. So a write
+   * alone in the queue is retried without end. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
    */
   retryAttemptCap?: number;
   /**
@@ -466,6 +470,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   const unanswered = new Map<IntentId, SurfacedReject<V>>();
   // `listRetrying`'s list, until `retrying` changes.
   let listedRetrying: ReadonlyArray<IntentRetrying<V>> | undefined;
+  // Until when, on the same clock, a `rateLimited` verdict keeps every flush from sending.
+  let pausedUntil = 0;
   // When the one pending `scheduleRetry` callback is due, and when the last one that ran was. A timer
   // may run a little before its time, or at once in a test, so the clock is never behind it.
   let armedFor: number | undefined;
@@ -776,6 +782,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     retrying.clear();
     listedRetrying = undefined;
     dueAt.clear();
+    pausedUntil = 0;
     unanswered.clear();
     unansweredVersion += 1;
     heldWrites.clear();
@@ -1014,15 +1021,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       : undefined;
   }
 
-  // Counts a failed attempt at `it`, in a flush that ended `at`: a `retry` verdict, with its delay, or
-  // a submit that threw while the server answered another write. Below the cap the intent is retrying,
-  // and after a `retry` verdict it waits out the delay; at the cap it is surfaced on `listRejects` as
-  // unanswered, and no flush sends it until `retryUnanswered`. An intent that left the queue before it
-  // is counted (an overlapping flush claimed it, an eviction dropped it) is not counted.
-  function countFailedAttempt({ it, retryAfterMs }: FailedAttempt<V>, at: number): void {
+  // Settles a failed attempt at `it` once its flush has ended, `at`, by the flush rules above `flush`.
+  // An intent that left the queue meanwhile (an overlapping flush claimed it, an eviction dropped it)
+  // is left alone.
+  function endFailedAttempt(
+    { it, retryAfterMs }: FailedAttempt<V>,
+    counts: boolean,
+    at: number
+  ): void {
     if (state.get(it.id)?.status !== 'queued' || claimed.has(it.id)) return;
-    const attempt = (retryAttempts.get(it.id) ?? 0) + 1;
-    retryAttempts.set(it.id, attempt);
+    if (!counts && retryAfterMs === undefined) return;
+    const countedBefore = retryAttempts.get(it.id) ?? 0;
+    const attempt = (retrying.get(it.id)?.attempt ?? countedBefore) + 1;
+    const counted = countedBefore + (counts ? 1 : 0);
+    retryAttempts.set(it.id, counted);
     const record = {
       intentId: it.id,
       entityTable: it.entityTable,
@@ -1032,7 +1044,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     };
     syncStateChanged();
     listedRetrying = undefined;
-    if (attempt >= retryAttemptCap) {
+    if (counted >= retryAttemptCap) {
       retrying.delete(it.id);
       dueAt.delete(it.id);
       unanswered.set(it.id, { ...record, reason: 'unanswered' });
@@ -1043,11 +1055,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     if (retryAfterMs !== undefined) dueAt.set(it.id, at + retryAfterMs);
   }
 
-  // Schedules one flush for the earliest delay still running at `at`, unless one is due by then. That
-  // flush schedules the next, so the queue has one timer however many of its writes wait.
+  // Schedules one flush for the end of the pause, or else for the earliest delay still running at
+  // `at`, unless one is scheduled for then or sooner. That flush schedules the next, so the queue has
+  // one timer however many of its writes wait.
   function scheduleFlush(at: number): void {
     let next = Number.POSITIVE_INFINITY;
-    for (const due of dueAt.values()) if (due > at && due < next) next = due;
+    if (pausedUntil > at) next = pausedUntil;
+    else for (const due of dueAt.values()) if (due > at && due < next) next = due;
     if (next === Number.POSITIVE_INFINITY || (armedFor !== undefined && armedFor <= next)) return;
     armedFor = next;
     scheduleRetry(() => {
@@ -1062,21 +1076,29 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     }, next - at);
   }
 
+  // The flush rules. A flush sends, counts, holds and schedules by these alone.
+  //  1. Order. It sends queued writes one at a time in log order, and a write only once nothing holds
+  //     it (`heldBehind`). The flush that settles a write sends those that were held behind it.
+  //  2. Outcome. A final verdict (ack, reject, conflict) settles the write. A `retry` verdict or a
+  //     throw is a failed attempt: the write is queued again, marked sent, and the flush goes on.
+  //  3. Rate limit. A `rateLimited` verdict ends the flush, and no flush sends until its delay is over.
+  //  4. Count. A failed attempt counts towards the cap only if its flush got a final verdict on another
+  //     write. Without one it cannot tell a write that never works from a server or a connection that
+  //     is down, and an outage must not stop writes. At the cap the write is surfaced and not sent.
+  //  5. Schedule. After a `retry` verdict the write waits out its delay. Delays count from the end of
+  //     the flush, which is also when attempts are counted, and share one timer. A throw starts none:
+  //     the application flushes when the connection returns.
   async function flush(): Promise<void> {
     // Let every emit already under way finish persisting first, so `void emit(); flush()`
     // still sends the write, and one whose persistence fails has been rolled back, not sent.
     await tail;
-    const round: Round<V> = { answered: false, failed: [] };
+    const round: Round<V> = { decided: false, failed: [], pauseMs: undefined };
     try {
       await sendQueued(round);
     } finally {
       const at = now();
-      for (const attempt of round.failed) {
-        // A throw counts as a failed attempt only when the server answered another write: when every
-        // submit throws the device is offline as far as the coordinator can tell, and an offline write
-        // must not use up its attempts and stop being sent.
-        if (attempt.retryAfterMs !== undefined || round.answered) countFailedAttempt(attempt, at);
-      }
+      for (const attempt of round.failed) endFailedAttempt(attempt, round.decided, at);
+      if (round.pauseMs !== undefined) pausedUntil = Math.max(pausedUntil, at + round.pauseMs);
       scheduleFlush(at);
     }
     await gc();
@@ -1108,7 +1130,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // is not claimed is still flushed by whichever call reaches it first.
       const it = state.get(id);
       if (it === undefined || it.status !== 'queued' || claimed.has(it.id)) continue;
-      if (isLocked()) break;
+      if (isLocked() || round.pauseMs !== undefined || pausedUntil > now()) break;
       // Its emit is still persisting it: an emit that started after the wait above. It stays
       // queued for the next flush, so a failed insert never leaves a sent write behind.
       if (unpersisted.has(it.id)) continue;
@@ -1181,7 +1203,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // durable row stays `pending`: that marks it sent after a reload (see `bootCoordinator`).
         // This flush goes on with the other entities' writes: the later writes to this entity stay
         // held behind it (`awaitsEarlierWrite`). Whether it counts as a failed attempt is decided
-        // once the flush knows whether the server answered anything.
+        // once the flush knows whether the server decided another write.
         state.update(key, (log) => requeue(log, it.id));
         requeued(it.id);
         transitioned();
@@ -1195,20 +1217,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // would write the revoked workspace's `change` back into `retrying` (public read model) or a
       // durable row into a table just cleared by column. The server's answer is simply moot.
       if (evictionGeneration !== generation) return;
-      round.answered = true;
+      if (result.type !== 'retry') round.decided = true;
+      else if (result.rateLimited) round.pauseMs = timerDelay(result.retryAfterMs);
       if (evictedWhilePending(it.id)) continue;
 
       if (result.type === 'retry') {
         // Load shed: not a rejection. `applyServerResult` reverts pending to queued, marked sent,
         // preserving the optimistic overlay exactly like the transport-failure path above, whose
-        // durable row stays `pending` the same way. Only this intent waits out the delay, which counts
-        // from the end of this flush, so writes shed together are sent again together; the flush goes
-        // on with the other entities' writes.
+        // durable row stays `pending` the same way. It waits out the delay, and unless the server limits
+        // the rate of every write the flush goes on with the other entities' writes.
         state.update(key, (log) => applyServerResult(log, it.id, result));
         requeued(it.id);
         transitioned();
         dueAt.set(it.id, Number.POSITIVE_INFINITY);
-        round.failed.push({ it, retryAfterMs: result.retryAfterMs });
+        round.failed.push({ it, retryAfterMs: timerDelay(result.retryAfterMs) });
         continue;
       }
 
@@ -1518,6 +1540,14 @@ export function internalsOf<V extends object>(
   return found;
 }
 
+/**
+ * A server's delay as the coordinator waits it out. At least 1 ms, also for a `Retry-After` in the past
+ * or one the adapter could not read (`NaN`): a write is due only after the flush that schedules it.
+ */
+function timerDelay(retryAfterMs: number): number {
+  return retryAfterMs > 1 ? retryAfterMs : 1;
+}
+
 /** One attempt of a flush that got no answer: a `retry` verdict, with its delay, or a throw. */
 interface FailedAttempt<V extends object> {
   readonly it: Intent<Partial<V>>;
@@ -1526,9 +1556,11 @@ interface FailedAttempt<V extends object> {
 
 /** What one flush learned from the server. */
 interface Round<V extends object> {
-  /** Whether the server answered any submit. */
-  answered: boolean;
+  /** Whether the server gave a final verdict, an ack, a reject or a conflict, on any write. */
+  decided: boolean;
   readonly failed: Array<FailedAttempt<V>>;
+  /** The delay of the `rateLimited` verdict that ended it. */
+  pauseMs: number | undefined;
 }
 
 /** The entity a write or a synced row is of. */

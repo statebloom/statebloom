@@ -1463,14 +1463,22 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
 - A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
   "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
-  requeues the write. That write waits out the server's delay, then the coordinator flushes it
-  again; a flush that runs sooner does not send it, and goes on with other entities' writes
-  (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry"; `intent/coordinator.test.ts`,
-  "requeues on a retry verdict (load shed), preserving the optimistic overlay, and auto-replays
-  after the scheduled delay" and "waits out a retry verdict before sending it again, even when
-  another flush runs first").
-- A write that fails `DEFAULT_RETRY_ATTEMPT_CAP` (3) times, by retry verdicts or by a submit that
-  throws in a flush in which the server answered another write, is listed by `listRejects` with
+  requeues the write. That write waits out the server's delay, counted from the end of the flush,
+  then the coordinator flushes it again; a flush that runs sooner does not send it, and goes on with
+  other entities' writes (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry";
+  `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
+  overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
+  it again, even when another flush runs first").
+- A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, not
+  even by a `flush` the application calls; then the coordinator goes on with the queue in order. A
+  submit port of your own asks for this with `rateLimited: true` on its `retry` result
+  (`intent/coordinator.retry.test.ts`, suite "a rate limit").
+- An attempt fails when `submit` throws or the server answers with a retryable status. It counts only
+  in a flush in which the server accepted or refused another write. When it decided none, the device
+  is offline or the server is down, and every write is sent again until that ends, however long it
+  takes. So a write that is alone in the queue is retried without end and is not listed as unanswered
+  (`intent/coordinator.retry.test.ts`, suite "the attempts that count towards the cap").
+- A write with `DEFAULT_RETRY_ATTEMPT_CAP` (3) failed attempts that count is listed by `listRejects` with
   `reason` `'unanswered'`, beside the plain rejects (`reason` `'refused'`). It stays queued and its
   overlay stays, the later writes to its entity wait behind it (it was sent, so even a write over
   every field it wrote does not replace it), and no flush sends it until the user chooses: `retryUnanswered` sends it again with its attempts reset, `discardUnanswered` drops
@@ -1701,7 +1709,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
   and holds the later write to its own entity"). Its row in `intents` stays `pending`, the status
   the next boot reads as "sent before", as it does after a retryable status. A throw counts toward
-  the retry cap only in a flush in which the server answered another write, so a write is not
+  the retry cap by the same rule as a retryable status (see "Conflict policy"), so a write is not
   listed as unanswered for having been made offline ("does not count a throw while every submit of
   the flush throws: an offline write is never surfaced").
 - A write's `change` must read back from JSON as it was, because `intents` stores it that way.
@@ -2015,8 +2023,8 @@ path behaves as described in "Sync and conflict policy":
 - **The outbox does not block on one write.** A `submit` that throws returns its intent to `queued`
   and the flush goes on with other entities' writes; later writes to the same entity wait behind it
   (`intent/coordinator.test.ts`, "sends the other entity in the same flush and holds the later write
-  to its own entity"). A write that fails three times in a flush in which the server answered
-  another is listed by `listRejects` as `'unanswered'` until the user retries or discards it.
+  to its own entity"). A write that fails three times in a flush in which the server accepted or
+  refused another is listed by `listRejects` as `'unanswered'` until the user retries or discards it.
 - **`emit` rejects with `EmitError`.** `emit` resolves once the store core has stored the write in
   the engine. Resolving does not mean the write survives a reload on `memory://`: it means the
   write is in the log and will be sent. It rejects with `EmitError` when the write was not stored

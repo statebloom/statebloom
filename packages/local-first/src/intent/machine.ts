@@ -22,7 +22,9 @@ export interface BaseRow<V> {
 /**
  * The server's verdict on a submitted (pending) intent. `retry` is a distinct outcome from
  * `reject`: the server is shedding load under pool pressure without refusing the write as invalid,
- * so the intent must not revert, only requeue for a later replay.
+ * so the intent must not revert, only requeue for a later replay. `rateLimited` says that the server
+ * would answer any other write the same way until `retryAfterMs` is over, so the coordinator sends
+ * nothing until then; without it, only this write waits.
  *
  * An `ack`'s `serverRevision` is the revision the intent confirms at. `rebaseSiblings` says whether
  * it is proven to be the revision this intent's own write produced, which on a replay is not the
@@ -37,7 +39,7 @@ export type ServerResult<V> =
   | { readonly rebaseSiblings: boolean; readonly serverRevision: number; readonly type: 'ack' }
   | { readonly type: 'reject' }
   | { readonly currentRevision: number; readonly currentValue: V; readonly type: 'conflict' }
-  | { readonly retryAfterMs: number; readonly type: 'retry' };
+  | { readonly rateLimited?: true; readonly retryAfterMs: number; readonly type: 'retry' };
 
 /**
  * A surfaced conflict (invariant I4): a pending intent's `expectedRevision` no longer matched the

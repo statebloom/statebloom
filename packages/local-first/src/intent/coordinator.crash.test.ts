@@ -96,6 +96,9 @@ const CONFLICT: ServerResult<Row> = {
   type: 'conflict',
 };
 
+/** A write the server refuses at once: an attempt at another one counts only beside such an answer. */
+const BESIDE = asIntentId('beside');
+
 /** A booted store, with a server that answers what the case says. */
 interface Store {
   /** Lets the server answer the writes it has received, and those that follow. */
@@ -135,7 +138,8 @@ async function openStore(engine: PgliteEngine): Promise<Store> {
     retryAttemptCap: 1,
     scheduleRetry: () => {},
     submit: {
-      submit: () => {
+      submit: ({ id }) => {
+        if (id === BESIDE) return Promise.resolve(REFUSED);
         received.resolve();
         return answered.promise;
       },
@@ -311,7 +315,11 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
     },
     {
       act: (store) => store.coordinator.discardUnanswered(asIntentId('i1')),
-      arrange: (store) => settle(store, edit('i1', 'mine'), { retryAfterMs: 1, type: 'retry' }),
+      async arrange(store) {
+        await store.coordinator.emit(edit(BESIDE, 'refused', { entityId: asEntityId('8') }));
+        await settle(store, edit('i1', 'mine'), { retryAfterMs: 1, type: 'retry' });
+        await store.coordinator.acknowledgeReject(BESIDE);
+      },
       name: 'an unanswered write is discarded',
     },
   ],

@@ -117,6 +117,132 @@ describe('the timer of the writes that wait', () => {
   });
 });
 
+describe('a delay that is no time', () => {
+  it.each([0, -5000, Number.NaN])('of %d ms still sends the write again', async (delayMs) => {
+    const { c, edit } = setup(['a'], (_id, attempt) => (attempt === 1 ? shed(delayMs) : ACK));
+    await edit('a');
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(statuses(c)).toEqual(['confirmed']);
+  });
+});
+
+describe('the attempts that count towards the cap', () => {
+  it('are none of a server outage: every write is sent again until the server is back', async () => {
+    const ids = ['a', 'b', 'c'];
+    const { c, edit, sentNow } = setup(ids, (_id, attempt) => (attempt <= 5 ? shed(2000) : ACK));
+    await edit(...ids);
+    await c.flush();
+    for (let round = 1; round <= 5; round++) {
+      expect(sentNow()).toEqual(ids);
+      expect(c.listRejects()).toEqual([]);
+      expect(c.listRetrying().map((it) => it.attempt)).toEqual([round, round, round]);
+      await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(sentNow()).toEqual(ids);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed', 'confirmed']);
+    expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+  });
+
+  it('are none of an outage in which some requests die in transit', async () => {
+    const { c, edit } = setup(['a', 'b'], (id, attempt) => {
+      if (attempt > 5) return ACK;
+      if (id === 'a') throw new TypeError('Failed to fetch');
+      return shed(2000);
+    });
+    await edit('a', 'b');
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(c.listRejects()).toEqual([]);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
+  });
+
+  it.each<[string, () => Answer]>([
+    ['is shed', () => shed(2000)],
+    [
+      'throws',
+      () => {
+        throw new TypeError('Do not know how to serialize a BigInt');
+      },
+    ],
+  ])('are those of a write that alone %s while the server decides others', async (_how, fail) => {
+    const { c, edit, sentNow } = setup(['poison', 'b', 'c', 'd'], (id) =>
+      id === 'poison' ? fail() : ACK
+    );
+    await edit('poison', 'b');
+    await c.flush();
+    for (const round of [[], ['c'], [], ['d']]) {
+      expect(c.hasReject()).toBe(false); // a round without another write does not count
+      await edit(...round);
+      await vi.advanceTimersByTimeAsync(2000);
+      await c.flush();
+    }
+    expect(c.listRejects()).toEqual([
+      expect.objectContaining({ intentId: 'poison', reason: 'unanswered' }),
+    ]);
+    expect(c.listRetrying()).toEqual([]);
+    sentNow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await c.flush();
+    expect(sentNow()).toEqual([]);
+    expect(statuses(c)[0]).toBe('queued');
+  });
+});
+
+describe('a rate limit', () => {
+  const limited: Answer = { type: 'retry', retryAfterMs: 60_000, rateLimited: true };
+
+  it('ends the flush, and the queue goes on in order after each delay without a write given up', async () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    let budget = 2; // the requests the server takes per minute
+    const { c, edit, sent, sentNow } = setup(ids, () => {
+      if (budget === 0) return limited;
+      budget -= 1;
+      return ACK;
+    });
+    await edit('a', 'b', 'c', 'd', 'e', 'f');
+    await c.flush();
+    expect(sentNow()).toEqual(['a', 'b', 'c']); // c got the 429
+
+    // No flush gets past the limit, not even for a write made meanwhile.
+    await vi.advanceTimersByTimeAsync(30_000);
+    await edit('g');
+    await c.flush();
+    expect(sentNow()).toEqual([]);
+
+    budget = 2;
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sentNow()).toEqual(['c', 'd', 'e']);
+    budget = 2;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sentNow()).toEqual(['e', 'f', 'g']);
+    budget = 2;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sentNow()).toEqual(['g']);
+
+    expect(statuses(c)).toEqual(ids.map(() => 'confirmed'));
+    expect(c.listRejects()).toEqual([]);
+  });
+
+  it('holds back the writes whose own delay ends sooner', async () => {
+    const { c, edit, sent } = setup(['a', 'b'], (id, attempt) => {
+      if (attempt > 1) return ACK;
+      return id === 'a' ? shed(2000) : limited;
+    });
+    await edit('a', 'b');
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toEqual([
+      { at: 0, id: 'a' },
+      { at: 0, id: 'b' },
+      { at: 60_000, id: 'a' },
+      { at: 60_000, id: 'b' },
+    ]);
+  });
+});
+
 describe('the work of a retry round', () => {
   /** What the round visits in which `count` writes that all were shed once are all shed again. */
   async function visits(count: number): Promise<number> {

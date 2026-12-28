@@ -291,7 +291,15 @@ describe('write-path coordinator loop', () => {
 
   it('at the retry attempt cap, surfaces the intent as unanswered: still queued and overlaid, and not sent again', async () => {
     const { persistence } = fakePersistence();
-    const submit = portReturning({ type: 'retry', retryAfterMs: 500 });
+    const B = asEntityId('B');
+    // The server refuses the writes to B: an attempt at i1 counts only beside a final verdict.
+    const submit: IntentSubmitPort<Task> = {
+      submit: vi.fn(async (it: Intent<Partial<Task>>): Promise<ServerResult<Task>> =>
+        it.entityId === B ? { type: 'reject' } : { type: 'retry', retryAfterMs: 500 }
+      ),
+    };
+    const refused = (id: string) => ({ ...emitSpec(), id: asIntentId(id), entityId: B });
+    const sent = () => vi.mocked(submit.submit).mock.calls.map(([it]) => it.id);
     const scheduled: Array<() => void> = [];
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -304,18 +312,19 @@ describe('write-path coordinator loop', () => {
     });
 
     await c.emit(emitSpec());
+    await c.emit(refused('b1'));
     await c.flush(); // attempt 1: below the cap, schedules
     expect(scheduled).toHaveLength(1);
     expect(c.listRetrying()[0]).toMatchObject({ attempt: 1 });
 
-    scheduled[0]?.();
-    await vi.waitFor(() => expect(submit.submit).toHaveBeenCalledTimes(2), {
-      timeout: scaledTimeout(1000),
-    }); // attempt 2: the cap
-    await vi.waitFor(() => expect(c.hasReject()).toBe(true), { timeout: scaledTimeout(1000) });
+    await c.emit(refused('b2'));
+    scheduled[0]?.(); // attempt 2: the cap
+    const unanswered = () => c.listRejects().filter((it) => it.reason === 'unanswered');
+    await vi.waitFor(() => expect(unanswered()).toHaveLength(1), { timeout: scaledTimeout(1000) });
+    expect(sent()).toEqual(['i1', 'b1', 'i1', 'b2']);
     expect(scheduled).toHaveLength(1); // no further auto-schedule past the cap
     expect(c.listRetrying()).toEqual([]);
-    expect(c.listRejects()).toEqual([
+    expect(unanswered()).toEqual([
       {
         intentId: 'i1',
         entityTable: 'tasks',
@@ -328,12 +337,12 @@ describe('write-path coordinator loop', () => {
     // Never rejected, never reverted to base.
     expect(c.snapshot().intents[0]?.status).toBe('queued');
     expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
-    expect(c.snapshot().rejects).toHaveLength(0);
+    expect(c.snapshot().rejects.map((it) => it.intentId)).toEqual(['b1', 'b2']);
     expect(c.snapshot().conflicts).toHaveLength(0);
 
     // A later flush leaves it for the user to retry or discard.
     await c.flush();
-    expect(submit.submit).toHaveBeenCalledTimes(2);
+    expect(sent()).toEqual(['i1', 'b1', 'i1', 'b2']);
   });
 
   it('surfaces a conflict from the API and rolls the projection back to base', async () => {

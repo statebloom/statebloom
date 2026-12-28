@@ -151,7 +151,8 @@ export interface EntityMutationAdapter {
  * | 2xx without a readable revision         | `reject` (cannot advance on an unknown revision)    |
  * | 409 with a readable conflict snapshot   | `conflict` when `opts.allowConflict`, else `reject` |
  * | 503 `service_overloaded`        | `retry`                                             |
- * | 408, 429, 502, 503 without code, 504    | `retry`                                             |
+ * | 429                                     | `retry` with `rateLimited`                          |
+ * | 408, 502, 503 without code, 504         | `retry`                                             |
  * | 401                                     | never reaches this table: `submit` throws it        |
  * | 400, 404, 410, 413, 422, 500, other 4xx | `reject`                                            |
  *
@@ -190,7 +191,11 @@ export function toServerResult<V>(
   }
 
   if (RETRYABLE_STATUSES.has(response.status)) {
-    return { type: 'retry', retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS };
+    return {
+      type: 'retry',
+      retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
+      ...(response.status === 429 && { rateLimited: true }),
+    };
   }
 
   const conflict =

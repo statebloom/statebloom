@@ -190,24 +190,33 @@ describe('toServerResult', () => {
     ];
     for (const [status, body] of bodies) {
       const response: MutationResponse = { status, body };
-      expect(toServerResult(response, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual(
-        { type: 'retry', retryAfterMs: 2000 }
-      );
+      expect(
+        toServerResult(response, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
     }
+  });
+
+  it('only a 429 stops the other writes too', () => {
+    const limited = [408, 429, 502, 503, 504].filter((status) => {
+      const result = toServerResult({ status, body: {} }, fakeAdapter(), { allowConflict: true });
+      return result.type === 'retry' && result.rateLimited === true;
+    });
+    expect(limited).toEqual([429]);
   });
 
   it('a retryable status carries its parsed Retry-After, else the default delay', () => {
     for (const status of [408, 429, 502, 503, 504]) {
       const parsed: MutationResponse = { status, body: {}, retryAfterMs: 7000 };
-      expect(toServerResult(parsed, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual({
-        type: 'retry',
-        retryAfterMs: 7000,
-      });
+      expect(
+        toServerResult(parsed, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 7000 });
       const absent: MutationResponse = { status, body: {} };
-      expect(toServerResult(absent, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual({
-        type: 'retry',
-        retryAfterMs: 2000,
-      });
+      expect(
+        toServerResult(absent, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
     }
   });
 
@@ -1205,6 +1214,7 @@ describe('an answer that is not stored', () => {
 describe('a dismissal the store does not take', () => {
   const FIRST = asIntentId('11111111-4444-4111-8111-111111111111');
   const HELD = asIntentId('22222222-4444-4111-8111-111111111111');
+  const BESIDE = asIntentId('33333333-4444-4111-8111-111111111111');
   const edit = (id: IntentId, title: string, ts: number) => ({
     id,
     entityTable: 'tasks',
@@ -1248,9 +1258,12 @@ describe('a dismissal the store does not take', () => {
     const gate = Promise.withResolvers<void>();
     const gated = gatedDelete(engine, gate.promise);
     const sent: string[] = [];
+    // The attempt at FIRST counts, since the server confirms another write in the same flush.
     const submit: IntentSubmitPort<Task>['submit'] = async (intent) => {
       sent.push(intent.id);
-      return { type: 'retry', retryAfterMs: 0 };
+      return intent.id === BESIDE
+        ? { type: 'ack', serverRevision: 2, rebaseSiblings: true }
+        : { type: 'retry', retryAfterMs: 0 };
     };
     const coordinator = await bootCoordinator<Task, string>({
       entities: ENTITIES,
@@ -1263,8 +1276,9 @@ describe('a dismissal the store does not take', () => {
       workspaceId: WS,
     });
     await coordinator.emit(edit(FIRST, 'mine', 1));
+    await coordinator.emit({ ...edit(BESIDE, 'other', 2), entityId: asEntityId(OTHER) });
     await coordinator.flush();
-    await coordinator.emit(edit(HELD, 'later', 2));
+    await coordinator.emit(edit(HELD, 'later', 3));
     expect(coordinator.listRejects().map((it) => it.reason)).toEqual(['unanswered']);
     const told: number[] = [];
     coordinator.subscribeSyncState((state) => told.push(state.rejects.length));
@@ -1287,14 +1301,14 @@ describe('a dismissal the store does not take', () => {
     await expect(again).rejects.toThrow('disk full');
     await synced;
     await coordinator.flush();
-    expect(sent).toEqual([FIRST]);
+    expect(sent).toEqual([FIRST, BESIDE]);
     expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([FIRST]);
     expect(told).not.toContain(0);
-    expect(await ids(engine)).toEqual([FIRST, HELD]);
+    expect(await ids(engine)).toEqual([FIRST, BESIDE, HELD]);
 
     await coordinator.discardUnanswered(FIRST);
     expect(coordinator.listRejects()).toEqual([]);
-    expect(await ids(engine)).toEqual([HELD]);
+    expect(await ids(engine)).toEqual([BESIDE, HELD]);
     const deletes = gated.deletes.count;
     await coordinator.discardUnanswered(FIRST); // gone: nothing to do
     expect(gated.deletes.count).toBe(deletes);
