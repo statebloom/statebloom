@@ -21,7 +21,25 @@ valid:
   - |
     const count = signal(0);
     setInterval(tick, 1000);
+  # A parameter that reuses the name of a signal of a sibling function.
+  - |
+    export function a() {
+      const count = signal(0);
+      return count;
+    }
+    export function b(count: () => number) {
+      setInterval(() => console.log(count()), 1000);
+    }
 invalid:
+  # A signal of an enclosing function, and an exported one of the module.
+  - |
+    function watch() {
+      const count = signal(0);
+      return () => setInterval(() => render(count()), 500);
+    }
+  - |
+    export const total = signal(0);
+    export const start = () => setInterval(() => render(total()), 500);
   # Polling a signal and a computed.
   - |
     const count = signal(0);

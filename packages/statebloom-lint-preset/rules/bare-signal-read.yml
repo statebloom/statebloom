@@ -11,8 +11,8 @@
 #   - the name (or `state.name`) is read inside a `defineView` options object whose `state` member
 #     builds `{ name: signal(...) }` or `{ name: computed(...) }`.
 # A signal that arrives any other way (a prop, an import, a store field) is not seen. The one false
-# positive is a shadowed name: a non-signal parameter that reuses the name of a signal declared in an
-# enclosing scope. Rename it, or put `// ast-grep-ignore` on the line above.
+# positive is a shadowed name: a non-signal parameter or variable that reuses the name of a signal
+# declared in an enclosing scope. Rename it, or put `// ast-grep-ignore` on the line above.
 #
 # Text and attribute interpolations fire, as the runtime check does. Property (`.value=${count}`),
 # event (`@click=${...}`) and boolean (`?hidden=${...}`) bindings never convert to a string, so
@@ -32,6 +32,23 @@ utils:
     any:
       - pattern: signal($$$)
       - pattern: computed($$$)
+  # A declaration of `$X` from signal()/computed() that is a statement of the scope itself, exported or
+  # not. One inside a function or block of that scope is not visible to the read.
+  declares-signal:
+    any:
+      - &declaration
+        any: [{ kind: lexical_declaration }, { kind: variable_declaration }]
+        has:
+          kind: variable_declarator
+          all:
+            - has: { field: name, pattern: $X }
+            - has: { field: value, matches: signal-call }
+      - kind: export_statement
+        has: *declaration
+  # A block, function body or the module that declares `$X` itself.
+  scope-with-signal:
+    any: [{ kind: program }, { kind: statement_block }]
+    has: { matches: declares-signal }
   # The node is the whole `${...}` of an html``/raw`` template, and the template text before it does
   # not end in a property, event or boolean binding (`.x=`, `@x=`, `?x=`).
   in-string-position:
@@ -69,12 +86,7 @@ rule:
         - inside:
             stopBy: end
             any:
-              - has:
-                  stopBy: end
-                  kind: variable_declarator
-                  all:
-                    - has: { field: name, pattern: $X }
-                    - has: { field: value, matches: signal-call }
+              - matches: scope-with-signal
               - matches: view-with-state-signal
     # `${state.count}`, where `state` is the defineView template's first parameter.
     - all:

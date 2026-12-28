@@ -251,7 +251,9 @@ template, so each rule trades some reach for precision:
   `signal()` or `computed()` in an enclosing scope, or a `defineView` `state` member. A signal that
   arrives as a prop, an import or a store field is left to the runtime check
   (`SignalStringifiedError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
-  which pass the signal on purpose. A non-signal that shadows a signal's name is a false positive.
+  which pass the signal on purpose. The one false positive left, also of `signal-polling`, is a
+  shadowed name: a parameter or variable that is no signal and reuses the name of a signal declared in
+  a scope that encloses it.
 - `inert-key-attribute` and `hand-built-overlay` match the template's literal text pieces
   (`string_fragment`) with a regex: `key` must start an attribute name inside an open tag. A `key=`
   inside a quoted attribute value is a false positive.

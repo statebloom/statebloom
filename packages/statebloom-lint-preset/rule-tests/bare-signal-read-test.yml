@@ -24,7 +24,23 @@ valid:
   - |
     const count = signal(0);
     const text = `${count}`;
+  # A parameter that reuses the name of a signal of a sibling function.
+  - |
+    export function counter() {
+      const count = signal(0);
+      return html`<button>${count()}</button>`;
+    }
+    export const badge = (count: number) => html`<span class="badge">${count}</span>`;
 invalid:
+  # A signal of an enclosing function, and an exported one of the module, in a nested template.
+  - |
+    function list() {
+      const count = signal(0);
+      return () => html`<ul>${items.map(() => html`<li>${count}</li>`)}</ul>`;
+    }
+  - |
+    export const total = signal(0);
+    export const view = () => html`<p>${total}</p>`;
   # Module-level signal, text position.
   - |
     const count = signal(0);
