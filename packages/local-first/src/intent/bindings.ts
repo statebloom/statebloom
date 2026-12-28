@@ -219,8 +219,9 @@ export function toServerResult<V>(
  * idempotent against retries. The server's verdict becomes a ServerResult the machine applies: ack
  * advances to the returned revision, a revision mismatch surfaces the authoritative snapshot as a
  * conflict (never silently applied, invariant I4), a transient status retries (see
- * `toServerResult`), and any other refusal rejects, including an `options.mutation` callback that
- * throws. A rejection from `send` propagates, as a transport failure the coordinator requeues; so
+ * `toServerResult`), and any other refusal rejects. An `options.mutation` callback that throws, and a
+ * 2xx response in which it reads no revision, reject too, and are logged with `console.error`. A
+ * rejection from `send` propagates, as a transport failure the coordinator requeues; so
  * does a 401: the server never evaluated the write, so it stays queued instead of being
  * reverted. The entity-specific routing/envelope lives in `options.mutation`; the mapping from HTTP
  * outcome to ServerResult is `toServerResult` above.
@@ -255,7 +256,8 @@ export function createHttpIntentSubmitPort<V extends object>(
             body: { ...change, expected_revision: it.expectedRevision, intent_id: it.id },
           };
         }
-      } catch {
+      } catch (error) {
+        reportAdapter(create ? 'createPath' : 'updatePath', it.auditLabel, error);
         return { type: 'reject' };
       }
       if (request === undefined) return { type: 'reject' };
@@ -265,14 +267,31 @@ export function createHttpIntentSubmitPort<V extends object>(
       if (response.status === 401) {
         throw new Error('mutation not delivered: 401 Unauthorized (session expired)');
       }
+      const accepted = response.status >= 200 && response.status < 300;
       try {
         // Creates never carry expected_revision, so a 409 conflict cannot occur there.
-        return toServerResult<V>(response, mutation, { allowConflict: !create });
-      } catch {
+        const result = toServerResult<V>(response, mutation, { allowConflict: !create });
+        if (!accepted || result.type !== 'reject') return result;
+        throw new Error(`no revision in a response of status ${response.status}`);
+      } catch (error) {
+        reportAdapter(accepted ? 'readAck or readRevision' : 'readConflict', it.auditLabel, error);
         return { type: 'reject' };
       }
     },
   };
+}
+
+/**
+ * Logs a failure of one of the application's `callbacks`: it lists as refused a write the server may
+ * have accepted, and nothing else would say why. Without the write's change and the response's body.
+ */
+function reportAdapter(callbacks: string, auditLabel: string, error: unknown): void {
+  console.error(
+    '[submit] %s of the mutation adapter failed, so a %s write is listed as refused:',
+    callbacks,
+    auditLabel,
+    error
+  );
 }
 
 /**

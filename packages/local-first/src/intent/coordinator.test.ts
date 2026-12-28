@@ -2816,6 +2816,73 @@ describe('a submit that throws', () => {
     expect(statusOf(c, asIntentId('healthy'))).toBe('confirmed');
   });
 
+  const broken = (): never => {
+    throw new TypeError('the adapter is wrong');
+  };
+  it.each<[string, Partial<EntityMutationAdapter>, string, number]>([
+    ['readRevision', { readRevision: broken }, 'task.status.update', 200],
+    ['readRevision', { readRevision: () => undefined }, 'task.status.update', 204],
+    ['readConflict', { readConflict: broken }, 'task.status.update', 409],
+    ['updatePath', { updatePath: broken }, 'task.status.update', 200],
+    ['createPath', { createPath: broken }, 'task.create', 200],
+  ])(
+    'a failing %s rejects the write and is reported once, without the change or the body (%#)',
+    async (callback, override, auditLabel, status) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const c = createWritePathCoordinator<Task, string>({
+          entities: { tasks: 'id' },
+          workspaceId: TEST_WS,
+          persistence: fakePersistence().persistence,
+          submit: createHttpIntentSubmitPort<Task>({
+            mutation: { ...mutation, ...override },
+            send: async () => ({ status, body: { secret: 'server text' } }),
+            workspaceId: TEST_WS,
+          }),
+          initial: twoEntities(),
+        });
+        await c.emit({ ...spec('a1', A, 1), auditLabel, change: { note: 'user text' } });
+        await c.flush();
+
+        expect(c.listRejects().map((r) => r.reason)).toEqual(['refused']);
+        expect(error).toHaveBeenCalledTimes(1);
+        const reported = error.mock.calls[0]?.map(String).join(' ');
+        expect(reported).toContain(callback);
+        expect(reported).toContain(auditLabel);
+        expect(reported).not.toMatch(/user text|server text/);
+        if (Object.values(override).includes(broken)) {
+          expect(reported).toContain('the adapter is wrong');
+        }
+      } finally {
+        error.mockRestore();
+      }
+    }
+  );
+
+  it('a refusal by the server is not reported as a fault of the adapter', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const port = createHttpIntentSubmitPort<Task>({
+        mutation,
+        send: async () => ({ status: 422, body: {} }),
+        workspaceId: TEST_WS,
+      });
+      const c = createWritePathCoordinator<Task, string>({
+        entities: { tasks: 'id' },
+        workspaceId: TEST_WS,
+        persistence: fakePersistence().persistence,
+        submit: port,
+        initial: twoEntities(),
+      });
+      await c.emit(spec('a1', A, 1));
+      await c.flush();
+      expect(c.hasReject()).toBe(true);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('a send() rejection requeues each write, goes on to the next entity, and is reported to onSubmitError', async () => {
     const { ops, persistence } = fakePersistence();
     const offline = new TypeError('Failed to fetch');
