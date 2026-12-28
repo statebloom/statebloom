@@ -198,6 +198,16 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
   </p>
 
   <p>
+    The template renders the <code>&lt;form&gt;</code>. Write it as
+    <code>&lt;form novalidate @submit=${'{'}this.handleSubmit{'}'}&gt;</code>. The element marks each
+    invalid control for the browser too, so without <code>novalidate</code> the browser stops the next
+    submit, also when the user has fixed the error in another field.
+    <a href="/diagnostics/#form-without-novalidate">Development builds report it</a>. An error shows until
+    its field is edited or the form is submitted again. One that a failed save returned from
+    <code>commitFailed</code> stays that long on a field that validates while the user types, too.
+  </p>
+
+  <p>
     The browser keeps the draft with the history entry and hands it back on Back or tab reopen. That
     saved state can come from an older version of your page, so a saved member is used only when the
     new draft has that key and the value has the same JSON type, or the draft's value is

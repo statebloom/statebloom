@@ -45,7 +45,7 @@ class MessagesProbeFormElement extends FormAssociatedElement<
   }
   protected template() {
     return html`
-      <form @submit=${this.handleSubmit}>
+      <form novalidate @submit=${this.handleSubmit}>
         ${this.validationSummary()}
         <input name="x" />
         <span class="field-error">${this.fieldError('x')}</span>

@@ -11,6 +11,7 @@ import { CustomStates } from '../custom-states.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { nameCheck } from '../name-check-gate.js';
+import { noValidateCheck } from '../native-validation-check.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -349,6 +350,12 @@ export const formClasses = {
  * are surfaced individually (`fieldError`/`fieldErrorEntries`), the form-level summary via
  * `validationSummary()`, and `submitting`/`readOnly`/`isDirty` as the ADR-0008 custom states
  * `:state(loading)`, `:state(readonly)` and `:state(dirty)` rather than hardcoded styling.
+ *
+ * The rule for errors: one shows until its field is edited or gone, or the next submit judges the
+ * draft again, and the element is invalid exactly while one shows or {@link constraintViolation}
+ * reports one. A live field is judged at each edit too, for the errors of `parseDraft` alone. An error
+ * never stops the submit that would judge it, so the `<form>` in the template needs `novalidate`:
+ * without it the browser refuses that submit for the message copied to the control.
  */
 export abstract class FormAssociatedElement<
   Configuration,
@@ -1258,6 +1265,7 @@ export abstract class FormAssociatedElement<
       }
     }
 
+    if (anchor !== undefined) noValidateCheck?.(this, anchor);
     this.summaryAnchor = anchor;
     this.reflectSummary();
   }
@@ -1328,7 +1336,8 @@ export abstract class FormAssociatedElement<
   /** Mirror `message` onto `element`'s native Constraint Validation API, a browser-owned channel
    * distinct from `aria-invalid`/`internals.setValidity()`: a non-empty message makes the element's
    * own `validity.valid` false, which lets `:invalid` and, once the user has interacted with the
-   * control, `:user-invalid` match in CSS. A no-op for an element with no such API. Only a
+   * control, `:user-invalid` match in CSS. The browser would also refuse to submit for it, hence the
+   * `novalidate` the element's own form needs. A no-op for an element with no such API. Only a
    * reflection: `validationIssuesByField` (populated by
    * `applyValidationIssues`/`refreshTouchedValidation`) remains the one source of validity truth;
    * this method never decides what is invalid, and `''` clears it like the native API's own "no
