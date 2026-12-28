@@ -25,6 +25,29 @@ const WALKS = [
 
 /** Runs `work` and returns the number of elements it visited. */
 export function countVisits(work: () => void): number {
+  const stop = startCounting();
+  let visits = 0;
+  try {
+    work();
+  } finally {
+    visits = stop();
+  }
+  return visits;
+}
+
+/** {@link countVisits} until `work` settles; what else runs meanwhile counts too. */
+export async function countVisitsUntil(work: () => Promise<void>): Promise<number> {
+  const stop = startCounting();
+  let visits = 0;
+  try {
+    await work();
+  } finally {
+    visits = stop();
+  }
+  return visits;
+}
+
+function startCounting(): () => number {
   let visits = 0;
   const restore: Array<() => void> = [];
   const patch = (target: object, key: PropertyKey, wrap: (original: Method) => Method): void => {
@@ -74,11 +97,9 @@ export function countVisits(work: () => void): number {
         }
     );
   }
-  try {
-    work();
-  } finally {
+  return () => {
     // Newest first: `Map.prototype.entries` and its iterator are one function, patched twice.
     for (let index = restore.length - 1; index >= 0; index--) restore[index]?.();
-  }
-  return visits;
+    return visits;
+  };
 }
