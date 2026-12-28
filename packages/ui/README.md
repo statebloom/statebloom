@@ -2259,6 +2259,10 @@ dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.de
 The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
 `--sb-radius-lg`.
 
+An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
+action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
+"Saving…", or whose label is a template you build for each update.
+
 `dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
 you open yourself.
 

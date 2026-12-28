@@ -229,6 +229,38 @@ describe('the panel', () => {
     await expect.poll(() => surface.querySelector('[data-overlay-footer]')).toBeNull();
   });
 
+  it.each([
+    ['its id', { id: 'delete', label: html`<b>Delete</b>` }],
+    ['its label', { label: 'Delete' }],
+  ])('keeps the focus on an action, known by %s, when the one before goes', async (_by, action) => {
+    const pressed: string[] = [];
+    const actions = [
+      { label: 'Retry', onSelect: () => void pressed.push('retry') },
+      { ...action, onSelect: () => void pressed.push('delete') },
+      { label: 'Close', onSelect: () => void pressed.push('close') },
+    ];
+    const open = dialog({ ...base, actions });
+    handle = open;
+    const { surface } = await opened();
+    const buttons = (): HTMLButtonElement[] => [
+      ...surface.querySelectorAll<HTMLButtonElement>('[data-dialog-actions] button'),
+    ];
+    const focused = buttons()[1]!;
+    focused.focus();
+
+    open.update({ actions: actions.slice(1) });
+
+    await expect.poll(() => buttons().length).toBe(2);
+    expect(document.activeElement).toBe(focused);
+    await expect.element(focused).toHaveAccessibleName('Delete');
+    await userEvent.keyboard('{Enter}');
+    expect(pressed).toEqual(['delete']);
+
+    open.update({ actions });
+    await expect.poll(() => buttons().length).toBe(3);
+    expect(document.activeElement).toBe(focused);
+  });
+
   it('cuts no focus ring of a control at the edge of the content', async () => {
     handle = dialog({
       ...base,
