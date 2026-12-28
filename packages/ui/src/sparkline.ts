@@ -6,7 +6,6 @@ import { declaredElement, declareElement, type FactoryOptions } from '@statebloo
 import {
   defineElement,
   html,
-  ifDefined,
   nothing,
   tag as resolveTag,
   type TemplateResult,
@@ -23,7 +22,7 @@ export const sparklineDeclaration = /* @__PURE__ */ declareElement({
   props: {
     /**
      * Accessible name. Given, the chart is exposed as an image with this name (`role="img"`, also on
-     * the placeholder shown without enough data); omitted, the drawing is hidden from assistive
+     * the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive
      * technology and the caller describes the data in adjacent text.
      */
     label: { type: 'string' },
@@ -54,14 +53,17 @@ export interface SparklineOptions extends FactoryOptions<typeof sparklineDeclara
  * ```
  */
 export function sparkline(options: SparklineOptions): TemplateResult {
-  const { color, data, label, testId } = options;
-  const role = label === undefined ? undefined : 'img';
+  const { color, data, testId } = options;
+  const label = options.label || nothing;
+  const role = label === nothing ? nothing : 'img';
+  const hidden = label === nothing ? 'true' : nothing;
   // Non-finite samples (NaN/±Infinity) are dropped so one bad point cannot blank the line.
   const values = (data ?? []).filter(Number.isFinite);
   if (values.length < 2) {
     return html`<div
-      role=${ifDefined(role)}
-      aria-label=${ifDefined(label)}
+      aria-hidden=${hidden}
+      role=${role}
+      aria-label=${label}
       class=${cn('h-8 bg-[color:var(--sb-surface-muted)] rounded-sm opacity-30', options.class)}
       data-testid=${testId ?? nothing}
     ></div>`;
@@ -84,9 +86,9 @@ export function sparkline(options: SparklineOptions): TemplateResult {
   // Forced colors leave SVG paint alone, so the polyline's class replaces the caller's colour there.
   return html`
     <svg
-      aria-hidden=${ifDefined(label === undefined ? 'true' : undefined)}
-      role=${ifDefined(role)}
-      aria-label=${ifDefined(label)}
+      aria-hidden=${hidden}
+      role=${role}
+      aria-label=${label}
       class=${cn('block w-full h-8', options.class)}
       data-testid=${testId ?? nothing}
       preserveAspectRatio="none"

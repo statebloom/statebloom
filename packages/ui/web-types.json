@@ -167,7 +167,7 @@
             },
             {
               "name": "label",
-              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text.",
+              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -199,7 +199,7 @@
               },
               {
                 "name": "label",
-                "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text.",
+                "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none.",
                 "type": "string | undefined"
               },
               {
@@ -4263,7 +4263,7 @@
           "attributes": [
             {
               "name": "label",
-              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
+              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -4306,7 +4306,7 @@
             "properties": [
               {
                 "name": "label",
-                "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
+                "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
                 "type": "string | undefined"
               },
               {

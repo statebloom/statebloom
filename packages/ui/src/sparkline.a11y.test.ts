@@ -73,4 +73,17 @@ describe('sparkline label option', () => {
     expect(div.hasAttribute('role')).toBe(false);
     expect(div.hasAttribute('aria-label')).toBe(false);
   });
+
+  it.each([
+    ['line', [1, 2, 3]],
+    ['placeholder', [1]],
+  ])('hides the %s with an empty label, and without one', (_form, data) => {
+    for (const label of ['', undefined]) {
+      const drawing = mount(sparkline({ data, color: 'red', label })).firstElementChild!;
+      expect(drawing.getAttribute('aria-hidden')).toBe('true');
+      expect(drawing.hasAttribute('role')).toBe(false);
+      expect(drawing.hasAttribute('aria-label')).toBe(false);
+    }
+    expect(page.getByRole('img').elements()).toEqual([]);
+  });
 });
