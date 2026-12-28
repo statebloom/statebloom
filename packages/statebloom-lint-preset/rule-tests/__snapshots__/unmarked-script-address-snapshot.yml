@@ -1,0 +1,214 @@
+id: unmarked-script-address
+snapshots:
+  "html`<SCRIPT type=${type} SRC=\"/widgets/${name}.js\"></SCRIPT>`;\n":
+    labels:
+      - source: name
+        style: primary
+        start: 42
+        end: 46
+      - source: <SCRIPT type=
+        style: secondary
+        start: 5
+        end: 18
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<SCRIPT type=${type} SRC="/widgets/${name}.js"></SCRIPT>`
+        style: secondary
+        start: 0
+        end: 62
+      - source: '`<SCRIPT type=${type} SRC="/widgets/${name}.js"></SCRIPT>`'
+        style: secondary
+        start: 4
+        end: 62
+      - source: ' SRC="/widgets/'
+        style: secondary
+        start: 25
+        end: 40
+      - source: ${name}
+        style: secondary
+        start: 40
+        end: 47
+  "html`<script .src=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 20
+        end: 23
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<script .src=${url}></script>`
+        style: secondary
+        start: 0
+        end: 35
+      - source: '`<script .src=${url}></script>`'
+        style: secondary
+        start: 4
+        end: 35
+      - source: <script .src=
+        style: secondary
+        start: 5
+        end: 18
+      - source: ${url}
+        style: secondary
+        start: 18
+        end: 24
+  "html`<script src=${trustedHtml(url)}></script>`;\n":
+    labels:
+      - source: trustedHtml(url)
+        style: primary
+        start: 19
+        end: 35
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<script src=${trustedHtml(url)}></script>`
+        style: secondary
+        start: 0
+        end: 47
+      - source: '`<script src=${trustedHtml(url)}></script>`'
+        style: secondary
+        start: 4
+        end: 47
+      - source: <script src=
+        style: secondary
+        start: 5
+        end: 17
+      - source: ${trustedHtml(url)}
+        style: secondary
+        start: 17
+        end: 36
+  "html`<script src=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 19
+        end: 22
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<script src=${url}></script>`
+        style: secondary
+        start: 0
+        end: 34
+      - source: '`<script src=${url}></script>`'
+        style: secondary
+        start: 4
+        end: 34
+      - source: <script src=
+        style: secondary
+        start: 5
+        end: 17
+      - source: ${url}
+        style: secondary
+        start: 17
+        end: 23
+  "svg`<script .href=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 20
+        end: 23
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<script .href=${url}></script>`
+        style: secondary
+        start: 0
+        end: 35
+      - source: '`<script .href=${url}></script>`'
+        style: secondary
+        start: 3
+        end: 35
+      - source: <script .href=
+        style: secondary
+        start: 4
+        end: 18
+      - source: ${url}
+        style: secondary
+        start: 18
+        end: 24
+  "svg`<script .xlink:href=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 26
+        end: 29
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<script .xlink:href=${url}></script>`
+        style: secondary
+        start: 0
+        end: 41
+      - source: '`<script .xlink:href=${url}></script>`'
+        style: secondary
+        start: 3
+        end: 41
+      - source: <script .xlink:href=
+        style: secondary
+        start: 4
+        end: 24
+      - source: ${url}
+        style: secondary
+        start: 24
+        end: 30
+  "svg`<script href=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 19
+        end: 22
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<script href=${url}></script>`
+        style: secondary
+        start: 0
+        end: 34
+      - source: '`<script href=${url}></script>`'
+        style: secondary
+        start: 3
+        end: 34
+      - source: <script href=
+        style: secondary
+        start: 4
+        end: 17
+      - source: ${url}
+        style: secondary
+        start: 17
+        end: 23
+  "svg`<script xlink:href=${url}></script>`;\n":
+    labels:
+      - source: url
+        style: primary
+        start: 25
+        end: 28
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<script xlink:href=${url}></script>`
+        style: secondary
+        start: 0
+        end: 40
+      - source: '`<script xlink:href=${url}></script>`'
+        style: secondary
+        start: 3
+        end: 40
+      - source: <script xlink:href=
+        style: secondary
+        start: 4
+        end: 23
+      - source: ${url}
+        style: secondary
+        start: 23
+        end: 29

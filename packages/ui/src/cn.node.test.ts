@@ -10,16 +10,20 @@ const TW_MERGE_MARKER = 'conflictingClassGroups';
 
 // Per-component budget, gzip bytes, of a page that imports only the component's template function
 // (`import { badge } from '@statebloom/ui/badge'`), bundled from `src/<entry>.ts` with vite (rolldown,
-// minified, ESM, browser). The element in the same module (`<sb-badge>`) must be shaken out of it. Measured sizes: skeleton 3,746 / badge 4,012 / card 3,953 /
-// button 5,860 / dialog 13,475 (the merge entry alone: 9,904). Budget = measurement + ~15 % headroom;
-// raise it only on purpose, and never by bundling tailwind-merge into a component entry. The dialog
-// entry was last raised for the forced-colors border of a filled button (#484).
+// minified, ESM, browser, production). The element in the same module (`<sb-badge>`) must be shaken
+// out of it. Measured sizes: skeleton 3,746 / badge 4,025 / card 3,953 / button 7,121 /
+// dialog 22,319 (the merge entry alone: 10,624). Budget = measurement + 15 % headroom, rounded up to
+// the next 100. Raise it only on purpose, and never by bundling tailwind-merge into a component
+// entry. The button entry carries the check on attribute names it is given (`setCheckedAttribute`).
+// The dialog entry carries that too, and what `OverlayElement` and `render()` need: the refusal of
+// script-executing bindings, the signals behind the message catalog's locale, and the option system
+// of the declared elements (`declareElement`).
 const ENTRY_BUDGET_GZIP: Record<string, number> = {
   skeleton: 4400,
   badge: 4700,
-  card: 4700,
-  button: 6600,
-  dialog: 13_600,
+  card: 4600,
+  button: 8200,
+  dialog: 25_700,
 };
 
 /** The minified bundle of `src/<entry>.ts`: all of its exports, or only the one named `only`. */
@@ -33,6 +37,8 @@ async function bundle(entry: string, only?: string): Promise<string> {
     mode: 'production',
     logLevel: 'silent',
     root,
+    // A library build leaves this for the application's bundler, which drops the development checks.
+    define: { 'process.env.NODE_ENV': '"production"' },
     plugins: [
       {
         name: 'one-export',
@@ -143,7 +149,8 @@ describe('bundle size', () => {
     async (entry, budget) => {
       const code = await bundle(entry, entry);
       expect(code).not.toContain(TW_MERGE_MARKER);
-      expect(code).not.toContain('observedAttributes');
+      // `dialog()` creates an `<sb-overlay>`, so that one declared element belongs to it.
+      if (entry !== 'dialog') expect(code).not.toContain('observedAttributes');
       expect(gzipSync(code).length).toBeLessThanOrEqual(budget);
     },
     60_000

@@ -35,10 +35,10 @@ In scope:
 
 Some behaviour is a stated trust boundary, not a vulnerability. The
 [Security model](https://docs.statebloom.dev/security/) page (source:
-`site/src/pages/security.astro`) says what `html` and `render` escape and what they leave to the
-app: the static parts of a template, the scheme of a URL bound into `href`, property bindings, and
-strings rendered as markup through an escape hatch. Read it before you report. A way around a
-boundary that page states is in scope.
+`site/src/pages/security.astro`) says what `html` and `render` escape, what `render` refuses, and
+what they leave to the app: the static parts of a template, values marked with `trustedHtml()` or
+`trustedUrl()`, and strings rendered as markup through an escape hatch. Read it before you report. A
+way around a boundary that page states is in scope.
 
 Vulnerabilities in a dependency are reported to that dependency. A StateBloom package that ships a
 vulnerable version of it, or a way StateBloom makes it exploitable, is in scope.

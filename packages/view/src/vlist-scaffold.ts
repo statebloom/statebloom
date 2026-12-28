@@ -5,42 +5,60 @@ import { render } from './render.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import type { Column } from './vlist-types.js';
 
+/** The key of the column `VirtualListOptions.selectionColumn` puts first, and the class of its cells. */
+export const SELECTION_COLUMN_KEY = 'sb-selection';
+
 /**
  * The column layout every grid row (the header and each data row) carries inline, so the grid needs
  * no stylesheet to align its columns: each row is its own CSS grid whose tracks are the
  * container's `--vlist-cols` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
- * is unset, and a row clips what does not fit its fixed height. A stylesheet themes the rest
- * (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky header's background).
+ * is unset, and a row clips what does not fit its fixed height. A row is as wide as the container and
+ * no narrower than its tracks, so columns with a fixed or minimum width make the grid scroll sideways.
+ * The selection column has a track of its own before them: wide enough for a finger, growing with the
+ * reader's font size, and never under the 24px of WCAG 2.5.8.
+ * A stylesheet themes the rest (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky
+ * header's background).
  */
-export function layoutGridRow(row: HTMLElement): void {
+export function layoutGridRow(
+  row: HTMLElement,
+  columns: ReadonlyArray<{ readonly key: string }>
+): void {
   row.style.display = 'grid';
-  row.style.setProperty('grid-template-columns', 'var(--vlist-cols, none)');
+  row.style.setProperty(
+    'grid-template-columns',
+    columns[0]?.key === SELECTION_COLUMN_KEY
+      ? 'max(24px, 2.5rem) var(--vlist-cols, )'
+      : 'var(--vlist-cols, none)'
+  );
   row.style.gridAutoFlow = 'column';
   row.style.gridAutoColumns = 'minmax(0, 1fr)';
   row.style.alignItems = 'center';
-  row.style.overflow = 'hidden';
+  row.style.minWidth = 'min-content';
+  // Not `hidden`, which makes the row a scroll container: a sticky cell could not stick in it.
+  row.style.overflow = 'clip';
 }
+
+/** Set to `normal` on the container of a list whose rows grow (growing-rows.ts), so that text wraps. */
+export const WHITE_SPACE = '--vlist-white-space';
 
 /**
  * Inline style of every header and body cell, applied with `styleProperties`: a track may shrink
- * below its content, and a cell never grows past its row. Text stays on one line and ends in an
- * ellipsis where it does not fit: rows have a fixed height, so wrapped text (with WCAG 1.4.12 text
- * spacing, say) would be cut off with no sign of it.
+ * below its content, and a cell never grows past its row. In rows of a fixed height text stays on one line
+ * and ends in an ellipsis where it does not fit: wrapped text (with WCAG 1.4.12 text spacing, say) would
+ * be cut off with no sign of it.
  */
 export const CELL_STYLE: StyleProperties = {
   'max-height': '100%',
   'min-width': '0',
   overflow: 'hidden',
   'text-overflow': 'ellipsis',
-  'white-space': 'nowrap',
+  'white-space': `var(${WHITE_SPACE}, nowrap)`,
 };
 
 /** What `mountVirtualListScaffold` returns: the nodes it added to the container (header row, row
  * layer, `aria-live` region, spacer) and `unmount` to remove them. */
 export interface VListScaffold {
   readonly header: HTMLElement;
-  /** A single row's worth of vertical space reserved for the header. */
-  readonly headerHeight: number;
   readonly layer: HTMLElement;
   readonly live: HTMLElement;
   readonly spacer: HTMLElement;
@@ -49,13 +67,12 @@ export interface VListScaffold {
 }
 
 /**
- * ARIA grid semantics. Multi-selection is real (Ctrl/Cmd+click, Ctrl/Cmd+Arrow then Space,
- * Shift-range, Ctrl+A), so `aria-multiselectable` is advertised, except on a list that is not
- * `selectable` (see `VListState.selectable`). `aria-colcount`/`aria-colindex` give each gridcell
+ * ARIA grid semantics. A `selectable` list has multi-selection (Ctrl/Cmd+click, Ctrl/Cmd+Arrow then
+ * Space, Shift-range, Ctrl+A) and advertises it with `aria-multiselectable`. `aria-colcount`/`aria-colindex` give each gridcell
  * real column identity. A `role="columnheader"` header row is built below: it lives outside
- * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so `layer`'s
- * per-row `translateY(pos * rowHeight)` formula is untouched; only `layer`'s own `top` gets a
- * one-time `headerHeight` offset to make room.
+ * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so a row's offset has
+ * no header term; only `layer`'s own `top` makes room for it. Both that offset and the header's height
+ * are left to vlist-row-height.ts, which knows the row height.
  *
  * Focus stays on the container and `aria-activedescendant` names what has focus inside it. The
  * selection model is row-granular (the cursor and the selection are row ranks or ids), so focus
@@ -68,7 +85,6 @@ export interface VListScaffold {
 export function mountVirtualListScaffold<Row>(
   container: HTMLElement,
   columns: ReadonlyArray<Column<Row>>,
-  rowHeight: number,
   selectable: boolean,
   label: string | undefined
 ): VListScaffold {
@@ -90,6 +106,7 @@ export function mountVirtualListScaffold<Row>(
   const priorContainerStyle = {
     position: container.style.position,
     overflow: container.style.overflow,
+    overflowAnchor: container.style.overflowAnchor,
   };
 
   // The styling seam for theme CSS (the column layout itself is inline). Theme CSS keys off
@@ -107,18 +124,13 @@ export function mountVirtualListScaffold<Row>(
   container.style.position = 'relative';
   container.style.overflow = 'auto';
 
-  // A single row's worth of vertical space reserved for the header. `layer`'s own `top` absorbs
-  // this offset once here, so every pooled row's `translateY(pos * rowHeight)` (in `makeEntry` in
-  // vlist-rows.ts) needs no header term.
-  const headerHeight = rowHeight;
   const header = document.createElement('div');
   header.setAttribute('role', 'row');
   header.setAttribute('aria-rowindex', '1');
   header.style.position = 'sticky';
   header.style.top = '0';
   header.style.zIndex = '1';
-  header.style.height = `${headerHeight}px`;
-  layoutGridRow(header);
+  layoutGridRow(header, columns);
   render(
     html`${columns.map(
       (c, colIndex) =>
@@ -136,8 +148,7 @@ export function mountVirtualListScaffold<Row>(
   spacer.setAttribute('aria-hidden', 'true');
   const layer = document.createElement('div');
   layer.style.position = 'absolute';
-  layer.style.top = `${headerHeight}px`;
-  layer.style.left = '0';
+  layer.style.insetInlineStart = '0';
   layer.style.width = '100%';
   const live = document.createElement('div');
   live.setAttribute('aria-live', 'polite');
@@ -145,7 +156,7 @@ export function mountVirtualListScaffold<Row>(
   live.style.width = '1px';
   live.style.height = '1px';
   live.style.overflow = 'hidden';
-  live.style.clip = 'rect(0 0 0 0)';
+  live.style.clipPath = 'inset(50%)';
   container.append(header, spacer, layer);
   // The visually-hidden announcer is mounted as a sibling of the grid, never a child. Its
   // aria-live attribute makes axe treat it as an owned content element, and aria-required-children
@@ -158,7 +169,6 @@ export function mountVirtualListScaffold<Row>(
 
   return {
     header,
-    headerHeight,
     layer,
     live,
     spacer,
@@ -175,6 +185,7 @@ export function mountVirtualListScaffold<Row>(
       }
       container.style.position = priorContainerStyle.position;
       container.style.overflow = priorContainerStyle.overflow;
+      container.style.overflowAnchor = priorContainerStyle.overflowAnchor;
     },
   };
 }

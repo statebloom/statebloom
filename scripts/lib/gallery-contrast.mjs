@@ -75,7 +75,7 @@ const FORCED_MARKS = [
   },
   {
     what: 'the edge of the field',
-    on: `:is(sb-input, sb-textarea, sb-combobox, sb-command, sb-date-picker, sb-declarative-form) ${FIELD}${ENABLED}`,
+    on: `:is(sb-input, sb-textarea, sb-combobox, sb-command, sb-date-picker, sb-declarative-form, sb-number-input) ${FIELD}${ENABLED}`,
     parts: ['fill', 'frame'],
   },
   {

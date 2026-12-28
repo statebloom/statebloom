@@ -3,7 +3,7 @@
 // keypress waits behind a long task or a wide signal graph, so the HUD leads with input-to-paint
 // latency (`observeInputLatency`, `@statebloom/view/latency-budget`) and signal propagation cost per
 // turn (`getPropagationStats`, packages/view/src/signal-propagation-meter.ts: computeds recomputed,
-// effects run, time inside the signal runtime), and keeps the per-host table from `@statebloom/view`'s
+// effects run, time inside the signal runtime), and keeps the per-host table from `@statebloom/view/dev`'s
 // render-metrics registry (packages/view/src/render-profiler.ts) below them. It is the "profiler"
 // artifact of StateBloom's debugging story. Dev-only; a consumer mounts it lazily behind their own dev gate via
 // `installStatebloomDevtools`, so the whole subtree is tree-shaken from production. Pure consumer
@@ -14,16 +14,14 @@
 // separate keeps each dev tool independently tree-shakeable and store-independent — the HUD needs no
 // `StoreSource`, so it stays enableable with no store at all.
 import { HTMLElementBase } from './html-element-base.js';
+import { html, nothing, render } from '@statebloom/view';
+import { getRenderStats, subscribeRenderStats, type RenderStat } from '@statebloom/view/dev';
 import {
   getPropagationStats,
-  getRenderStats,
-  html,
-  nothing,
-  render,
   subscribePropagationStats,
-  subscribeRenderStats,
-} from '@statebloom/view';
-import type { PropagationStats, PropagationTurn, RenderStat } from '@statebloom/view';
+  type PropagationStats,
+  type PropagationTurn,
+} from '@statebloom/view/signals';
 import {
   observeInputLatency,
   type InputLatencyObserver,
@@ -223,7 +221,8 @@ export class RenderHudElement extends HTMLElementBase {
           rows.length === 0
             ? html`<p class="sb-render-hud__empty">
                 No renders recorded yet. If this never fills, call installStatebloomDevtools() (or
-                installRuntimeProfiler() from @statebloom/view) before your views are constructed.
+                installRuntimeProfiler() from @statebloom/view/dev) before your views are
+                constructed.
               </p>`
             : html`
                 <table class="sb-render-hud__table">

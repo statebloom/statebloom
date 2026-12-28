@@ -1,15 +1,11 @@
 // `<sb-table>`: what it adds to `<sb-virtual-list>` (virtual-list-element.test.ts), driven the way a host
 // that owns the sort and the filters drives it.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { render } from 'lit-html';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { applyTableQuery } from './table-query.js';
-import {
-  defineTable,
-  type SortChangeDetail,
-  type TableConfiguration,
-  type TableElement,
-} from './table-element.js';
-import type { TableColumn, TableSortState } from './table.js';
+import { defineTable, table, type SortChangeDetail, type TableElement } from './table-element.js';
+import type { TableColumn } from './table.js';
 
 interface City {
   readonly id: string;
@@ -40,51 +36,48 @@ const COLUMNS: ReadonlyArray<TableColumn<City>> = [
   },
 ];
 
-const config = (extra: Partial<TableConfiguration<City>> = {}): TableConfiguration<City> => ({
-  caption: 'Cities',
-  columns: COLUMNS,
-  rowHeight: 20,
-  rowId: (row) => row.id,
-  rows: CITIES,
-  ...extra,
-});
+type Options = Partial<TableElement<City>>;
 
-function mount(configuration: TableConfiguration<City>): TableElement<City> {
+function mount(extra: Options = {}): TableElement<City> {
   const element: TableElement<City> = document.createElement('sb-table');
   element.style.height = '200px';
-  element.configuration = configuration;
+  Object.assign(element, {
+    caption: 'Cities',
+    columns: COLUMNS,
+    rowHeight: 20,
+    rowId: (row: City) => row.id,
+    rows: CITIES,
+    ...extra,
+  } satisfies Options);
   document.body.append(element);
   return element;
 }
 
-/** A host that keeps the sort and the search term and answers with the rows for them. */
+/** Write options, and wait until they show. */
+function write(element: TableElement<City>, next: Options): Promise<void> {
+  Object.assign(element, next);
+  return element.updateComplete;
+}
+
+/** A host that answers the sort and the search term with the rows for them. */
 function mountHost() {
-  let sort: TableSortState | null = null;
-  let globalFilter = '';
   const heard: SortChangeDetail[] = [];
-  const show = (): void => {
-    const query = { columnFilters: {}, globalFilter, sort };
-    element.configuration = config({
-      globalFilter,
-      rows: applyTableQuery(CITIES, query, COLUMNS),
-      sort,
-    });
+  const element = mount();
+  const rows = (): void => {
+    const { globalFilter, sort = null } = element;
+    element.rows = applyTableQuery(CITIES, { columnFilters: {}, globalFilter, sort }, COLUMNS);
   };
-  const element = mount(config());
   element.addEventListener('sort-change', ({ detail }) => {
     heard.push(detail);
-    sort =
-      detail.direction === 'none'
-        ? null
-        : { columnKey: detail.columnKey, direction: detail.direction };
-    show();
+    rows();
   });
   return {
     element,
     heard,
-    search(term: string): void {
-      globalFilter = term;
-      show();
+    search(term: string): Promise<void> {
+      element.globalFilter = term;
+      rows();
+      return element.updateComplete;
     },
   };
 }
@@ -100,8 +93,8 @@ beforeAll(() => defineTable());
 afterEach(() => document.body.replaceChildren());
 
 describe('<sb-table>', () => {
-  it('is a grid named by its caption, with the column template on every row', () => {
-    const element = mount(config({ gridTemplateColumns: '3fr 1fr' }));
+  it('is a grid named by its caption, with the column template on every row', async () => {
+    const element = mount({ gridTemplateColumns: '3fr 1fr' });
     const grid = element.querySelector<HTMLElement>('[role="grid"]')!;
     expect(grid.getAttribute('aria-label')).toBe('Cities');
     const widths = (): number[] =>
@@ -109,7 +102,7 @@ describe('<sb-table>', () => {
         (cell) => cell.getBoundingClientRect().width
       );
     expect(widths()[0]! / widths()[1]!).toBeCloseTo(3, 1);
-    element.configuration = config({ caption: 'Towns' });
+    await write(element, { caption: 'Towns', gridTemplateColumns: undefined });
     expect(grid.getAttribute('aria-label')).toBe('Towns');
     expect(widths()[0]! / widths()[1]!).toBeCloseTo(1, 1);
   });
@@ -131,50 +124,147 @@ describe('<sb-table>', () => {
     expect(heard.at(-1)).toEqual({ columnKey: 'people', direction: 'descending' });
   });
 
-  it('calls onSort too, and shows the sort a host sets', async () => {
-    const onSort = vi.fn();
-    const element = mount(
-      config({ onSort, sort: { columnKey: 'people', direction: 'descending' } })
-    );
+  it('shows the sort a host sets, and keeps the one the user chose current', async () => {
+    const element = mount({ sort: { columnKey: 'people', direction: 'descending' } });
     expect(header(element, 'People').getAttribute('aria-sort')).toBe('descending');
+    const read: unknown[] = [];
+    element.addEventListener('sort-change', () => read.push(element.sort));
     await userEvent.click(header(element, 'People'));
-    expect(onSort.mock.calls).toEqual([['people', 'none']]);
-    element.configuration = config({ sort: { columnKey: 'name', direction: 'ascending' } });
+    await userEvent.click(header(element, 'People'));
+    expect(read).toEqual([null, { columnKey: 'people', direction: 'ascending' }]);
+    await write(element, { sort: { columnKey: 'name', direction: 'ascending' } });
     expect(header(element, 'Name').getAttribute('aria-sort')).toBe('ascending');
+    expect(header(element, 'People').getAttribute('aria-sort')).toBe('none');
+    await write(element, { sort: undefined });
+    expect(header(element, 'Name').getAttribute('aria-sort')).toBe('none');
+    expect(read).toHaveLength(2);
   });
 
-  it('marks the headers a filter narrows, and puts filtered rows back', () => {
+  it('marks the headers a filter narrows, and puts filtered rows back', async () => {
     const { element, search } = mountHost();
     const cork = element.querySelector('[data-rowindex="2"]')!.textContent;
-    search('cork');
+    await search('cork');
     expect(names(element)).toEqual(['Cork']);
     expect(header(element, 'Name').dataset.filtered).toBe('');
-    search('');
+    await search('');
     expect(names(element)).toEqual(['Bergen', 'Aarhus', 'Cork']);
     expect(element.querySelector('[data-rowindex="2"]')!.textContent).toBe(cork);
     expect(header(element, 'Name').dataset.filtered).toBeUndefined();
   });
 
-  it.each([
-    ['in the document', (_element: HTMLElement): void => {}],
-    ['while it is out of the document', (element: HTMLElement): void => element.remove()],
-  ])('forgets the user’s sort when the configuration is reset %s', async (_name, before) => {
-    const element = mount(config());
+  it('keeps the sort the user chose when its columns change', async () => {
+    const element = mount();
     await userEvent.click(header(element, 'Name'));
+    await write(element, { columns: COLUMNS.toReversed() });
     expect(header(element, 'Name').getAttribute('aria-sort')).toBe('ascending');
-    before(element);
-    await Promise.resolve();
-    element.configuration = null;
-    expect(element.querySelector('[role="grid"]')).toBeNull();
-    element.configuration = config();
-    document.body.append(element);
-    expect(header(element, 'Name').getAttribute('aria-sort')).toBe('none');
   });
 
-  it('keeps the sort the user chose when its columns change', async () => {
-    const element = mount(config());
-    await userEvent.click(header(element, 'Name'));
-    element.configuration = config({ columns: COLUMNS.toReversed() });
-    expect(header(element, 'Name').getAttribute('aria-sort')).toBe('ascending');
+  it('shows the rows in view as soon as other columns show in a scrolled table', async () => {
+    const rows = Array.from({ length: 2000 }, (_, i) => ({
+      id: `r${i}`,
+      name: `City ${i}`,
+      people: i,
+    }));
+    const element = mount({ rows });
+    const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+    const row = (rank: number) => element.querySelector(`[data-rowindex="${rank}"]`);
+    container.scrollTop = 2000;
+    await expect.poll(() => row(100)).not.toBeNull();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+
+    await write(element, { columns: COLUMNS.slice(0, 1) });
+    expect(container.scrollTop).toBe(2000);
+    expect(row(100)?.textContent).toBe('City 100');
+  });
+
+  /** Whether all of `cell` is inside the part of the grid that shows. */
+  const inView = (element: Element, cell: Element): boolean => {
+    const view = element.querySelector('[role="grid"]')!.getBoundingClientRect();
+    const box = cell.getBoundingClientRect();
+    return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+  };
+
+  /** A table with a fixed and a minimum column, 330px together, in an element `width` pixels wide. */
+  function mountColumns(dir: 'ltr' | 'rtl', width: number): TableElement<City> {
+    const element = mount({ gridTemplateColumns: '150px minmax(180px, 1fr)' });
+    element.dir = dir;
+    element.style.width = `${width}px`;
+    return element;
+  }
+
+  it.each(['ltr', 'rtl'] as const)(
+    'scrolls sideways to the last column once the columns are wider than it, %s',
+    async (dir) => {
+      const long = { id: 'l', name: 'a long name '.repeat(20), people: 1 };
+      const element = mountColumns(dir, 380);
+      await write(element, { rows: [long, ...CITIES] });
+      const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+      expect(container.scrollWidth).toBe(container.clientWidth);
+
+      element.style.width = '240px';
+      expect(container.scrollWidth).toBe(330);
+      const header = [...element.querySelectorAll('[role="columnheader"]')];
+      const body = [...element.querySelector('[data-rowindex="0"]')!.children];
+      const boxes = (cells: Element[]) =>
+        cells.map((cell) => {
+          const { left, width } = cell.getBoundingClientRect();
+          return [Math.round(left), Math.round(width)];
+        });
+      expect(boxes(header)).toEqual(boxes(body));
+      expect(inView(element, header[1]!)).toBe(false);
+
+      container.scrollLeft = dir === 'rtl' ? -1000 : 1000;
+      expect(Math.abs(container.scrollLeft)).toBe(330 - container.clientWidth);
+      expect(boxes(header)).toEqual(boxes(body));
+      expect(inView(element, header[1]!)).toBe(true);
+      expect(inView(element, body[1]!)).toBe(true);
+    }
+  );
+
+  it.each(['ltr', 'rtl'] as const)(
+    'brings the header and the cell the keys reach into view, %s',
+    async (dir) => {
+      const element = mountColumns(dir, 240);
+      const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+      const forward = dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}';
+      const active = () =>
+        document.getElementById(container.getAttribute('aria-activedescendant')!)!;
+      const reaches = async (keys: string, text: string) => {
+        await userEvent.keyboard(keys);
+        expect(active().textContent).toBe(text);
+        expect(inView(element, active())).toBe(true);
+      };
+      container.focus();
+
+      await reaches(`{ArrowUp}${forward}`, 'People');
+      await reaches('{Home}', 'Name');
+      await reaches('{End}', 'People');
+      await reaches(`{Home}{ArrowDown}${forward}${forward}`, '290');
+      await reaches('{Home}', 'Bergen');
+      await reaches('{End}', '290');
+      // Back from a header to the cell the cursor was on.
+      await reaches('{ArrowUp}{Home}{ArrowDown}', '290');
+    }
+  );
+
+  it('table() renders it with typed rows and callbacks', async () => {
+    const sorted: SortChangeDetail[] = [];
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      table({
+        caption: 'Cities',
+        columns: COLUMNS,
+        onSortChange: (detail) => sorted.push(detail),
+        rowHeight: 20,
+        rowId: (row) => row.id,
+        rows: CITIES,
+        viewportHeight: 100,
+      }),
+      host
+    );
+    await userEvent.click(header(host, 'Name'));
+    expect(sorted).toEqual([{ columnKey: 'name', direction: 'ascending' }]);
   });
 });

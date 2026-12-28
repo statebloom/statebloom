@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, StoreRequest } from './protocol.js';
+import type { StoreEvent, TabRequest } from './protocol.js';
 
-function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
-  const posted: StoreRequest[] = [];
-  const worker: WorkerLike & { posted: StoreRequest[] } = {
+function fakeWorker(): WorkerLike & { posted: TabRequest[] } {
+  const posted: TabRequest[] = [];
+  const worker: WorkerLike & { posted: TabRequest[] } = {
     posted,
     onmessage: null,
     postMessage(message) {
@@ -50,17 +50,19 @@ describe('client source query vs live subscription', () => {
     const subscribes = worker.posted.filter((m) => m.kind === 'subscribe');
     const liveId = subscribes[0]?.subscriptionId;
     const queryId = subscribes[1]?.subscriptionId;
-    expect(worker.posted.filter((m) => m.kind === 'setWindow')).toEqual([
+    expect(worker.posted.filter((m) => m.kind === 'setWindow')).toMatchObject([
       { kind: 'setWindow', subscriptionId: liveId, start: 100, end: 150 },
     ]);
     // AC2: the one-shot read unsubscribed itself.
-    expect(worker.posted).toContainEqual({ kind: 'unsubscribe', subscriptionId: queryId });
+    expect(worker.posted).toContainEqual(
+      expect.objectContaining({ kind: 'unsubscribe', subscriptionId: queryId })
+    );
   });
 });
 
 describe('setWindow is posted once per frame', () => {
   const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
-  const windows = (worker: { posted: StoreRequest[] }) =>
+  const windows = (worker: { posted: TabRequest[] }) =>
     worker.posted.filter((m) => m.kind === 'setWindow');
 
   it('a burst within one frame posts one setWindow, with the latest window', async () => {
@@ -81,13 +83,13 @@ describe('setWindow is posted once per frame', () => {
     for (let start = 0; start < 40; start += 1) notes.setWindow?.(start, start + 50);
     expect(windows(worker)).toEqual([]);
     for (const frame of frames.splice(0)) frame();
-    expect(windows(worker)).toEqual([
+    expect(windows(worker)).toMatchObject([
       { kind: 'setWindow', subscriptionId: liveId, start: 39, end: 89 },
     ]);
 
     notes.setWindow?.(200, 250);
     for (const frame of frames.splice(0)) frame();
-    expect(windows(worker).at(-1)).toEqual({
+    expect(windows(worker).at(-1)).toMatchObject({
       kind: 'setWindow',
       subscriptionId: liveId,
       start: 200,

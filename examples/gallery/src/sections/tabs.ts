@@ -1,5 +1,5 @@
-import { defineTabs, type TabsConfiguration } from '@statebloom/ui/tabs';
-import { effect, html, signal, type TemplateResult } from '@statebloom/view/view';
+import { defineTabs } from '@statebloom/ui/tabs';
+import { effect, html, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
@@ -9,7 +9,7 @@ const TAB_LIST_CLASS =
   'inline-flex flex-wrap gap-1 rounded-control border border-border bg-surface-muted p-1';
 // `gallery-tab` marks the selected tab under forced colors (gallery.css).
 const TAB_CLASS =
-  'gallery-tab inline-flex items-center gap-1 rounded-control bg-transparent px-3 py-1.5 text-sm text-app-fg hover:bg-accent-soft hover:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[selected]:bg-[color:var(--accent-strong)] data-[selected]:text-[color:var(--accent-contrast)] data-[selected]:font-medium';
+  'gallery-tab inline-flex items-center gap-1 rounded-control bg-transparent px-3 py-1.5 text-sm text-app-fg hover:bg-accent-soft hover:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[selected]:font-medium';
 
 interface Panel {
   readonly body: string;
@@ -45,22 +45,21 @@ function tabset(
   const tabId = (value: string): string => `${prefix}-tab-${value}`;
   const panelId = (value: string): string => `${prefix}-panel-${value}`;
   const element = document.createElement('sb-tabs');
+  Object.assign(element, {
+    label,
+    orientation,
+    rootClass: TAB_LIST_CLASS,
+    tabClass: TAB_CLASS,
+    tabs: PANELS.map((panel) => ({
+      content: panel.label,
+      id: tabId(panel.value),
+      value: panel.value,
+      ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
+    })),
+  });
+  element.addEventListener('change', () => selected.set(element.value));
   effect(() => {
-    const configuration: TabsConfiguration = {
-      ariaLabel: label,
-      class: TAB_LIST_CLASS,
-      onChange: (value) => selected.set(value),
-      orientation,
-      selected: selected(),
-      tabClass: TAB_CLASS,
-      tabs: PANELS.map((panel) => ({
-        content: panel.label,
-        id: tabId(panel.value),
-        value: panel.value,
-        ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
-      })),
-    };
-    element.configuration = configuration;
+    element.value = selected();
   });
   const panels = live(
     () =>
@@ -77,7 +76,7 @@ function tabset(
           </div>`
       )}`
   );
-  return html`<div class="gallery-stack">${element}${panels}</div>`;
+  return html`<div class="sb-stack">${element}${panels}</div>`;
 }
 
 export const section: GallerySection = {
@@ -106,13 +105,13 @@ export const section: GallerySection = {
     },
   ],
   render: () =>
-    html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Horizontal, with a disabled tab</h3>
+    html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Horizontal, with a disabled tab</h3>
         ${tabset('tabs-h', 'Project sections', 'horizontal')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Vertical (Up and Down arrows)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Vertical (Up and Down arrows)</h3>
         ${tabset('tabs-v', 'Project sections, vertical', 'vertical')}
       </div>
     </div>`,

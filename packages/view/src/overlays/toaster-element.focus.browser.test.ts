@@ -5,8 +5,6 @@
 // from, and inside a modal dialog focus never leaves the dialog. jsdom has no focus order, inertness or
 // top layer, so only a real engine shows these. The toaster, the toast bus and the overlay are bundled
 // by Vite and served from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +21,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,10 +43,11 @@ window.raise = {
 };
 window.openModal = () => {
   const overlay = document.createElement('sb-overlay');
-  document.body.append(overlay);
   const field = document.createElement('input');
   field.id = 'field';
-  overlay.configuration = { content: field, onClose: () => overlay.remove(), title: 'Rename' };
+  Object.assign(overlay, { body: field, heading: 'Rename', open: true });
+  overlay.addEventListener('overlay-close', () => overlay.remove());
+  document.body.append(overlay);
 };
 window.ready = true;
 `;
@@ -81,26 +81,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 interface Where {
   /** The focused element's id, or its tag name when it has none. */
@@ -138,8 +126,7 @@ describe.each(engines)('sb-toaster keyboard focus in %s', (_name, type) => {
   }, scaled(30_000));
 
   beforeEach(async () => {
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   }, scaled(30_000));
 

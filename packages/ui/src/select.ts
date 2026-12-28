@@ -24,6 +24,7 @@
 //   - No `display` on the content: the Root hides it with the `hidden` attribute, which a display
 //     utility would override.
 import { cn } from './cn.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
 /** Options for `selectClass()`. */
@@ -52,12 +53,11 @@ export interface SelectTriggerClassOptions {
   readonly size?: SelectSize;
 }
 
-// size → height floor, padding and type size, matching `input.ts`'s `inputSizes` step for step
-// with `min-h-*` in place of `h-*` (see `selectTriggerClass()` for why the trigger takes a floor).
+// size → the minimum height every control of that size has, padding and type size.
 const selectTriggerSizes: Record<SelectSize, string> = {
-  sm: 'min-h-8 px-3 py-1 text-sm',
-  md: 'min-h-10 px-3 py-2 text-sm',
-  lg: 'min-h-12 px-4 py-2.5 text-base',
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-1 text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-1.5 text-base`,
 };
 
 /** Options for `selectContentClass()`. */
@@ -91,7 +91,7 @@ export function selectClass(options: SelectClassOptions = {}): string {
 /**
  * Field classes for the `<sb-select-trigger>`, matching `<sb-input>`'s field. Purely visual: it
  * selects off the trigger's `:state(open)`, `:state(placeholder)` and `:state(disabled)`, and
- * adds no attribute, listener or element. The open/closed chevron is the trigger's own `::after`. A `min-h-*` floor rather than `<sb-input>`'s fixed `h-*`: in multiple mode the trigger
+ * adds no attribute, listener or element. The open/closed chevron is the trigger's own `::after`. The height is a minimum: in multiple mode the trigger
  * shows every selected label and may wrap. `size` picks the same steps as `<sb-input>`'s `size`.
  *
  * ```ts

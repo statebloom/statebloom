@@ -9,12 +9,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkDocExamples } from '../check-doc-examples.mjs';
+import { exampleFromText } from '../../site/scripts/lib/doc-examples.mjs';
 import { documentedClasses, isCheckedClass, utilityOf } from '../lib/statebloom-doc-examples.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = readFileSync(join(ROOT, 'packages/ui/tokens.css'), 'utf8');
 const variants = readFileSync(join(ROOT, 'packages/ui/variants.css'), 'utf8');
-const stylesheets = [tokens, variants];
+const layout = readFileSync(join(ROOT, 'packages/ui/layout.css'), 'utf8');
+const stylesheets = [tokens, variants, layout];
 const scratch = mkdtempSync(join(tmpdir(), 'statebloom-doc-examples-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -74,6 +76,14 @@ describe('checkDocExamples', () => {
     expect({ missing, stale }).toEqual({ missing: [], stale: [] });
   });
 
+  it('fails a layout class that layout.css does not have, in a class value only', async () => {
+    const { missing } = await checkDocExamples({
+      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-vlist">.'),
+      stylesheets,
+    });
+    expect(missing.map((m: { cls: string }) => m.cls)).toEqual(['sb-colum']);
+  });
+
   it('lets a listed non-example through and fails the entry once it goes stale', async () => {
     const exceptions = { 'README.md': [{ class: 'bg-success', reason: 'shown as a non-example' }] };
     const shown = await checkDocExamples({
@@ -105,6 +115,7 @@ describe('check-doc-examples', () => {
     mkdirSync(join(root, 'packages/ui'), { recursive: true });
     writeFileSync(join(root, 'packages/ui/tokens.css'), tokens);
     writeFileSync(join(root, 'packages/ui/variants.css'), variants);
+    writeFileSync(join(root, 'packages/ui/layout.css'), layout);
     writeFileSync(join(root, 'README.md'), readme);
     const result = spawnSync(
       process.execPath,
@@ -134,5 +145,11 @@ describe('this repository', () => {
     });
     expect(`${result.stdout}${result.stderr}`).toContain('OK check-doc-examples');
     expect(result.status).toBe(0);
+  });
+
+  it('shows the tested translation example in the README of @statebloom/view', () => {
+    const file = 'examples/devtools-demo/src/docs/translation.ts';
+    const sample = exampleFromText(readFileSync(join(ROOT, file), 'utf8'), file, 'translation');
+    expect(readFileSync(join(ROOT, 'packages/view/README.md'), 'utf8')).toContain(sample);
   });
 });

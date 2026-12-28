@@ -3,7 +3,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { button, type ButtonVariant } from './button.js';
 import { tab } from './tab.test.support.js';
 
@@ -38,11 +38,9 @@ describe('toggle button', () => {
             {
               variant,
               attrs: { 'aria-pressed': pressed },
-              on: {
-                click: () => {
-                  pressed = !pressed;
-                  draw();
-                },
+              onClick: () => {
+                pressed = !pressed;
+                draw();
               },
             },
             'Offline'

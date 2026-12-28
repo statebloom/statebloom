@@ -77,6 +77,23 @@ describe('defineView — external inputs (props)', () => {
     expect(el.querySelector('.v')?.textContent).toBe('5:false');
   });
 
+  it.each(['', '  '])('reads an empty number (%j) as an absent attribute', (empty) => {
+    const tag = freshTag();
+    defineView({
+      tag,
+      props: { maxCount: 5, volume: { default: 50, validate: (v: number) => v > 0 } },
+      state: () => ({}),
+      template: (_state, { maxCount, volume }) => html`<i>${maxCount()}:${volume()}</i>`,
+    });
+    const el = document.createElement(tag);
+    el.setAttribute('max-count', empty);
+    mountElement(el, { parent: document.body });
+    expect(el.textContent).toBe('5:50');
+    el.setAttribute('volume', '7');
+    el.setAttribute('volume', empty);
+    expect(el.textContent).toBe('5:50');
+  });
+
   it('reports its observed attributes as the kebab-cased prop names', () => {
     const tag = freshTag();
     const Cls = defineView({

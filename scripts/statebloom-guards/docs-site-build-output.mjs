@@ -72,6 +72,11 @@
 // Wording. No built page outside gallery/ may contain `WITHDRAWN_TERMS`: names of the application
 // StateBloom was extracted from and of its internal design documents, which a reader cannot open.
 //
+// Adopter pages. The Markdown mirrors of `ADOPTER_PAGES` (the pages about tokens, theming and
+// overrides) name no decision record by number, no test or check and no path of this repository:
+// what is for maintainers stays in guides/, behind `site:omit` markers. The one exception is the link
+// to the decision behind the state hooks.
+//
 // Usage: node scripts/statebloom-guards/docs-site-build-output.mjs [--root <dir>]
 //   (pnpm run check:docs-site-build-output, after pnpm run build:site)
 // Exit: 0 every expected file is present and non-empty and the headers cover the pages; 1 a file is
@@ -92,6 +97,7 @@ import {
   NOTICE_URL,
 } from '../../site/scripts/lib/copyright.mjs';
 import { loadGallerySections } from '../../site/scripts/lib/gallery-keys.mjs';
+import { PUBLIC_REPO, publicSourceUrl } from '../../site/scripts/lib/public-repo.mjs';
 import { SITE_URL } from '../../site/scripts/lib/site-url.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, rootFrom, runGuard } from './lib.mjs';
@@ -115,6 +121,7 @@ const MIRROR_SLUGS = [
   'tokens',
   'override-contract',
   'conformance',
+  'conformance/features',
   // One page or index per package and per subpath entry point; the pages an index splits into
   // depend on the exports, so they are not listed (the word-count check covers them).
   'api/view',
@@ -128,14 +135,24 @@ const MIRROR_SLUGS = [
   'api/devtools',
   'api/vite-hmr',
   'api/view/anchor',
+  'api/view/animation',
   'api/view/announcer',
+  'api/view/async',
+  'api/view/content-security-policy',
   'api/view/context',
+  'api/view/controllers',
+  'api/view/dev',
+  'api/view/element',
   'api/view/forms',
+  'api/view/growing-rows',
   'api/view/latency-budget',
+  'api/view/messages',
   'api/view/overlays',
+  'api/view/pre-upgrade',
+  'api/view/primitives',
+  'api/view/shadow',
   'api/view/signals',
   'api/view/table',
-  'api/view/view',
   'api/view/virtual-list',
   'api/ui/forms',
 ];
@@ -152,6 +169,7 @@ const SHIPPED_LINK_FILES = [
   'packages/create-statebloom/template/.agents/skills/statebloom/SKILL.md',
   'packages/create-statebloom/template/AGENTS.md',
   'packages/create-statebloom/template/README.md',
+  'packages/create-statebloom/template-app/README.md',
   'packages/view/src/diagnostic-registry.ts',
 ];
 
@@ -160,6 +178,24 @@ const WITHDRAWN_TERMS = [
   [/\bhost app\b/i, '"host app" (name the application or say "an application")'],
   [/\bAC2\b/, '"AC2" (an internal acceptance-criterion label)'],
   [/§\s?5\.2\b/, '"§5.2" (a section of an internal design document)'],
+];
+
+const ADOPTER_PAGES = ['tokens', 'theming', 'overrides', 'override-contract'];
+const STATE_HOOKS_DECISION = publicSourceUrl(
+  'adrs/0008-headless-state-exposure-styling-contract.md'
+);
+const OTHER_SITE_URL = new RegExp(
+  `https?://(?!${PUBLIC_REPO.slice('https://'.length)})[^\\s)]+`,
+  'g'
+);
+/** What an adopter page may not contain, each with its name. */
+const MAINTAINER_NOTES = [
+  [/\bADR[- ]?\d+/, 'a decision record by number'],
+  [/[\w*-]\.(?:test|spec)\.[cm]?[jt]sx?\b|\bcheck:[a-z][\w-]*/, 'a test or check'],
+  [
+    /(?<![\w@.-])(?:adrs|benchmarks|examples|guides|packages|scripts|site)\/[\w*-][\w.*-]*/,
+    'a path',
+  ],
 ];
 
 /** The longest an API page may be, in words (runs of non-whitespace characters). */
@@ -385,6 +421,28 @@ function apiPageLengthProblems(dist) {
   });
 }
 
+/** What the Markdown mirrors of `ADOPTER_PAGES` under `dist` say that only a maintainer needs, as messages. */
+function adopterPageProblems(dist) {
+  return ADOPTER_PAGES.flatMap((slug) => {
+    const file = join(dist, `${slug}.md`);
+    if (!existsSync(file)) return [];
+    // The copyright line links the repository, and is checked on its own. A path in the address of
+    // another site is not a path of this repository.
+    const text = readFileSync(file, 'utf8')
+      .replace(COPYRIGHT_MARKDOWN, '')
+      .replaceAll(STATE_HOOKS_DECISION, '')
+      .replaceAll(OTHER_SITE_URL, '');
+    return MAINTAINER_NOTES.flatMap(([pattern, name]) => {
+      const found = pattern.exec(text);
+      return found === null
+        ? []
+        : [
+            `${slug}.md: names ${name} of this repository ("${found[0]}"); a reader of the page cannot use it. Keep it in guides/ behind site:omit.`,
+          ];
+    });
+  });
+}
+
 /** The problems of the Pagefind index under `dist`, as messages. */
 function searchIndexProblems(dist) {
   const entry = join(dist, SEARCH_ENTRY);
@@ -426,20 +484,27 @@ function mirrorProblems(dist) {
   });
 }
 
+/** A script or style with its content, a comment, or a tag, whose name is the second group. */
+const MARKUP =
+  /<(script|style)\b[\s\S]*?<\/\1\b[^>]*>|<!--(?:-?>|[\s\S]*?--!?>)|<\/?([a-z][\w-]*)[^>]*>/gi;
+const INLINE_TAG = /^(?:a|abbr|b|code|em|i|mark|small|span|strong)$/i;
+
 /**
  * The text of an HTML page as a reader sees it: scripts, styles and comments dropped, inline tags
  * removed without a gap and other tags replaced by a space, character references decoded, whitespace
- * collapsed.
+ * collapsed. The markup is read once, so what is left of it cannot join to a tag.
  */
-const textOf = (html) =>
-  decodeEntities(
-    html
-      .replaceAll(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ' ')
-      .replaceAll(/<\/?(?:a|abbr|b|code|em|i|mark|small|span|strong)\b[^>]*>/gi, '')
-      .replaceAll(/<[^>]*>/g, ' ')
-  )
+function textOf(html) {
+  let text = '';
+  let from = 0;
+  for (const { 0: markup, 2: tag, index } of html.matchAll(MARKUP)) {
+    text += html.slice(from, index) + (INLINE_TAG.test(tag) ? '' : ' ');
+    from = index + markup.length;
+  }
+  return decodeEntities(text + html.slice(from))
     .replaceAll(/\s+/g, ' ')
     .trim();
+}
 
 /** The built HTML pages under `dist` (gallery/index.html included) that do not show the copyright notice, as messages. */
 function htmlCopyrightProblems(dist) {
@@ -709,7 +774,9 @@ function headerProblems(dist) {
   for (const file of htmlFiles(dist)) {
     const page = file.slice(dist.length + 1);
     const html = readFileSync(file, 'utf8');
-    for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    for (const [, attributes, body] of html.matchAll(
+      /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\s/][^>]*)?>/gi
+    )) {
       if (/\ssrc\s*=/i.test(attributes)) continue;
       const type = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1]?.toLowerCase();
       if (type !== undefined && !EXECUTABLE_SCRIPT_TYPES.has(type)) continue;
@@ -718,7 +785,7 @@ function headerProblems(dist) {
           `${page}: an inline script is not covered by the policy; make it an external file or add 'sha256-${createHash('sha256').update(body).digest('base64')}' to script-src in _headers.`
         );
     }
-    for (const [, body] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    for (const [, body] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style(?:[\s/][^>]*)?>/gi)) {
       if (!styleSources.includes("'unsafe-inline'") && !allowsHash(styleSources, body))
         problems.push(
           `${page}: an inline <style> element is not covered by the policy; make it an external file or add 'sha256-${createHash('sha256').update(body).digest('base64')}' to style-src in _headers.`
@@ -762,13 +829,14 @@ function main(argv) {
     ...searchIndexProblems(dist),
     ...mirrorProblems(dist),
     ...apiPageLengthProblems(dist),
+    ...adopterPageProblems(dist),
     ...linkProblems(dist),
     ...shippedLinkProblems(root, dist),
   ];
   for (const problem of problems) console.log(`FAIL ${problem}`);
   if (failed > 0 || problems.length > 0) {
     console.log(
-      `FAIL docs-site-build-output: ${failed} expected file(s) missing or empty, ${problems.length} header, inline-content, skip-link, code block, code contrast, example marker, Markdown mirror, copyright notice, search index, page length, wording or link problem(s).`
+      `FAIL docs-site-build-output: ${failed} expected file(s) missing or empty, ${problems.length} header, inline-content, skip-link, code block, code contrast, example marker, Markdown mirror, copyright notice, search index, page length, wording, adopter page or link problem(s).`
     );
     return 1;
   }

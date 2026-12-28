@@ -1,14 +1,13 @@
-// The `@statebloom/view/forms` subpath barrel: form primitives. It holds the stateless
+// The `@statebloom/view/forms` entry point: form primitives. It holds the stateless
 // `field()`/`fieldA11y()` label↔control primitive, `fieldArray()`, `formErrorSummary()`, and the
 // `FormAssociatedElement` `attachInternals()` base with draft→commit semantics and per-field
-// Zod-issue surfacing. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms`
+// Zod-issue surfacing, `formControl()`, which gives any element the members of a native form
+// control, and `formValue()`, which makes a `defineView` element one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms`
 // because it composes `@statebloom/ui` primitives, and the package graph runs `@statebloom/ui` ->
 // `@statebloom/view`, never the reverse (design_system_authoring.md §5k Rule 1).
-// No i18n or application coupling: the host
-// injects message text and locale-change re-rendering via `configureDefaultFormMessages` /
-// `refreshMountedForms`, and validation is a plain `FormSchemaResult` discriminated union (no Zod
-// dependency). Also re-exported through the root barrel; this subpath is a tree-shakeable subset of
-// the root export, like `signals` / `latency-budget`.
+// No i18n or application coupling: message text comes from the message catalog
+// (`@statebloom/view/messages`), and validation is a plain `FormSchemaResult` discriminated union (no Zod
+// dependency). None of it is on the root entry.
 export { field, fieldA11y, type FieldControlBinding, type FieldOptions } from './field.js';
 export { fieldArray, type FieldArrayOptions } from './field-array.js';
 export {
@@ -18,11 +17,29 @@ export {
 } from './form-error-summary.js';
 export {
   FormAssociatedElement,
-  configureDefaultFormMessages,
   formClasses,
-  refreshMountedForms,
-  type ConstraintViolation,
-  type FormMessages,
-  type FormSchemaIssue,
   type FormSchemaResult,
 } from './form-associated-element.js';
+export {
+  formControl,
+  type ConstraintViolation,
+  type FormControlClass,
+  type FormControlElement,
+  type FormSubmission,
+  type NativeFormControl,
+} from './form-control.js';
+export { formValue } from './form-value.js';
+export type {
+  FieldViolation,
+  FormAssociation,
+  FormField,
+  FormValueOptions,
+  FormViewHost,
+  FormViewMembers,
+  ValueConversion,
+} from './form-value-types.js';
+export { reportChange, reportChoice, reportInput } from './value-events.js';
+export { formMessageSource } from './form-text.js';
+// Also on `/messages`, which has the texts of every element: a `FormSchemaResult` is made of these issues,
+// and the element's `messages` property takes these texts.
+export type { FormMessages, FormSchemaIssue } from '../messages.js';

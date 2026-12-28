@@ -1,25 +1,41 @@
-// Checkbox Group: derivation, toggle-all, and structure coverage. Composes the real
-// `CheckboxElement` (via `checkboxGroup()`'s own `defineCheckbox()` call) rather than a stand-in, so
-// role/aria-checked/data-state assertions exercise the actual rendered primitive, like
-// `checkbox.a11y.test.ts`'s own mounted assertions.
+// `<sb-checkbox-group>`: the derived summary, the roles and names, and the keys of its boxes.
 import './test-setup.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHECKBOX_DEFAULT_TAG, CheckboxElement } from './checkbox.js';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import {
-  checkboxGroup,
-  checkboxGroupSummaryState,
+  type CheckboxGroupElement,
   type CheckboxGroupItem,
+  checkboxGroupSummaryState,
+  defineCheckboxGroup,
 } from './checkbox-group.js';
 
-afterEach(() => {
-  document.body.replaceChildren();
-});
+beforeAll(() => defineCheckboxGroup());
+afterEach(() => document.body.replaceChildren());
 
 const ITEMS: readonly CheckboxGroupItem[] = [
-  { checked: false, label: 'Free', value: 'free' },
-  { checked: false, label: 'Pro', value: 'pro' },
-  { checked: false, disabled: true, label: 'Enterprise', value: 'enterprise' },
+  { label: 'Free', value: 'free' },
+  { label: 'Pro', value: 'pro' },
+  { disabled: true, label: 'Enterprise', value: 'enterprise' },
 ];
+
+const boxes = (element: Element): HTMLButtonElement[] => [
+  ...element.querySelectorAll<HTMLButtonElement>('[role="checkbox"]'),
+];
+/** `aria-checked` of "select all", then of each item. */
+const states = (element: Element): Array<string | null> =>
+  boxes(element).map((box) => box.getAttribute('aria-checked'));
+
+function mount(options: Partial<CheckboxGroupElement> = {}) {
+  const el = Object.assign(document.createElement('sb-checkbox-group'), {
+    items: ITEMS,
+    label: 'Plans',
+    ...options,
+  });
+  const onChange = vi.fn();
+  el.addEventListener('change', () => onChange(el.value));
+  document.body.append(el);
+  return { el, onChange };
+}
 
 describe('checkboxGroupSummaryState — the pure derivation', () => {
   it('all checked -> checked', () => {
@@ -41,410 +57,133 @@ describe('checkboxGroupSummaryState — the pure derivation', () => {
   });
 });
 
-describe('checkboxGroup — structure', () => {
-  it('renders a <fieldset><legend> with the group label, plus one summary + N item checkboxes', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-
-    expect(element.tagName).toBe('FIELDSET');
-    const legend = element.querySelector('legend');
-    expect(legend?.textContent).toBe('Plans');
-
-    const checkboxes = element.querySelectorAll('[role="checkbox"]');
-    expect(checkboxes).toHaveLength(4); // 1 summary + 3 items
-  });
-
-  it('the summary defaults to "Select all", overridable via selectAllLabel', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({
-      items: ITEMS,
-      label: 'Plans',
-      onChange,
-      selectAllLabel: 'Toggle everything',
-    });
-    document.body.append(element);
-    const labels = Array.from(element.querySelectorAll('label')).map((l) => l.textContent?.trim());
-    expect(labels).toContain('Toggle everything');
-  });
-
-  it('carries no fixed height utility on the fieldset', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    expect(element.className).not.toMatch(/(^|\s)h-\d/);
-  });
-});
-
-describe('checkboxGroup — derived summary state renders correctly', () => {
-  function summaryControl(element: HTMLFieldSetElement): HTMLElement {
-    const control = element.querySelector<HTMLElement>('[role="checkbox"]');
-    if (!control) throw new Error('summary control not rendered');
-    return control;
-  }
-
-  it('none checked -> summary renders unchecked', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    expect(summaryControl(element)).toHaveAttribute('data-state', 'unchecked');
-    expect(summaryControl(element)).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('some checked -> summary renders indeterminate', () => {
-    const onChange = vi.fn();
-    const items = ITEMS.map((i) => (i.value === 'free' ? { ...i, checked: true } : i));
-    const { element } = checkboxGroup({ items, label: 'Plans', onChange });
-    expect(summaryControl(element)).toHaveAttribute('data-state', 'indeterminate');
-    expect(summaryControl(element)).toHaveAttribute('aria-checked', 'mixed');
-  });
-
-  it('all checked -> summary renders checked', () => {
-    const onChange = vi.fn();
-    const items = ITEMS.map((i) => ({ ...i, checked: true }));
-    const { element } = checkboxGroup({ items, label: 'Plans', onChange });
-    expect(summaryControl(element)).toHaveAttribute('data-state', 'checked');
-    expect(summaryControl(element)).toHaveAttribute('aria-checked', 'true');
-  });
-});
-
-describe('checkboxGroup — toggle-all (summary activation)', () => {
-  it('activating the summary checks every NON-disabled item, calling onChange with the full derived array', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    const summary = element.querySelector<HTMLElement>('[role="checkbox"]');
-    if (!summary) throw new Error('summary not rendered');
-
-    summary.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    expect(onChange).toHaveBeenLastCalledWith([
-      { checked: true, label: 'Free', value: 'free' },
-      { checked: true, label: 'Pro', value: 'pro' },
-      { checked: false, disabled: true, label: 'Enterprise', value: 'enterprise' },
-    ]);
-  });
-
-  it('the disabled item is skipped by toggle-all — its checked state is untouched', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    const summary = element.querySelector<HTMLElement>('[role="checkbox"]');
-    summary?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const lastCall = onChange.mock.calls.at(-1)?.[0] as readonly CheckboxGroupItem[];
-    const enterprise = lastCall.find((i) => i.value === 'enterprise');
-    expect(enterprise?.checked).toBe(false);
-  });
-
-  it('re-renders the summary to indeterminate after toggling all on, then one item off', () => {
-    // Re-queried by index for readability only: a cross-element update keeps every node in place
-    // (pinned by the "cross-element updates happen in place" suite below).
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    element
-      .querySelectorAll<HTMLElement>('[role="checkbox"]')[0]!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true })); // summary: all on
-    element
-      .querySelectorAll<HTMLElement>('[role="checkbox"]')[1]!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true })); // free: back off
-    const summary = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[0]!;
-    expect(summary).toHaveAttribute('data-state', 'indeterminate');
-  });
-});
-
-describe('checkboxGroup — Enter does not toggle', () => {
-  it('Enter keydown is default-prevented on the select-all box and on an item, so no native click follows', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-    const boxes = element.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    for (const box of [boxes[0]!, boxes[1]!]) {
-      const down = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' });
-      box.dispatchEvent(down);
-      expect(down.defaultPrevented).toBe(true);
-      if (!down.defaultPrevented) box.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    }
-    expect(onChange).not.toHaveBeenCalled();
-  });
-});
-
-describe('checkboxGroup — key repeat', () => {
-  const hold = (box: HTMLElement): void => {
-    for (const repeat of [false, true, true]) {
-      box.dispatchEvent(
-        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: ' ', repeat })
-      );
-    }
-  };
-
-  it('a repeated Space on the select-all box toggles the group once', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-    const summary = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[0]!;
-    hold(summary);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    // Select-all checks every enabled item; a second toggle would have unchecked them again.
-    expect(onChange).toHaveBeenLastCalledWith([
-      expect.objectContaining({ value: 'free', checked: true }),
-      expect.objectContaining({ value: 'pro', checked: true }),
-      expect.objectContaining({ value: 'enterprise', checked: false }),
-    ]);
-  });
-
-  it('a repeated Space on an item toggles that item once', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-    const pro = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[2]!; // [summary, free, pro, enterprise]
-    hold(pro);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenLastCalledWith([
-      expect.objectContaining({ value: 'free', checked: false }),
-      expect.objectContaining({ value: 'pro', checked: true }),
-      expect.objectContaining({ value: 'enterprise', checked: false }),
-    ]);
-  });
-});
-
-describe('checkboxGroup — individual item toggling', () => {
-  it('toggling one item calls onChange with only that item flipped, and re-derives the summary', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    const pro = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[2]!; // [summary, free, pro, enterprise]
-    pro.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    expect(onChange).toHaveBeenLastCalledWith([
-      { checked: false, label: 'Free', value: 'free' },
-      { checked: true, label: 'Pro', value: 'pro' },
-      { checked: false, disabled: true, label: 'Enterprise', value: 'enterprise' },
-    ]);
-    // The summary re-derives in place; the re-query is not load-bearing.
-    const summary = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[0]!;
-    expect(summary).toHaveAttribute('data-state', 'indeterminate');
-  });
-
-  it('a disabled item does not toggle on click', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    const enterprise = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[3]!;
-    enterprise.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onChange).not.toHaveBeenCalled();
-  });
-});
-
-describe('checkboxGroup — group disabled', () => {
-  it('options.disabled disables the fieldset AND every rendered checkbox, including the summary', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({
-      disabled: true,
-      items: ITEMS,
-      label: 'Plans',
-      onChange,
-    });
-    expect(element.disabled).toBe(true);
-    const checkboxes = element.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    for (const cb of checkboxes) {
-      expect(cb).toHaveAttribute('data-disabled');
-    }
-    checkboxes[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onChange).not.toHaveBeenCalled();
-  });
-});
-
-describe('checkboxGroup — update()', () => {
-  it('external update() re-renders every checkbox from the new items', () => {
-    const onChange = vi.fn();
-    const { element, update } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    update(ITEMS.map((i) => ({ ...i, checked: true })));
-    const checkboxes = element.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    // free + pro checked (enterprise stays as authored: false, but its own checked flag was also set
-    // true by this update; disabled items are still individually toggleable via a direct update()).
-    expect(checkboxes[1]).toHaveAttribute('data-state', 'checked');
-    expect(checkboxes[2]).toHaveAttribute('data-state', 'checked');
-  });
-});
-
-describe('checkboxGroup — destroy()', () => {
-  it('removes the fieldset from the DOM', () => {
-    const onChange = vi.fn();
-    const { destroy, element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-    expect(document.body.contains(element)).toBe(true);
-    destroy();
-    expect(document.body.contains(element)).toBe(false);
-  });
-});
-
-describe('checkboxGroup — layout threading', () => {
-  it('threads layout onto every rendered checkbox (summary + items)', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({
-      items: ITEMS,
-      label: 'Plans',
-      layout: 'card',
-      onChange,
-    });
-    // Card layout nests the button inside the label — see checkbox.a11y.test.ts's structural test.
-    const labels = element.querySelectorAll('label');
-    for (const label of labels) {
-      const button = label.querySelector('[role="checkbox"]');
-      expect(label.contains(button)).toBe(true);
-    }
-  });
-});
-
-// `FormAssociatedElement`'s default `configurationIdentity()` is always-equal, so a new `checked`
-// pushed onto an already-configured element would be dropped. `CheckboxElement` overrides that
-// identity, so the group updates its children in place instead of recreating their DOM nodes. These
-// assertions pin that: the node must be the same element across a cross-element update, and focus
-// must survive without any explicit save/restore.
-describe('checkboxGroup — cross-element updates happen in place', () => {
-  it('update() mutates the EXISTING checkbox nodes — no DOM recreation', () => {
-    const onChange = vi.fn();
-    const { element, update } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    const before = [...element.querySelectorAll(CHECKBOX_DEFAULT_TAG)];
-    // Guard against this test going vacuous: an empty `before` (e.g. a query with the wrong tag
-    // name) would make the identity loop below pass trivially.
-    expect(before).toHaveLength(ITEMS.length + 1); // the N items + the summary
-
-    update(ITEMS.map((i) => ({ ...i, checked: true })));
-
-    const after = [...element.querySelectorAll(CHECKBOX_DEFAULT_TAG)];
-    expect(after).toHaveLength(before.length);
-    for (const [index, node] of after.entries()) {
-      expect(node).toBe(before[index]);
-    }
-    expect(element.querySelectorAll('[role="checkbox"][data-state="checked"]')).toHaveLength(
-      before.length
+describe('<sb-checkbox-group> structure', () => {
+  it('is a group named by its legend, with "select all" and one box per item', () => {
+    const { el } = mount();
+    const group = page.getByRole('group', { exact: true, name: 'Plans' }).element();
+    expect(group).toBe(el.querySelector('fieldset'));
+    expect(boxes(group).map((box) => box.getAttribute('aria-labelledby'))).toEqual(
+      [...el.querySelectorAll('label')].map((label) => label.id)
     );
+    for (const name of ['Select all', 'Free', 'Pro', 'Enterprise']) {
+      expect(page.getByRole('checkbox', { exact: true, name }).elements()).toHaveLength(1);
+    }
+    expect(group.className).not.toMatch(/(^|\s)h-\d/);
   });
 
-  it('toggling one item updates the summary node in place, keeping focus on the clicked item', () => {
-    const onChange = vi.fn();
-    const { element } = checkboxGroup({ items: ITEMS, label: 'Plans', onChange });
-    document.body.append(element);
-    const controls = element.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    const summaryBefore = controls[0];
-    const firstItem = controls[1]!;
-
-    firstItem.focus();
-    firstItem.click();
-
-    // The summary re-derived to mixed without being replaced...
-    const summaryAfter = element.querySelectorAll<HTMLElement>('[role="checkbox"]')[0];
-    expect(summaryAfter).toBe(summaryBefore);
-    expect(summaryAfter).toHaveAttribute('aria-checked', 'mixed');
-    // ...and the clicked item kept both its node identity and the real focus.
-    expect(element.querySelectorAll<HTMLElement>('[role="checkbox"]')[1]).toBe(firstItem);
-    expect(document.activeElement).toBe(firstItem);
-  });
-});
-
-describe('checkboxGroup — update() merges by value', () => {
-  const a = { checked: false, label: 'A', value: 'a' };
-  const b = { checked: true, label: 'B', value: 'b' };
-
-  it('after a delta update, clicking A still emits B unchanged', () => {
-    const onChange = vi.fn();
-    const group = checkboxGroup({ items: [a, b], label: 'Choices', onChange });
-    document.body.append(group.element);
-    group.update([{ ...a, checked: true }]);
-    group.element.querySelectorAll<HTMLElement>('[role="checkbox"]')[1]!.click();
-    expect(onChange).toHaveBeenLastCalledWith([{ ...a, checked: false }, b]);
+  it('takes its name from an outside label, whose click moves focus and checks nothing', () => {
+    document.body.innerHTML =
+      '<label for="g">Channels</label><sb-checkbox-group id="g"></sb-checkbox-group>';
+    const el = document.querySelector('sb-checkbox-group')!;
+    expect(el.childElementCount).toBe(0); // nothing without items
+    el.items = ITEMS;
+    el.focus(); // does the pending render first
+    expect(page.getByRole('group', { exact: true, name: 'Channels' }).elements()).toHaveLength(1);
+    el.blur();
+    document.querySelector('label')!.click();
+    expect(document.activeElement).toBe(boxes(el)[0]);
+    expect(el.value).toEqual([]);
   });
 
-  it('items whose value was not present at construction are ignored', () => {
-    const onChange = vi.fn();
-    const group = checkboxGroup({ items: [a, b], label: 'Choices', onChange });
-    document.body.append(group.element);
-    group.update([{ checked: true, label: 'Z', value: 'z' }]);
-    const boxes = group.element.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    expect(boxes).toHaveLength(3);
-    boxes[1]!.click();
-    expect(onChange).toHaveBeenLastCalledWith([{ ...a, checked: true }, b]);
+  it('nests each box in its label in the card layout', () => {
+    const { el } = mount({ layout: 'card' });
+    const labels = [...el.querySelectorAll('label')];
+    expect(labels.map((label) => label.querySelector('[role="checkbox"]'))).toEqual(boxes(el));
   });
-});
 
-describe('checkboxGroup — one click renders O(1) checkboxes', () => {
-  it('one item click in a 50-item group renders at most that item and the summary', () => {
-    const items = Array.from({ length: 50 }, (_unused, i) => ({
-      checked: false,
-      label: `Item ${i}`,
-      value: `v${i}`,
-    }));
-    const group = checkboxGroup({ items, label: 'Many', onChange: () => {} });
-    document.body.append(group.element);
-    const proto = CheckboxElement.prototype as unknown as { template(): unknown };
-    const spy = vi.spyOn(proto, 'template');
-    group.element.querySelectorAll<HTMLElement>('[role="checkbox"]')[1]!.click();
-    expect(spy.mock.calls.length).toBeLessThanOrEqual(4);
-    spy.mockRestore();
-  });
-});
-
-// A group inside a `<form>` submits like a native set of same-named checkboxes. jsdom's
-// `attachInternals()` has no `setFormValue` (see `checkbox.a11y.test.ts`'s form-association note), so
-// a real `FormData` cannot see a form-associated custom element here; the submission is asserted as
-// each item host's `name` attribute (what the browser keys the entry by) plus its serialized value.
-describe('checkboxGroup inside a <form>', () => {
-  it('each checked item submits its value under `name`; the summary submits nothing', () => {
-    const { element } = checkboxGroup({
-      items: [
-        { checked: true, label: 'Free', value: 'free' },
-        { checked: false, label: 'Pro', value: 'pro' },
-        { checked: true, label: 'Team', value: 'team' },
-      ],
-      label: 'Plans',
-      name: 'plans',
-      onChange: () => {},
+  it('shows its options: the summary name, the marker, test ids and classes', async () => {
+    const { el } = mount({
+      items: [{ label: 'Free', testId: 'free', value: 'free' }],
+      required: true,
+      rootClass: 'gap-4',
+      selectAllLabel: 'Everything',
+      testId: 'plans',
     });
-    const form = document.createElement('form');
-    form.append(element);
-    document.body.append(form);
-    const [summary, ...items] = element.querySelectorAll<CheckboxElement>(CHECKBOX_DEFAULT_TAG);
-    const submitted = items
-      .filter((item) => item.getAttribute('name') !== null && item.serializedFormValue !== null)
-      .map((item) => [item.getAttribute('name'), item.serializedFormValue]);
-    expect(submitted).toEqual([
-      ['plans', 'free'],
-      ['plans', 'team'],
-    ]);
-    expect(summary!.hasAttribute('name')).toBe(false);
+    expect(el.querySelector('legend')!.textContent).toBe('Plans *');
+    expect(el.querySelector('label')!.textContent!.trim()).toBe('Everything');
+    expect(boxes(el).map((box) => box.dataset.testid)).toEqual(['plans.select-all', 'free']);
+    expect(el.querySelector('fieldset')).toHaveClass('gap-4');
+    el.selectAllLabel = undefined;
+    el.messages = { selectAll: 'All plans' };
+    await el.updateComplete;
+    expect(el.querySelector('label')!.textContent!.trim()).toBe('All plans');
   });
 });
 
-describe('checkboxGroup disabled items in a <form>', () => {
-  it('a disabled checked item submits nothing ', () => {
-    const group = checkboxGroup({
-      items: [
-        { checked: true, disabled: true, label: 'Enterprise', value: 'enterprise' },
-        { checked: true, label: 'Team', value: 'team' },
-      ],
-      label: 'Plans',
-      name: 'plans',
-      onChange: () => {},
-    });
-    const form = document.createElement('form');
-    form.append(group.element);
-    document.body.append(form);
-    const [, enterprise, team] =
-      group.element.querySelectorAll<CheckboxElement>(CHECKBOX_DEFAULT_TAG);
-    expect(enterprise!.serializedFormValue).toBeNull();
-    expect(team!.serializedFormValue).toBe('team'); // enabled controls unchanged
+describe('<sb-checkbox-group> summary and keys', () => {
+  it.each([
+    [[], 'false'],
+    [['free'], 'mixed'],
+    [['free', 'pro'], 'true'],
+  ])('with %j the summary is %s', (value, expected) => {
+    const { el } = mount({ value });
+    expect(states(el)[0]).toBe(expected);
+  });
 
-    // re-assigning disabled: false restores the value without a draft rebuild
-    enterprise!.configuration = {
-      checked: true,
-      disabled: false,
-      label: 'Enterprise',
-      name: 'plans',
-      value: 'enterprise',
-    };
-    expect(enterprise!.serializedFormValue).toBe('enterprise');
-    enterprise!.configuration = {
-      checked: true,
-      disabled: true,
-      label: 'Enterprise',
-      name: 'plans',
-      value: 'enterprise',
-    };
-    expect(enterprise!.serializedFormValue).toBeNull();
+  it('"select all" checks every enabled item, then clears them', async () => {
+    const { el, onChange } = mount();
+    boxes(el)[0]!.click();
+    await el.updateComplete;
+    expect(states(el)).toEqual(['true', 'true', 'true', 'false']);
+    boxes(el)[0]!.click();
+    expect(onChange.mock.calls).toEqual([[['free', 'pro']], [[]]]);
+  });
+
+  it('reports nothing for a "select all" that changes nothing, and for a disabled item', () => {
+    const { el, onChange } = mount({
+      items: [
+        { checked: true, disabled: true, label: 'Free', value: 'free' },
+        { disabled: true, label: 'Pro', value: 'pro' },
+      ],
+    });
+    const heard = vi.fn();
+    el.addEventListener('input', heard);
+    for (const box of boxes(el)) box.click();
+    expect(heard).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(el.value).toEqual(['free']);
+  });
+
+  it('a held Space toggles once, and Enter submits the form in place of toggling', () => {
+    const { el, onChange } = mount();
+    const form = document.createElement('form');
+    const submit = vi.fn((event: Event) => event.preventDefault());
+    form.addEventListener('submit', submit);
+    document.body.append(form);
+    form.append(el);
+    const press = (key: string, repeat: boolean): boolean =>
+      boxes(el)[1]!.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, repeat })
+      );
+    for (const repeat of [false, true, true]) expect(press(' ', repeat)).toBe(false);
+    expect(onChange.mock.calls).toEqual([[['free']]]);
+    expect(press('Enter', false)).toBe(false);
+    expect(submit).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('disables every box', async () => {
+    const { el, onChange } = mount({ disabled: true });
+    expect(el.querySelector('fieldset')).toBeDisabled();
+    expect(boxes(el).every((box) => box.disabled)).toBe(true);
+    for (const box of boxes(el)) box.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('one click changes the box and the summary, and no other node', async () => {
+    const { el } = mount({
+      items: Array.from({ length: 50 }, (_, i) => ({ label: `Item ${i}`, value: `v${i}` })),
+    });
+    const touched = new Set<Element>();
+    const observer = new MutationObserver((records) => {
+      for (const { target } of records) touched.add((target as Element).closest('button')!);
+    });
+    observer.observe(el, { attributes: true, childList: true, subtree: true });
+    const [all, first] = boxes(el);
+    first!.click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(touched.size).toBeGreaterThan(0));
+    observer.disconnect();
+    expect(touched).toEqual(new Set([all, first]));
   });
 });

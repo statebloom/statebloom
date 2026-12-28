@@ -1,6 +1,6 @@
 /*
  * The gallery's own page layout and chrome. Plain CSS, coloured only from the @statebloom/ui tokens
- * (`var(--app-bg)`, `var(--app-fg)`, `var(--border)`…), so the page follows every theme the
+ * (`var(--sb-app-bg)`, `var(--sb-app-fg)`, `var(--sb-border)`…), so the page follows every theme the
  * primitives do. Loaded after @statebloom/ui/styles.css and themes/catppuccin.css.
  *
  * Sections may use the layout helpers at the end of this file (README.md, "Adding a section").
@@ -12,8 +12,8 @@
  */
 
 html {
-  background: var(--app-bg);
-  color: var(--app-fg);
+  background: var(--sb-app-bg);
+  color: var(--sb-app-fg);
 }
 
 body {
@@ -25,7 +25,7 @@ body {
 .gallery-header h1,
 .gallery-toc :is(h2, h3),
 .gallery-section > h2,
-.gallery-label {
+.gallery-section h3.sb-heading {
   line-height: 1.25;
 }
 
@@ -45,7 +45,7 @@ body {
 
 .gallery-skip:focus-visible,
 :where(.gallery-header, .gallery-toc) a:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--sb-focus-ring);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -58,9 +58,9 @@ body {
   top: -100vh;
   z-index: 1;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--sb-border-strong);
   border-radius: 0.375rem;
-  background: var(--surface);
+  background: var(--sb-surface);
 }
 
 .gallery-skip:focus {
@@ -69,7 +69,7 @@ body {
 
 .gallery-header {
   padding: 1.5rem clamp(1rem, 4vw, 2.5rem);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border);
 }
 
 .gallery-header h1 {
@@ -89,7 +89,7 @@ body {
 
 .gallery-toc {
   padding: 1rem clamp(1rem, 4vw, 2.5rem);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border);
 }
 
 .gallery-toc h2 {
@@ -100,7 +100,7 @@ body {
 .gallery-toc h3 {
   margin: 0.75rem 0 0.25rem;
   font-size: 0.875rem;
-  color: var(--text-muted);
+  color: var(--sb-text-muted);
 }
 
 .gallery-toc ul {
@@ -124,7 +124,7 @@ body {
 
 .gallery-section {
   padding-block: 2rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border);
   scroll-margin-top: 1rem;
 }
 
@@ -148,15 +148,15 @@ body {
 
 .gallery-module code {
   padding: 0.125rem 0.375rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sb-border);
   border-radius: 0.25rem;
-  background: var(--surface-muted);
+  background: var(--sb-surface-muted);
 }
 
 .gallery-demo {
   min-width: 0;
   padding: 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sb-border);
   border-radius: 0.5rem;
   overflow-x: auto;
 }
@@ -164,10 +164,10 @@ body {
 .gallery-error {
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--danger-soft-border);
+  border: 1px solid var(--sb-danger-soft-border);
   border-radius: 0.375rem;
-  background: var(--danger-soft);
-  color: var(--danger-soft-text);
+  background: var(--sb-danger-soft);
+  color: var(--sb-danger-soft-text);
 }
 
 @media (min-width: 60rem) {
@@ -182,7 +182,7 @@ body {
     max-height: 100vh;
     overflow-y: auto;
     border-bottom: none;
-    border-inline-end: 1px solid var(--border);
+    border-inline-end: 1px solid var(--sb-border);
     box-sizing: border-box;
   }
 }
@@ -190,7 +190,7 @@ body {
 /* The copyright notice: the docs site adds it to its copy of the gallery (site/scripts/sync-gallery.mjs). */
 .gallery-footer {
   padding: 1rem clamp(1rem, 4vw, 2.5rem);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sb-border);
   font-size: 0.875rem;
 }
 
@@ -222,48 +222,6 @@ html[data-view='section']
   display: none;
 }
 
-/* Layout helpers for section demos. */
-
-/* A column of blocks: groups of a demo, or a label above its row. */
-.gallery-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-/* A wrapping row of controls, vertically centred. */
-.gallery-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-/* Equal-width cells, as many per line as fit at 16rem, one per line on a narrow screen. */
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 1.25rem;
-  align-items: start;
-}
-
-/* Caps a full-width control (a text field, a card) at a readable width. */
-.gallery-narrow {
-  width: 100%;
-  max-width: 24rem;
-  min-width: 0;
-}
-
-/* The small heading above a group of examples: `<h3 class="gallery-label">Sizes</h3>`. */
-.gallery-label {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
 /* The keyboard table under a demo (src/keys-table.ts). */
 .gallery-keys {
   margin-top: 1rem;
@@ -271,7 +229,7 @@ html[data-view='section']
 }
 
 .gallery-keys h3 {
-  margin-bottom: 0.5rem;
+  margin: 0 0 0.5rem;
 }
 
 .gallery-keys table {
@@ -283,13 +241,13 @@ html[data-view='section']
 .gallery-keys th,
 .gallery-keys td {
   padding: 0.375rem 0.75rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border);
   text-align: start;
   vertical-align: top;
 }
 
 .gallery-keys thead th {
-  color: var(--text-muted);
+  color: var(--sb-text-muted);
   font-weight: 600;
 }
 
@@ -301,9 +259,9 @@ html[data-view='section']
 .gallery-keys kbd {
   display: inline-block;
   padding: 0.0625rem 0.375rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--sb-border-strong);
   border-radius: 0.25rem;
-  background: var(--surface-muted);
+  background: var(--sb-surface-muted);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
@@ -313,47 +271,50 @@ html[data-view='section']
    the sticky header inline; the page colours the rest, from the tokens, under `[data-vlist]`. A
    `forced-colors` rule keeps the cursor row and the selected rows visible where backgrounds are
    replaced. The class is on the container, or on the tag of the element form, whose grid is inside. */
-/* The header row and six data rows of 36px, so no row is cut by the bottom edge. */
+/* The header row and six data rows, so no row is cut by the bottom edge at any text size. */
 .gallery-vlist {
-  height: 252px;
-  border: 1px solid var(--border);
+  height: calc(7 * (1lh + 0.75rem));
+  border: 1px solid var(--sb-border);
   border-radius: 0.375rem;
-  background: var(--surface);
+  background: var(--sb-surface);
 }
 
 .gallery-vlist:focus-visible,
 .gallery-vlist > [role='grid']:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--sb-focus-ring);
   outline-offset: 2px;
 }
 
 .gallery-vlist [role='columnheader'] {
   padding-inline: 0.75rem;
-  color: var(--text-muted);
+  color: var(--sb-text-muted);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .gallery-vlist [role='row'][aria-rowindex='1'] {
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-muted);
+  border-bottom: 1px solid var(--sb-border);
+  background: var(--sb-surface-muted);
 }
 
 .gallery-vlist [role='gridcell'] {
   padding-inline: 0.75rem;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+/* Rows that are as high as their text have only the room the page gives them. */
+.gallery-vlist-growing :is([role='columnheader'], [role='gridcell']) {
+  padding-block: 0.375rem;
 }
 
 .gallery-vlist [data-selected] {
-  background: var(--accent-soft);
-  color: var(--accent-soft-text);
-  border-inline-start: 0.25rem solid var(--accent-soft-text);
+  background: var(--sb-accent-soft);
+  color: var(--sb-accent-soft-text);
+  border-inline-start: 0.25rem solid var(--sb-accent-soft-text);
   box-sizing: border-box;
 }
 
 .gallery-vlist [data-cursor] {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--sb-focus-ring);
   outline-offset: -2px;
 }
 
@@ -372,7 +333,7 @@ html[data-view='section']
 }
 
 .gallery-vlist [data-active-cell] {
-  outline: 2px dashed var(--focus-ring);
+  outline: 2px dashed var(--sb-focus-ring);
   outline-offset: -2px;
 }
 

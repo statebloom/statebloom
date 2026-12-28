@@ -46,9 +46,7 @@ describe('re-insertion', () => {
   it('keeps the size the user set', () => {
     const { el, handle } = mount();
     const changes: number[] = [];
-    el.addEventListener('change', (e) =>
-      changes.push((e as CustomEvent<{ value: number }>).detail.value)
-    );
+    el.addEventListener('change', (e) => changes.push((e.target as ResizableElement).value));
     key(handle, 'ArrowRight');
     key(handle, 'ArrowRight');
     expect(el.value).toBe(40);
@@ -202,9 +200,7 @@ describe('edge cases', () => {
     const { el, handle } = mount();
     el.setAttribute('value', '50');
     const changes: number[] = [];
-    el.addEventListener('change', (e) =>
-      changes.push((e as CustomEvent<{ value: number }>).detail.value)
-    );
+    el.addEventListener('change', (e) => changes.push((e.target as ResizableElement).value));
     el.remove();
     el.setAttribute('max', '40');
     document.body.append(el);
@@ -329,7 +325,7 @@ describe('a property assigned before the tag is defined', () => {
     expect(onChange).not.toHaveBeenCalled();
     el.value = 40;
     expect(handle.getAttribute('aria-valuenow')).toBe('40');
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled(); // a write from code
   });
 
   it('is clamped to the bounds when re-applied', () => {

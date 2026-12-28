@@ -1,5 +1,5 @@
 // benchmarks/baselines.mjs — the committed baselines, the record each update leaves, and the
-// results file the timing baseline points at. Shared by the update command, the timing gate and the
+// results file a baseline of times points at. Shared by the update command, the timing gate and the
 // guards in scripts/statebloom-guards/.
 //
 //   benchmarks/baselines/counts.json          the count gate's baseline
@@ -7,6 +7,7 @@
 //                                             benchmarks/results/ that is the timing baseline and
 //                                             the only source of published numbers; absent until
 //                                             the first measured run is adopted
+//   benchmarks/baselines/interactions.json    the same for a run of the interactions
 //   benchmarks/baselines/updates/<baseline>-<NNNN>.json   one per update, never edited
 //                                             (compared with the base commit):
 //                                             `{ baseline, sequence, previous, sha256, date,
@@ -18,7 +19,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const BASELINES = ['counts', 'timing'];
+/** The baselines that point at a results file of a measured run; each is named after its suite. */
+export const RESULTS_BASELINES = ['timing', 'interactions'];
+export const BASELINES = ['counts', ...RESULTS_BASELINES];
 export const baselinePath = (name) => `benchmarks/baselines/${name}.json`;
 export const UPDATES_DIR = 'benchmarks/baselines/updates';
 export const updatePath = (name, sequence) =>
@@ -76,11 +79,13 @@ export function auditBaseline(root, name) {
 }
 
 /**
- * The results file the timing baseline points at, or `null` while there is none. Throws when the
+ * The results file the baseline `name` points at, or `null` while there is none. Throws when the
  * file is not the one that was adopted.
+ * @param {string} root
+ * @param {'timing' | 'interactions'} name
  */
-export function readTimingBaseline(root) {
-  const file = baselinePath('timing');
+export function readResultsBaseline(root, name) {
+  const file = baselinePath(name);
   if (!existsSync(join(root, file))) return null;
   const { results: path, sha256 } = readJson(root, file);
   if (!existsSync(join(root, path))) throw new Error(`${file} names ${path}, which does not exist`);

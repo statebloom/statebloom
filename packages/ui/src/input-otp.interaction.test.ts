@@ -3,6 +3,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp, server, userEvent } from 'vitest/browser';
 import type {} from '@vitest/browser-playwright';
+import { taskEnd } from './declared.test.support.js';
 import { defineInputOtp, type InputOtpElement } from './input-otp.js';
 import { between, tab } from './tab.test.support.js';
 
@@ -11,8 +12,11 @@ afterEach(() => document.body.replaceChildren());
 
 function mount() {
   const onInput = vi.fn();
-  const element = document.createElement('sb-input-otp') as InputOtpElement;
-  element.configuration = { label: 'Code', length: 4, onInput };
+  const element = Object.assign(document.createElement('sb-input-otp'), {
+    label: 'Code',
+    length: 4,
+  });
+  element.addEventListener('input', () => onInput(element.value));
   document.body.append(element);
   return { input: element.querySelector('input')!, onInput };
 }
@@ -127,21 +131,11 @@ describe('input OTP highlight follows the caret and the selection', () => {
   it('follows a value pushed from code', async () => {
     const { input } = mount();
     const element = input.closest('sb-input-otp') as InputOtpElement;
-    element.configuration = {
-      controlled: true,
-      label: 'Code',
-      length: 4,
-      value: '123',
-    };
+    element.value = '123';
     await userEvent.click(input);
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
     await highlighted(input).toEqual([0]);
-    element.configuration = {
-      controlled: true,
-      label: 'Code',
-      length: 4,
-      value: '12',
-    };
+    element.value = '12';
     await highlighted(input).toEqual([input.selectionStart]);
   });
 });
@@ -174,10 +168,11 @@ describe('input OTP with Unicode digits and an IME', () => {
     expect(onInput).toHaveBeenLastCalledWith('1234');
   });
 
-  it('shows the digits being composed but publishes only the finished ones, once', () => {
+  it('shows the digits being composed but publishes only the finished ones, once', async () => {
     const { input, onInput } = mount();
     compose(input, '１');
     compose(input, '１２');
+    await taskEnd();
     expect(input.value).toBe('１２');
     expect(boxText(input)).toBe('12');
     expect(onInput).not.toHaveBeenCalled();
@@ -185,6 +180,7 @@ describe('input OTP with Unicode digits and an IME', () => {
     input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '１２' }));
     // Firefox fires the final `input` after `compositionend`; the others fire it before.
     input.dispatchEvent(new InputEvent('input', { bubbles: true, data: '１２' }));
+    await taskEnd();
     expect(input.value).toBe('12');
     expect(boxText(input)).toBe('12');
     expect(onInput).toHaveBeenCalledTimes(1);
@@ -217,7 +213,7 @@ describe('input OTP with Unicode digits and an IME', () => {
   );
 });
 
-describe('input OTP markup that is not configured yet', () => {
+describe('input OTP markup that was copied', () => {
   const reactionErrors: unknown[] = [];
   const record = (event: ErrorEvent): void => {
     event.preventDefault();
@@ -239,20 +235,24 @@ describe('input OTP markup that is not configured yet', () => {
         return template.firstElementChild as InputOtpElement;
       },
     ],
-  ])('%s markup stays inert until `configuration` is set', async (_name, copy) => {
+  ])('%s markup works with the input of its own', async (_name, copy) => {
     const { input } = mount();
     const element = copy(input.closest('sb-input-otp')!);
     document.body.replaceChildren(element);
     element.setAttribute('name', 'code');
     element.formResetCallback();
     const stale = element.querySelector('input')!;
+    expect(stale.id).toBe(input.id);
     stale.value = '12';
     stale.focus();
     stale.setSelectionRange(0, 1);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reactionErrors).toEqual([]);
 
-    element.configuration = { label: 'Code', length: 4, value: '123' };
+    Object.assign(element, { label: 'Code', length: 4, value: '123' });
+    element.focus();
+    expect(document.activeElement).not.toBe(stale);
+    await taskEnd();
     const active = [...element.querySelectorAll<HTMLElement>('[data-otp-active]')].at(-1);
     expect(active?.dataset['otpIndex']).toBe('3');
     expect(reactionErrors).toEqual([]);

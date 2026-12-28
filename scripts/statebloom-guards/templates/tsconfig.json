@@ -1,0 +1,48 @@
+{
+  // What `pnpm run check:templates` checks (../templates.mjs), without the tests, which write wrong
+  // templates on purpose.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "incremental": false,
+    // Resolve workspace packages to their sources. Their `exports` point at `dist/`, so without this the
+    // verdict would depend on what was built. The subpaths whose source file has another name are
+    // listed, and the directory subpaths need their `index.ts` spelled out.
+    "paths": {
+      "@statebloom/boundaries": ["../../../packages/boundaries/src/index.ts"],
+      "@statebloom/core": ["../../../packages/core/src/index.ts"],
+      "@statebloom/devtools": ["../../../packages/devtools/src/index.ts"],
+      "@statebloom/local-first": ["../../../packages/local-first/src/index.ts"],
+      "@statebloom/observe": ["../../../packages/observe/src/index.ts"],
+      "@statebloom/router": ["../../../packages/router/src/index.ts"],
+      "@statebloom/ui": ["../../../packages/ui/src/index.ts"],
+      "@statebloom/ui/forms": ["../../../packages/ui/src/forms/index.ts"],
+      "@statebloom/ui/*": ["../../../packages/ui/src/*"],
+      "@statebloom/view": ["../../../packages/view/src/index.ts"],
+      "@statebloom/view/anchor": ["../../../packages/view/src/anchor-controller.ts"],
+      "@statebloom/view/animation": ["../../../packages/view/src/animation-controller.ts"],
+      "@statebloom/view/forms": ["../../../packages/view/src/forms/index.ts"],
+      "@statebloom/view/overlays": ["../../../packages/view/src/overlays/index.ts"],
+      "@statebloom/view/signals": ["../../../packages/view/src/signals-entry.ts"],
+      "@statebloom/view/table": ["../../../packages/view/src/table-entry.ts"],
+      "@statebloom/view/virtual-list": ["../../../packages/view/src/virtual-list-entry.ts"],
+      "@statebloom/view/*": ["../../../packages/view/src/*"]
+    },
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "../../../examples/devtools-demo/src/**/*.ts",
+    "../../../examples/gallery/src/**/*.ts",
+    "../../../examples/lazy-loading-demo/src/**/*.ts",
+    "../../../examples/router-demo/src/**/*.ts",
+    "../../../packages/create-statebloom/template/src/**/*.ts",
+    "../../../packages/create-statebloom/template-app/src/**/*.ts",
+    "../../../packages/ui/src/**/*.ts",
+    "../../../packages/view/src/**/*.ts"
+  ],
+  "exclude": [
+    "../../../**/node_modules",
+    "../../../**/dist",
+    "../../../**/*.test.ts",
+    "../../../**/*.test.support.ts"
+  ]
+}

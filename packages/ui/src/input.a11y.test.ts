@@ -1,23 +1,23 @@
 import './test-setup.js';
-import { html } from '@statebloom/view';
+import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { server } from 'vitest/browser';
-import { InputElement, type InputConfiguration } from './input.js';
+import type { AutocompleteToken } from './autocomplete.js';
+import { defineInput, input, type InputElement } from './input.js';
+import { renderInto, taskEnd } from './declared.test.support.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
-// Guard registration: the transform may prune the module-level `defineElement` side effect when the
-// element is only referenced in erased type positions (the un-upgraded-element trap).
-beforeAll(() => {
-  if (!customElements.get('sb-input')) {
-    customElements.define('sb-input', InputElement);
-  }
-});
+beforeAll(() => defineInput());
 
-function mount(config: Partial<InputConfiguration> = {}): InputElement {
-  const el = document.createElement('sb-input') as InputElement;
+function mount(options: Partial<InputElement> = {}): InputElement {
+  const el = Object.assign(document.createElement('sb-input'), { label: 'Full name', ...options });
   document.body.append(el);
-  el.configuration = { label: 'Full name', ...config };
   return el;
+}
+
+/** Set `options` on a mounted element and wait for the render. */
+async function update(el: InputElement, options: Partial<InputElement>): Promise<void> {
+  await Object.assign(el, options).updateComplete;
 }
 
 const inputOf = (el: InputElement): HTMLInputElement => el.querySelector('input')!;
@@ -36,15 +36,16 @@ describe('InputElement a11y', () => {
     expect(input.id).not.toBe('');
   });
 
-  it('reflects the initial value and fires onInput with the new value on typing', () => {
-    const onInput = vi.fn();
-    const el = mount({ onInput, value: 'ada' });
-    const input = inputOf(el);
-    expect(input.value).toBe('ada');
+  it('shows the default value and reports typing with the new value', () => {
+    const el = mount({ defaultValue: 'ada' });
+    const control = inputOf(el);
+    expect(control.value).toBe('ada');
+    const heard: string[] = [];
+    el.addEventListener('input', () => heard.push(el.value));
 
-    input.value = 'ada lovelace';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(onInput).toHaveBeenCalledWith('ada lovelace');
+    control.value = 'ada lovelace';
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(heard).toEqual(['ada lovelace']);
   });
 
   it('is keyboard-focusable (real focus lands on the native input)', () => {
@@ -70,18 +71,17 @@ describe('InputElement a11y', () => {
     expect(input.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
   });
 
-  it('keeps aria-invalid while invalid stays true across input events ', () => {
-    const config = { errorMessage: 'x', invalid: true, label: 'Full name' };
-    const el = mount(config);
+  it('keeps aria-invalid while invalid stays true across input events ', async () => {
+    const el = mount({ errorMessage: 'x', invalid: true });
     const control = inputOf(el);
     control.value = 'a';
     control.dispatchEvent(new Event('input', { bubbles: true }));
-    el.configuration = { ...config };
+    await el.updateComplete;
     expect(control.getAttribute('aria-invalid')).toBe('true');
     expect(el.hasAttribute('data-invalid')).toBe(true);
 
     // clearing invalid renders "false"
-    el.configuration = { ...config, invalid: false };
+    await update(el, { invalid: false });
     expect(control.getAttribute('aria-invalid')).toBe('false');
   });
 
@@ -104,7 +104,7 @@ describe('InputElement a11y', () => {
   // The override contract: the `class` passthrough is merged via tailwind-merge, so a conflicting
   // consumer utility deterministically beats the primitive default on the <input>.
   it('lets a conflicting consumer class deterministically win the primitive default', () => {
-    const el = mount({ class: 'h-20' });
+    const el = mount({ rootClass: 'h-20' });
     const input = inputOf(el);
     const cls = input.getAttribute('class') ?? '';
     expect(cls).toContain('h-20');
@@ -187,9 +187,9 @@ describe('InputElement a11y', () => {
       expect(input.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
     });
 
-    it('drops the hint element (and its describedby entry) once hint is cleared', () => {
+    it('drops the hint element (and its describedby entry) once hint is cleared', async () => {
       const el = mount({ hint: 'Use your legal name' });
-      el.configuration = { label: 'Full name' };
+      await update(el, { hint: undefined });
       const input = inputOf(el);
       expect(el.querySelector('p:not([role="alert"])')).toBeNull();
       expect(input.hasAttribute('aria-describedby')).toBe(false);
@@ -217,7 +217,7 @@ describe('InputElement a11y', () => {
     });
 
     it('rejects values outside the autofill grammar at compile time', () => {
-      const rejected: InputConfiguration['autocomplete'][] = [
+      const rejected: Array<AutocompleteToken | undefined> = [
         // @ts-expect-error a misspelled token
         'adress-line1',
         // @ts-expect-error a contact qualifier on a field that takes none
@@ -262,9 +262,9 @@ describe('InputElement a11y', () => {
       expect(inputOf(el).hasAttribute('maxlength')).toBe(false);
     });
 
-    it('drops maxlength when a later config omits it', () => {
+    it('drops maxlength when it is unset', async () => {
       const el = mount({ maxLength: 6 });
-      el.configuration = { label: 'Full name' };
+      await update(el, { maxLength: undefined });
       expect(inputOf(el).hasAttribute('maxlength')).toBe(false);
     });
 
@@ -281,21 +281,11 @@ describe('InputElement a11y', () => {
       expect(hint.textContent?.trim()).toBe('Six digits');
     });
 
-    // AC2: no `autofocus` config property (a page-load focus steal is a WCAG 3.2.1 / AT
-    // disorientation hazard, and a bare attribute on a light-DOM host would not focus the inner
-    // control anyway). What is provided is the inherited `HTMLElement.focus()` actually working:
-    // the host delegates real focus to the native input, so a consumer that genuinely needs
-    // programmatic focus (error-summary anchor, step transition) calls it at a moment it chooses.
+    // The tag has no `tabindex`, so `focus()` on it reaches the native input.
     it('delegates host focus() to the inner native input', () => {
       const el = mount();
       el.focus();
       expect(document.activeElement).toBe(inputOf(el));
-    });
-
-    it('never emits an autofocus attribute on the host or the inner input', () => {
-      const el = mount();
-      expect(el.hasAttribute('autofocus')).toBe(false);
-      expect(inputOf(el).hasAttribute('autofocus')).toBe(false);
     });
 
     // AC3: no caller-chosen id escape hatch. The generated id is internal wiring for
@@ -344,13 +334,6 @@ describe('InputElement a11y', () => {
   });
 });
 
-// The other half of the contract. A text input's draft is the user's in-progress typing, so
-// `FormAssociatedElement`'s default `configurationIdentity()` (always-equal) is correct here and
-// must stay: reassigning `.configuration` re-renders without clobbering what was typed. The
-// gallery's password-visibility toggle (`examples/gallery/src/sections/input.ts`) depends on this: it flips
-// `type` and the addon's label on the same element while the typed value stays put. The
-// state-shaped counterpart (checkbox/switch, which do rebuild on a pushed `checked`) lives in
-// checkbox.a11y.test.ts / switch.a11y.test.ts.
 // VoiceOver with Safari says "Maya selected" over the label when WebKit builds the wrapper around the
 // text of a field that has the focus (#467). Hiding the wrapper shows whether it is there already.
 describe.skipIf(server.browser !== 'webkit')('InputElement — the wrapper WebKit builds', () => {
@@ -366,147 +349,82 @@ describe.skipIf(server.browser !== 'webkit')('InputElement — the wrapper WebKi
 
   it('is there before the first focus of a filled field, and the caret stays at the end', () => {
     const empty = inputOf(mount());
-    const filled = inputOf(mount({ value: 'Maya' }));
+    const filled = inputOf(mount({ defaultValue: 'Maya' }));
     expect(height(filled)).toBeLessThan(height(empty));
     expect(filled.hasAttribute('list')).toBe(false);
     filled.focus();
     expect([filled.selectionStart, filled.selectionEnd]).toEqual([4, 4]);
   });
 
-  it('is built for a value and a type that come later, and not under the caret', () => {
+  it('is built for a value and a type that come later, and not under the caret', async () => {
     const el = mount();
     const input = inputOf(el);
     const empty = height(input);
     input.focus();
-    el.configuration = { controlled: true, label: 'Full name', value: 'Maya' };
+    await update(el, { value: 'Maya' });
     expect(height(input)).toBe(empty);
     input.blur();
-    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'm@example' };
+    await update(el, { type: 'email', value: 'm@example' });
     expect(height(input)).toBeLessThan(empty);
   });
 });
 
-describe('InputElement — caller-pushed config preserves the typed draft', () => {
-  it('reassigning .configuration with only `type` flipped keeps the live-typed value', () => {
-    const el = mount({ type: 'password', value: '' });
-    const input = inputOf(el);
+// Two bindings (ADR-0041 §3): `defaultValue` starts the field and leaves typing alone, `value` drives it.
+describe('InputElement — value and defaultValue', () => {
+  const type = (el: InputElement, value: string): void => {
+    inputOf(el).value = value;
+    inputOf(el).dispatchEvent(new Event('input', { bubbles: true }));
+  };
 
-    // The user types.
-    input.value = 'hunter2';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(el.serializedFormValue).toBe('hunter2');
-
-    // The visibility toggle re-renders the same element with a different `type` (and, as in the
-    // gallery, a re-labelled action addon); the typed draft must survive.
-    el.configuration = {
-      label: 'Full name',
+  it('keeps what was typed when other options change, as when a password is shown', async () => {
+    const el = mount({ type: 'password' });
+    const control = inputOf(el);
+    type(el, 'hunter2');
+    await update(el, {
       suffixAddon: { content: html`<button type="button">Hide</button>`, kind: 'action' },
       type: 'text',
-      value: '',
-    };
-
-    expect(inputOf(el).getAttribute('type')).toBe('text');
-    expect(inputOf(el).value).toBe('hunter2');
-    expect(el.serializedFormValue).toBe('hunter2');
+    });
+    expect(inputOf(el)).toBe(control);
+    expect(control.type).toBe('text');
+    expect(control.value).toBe('hunter2');
+    await update(el, { suffixAddon: undefined, type: 'password' });
+    expect(control.value).toBe('hunter2');
+    expect(el.value).toBe('hunter2');
   });
 
-  it('the typed draft survives repeated reassignment (toggle on, then back off)', () => {
-    const el = mount({ type: 'password', value: '' });
-    const input = inputOf(el);
-    input.value = 'correct horse';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    el.configuration = { label: 'Full name', type: 'text', value: '' };
-    el.configuration = { label: 'Full name', type: 'password', value: '' };
-
-    expect(inputOf(el).getAttribute('type')).toBe('password');
-    expect(inputOf(el).value).toBe('correct horse');
-  });
-});
-
-// The `controlled` opt-in. `controlled: true` makes `configuration.value` authoritative on every
-// assignment, for a caller whose value has an external source of truth (a URL-derived search box:
-// "Clear filters" and the browser Back button both have to be able to put text back into it). It is
-// opt-in so the default, which protects the typed draft and which the gallery's password-visibility
-// toggle depends on, holds for every consumer that omits the flag.
-describe('InputElement — `controlled` makes configuration.value authoritative', () => {
-  it('UNCONTROLLED (the default): a later configuration with a DIFFERENT value keeps the typed draft', () => {
-    // The guard for the opt-in: a caller that omits `controlled` keeps the typed draft. Asserted
-    // directly rather than inferred from today's call sites.
-    const el = mount({ value: 'ada' });
-    const input = inputOf(el);
-    input.value = 'ada lovelace';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    // A caller re-renders and pushes a value that disagrees with what was typed. Without the flag
-    // the draft still wins: this is in-progress user content, not caller state.
-    el.configuration = { label: 'Full name', value: 'grace' };
-
+  it('a new default leaves typing alone, a written value replaces it, both in the same call', () => {
+    const el = mount({ defaultValue: 'ada' });
+    type(el, 'ada lovelace');
+    el.defaultValue = 'grace';
     expect(inputOf(el).value).toBe('ada lovelace');
-    expect(el.serializedFormValue).toBe('ada lovelace');
-  });
-
-  it('CONTROLLED: an external write replaces the displayed value AFTER the user has typed', () => {
-    const el = mount({ controlled: true, value: 'ada' });
-    const input = inputOf(el);
-    input.value = 'ada lovelace';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(inputOf(el).value).toBe('ada lovelace');
-
-    // The external write ("Clear filters", a Back navigation): the displayed value must follow it.
-    el.configuration = { controlled: true, label: 'Full name', value: '' };
-
+    el.value = '';
     expect(inputOf(el).value).toBe('');
-    expect(el.serializedFormValue).toBe('');
-
-    // And a subsequent external write to a non-empty value lands too.
-    el.configuration = { controlled: true, label: 'Full name', value: 'grace' };
+    el.value = 'grace';
     expect(inputOf(el).value).toBe('grace');
   });
 
-  it('CONTROLLED: the same value echoed back does not clobber an in-progress draft', () => {
-    // The debounce-tolerance property. A controlled host typically round-trips the value through
-    // its own state, so it re-pushes the previous value while later keystrokes are still arriving.
-    // An unchanged value is the same identity, so that echo takes the in-place path.
-    const el = mount({ controlled: true, value: 'ada' });
-    const input = inputOf(el);
-    input.value = 'ada lovelace';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    el.configuration = { controlled: true, label: 'Full name', placeholder: 'who?', value: 'ada' };
-
-    expect(inputOf(el).value).toBe('ada lovelace');
-    expect(inputOf(el).getAttribute('placeholder')).toBe('who?');
+  it('input() writes `value` on every render, which undoes an edit the host refused', async () => {
+    const onInput = vi.fn();
+    const template = (placeholder: string) =>
+      input({ label: 'Name', onInput, placeholder, value: 'ada' });
+    const host = renderInto(template('a'));
+    const el = host.querySelector('sb-input')!;
+    type(el, 'ada!');
+    expect(onInput).toHaveBeenCalledExactlyOnceWith('ada!', expect.any(InputEvent));
+    render(template('b'), host);
+    expect(inputOf(el).value).toBe('ada');
+    await el.updateComplete;
+    expect(inputOf(el).placeholder).toBe('b');
   });
 
-  it('flipping uncontrolled -> controlled with NO `value` resets the draft (the identity never collapses into the uncontrolled sentinel)', () => {
-    // The edge the composite's fixed leading segment exists for. A bare-`value` identity would
-    // return `undefined` here, indistinguishable from the uncontrolled sentinel, so the flip
-    // would compare equal, take the fast path, and silently ignore the caller's assertion of
-    // control. `controlled|` is never `undefined`, so the flip always rebuilds.
-    const el = mount({ value: 'ada' });
-    const input = inputOf(el);
-    input.value = 'ada lovelace';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    el.configuration = { controlled: true, label: 'Full name' };
-
-    expect(inputOf(el).value).toBe('');
-  });
-
-  it('flipping controlled -> uncontrolled rebuilds once, then preserves the draft again', () => {
-    const el = mount({ controlled: true, value: 'ada' });
-
-    // The flip itself crosses an identity boundary, so it rebuilds from the new configuration.
-    el.configuration = { label: 'Full name', value: 'grace' };
-    expect(inputOf(el).value).toBe('grace');
-
-    // From here the default is back in force: typing wins over a disagreeing pushed value.
-    const input = inputOf(el);
-    input.value = 'grace hopper';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.configuration = { label: 'Full name', value: 'ada' };
-    expect(inputOf(el).value).toBe('grace hopper');
+  it('input() with `defaultValue` leaves an edit alone', () => {
+    const template = (placeholder: string) =>
+      input({ defaultValue: 'ada', label: 'Name', placeholder });
+    const host = renderInto(template('a'));
+    const el = host.querySelector('sb-input')!;
+    type(el, 'ada!');
+    render(template('b'), host);
+    expect(inputOf(el).value).toBe('ada!');
   });
 });
 
@@ -542,28 +460,19 @@ describe('InputElement — hideLabel', () => {
     expect(label.getAttribute('for')).toBe(inputOf(el).id);
   });
 
-  it('toggles back to the visible label when hideLabel is cleared on a live element', () => {
+  it('toggles back to the visible label when hideLabel is cleared on a live element', async () => {
     const el = mount({ hideLabel: true, label: 'Search tasks' });
-    el.configuration = { label: 'Search tasks' };
+    await update(el, { hideLabel: false });
     expect(el.querySelector('label')!.className).not.toContain('sr-only');
   });
 });
 
 describe('native form reset', () => {
-  // jsdom resets the inner light-DOM control natively on `form.reset()` but never invokes the
-  // `formResetCallback` of a form-associated custom element. A real browser runs the native reset of
-  // every control first and the queued callback after (custom-element reactions flush when `reset()`
-  // returns), so each case calls `form.reset()` (the native DOM mutation) and then the callback.
-  const nativeReset = (form: HTMLFormElement, el: InputElement): void => {
-    form.reset();
-    el.formResetCallback();
-  };
-  const mountInForm = (config: Partial<InputConfiguration>): [HTMLFormElement, InputElement] => {
+  const mountInForm = (options: Partial<InputElement>): [HTMLFormElement, InputElement] => {
     const form = document.createElement('form');
     document.body.append(form);
-    const el = document.createElement('sb-input') as InputElement;
+    const el = mount({ name: 'name', ...options });
     form.append(el);
-    el.configuration = { label: 'Name', name: 'name', ...config };
     return [form, el];
   };
   const type = (input: HTMLInputElement, value: string): void => {
@@ -574,27 +483,27 @@ describe('native form reset', () => {
   it.each(['text', 'password'] as const)(
     'keeps an untouched seeded %s value in the DOM and in FormData ',
     (kind) => {
-      const [form, el] = mountInForm({ type: kind, value: 'seed' });
+      const [form, el] = mountInForm({ defaultValue: 'seed', type: kind });
       const input = inputOf(el);
       expect(input.value).toBe('seed');
 
-      nativeReset(form, el);
+      form.reset();
 
       expect(input.value).toBe('seed');
       expect(new FormData(form).get('name')).toBe('seed');
-      expect(el.serializedFormValue).toBe('seed');
+      expect(el.value).toBe('seed');
     }
   );
 
   it.each(['text', 'password'] as const)(
     'restores the seed after typing a different %s value and back to the seed ',
     (kind) => {
-      const [form, el] = mountInForm({ type: kind, value: 'seed' });
+      const [form, el] = mountInForm({ defaultValue: 'seed', type: kind });
       const input = inputOf(el);
 
       type(input, 'edited');
       type(input, 'seed');
-      nativeReset(form, el);
+      form.reset();
 
       expect(input.value).toBe('seed');
       expect(new FormData(form).get('name')).toBe('seed');
@@ -604,15 +513,15 @@ describe('native form reset', () => {
   it.each(['text', 'password'] as const)(
     'restores the seed over an edited %s value that differs from the baseline ',
     (kind) => {
-      const [form, el] = mountInForm({ type: kind, value: 'seed' });
+      const [form, el] = mountInForm({ defaultValue: 'seed', type: kind });
       const input = inputOf(el);
 
       type(input, 'edited');
-      nativeReset(form, el);
+      form.reset();
 
       expect(input.value).toBe('seed');
       expect(new FormData(form).get('name')).toBe('seed');
-      expect(el.serializedFormValue).toBe('seed');
+      expect(el.value).toBe('seed');
     }
   );
 
@@ -621,21 +530,20 @@ describe('native form reset', () => {
     const input = inputOf(el);
 
     type(input, 'typed');
-    nativeReset(form, el);
+    form.reset();
 
     expect(input.value).toBe('');
     expect(new FormData(form).get('name')).toBe('');
   });
 
-  it('resets to the latest controlled baseline, not a stale seed', () => {
-    const [form, el] = mountInForm({ controlled: true, value: 'one' });
-    const input = inputOf(el);
-    el.configuration = { controlled: true, label: 'Name', name: 'name', value: 'two' };
-    expect(input.value).toBe('two');
+  it('resets to the latest default, and not to a written value', () => {
+    const [form, el] = mountInForm({ defaultValue: 'one' });
+    el.defaultValue = 'two';
+    el.value = 'three';
 
-    nativeReset(form, el);
+    form.reset();
 
-    expect(input.value).toBe('two');
+    expect(inputOf(el).value).toBe('two');
     expect(new FormData(form).get('name')).toBe('two');
   });
 });
@@ -645,37 +553,40 @@ describe('native form reset', () => {
 describe('InputElement — the list attribute the workaround touches', () => {
   // The workaround's own set/remove is invisible once it finishes, so the test records the `list`
   // mutations of the field.
-  it('applies the workaround to a filled field without a list: set to none, then removed', () => {
+  it('applies the workaround to a filled field without a list: set to none, then removed', async () => {
     const el = mount();
     const input = inputOf(el);
-    const observer = new MutationObserver(() => {});
+    const writes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => void writes.push(...records));
     observer.observe(input, { attributeFilter: ['list'], attributes: true });
-    el.configuration = { controlled: true, label: 'Full name', value: 'Maya' };
-    const records = observer.takeRecords();
+    await update(el, { value: 'Maya' });
+    await taskEnd();
     observer.disconnect();
-    expect(records.length).toBe(2);
+    expect(writes).toHaveLength(2);
     expect(input.hasAttribute('list')).toBe(false);
   });
 
-  it('keeps a list the app set on the field before a render that would apply the workaround', () => {
-    const el = mount({ value: 'Maya' });
+  it('keeps a list the app set on the field before a render that would apply the workaround', async () => {
+    const el = mount({ defaultValue: 'Maya' });
     const input = inputOf(el);
     input.setAttribute('list', 'app-options');
-    const observer = new MutationObserver(() => {});
+    const writes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => void writes.push(...records));
     observer.observe(input, { attributeFilter: ['list'], attributes: true });
-    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'Maya' };
-    expect(observer.takeRecords()).toHaveLength(0);
+    await update(el, { type: 'email' });
+    await taskEnd();
     observer.disconnect();
+    expect(writes).toEqual([]);
     expect(input.getAttribute('list')).toBe('app-options');
   });
 
-  it('keeps a list the app set after the first focus and blur, through a later re-render', () => {
-    const el = mount({ value: 'Maya' });
+  it('keeps a list the app set after the first focus and blur, through a later re-render', async () => {
+    const el = mount({ defaultValue: 'Maya' });
     const input = inputOf(el);
     input.focus();
     input.setAttribute('list', 'app-options');
     input.blur();
-    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'Maya' };
+    await update(el, { type: 'email' });
     expect(input.getAttribute('list')).toBe('app-options');
   });
 });

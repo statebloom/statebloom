@@ -6,7 +6,7 @@
 //     the packages' barrels, so it must run after `gen:api`. Stamped into `site/public/llms.txt` and
 //     both copies of the StateBloom skill (`packages/view/skills/statebloom/SKILL.md` and the scaffold
 //     template's copy under `packages/create-statebloom/template/.agents/skills/statebloom/`).
-//   - `view-entry-budget`: the `@statebloom/view/view` gzip budget in bytes, from the `./view`
+//   - `view-entry-budget`: the gzip budget in bytes of the `@statebloom/view` root entry, from the `.`
 //     entry of `packages/view/size-budget.json`, the budget the README's "Size budget" section quotes
 //     (`pnpm check:size-budget` measures the bundle against it; this script only copies the number). Stamped into `packages/view/README.md`.
 // Run as `gen:counts` in `site/` (so `node scripts/check-statebloom-generated.mjs --write` covers it
@@ -36,7 +36,7 @@ const breakdown = [...perPackage]
   .join(', ');
 const exportsText = `${exportsIndex.length} documented exports (${breakdown})`;
 
-const budgetBytes = readJson('packages/view/size-budget.json').entries['./view'];
+const budgetBytes = readJson('packages/view/size-budget.json').entries['.'];
 const budgetText = budgetBytes.toLocaleString('en-US');
 
 const targets = [

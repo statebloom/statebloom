@@ -1,6 +1,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { AvatarElement, type AvatarConfiguration } from './avatar.js';
+import { render } from '@statebloom/view';
+import { avatar, AvatarElement } from './avatar.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-avatar')) {
@@ -12,11 +13,21 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(config: AvatarConfiguration): AvatarElement {
-  const el = document.createElement('sb-avatar') as AvatarElement;
+type Options = Partial<
+  Pick<AvatarElement, 'alt' | 'initials' | 'rootClass' | 'size' | 'src' | 'testId'>
+>;
+
+function mount(options: Options): AvatarElement {
+  const el = document.createElement('sb-avatar');
+  Object.assign(el, options);
   document.body.append(el);
-  el.configuration = config;
   return el;
+}
+
+/** Fails the shown image and waits for the fallback. */
+async function fail(el: AvatarElement): Promise<void> {
+  el.querySelector('img')!.dispatchEvent(new Event('error'));
+  await el.updateComplete;
 }
 
 describe('AvatarElement a11y', () => {
@@ -106,35 +117,31 @@ describe('AvatarElement a11y', () => {
     expect(fallback).not.toBeNull();
   });
 
-  it('shows fallback (initials) when image fails to load', () => {
+  it('shows fallback (initials) when image fails to load', async () => {
     const el = mount({
       src: 'https://example.com/nonexistent.png',
       initials: 'JP',
       alt: 'John Pease',
     });
-    let img = el.querySelector<HTMLImageElement>('img');
-    expect(img).not.toBeNull();
+    expect(el.querySelector('img')).not.toBeNull();
 
-    img!.dispatchEvent(new Event('error'));
+    await fail(el);
 
     // After the error, the image is gone and the fallback shows
-    img = el.querySelector('img');
+    const img = el.querySelector('img');
     const container = el.querySelector('[role="img"]');
     expect(img).toBeNull();
     expect(container).not.toBeNull();
     expect(container?.textContent).toContain('JP');
   });
 
-  it('resets image-failed state when configuration changes', () => {
+  it('tries again when src changes', async () => {
     const el = mount({ src: 'https://example.com/nonexistent.png', initials: 'JP' });
-    const img = el.querySelector<HTMLImageElement>('img');
-    img!.dispatchEvent(new Event('error'));
+    await fail(el);
 
-    // Reconfigure with a new image src
-    el.configuration = {
-      src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-      initials: 'JP',
-    };
+    el.src =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await el.updateComplete;
 
     const newImg = el.querySelector('img');
     expect(newImg).not.toBeNull();
@@ -162,37 +169,38 @@ describe('AvatarElement a11y', () => {
   });
 
   it('merges custom class via override contract', () => {
-    const el = mount({ class: 'custom-class' });
+    const el = mount({ rootClass: 'custom-class' });
     const container = el.querySelector('[aria-hidden="true"]');
     expect(container?.className).toContain('custom-class');
   });
 
   it('renders with data-testid when provided', () => {
     const el = mount({ testId: 'avatar-test' });
-    expect(el).toHaveAttribute('data-testid', 'avatar-test');
+    expect(el.querySelector('[data-testid="avatar-test"]')).not.toBeNull();
   });
 });
 
 describe('AvatarElement image failure memo', () => {
   const cfg = { alt: 'Jo', initials: 'JP', src: 'https://example.invalid/broken.png' };
 
-  it('re-applying a config with the same failed src creates zero <img> elements', () => {
+  it('writing the same failed src again creates no <img> element', async () => {
     const el = mount(cfg);
-    el.querySelector('img')!.dispatchEvent(new Event('error'));
+    await fail(el);
     expect(el.querySelector('img')).toBeNull();
     for (let i = 0; i < 3; i += 1) {
-      el.configuration = { ...cfg };
+      Object.assign(el, cfg);
+      await el.updateComplete;
       expect(el.querySelector('img')).toBeNull();
     }
   });
 
-  it('a different src still retries once', () => {
+  it('a different src still retries once', async () => {
     const el = mount(cfg);
-    el.querySelector('img')!.dispatchEvent(new Event('error'));
-    el.configuration = { ...cfg, src: 'https://example.invalid/other.png' };
-    const img = el.querySelector('img');
-    expect(img).not.toBeNull();
-    img!.dispatchEvent(new Event('error'));
+    await fail(el);
+    el.src = 'https://example.invalid/other.png';
+    await el.updateComplete;
+    expect(el.querySelector('img')).not.toBeNull();
+    await fail(el);
     expect(el.querySelector('img')).toBeNull();
   });
 
@@ -201,5 +209,12 @@ describe('AvatarElement image failure memo', () => {
     const img = el.querySelector('img')!;
     expect(img.getAttribute('loading')).toBe('lazy');
     expect(img.getAttribute('decoding')).toBe('async');
+  });
+});
+
+describe('avatar()', () => {
+  it('returns the registered tag with the options set', () => {
+    render(avatar({ alt: 'Jo', initials: 'JP' }), document.body);
+    expect(document.querySelector('sb-avatar [role="img"]')!.textContent.trim()).toBe('JP');
   });
 });

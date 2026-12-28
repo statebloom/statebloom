@@ -4,7 +4,7 @@ import {
   rejectNotice,
   type RejectNoticeReject,
 } from '@statebloom/ui/reject-notice';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -40,21 +40,18 @@ function describeTask(reject: TaskReject): string {
 function elementNotice(): HTMLElement {
   const element = document.createElement('sb-reject-notice');
   let rejects: readonly RejectNoticeReject[] = [{ intentId: 'reject-notice-element' }];
-  const show = (): void => {
-    element.configuration = {
-      describe: () => 'Archiving "Old plans" was not saved.',
-      messages: { label: 'Changes not saved, element' },
-      reapply: () => undefined,
-      rejects,
-      store: {
-        acknowledgeReject: (id) => {
-          rejects = rejects.filter((reject) => reject.intentId !== id);
-          show();
-        },
+  Object.assign(element, {
+    describe: () => 'Archiving "Old plans" was not saved.',
+    messages: { label: 'Changes not saved, element' },
+    reapply: () => undefined,
+    rejects,
+    store: {
+      acknowledgeReject: (id: string) => {
+        rejects = rejects.filter((reject) => reject.intentId !== id);
+        element.rejects = rejects;
       },
-    };
-  };
-  show();
+    },
+  });
   return element;
 }
 
@@ -104,8 +101,8 @@ export const section: GallerySection = {
         },
       ]);
     };
-    return html`<div class="gallery-stack gallery-narrow">
-      <h3 class="gallery-label">Refused and unanswered changes</h3>
+    return html`<div class="sb-stack w-full max-w-sm">
+      <h3 class="sb-heading text-sm text-text-muted">Refused and unanswered changes</h3>
       ${live(() =>
         rejectNotice({
           describe: describeTask,
@@ -114,12 +111,12 @@ export const section: GallerySection = {
           store,
         })
       )}
-      <div class="gallery-row">
-        ${button({ on: { click: addReject }, variant: 'outline' }, 'Add a refused change')}
-        ${button({ on: { click: () => rejects.set(examples) }, variant: 'ghost' }, 'Reset')}
+      <div class="sb-cluster">
+        ${button({ onClick: addReject, variant: 'outline' }, 'Add a refused change')}
+        ${button({ onClick: () => rejects.set(examples), variant: 'ghost' }, 'Reset')}
       </div>
       ${readout('Last store calls', () => calls().join(', ') || 'none yet')}
-      <h3 class="gallery-label">As an element</h3>
+      <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementNotice()}
     </div>`;
   },

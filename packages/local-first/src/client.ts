@@ -20,16 +20,13 @@ import type {
   MessageHandler,
   StoreEvent,
   StoreRequest,
+  TabBootRequest,
+  TabRequest,
   TraceCarrier,
   WireNewIntent,
 } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
-import {
-  createTraceBuffer,
-  traced,
-  type TraceBuffer,
-  type TraceContext,
-} from '@statebloom/observe';
+import { traced, type TraceContext } from '@statebloom/observe';
 import {
   recordBootPhases,
   spanClock,
@@ -37,17 +34,23 @@ import {
   spanSync,
   traceField,
   traceParent,
+  traceSetup,
+  type StoreTraceOptions,
   type TraceSettings,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
+import { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 import { removeDataDir } from './data-dir.js';
+import { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
+import { CLOCK_TOLERANCE_MS, STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
 import { STORE_OWNER_FAILURE, StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
+import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
   onmessage: MessageHandler<StoreEvent> | null;
-  postMessage(message: StoreRequest): void;
+  postMessage(message: TabRequest): void;
   terminate(): void;
 }
 
@@ -88,6 +91,49 @@ export class EmitError extends Error {
   }
 }
 
+/** Why {@link StoreAdmin.evict} or {@link StoreAdmin.evictProject} rejected; see {@link EvictError}. */
+export type EvictFailure = 'closed' | 'erase-unsupported' | 'not-deleted';
+
+const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
+  closed: '[store] the store closed before the eviction was confirmed',
+  'erase-unsupported': '[store] only a revoked workspace can be erased',
+  'not-deleted': '[store] the eviction failed: the data may still be stored',
+};
+
+/**
+ * The rejection of {@link StoreAdmin.evict} and {@link StoreAdmin.evictProject}, with fixed text.
+ * `failure` says what is known:
+ * - `'not-deleted'`: the store core could not do it. The next boot finishes a revocation whose record
+ *   it had stored; ask again to have it done now.
+ * - `'closed'`: the store closed before the core confirmed it. Ask again after the next boot.
+ * - `'erase-unsupported'`: `erase` for a project or a `'teardown'`. Nothing was asked of the core.
+ */
+export class EvictError extends Error {
+  readonly failure: EvictFailure;
+
+  constructor(failure: EvictFailure) {
+    super(EVICT_FAILURE_MESSAGES[failure]);
+    this.name = 'EvictError';
+    this.failure = failure;
+  }
+}
+
+/**
+ * What the browser promises about the data of a store; see {@link StoreAdmin.durability}. `'best-effort'`
+ * data may be deleted when the browser runs short of space, unsent writes included. `'persistent'` data is
+ * deleted only when the user asks for it. `'memory'` is a store that no reload keeps.
+ */
+export type Durability = 'best-effort' | 'memory' | 'persistent';
+
+export interface EvictOptions {
+  /**
+   * Remove the data directory once the workspace is revoked, so that no deleted row stays readable in
+   * its files. It ends the store as {@link StoreAdmin.wipe} does, in every tab. For a revoked workspace
+   * only: the directory of a project holds the unsent writes of the others too.
+   */
+  erase?: boolean;
+}
+
 /**
  * Liveness-watchdog tuning. The main thread posts a `ping` every `intervalMs`; a worker
  * whose message loop is still turning answers `pong`. `missThreshold` consecutive unanswered pings
@@ -106,18 +152,6 @@ export interface WatchdogOptions {
   startTimer?: (tick: () => void, intervalMs: number) => () => void;
 }
 
-/**
- * Main-thread tracing. Each boundary the handle crosses (boot, intent emit, sync send and ack, store
- * query, projection frame, and the other requests it posts) opens a span through `traced()`, and the
- * span's context rides on the request as its `trace` field, so the worker's spans for it join the same
- * trace. Spans land in `buffer` (a fresh one by default), which `inspect()` merges into the
- * snapshot's `traces`. With the option absent, or `enabled: false`, nothing is traced and each call
- * site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
- */
-export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
-  buffer?: TraceBuffer;
-}
-
 export interface StoreOptions {
   /**
    * How long the boot may wait for the worker's `ready` before `createStore` rejects, in ms.
@@ -125,12 +159,20 @@ export interface StoreOptions {
    */
   bootTimeoutMs?: number;
   /**
-   * The data directory the worker's store core opens. Several tabs may open one `dataDir` only when
-   * their workers share one store core through `createMultiTabRuntime`
+   * The data directory the worker's store core opens. Leave it out for a store that survives a
+   * reload: the library then names one, an `idb://` directory with a random name, which the next boot
+   * of the same `userId` and `workspaceId` opens again. That needs a worker that uses
+   * `createMultiTabRuntime`; with any other, `openEngine` rejects a boot without a `dataDir`. Pass
+   * `memory://` for a store that keeps nothing, or a directory of your own for a special case, such
+   * as another backend. Do not put a user id in it: it names a database, a lock and a channel that
+   * all script on the origin can list. The boot rejects with {@link StoreRegistryError} when the
+   * browser refuses the registry that a directory in browser storage is listed in.
+   *
+   * Several tabs may open one `dataDir` only when their workers share one store core through `createMultiTabRuntime`
    * (`@statebloom/local-first/internal`): one tab leads and runs the core, and the others follow it.
    * What this package says of leader, follower and other tabs is about stores wired that way.
    */
-  dataDir: string;
+  dataDir?: string;
   /**
    * Frame scheduler for delivering a subscription's deltas and for posting a source's latest
    * `setWindow`; default `requestAnimationFrame`, or a microtask where it does not exist (a worker,
@@ -154,8 +196,8 @@ export interface StoreOptions {
    * The signed-in user the store belongs to. The first boot of a `dataDir` stamps it; a boot by
    * another user rejects with {@link StoreOwnerError} before any of the stored writes is loaded or
    * sent, and deletes nothing. With several tabs on one `dataDir`, a tab whose user is not the
-   * store's is refused the same way. Call {@link StoreAdmin.wipe} on sign-out so the next user
-   * starts from an empty store.
+   * store's is refused the same way. Call `wipeUser` on sign-out: it removes the stores of every
+   * workspace of the user.
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** Liveness-watchdog tuning; omit for the defaults. */
@@ -163,8 +205,7 @@ export interface StoreOptions {
   worker: WorkerLike;
   /**
    * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
-   * holds one user's copy of one workspace, so name it after both) and tear it down when the
-   * active workspace changes; it identifies the store and cannot filter it. Passed straight to the
+   * holds one user's copy of one workspace) and tear it down when the active workspace changes; it identifies the store and cannot filter it. Passed straight to the
    * worker's `boot`.
    */
   workspaceId: WorkspaceId;
@@ -180,8 +221,11 @@ export interface ProjectionReader {
   source<Params, Row>(name: string): ProjectionSource<Params, Row>;
 }
 
-/** Write role: drive the worker-hosted coordinator's optimistic write path. */
-export interface WritePath {
+/**
+ * Write role: drive the worker-hosted coordinator's optimistic write path. `Table` is the tables
+ * `emit` takes; without it, none.
+ */
+export interface WritePath<Table extends string = never> {
   /** Durably acknowledge a surfaced plain reject once its notice has shown. */
   acknowledgeReject(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /**
@@ -195,10 +239,14 @@ export interface WritePath {
    * Command to intent: enqueue an optimistic write through the worker-hosted coordinator. Resolves
    * once the store core has stored the write (the coordinator's `emit` resolved), so it survives a
    * reload; rejects with {@link EmitError} when it was not stored, or when the store closed or the
-   * worker stopped answering first. With several tabs, a write held by this tab while the leader
-   * changes is sent to the next leader, and the promise waits for that leader's answer.
+   * worker stopped answering first. While the store is locked ({@link StoreAdmin.onLock}) it rejects with
+   * {@link StoreLockedError} and stores nothing. With several tabs, a write held by this tab while the
+   * leader changes is sent to the next leader, and the promise waits for that leader's answer.
+   *
+   * `spec.entityTable` is the table of the entity's row, one of the schema's `entities`. Any other
+   * is refused before anything is stored, as `'not-stored'`.
    */
-  emit(spec: WireNewIntent): Promise<void>;
+  emit(spec: WireNewIntent<Table>): Promise<void>;
   /**
    * Ask the worker's coordinator to submit every queued intent to the application's server. It
    * does not wait for `setAuth`: the core's submit port decides what a submit without credentials
@@ -228,7 +276,7 @@ export interface WritePath {
    */
   subscribeSyncState<V = unknown>(listener: (state: SyncState<V>) => void): Unsubscribe;
   /**
-   * The current {@link subscribeSyncState} state, read once, after the requests posted before it.
+   * The current {@link subscribeSyncState} state, read once, after the writes posted before it.
    * Rejects when the store closes first, or when the store core could not answer.
    */
   syncState<V = unknown>(): Promise<SyncState<V>>;
@@ -237,6 +285,25 @@ export interface WritePath {
 /** Admin/lifecycle role: worker teardown, eviction, leadership/liveness seams, and auth. */
 export interface StoreAdmin {
   /**
+   * The application's server has just confirmed that the user still has access. Call it whenever that
+   * happens, as often as you like, in any tab, when the store worker sets `offlineLimitMs`
+   * (`createStoreCore`): past that time without a call the store is locked, and this unlocks it. The open
+   * subscriptions then get their rows again and the writes that waited are sent. What counts as contact is
+   * the application's to say. A server that answers without checking the user's access has not confirmed it.
+   *
+   * Resolves once the store is unlocked, for every tab, so await it before you start the sync feed again.
+   * Rejects when that could not be stored or the store closed first; ask again then. Without the option
+   * it does nothing and stores nothing.
+   */
+  confirmAccess(): Promise<void>;
+  /**
+   * Whether this boot made the store: nothing was stored for it before. `false` in a tab that joined a
+   * store another tab had open. A store the browser cleared looks the same as a new one, so compare with
+   * what your server, or a cookie it set, knows of the user: `created` for a user who has used this
+   * browser before means that the data was cleared, unsent writes included.
+   */
+  readonly created: boolean;
+  /**
    * Close the store and terminate its worker, once the worker confirms that the engine is closed or
    * after 8 s without an answer. The data stays for the next boot. With several tabs, closing the
    * leader's store passes the lead to a waiting tab, and closing a follower's leaves the others as
@@ -244,26 +311,53 @@ export interface StoreAdmin {
    */
   destroy(): Promise<void>;
   /**
+   * What the browser promises about the store's data now (`navigator.storage.persisted()`). `'memory'` for
+   * a `memory://` store, and `'best-effort'` where the browser cannot say.
+   */
+  durability(): Promise<Durability>;
+  /**
    * Leave a workspace. `reason` defaults to `'teardown'`: the store stops serving the workspace and
    * keeps its intent log, unsent writes included, for its next boot; whether its synced tables are
    * deleted is the store core's choice, and the multi-tab leader skips it while another tab is
    * attached. Pass `'revoked'` only for a confirmed access withdrawal: it deletes the workspace's
    * intents, unsent writes included, and its synced rows, and overrides that skip, so a mistaken
-   * `'revoked'` deletes data other live tabs are using. A `'revoked'` made while the leader changes
-   * runs on the next leader; a `'teardown'` made then may be dropped, which keeps the data. Sign-out
-   * is {@link wipe}.
+   * `'revoked'` deletes data other live tabs are using. Sign-out is `wipeUser`.
+   *
+   * A `'revoked'` resolves once nothing of the workspace is left in storage, and rejects with
+   * {@link EvictError} when that failed or the store closed first. A revocation under way is recorded
+   * in the store: when it fails or the worker dies, the next boot finishes it before it reads or sends
+   * anything. One made in a follower tab is held until a leader has done it, across changes of the
+   * leader, also after its promise has rejected. A `'teardown'` resolves once the leader has run or
+   * skipped it, records nothing and keeps the unsent writes.
+   *
+   * With {@link EvictOptions.erase} it then removes the data directory, as {@link wipe} does, and
+   * rejects as `wipe` does when that fails: the workspace is revoked by then. The store is closed
+   * either way; destroy the handle and boot a new one.
    */
-  evict(workspaceId: WorkspaceId, reason?: EvictReason): void;
+  evict(workspaceId: WorkspaceId, reason?: EvictReason, options?: EvictOptions): Promise<void>;
   /**
    * Drop one project's local data, its rows and the intents for its entities (the project itself
    * included) with their unsent writes, leaving the rest of the workspace intact. Always honoured
    * across every tab regardless of who else has the workspace open (see `EvictReason`'s doc comment
    * for why a workspace `teardown` needs that skip and a project revocation does not): a project id
    * disappearing from the caller's own project snapshot is only ever a confirmed access change, never
-   * a "this tab is closing" signal. One made while the leader changes runs on the next leader, as
-   * long as this tab stays open until then.
+   * a "this tab is closing" signal. Stop the project's sync feed first.
+   *
+   * It resolves and rejects as a `'revoked'` {@link evict} does, and is recorded and held like one.
+   * {@link EvictOptions.erase} is not offered: the promise rejects with `'erase-unsupported'` and
+   * nothing is deleted. To erase the bytes too, flush, {@link wipe} and sync again.
    */
-  evictProject(projectId: ProjectId): void;
+  evictProject(projectId: ProjectId, options?: EvictOptions): Promise<void>;
+  /**
+   * Whether the store is locked: past its `offlineLimitMs` without {@link confirmAccess}. The listener is
+   * invoked immediately with the current state and again on every change. While the store is locked, every
+   * subscription shows an empty result, `emit`, `query`, `applyChanges`, `syncState` and `inspect` reject
+   * with {@link StoreLockedError}, and nothing is sent. A `subscribeSyncState` listener gets its last
+   * `pending` without the lists, and nothing if it subscribed while locked. {@link evict},
+   * {@link evictProject}, {@link wipe} and {@link destroy} work. Use it to tell an empty list from a locked
+   * one, and to ask the user to connect. Without the option it is `false` for good.
+   */
+  onLock(listener: (isLocked: boolean) => void): Unsubscribe;
   /**
    * Leadership signal for multi-tab: true on the leader tab, false on followers. The
    * listener is invoked immediately with the current role and again on every transition. Used to
@@ -294,12 +388,20 @@ export interface StoreAdmin {
     listener: (message: string, context?: Record<string, unknown>) => void
   ): Unsubscribe;
   /**
+   * Ask the browser to keep the data of this origin (`navigator.storage.persist()`), then answer as
+   * {@link durability} does. The store never asks by itself: Firefox shows the user a question, so call it
+   * where your application has explained it. The answer may take as long as the user does, or never
+   * come. No write waits for it. A `memory://` store asks nothing.
+   */
+  requestDurability(): Promise<Durability>;
+  /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
    * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}).
    * With `createMultiTabRuntime`, the leader does not pass a `setAuth` for another user to the
    * core: it is reported through {@link onWorkerError} with `context.failure` `'store-owner'`, and
-   * the core keeps the credentials it had; a follower tab's `setAuth` is not forwarded at all, so
-   * every tab's writes are sent with the leader tab's credentials. A worker that hands requests
+   * the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
+   * tab's writes are sent with the leader tab's credentials. The tab's worker keeps the last one in
+   * memory and uses it once the tab leads, so call it in every tab. A worker that hands requests
    * straight to its core has no such check: the core must compare `userId` with its boot's and
    * report a {@link StoreOwnerError} itself.
    */
@@ -310,15 +412,17 @@ export interface StoreAdmin {
     workspaceId: string; // parse-once-exempt: postMessage wire boundary
   }): void;
   /**
-   * Sign-out: delete this store's data (its tables, its intents, unsent writes included, and its
-   * owner stamp), close it as {@link destroy} does, then remove the `dataDir` from browser storage
+   * Remove this one store; `wipeUser` removes those of all of a user's workspaces at sign-out. It deletes
+   * the store's data (its tables, its intents, unsent writes included, and its
+   * owner stamp), closes it as {@link destroy} does, then removes the `dataDir` from browser storage
    * (`removeDataDir`), so no deleted row stays readable in its files. The next boot of the
    * `dataDir`, by any user, starts empty. It is never skipped for another attached tab: every other
    * tab on the `dataDir` receives an `onWorkerError` with `context.failure` `'store-wiped'` and its
    * store closes; such a handle should be destroyed. Rejects when the worker reports the deletion
    * failed or does not confirm it in time, and when the `dataDir` could not be removed, for example
    * because something else still has it open; the worker is terminated either way. After a rejection
-   * the data may still be there: call `removeDataDir` to try again.
+   * the data may still be there. The next boot of the store finishes the removal before it opens
+   * anything, and rejects if it cannot; for a `dataDir` you named, `removeDataDir` tries again too.
    */
   wipe(): Promise<void>;
 }
@@ -337,14 +441,17 @@ export interface StoreDiagnostics {
 
 /**
  * The store handle: a SyncSink (ingress) that also mints typed projection sources. Composed from the
- * four role interfaces above so consumers can depend on the narrowest one.
+ * four role interfaces above so consumers can depend on the narrowest one. `Table` is the tables
+ * `emit` takes.
  */
-export interface StoreHandle
-  extends ProjectionReader, StoreAdmin, StoreDiagnostics, SyncSink, WritePath {}
+export interface StoreHandle<Table extends string = never>
+  extends ProjectionReader, StoreAdmin, StoreDiagnostics, SyncSink, WritePath<Table> {}
 
 // Per-subscription coalescing channel: the deltas since the last flush, delivered in order once per
 // scheduled frame, as one batch.
 interface Channel {
+  /** The offline limit ended the subscription: only a whole window can follow. */
+  awaitsWhole: boolean;
   /** Clock reading when the first delta of the pending frame arrived; set only while tracing. */
   enqueuedAt: number | undefined;
   /** The pending patch `enqueue` is folding into: its own mutable change list, plus the
@@ -355,11 +462,19 @@ interface Channel {
   readonly immediate: boolean;
   /** Receives each flush's deltas in one call; `subscribe` unrolls them per delta. */
   onFrame: (deltas: ReadonlyArray<ProjectionDelta<unknown>>) => void;
+  /** Posts the `subscribe`, and the last window asked for: at first, and when the store is unlocked. */
+  open(): void;
   /** Context of the worker span that produced the latest traced delta of the pending frame. */
   parent: TraceContext | undefined;
   pending: Array<ProjectionDelta<unknown>>;
   scheduled: boolean;
+  /** The last window asked for. */
+  window?: Extract<StoreRequest, { kind: 'setWindow' }>;
 }
+
+const EMPTY: ProjectionDelta<never> = { result: { count: 0, rows: [], start: 0 }, type: 'reset' };
+/** After any of these a page may be painted that has not run for a long time. */
+const WAKE_EVENTS = ['focus', 'pageshow', 'visibilitychange'];
 
 // Upper bound on waiting for the worker's `closed` ack during teardown before terminating anyway
 //. A `dispose` request is queued FIFO behind whatever request is already in flight, and a
@@ -394,32 +509,30 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   return () => clearInterval(id);
 }
 
-// The spans' settings and the buffer they land in, or null when tracing is off (no option, or
-// `enabled: false`).
-function traceSetup(
-  trace: StoreTraceOptions | undefined
-): { buffer: TraceBuffer; settings: TraceSettings } | null {
-  if (trace === undefined || trace.enabled === false) return null;
-  const { buffer = createTraceBuffer(), ...rest } = trace;
-  return { buffer, settings: { ...rest, sink: buffer.sink } };
+/** The default of {@link StoreOptions.schedule}. */
+export function nextFrame(flush: () => void): void {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+  else queueMicrotask(flush);
 }
 
-export function createStore(options: StoreOptions): Promise<StoreHandle> {
+/**
+ * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
+ * `entities` of the schema the worker boots with, which the page takes as a type only:
+ * `createStore<keyof typeof schema.entities>(…)`. Without it `emit` accepts no table.
+ */
+export function createStore<Table extends string = never>(
+  options: StoreOptions
+): Promise<StoreHandle<Table>> {
   const { worker } = options;
-  const schedule =
-    options.schedule ??
-    (typeof requestAnimationFrame === 'function'
-      ? (flush: () => void) => requestAnimationFrame(flush)
-      : (flush: () => void) => queueMicrotask(flush));
+  const schedule = options.schedule ?? nextFrame;
   const channels = new Map<string, Channel>();
   const setup = traceSetup(options.trace);
   const tracing: TraceSettings | null = setup?.settings ?? null;
-  // FIFO resolver queue for `inspect()`: the worker processes requests in order, so
-  // `inspection` responses arrive in the same order the inspect requests were posted.
-  const inspectResolvers: Array<{
-    reject: (error: Error) => void;
-    resolve: (snapshot: InspectionSnapshot) => void;
-  }> = [];
+  // `inspect()` calls waiting for the core's answer, by request id, oldest first.
+  const pendingInspections = new Map<
+    string,
+    { reject: (error: Error) => void; resolve: (snapshot: InspectionSnapshot) => void }
+  >();
   // One-shot `query()` reads still waiting for their first reset, by subscription id: rejected on
   // teardown, or when the core rejects their subscribe.
   const pendingQueries = new Map<string, (error: Error) => void>();
@@ -440,7 +553,14 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
   >();
-  // `applyChanges` waiters by syncId. Each settles on the worker's `synced` ack for its
+  // `evict()`, `evictProject()` and `confirmAccess()` calls waiting for the core's answer, by request
+  // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
+  // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
+  const pendingAnswers = new Map<
+    string,
+    { reject: (failure: EvictFailure) => void; resolve: () => void }
+  >();
+  // `applyChanges` waiters by request id. Each settles on the worker's `synced` ack for its
   // batch, so a resolved applyChanges means "applied", which is what readiness built on it claims.
   // Keyed by id, not FIFO: the ack is routed back by id (the multi-tab leader namespaces it). None
   // is left hanging: a failed apply acks with an `error`; a `closed` engine or `destroy()` rejects
@@ -458,7 +578,20 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   let isLeader = false;
   // Whether the worker runs `createMultiTabRuntime`: no other worker reports a role.
   let multiTab = false;
+  // The offline limit, as the store's last `access` event told it; `lockAt` is undefined without one. The
+  // page also goes by its own clock, since a page that slept paints before the worker can answer it, and
+  // the leader of a follower may still be asleep.
+  const lockListeners = new Set<(isLocked: boolean) => void>();
+  let isLocked = false;
+  let lockAt: number | undefined;
+  let clockSeen = 0;
   let nextId = 0;
+  const newRequestId = (): string => `req-${nextId++}`;
+
+  /** Post a request with an id, which its answer names. */
+  function post(req: TabRequest): void {
+    worker.postMessage({ requestId: newRequestId(), ...req });
+  }
 
   // Liveness watchdog. Generic app-agnostic seams: `onWatchdogMiss`/`onWorkerError` listeners; the
   // app wires them to its own reaction.
@@ -474,6 +607,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   let consecutiveMisses = 0;
 
   function watchdogTick(): void {
+    checkAccess();
     if (awaitingPong) {
       // The ping from the previous tick was never ponged: count it, and only report once the
       // silence is sustained (missThreshold consecutive misses), never on a single late pong.
@@ -514,11 +648,8 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
 
   /** Post a request, as a span of `boundary` whose context the worker's spans join. */
   function send(boundary: string, req: StoreRequest): void {
-    if (tracing === null) worker.postMessage(req);
-    else
-      spanSync(tracing, boundary, req.kind, {}, (ctx) =>
-        worker.postMessage({ ...req, ...traceField(ctx) })
-      );
+    if (tracing === null) post(req);
+    else spanSync(tracing, boundary, req.kind, {}, (ctx) => post({ ...req, ...traceField(ctx) }));
   }
 
   /** Handle a worker reply, as a span that is a child of the worker span it names (none: untraced). */
@@ -576,6 +707,8 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     // Consecutive patches fold into one with the latest row per position (and the latest count), so
     // the backlog is bounded by the window, not by the number of deltas received while no frame ran:
     // a hidden tab does not run `requestAnimationFrame` but keeps receiving sync deltas.
+    if (delta.type === 'reset') channel.awaitsWhole = false;
+    else if (channel.awaitsWhole) return;
     const last = channel.pending.at(-1);
     if (delta.type === 'reset') {
       channel.pending = [delta];
@@ -613,8 +746,81 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
       channel.scheduled = true;
       if (tracing !== null) channel.enqueuedAt = spanClock(tracing);
       if (channel.immediate) flush(id);
-      else schedule(() => flush(id));
+      else {
+        schedule(() => {
+          checkAccess(); // the frame may be the first after a long sleep
+          flush(id);
+        });
+      }
     }
+  }
+
+  /**
+   * End every subscription and show nothing. Each is posted as an `unsubscribe`, which also takes the rows
+   * from `createOptimisticStore`. A store core that was not first to notice looks at its clock for it.
+   */
+  function lock(): void {
+    if (isLocked) return;
+    isLocked = true;
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: what runs may change the list
+    for (const [id, channel] of [...channels]) {
+      if (channel.immediate) channels.delete(id);
+      else {
+        enqueue(id, EMPTY, undefined);
+        channel.awaitsWhole = true;
+        try {
+          flush(id); // not in the next frame, which a hidden tab does not run
+        } catch (error) {
+          console.error(
+            '[store] a subscriber failed on the empty result of a locked store:',
+            error
+          );
+        }
+      }
+      post({ kind: 'unsubscribe', subscriptionId: id });
+    }
+    for (const subscriptionId of [...pendingSyncStateReads.keys(), syncStateSubId]) {
+      if (subscriptionId !== null) post({ kind: 'unsubscribeSyncState', subscriptionId });
+    }
+    rejectPendingReads(new StoreLockedError());
+    if (latestSyncState !== undefined) {
+      tellSyncState({ pending: latestSyncState.pending, rejects: [], retrying: [] });
+    }
+    tellLocked();
+  }
+
+  function unlock(): void {
+    isLocked = false;
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: what runs may change the list
+    for (const channel of [...channels.values()]) channel.open();
+    if (syncStateSubId !== null) {
+      post({ kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
+    }
+    tellLocked();
+  }
+
+  function tellLocked(): void {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: what runs may change the list
+    for (const listener of [...lockListeners]) listener(isLocked);
+  }
+
+  /** Whether the store is locked, which it is from the moment this page's clock says so. */
+  function checkAccess(): boolean {
+    if (lockAt === undefined || isLocked) return isLocked;
+    const now = Date.now();
+    if (now > lockAt || now < clockSeen - CLOCK_TOLERANCE_MS) lock();
+    else clockSeen = Math.max(now, clockSeen);
+    return isLocked;
+  }
+
+  function accessChanged({ locked, until }: Extract<StoreEvent, { kind: 'access' }>): void {
+    if (lockAt === undefined && typeof addEventListener === 'function') {
+      for (const type of WAKE_EVENTS) addEventListener(type, checkAccess);
+    }
+    lockAt = until;
+    clockSeen = Date.now();
+    if (locked || clockSeen > until) lock();
+    else if (isLocked) unlock();
   }
 
   function settleSync(ackKey: string, error: string | undefined): void {
@@ -626,11 +832,11 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   }
 
   /** Reject every read still waiting on the worker, so an awaiting caller is not left hanging. */
-  function rejectPendingReads(reason: string): void {
-    const error = new Error(reason);
+  function rejectPendingReads(error: Error): void {
     for (const rejectQuery of pendingQueries.values()) rejectQuery(error);
     pendingQueries.clear();
-    for (const waiter of inspectResolvers.splice(0)) waiter.reject(error);
+    for (const waiter of pendingInspections.values()) waiter.reject(error);
+    pendingInspections.clear();
     for (const read of pendingSyncStateReads.values()) read.reject(error);
     pendingSyncStateReads.clear();
   }
@@ -644,13 +850,15 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     const read = pendingSyncStateReads.get(subscriptionId);
     if (read !== undefined) {
       pendingSyncStateReads.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId });
+      post({ kind: 'unsubscribeSyncState', subscriptionId });
       read.resolve(state);
-    } else if (subscriptionId === syncStateSubId) {
-      latestSyncState = state;
-      // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may (un)subscribe mid-delivery
-      for (const listener of [...syncStateListeners]) listener(state);
-    }
+    } else if (subscriptionId === syncStateSubId) tellSyncState(state);
+  }
+
+  function tellSyncState(state: SyncState<unknown>): void {
+    latestSyncState = state;
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may (un)subscribe mid-delivery
+    for (const listener of [...syncStateListeners]) listener(state);
   }
 
   // The store closed: no state will be delivered, and there is no subscription left to end.
@@ -662,40 +870,105 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
 
   function settleEmit(
     intentId: string, // parse-once-exempt: postMessage wire boundary
-    failure: EmitFailure | undefined
+    error: Error | undefined
   ): void {
     const waiter = pendingEmits.get(intentId);
     if (!waiter) return;
     pendingEmits.delete(intentId);
-    if (failure === undefined) waiter.resolve();
-    else waiter.reject(new EmitError(intentId, failure));
+    if (error === undefined) waiter.resolve();
+    else waiter.reject(error);
   }
 
   function rejectPendingEmits(failure: EmitFailure): void {
-    for (const intentId of pendingEmits.keys()) settleEmit(intentId, failure);
+    for (const intentId of pendingEmits.keys()) {
+      settleEmit(intentId, new EmitError(intentId, failure));
+    }
   }
 
-  // A request the store core rejected (`REQUEST_FAILURE`): settle the call that waits on it. An
-  // emit by its intent id, a `query()` by its subscription id, and an `inspect()` as the oldest one
-  // waiting, since the worker answers requests in order.
-  function settleRejectedRequest(context: Record<string, unknown>): void {
-    const { intentId, request, subscriptionId } = context;
-    if (request === 'emit' && typeof intentId === 'string') settleEmit(intentId, 'not-stored');
-    else if (request === 'inspect') {
-      inspectResolvers.shift()?.reject(new Error('[store] the store core failed to inspect'));
+  /** Post `req` and wait for its `answered`; `errorOf` makes the error of a failure. */
+  function ask(
+    req: Extract<StoreRequest, { kind: 'confirmAccess' | 'evict' | 'evict-project' }>,
+    errorOf: (failure: EvictFailure) => Error = (failure) => new EvictError(failure)
+  ): Promise<void> {
+    if (destroyed) return Promise.reject(errorOf('closed'));
+    const requestId = newRequestId();
+    const { promise, reject, resolve } = Promise.withResolvers<void>();
+    pendingAnswers.set(requestId, { reject: (failure) => reject(errorOf(failure)), resolve });
+    try {
+      send('store', { ...req, requestId });
+    } catch (error) {
+      pendingAnswers.delete(requestId); // it never reached the worker, so no answer will come
+      throw error;
+    }
+    return promise;
+  }
+
+  function settleAnswer(
+    requestId: string, // parse-once-exempt: worker-protocol request id
+    failure: EvictFailure | undefined
+  ): void {
+    const waiter = pendingAnswers.get(requestId);
+    if (!waiter) return;
+    pendingAnswers.delete(requestId);
+    if (failure === undefined) waiter.resolve();
+    else waiter.reject(failure);
+  }
+
+  function rejectPendingAnswers(): void {
+    for (const requestId of pendingAnswers.keys()) settleAnswer(requestId, 'closed');
+  }
+
+  // The `inspect()` an event answers: the oldest one waiting when it names none, since a worker that
+  // does not name requests answers them in order.
+  function takeInspection(id: string | undefined) {
+    const answered = id ?? pendingInspections.keys().next().value;
+    if (answered === undefined) return undefined;
+    const waiter = pendingInspections.get(answered);
+    pendingInspections.delete(answered);
+    return waiter;
+  }
+
+  /** Whether an `error` says that the store core rejected a request. */
+  function isRejection(
+    context: Record<string, unknown> | undefined
+  ): context is Record<string, unknown> {
+    const failure = context?.['failure'];
+    return failure === REQUEST_FAILURE || failure === STORE_LOCKED_FAILURE;
+  }
+
+  // A request the store core rejected: settle the call that waits on it. An eviction, a confirmation and
+  // an `inspect()` by the request id, an emit by its intent id and a read by its subscription id. A sync
+  // has its own `synced`, which does not say that the store is locked.
+  function settleRejectedRequest(
+    requestId: string | undefined, // parse-once-exempt: worker-protocol request id
+    context: Record<string, unknown>
+  ): void {
+    const { failure, intentId, request, subscriptionId } = context;
+    const locked = failure === STORE_LOCKED_FAILURE ? new StoreLockedError() : undefined;
+    if (request === 'evict' || request === 'evict-project' || request === 'confirmAccess') {
+      if (requestId !== undefined) settleAnswer(requestId, 'not-deleted');
+    } else if (request === 'emit' && typeof intentId === 'string') {
+      settleEmit(intentId, locked ?? new EmitError(intentId, 'not-stored'));
+    } else if (request === 'sync' && locked !== undefined && requestId !== undefined) {
+      pendingSyncs.get(requestId)?.reject(locked);
+      pendingSyncs.delete(requestId);
+    } else if (request === 'inspect') {
+      takeInspection(requestId)?.reject(
+        locked ?? new Error('[store] the store core failed to inspect')
+      );
     } else if (request === 'subscribe' && typeof subscriptionId === 'string') {
       const rejectQuery = pendingQueries.get(subscriptionId);
       if (rejectQuery === undefined) return;
       pendingQueries.delete(subscriptionId);
       channels.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribe', subscriptionId });
-      rejectQuery(new Error('[store] the store core failed to answer the read'));
+      post({ kind: 'unsubscribe', subscriptionId });
+      rejectQuery(locked ?? new Error('[store] the store core failed to answer the read'));
     } else if (request === 'subscribeSyncState' && typeof subscriptionId === 'string') {
       const read = pendingSyncStateReads.get(subscriptionId);
       if (read === undefined) return;
       pendingSyncStateReads.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId });
-      read.reject(new Error('[store] the store core failed to answer the read'));
+      post({ kind: 'unsubscribeSyncState', subscriptionId });
+      read.reject(locked ?? new Error('[store] the store core failed to answer the read'));
     }
   }
 
@@ -708,7 +981,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   // (`ready.timing`, from `createBootTimer`) become its children.
   const booted = tracing === null ? null : Promise.withResolvers<BootTiming>();
 
-  return new Promise<StoreHandle>((resolve, reject) => {
+  return new Promise<StoreHandle<Table>>((resolve, reject) => {
     let bootTimedOut = false;
     const bootTimer = setTimeout(() => {
       bootTimedOut = true;
@@ -724,31 +997,38 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         if (bootTimedOut) return; // the caller was told the boot failed
         booted?.resolve(event.timing);
         startWatchdog();
-        resolve(makeHandle());
+        resolve(makeHandle(event.created === true));
       } else if (event.kind === 'pong') {
         // Liveness ack: the worker's message loop is alive, so reset the miss counter.
         awaitingPong = false;
         consecutiveMisses = 0;
       } else if (event.kind === 'delta') {
+        // Without rows it names writes its window already shows.
+        if (event.delta === undefined || checkAccess()) return;
         enqueue(
           event.subscriptionId,
           event.delta,
           tracing === null ? undefined : traceParent(event)
         );
       } else if (event.kind === 'inspection') {
-        inspectResolvers.shift()?.resolve(event.snapshot);
+        takeInspection(event.requestId)?.resolve(event.snapshot);
       } else if (event.kind === 'syncState') {
-        deliverSyncState(event.subscriptionId, event.state);
+        if (!checkAccess()) deliverSyncState(event.subscriptionId, event.state);
       } else if (event.kind === 'synced') {
-        reply(event, 'sync', 'ack', () => settleSync(event.syncId, event.error));
+        reply(event, 'sync', 'ack', () => settleSync(event.requestId, event.error));
       } else if (event.kind === 'emitted') {
         settleEmit(event.intentId, undefined);
+      } else if (event.kind === 'answered') {
+        settleAnswer(event.requestId, undefined);
+      } else if (event.kind === 'access') {
+        accessChanged(event);
       } else if (event.kind === 'closed') {
         // The engine closed without this handle asking (`destroy()` installs its own listener):
         // nothing still queued will be applied.
         rejectPendingSyncs('[store] the worker closed before the batch was applied');
-        rejectPendingReads('[store] the worker closed before the read was answered');
+        rejectPendingReads(new Error('[store] the worker closed before the read was answered'));
         rejectPendingEmits('closed');
+        rejectPendingAnswers();
         stopSyncState();
       } else if (event.kind === 'role') {
         multiTab = true;
@@ -760,7 +1040,9 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         // as a sync-apply failure that leaves the store empty) visible. Subscription-level routing
         // stays out of the read seam.
         console.error('[store] worker error:', event.message);
-        if (event.context?.['failure'] === REQUEST_FAILURE) settleRejectedRequest(event.context);
+        if (isRejection(event.context)) {
+          settleRejectedRequest(event.requestId, event.context);
+        }
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
         for (const fn of workerErrorListeners) {
@@ -775,20 +1057,23 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         let error: Error;
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
         else if (failure === SCHEMA_DOWNGRADE_FAILURE) error = new SchemaDowngradeError();
+        else if (failure === WASM_BLOCKED_FAILURE) error = new WasmBlockedError();
+        else if (failure === CLIENT_SCHEMA_FAILURE) error = new ClientSchemaError(event.message);
+        else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
         else error = new Error(event.message);
         booted?.reject(error);
         reject(error);
       }
     };
-    const bootRequest: StoreRequest = {
+    const bootRequest: TabBootRequest = {
       kind: 'boot',
-      dataDir: options.dataDir,
+      ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),
       userId: options.userId,
       workspaceId: options.workspaceId,
       ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
     };
     if (tracing === null || booted === null) {
-      worker.postMessage(bootRequest);
+      post(bootRequest);
     } else {
       traced(
         'boot',
@@ -796,7 +1081,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         {},
         tracing.sink,
         async (ctx) => {
-          worker.postMessage({ ...bootRequest, ...traceField(ctx) });
+          post({ ...bootRequest, ...traceField(ctx) });
           await recordBootPhases(tracing, await booted.promise, ctx);
         },
         spanOptions(tracing)
@@ -804,9 +1089,21 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     }
   });
 
-  function makeHandle(): StoreHandle {
+  async function durability(): Promise<Durability> {
+    if (options.dataDir?.startsWith('memory://')) return 'memory';
+    // `navigator.storage` is there in a secure context only.
+    return (await navigator.storage?.persisted?.()) ? 'persistent' : 'best-effort';
+  }
+
+  function makeHandle(created: boolean): StoreHandle<Table> {
     return {
       ...(tracing === null ? {} : { trace: tracing }),
+      created,
+      durability,
+      async requestDurability() {
+        if ((await durability()) === 'best-effort') await navigator.storage?.persist?.();
+        return durability();
+      },
       source<Params, Row>(name: string): ProjectionSource<Params, Row> {
         let activeSubId: string | null = null; // parse-once-exempt: worker-protocol sub id, re-branded in worker
         // The window `setWindow` asked for since the last frame, posted once at the next frame: a
@@ -817,7 +1114,9 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           requestedWindow = null;
           // Dropped when its subscription closed or another live one replaced it meanwhile.
           if (requested === null || destroyed || requested.subscriptionId !== activeSubId) return;
-          worker.postMessage(requested);
+          const channel = channels.get(requested.subscriptionId);
+          if (channel !== undefined) channel.window = requested;
+          if (!checkAccess()) post(requested);
         };
         // Opens worker subscription `id` without touching `activeSubId`, so a one-shot `query()`
         // never takes the live subscription's `setWindow` slot.
@@ -828,7 +1127,15 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           // Set for a one-shot read: the context its subscribe carries.
           carrier?: TraceCarrier
         ): Unsubscribe => {
-          channels.set(id, {
+          const subscribe = (trace: TraceCarrier): void =>
+            post({ kind: 'subscribe', subscriptionId: id, projection: name, params, ...trace });
+          const channel: Channel = {
+            awaitsWhole: false,
+            open() {
+              if (carrier !== undefined || tracing === null) subscribe(carrier ?? {});
+              else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => subscribe(traceField(ctx)));
+              if (channel.window !== undefined) post(channel.window);
+            },
             // Type-erased seam: the consumer's typed callback is stored as the unknown-row form.
             onFrame: onFrame as (deltas: ReadonlyArray<ProjectionDelta<unknown>>) => void,
             pending: [],
@@ -837,25 +1144,23 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
             immediate: carrier !== undefined,
             enqueuedAt: undefined,
             parent: undefined,
-          });
-          const post = (trace: TraceCarrier): void =>
-            worker.postMessage({
-              kind: 'subscribe',
-              subscriptionId: id,
-              projection: name,
-              params,
-              ...trace,
-            });
-          try {
-            if (carrier !== undefined || tracing === null) post(carrier ?? {});
-            else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => post(traceField(ctx)));
-          } catch (error) {
-            channels.delete(id); // it never reached the worker, so no delta will come
-            throw error;
+          };
+          const isShut = checkAccess(); // before the channel is there to be emptied
+          channels.set(id, channel);
+          if (isShut) {
+            enqueue(id, EMPTY, undefined);
+            channel.awaitsWhole = true;
+          } else {
+            try {
+              channel.open();
+            } catch (error) {
+              channels.delete(id); // it never reached the worker, so no delta will come
+              throw error;
+            }
           }
           return () => {
             channels.delete(id);
-            worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
+            post({ kind: 'unsubscribe', subscriptionId: id });
           };
         };
         const live = (
@@ -874,6 +1179,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           async query(params: Params): Promise<ProjectionResult<Row>> {
             // One-shot read: subscribe, capture the first reset, unsubscribe.
             if (destroyed) throw new Error('[store] query called after destroy');
+            if (checkAccess()) throw new StoreLockedError();
             const read = (carrier: TraceCarrier): Promise<ProjectionResult<Row>> =>
               new Promise((res, rej) => {
                 // Registered before the subscribe is posted, so a worker that answers it with
@@ -890,7 +1196,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
                       pendingQueries.delete(id);
                       // Closed by id: a worker may answer inside the post, before `open` returns.
                       channels.delete(id);
-                      worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
+                      post({ kind: 'unsubscribe', subscriptionId: id });
                       res(reset.result);
                     },
                     carrier
@@ -922,19 +1228,20 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
       },
       async applyChanges(table, changes) {
         if (destroyed) throw new Error('[store] applyChanges called after destroy');
-        const syncId = `sync-${nextId++}`;
+        if (checkAccess()) throw new StoreLockedError();
+        const requestId = newRequestId();
         const { promise, reject, resolve } = Promise.withResolvers<void>();
-        pendingSyncs.set(syncId, { reject, resolve });
-        const post = (carrier: TraceCarrier): void => {
+        pendingSyncs.set(requestId, { reject, resolve });
+        const send = (carrier: TraceCarrier): void => {
           try {
-            worker.postMessage({ kind: 'sync', syncId, table, changes, ...carrier });
+            post({ kind: 'sync', requestId, table, changes, ...carrier });
           } catch (error) {
-            pendingSyncs.delete(syncId); // it never reached the worker, so no ack will come
+            pendingSyncs.delete(requestId); // it never reached the worker, so no ack will come
             throw error;
           }
         };
         if (tracing === null) {
-          post({});
+          send({});
           return promise;
         }
         // The span runs from the post to the ack.
@@ -944,7 +1251,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           { changes: changes.length },
           tracing.sink,
           (ctx) => {
-            post(traceField(ctx));
+            send(traceField(ctx));
             return promise;
           },
           spanOptions(tracing)
@@ -956,6 +1263,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         // both calls settle on the one answer.
         const waiting = pendingEmits.get(spec.id);
         if (waiting) return waiting.promise;
+        if (checkAccess()) return Promise.reject(new StoreLockedError());
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingEmits.set(spec.id, { promise, reject, resolve });
         try {
@@ -973,21 +1281,31 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
       },
       inspect() {
         if (destroyed) return Promise.reject(new Error('[store] inspect called after destroy'));
+        if (checkAccess()) return Promise.reject(new StoreLockedError());
+        const requestId = newRequestId();
         return new Promise<InspectionSnapshot>((res, rej) => {
-          const waiter = {
-            resolve: (snapshot: InspectionSnapshot) => res(withClientTraces(snapshot)),
+          pendingInspections.set(requestId, {
+            resolve: (snapshot) => res(withClientTraces(snapshot)),
             reject: rej,
-          };
-          inspectResolvers.push(waiter);
+          });
           try {
-            worker.postMessage({ kind: 'inspect' });
+            post({ kind: 'inspect', requestId });
           } catch (error) {
-            // Left in the queue, it would take the snapshot meant for the next call.
-            const at = inspectResolvers.indexOf(waiter);
-            if (at >= 0) inspectResolvers.splice(at, 1);
+            // Left waiting, it could take a snapshot meant for the next call.
+            pendingInspections.delete(requestId);
             throw error; // rejects this call
           }
         });
+      },
+      confirmAccess: () =>
+        ask(
+          { at: Date.now(), kind: 'confirmAccess' },
+          () => new Error('[store] the confirmation of access was not stored')
+        ),
+      onLock(listener) {
+        lockListeners.add(listener);
+        listener(checkAccess());
+        return () => lockListeners.delete(listener);
       },
       onRole(listener) {
         roleListeners.add(listener);
@@ -1018,9 +1336,18 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         if (destroyed) return () => {};
         // Type-erased seam, as for a source's rows: the state crosses the worker boundary untyped.
         const untyped = listener as (state: SyncState<unknown>) => void;
+        const stop = (): void => {
+          if (!syncStateListeners.delete(untyped) || syncStateListeners.size > 0) return;
+          if (syncStateSubId === null) return;
+          post({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
+          syncStateSubId = null;
+          latestSyncState = undefined;
+        };
+        const isShut = checkAccess(); // first: it takes the lists from the state a new listener gets
         syncStateListeners.add(untyped);
         if (syncStateSubId === null) {
           syncStateSubId = `sub-${nextId++}`;
+          if (isShut) return stop; // asked for once the store is unlocked
           try {
             send('store', { kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
           } catch (error) {
@@ -1031,16 +1358,11 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         } else if (latestSyncState !== undefined) {
           untyped(latestSyncState);
         }
-        return () => {
-          if (!syncStateListeners.delete(untyped) || syncStateListeners.size > 0) return;
-          if (syncStateSubId === null) return;
-          worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
-          syncStateSubId = null;
-          latestSyncState = undefined;
-        };
+        return stop;
       },
       syncState<V>(): Promise<SyncState<V>> {
         if (destroyed) return Promise.reject(new Error('[store] syncState called after destroy'));
+        if (checkAccess()) return Promise.reject(new StoreLockedError());
         const { promise, reject, resolve } = Promise.withResolvers<SyncState<V>>();
         const subscriptionId = `sub-${nextId++}`;
         pendingSyncStateReads.set(subscriptionId, {
@@ -1058,27 +1380,34 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
       setAuth(auth) {
         send('store', { kind: 'setAuth', ...auth });
       },
-      evict(workspaceId, reason = 'teardown') {
+      async evict(workspaceId, reason = 'teardown', options) {
+        if (options?.erase && reason !== 'revoked') throw new EvictError('erase-unsupported');
         // Always stamped, never omitted: the leader's check reads `reason !== 'revoked'`, so an
         // explicit `'teardown'` and an absent field are equivalent, but sending it makes the
         // request self-describing in a devtools message log and in the multi-tab channel.
-        send('store', { kind: 'evict', reason, scope: { workspaceId } });
+        await ask({ kind: 'evict', reason, scope: { workspaceId } });
+        if (options?.erase) await wipe();
       },
-      evictProject(projectId) {
-        send('store', { kind: 'evict-project', scope: { projectId } });
+      async evictProject(projectId, options) {
+        if (options?.erase) throw new EvictError('erase-unsupported');
+        await ask({ kind: 'evict-project', scope: { projectId } });
       },
       async destroy() {
         await shutDown({ kind: 'dispose' });
       },
-      async wipe() {
-        const { closed, failure } = await shutDown({ kind: 'wipe' });
-        // The multi-tab leader removed the directory before `closed`, while it held the election
-        // lock. Doing it here as well could remove the store a new tab has booted since.
-        if (closed && !multiTab) await removeDataDir(options.dataDir);
-        if (failure !== undefined) throw new Error(failure);
-        if (!closed) throw new Error('[store] the worker did not confirm the wipe');
-      },
+      wipe,
     };
+  }
+
+  async function wipe(): Promise<void> {
+    const { closed, failure } = await shutDown({ kind: 'wipe', userId: options.userId });
+    // The multi-tab leader removed the directory before `closed`, while it held the election
+    // lock. Doing it here as well could remove the store a new tab has booted since.
+    if (closed && !multiTab && options.dataDir !== undefined) {
+      await removeDataDir(options.dataDir);
+    }
+    if (failure !== undefined) throw new Error(failure);
+    if (!closed) throw new Error('[store] the worker did not confirm the wipe');
   }
 
   /**
@@ -1092,10 +1421,13 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     // Stop pinging before `worker.onmessage` is repurposed for the handshake below: no more pongs
     // will be read, so the watchdog must not keep counting them as misses.
     stopWatchdog();
+    if (lockAt !== undefined && typeof removeEventListener === 'function') {
+      for (const type of WAKE_EVENTS) removeEventListener(type, checkAccess);
+    }
     channels.clear();
     stopSyncState();
     // `channels` is gone, so no pending read can be answered now.
-    rejectPendingReads('[store] destroyed before the read was answered');
+    rejectPendingReads(new Error('[store] destroyed before the read was answered'));
     // Graceful teardown: ask the worker to close its PGlite engine and wait for the `closed` ack
     // before terminating. A bare `terminate()` kills the worker before it can release resources,
     // potentially breaking the next boot. A timeout falls back to terminate so this never hangs on
@@ -1108,22 +1440,24 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     );
     worker.onmessage = (e) => {
       const event = e.data;
-      // A sync or an emit queued ahead of the request is still handled, and answered, before
-      // `closed`.
-      if (event.kind === 'synced') settleSync(event.syncId, event.error);
+      // A sync, an emit or an eviction queued ahead of the request is still handled, and answered,
+      // before `closed`.
+      if (event.kind === 'synced') settleSync(event.requestId, event.error);
       else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);
+      else if (event.kind === 'answered') settleAnswer(event.requestId, undefined);
       else if (event.kind === 'error' && event.context?.['failure'] === WIPE_FAILURE) {
         failure = event.message;
-      } else if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-        settleRejectedRequest(event.context);
+      } else if (event.kind === 'error' && isRejection(event.context)) {
+        settleRejectedRequest(event.requestId, event.context);
       } else if (event.kind === 'closed') resolve(true);
     };
-    worker.postMessage(req);
+    post(req);
     const closed = await acked;
     clearTimeout(timer);
     // A batch or a write not answered by now never will be: the worker is terminated next.
     rejectPendingSyncs('[store] destroyed before the batch was applied');
     rejectPendingEmits('closed');
+    rejectPendingAnswers();
     worker.terminate();
     return { closed, failure };
   }

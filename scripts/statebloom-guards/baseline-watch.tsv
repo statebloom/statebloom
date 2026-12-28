@@ -1,0 +1,15 @@
+# Uses of web features that neither types, stylesheets nor markup show: a name the code declares
+# itself, or a name inside a string. Read by scripts/statebloom-guards/baseline-usage.mjs
+# (pnpm run check:baseline-usage), which searches the shipping sources (comments removed) for the text
+# and judges every match as a use of the feature. An entry whose text is nowhere, or whose feature
+# became `widely`, fails.
+#
+# FORMAT (tab-separated, 3 fields). Lines starting with # and blank lines are ignored.
+#
+#   <feature-id>	<text to look for>	<why nothing else sees it>
+intl-locale-info	getWeekInfo	The TypeScript DOM library has no type for the week information of Intl.Locale.
+trusted-types	trustedTypes	The DOM library in use is read through a cast of `globalThis`.
+event-timing	interactionId	The observer declares its own interface for the performance entries.
+invoker-commands	'command' in HTMLButtonElement.prototype	The capability check names the property in a string.
+scrollbar-gutter	scrollbarGutter	The capability check names the property in a string.
+hidden-until-found	until-found	`setAttribute` writes the value, which names the feature only as a string.

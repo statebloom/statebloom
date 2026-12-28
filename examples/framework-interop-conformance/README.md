@@ -13,6 +13,26 @@ This package is **adopter evidence only**. `react`, `react-dom`, `vue`, `svelte`
 StateBloom package and no production bundle
 (`scripts/framework-dependency-containment.test.ts` fails otherwise).
 
+## Documentation samples
+
+`src/samples/` holds every React, Vue, Svelte, Solid and Angular sample of the docs site, so a page
+prints code that was compiled and run. `samples.test.ts` mounts each one in the three engines. For the
+five framework pages it checks `defaultValue` against `value`, the events and `defer-hydration`, and
+for React it hydrates server markup. The React samples of the component pages are mounted with
+nothing reported on the console.
+
+`pnpm build` type-checks the `.ts` and `.tsx` files (`elements.d.ts` declares the tags for JSX). It
+does not type-check the templates of the `.vue`, `.svelte` and Angular samples: the tests compile and
+run them. The Vue, Solid and Svelte compilers run as Vite plugins (`sample-compilers.ts`).
+
+## Live children
+
+`src/live-children.test.ts` runs in the three engines and mounts one `defineView` element with
+`shadow: shadowRoot()` in each of the eight hosts. The host adds, moves and removes the children, and each
+time the slots show what the host rendered, with the same nodes for the items it kept. React also hydrates
+children the server sent. In an element without the option the same updates make a development build
+report SB313, in every host.
+
 ## Verified versions
 
 Recorded so an upgrade is a deliberate act. The real-browser leg prints the resolved versions on
@@ -66,15 +86,15 @@ The 18 cases above use a fixture element and measure the hosts. `src/components/
 component: one case for each `sb-*` element of `@statebloom/ui` and `@statebloom/view`, in each host. The
 elements of a compound (accordion, radio group, select, toggle group) are one case. The case
 
-1. mounts the component with a first configuration, through the host's property syntax, and with the
+1. mounts the component with first options, through the host's property syntax, and with the
    children the host owns, if it has any;
 2. focuses a control and changes something as a user would, then renders the host again with equal, newly
    built input, and expects the same element, the same focus and the user's change;
-3. sets a second configuration, and expects it to show with focus where it was;
+3. sets other options, and expects them to show with focus where it was;
 4. adds and removes host-owned children, and expects the others to stay the same nodes;
 5. acts as a user behind every event the component declares, and expects the host's own event syntax to
-   hear each exactly once; a component whose callback has no event is checked through the callback in its
-   configuration;
+   hear each exactly once; a function the component takes that has no event is checked through that
+   function;
 6. unmounts, with nothing written to the console at any point.
 
 `component-cases.ts` has one entry per component, `component-spec.ts` runs the steps, and `hosts/` has one
@@ -91,10 +111,8 @@ These cases need a real browser: happy-dom has no popovers or form internals.
   `sb-select` and `sb-toggle-group` is therefore always the host's: keep it in state from `change`, or omit the
   prop to leave the choice to the element. The other hosts write a property only when the host's own
   value changed. The four entries declare this (`overwrites`), and their cases expect it.
-- **`sb-slider`** shows the `value` of every configuration it gets, in every host. Store the value that
-  `onChange` reports.
-- **`sb-overlay`** opens when it gets a `configuration`. Render it while it should be open, and stop
-  rendering it on `overlay-close`.
+- **`sb-overlay`** clears its own `open` when the user closes it. Clear yours on `overlay-close`: a host
+  that still holds `true` does not write it again, and the dialog stays closed the next time.
 - **Solid** writes any prop on a hyphenated tag as a DOM property. Write an attribute as `attr:name`.
 
 ## Supported input channels, per host
@@ -115,6 +133,9 @@ binding outright:
 Solid lowercases, which makes `countchange` a third derivation, and its `prop:` namespace is, like
 Vue's `.` modifier, a declarative way to the property. Under `solid-js/h` it takes an accessor
 (`'prop:onCountChange': () => fn`), because `h` calls any function-valued prop not named `on…`.
+The lowercasing applies to every property of several words: `initialValues` reaches the element as
+`prop:initialValues`. A Svelte spread on a `<svelte:element>` lowercases too, so there such a property needs an
+attachment that assigns it.
 Angular's NG0306 is the loudest outcome in the matrix, but its message proposes
 `(CountChange)=...`, which subscribes to the React/Svelte derivation and loses the callback
 silently. Solid and Angular both write a DOM property before the tag is defined too, so neither
@@ -185,10 +206,9 @@ themselves prove that a function survives the object channel; this case measures
 
 **This decides how much of StateBloom is exposed to the interception.** No element in
 `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes a top-level `on*`
-field. Every published primitive takes its callbacks nested inside one `configuration` object
-(`sb-checkbox`'s `configuration.onChange`, and so on), which is the shape this case measures as
-safe. The other `on*` names in the packages are factory options and fields inside those
-configuration objects, neither of which a host can intercept.
+field: an element reports with events. Functions reach an element inside its options, such as the
+`cell` of a column of `sb-table`, which is the shape this case measures as safe. The `on*` names in the
+packages are options of functions such as `dialog()`, which no host can intercept.
 
 The case asserts reference identity, not just callability: Svelte's deep `$state` proxies nested
 objects, and a proxy forwards `get`, so "a function is there" and "it is the function the host
@@ -250,25 +270,22 @@ Three findings with consequences beyond the table:
 `src/hosts/property-channel.ts` carries the full reasoning; every cell above is pinned by the
 `event-name-shapes-3647` case, so the table cannot drift from what the suite asserts.
 
-### A real, shipped primitive's paired channel, end to end
+### A real, shipped element's event, end to end
 
 The two sections above measure name shapes against a synthetic fixture. This one measures the
 consequence on a real, published element: `@statebloom/view/overlays`' `OverlayElement`, mounted
-through each host, driven through its real close interaction (`configuration` set, its own rendered
-close button clicked), with no `host.emit` and no synthetic detail echo.
+through each host, driven through its real close interaction (`open` set, its own rendered close
+button clicked), with no `host.emit` and no synthetic detail echo.
 
-| Host      | `onoverlay-close`/`h(): onOverlayClose` receives | `OverlayConfiguration.onClose` fires |
-| --------- | ------------------------------------------------ | ------------------------------------ |
-| plain DOM | `overlay-close`                                  | yes                                  |
-| React     | `overlay-close`                                  | yes                                  |
-| Vue       | `overlay-close`                                  | yes                                  |
-| Svelte    | `overlay-close`                                  | yes                                  |
-| Solid     | `overlay-close` (`on:overlay-close`)             | yes                                  |
-| Angular   | `overlay-close` (`(overlay-close)`)              | yes                                  |
+| Host      | `onoverlay-close`/`h(): onOverlayClose` receives |
+| --------- | ------------------------------------------------ |
+| plain DOM | `overlay-close`                                  |
+| React     | `overlay-close`                                  |
+| Vue       | `overlay-close`                                  |
+| Svelte    | `overlay-close`                                  |
+| Solid     | `overlay-close` (`on:overlay-close`)             |
+| Angular   | `overlay-close` (`(overlay-close)`)              |
 
-Both halves of the dual-channel rule, fired from the same call site (`finishClose`), reach every
-host. The negative control is not re-mounted here: it is `event-name-shapes-3647`'s unpaired
-`onCountChange`, which every host's own `on*`-derived listener intercepts and delivers to nothing.
 `real-primitive-overlay-close-3650` carries this case; `SvelteEventProbe.svelte`'s
 `onoverlay-close` attribute is the one addition it needs beyond what `event-name-shapes-3647`
 wires, since Svelte's declarative event attributes are compiled literals, not a parameterisable
@@ -298,8 +315,9 @@ Two more channel facts the matrix pins:
   uses a one-item `@for` tracked by a field (`track item.key`). Tracking the bare key by identity
   makes Angular's dev build warn NG0956 on exactly this replacement, which scenario 9's
   clean-console rule fails on.
-- **Projection is one-time.** Author-provided children are moved into the rendered region on first
-  connect and never re-captured; a host that re-renders _into_ that region is outside the contract.
+- **Projection is one-time in the light DOM.** Author-provided children are moved into the rendered region
+  on first connect and never re-captured; a host that re-renders _into_ that region is outside the
+  contract, and development says so (SB313). An element with the `shadow` option leaves them to the host.
 - **No adapter, no wrapper.** Nothing here ships a framework binding layer. Where a framework needs
   an escape hatch, the escape hatch is three lines of adopter code and is documented above. One
   framework does impose a compiler requirement (Angular's `CUSTOM_ELEMENTS_SCHEMA`), and it is
@@ -319,5 +337,6 @@ src/spec/runner.ts                what counts as a pass, defined once
 src/hosts/*                       the eight hosts
 src/components/*                  one case per shipped component, and the hosts that render them
 src/conformance.test.ts           happy-dom driver
+src/live-children.test.ts         changing children, with and without a shadow root, in real browsers
 src/browser/run-in-page.ts        real-browser driver
 ```

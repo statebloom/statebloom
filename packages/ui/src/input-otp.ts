@@ -1,6 +1,6 @@
 // Input OTP: a one-time-code input drawn as N boxes over a single real `<input>`. Design reasoning
-// (why not N inputs): packages/ui/DESIGN.md, "input-otp.ts". `controlled` and `length`:
-// packages/ui/README.md#input-otp-controlled-mode-and-length.
+// (why not N inputs): packages/ui/DESIGN.md, "input-otp.ts". It has the attribute form only: the boxes
+// need a positioned wrapper around the field, which an author's own `<input>` does not have.
 //
 // Architecture. Read this before touching the DOM shape below.
 //   - Exactly one real `<input>` holds the whole value and carries the label, description,
@@ -20,87 +20,59 @@
 //     focus-moving code. The highlighted boxes are derived from that input's own caret and selection
 //     (`selectionchange`), which its transparent paint hides, and are display only.
 //
-// Built on `FormAssociatedElement` + `defineElement`, and uses `composeDescribedBy`
-// (`./aria.js`). The code lives only in the in-memory `draft`: never persisted, never logged. It is
-// submitted, but never handed to the browser as restorable form state (`restorableState`), and a
-// restored state is ignored (`restoreDraft`).
+// The element never stores or logs the code. It is submitted, but never handed to the browser as
+// restorable form state, and a restored state is ignored. Chromium also keeps the text of the inner
+// `<input>` and puts it back, so `pageShown()` empties the field again. The browser still writes the
+// submission value to its session files, unless the owning form has `autocomplete="off"`.
+import { declaredElement, declareElement, elementFactory } from '@statebloom/view/element';
+import { formControl, type FormSubmission } from '@statebloom/view/forms';
 import {
-  createRef,
+  defineElement,
   html,
   ifDefined,
   nothing,
-  ref,
-  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
-import { fieldErrorMessage, fieldLabel } from './field-label.js';
-import { defineElement } from '@statebloom/view/view';
-import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
+import { fieldNotes, ownFieldLabel } from './field-label.js';
+import { TypedCommit } from './typed-commit.js';
 
-/** Configuration for `<sb-input-otp>`. */
-export interface InputOtpConfiguration {
-  /**
-   * Escape-hatch extra classes (**the override contract**, §2/§9), applied to the visible
-   * presentational surface (the boxes wrapper). They leave the intentionally invisible real
-   * `<input>` unchanged (see the file header). Merged last through `cn`. Once `@statebloom/ui/merge` is
-   * loaded, a conflicting consumer utility deterministically beats the primitive's own default
-   * (e.g. `class: 'gap-4'` drops the `gap-2` default).
-   */
-  readonly class?: string;
-  /**
-   * Opt in to controlled mode, with `input.ts`'s `controlled` semantics:
-   * {@link InputOtpConfiguration.value} becomes authoritative on every assignment whose value
-   * differs from the previous one, so a caller that round-trips `onInput` into its own state can push
-   * `value: ''` to clear the code after a failed verification. Omit it and the typed code is kept
-   * across re-renders.
-   */
-  readonly controlled?: boolean;
-  readonly disabled?: boolean;
-  /**
-   * Message shown (and wired via `aria-describedby`) when `invalid` is true. **Always pass this
-   * alongside `invalid`** (the same rule as `input.ts`): the boxes' border-color+width change is
-   * not sufficient on its own.
-   */
-  readonly errorMessage?: string;
-  /**
-   * Persistent help text, always visible (unlike `errorMessage`, which only shows while `invalid`).
-   * Folded into `aria-describedby` alongside the error id, via {@link composeDescribedBy}, hint id
-   * first, as with `input.ts`/`textarea.ts`'s `hint`.
-   */
-  readonly hint?: string;
-  /**
-   * Consumer-owned validity. Drives `aria-invalid` (a11y) and `data-invalid` (styling seam,
-   * ADR-0008) on the host, plus a `forced-colors:border-dashed` channel on every box so the
-   * signal survives both color-blindness and forced-colors mode. Always pair with `errorMessage`.
-   */
-  readonly invalid?: boolean;
-  /** Required accessible label, rendered as an associated `<label>` for the one real `<input>`. */
-  readonly label: string;
-  /**
-   * Number of digits the code carries, and the count of presentational boxes rendered. Defaults to
-   * {@link DEFAULT_INPUT_OTP_LENGTH} (6), the common numeric login-code length.
-   */
-  readonly length?: number;
-  readonly name?: string;
-  readonly onInput?: (value: string) => void;
-  /** Sets the native `required` attribute and shows a visible ` *` after the label text (hidden
-   * from assistive tech, which hears "required" from the control). */
-  readonly required?: boolean;
-  readonly testId?: string;
-  readonly value?: string;
-}
-
-interface InputOtpDraft {
-  value: string;
-}
-
-/** Default code length: 6 digits, the common numeric login-code length (see
- * {@link InputOtpConfiguration.length}). */
-export const DEFAULT_INPUT_OTP_LENGTH = 6;
+/** What `<sb-input-otp>` and `inputOtp()` take. */
+export const inputOtpDeclaration = /* @__PURE__ */ declareElement({
+  display: 'block',
+  props: {
+    /** The visible `<label>` of the field, and its name. */
+    label: { type: 'string' },
+    /** Ids of the elements that name the field, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the field. */
+    describedby: { type: 'string' },
+    /** Help that is always there, under the boxes and in the field's description. */
+    hint: { type: 'string' },
+    /** Shown under the boxes while `invalid` is set, and announced when it appears. */
+    errorMessage: { type: 'string' },
+    /** Marks the field as invalid. The page decides when; say why with `errorMessage`. */
+    invalid: false,
+    /** The name the form submits the code under. */
+    name: { default: '', reflect: true },
+    /** The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets
+     * `defaultValue`, which a form reset restores. */
+    value: { default: '', defaultProperty: 'defaultValue' },
+    /** The form needs a code here. Shows a ` *` after the label. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    /** How many digits the code has, and how many boxes are drawn. Six is common for a login code. */
+    length: 6,
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  // On the boxes. The real field has to stay invisible.
+  rootClass: true,
+  control: { rendered: 'input[id^="sb-input-otp-"]' },
+});
 
 /**
  * Turn every Unicode decimal digit of `raw` into its ASCII digit (an IME in full-width mode types
@@ -129,16 +101,9 @@ function isActiveBox(index: number, { end, start }: OtpSelection, length: number
   return start < end ? index >= start && index < end : index === Math.min(start, length - 1);
 }
 
-// SC 1.4.12 (Text Spacing, AA): `min-h-12 min-w-10`, never a fixed `h-*`/`w-*`. Unlike `input.ts`'s
-// real `<input>` (exempt because a native text field never wraps its own value), each box here is a
-// plain `<span>`, a flowed-text container, holding a single character. That character can never wrap
-// onto a second line, but the SC 1.4.12 line-height override (1.5x) still grows the line box a single
-// line of text occupies, and a fixed height would clip that taller line, the same reason
-// `date-picker.ts`'s trigger `<button>` uses `min-h-10` (see that file's comment). `min-w` is the
-// equivalent floor for the width axis: SC 1.4.12's letter-spacing override (0.12em) adds trailing
-// space after a lone character in most browser implementations, so a fixed width has the same latent
-// clipping risk as a fixed height. `min-h-12 min-w-10` gives an initial size close to `input.ts`'s
-// `h-10` while remaining a floor, never a ceiling, on both axes.
+// Both sizes are minimums. Each box is a `<span>` with one character: the line height of SC 1.4.12 makes
+// its line taller and the letter spacing makes it wider, and a fixed size would cut that off. The one
+// `<input>` lies over all boxes, so it is as high as they are: never under `--sb-target-min`.
 //
 // Forced colors: "filled" is signalled by the character's own presence, not a color-only
 // distinction, so it needs no forced-colors companion channel (unlike `date-picker.ts`'s day-cell
@@ -160,7 +125,7 @@ function otpBoxClass(options: {
 }): string {
   const { active, disabled, filled, invalid } = options;
   return cn(
-    'flex min-h-12 min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
+    'flex min-h-[max(calc(var(--spacing)*12),var(--sb-target-min,24px))] min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
     disabled
       ? 'border-border-control bg-surface text-text-muted forced-colors:[border-color:GrayText] forced-colors:[color:GrayText]'
       : filled
@@ -176,218 +141,157 @@ function otpBoxClass(options: {
 
 let inputOtpSeq = 0;
 
-/** `<sb-input-otp>`: a form-associated one-time-code input. */
-export class InputOtpElement extends FormAssociatedElement<
-  InputOtpConfiguration,
-  InputOtpDraft,
-  string
-> {
-  /**
-   * Per-instance, monotonically unique id, like `input.ts`'s `#inputId`/`textarea.ts`'s
-   * `#textareaId`: internal wiring for `<label for>`/`aria-describedby`, with no caller-chosen
-   * override (see those files' docs for the duplicate-id reasoning). The supported external hooks are
-   * `testId`, `name`, and `label`.
-   */
+/**
+ * `<sb-input-otp>`: a one-time code in one field, drawn as a box per digit.
+ *
+ * ```html
+ * <sb-input-otp label="Code" name="code" hint="We sent it by email." required></sb-input-otp>
+ * ```
+ *
+ * It takes typed, pasted and autofilled digits in any script and drops everything else. It submits the
+ * code under `name`, fires `input` for every change and `change` when the field is left or takes Enter,
+ * and is empty after Back.
+ */
+export class InputOtpElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(inputOtpDeclaration))
+{
+  /** Internal wiring for `<label for>` and `aria-describedby`, as in `input.ts`. */
   readonly #otpId = `sb-input-otp-${(inputOtpSeq += 1)}`;
-
-  /** The input this instance rendered. Cloned or re-parsed markup can already hold another one before
-   * the first configuration, so the DOM is never queried for it. */
-  readonly #input = createRef<HTMLInputElement>();
+  readonly #typed = new TypedCommit();
 
   /** The digits of the text an IME is composing, shown in the boxes until the composition ends;
-   * `undefined` when none is in progress. The draft and `onInput` see only the finished text, and the
+   * `undefined` when none is in progress. `value` and the events see only the finished text, and the
    * input's own `.value` is left alone meanwhile: assigning it would cancel the composition. */
   #composing: string | undefined;
 
   /** The real input's caret or selection as of the last render. */
   #selection: OtpSelection = { end: 0, start: 0 };
 
-  /** Ends the `selectionchange` listener when the element disconnects. */
-  #listening: AbortController | undefined;
-
-  /** Observed so a host `name` added or removed after the first render re-renders the inner
-   * control: it carries `configuration.name` only while the host has no `name`. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
-
-  public attributeChangedCallback(): void {
-    this.requestRender();
-  }
-
   public override connectedCallback(): void {
-    // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size
-    // to its container, as in `input.ts`/`textarea.ts`.
-    setDefaultDisplay(this, 'block');
-    this.#listening?.abort();
-    this.#listening = new AbortController();
-    // On the document, where every engine reports the caret of the focused text control.
-    this.ownerDocument.addEventListener('selectionchange', this.#handleSelectionChange, {
-      signal: this.#listening.signal,
-    });
     super.connectedCallback();
+    // On the document, where every engine reports the caret of the focused text control.
+    this.ownerDocument.addEventListener('selectionchange', this.#handleSelectionChange);
   }
 
   public override disconnectedCallback(): void {
     // Removing the focused input ends a composition without a `compositionend`.
     this.#composing = undefined;
-    this.#listening?.abort();
+    this.ownerDocument.removeEventListener('selectionchange', this.#handleSelectionChange);
     super.disconnectedCallback();
   }
 
-  /**
-   * Make the inherited `HTMLElement.focus()` actually do something, like `input.ts`/
-   * `textarea.ts`'s `focus()`: this host is a light-DOM custom element with no `tabindex`, so
-   * a bare `focus()` on it silently no-ops without delegation.
-   */
-  public override focus(options?: FocusOptions): void {
-    const input = this.#input.value;
-    if (input === undefined) {
-      // Not rendered yet (no configuration assigned, or called pre-connect): fall back to the
-      // inherited behavior rather than throwing, so an early call is a harmless no-op.
-      super.focus(options);
-      return;
-    }
-    input.focus(options);
+  /** `'text'`: the type of the native control inside. */
+  public get type(): 'text' {
+    return 'text';
   }
 
-  /**
-   * Native `form.reset()` empties this light-DOM `<input>` before the queued `formResetCallback`
-   * runs (the same ordering as for Input/Textarea). When the draft already equals the
-   * baseline, lit's `.value=${value}` binding sees the same last-committed value and skips the write,
-   * leaving the control empty while the draft keeps the seed. Write the restored draft back whenever
-   * the live DOM value disagrees with it.
-   */
-  public override formResetCallback(): void {
-    super.formResetCallback();
-    const input = this.#input.value;
-    if (input !== undefined && input.value !== this.draft.value) {
-      input.value = this.draft.value;
+  /** The input this instance rendered. Cloned markup holds another one, with the id of its original. */
+  protected override get focusTarget(): HTMLInputElement | null {
+    return this.querySelector<HTMLInputElement>(`input[id="${this.#otpId}"]`);
+  }
+
+  /** The browser validates the `<input>` inside, which has the constraints. */
+  protected override get validatedControl(): HTMLInputElement | null {
+    return this.focusTarget;
+  }
+
+  protected override formDisabledChanged(): void {
+    this.requestUpdate();
+  }
+
+  // The browser empties the inner field before it tells the element, so the code is written again even
+  // when `value` did not change.
+  protected override resetFormValue(): void {
+    this.resetValues();
+    this.#syncInput();
+    this.requestUpdate();
+  }
+
+  protected override autofillFormValue(text: string): void {
+    this.value = text;
+  }
+
+  protected override pageShown(): void {
+    this.#syncInput();
+  }
+
+  /** The code is never offered to the browser as restorable state, and `restoreFormState()` is not
+   * overridden: a state is ignored. */
+  protected override formSubmission(): FormSubmission {
+    return { state: null, value: this.value };
+  }
+
+  protected override constrainOption(name: string, value: unknown): unknown {
+    return (name === 'value' || name === 'defaultValue') && typeof value === 'string'
+      ? this.#sanitize(value)
+      : value;
+  }
+
+  protected override optionChanged(): void {
+    if (this.isActive) this.#syncInput();
+  }
+
+  /** Bring the text and the constraints of the field up to date, and tell the form. */
+  #syncInput(): void {
+    const input = this.validatedControl;
+    if (input !== null) {
+      const { required, value } = this;
+      const disabled = this.isDisabled();
+      if (input.required !== required) input.required = required;
+      if (input.disabled !== disabled) input.disabled = disabled;
+      if (input.value !== value && this.#composing === undefined) input.value = value;
     }
-    this.requestRender();
+    this.syncForm();
   }
 
   /** A render that writes `.value` moves the caret, so the boxes are rendered again when it did. */
-  protected override requestRender(): void {
-    super.requestRender();
-    if (this.#readSelection()) {
-      super.requestRender();
-    }
+  protected override updated(): void {
+    this.toggleAttribute('data-invalid', this.invalid);
+    this.syncForm();
+    if (this.#readSelection()) this.requestUpdate();
   }
 
-  protected createDraft(configuration: InputOtpConfiguration): InputOtpDraft {
-    const length = configuration.length ?? DEFAULT_INPUT_OTP_LENGTH;
-    return { value: sanitizeCode(configuration.value ?? '', length) };
-  }
-
-  /** `input.ts`'s `controlled` identity (see its doc for why the composite has a fixed leading
-   * segment). Unflagged configurations keep the base's draft-preserving sentinel. */
-  protected override configurationIdentity(configuration: InputOtpConfiguration): unknown {
-    return configuration.controlled === true
-      ? `controlled|${configuration.value ?? ''}`
-      : undefined;
-  }
-
-  /** A smaller `length` trims a kept draft, which would otherwise carry more digits
-   * than there are boxes (and submit them). Runs on both the kept-draft and rebuilt-draft paths; the
-   * rebuilt one is already trimmed by `createDraft`, so this only writes when something is over. */
-  protected override configurationChanged(configuration: InputOtpConfiguration): void {
-    const length = configuration.length ?? DEFAULT_INPUT_OTP_LENGTH;
-    if (this.draft.value.length > length) {
-      this.updateDraft({ value: this.draft.value.slice(0, length) });
-    }
-  }
-
-  /** The host submits the raw code, like a native text control: an empty code is an empty entry,
-   * and a configuration-disabled control contributes nothing. */
-  protected override serializeFormValue(draft: InputOtpDraft): string | null {
-    return this.currentConfiguration.disabled === true ? null : draft.value;
-  }
-
-  /** A one-time code is never offered to the browser as restorable state (see the file header). */
-  protected override restorableState(): string | null {
-    return null;
-  }
-
-  /** A restored state never repopulates the code, including one stored by an older version. */
-  protected override restoreDraft(): InputOtpDraft | null {
-    return null;
-  }
-
-  protected fieldLabel(): string {
-    return this.currentConfiguration.label;
-  }
-
-  // A code input has no internal domain rules of its own; validity (e.g. "must be exactly N
-  // digits") is consumer-owned (`invalid`), the same posture `input.ts`/`textarea.ts` take. Parsing
-  // always succeeds; the committed value is the raw (already-sanitized) string.
-  protected parseDraft(draft: InputOtpDraft): FormSchemaResult<string> {
-    return { data: draft.value, success: true };
-  }
-
-  protected commitValue(): void {
-    // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`). Nothing to do here.
-  }
-
-  /** The `name` for the inner native control. A host with a non-empty `name` is the only
-   * submitter, so the inner control carries none; an empty host `name` submits nothing, so it does
-   * not count. */
-  #controlName(configuration: InputOtpConfiguration): string | undefined {
-    const hostName = this.getAttribute('name');
-    return hostName === null || hostName === '' ? configuration.name : undefined;
-  }
-
-  protected template(): TemplateResult {
-    const config = this.currentConfiguration;
-    const invalid = config.invalid === true;
-    // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
-    this.toggleAttribute('data-invalid', invalid);
-
-    const disabled = this.isDisabled() || config.disabled === true;
-    const length = config.length ?? DEFAULT_INPUT_OTP_LENGTH;
-    const value = this.draft.value;
+  protected override template(): TemplateResult {
+    const { invalid, label, labelledby, length, value } = this;
+    const disabled = this.isDisabled();
+    const id = this.#otpId;
     const shown = this.#composing ?? value;
-    const hintId = `${this.#otpId}-hint`;
-    const errorId = `${this.#otpId}-error`;
-    const showHint = Boolean(config.hint);
-    const showError = invalid && Boolean(config.errorMessage);
-    // Hint id before error id, the same convention as `input.ts`/`textarea.ts`.
-    const describedBy = composeDescribedBy(
-      showHint ? hintId : undefined,
-      showError ? errorId : undefined
+    const naming = ownFieldLabel(
+      id,
+      this,
+      label === undefined && labelledby === undefined ? this.outsideLabel() : undefined
     );
-    const boxes = Array.from({ length }, (_unused, index) => index);
-
+    const { content: notes, errorId, hintId } = fieldNotes(id, this);
     return html`
-      ${fieldLabel({
-        class: 'text-sm font-semibold text-app-fg',
-        for: this.#otpId,
-        label: config.label,
-        required: config.required,
-      })}
+      ${naming.label}
       <div class="group relative inline-flex">
         <input
-          aria-describedby=${describedBy ?? nothing}
+          aria-describedby=${ifDefined(composeDescribedBy(this.describedby, hintId, errorId))}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-label=${ifDefined(naming.ariaLabel)}
+          aria-labelledby=${ifDefined(naming.ariaLabelledby)}
           autocomplete="one-time-code"
+          ?autofocus=${this.autofocus}
           class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent font-[family-name:inherit] text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
-          data-testid=${config.testId ?? nothing}
+          data-testid=${ifDefined(this.testId)}
           ?disabled=${disabled}
-          id=${this.#otpId}
+          id=${id}
           inputmode="numeric"
-          name=${ifDefined(this.#controlName(config))}
           pattern="[0-9]*"
-          ?required=${config.required === true}
+          ?required=${this.required}
           type="text"
           .value=${value}
+          @blur=${this.#handleCommit}
+          @change=${this.#handleCommit}
           @compositionend=${this.#handleCompositionEnd}
           @input=${this.#handleInput}
-          ${ref(this.#input)}
+          @keydown=${this.#handleEnter}
         />
         <div
           aria-hidden="true"
-          class=${cn('pointer-events-none flex flex-wrap gap-2', config.class)}
+          class=${cn('pointer-events-none flex flex-wrap gap-2', this.rootClass)}
         >
-          ${boxes.map((index) => {
+          ${Array.from({ length }, (_unused, index) => {
             const filled = index < shown.length;
             const isActive = isActiveBox(index, this.#selection, length);
             return html`<span
@@ -399,45 +303,54 @@ export class InputOtpElement extends FormAssociatedElement<
           })}
         </div>
       </div>
-      ${
-        showHint
-          ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
-          : nothing
-      }
-      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
+      ${notes}
     `;
   }
 
   readonly #handleInput = (event: InputEvent): void => {
+    event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     if (event.isComposing) {
       this.#composing = this.#sanitize(input.value);
       this.#readSelection();
-      this.requestRender();
+      this.requestUpdate();
       return;
     }
-    this.#commitInput(input);
+    this.#commitInput(input, event);
   };
 
   readonly #handleCompositionEnd = (event: CompositionEvent): void => {
     this.#composing = undefined;
-    this.#commitInput(event.currentTarget as HTMLInputElement);
-    this.requestRender();
+    this.#commitInput(event.currentTarget as HTMLInputElement, {
+      data: event.data,
+      inputType: 'insertCompositionText',
+    });
+    this.requestUpdate();
+  };
+
+  readonly #handleCommit = (event: Event): void => {
+    event.stopPropagation();
+    if (this.#typed.take(this)) this.emit('change');
+  };
+
+  /** Enter commits. The browser fires no `change` for it once a script has written the field. */
+  readonly #handleEnter = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+      if (this.#typed.take(this)) this.emit('change');
+    }
   };
 
   readonly #handleSelectionChange = (): void => {
     if (this.#readSelection()) {
-      this.requestRender();
+      this.requestUpdate();
     }
   };
 
   /** Record the real input's selection; returns whether it changed. Offsets count the digits before
    * them, because text still being composed can hold characters the boxes do not show. */
   #readSelection(): boolean {
-    const input = this.#input.value;
-    if (input === undefined) {
-      return false;
-    }
+    const input = this.validatedControl;
+    if (input === null) return false;
     const digitsBefore = (offset: number | null): number =>
       this.#sanitize(input.value.slice(0, offset ?? input.value.length)).length;
     const start = digitsBefore(input.selectionStart);
@@ -450,10 +363,13 @@ export class InputOtpElement extends FormAssociatedElement<
   }
 
   #sanitize(raw: string): string {
-    return sanitizeCode(raw, this.currentConfiguration.length ?? DEFAULT_INPUT_OTP_LENGTH);
+    return sanitizeCode(raw, this.length);
   }
 
-  #commitInput(input: HTMLInputElement): void {
+  #commitInput(
+    input: HTMLInputElement,
+    original: Partial<Pick<InputEvent, 'data' | 'inputType' | 'isComposing'>>
+  ): void {
     const sanitized = this.#sanitize(input.value);
     // Only touch `.value` when sanitization changed something (a non-digit character was
     // typed/pasted, or the paste overflowed `length`): a plain, already-clean digit keystroke never
@@ -467,14 +383,25 @@ export class InputOtpElement extends FormAssociatedElement<
       input.setSelectionRange(caret, caret);
     }
     // Nothing changed: a rejected character, or the `input` Firefox fires after `compositionend`.
-    if (sanitized === this.draft.value) {
+    const before = this.value;
+    if (sanitized === before) {
       return;
     }
     this.#readSelection();
-    this.updateDraft({ value: sanitized });
-    this.currentConfiguration.onInput?.(sanitized);
+    this.value = sanitized;
+    this.#typed.edit(this, before, () => this.emit('input', original));
   }
 }
+
+/**
+ * `<sb-input-otp>` for a lit template. `onInput` and `onChange` receive the code. Write `value` on every
+ * render to drive the field, for example to clear it after a refused code:
+ *
+ * ```ts
+ * inputOtp({ label: 'Code', value: code(), onInput: (next) => code.set(next) });
+ * ```
+ */
+export const inputOtp = /* @__PURE__ */ elementFactory(InputOtpElement, 'input-otp');
 
 /** StateBloom's default tag for the input OTP (the `sb-*` prefix, ADR-0006 §2). Pass an explicit
  * tag to {@link defineInputOtp} to register under another. */

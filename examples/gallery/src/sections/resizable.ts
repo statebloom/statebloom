@@ -5,8 +5,8 @@ import {
   resizablePaneClass,
   resizableStepClass,
 } from '@statebloom/ui/resizable';
-import { defineResizable, type ResizableChangeDetail } from '@statebloom/view';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
+import { defineResizable, type ResizableElement } from '@statebloom/view/primitives';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
@@ -30,10 +30,11 @@ interface Split {
 /** One `<sb-resizable>` with consumer-authored step buttons in a gutter, and its current value. */
 function split(options: Split): TemplateResult {
   const value = signal(options.value);
-  const onChange = (event: CustomEvent<ResizableChangeDetail>): void => {
-    value.set(event.detail.value);
+  const onInput = (event: Event): void => {
+    // Input inside a pane bubbles through the tag too.
+    if (event.target === event.currentTarget) value.set((event.target as ResizableElement).value);
   };
-  return html`<div class="gallery-stack">
+  return html`<div class="sb-stack">
     <sb-resizable
       class=${resizableClass()}
       aria-label=${options.label}
@@ -42,7 +43,7 @@ function split(options: Split): TemplateResult {
       min=${options.min}
       max=${options.max}
       step="5"
-      @change=${onChange}
+      @input=${onInput}
     >
       <div
         data-resizable-pane
@@ -115,8 +116,8 @@ export const section: GallerySection = {
   render: () => {
     // Registers <sb-resizable>.
     defineResizable();
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Side by side (vertical separator)</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Side by side (vertical separator)</h3>
       ${split({
         label: 'Folders and messages',
         panes: ['Folders', 'Message'],
@@ -135,7 +136,7 @@ export const section: GallerySection = {
             Priya Nair shared the weekly report. Twelve tasks are open and three are due this week.
           </div>`,
       })}
-      <h3 class="gallery-label">Stacked (horizontal separator)</h3>
+      <h3 class="sb-heading text-sm text-text-muted">Stacked (horizontal separator)</h3>
       ${split({
         label: 'Editor and preview',
         panes: ['Editor', 'Preview'],

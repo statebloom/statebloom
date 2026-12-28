@@ -4,15 +4,14 @@
 // internals are recorded (as in `slider.form-association.test.ts`).
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { InputElement, type InputConfiguration } from './input.js';
+import { defineInput, type InputElement } from './input.js';
+import { ownState } from './form.test.support.js';
 
 type FormValue = File | FormData | string | null;
 
 const recorded = new WeakMap<HTMLElement, (readonly [FormValue, FormValue | undefined])[]>();
 
-beforeAll(() => {
-  if (!customElements.get('sb-input')) customElements.define('sb-input', InputElement);
-});
+beforeAll(() => defineInput());
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'attachInternals').mockImplementation(function (
@@ -25,7 +24,7 @@ beforeEach(() => {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        calls.push([value, ownState(state)]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -37,10 +36,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(config: Partial<InputConfiguration> = {}): InputElement {
-  const el = document.createElement('sb-input') as InputElement;
+function mount(options: Partial<InputElement> = {}): InputElement {
+  const el = Object.assign(document.createElement('sb-input'), { label: 'Field', ...options });
   document.body.append(el);
-  el.configuration = { label: 'Field', ...config };
   return el;
 }
 
@@ -90,35 +88,32 @@ describe('InputElement restorable state', () => {
   it('drops the restorable state as soon as a text input is reconfigured as a password', () => {
     const el = mount({ type: 'text' });
     typeValue(el, 'hunter2');
-    expect(lastCall(el)).toEqual(['hunter2', JSON.stringify({ value: 'hunter2' })]);
-    el.configuration = { label: 'Field', type: 'password' };
+    expect(lastCall(el)).toEqual(['hunter2', 'hunter2']);
+    el.type = 'password';
     expect(lastCall(el)).toEqual(['hunter2', null]);
   });
 
   it('formStateRestoreCallback does not repopulate a password input', () => {
     const el = mount({ type: 'password' });
-    el.formStateRestoreCallback(JSON.stringify({ value: 'hunter2' }), 'restore');
+    el.formStateRestoreCallback('hunter2', 'restore');
     expect(el.querySelector('input')!.value).toBe('');
-    expect(el.isDirty).toBe(false);
 
     const otp = mount({ autocomplete: 'one-time-code' });
-    otp.formStateRestoreCallback(JSON.stringify({ value: '123456' }), 'restore');
+    otp.formStateRestoreCallback('123456', 'restore');
     expect(otp.querySelector('input')!.value).toBe('');
   });
 
-  it('ignores a state restored before the first configuration when that configuration is a password', () => {
-    const el = document.createElement('sb-input') as InputElement;
-    document.body.append(el);
-    el.formStateRestoreCallback(JSON.stringify({ value: 'hunter2' }), 'restore');
-    el.configuration = { autocomplete: 'new-password', label: 'Field' };
+  it('ignores a state restored on upgrade when the field is a password', () => {
+    document.body.innerHTML = '<sb-input label="Field" type="password"></sb-input>';
+    const el = document.querySelector('sb-input')!;
+    el.formStateRestoreCallback('hunter2', 'restore');
     expect(el.querySelector('input')!.value).toBe('');
-    expect(el.isDirty).toBe(false);
   });
 
   it('ignores a restored state once a text input is reconfigured as a password', () => {
     const el = mount({ type: 'text' });
-    el.configuration = { label: 'Field', type: 'password' };
-    el.formStateRestoreCallback(JSON.stringify({ value: 'hunter2' }), 'restore');
+    el.type = 'password';
+    el.formStateRestoreCallback('hunter2', 'restore');
     expect(el.querySelector('input')!.value).toBe('');
   });
 
@@ -127,26 +122,25 @@ describe('InputElement restorable state', () => {
     typeValue(el, 'hunter2');
     expect(lastCall(el)).toEqual(['hunter2', null]);
     // The reveal toggle: same field, no credential autocomplete, now `type: 'text'`.
-    el.configuration = { label: 'Field', type: 'text' };
+    el.type = 'text';
     expect(lastCall(el)).toEqual(['hunter2', null]);
     typeValue(el, 'hunter22');
     expect(lastCall(el)).toEqual(['hunter22', null]);
     // Hiding it again changes nothing.
-    el.configuration = { label: 'Field', type: 'password' };
+    el.type = 'password';
     expect(lastCall(el)).toEqual(['hunter22', null]);
   });
 
   it('ignores a restore after a password field was toggled to text', () => {
     const el = mount({ type: 'password' });
-    el.configuration = { label: 'Field', type: 'text' };
-    el.formStateRestoreCallback(JSON.stringify({ value: 'hunter2' }), 'restore');
+    el.type = 'text';
+    el.formStateRestoreCallback('hunter2', 'restore');
     expect(el.querySelector('input')!.value).toBe('');
-    expect(el.isDirty).toBe(false);
   });
 
   it('a field reused as plain text after it was a password never restores', () => {
     const el = mount({ autocomplete: 'one-time-code' });
-    el.configuration = { label: 'Field', type: 'text' };
+    el.autocomplete = undefined;
     typeValue(el, 'abc');
     expect(lastCall(el)).toEqual(['abc', null]);
   });
@@ -154,8 +148,7 @@ describe('InputElement restorable state', () => {
   it('a text input still restores its draft', () => {
     const el = mount({ autocomplete: 'email', type: 'email' });
     typeValue(el, 'ada@example.com');
-    // The submission value is the raw string; the restorable state stays the serialised draft.
-    const saved = JSON.stringify({ value: 'ada@example.com' });
+    const saved = 'ada@example.com';
     expect(lastCall(el)).toEqual(['ada@example.com', saved]);
 
     // What the browser hands back is exactly what this element stored.
@@ -164,26 +157,11 @@ describe('InputElement restorable state', () => {
     const restored = mount({ autocomplete: 'email', type: 'email' });
     restored.formStateRestoreCallback(stored, 'restore');
     expect(restored.querySelector('input')!.value).toBe('ada@example.com');
-    expect(restored.isDirty).toBe(true);
     expect(lastCall(restored)).toEqual(['ada@example.com', saved]);
-  });
-
-  it('restores a state stored by a version that submitted the JSON draft', () => {
-    const el = mount();
-    el.formStateRestoreCallback('{"value":"kept"}', 'restore');
-    expect(el.querySelector('input')!.value).toBe('kept');
-    expect(el.serializedFormValue).toBe('kept');
   });
 
   it('an empty text input submits an empty string, like a native text control', () => {
     const el = mount();
-    expect(lastCall(el)).toEqual(['', JSON.stringify({ value: '' })]);
-  });
-
-  it('a configuration-disabled input submits nothing but keeps its restorable state', () => {
-    const el = mount({ disabled: true, value: 'seed' });
-    expect(lastCall(el)).toEqual([null, JSON.stringify({ value: 'seed' })]);
-    el.configuration = { disabled: false, label: 'Field', value: 'seed' };
-    expect(lastCall(el)).toEqual(['seed', JSON.stringify({ value: 'seed' })]);
+    expect(lastCall(el)).toEqual(['', '']);
   });
 });

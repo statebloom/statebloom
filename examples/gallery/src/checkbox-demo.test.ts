@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The checkbox demo "Required, with an error message": the docs show it, so it must be the pattern to
 // copy. The error has to reach a screen reader user, whose focus stays on the button (WCAG 4.1.3).
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { afterEach, expect, it } from 'vitest';
 import { section } from './sections/checkbox.js';
 
@@ -11,7 +11,7 @@ HTMLElement.prototype.attachInternals = () =>
 
 afterEach(() => document.body.replaceChildren());
 
-it('ties the error to the required checkbox and announces it', () => {
+it('ties the error to the required checkbox and announces it', async () => {
   render(section.render(), document.body);
   const named = (text: string) =>
     [...document.querySelectorAll('[role="checkbox"]')].find((box) =>
@@ -26,6 +26,7 @@ it('ties the error to the required checkbox and announces it', () => {
   [...document.querySelectorAll('button')]
     .find((button) => button.textContent?.trim() === 'Continue')
     ?.click();
+  await box?.closest('sb-checkbox')?.updateComplete;
 
   const failed = named('I accept the terms');
   expect(failed?.getAttribute('aria-invalid')).toBe('true');

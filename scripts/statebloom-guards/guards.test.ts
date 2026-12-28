@@ -7,7 +7,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -103,6 +102,53 @@ describe('design-tokens', () => {
     expect(result.out).toContain(`: ${cls}\n`);
   });
 
+  // Spliced in, so that this file holds no old name a rename over the repository would rewrite.
+  const surface = 'surface';
+  const accent = 'accent-strong';
+
+  it.each([
+    [
+      'design-token-old-name',
+      'site/src/pages/x.astro',
+      `<style>a { color: var(--${surface}) }</style>`,
+    ],
+    ['design-token-old-name', 'examples/x/index.html', `<style>:root { --${accent}: red }</style>`],
+    [
+      'design-token-undefined',
+      'packages/view/src/x.ts',
+      "export const c = 'bg-[var(--sb-surfce)]';",
+    ],
+    ['design-token-undefined', 'packages/ui/src/x.ts', "export const c = 'bg-(--sb-surfce)';"],
+    ['design-token-undefined', 'examples/x/src/a.ts', "style.getPropertyValue('--sb-surfce');"],
+    [
+      'design-token-page-name',
+      'packages/devtools/src/x.ts',
+      'export const c = `a { color: var(--ink, #eee) }`;',
+    ],
+  ])('fails on %s in %s', (id, rel, content) => {
+    const result = guard('design-tokens', ['--root', fixture({ ...ok, [rel]: `${content}\n` })]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`[${id}] ${rel}:1`);
+  });
+
+  it('passes reads of declared tokens, Tailwind keys, templates and build output', () => {
+    const root = fixture({
+      ...ok,
+      'site/src/pages/x.astro': [
+        '<style>:root { --sb-own: 1px } a { width: var(--sb-own); color: var(--color-surface) }',
+        'b { border-radius: var(--sb-radius-md); margin: var(--radius-sm) }</style>',
+        '<!-- var(--sb-radius-*) and var(--sb-${name}) -->',
+        '',
+      ].join('\n'),
+      'examples/x/dist/a.css': 'a { color: var(--sb-surfce) }\n',
+      // A property the package sets itself, and Tailwind's and tokens.css's theme keys.
+      'packages/devtools/src/x.ts':
+        "el.style.setProperty('--cols', '1fr');\n" +
+        'export const c = `a { grid: var(--cols); z-index: var(--z-index-dev, 1); gap: var(--spacing) }`;\n',
+    });
+    expect(guard('design-tokens', ['--root', root]).status).toBe(0);
+  });
+
   it('refuses to report green with no tokens.css to compile a named z-*/shadow-* utility against', () => {
     const root = fixture({ 'packages/ui/src/a.ts': "export const c = 'z-overlay';\n" });
     expect(guard('design-tokens', ['--root', root]).status).toBe(2);
@@ -112,7 +158,7 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts':
-        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--focus-ring)] " +
+        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--sb-focus-ring)] " +
         'ring-offset-2 group-focus-within:outline-focus ' +
         "forced-colors:aria-expanded:outline-2 bg-overlay';\n",
     });
@@ -162,6 +208,8 @@ describe('layout-animations', () => {
     // A composited keyframe object, and a layout one named only in a comment.
     'packages/ui/src/slide.ts':
       "// el.animate({ height: [0, 10] }) would re-run layout\nexport const run = (el: Element) =>\n  el.animate({ transform: ['none', 'scale(2)'] }, { duration: 200, easing: 'ease' });\n",
+    // One frame that is the first and the last: a state held for a time.
+    'packages/ui/hold.css': '@keyframes hide {\n  from,\n  to {\n    width: 1px;\n  }\n}\n',
     // Generated from the sources: not scanned.
     'packages/ui/styles.css': '.w { transition-property: width; }\n',
   };
@@ -185,6 +233,11 @@ describe('layout-animations', () => {
       'a keyframes block',
       'packages/view/src/x.css:1',
       '@keyframes grow {\n  0% { opacity: 0; }\n  100% { height: 10px; }\n}\n',
+    ],
+    [
+      'a single frame that is only the last',
+      'packages/view/src/x.css:1',
+      '@keyframes grow {\n  50%, to { height: 10px; }\n}\n',
     ],
     [
       'a Tailwind transition utility',
@@ -346,6 +399,75 @@ describe('aria-styling', () => {
 
   it('refuses to report green on an empty tree', () => {
     expect(guard('aria-styling', ['--root', fixture({})]).status).toBe(2);
+  });
+});
+
+describe('built-in-text', () => {
+  const files = {
+    'packages/ui/src/a.ts': [
+      "const text = messageSource({ a: { close: 'Close', more: (n) => `${n} more` } });",
+      'interface A { readonly label?: string }',
+      "type Tone = 'Calm' | 'Loud';",
+      "if (event.key === 'Enter' || event.key !== 'Home') throw new Error('Nothing to do.');",
+      "switch (event.key) { case 'End': break; }",
+      "const next = rtl ? 'ArrowLeft' : 'ArrowRight';",
+      'const boxClass = `flex ${size} items-center gap-2`;',
+      "const field = root.querySelector('input, textarea');",
+      '// not-ui-text: key names',
+      "const keys = new Set(['Home', 'End']);",
+      "const tag = 'Meter'; // not-ui-text: a debugger name",
+      'export const t = html`<!-- A note --><button aria-label=${label ?? text.read().close}',
+      '  class="flex w-full" title=${title}>&hellip; ✕ ${icon(\'Calendar\')}</button>`;',
+      '',
+    ].join('\n'),
+    'packages/ui/src/a.test.ts': "expect(el.textContent).toBe('Close dialog');\n",
+  };
+
+  it('passes the catalog, comparisons, key names, classes, errors, marked text and tests', () => {
+    const result = guard('built-in-text', ['--root', fixture(files)]);
+    expect(result.out).toContain('OK built-in-text');
+    expect(result.status).toBe(0);
+  });
+
+  it('asks for every file of its developer list once one is there', () => {
+    const rel = 'packages/view/src/strict-read-check.ts';
+    const root = fixture({ ...files, [rel]: "export const message = 'Read it later.';\n" });
+    const result = guard('built-in-text', ['--root', root]);
+    expect(result.status).toBe(1);
+    expect(result.out).not.toContain(`FAIL ${rel}`);
+    expect(result.out).toContain('FAIL packages/view/src/help-cli.ts: is gone');
+  });
+
+  it.each([
+    ['words in the markup', 1, 'export const t = html`<p>close</p>`;'],
+    ['a static attribute', 1, 'export const t = html`<i aria-label="close"></i>`;'],
+    ['a bound default', 2, 'export const t = html`<i\n  aria-label=${x ?? "close"}></i>`;'],
+    ['a default shown as text', 1, "export const t = html`<b>${done ? 'yes' : name}</b>`;"],
+    ['a default of an option', 1, "const { label = 'pages' } = options;"],
+    ['a constant', 1, "const DEFAULT_EMPTY_LABEL = 'nothing';"],
+    ['a formatter', 1, 'const defaultMoreLabel = (n: number) => `${n} more`;'],
+    ['prose in a call', 1, "show('No matches');"],
+    ['lowercase prose', 1, 'show(`${n} of ${count}`);'],
+    ['a plural', 1, "show(n + (n === 1 ? 'row' : 'rows'));"],
+    ['textContent', 1, "hint.textContent = 'sort';"],
+    ['setAttribute', 1, "el.setAttribute('aria-label', given ?? 'close');"],
+    ['an announcement', 1, "announce('saved');"],
+    [
+      'text after a marked statement',
+      3,
+      "// not-ui-text: a name\nconst a = 'Meter';\nshow('Meter');",
+    ],
+    ['a marker without a reason', 1, "show('Meter'); // not-ui-text"],
+    ['a marker that covers nothing', 1, 'show(1); // not-ui-text: a number'],
+  ])('fails on %s', (_label, line, content) => {
+    const rel = 'packages/view/src/x.ts';
+    const result = guard('built-in-text', ['--root', fixture({ ...files, [rel]: `${content}\n` })]);
+    expect(result.out).toContain(`FAIL ${rel}:${line}: `);
+    expect(result.status).toBe(1);
+  });
+
+  it('refuses to report green on an empty tree', () => {
+    expect(guard('built-in-text', ['--root', fixture({})]).status).toBe(2);
   });
 });
 
@@ -674,6 +796,7 @@ describe('docs-site-build-output', () => {
     'tokens',
     'override-contract',
     'conformance',
+    'conformance/features',
     'api/view',
     'api/local-first',
     'api/boundaries',
@@ -704,14 +827,24 @@ describe('docs-site-build-output', () => {
         ...[
           ...MIRRORS,
           'api/view/anchor',
+          'api/view/animation',
           'api/view/announcer',
+          'api/view/async',
+          'api/view/content-security-policy',
           'api/view/context',
+          'api/view/controllers',
+          'api/view/dev',
+          'api/view/element',
           'api/view/forms',
+          'api/view/growing-rows',
           'api/view/latency-budget',
+          'api/view/messages',
           'api/view/overlays',
+          'api/view/pre-upgrade',
+          'api/view/primitives',
+          'api/view/shadow',
           'api/view/signals',
           'api/view/table',
-          'api/view/view',
           'api/view/virtual-list',
           'api/ui/forms',
         ].map((s) => `${s}.md`),
@@ -772,6 +905,27 @@ describe('docs-site-build-output', () => {
       ),
     ]);
     expect(edited.status).toBe(1);
+  });
+
+  // A browser ends a script or style element at these too, so what they hold must be checked.
+  it.each(['</script >', '</SCRIPT\n>', '</script data-x>'])(
+    'fails an uncovered inline script closed by %j',
+    (end) => {
+      const result = guard('docs-site-build-output', [
+        '--root',
+        fixture(withPage(`<script>window.copy = 1;${end}`)),
+      ]);
+      expect(result.status).toBe(1);
+      expect(result.out).toContain('a/index.html: an inline script is not covered');
+    }
+  );
+
+  it('fails an uncovered inline <style> element closed with a space', () => {
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture(withPage('<style>a{color:red}</style >')),
+    ]);
+    expect(result.status).toBe(1);
   });
 
   it('fails an inline <style> element unless style-src allows it, and an event-handler attribute', () => {
@@ -1093,6 +1247,8 @@ describe('docs-site-build-output', () => {
     it('reads the notice from the text of the page, not from its markup', () => {
       const hidden = page('x').replace(FOOTER, `<!-- ${text} -->`);
       expect(run({ ...built(), 'site/dist/index.html': hidden }).status).toBe(1);
+      const between = page('x').replace(FOOTER, `<!-- a --!>${FOOTER}<!-- b -->`);
+      expect(run({ ...built(), 'site/dist/index.html': between }).status).toBe(0);
       const split = page('x').replace(
         FOOTER,
         FOOTER.replace('Creative Stack, LLC', 'Creative Stack,\n<b>LLC</b>')
@@ -1278,6 +1434,33 @@ describe('docs-site-build-output', () => {
     expect(over.out).toContain('api/view/functions-1.md: 5001 words');
   });
 
+  it.each([
+    ['tokens', 'as ADR-0041 says'],
+    ['theming', 'checked by `tokens.node.test.ts`'],
+    ['overrides', 'see packages/ui/README.md'],
+    ['override-contract', 'run `pnpm check:gallery`'],
+  ])('fails a maintainer note on the %s page', (slug, note) => {
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture({ ...built(), [`site/dist/${slug}.md`]: `${note}\n\n${COPYRIGHT_MARKDOWN}\n` }),
+    ]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`${slug}.md: names`);
+  });
+
+  it('lets the override contract link the decision behind the state hooks', () => {
+    const link =
+      '[the decision](https://github.com/statebloom/statebloom/blob/main/adrs/0008-headless-state-exposure-styling-contract.md)';
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture({
+        ...built(),
+        'site/dist/override-contract.md': `${link}\n\n${COPYRIGHT_MARKDOWN}\n`,
+      }),
+    ]);
+    expect(result.status).toBe(0);
+  });
+
   it.each(['tokens', 'override-contract'])(
     'fails when the generated %s page is not in the build',
     (slug) => {
@@ -1353,43 +1536,6 @@ describe('ui-styles-drift', () => {
     const result = guard('ui-styles-drift', ['--styles', drifted]);
     expect(result.status).toBe(1);
     expect(result.out).toContain('.planted-drift');
-  });
-});
-
-/** PATH with every workspace package's node_modules/.bin that holds lit-analyzer prepended. */
-function pathWithLitAnalyzer(): string {
-  const bins: string[] = [];
-  const visit = (dir: string, depth: number) => {
-    if (existsSync(join(dir, 'node_modules/.bin/lit-analyzer')))
-      bins.push(join(dir, 'node_modules/.bin'));
-    if (depth === 0) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
-        visit(join(dir, entry.name), depth - 1);
-      }
-    }
-  };
-  visit(REPO_ROOT, 3);
-  return [...bins, process.env.PATH ?? ''].join(delimiter);
-}
-
-describe('lit-analyzer', () => {
-  const env = { ...process.env, PATH: pathWithLitAnalyzer() };
-  const tag = 'declare const html: (s: TemplateStringsArray, ...v: unknown[]) => unknown;\n';
-
-  it('passes a correct template and fails on a planted type error', () => {
-    const ok = {
-      // `one-time-code`, `enterkeyhint` and `@cancel` are valid; the analyzer learns them from its config.
-      'packages/ui/src/a.ts': `${tag}export const t = html\`<input autocomplete="one-time-code" enterkeyhint="go" @cancel=\${() => {}}>\`;\n`,
-    };
-    expect(guard('lit-analyzer', ['--root', fixture(ok)], env).status).toBe(0);
-    const bad = {
-      ...ok,
-      'packages/view/src/b.ts': `${tag}export const t = html\`<input .valueAsNumber=\${'text'}>\`;\n`,
-    };
-    const result = guard('lit-analyzer', ['--root', fixture(bad)], env);
-    expect(result.status).toBe(1);
-    expect(result.out).toContain('no-incompatible-type-binding');
   });
 });
 
@@ -1492,24 +1638,42 @@ describe('size-budget', async () => {
       'packages/local-first/size-budget.json': localFirst,
       'packages/view/package.json': JSON.stringify({
         name: '@statebloom/view',
-        exports: { './view': { default: './dist/view.js' } },
+        exports: { './signals': { default: './dist/signals.js' } },
       }),
-      'packages/view/dist/view.js': 'export const view = 1;\n',
-      'packages/view/size-budget.json': '{"entries": {"./view": 1000000}}',
+      'packages/view/dist/signals.js': 'export const signal = 1;\n',
+      'packages/view/size-budget.json': '{"entries": {"./signals": 1000000}}',
       'packages/ui/package.json': JSON.stringify({
         name: '@statebloom/ui',
-        exports: { './*': { default: './dist/*.js' } },
+        exports: { './*': { default: './dist/*.js' }, './styles.css': './styles.css' },
       }),
+      'packages/ui/styles.css': bulk.map((name) => `.c-${name} { color: red }`).join('\n'),
       'packages/ui/dist/input.js': 'export const input = 1;\n',
       'packages/ui/size-budget.json': uiBudget,
+      'packages/router/package.json': JSON.stringify({
+        name: '@statebloom/router',
+        exports: { '.': { default: './dist/index.js' } },
+      }),
+      'packages/router/dist/index.js': 'export const router = 1;\n',
+      'packages/router/size-budget.json': '{"entries": {".": 1000000}}',
     });
 
   it('measures every budgeted entry, and fails naming the one over its budget', () => {
     const result = guard('size-budget', ['--root', budgetTree('{"entries": {"./input": 1}}')]);
     expect(result.status).toBe(1);
-    expect(result.out).toContain('size-budget: @statebloom/view/view: budget too loose');
+    expect(result.out).toContain('size-budget: @statebloom/view/signals: budget too loose');
     expect(result.out).toContain('size-budget: @statebloom/ui/input: over budget');
     expect(result.out).toContain('"./input" in packages/ui/size-budget.json');
+  });
+
+  it('measures a stylesheet, and fails when it grows past its budget', () => {
+    const over = guard('size-budget', ['--root', budgetTree('{"entries": {"./styles.css": 100}}')]);
+    expect(over.status).toBe(1);
+    expect(over.out).toContain('size-budget: @statebloom/ui/styles.css: over budget');
+    const size = Number(/styles\.css: over budget: ([\d,]+)/.exec(over.out)?.[1]?.replace(',', ''));
+    const within = budgetTree(`{"entries": {"./styles.css": ${size}}}`);
+    expect(guard('size-budget', ['--root', within]).out).toContain(
+      `@statebloom/ui/styles.css: ${size.toLocaleString('en-US')} bytes gzip`
+    );
   });
 
   it('measures one named export apart from the rest of its entry point', () => {
@@ -1541,11 +1705,11 @@ describe('size-budget', async () => {
 
   it('cannot run without the built entry a budget names', () => {
     const root = budgetTree('{"entries": {"./input": 1}}');
-    rmSync(join(root, 'packages/view/dist/view.js'));
+    rmSync(join(root, 'packages/view/dist/signals.js'));
     const result = guard('size-budget', ['--root', root]);
     expect(result.status).toBe(2);
     expect(result.out).toContain(
-      'packages/view/dist/view.js is missing; build @statebloom/view first'
+      'packages/view/dist/signals.js is missing; build @statebloom/view first'
     );
   });
 

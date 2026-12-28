@@ -11,6 +11,9 @@ import type {
   ReactiveControllerHost,
   UpdateScheduler,
 } from './reactive-controller.js';
+import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
+import type { ViewShadow } from './shadow.js';
+import type { AttributeName, TemplateSurface } from './template-checks.js';
 
 /** The value types a `defineView` prop may default to: the web-platform attribute-coercion set. An
  * attribute is always a string; the default's runtime type selects the coercion (see `coerceDeclaredAttr`). */
@@ -36,9 +39,10 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
    * Override the observed attribute name (default: the auto camelCase→kebab-case conversion,
    * `camelToKebab`, as for the bare-default shape). Two props in one `defineView` call resolving to
    * the same attribute name (whether by custom `attribute` or by coincidence) is a definition-time
-   * error (never a silent last-write-wins).
+   * error (never a silent last-write-wins). Lower case, as HTML reads every attribute name; the type
+   * keeps the literal, so a template that writes the attribute can be checked.
    */
-  readonly attribute?: string;
+  readonly attribute?: Lowercase<string>;
   /** The prop's default value, and the type `T` every other field below is checked against. Also
    * what an attribute removal restores, verbatim and unvalidated: a `validate` that would itself
    * reject `default` is not a contradiction, because the default is always trusted as authored
@@ -47,7 +51,8 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
   /**
    * Convert the raw attribute string to `T`. Omit to use the built-in conversion selected by
    * `typeof default` (boolean presence, `Number`, string passthrough); the built-in number path
-   * rejects a non-finite result instead of producing `NaN`, with no `validate` required. A thrown
+   * rejects a non-finite result instead of producing `NaN`, with no `validate` required, and reads an
+   * empty attribute as an absent one. A thrown
    * `parse` (a converter failure) is handled by the same malformed-input policy as a `validate`
    * rejection, below.
    *
@@ -123,7 +128,7 @@ type WidenBoolean<T> = T extends boolean ? boolean : T;
  * {@link ViewPropValue}: what `defineView` infers `T` from, so that each key's `default` fixes `T`
  * before an inline `validate`/`parse`/`stringify` is checked against it. Boolean literals widen. */
 interface InlinePropDeclaration<T> {
-  readonly attribute?: string;
+  readonly attribute?: Lowercase<string>;
   readonly default: T;
   parse?(raw: string): WidenBoolean<T>;
   readonly reflect?: boolean;
@@ -166,7 +171,7 @@ type ViewPropValueOf<E> = WidenPropLiteral<
  * holds only when `T` is the sole member. A string or number is a true literal exactly when
  * `Record<T, 1>` has a required key for it: the empty object extends it for `string`, `number`,
  * a brand and a template literal (they key an index signature) and fails for a literal. */
-type WidenPropLiteral<T, U = T> = [T] extends [never]
+export type WidenPropLiteral<T, U = T> = [T] extends [never]
   ? never
   : [T] extends [boolean]
     ? boolean
@@ -235,10 +240,9 @@ export interface ViewEventDeclaration<D = void> {
   readonly cancelable?: boolean;
   /**
    * Whether the event crosses a shadow boundary. Defaults to `true`, matching `bubbles` above and
-   * `overlay-close`'s init. A `defineView` element has no shadow root of its own
-   * (`define-view.ts`'s header, "light DOM, no shadow root"), so this never affects the element's
-   * own boundary; it decides whether a consumer who places the element inside their shadow root can
-   * still hear the event from outside it.
+   * `overlay-close`'s init. The event starts at the element itself, so this never affects the element's
+   * own shadow root, if it has one; it decides whether a consumer who places the element inside their
+   * shadow root can still hear the event from outside it.
    */
   readonly composed?: boolean;
   /**
@@ -316,12 +320,12 @@ export type Renderable =
   | ReadonlyArray<Renderable>;
 
 // Design decision: declarative light-DOM content projection, via capture-and-relocate into
-// `InputAccessors.content` below, not a native `<slot>`. `defineView` is light DOM with no shadow
-// root (`define-view.ts`'s header, "light DOM, no shadow root"), and a real `<slot>` element only
+// `InputAccessors.content` below, not a native `<slot>`. `defineView` is light DOM unless its `shadow`
+// option is set (`shadow.ts`, where `content` is a slot), and a real `<slot>` element only
 // projects inside a shadow tree; in light DOM it is inert, plain markup. ADR-0010
 // (`adrs/0010-compound-parts.md`, "Rejected alternatives") settles this for the
 // whole project: "Named slots additionally imply shadow DOM, which the headless light-DOM verdict
-// (ADR-0006 constraint 2) deliberately avoids." Do not reintroduce `<slot>` here.
+// (ADR-0006 constraint 2) deliberately avoids." Do not reintroduce `<slot>` in the light DOM.
 //
 // This is not the problem ADR-0010 solves. ADR-0010 is for a StateBloom-authored family of
 // coordinated custom elements (a Root + part elements sharing state via `context.ts`, e.g.
@@ -364,6 +368,9 @@ export type InputAccessors<
    * Not a signal: nothing changes it after capture (see the "dynamic child changes" rule on
    * `DefinedView`'s `connectedCallback`), so there is no `.peek()`/`.set()`/subscription to offer.
    * It is a plain value, read directly (`inputs.content`, not `inputs.content()`).
+   *
+   * With the `shadow` option it is a `<slot>` without a name instead: the children stay where they are,
+   * and what a host changes about them shows.
    *
    * A single fixed field. It leaves room for a possible "named content zones" extension, for which
    * no metadata machinery exists.
@@ -410,13 +417,40 @@ export interface ViewEventListeners<E extends ViewEvents = Record<never, never>>
   ): void;
 }
 
+/** The attributes of a definition's `props`. With a `parse` of its own an entry takes any text. */
+type ViewAttributes<P extends ViewProps> = {
+  readonly [K in keyof P as AttributeName<K, P[K]>]: P[K] extends {
+    readonly parse: unknown;
+  }
+    ? string
+    : ViewPropValueOf<P[K]>;
+};
+
+/** What `formAssociated` adds to the element, for a value of type `T`; nothing without the option. */
+type FormMembersOf<T> = [T] extends [never] ? unknown : FormViewMembers<T>;
+
+/** The attributes `formAssociated` adds. A value with a conversion of its own takes any text. */
+type FormAttributesOf<T> = [T] extends [never]
+  ? unknown
+  : {
+      readonly disabled: boolean;
+      readonly name: string;
+      readonly required: boolean;
+      readonly value: T extends string | number ? T : string;
+    };
+
 /** An element `defineView` generates: an `HTMLElement` carrying the definition's declared
  * inputs as typed properties and its declared events as typed listeners. */
 export type DefinedViewElement<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
-> = ViewEventListeners<E> & HTMLElement & ViewInputProperties<P, R>;
+  T = never,
+> = ViewEventListeners<E> &
+  HTMLElement &
+  ViewInputProperties<P, R> &
+  FormMembersOf<T> &
+  TemplateSurface<ViewAttributes<P> & FormAttributesOf<T>, ViewEventMap<E>>;
 
 /** What `defineView` returns: the element class, constructing a {@link DefinedViewElement}.
  * Assignable to `CustomElementConstructor`, so an existing annotation with that type still accepts
@@ -425,9 +459,10 @@ export interface DefinedViewConstructor<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
+  T = never,
 > {
-  new (): DefinedViewElement<P, R, E>;
-  readonly prototype: DefinedViewElement<P, R, E>;
+  new (): DefinedViewElement<P, R, E, T>;
+  readonly prototype: DefinedViewElement<P, R, E, T>;
 }
 
 /** The element type of a `defineView` class: what an `HTMLElementTagNameMap` augmentation
@@ -569,6 +604,7 @@ export interface DefineViewOptions<
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
   C extends ViewCssStates = Record<never, never>,
+  T = never,
 > {
   /**
    * Optional declared CSS state hooks: a record mapping `:state()` names to their initial presence
@@ -603,6 +639,16 @@ export interface DefineViewOptions<
    */
   events?: E;
   /**
+   * Make the element a form control: `formAssociated: formValue({ default: '' })`, with `formValue`
+   * from `@statebloom/view/forms`. The element then submits, resets and validates with its `<form>`
+   * and has the members of a native control, and `state()` gets `host.field`: the value, whether the
+   * field is disabled, its constraints, and the `input` and `change` events.
+   *
+   * It takes a value rather than `true` because the form code comes with that value: a page whose
+   * views have no form control does not load it.
+   */
+  formAssociated?: FormAssociation<T>;
+  /**
    * Optional rich, property-only inputs: a record mapping names to default values of arbitrary type
    * (objects, arrays, callbacks, {@link Renderable} content). Each becomes a settable instance
    * property backed by a signal and a read-tracked {@link InputAccessors} entry, but not an
@@ -632,6 +678,13 @@ export interface DefineViewOptions<
    */
   schedule?: UpdateScheduler;
   /**
+   * Render into an open shadow root: `shadow: shadowRoot({ styles })`, with `shadowRoot` from
+   * `@statebloom/view/shadow`. The children written between the tags are then not moved. A `<slot>` in
+   * the template shows them, and a host can add, move and remove them at any time. Styles of the page do
+   * not reach into the template. Without the option the element renders into its light DOM.
+   */
+  shadow?: ViewShadow;
+  /**
    * Per-instance state factory, invoked once the first time each element connects. Typically returns
    * an object of `signal(...)`s (and any derived `computed`s); the same object is passed to every
    * `template` call for that element, so its identity is stable across re-renders. Receives the
@@ -648,7 +701,10 @@ export interface DefineViewOptions<
    * components have no controller or disposable of their own) stays valid, as does a 1-arg `state`
    * factory (a function taking fewer parameters than a declared function type remains assignable).
    */
-  state: (inputs: InputAccessors<P, R>, host: DefineViewHost<E, C>) => S;
+  state: (
+    inputs: InputAccessors<P, R>,
+    host: DefineViewHost<E, C> & ([T] extends [never] ? unknown : FormViewHost<T>)
+  ) => S;
   /**
    * Optional custom-element tag to register the generated class under. Registration happens inside
    * this call (a reachable step with no module side effect), routed through `defineElement` (ADR-0006

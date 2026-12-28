@@ -1,7 +1,9 @@
 // conformance-pages.mjs: the text of the conformance pages, from the records in
 // packages/ui/conformance/ (scripts/conformance/evidence.mjs reads them):
-//   - /conformance/, the index: what the records cover, the table of accessibility features
-//     (scripts/conformance/features.mjs), how each result came about, one row per component;
+//   - /conformance/, the index: what the records cover, how each result came about, one row per
+//     component;
+//   - /conformance/features/: the table of accessibility features and assistive technologies
+//     (scripts/conformance/features.mjs);
 //   - /conformance/<id>/, one page per gallery section: every check with its method, tool versions,
 //     date and result, the known gaps with their issues, and what was not tested.
 // scripts/gen-conformance-pages.mjs writes them. Pure: evidence and sections in, Markdown out. Every
@@ -9,12 +11,15 @@
 // changes the pages without a change here. scripts/statebloom-guards/accessibility-claims.mjs holds the
 // rendered text to the records, like the rest of the site.
 import { GALLERY_CHECK, READERS, REVIEW_CRITERIA, STANDARD } from '../../../scripts/conformance/criteria.mjs';
-import { isScreenReaderCheck } from '../../../scripts/conformance/records.mjs';
+import { isBy, isScreenReaderCheck, technologyOf } from '../../../scripts/conformance/records.mjs';
 import { CHECKS } from '../../../scripts/screen-reader/scenarios.mjs';
 import { componentRoute } from './component-pages.mjs';
 import { PUBLIC_REPO } from './public-repo.mjs';
 
 export const CONFORMANCE_ROUTE = '/conformance/';
+
+/** The route of the table of features. No gallery section has this id. */
+const FEATURES_ROUTE = `${CONFORMANCE_ROUTE}features/`;
 
 /** The route of the page for section `id`. */
 export const conformanceRoute = (id) => `${CONFORMANCE_ROUTE}${id}/`;
@@ -22,6 +27,7 @@ export const conformanceRoute = (id) => `${CONFORMANCE_ROUTE}${id}/`;
 /** The files the generator writes under `src/pages/`. */
 export const conformancePageFiles = (sections) => [
   'conformance/index.md',
+  'conformance/features.md',
   ...sections.map((section) => `conformance/${section.id}.md`),
 ];
 
@@ -125,12 +131,18 @@ function hearingStatement(evidence) {
 // ── One component ────────────────────────────────────────────────────────────
 
 /** The tools, the day and the CI run an entry was made with. */
-const environmentOf = ({ browser, date, os, run, tool }) => {
-  const where = `${inline(tool.name)} ${inline(tool.version)}, ${inline(browser.name)} ${inline(browser.version)}, ${inline(os)}, ${date}`;
+const environmentOf = ({ browser, date, device, os, run, tool }) => {
+  const on = device === undefined ? os : `${device}, ${os}`;
+  const where = `${inline(tool.name)} ${inline(tool.version)}, ${inline(browser.name)} ${inline(browser.version)}, ${inline(on)}, ${date}`;
   return run === undefined ? where : `${where}, [CI run](${run})`;
 };
 
-const pairOf = ({ browser, tool }) => `${inline(tool.name)} with ${inline(browser.name)}`;
+/** `NVDA with Firefox`; a technology that is not required also names its platform. */
+const pairOf = (entry) => {
+  const { browser, platform, tool } = entry;
+  const on = technologyOf(entry)?.required || platform === undefined ? '' : ` on ${inline(platform)}`;
+  return `${inline(tool.name)}${on} with ${inline(browser.name)}`;
+};
 
 /** One row per verdict: the same one from several screen readers is one row that names them. */
 function verdictRows(entries, single) {
@@ -174,13 +186,10 @@ function untested(entries) {
   const items = entries
     .filter(({ result }) => result === 'not-tested')
     .map(({ check, notes }) => `- ${inline(checkName(check))}: ${inline(notes)}`);
-  for (const { browser, tool } of READERS) {
+  for (const reader of READERS) {
+    const { browser, tool } = reader;
     const missing = Object.keys(CHECKS).filter(
-      (check) =>
-        !entries.some(
-          (entry) =>
-            entry.check === check && entry.tool.name === tool && entry.browser.name === browser
-        )
+      (check) => !entries.some((entry) => entry.check === check && isBy(reader)(entry))
     );
     if (missing.length > 0) {
       items.push(`- ${tool} with ${browser}: no result recorded for ${missing.length} of ${Object.keys(CHECKS).length} checks.`);
@@ -252,8 +261,18 @@ function tally(entries) {
   return counts.join(', ') + (entries.some((entry) => entry.stale) ? ' (older code)' : '');
 }
 
-/** The index page: the `features` section (features.mjs) and one row per section. */
-export function conformanceIndex(sections, evidence, features) {
+/** The page of the `features` section (features.mjs, with results at `/conformance/#components`). */
+export const conformanceFeaturesPage = (features) =>
+  page({
+    body: [features],
+    description:
+      'One row for each accessibility feature and assistive technology: its state, the method, how often it is repeated, and the gaps.',
+    source: 'packages/ui/conformance/README.md',
+    title: 'Features and assistive technologies',
+  });
+
+/** The index page: one row per section. */
+export function conformanceIndex(sections, evidence) {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   const tools = [
     ...new Set(evidence.flatMap(({ entries }) => entries.map(({ tool }) => `${tool.name} ${tool.version}`))),
@@ -273,14 +292,15 @@ export function conformanceIndex(sections, evidence, features) {
       '',
       'It covers the components as the [gallery](/components/) shows them. It says nothing about an application built with them: page structure, wording, your own components and how you combine ours are yours to check. [Testing accessibility](/accessibility-testing/) says how. It is not a claim of WCAG conformance.',
       '',
-      ...(features === undefined ? [] : ['## Features', '', features, '']),
+      `[Features and assistive technologies](${FEATURES_ROUTE}) has one row for each, with its state, the method and the gaps.`,
+      '',
       '## How a result came about',
       '',
       ...METHODS.map(({ title, who }) => `- **${title}:** ${who}`),
       '',
       `Tools: ${tools.map(inline).join('; ')}. Each component's page has the browser, operating system and date of every result.`,
       '',
-      'A result marked "older code" was recorded before the last change to the component. No release is published while a screen reader or review result is, or while a check has failed and the owner has not approved the failure.',
+      'A result marked "older code" was recorded before the last change to the component. No release is published while a review result, or a result of a required screen reader, is older code, or while a check has failed and the owner has not approved the failure.',
       '',
       '## Components',
       '',

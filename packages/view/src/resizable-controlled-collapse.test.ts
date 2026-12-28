@@ -19,7 +19,7 @@ describe('sb-resizable collapse memory in controlled use', () => {
     el.innerHTML =
       '<div data-resizable-pane></div><div data-resizable-handle></div><div data-resizable-pane></div>';
     el.addEventListener('change', (e) => {
-      const value = (e as CustomEvent<{ value: number }>).detail.value;
+      const value = (e.target as ResizableElement).value;
       queueMicrotask(() => el.setAttribute('value', String(value)));
     });
     document.body.append(el);

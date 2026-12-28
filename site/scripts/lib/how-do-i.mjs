@@ -54,6 +54,13 @@ export const HOW_DO_I = [
     from: '@statebloom/view',
   },
   {
+    need: 'Children that a framework adds and removes, or named slots',
+    guide: { title: 'Shadow root and slots', path: '/shadow-root/' },
+    example: { label: 'shadow-view.ts', repoPath: 'examples/devtools-demo/src/docs/shadow-view.ts' },
+    exports: ['shadowRoot'],
+    from: '@statebloom/view/shadow',
+  },
+  {
     need: "A list that keeps each row's identity",
     guide: { title: 'Lists: .map() and keyedRepeat', path: '/templates/#lists' },
     example: null,
@@ -72,14 +79,14 @@ export const HOW_DO_I = [
     guide: { title: 'Context', path: '/composition/#context' },
     example: null,
     exports: ['createContext'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/context',
   },
   {
     need: 'Reusable behavior tied to an element lifecycle',
     guide: { title: 'Lifecycle and controllers', path: '/controllers/' },
     example: { label: 'member-picker-stage2.ts', repoPath: 'examples/devtools-demo/src/member-picker-stage2.ts' },
     exports: ['ReactiveController'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/controllers',
   },
   {
     need: 'Form fields with labels, validation and errors',
@@ -100,14 +107,14 @@ export const HOW_DO_I = [
     guide: { title: 'Async resources', path: '/async-resources/#fetch' },
     example: null,
     exports: ['createAsyncResource'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/async',
   },
   {
     need: 'Loading a component on demand',
     guide: { title: 'Loading a component on demand', path: '/async-resources/#lazy' },
     example: { label: 'lazy-loading-demo', repoPath: 'examples/lazy-loading-demo', tree: true },
     exports: ['createLazyComponent'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/async',
   },
   {
     need: 'Announcing a transient message to screen readers',
@@ -121,7 +128,7 @@ export const HOW_DO_I = [
     guide: { title: 'Keyboard interaction', path: '/accessibility/#keyboard' },
     example: { label: 'member-picker-stage2.ts', repoPath: 'examples/devtools-demo/src/member-picker-stage2.ts' },
     exports: ['RovingTabindexController'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/controllers',
   },
   {
     need: 'Keyboard and focus behavior, proven by a test',
@@ -184,7 +191,7 @@ export function exampleLink(row, toUrl = siteUrl) {
 /** Markdown of a row's export cell: `` `a`, `b` from `pkg` ``. */
 export const exportCell = (row) => `${row.exports.map((name) => `\`${name}\``).join(', ')} from \`${row.from}\``;
 
-const escapeCell = (text) => text.replaceAll('|', String.raw`\|`);
+const escapeCell = (text) => text.replaceAll(/[\\|]/g, String.raw`\$&`);
 
 /**
  * The rows as the Markdown table the skill files hold, column-aligned the way Prettier formats a

@@ -6,7 +6,7 @@ import {
   menuSeparatorClass,
 } from '@statebloom/ui/menu';
 import { defineContextMenu, type ContextMenuElement } from '@statebloom/view/overlays';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -57,8 +57,10 @@ export const section: GallerySection = {
 
     // The browser check opens each menu from its area with a right-click
     // (`data-gallery-open="contextmenu"`), and the second also from its button.
-    return html`<div class="gallery-stack gallery-narrow">
-      <h3 class="gallery-label">Right-click the area, or focus it and press Enter or Shift+F10</h3>
+    return html`<div class="sb-stack w-full max-w-sm">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Right-click the area, or focus it and press Enter or Shift+F10
+      </h3>
       <sb-context-menu>
         <div
           data-context-menu-trigger
@@ -86,7 +88,9 @@ export const section: GallerySection = {
           </button>
         </div>
       </sb-context-menu>
-      <h3 class="gallery-label">An area with its own controls and a menu button</h3>
+      <h3 class="sb-heading text-sm text-text-muted">
+        An area with its own controls and a menu button
+      </h3>
       <sb-context-menu>
         <div
           data-context-menu-trigger

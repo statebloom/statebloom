@@ -36,15 +36,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Opens a modal the way `dialog()`/`drawer()` do: `onClose` destroys the overlay. */
+/** Opens a modal the way `dialog()`/`drawer()` do: a close removes the overlay. */
 function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: OverlayElement } {
   const overlay = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(overlay, { body: document.createElement('input'), heading: title, open: true });
+  overlay.addEventListener('overlay-close', () => overlay.remove());
   document.body.append(overlay);
-  overlay.configuration = {
-    content: document.createElement('input'),
-    onClose: () => overlay.remove(),
-    title,
-  };
   return { dialog: overlay.querySelector('dialog')!, overlay };
 }
 

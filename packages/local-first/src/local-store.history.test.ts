@@ -1,5 +1,6 @@
 // The step history of `createLocalStore` against its live log: the newest step reads the field values
 // the live projection shows, whatever revisions the acks carried and however short the history is.
+import { rowKey } from './id-key.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
@@ -65,8 +66,8 @@ describe('an acknowledged step', () => {
     s.resolve(id, ack(1));
     const log = s.logAt(1);
     expect(log.intents).toMatchObject([{ id, status: 'confirmed', change: { title: 'Final' } }]);
-    expect(project(log, DOC)).toEqual(s.projectionAt(DOC, 1));
-    expect(project(log, DOC)?.value.title).toBe('Final');
+    expect(project(log, 'local', DOC)).toEqual(s.projectionAt(DOC, 1));
+    expect(project(log, 'local', DOC)?.value.title).toBe('Final');
   });
 
   it('does not come back over a server row adopted after it', () => {
@@ -174,39 +175,50 @@ describe('the newest step', () => {
     })
   );
 
-  it('reads the live field values after any run of writes and answers, at any limit', () => {
+  const run = fc.tuple(
+    fc.array(action, { maxLength: 30 }),
+    fc.constantFrom(...LIMITS),
+    fc.boolean()
+  );
+
+  /** Plays one generated run, checking the newest step after each action. Returns how many actions answered a write. */
+  function play([actions, limit, seeded]: [Action[], number | undefined, boolean]): number {
     let answered = 0;
+    const s = store(limit, seeded);
+    actions.forEach((act, i) => {
+      if (act.kind === 'update') {
+        const id = act.doc === 0 ? DOC : OTHER;
+        s.update(id, s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' });
+      } else {
+        const pending = s.log.intents.filter((it) => it.status === 'pending');
+        const target = pending[act.pick % Math.max(pending.length, 1)];
+        if (target === undefined) return;
+        answered += 1;
+        const held = s.log.base.get(rowKey('local', target.entityId))?.revision ?? 0;
+        answer(s, target.id, act, held, i);
+      }
+      for (const id of [DOC, OTHER]) {
+        expect(newest(s, id)).toEqual(s.project(id)?.value);
+      }
+    });
+    return answered;
+  }
+
+  it('reads the live field values after any run of writes and answers, at any limit', () => {
     fc.assert(
-      fc.property(
-        fc.array(action, { maxLength: 30 }),
-        fc.constantFrom(...LIMITS),
-        fc.boolean(),
-        (actions, limit, seeded) => {
-          const s = store(limit, seeded);
-          actions.forEach((act, i) => {
-            if (act.kind === 'update') {
-              const id = act.doc === 0 ? DOC : OTHER;
-              s.update(
-                id,
-                s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' }
-              );
-            } else {
-              const pending = s.log.intents.filter((it) => it.status === 'pending');
-              const target = pending[act.pick % Math.max(pending.length, 1)];
-              if (target === undefined) return;
-              answered += 1;
-              const held = s.log.base.get(target.entityId)?.revision ?? 0;
-              answer(s, target.id, act, held, i);
-            }
-            for (const id of [DOC, OTHER]) {
-              expect(newest(s, id)).toEqual(s.project(id)?.value);
-            }
-          });
-        }
-      ),
+      fc.property(run, (generated) => {
+        play(generated);
+      }),
       { numRuns: 500 }
     );
-    expect(answered).toBeGreaterThan(500);
+  });
+
+  // The property above proves nothing when the generator rarely answers a write. The count differs
+  // from one random sample to the next, so it is taken from a fixed one.
+  it('answers writes in what the property generates', () => {
+    const sample = fc.sample(run, { numRuns: 500, seed: 648 });
+    const answered = sample.reduce((total, generated) => total + play(generated), 0);
+    expect(answered).toBeGreaterThan(400); // this sample answers 559
   });
 
   function answer(

@@ -26,6 +26,10 @@ export interface FakeBookmarkServer {
   head(id: string): { record: StoredBookmark; rev: number } | undefined;
   /** The `intent_id` of every request received, in order, idempotent replays included. */
   received(): ReadonlyArray<unknown>;
+  /** Another client's rename: the bookmark's revision goes up. */
+  rename(id: string, title: string): void;
+  /** Every bookmark as a row of the sync feed. */
+  rows(): ReadonlyArray<Record<string, unknown>>;
   /** The `MutationSender` the kernel's submit port calls. */
   send: MutationSender;
 }
@@ -107,6 +111,11 @@ export function createFakeBookmarkServer(): FakeBookmarkServer {
   return {
     send,
     received: () => received,
+    rename(id, title) {
+      const record = store.get(id);
+      if (record !== undefined) store.set(id, { ...record, rev: record.rev + 1, title });
+    },
+    rows: () => [...store.values()].map((row) => ({ ...asRecord(row), revision: row.rev })),
     head(id) {
       const record = store.get(id);
       return record === undefined ? undefined : { record, rev: record.rev };

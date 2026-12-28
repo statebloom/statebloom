@@ -2,15 +2,8 @@
 // (site/src/pages/forms.astro, site/src/pages/async-resources.astro), each a `docgen-example`
 // region (site/scripts/lib/doc-examples.mjs) the page prints as is. forms-and-data.test.ts checks
 // what the pages say each one does.
-import {
-  computed,
-  createAsyncResource,
-  createLazyComponent,
-  defineView,
-  html,
-  nothing,
-  signal,
-} from '@statebloom/view';
+import { computed, defineView, html, nothing, signal } from '@statebloom/view';
+import { createAsyncResource, createLazyComponent } from '@statebloom/view/async';
 import { field } from '@statebloom/view/forms';
 
 // docgen-example:start field

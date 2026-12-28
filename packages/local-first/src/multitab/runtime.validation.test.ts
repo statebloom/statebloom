@@ -3,10 +3,10 @@
 // is dropped with a warning, the handler does not throw, and later valid messages still arrive.
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
+import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { channelMessageSchema, type ChannelMessage, type LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, waitFor } from './testing.js';
+import { createChannelBus, readyAtBoot, waitFor } from './testing.js';
 
 let warn: MockInstance<typeof console.warn>;
 beforeEach(() => {
@@ -26,17 +26,24 @@ describe('createMultiTabRuntime channel validation', () => {
   it('drops malformed messages before the leader routes them to its core', async () => {
     const handled: StoreRequest[] = [];
     const channel = createChannelBus().open();
+    const boot: StoreRequest = {
+      kind: 'boot',
+      dataDir: 'memory://',
+      userId: 'user-a',
+      workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
+    };
     createMultiTabRuntime({
       channel,
       clientId: 'tab-a',
-      createCore: (): StoreCore => ({
+      createCore: readyAtBoot(() => ({
         handle: async (req) => {
           handled.push(req);
         },
         dispose: async () => {},
-      }),
+      })),
       emitToTab: () => {},
-    }); // no lock manager: this tab leads at once
+    }).handleTabRequest(boot); // no lock manager: this tab leads at once
+    channel.onmessage?.({ data: { clientId: 'tab-x', req: boot, type: 'req' } });
 
     const malformed: unknown[] = [
       'req',
@@ -72,19 +79,19 @@ describe('createMultiTabRuntime channel validation', () => {
       42,
       null,
       { clientId: 'tab-b', type: 'promote' },
-      { event: { kind: 'synced', syncId: 'sync-1' }, type: 'event' },
+      { event: { kind: 'synced', requestId: 'sync-1' }, type: 'event' },
       { clientId: 'tab-b', event: { kind: 'synced' }, type: 'event' },
       { clientId: 'tab-b', event: 'ready', type: 'event' },
       { epoch: '2', type: 'leader-announce' },
     ];
     for (const data of malformed) channel.onmessage?.({ data });
     channel.onmessage?.({
-      data: { clientId: 'tab-b', event: { kind: 'synced', syncId: 'sync-1' }, type: 'event' },
+      data: { clientId: 'tab-b', event: { kind: 'synced', requestId: 'sync-1' }, type: 'event' },
     });
 
     expect(events).toEqual([
       { isLeader: false, kind: 'role' },
-      { kind: 'synced', syncId: 'sync-1' },
+      { kind: 'synced', requestId: 'sync-1' },
     ]);
     expect(warn).toHaveBeenCalledTimes(malformed.length);
   });
@@ -108,17 +115,19 @@ const REQUESTS = {
       { key: { id: 'n-2' }, op: 'delete' },
     ],
     kind: 'sync',
-    syncId: 'sync-1',
+    requestId: 'sync-1',
     table: 'notes',
     trace: 'tr/span',
   },
   evict: {
     kind: 'evict',
     reason: 'revoked',
+    requestId: 'evict-1',
     scope: { workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b') },
   },
   'evict-project': {
     kind: 'evict-project',
+    requestId: 'evict-2',
     scope: { projectId: asProjectId('0b7e2c4d-1a3f-4e5b-8c6d-9e0f1a2b3c4d') },
   },
   setAuth: {
@@ -133,6 +142,7 @@ const REQUESTS = {
     spec: {
       auditLabel: 'note.title.update',
       change: { title: 'renamed' },
+      entityTable: 'notes',
       entityId: 'n-1',
       expectedRevision: 3,
       id: 'i-1',
@@ -150,6 +160,7 @@ const REQUESTS = {
   dispose: { kind: 'dispose' },
   wipe: { kind: 'wipe' },
   ping: { kind: 'ping' },
+  confirmAccess: { at: 1_700_000_000_000, kind: 'confirmAccess', requestId: 'confirm-1' },
 } satisfies { [K in StoreRequest['kind']]: Extract<StoreRequest, { kind: K }> };
 
 const EVENTS = {
@@ -171,6 +182,7 @@ const EVENTS = {
         {
           auditLabel: 'note.title.update',
           change: { title: 'renamed' },
+          entityTable: 'notes',
           entityId: asEntityId('n-1'),
           intentId: asIntentId('i-1'),
           reason: 'unanswered',
@@ -181,6 +193,7 @@ const EVENTS = {
           attempt: 1,
           auditLabel: 'note.title.update',
           change: { title: 'again' },
+          entityTable: 'notes',
           entityId: asEntityId('n-2'),
           intentId: asIntentId('i-2'),
         },
@@ -190,10 +203,12 @@ const EVENTS = {
   },
   error: { context: { op: 'evict' }, kind: 'error', message: 'failed' },
   closed: { kind: 'closed' },
+  answered: { kind: 'answered', requestId: 'evict-1' },
   emitted: { intentId: 'i-1', kind: 'emitted' },
   role: { isLeader: true, kind: 'role' },
+  access: { kind: 'access', locked: true, until: 1_700_000_000_000 },
   pong: { kind: 'pong' },
-  synced: { error: 'gone', kind: 'synced', syncId: 'sync-1', trace: 'tr/span' },
+  synced: { error: 'gone', kind: 'synced', requestId: 'sync-1', trace: 'tr/span' },
 } satisfies { [K in StoreEvent['kind']]: Extract<StoreEvent, { kind: K }> };
 
 describe('channelMessageSchema', () => {

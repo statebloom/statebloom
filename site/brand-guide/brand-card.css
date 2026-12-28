@@ -1,0 +1,15 @@
+
+/* Your own card. Every color and corner is a token, so it follows the theme in light and dark. */
+.brand-card {
+  margin-block-start: 1.5rem;
+  border-block-start: 4px solid var(--sb-accent-strong);
+}
+
+.brand-tag {
+  align-self: flex-start;
+  margin: 0;
+  padding-inline: 0.5rem;
+  border-radius: var(--sb-radius-sm);
+  background: var(--sb-accent-soft);
+  color: var(--sb-accent-soft-text);
+}

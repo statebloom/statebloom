@@ -16,7 +16,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadComponentSections } from '../../site/scripts/lib/component-pages.mjs';
-import { conformanceIndex, conformancePage } from '../../site/scripts/lib/conformance-pages.mjs';
+import {
+  CONFORMANCE_ROUTE,
+  conformanceFeaturesPage,
+  conformanceIndex,
+  conformancePage,
+} from '../../site/scripts/lib/conformance-pages.mjs';
 import { claimsIn } from '../conformance/claims.mjs';
 import { readEvidence } from '../conformance/evidence.mjs';
 import { featureSection, readFeatureSources } from '../conformance/features.mjs';
@@ -53,10 +58,13 @@ function conformancePagesText(root, evidence) {
   );
   const features = featureSection(items, readFeatureSources(root), {
     columns: 'full',
-    results: '#components',
+    results: `${CONFORMANCE_ROUTE}#components`,
   });
-  const index = conformanceIndex(sections, items, features);
-  return proseOf('conformance.md', [index, ...pages].join('\n\n'));
+  const index = conformanceIndex(sections, items);
+  return proseOf(
+    'conformance.md',
+    [index, conformanceFeaturesPage(features), ...pages].join('\n\n')
+  );
 }
 
 /** The published prose of one file, a blank line between its blocks. */
@@ -138,7 +146,7 @@ await runGuard('accessibility-claims', () => {
         continue;
       }
       const reasons = claims.flatMap(({ says, unsupported }) => {
-        const missing = unsupported(evidence);
+        const missing = unsupported(evidence, undefined, text);
         return missing.length === 0 ? [] : [`may say that ${says}: ${missing[0]}`];
       });
       if (reasons.length === 0) continue;

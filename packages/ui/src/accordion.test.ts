@@ -43,10 +43,10 @@ describe('accordionTriggerClass', () => {
     expect(cls).not.toContain('opacity-');
   });
 
-  it('carries a focus-visible ring and the 24px block floor', () => {
+  it('carries a focus-visible ring and the target floor', () => {
     const cls = accordionTriggerClass();
     expect(cls).toContain('focus-visible:ring-focus');
-    expect(cls).toContain('min-h-[24px]');
+    expect(cls).toContain('min-h-[var(--sb-target-min,24px)]');
   });
 
   it('merges a caller class last (override contract)', () => {

@@ -54,10 +54,11 @@ const BANNER = `/*
 // It must run on the raw output (before either generation path's formatting step) so the same
 // anchor string works for both: `gen:styles` formats afterward, `gen:styles:stdout` never formats.
 //
-// Throws, rather than returning the input unchanged, if either anchor is missing. A transform that
+// Throws, rather than returning the input unchanged, if an anchor is missing. A transform that
 // no-ops on a format change would ship unlayered, full-specificity theme blocks with a green
 // `gen:styles` run and a green drift gate (the drift gate only proves the checked-in file matches
 // whatever this script produces, not that this script still does anything).
+const COMPACT_BLOCK = ":where([data-density='compact']) {\n    --spacing: 0.2rem;\n  }\n";
 function applyLayeredThemeCascade(css) {
   return [
     {
@@ -69,6 +70,14 @@ function applyLayeredThemeCascade(css) {
       label: "the tokens.css light-theme block (already ':where()')",
       anchor: "@layer theme {\n  :where(:root, [data-theme='light'], [data-theme='system']) {",
       zeroed: "@layer theme {\n  :where(:root, [data-theme='light'], [data-theme='system']) {",
+    },
+    {
+      // A page with its own Tailwind sets `--spacing` on `:root` in `@layer theme`, which would beat
+      // `<html data-density>` there. The attribute is the page's own choice, so it wins from the next
+      // layer, and an unlayered `--spacing` of the page still beats it.
+      label: "the tokens.css density block (:where([data-density='compact']))",
+      anchor: `  ${COMPACT_BLOCK}`,
+      zeroed: `}\n@layer statebloom.base {\n  ${COMPACT_BLOCK}}\n@layer theme {\n`,
     },
   ].reduce((text, { label, anchor, zeroed }) => {
     const occurrences = text.split(anchor).length - 1;

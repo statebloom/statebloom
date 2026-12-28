@@ -6,11 +6,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
-import {
-  FormAssociatedElement,
-  type FormSchemaIssue,
-  type FormSchemaResult,
-} from './form-associated-element.js';
+import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
+import type { FormSchemaIssue } from '../messages.js';
 import { formErrorSummary } from './form-error-summary.js';
 
 /** Let queued microtasks (the async `handleSubmit`) and the render settle. */
@@ -40,6 +37,9 @@ class TwoFieldFormElement extends FormAssociatedElement<
   TwoFieldDraft,
   TwoFieldDraft
 > {
+  public override configure(configuration: TwoFieldConfig): void {
+    super.configure(configuration);
+  }
   protected commitValue(value: TwoFieldDraft, configuration: TwoFieldConfig): Promise<void> | void {
     return configuration.onSave(value);
   }
@@ -116,7 +116,7 @@ defineElement('sb-two-field-form-test', TwoFieldFormElement);
 function mountTwoField(config: TwoFieldConfig): TwoFieldFormElement {
   const element = document.createElement('sb-two-field-form-test') as TwoFieldFormElement;
   document.body.append(element);
-  element.configuration = config;
+  element.configure(config);
   return element;
 }
 
@@ -323,7 +323,7 @@ defineElement('sb-live-field-form-test', LiveFieldFormElement);
 function mountLive(): LiveFieldFormElement {
   const element = document.createElement('sb-live-field-form-test') as LiveFieldFormElement;
   document.body.append(element);
-  element.configuration = { onSave: vi.fn() };
+  element.configure({ onSave: vi.fn() });
   return element;
 }
 

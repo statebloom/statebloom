@@ -22,7 +22,7 @@
 // Every declaration carries a `{ name }` detail echoing its own event name. A listener records the
 // detail it received, so "which name did this listener hear" is read back from the event rather
 // than inferred from which `emit` call was in flight: the arm must be measured, not assumed.
-import { defineView, eventType, html, signal } from '@statebloom/view/view';
+import { defineView, eventType, html, signal } from '@statebloom/view';
 
 export const EVENT_NAME_FIXTURE_TAG = 'sb-event-name-fixture';
 

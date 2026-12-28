@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineToggleGroup } from '@statebloom/view';
+import { defineToggleGroup } from '@statebloom/view/primitives';
 import { between, tab } from './tab.test.support.js';
 
 beforeAll(() => defineToggleGroup());

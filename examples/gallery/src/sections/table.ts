@@ -4,9 +4,9 @@ import {
   defineTable,
   type SortDirection,
   type TableColumn,
-  type TableSortState,
 } from '@statebloom/view/table';
-import { html, signal } from '@statebloom/view/view';
+import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { html, signal } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -41,24 +41,49 @@ function elementDemo(): HTMLElement {
   const tasks = makeTasks(200);
   const element = document.createElement('sb-table');
   element.className = 'gallery-vlist';
-  const show = (sort: TableSortState | null): void => {
-    const query = { columnFilters: {}, globalFilter: '', sort };
-    element.configuration = {
-      caption: 'Tasks, element',
-      columns: ELEMENT_COLUMNS,
-      gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
-      overscan: 0,
-      rowHeight: 36,
-      rowId: (row: Task) => row.id,
-      rows: applyTableQuery(tasks, query, ELEMENT_COLUMNS),
-      sort,
-      viewportHeight: 216,
-    };
-  };
-  element.addEventListener('sort-change', ({ detail: { columnKey, direction } }) =>
-    show(direction === 'none' ? null : { columnKey, direction })
-  );
-  show(null);
+  Object.assign(element, {
+    caption: 'Tasks, element',
+    columns: ELEMENT_COLUMNS,
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+    overscan: 0,
+    rowHeight: 'calc(1lh + 0.75rem)',
+    rowId: (row: Task) => row.id,
+    rows: tasks,
+  });
+  element.addEventListener('sort-change', () => {
+    const query = { columnFilters: {}, globalFilter: '', sort: element.sort ?? null };
+    element.rows = applyTableQuery(tasks, query, ELEMENT_COLUMNS);
+  });
+  return element;
+}
+
+const NOTES = [
+  'Waiting for the figures of the last quarter.',
+  'Send it to the whole team once the two open questions about the date and the place are settled.',
+  'Done.',
+  'The first version was too long. Keep the summary, the table and the three points for the next meeting, and move the rest to an appendix.',
+];
+
+/** `<sb-table>` whose text wraps, in rows that are as high as it. */
+function growingDemo(): HTMLElement {
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-vlist gallery-vlist-growing';
+  Object.assign(element, {
+    caption: 'Notes',
+    columns: [
+      { key: 'title', header: 'Task', cell: (row: Task) => row.title },
+      {
+        key: 'note',
+        header: 'Note',
+        cell: (row: Task) => NOTES[Number(row.id.slice('task-'.length)) % NOTES.length],
+      },
+    ],
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
+    overscan: 0,
+    rowHeight: 'auto',
+    rowId: (row: Task) => row.id,
+    rows: makeTasks(200),
+  });
   return element;
 }
 
@@ -117,6 +142,7 @@ export const section: GallerySection = {
     { keys: 'Enter (on a row or cell)', action: 'Open the row.' },
   ],
   render: () => {
+    enableGrowingRows(); // for the grid with `rowHeight: 'auto'`
     defineTable(); // registers <sb-table>
     const original = makeTasks(500);
     const opened = signal('none');
@@ -132,6 +158,7 @@ export const section: GallerySection = {
         ],
         container,
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
+        multiselectable: true,
         onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onSelectionChange: (ranks, _rows, _ids, all) =>
           selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),
@@ -140,25 +167,26 @@ export const section: GallerySection = {
           const rows = sorted(original, key as keyof Task, direction);
           table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
         },
-        // Six whole rows under the header (gallery.css gives the container 36px + 6 x 36px) and no
-        // overscan: a row cut off by the container's edge would still be laid out over the
-        // content below it.
+        // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
-        rowHeight: 36,
+        rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
-        viewportHeight: 216,
       });
       table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
     });
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Sort by any header, select rows, open one with Enter</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Sort by any header, select rows, open one with Enter
+      </h3>
       ${grid}
-      <div class="gallery-row">
+      <div class="sb-cluster">
         ${readout('Order', () => order())} ${readout('Selected', () => selected())}
         ${readout('Opened', () => opened())}
       </div>
-      <h3 class="gallery-label">As an element</h3>
+      <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementDemo()}
+      <h3 class="gallery-label">Rows as high as their text</h3>
+      ${growingDemo()}
     </div>`;
   },
 };

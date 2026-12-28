@@ -204,9 +204,15 @@ describe('observeMainThread', () => {
     const { ctor, emit } = fakeObserver();
     const events: TraceEvent[] = [];
     observeMainThread((e) => events.push(e), { observer: ctor, timeOrigin: 1000 });
-    emit(longtask(10, 60));
+    emit(longtask(10, 60.5));
     expect(events).toMatchObject([
-      { boundary: MAIN_THREAD_BOUNDARY, op: 'longtask', t: 1010, durationMs: 60 },
+      {
+        boundary: MAIN_THREAD_BOUNDARY,
+        op: 'longtask',
+        t: 1010,
+        durationMs: 60.5,
+        params: { durationMs: 60.5 },
+      },
     ]);
   });
 
@@ -219,17 +225,22 @@ describe('observeMainThread', () => {
       name: 'click',
       interactionId: 7,
       startTime: 100,
-      processingStart: 130,
-      processingEnd: 170,
+      processingStart: 130.5,
+      processingEnd: 170.25,
       duration: 120,
     });
     expect(events).toMatchObject([
       {
         op: 'event:click',
-        t: 130,
-        queuedMs: 30,
-        durationMs: 90,
-        params: { interactionId: 7, inputDelayMs: 30, processingMs: 40, presentationMs: 50 },
+        t: 130.5,
+        queuedMs: 30.5,
+        durationMs: 89.5,
+        params: {
+          interactionId: 7,
+          inputDelayMs: 30.5,
+          processingMs: 39.75,
+          presentationMs: 49.75,
+        },
       },
     ]);
     expect(state.observed).toEqual([

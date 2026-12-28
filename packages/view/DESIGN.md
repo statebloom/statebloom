@@ -37,7 +37,7 @@ matches ToggleGroup's toolbar model and not RadioGroup's move-and-select model. 
 focus model, so the Root has its own small keydown handler.
 
 The trigger is a custom element rather than a `<button type="button">`. Rendering an internal native
-button would need either shadow DOM (the package is light-DOM only, ADR-0006 constraint 2) or a
+button would need either a shadow root (ADR-0017 keeps those for the exception) or a
 wrapper around the consumer's content that the consumer's classes and `:focus-visible` styling would
 not reach. `RadioElement`, `ToggleElement` and `SelectTriggerElement` make the same choice. The
 browser does not fire `click` on Enter or Space for a non-native button, so both are wired by hand.
@@ -111,15 +111,21 @@ element's own computed `max-height` when that is smaller, read once at `start()`
 it, a consumer's own styles included. The Popover API's user agent style makes the content scroll; a
 surface without the `popover` attribute gets `overflow-y: auto` when it is cut.
 
+The width limit. Sizes in `rem` grow with the reader's text size, so at 200% text a calendar or a
+listbox can be wider than a phone, and `shift` can only choose which edge is lost. The controller
+writes an inline `max-width` of the viewport less its padding, and lowers a `min-width` that would win
+over it. It does so before the position is computed, because the width decides the height. What does
+not wrap scrolls sideways inside the surface.
+
 Two layouts leave no usable space beside the reference. When it nearly fills the viewport's height (a
 context menu opened by keyboard on a large target), the surface may cover it: focus is in the menu by
 then. A `left` or `right` placement too wide for both sides (a submenu at 320 px) goes to `bottom`,
 keeping its alignment, so the owning item stays visible.
 
 The primitives place focus or the highlight before the asynchronous first positioning, when the
-element still has its full height. So whenever the limit makes the element shorter, the controller
+element still has its full height. So whenever a limit makes the element smaller, the controller
 scrolls the focused or `[data-highlighted]` descendant back into view. It sets the element's own
-`scrollTop`, since `scrollIntoView()` could move the page too.
+`scrollTop` and `scrollLeft`, since `scrollIntoView()` could move the page too.
 
 ## announcer.ts
 
@@ -224,6 +230,60 @@ prove `:state()` matches; that needs a real engine. The view suites run in Vites
 `CustomStates` takes an accessor rather than a handle because `attachInternals()` may be called at
 most once per element: the host's single handle is owned by `AriaDefaults.internals`.
 
+## declared-element.ts
+
+The published elements share one base class because ADR-0041 gives them one contract: options as
+attributes and properties, one render per task, an authored control or a rendered one. `defineView` is
+not that base. Its `state()` and `template()` closures and its projected children serve an application
+component, while a published element is a class with methods, form callbacks and children that stay the
+author's. What the two have in common is shared as code: the attribute conversion
+(`define-view-attributes.ts`), the replay of writes from before the upgrade (`upgrade-properties.ts`,
+`define-view-inputs.ts`) and the wait for the parser (`parser-wait.ts`).
+
+**Options are plain values in one map per element**, and not a signal each as in `defineView`. A button
+has a dozen options and a page can have a thousand buttons; nothing outside the element subscribes to
+one of them. The accessors are on the prototype, so an instance pays only for the options that are set.
+
+**A write asks for a render, and the render reads everything.** `decorate()` and `template()` describe the
+whole result for the options as they are now. That makes the order of writes, a late control and a host
+that rewrites an attribute one case: render again. Records of the element's own DOM writes are dropped
+with `takeRecords()` after each render, so an observer callback always means that the host did something.
+
+**An invalid property value is treated like an invalid attribute.** Text goes through the same parser from
+both sides, so attributes, properties and the factory cannot disagree. A framework that clears a
+property with `null` or an empty string gets the default.
+
+**The additions to an authored control are recorded** (`element-additions.ts`). For `class` and
+`aria-describedby` the record is the set of names the element added. A host that rewrites the attribute
+drops at least one of them, and everything in it is then the host's. For other attributes the record is
+the value the element wrote: any other value is the author's, and a write of the same value, seen as a
+mutation record, makes it the author's too.
+
+**What the element renders ends at a comment of its own.** lit-html clears a part from its start to its
+end node. Without an end node that is the end of the tag, and with it every child the host appended
+later.
+
+**The checks run in a microtask after the render**, so children that Angular appends and properties that
+a framework sets one at a time are there. They are in `declared-element-checks.ts`, which a production
+bundle drops.
+
+**A label's click is told from a click on the tag by its place.** The platform sends the click of a
+`<label>` to the labelled element with the coordinates of the pointer, which are outside the element's
+box. The event carries nothing else that Chromium, Firefox and WebKit agree on.
+
+**The mount cost is counted**, in `packages/ui/src/declared-mount-cost.test.ts`. An element that can take
+an authored control has one `MutationObserver`, also in the rendered form, because the host may append
+the control later. Per element, before and after the two elements were declared this way:
+
+| Element              | Observers | Listeners | Attribute writes | Elements |
+| -------------------- | --------- | --------- | ---------------- | -------- |
+| `sb-button` before   | 0         | 2         | 2                | 2        |
+| `sb-button` rendered | 1         | 2         | 3                | 2        |
+| `sb-button` authored | 1         | 2         | 2                | 2        |
+| `sb-switch` before   | 1         | 5         | 11               | 4        |
+| `sb-switch` rendered | 1         | 3         | 11               | 4        |
+| `sb-switch` authored | 1         | 1         | 4                | 3        |
+
 ## define-element.ts
 
 `customElements` is one global browser registry, a platform constraint rather than a StateBloom
@@ -271,8 +331,8 @@ An unconfigured optional callback is the common case. A check that warned for it
 so the check stays silent unless a derived-name listener exists.
 
 The override sits on the definition's own prototype and is installed only for a definition that
-declares a callback-property, which is rare: every published primitive takes its callbacks inside
-one `configuration` object. React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
+declares a callback-property, which is rare: no published element takes one. Elements report through
+events (ADR-0041). React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
 element's listener by calling `element.addEventListener(...)` directly, so every measured host path
 reaches the override. The callback-prop interception case in `examples/framework-interop-conformance`
 drives the positive arm through each real host, because a hand-written listener would only prove that
@@ -291,7 +351,8 @@ The template receives the object `state()` returns rather than a separate "api" 
 there is nothing extra to thread through. This is the Solid-style colocation argument: state and the
 handlers that mutate it live in one lexical scope, in one file.
 
-Light DOM means host CSS applies and there is no encapsulation boundary to configure.
+Light DOM means host CSS applies and there is no encapsulation boundary to configure. The `shadow` option
+is the exception an author asks for; see `shadow.ts` below.
 
 Registration happens inside the `defineView(...)` call the consumer writes, which is reachable code a
 bundler cannot tree-shake. A module-level side-effect registration risks the "silently never
@@ -302,7 +363,7 @@ guard in `defineElement` makes a double define of the same class a no-op rather 
 `props` supports string, number and boolean inputs: the web platform's attribute-coercion set.
 
 Controller hosting lets `RovingTabindexController`, `AnchorController` and `AnimationController`
-attach directly, without falling back to the element, `mount*` and configuration split. Because
+attach directly, without falling back to the element, `mount*` and options split. Because
 `requestUpdate()` bumps a tick signal the render effect reads unconditionally, an ordinary signal
 write and an explicit `requestUpdate()` both go through the one effect.
 
@@ -502,9 +563,46 @@ overwrite `state`, and on a late success `data`, with stale information. Seriali
 attempt's settlement avoids that, at the cost of "fresh" meaning "fresh once the old attempt has
 finished rejecting".
 
+## messages.ts
+
+A published library cannot depend on an application's i18n, so the text the elements bring themselves
+sits behind one catalog. Before it there were two providers for six strings, each with its own "render
+again" function, and about sixty strings an application could only reach through an option of one
+element, or not at all.
+
+**The type is in one place, the English is not.** A module with all the English would be simple, but a
+page that loads modules without a bundler, or a route that shares a chunk with others, would fetch the
+text of every element. Each element therefore hands its own English to `messageSource()`, and the
+interface is what all of them have in common. `messages.prod-bundle.node.test.ts` in `@statebloom/ui`
+checks which text a bundle has. `@statebloom/ui` adds its groups to the interface by declaration merging:
+one `MessageCatalog` covers what a program uses, and this package knows nothing of the other.
+
+**The provider is a function behind a computed value.** It runs again when `messageLocale` or a signal it
+reads changes, so a translation that loads later needs no second mechanism, and a render that reads ten
+messages does not run it ten times. A plain table of languages would have to define fallback (`de-AT` to
+`de`), which the application knows better.
+
+**Elements subscribe, templates track.** An element renders from one shared effect, which exists while an
+element with text is on the page, and reads its text untracked, so an effect that sets its options does
+not run again for a new language. A template function such as `pagination()` has no life of its own: its
+read is tracked by the view that calls it.
+
+**A group is complete or absent.** `provideMessages()` takes some of the groups, and `tsc` reports a
+missing message in each. A `Partial` inside a group would hide exactly the omission it should report.
+Only the `messages` of one element are partial.
+
+**The development report looks at reads.** SB407 wraps the text in a proxy and reports the first English
+message that something reads. A check of which messages exist would accuse an application that sets every
+text it shows through options. Only a page in another language pays for the proxy, until the report.
+
+`pnpm check:built-in-text` keeps text out of the other modules.
+
+The catalog uses `effect` and `computed`, so a page with a single `<sb-input>` and no view loads them
+too: about 2 KB of compressed JavaScript. A page with a view has them already.
+
 ## radio-group.ts
 
-The radio group lives at the package root and is exported from the main barrel rather than a subpath
+The radio group lives at the package root and is exported from `/primitives` rather than `/overlays`
 because, unlike Select, Menu and Combobox, it has no popover or anchoring.
 
 A radiogroup moves real DOM focus among its radios, per APG, rather than using Select's
@@ -514,8 +612,7 @@ selection of its own: its arrows clamp at the ends and mark the focused item, an
 an unchecked group, a disabled radio or a `change` event. `MenuElement` hand-rolls its own model
 inline for similar reasons, and this module does the same.
 
-The Root is form-associated in the same way as Select (`static formAssociated = true` plus
-`attachInternals()`). Both filter only the submission, to values a registered, enabled item carries:
+The Root is form-associated in the same way as Select, through `formControl()`. Both filter only the submission, to values a registered, enabled item carries:
 clearing `value` instead would lose a value written before its items register, or one whose item is
 disabled for a while.
 
@@ -722,16 +819,15 @@ value is unchanged.
 `map` and `join` need no wrapper. Their generators run the item callback while lit-html commits, after
 the walk of the outer template, but `render()` wraps a one-shot iterator so each template it yields is
 walked as the commit pulls it, and the handlers in it run in `batch()` like the ones `items.map`
-produces. Only an iterator is wrapped, never a re-iterable collection such as a `Set`: lit-html would
-iterate a wrapper the same way, but a new wrapper on every render would change the identity a `guard`
-dependency compares. A `Set` of templates is therefore not walked; spread it into an array first.
-`guard`'s callback and `repeat`'s item callback are not iterators and stay out of reach, which is why
+produces. A re-iterable collection such as a `Set` is wrapped the same way between tags. Among the
+arguments of a directive it is left alone, because a new wrapper on every render would change the
+identity a `guard` dependency compares. What `guard`, `until` and the like return is walked when they
+return it (see `script-sinks.ts`). lit-html's own `repeat` commits its rows itself, which is why
 `keyedRepeat` exists.
 
 `cache`, `until`, `guard`, `when`, `choose`, `join`, `async-append` and `async-replace` are not
-curated: none has shown a gap the way keyed lists and refs did. `until`, `async-append` and
-`async-replace` resolve or stream values asynchronously, a different hazard from `repeat`'s lazy
-callback, so each would need its own auto-batching review.
+curated: none has shown a gap the way keyed lists and refs did. `async-append` also commits its items
+itself, so `render()` neither batches nor checks what is in them.
 
 `styleProperties` is in its own module, `style-properties.ts`: a bundler keeps lit-html's `repeat` and
 `ref` modules once anything imports them, and the virtual list needs neither. It is owned rather than
@@ -802,23 +898,86 @@ It does not check where a link leads, so a link to another site passes.
 `data:` is refused for links only. An SVG or bitmap `data:` URL in an `<img>` runs no script, so
 `<sb-avatar>` in `@statebloom/ui` writes its `src` without the check.
 
-## view.ts
+The guard of `render()` uses the same reading of the scheme and refuses `javascript:` and
+`vbscript:` only. A `data:` document gets an origin of its own, so in a link, a frame or a form it
+does not run in the page, and `<a download href="data:text/csv,…">` is a working feature. The two
+differ because `safeUrl` is asked about a link from data, where a `data:` document is never wanted,
+while the guard sees every binding of an application and must not break one that works.
 
-ES module `export … from` evaluates every source module the moment anything is imported from the
-barrel, regardless of which names the importer uses. A page that only calls `defineView`, `html` and
-`signal` from the published root module therefore pays for `@floating-ui/dom` and `motion`. Tree
-shaking fixes this for a bundled consumer but not for a direct CDN or import-map consumer.
+The address of a `<script>` is the exception. There a `data:` URL is code in the page's own origin, and
+so is what any other address loads. WebKit runs an SVG `<script href>` that lit-html cloned from a
+template; the other engines run none. The guard therefore refuses every value that is part of such an
+address, a relative one included, without `trustedUrl`. A check of the scheme would say nothing about
+the code.
 
-A source-text grep cannot catch an edit that re-routes one of the leaf modules through the barrel,
-which is why `pnpm check:create-statebloom-nobuild` checks the built output: it loads the entry in a
-real browser whose import map resolves only `lit-html`, so any other external package fails the
-load. The `./view` gzip budget in `size-budget.json` is a proxy for the rule, and the proxy is what
-gets raised when reach is worth the bytes. `pnpm check:size-budget` measures it (the minified
-production bundle of the built entry with `lit-html` included, gzip level 9) and also fails when the
-budget sits more than 10% above the size, so the budget is lowered whenever the entry shrinks. The
-same file budgets the root barrel and the other runtime subpaths the same way.
-`text-direction.ts` and `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and
-`icon.ts` imports `lit-html` and `cx.js`, both already in the graph.
+## script-sinks.ts
+
+`render()` refuses a bound value that would run as script. The guard sits in the walk that batches
+handlers, because that walk already visits every template before lit-html writes anything, so a
+refusal in development leaves the DOM as it was.
+
+lit-html has a hook for this, `setSanitizer`, but only in its development build. A check of the text
+before each value cannot work either: in `href="${a}${b}"` the text before `b` names no attribute, and
+a directive (`href=${live(url)}`) gives its value only during the commit. So the positions of a template
+are found once, before its first render, and a directive at a checked position is replaced by a subclass
+that passes its results through the check. Class-based directives are lit-html's public API, and
+`repeat.ts` derives a class in the same way.
+
+The positions come from lit-html itself. The guard first had a scanner of its own that followed the one
+in lit-html. But lit-html finds the attribute names in the text of the template and the places in what
+the browser parsed, and pairs the two by their order. Where the two disagree, a value goes to another
+attribute or element than the text says: after a comment ended by `--!>`, a repeated attribute, a tag
+the parser drops, or content it moves out of a `<table>`. No list of such markup was complete. So the
+guard renders each template once with a directive in place of every value. Each directive keeps the
+part it is given, which has the element, the attribute and the static text around the value, and
+writes nothing. A value that gets no part is written nowhere.
+
+That render goes to a copy in the inert document of a `<template>` (`creationScope`), so it makes no
+custom element, runs no script and loads nothing. lit-html parses the markup of a template once and
+keeps it, so the real render does not parse again. `generated()` in the browser test compares
+`render()` with lit-html alone on random broken markup in three engines.
+
+What a refused value becomes in production depends on the position:
+
+- A link, frame, handler or script address attribute is removed.
+- A form target becomes `javascript:void 0//`. Without an `action`, a form submits to the page's own
+  address, and with `GET` its fields go into the URL. The other values of the attribute are left out,
+  because a `%0A` in one would end the comment and run what follows it.
+- A URL property gets the same address, since an empty `href` is a link to the page.
+- A property that takes markup or the address of a script becomes empty.
+
+`trustedHtml` and `trustedUrl` return a directive. It writes the plain value, so lit-html still skips
+an unchanged one, and data cannot forge it: JSON holds no class. Neither creates a Trusted Types
+policy. An application that enforces them has a policy already, and a second one that accepts any
+string would defeat it.
+
+Out of reach, and listed on the Security page: an element directive such as `ref`, `unsafeHTML`,
+`unsafeStatic`, a directive that commits templates itself (`asyncAppend`, and the updates of lit-html's
+`repeat`), and a template compiled ahead of time, which has no `strings`.
+
+The cost of a render is one `WeakMap` lookup per template that has values, and one check per bound URL.
+The first render of a template copies it once more.
+
+## index.ts
+
+The root entry is the core: the names an ordinary application needs to write components and the page
+around them. It used to re-export 47 modules, so `signal` and `defineView` sat beside
+`CompoundHostElement`, and a reader could not tell which names mattered. A second, smaller entry existed
+for pages without a bundler, but the scaffold and the guides imported the large one. Now there is one
+entry to start from, and every other name has a subpath with one subject.
+
+ES module `export … from` evaluates every source module the moment anything is imported from an entry,
+regardless of which names the importer uses. Tree shaking fixes that for a bundled consumer but not for a
+direct CDN or import-map consumer, who would pay for `@floating-ui/dom` and `motion` to call `defineView`.
+So the core is defined by its module graph as well as by its names. `subpath-graph.node.test.ts` checks the
+graph of the source, and `entry-surface.node.test.ts` the names. A source-text grep could not catch an edit
+that re-routes a leaf module, which is why `pnpm check:create-statebloom-nobuild` also checks the built
+output: it loads the entry in a real browser whose import map resolves only `lit-html`, so any other
+external package fails the load. The gzip budget of the entry in `size-budget.json` is a proxy for the
+rule, and the proxy is what gets raised when reach is worth the bytes. `pnpm check:size-budget` measures it
+(the minified production bundle of the built entry with `lit-html` included, gzip level 9) and also fails
+when the budget sits more than 10% above the size, so the budget is lowered whenever the entry shrinks. The
+same file budgets every subpath the same way.
 
 The included names and their reasons:
 
@@ -827,7 +986,7 @@ The included names and their reasons:
   entry that hands out instances must export their type. Both are already in the module graph, so
   neither costs bytes.
 - `signal`, `computed` and `effect` are the reactive primitives every basic example reads or writes,
-  with the types needed to annotate them.
+  with the types needed to annotate them and their options.
 - `untrack`, `batch`, `onCleanup` and `readonly` are the signal helpers a component's own code calls:
   SB203 and SB205 name `untrack()` as their fix. They live in `signals.ts` beside the primitives, so
   they add no module.
@@ -836,25 +995,38 @@ The included names and their reasons:
 - `keyedRepeat`, `createRef` and `ref` are the owned template directives.
 - `fromObject` and `cx` are the small, dependency-free helpers the basic tutorial uses.
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
-  imports it from here.
+  imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
+  this entry exports.
 - Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
-  exported at root-barrel parity rather than at the minimum their callers import.
-- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, which
-  `animation-controller.ts` re-exports, so a native `Element.animate` caller (the virtual list's
-  re-rank slide, `@statebloom/ui`'s drawer) times itself by the tokens without loading `motion`.
+  exported complete rather than at the minimum their callers import. `text-direction.ts` and
+  `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and `icon.ts` imports
+  `lit-html` and `cx.js`, both already in the graph.
+- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, so a native
+  `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times itself by
+  the tokens without loading `motion`. `/animation` does not repeat them.
+- `announce`, `teardownAnnouncer`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold
+  puts on the page around its components: a screen-reader message, its reset between tests, the link past
+  the navigation and the warning for a component nobody registered. Each is a leaf with small helpers
+  behind it. Together they add 1.9 kB to the gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not
+  call them has none of it.
 
 The excluded names and their reasons:
 
 - `MountHost`, `ReactiveController` and `ReactiveControllerHost` belong to the separate behavior-enhancement
-  path. `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
-  from a `state()` factory, but a `/view`-only consumer cannot name those base types to declare a
-  controller of its own.
-- `AnchorController` and `AnimationController` are the weight this entry exists to shed.
-- Forms, overlays, table, virtual list, latency budget, context and announcer are separate concerns,
-  each with its own subpath (`/forms`, `/overlays`, `/table`, `/virtual-list`, `/latency-budget`,
-  `/context`, `/announcer`). Anchored positioning has `/anchor`.
-- Dev-only instrumentation, HMR and unregistered-element-check helpers are opt-in tooling outside
-  this entry's contract.
+  path (`/controllers`). `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
+  from a `state()` factory, and code that declares a controller of its own imports that entry. The type of
+  the `scheduler` option, `UpdateScheduler`, is there too, beside the other host that takes one.
+- `FormAssociation` and `FormViewHost`, which the types of `defineView` mention, are on `/forms` with the
+  `formValue()` that makes the one and gives a component the other.
+- `AnchorController` and `AnimationController` load a package each (`/anchor`, `/animation`).
+- Forms, overlays, the in-page primitives, table, virtual list, async work, latency budget and context are
+  separate concerns, each with its own subpath.
+- Instrumentation, the profiler and hot reload are the work of tools (`/dev`). A page without a bundler
+  would fetch them to no use.
+
+Two subpaths repeat names of the root. `/signals` is the reactivity core for code that must not load the
+renderer, such as a store or a worker, and `defineView` is of no use without signals. `/announcer` is what
+`@statebloom/ui` loads to speak one message, and `announce()` is what an application calls most.
 
 ## virtual-list.ts
 
@@ -862,8 +1034,8 @@ Without an explicit `viewportHeight`, `createVirtualList` observes its container
 `ResizeObserver` and re-slices the rows and re-requests the window when the container's height
 changes, the same `followViewport` step a scroll runs. It acts on a height change only, so the
 callback a browser delivers right after `observe()` does not emit the initial `onWindowChange`
-window, which the host owns at mount. An explicit `viewportHeight` is fixed and the container is not
-observed. Where `ResizeObserver` is missing, the list re-slices on the next scroll.
+window, which the host owns at mount. An explicit `viewportHeight` is fixed, and only the width of the
+container counts then. Where `ResizeObserver` is missing, the list re-slices on the next scroll.
 
 A container with no height (`clientHeight` 0: hidden, or not yet laid out) gives nothing to size a
 slice by. `computeRenderRange` then sizes the viewport as `UNMEASURED_VIEWPORT_ROWS` (20) rows, so
@@ -880,14 +1052,128 @@ and `closePreview()` keeps it in step with a host that dismisses its own preview
 matched by `KeyboardEvent.code`, since `key` changes when Shift goes up first. A blur ends the press
 because the key up would go to another element.
 
-`aria-multiselectable` stays on a list without `keymap` whether or not it has `onSelectionChange`, for
-compatibility: `selectedRanks` makes such a selection readable. `keymap` opts into the stricter rule.
+`multiselectable` is the one switch for selecting several rows, with or without a `keymap`. An earlier rule
+read it from `keymap` and `onSelectionChange`, so adding a listener changed the keys of the grid, and an
+element, whose listeners it cannot see, could not follow it.
 
-## virtual-list-element.ts
+## vlist-header.ts, vlist-selection-column.ts
 
-The element is one `configuration` because the alternative, an `apply()` method beside it, would give a
-host two ways to say what the rows are. What a host has after a change is
-its new rows, so the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
+The list has the keys of the header row, for `createTable` too, since the header of a list can hold a
+checkbox. Each header that can be operated is registered with what a press does, and one set of keys
+moves among them. `createTable` reaches the registry through `createList`, which is not exported.
+
+`aria-activedescendant` names the checkbox in the header and not its cell, because the cell has no
+checked state for a screen reader to say.
+
+The boxes show the selection and hold none. A box is set as a property after its row rendered: a
+template would compare with the value it wrote last, and miss that the user has changed the box since.
+
+The header is checked only for a select-all without exceptions, or when every row is loaded and
+selected. Comparing the number of selected ids with the row count is wrong while one of those rows has
+left the result unseen.
+
+The column has its own track in the row's inline `grid-template-columns`, so the widths an application
+gives do not change when it switches the column on.
+
+## vlist-columns.ts
+
+The header renders every cell, also when the rows do not. It renders once, and its cells then say where each
+column is, how wide, and whether CSS hides it, in both text directions, with gaps and with any track the
+application writes. Computing the same from the template would mean a second layout engine. Sort headers, the
+keys of the header row and the resize observer need no change either.
+
+The positions are read when a size changed, so a scroll measures nothing. They count from the start of the
+row, so a scroll position is compared as a distance, which is the same in both directions.
+
+A body cell is placed in its track with `grid-column`. Hidden columns take no track, so the number is that
+among the columns with a box. The cells are keyed by column, so one that stays in the row keeps its element,
+with the focus and the text in it, while others come and go. All rows render the same columns, and a row adds
+its own active, edited and focused cell.
+
+The columns that every row renders are one signal. A scroll that brings no other column into view changes
+nothing, and a new row renders its own cells alone.
+
+## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
+
+Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
+row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
+position `GridView` carries to a new list. `constantRows()` gives all rows the same height, by
+multiplying. `growingRows()` has a height for each measured row. `carryOffset()` takes a scroll position from
+one model to another as a row and a share of it.
+
+A `rowHeight` in CSS units is written on the header row, which has the height of a row already and sits in
+the list's `ResizeObserver` with its cells. No element for measuring is added. The height is rounded up
+to a whole pixel, which keeps the offsets exact. A number is not measured.
+
+The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
+that grew or a header that shrank can push a position near the end back, so the list prefers the
+position it saw last there. A scroll event can come before the observer's report and asks
+for the height too.
+
+Taller rows can push the row with focus out of the rendered range. It would lose its control or editor,
+so the list then keeps as many rows as it had rendered.
+
+Firefox does not compute a length in `lh` again when a web font loads and the font is inherited. The
+length is written once more on the document's `loadingdone`. A `FontFace` made from bytes is loaded
+before it is added and fires no event, so Firefox follows it only at the next change of style.
+
+`ScrollPosition` is how far the rows are scrolled, for every module and for `GridView`. The spacer ends at
+4,000,000 px, below what each browser can lay out; the measured limits stand beside the constant. Rows that
+are higher together get a position of their own, and `shift`, which is what that position is ahead of
+`scrollTop`.
+
+Mapping `scrollTop` to the rows by one factor would be simpler and is wrong: with 5,000,000 rows a notch of
+the wheel would skip 120 of them. So a scroll of a few viewport heights moves the position by the same
+pixels, and only a longer one, a drag of the scrollbar, maps by the factor. The size of a scroll does not
+always tell the two apart. In a high grid a pixel of the scrollbar is less than a few viewport heights, and
+in a low grid a fast flick is more. A recent `wheel` or `touchstart` event decides between the two limits.
+
+After steps the scrollbar is not where the position maps to. `scrollTop` and `shift` are corrected together
+when nothing has scrolled for 120 ms and no finger is down, which moves no row. A write during a scroll
+would end the momentum of a finger. The first and last 1,000,000 px map one to one, so the wheel reaches
+both ends without a correction. A press compares the list's position and not `scrollTop`, so a correction
+does not cancel a tap.
+
+Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
+Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
+
+## growing-rows.ts, vlist-growing-model.ts
+
+`rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with
+`enableGrowingRows()`. Few grids use it, and a no-build page fetches every module of the entry it imports, so
+code in the list would cost all others about 2.2 kB (gzip). Loading it with `import()` when a grid asks for it
+was the other way, and was dropped: the first rows would be drawn with one height and jump. The attribute
+works in plain HTML either way, and a page that forgot the call gets rows of one height and a report.
+
+A row is measured each time it comes into a host, also when its height is known. So a kept height only says
+where rows out of view lie, and one that is out of date corrects itself. The rows are measured in an effect
+that runs after those that render them, because rows assigned in a `batch()` render when it ends.
+
+The model is a binary indexed tree with one number per row. Each entry holds how many of its rows are
+measured and the sum of their heights, so a new average for the others changes no entry. Both sums fit the
+53 bits of a number up to 1,000,000 rows, which is why there is a limit.
+
+A correction must not move what the user looks at, and must not write `scrollTop`, which would end the
+momentum of a finger. So the list keeps a position of its own, as a very long one does: a row in view that
+was there before keeps its place, and `shift` takes up the difference. `scrollTop` and the height of the
+spacer are brought in line when the scroll has been quiet. A wheel that turns at an end of the range scrolls
+nothing, so it does not put this off.
+
+All other rows count with the average, rounded to a whole pixel to keep the rows sharp. Rows that come or go
+above the view are told from a new order by two rows in view: when both moved by the same number of ranks, the
+list follows them.
+
+The observer callback only corrects places. Rendering other rows there would change sizes it observes, which
+browsers report as an error on the page, so that waits for the next frame.
+
+The columns are all rendered. If only those in view were, the height of a row would change while the user
+scrolls sideways.
+
+## grid-view.ts
+
+`GridView` is what `<sb-virtual-list>` and `<sb-table>` share: they are declared elements, and this drives the
+list inside from their options after each render. A host has the new rows after a change and no delta, so
+the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
 are a `patch`, which slides nothing and touches only the edited rows. Everything else is a `reset`, which
 already moves the cursor, selection, editor and focus by id. `insert` and `remove` deltas would add only
 the slide animation, and finding them needs a diff of the whole result on every render.
@@ -895,12 +1181,12 @@ the slide animation, and finding them needs a diff of the whole result on every 
 `rowId` is required here, although it is optional in `createVirtualList`: without ids every new array
 would drop the selection, and a host that renders often would lose it at once.
 
-The list keeps one options object for its life. Its functions read the current configuration, and the
-rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A framework that builds the
-configuration in its render function hands over new closures every time; with this, only a new `columns`
+The list keeps one options object for its life. Its functions read the current options, and the
+rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A framework that builds its
+options in its render function hands over new closures every time; with this, only a new `columns`
 array renders cells again.
 
-What the list reads once (`rowHeight`, the columns and their headers, the keymap) is compared as a string,
+What the list reads once (the columns and their headers, the keymap) is compared as a string,
 and a difference creates the list again from `snapshot()` through the `restore` option. The old rows are
 applied first, so the ordinary `reset` rules carry the state to the new ones.
 
@@ -909,9 +1195,10 @@ removed, which also lets a blur handler in the cell run while its row still exis
 new cell gets it back in a microtask: inside a `batch()`, which every template event handler is, the new
 rows render only when the handler ends.
 
-`selection` and `sort` are compared with the previous configuration and never with the grid. A host whose
-state lags behind the user by a render would otherwise undo the user's action, and an event would be
-needed for every correction.
+`selection` and `sort` are states both sides write, as `value` is on a control. The element stores what the
+user did before it fires the event, and any write by the host applies. Rows and a selection written together
+are shown together, and the report of a selected row that left with the old rows is dropped, because a
+listener that stores what it hears would put the old selection back.
 
 The tag and the grid are two nodes. The live region has to sit beside the grid, since a `role="grid"` may
 own only rows, and it has to leave the document with the element.
@@ -931,6 +1218,114 @@ field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
 popup and finds neither waits for the next change to its children, once, and looks again.
 
+## declared-options.ts
+
+`declaredOptions(declaration, Base)` gives declared options to an element that has a base class of its own.
+`FormAssociatedElement` is that case: its draft, errors and commit fill one class with private state, so it
+cannot become a mixin over `declaredElement()`, and TypeScript could not emit such a mixin's types.
+
+It adds the options, their attributes, the events and `defer-hydration`, and leaves rendering to the base.
+Written options reach the subclass once per task, through `optionsChanged()`, which hands them to the
+base's `configure()`. The parsing and the reports come from the functions `declared-element.ts` uses. An
+option the base has as a member already, such as `disabled`, stays the base's.
+
+## forms/form-control.ts
+
+`formControl(Base)` copies its members from one class onto a class between `Base` and the element. Three
+other shapes were considered:
+
+- A base class. The controls already have four different ones (`DeclaredElement`, `CompoundHostElement`,
+  `ConfigurationElement`, `FormAssociatedElement`), and `defineView` makes a fifth.
+- A class expression inside the function. TypeScript cannot emit its protected members (TS4094), so every
+  signature would be written twice, once as a type.
+- A helper object the element holds. Each element would still have to write twelve accessors that pass on
+  to it.
+
+Copying leaves out a member that `Base` has. A declared element keeps its own `name` and `disabled`
+options, with their attributes and their render, and the mixin does not have to know about declarations.
+
+The mixin holds no value. A slider's value is a number or a pair, a date picker's a string or a range,
+and each constrains it in its own way, so the element has the accessors and says what it submits. The
+element calls `syncForm()` where its value changes. A `formdata` listener would have to follow the
+element from form to form, and would leave out the validity and the stored state.
+
+There are two hooks for a native control inside. `authoredControl` owns everything, also the submission.
+`validatedControl` is one the element rendered, such as the `<input required>` of `sb-input`. The browser
+validates that input as a member of the form in any case. If the element reported the same failure as
+well, a form would list it twice and point at the element first, which has no focus of its own.
+
+A stored state carries the tag and the name of its element. In Firefox a page with three switches and
+some inputs that a script rendered gave one switch the state of an input after Back, and the
+state of another switch would have been taken for its own. A state with another owner is
+ignored, so the element shows its default. An empty choice is stored as text and never as `null`,
+because Chromium does not run the restore callback for `null` (#631).
+
+## forms/form-value.ts
+
+`formAssociated: true` would need `defineView` to import the form code, and a page that loads the root
+entry from an import map fetches the static graph of that entry without tree shaking. So the option takes a
+value from `/forms` that brings the code with it. `defineView` hands it the class it generated and
+registers the class it returns, which costs the root entry one optional call.
+`src/subpath-graph.node.test.ts` keeps `src/forms/` out of the graph of the root entry.
+
+The returned class extends the generated one and not the reverse. The generated class has its
+lifecycle in module functions that know nothing about forms, and a base class below it could not see the
+attributes or the inputs change without a hook in every view.
+
+`state()` finds the value on `host.field`, beside `host.emit` and `host.cssStates`. The other place
+considered was `inputs.value`. Inputs are what the host of the element writes, and have no way to report
+an edit.
+
+A write updates the signals, the form value and the validity inside one `batch()`. An effect alone would
+be too late: the lit-html event handlers of this package are batched, and a field that chose a value in
+one would fire `change` before its form value was right. The constraint is a `computed`, so asking for
+it on each write runs the author's function once. Writes to the inputs of the element go through the same
+path, because a constraint usually reads one, such as `max`.
+
+A violation names its anchor by a selector. An element would be read while the constraint is computed,
+before the render that creates or replaces it.
+
+The `input` and `change` of the rendered control are stopped below the host by a listener that is added
+while the event travels down. A listener on the host itself would run after one the page added before
+the upgrade, so that page would hear both events.
+
+## shadow.ts
+
+`shadow` takes a value for the reason `formAssociated` does: a page that loads the root entry from an import
+map fetches its whole graph, so a flag would bring this module to every page. The class `shadowRoot()`
+returns extends the generated one and changes two things. Its constructor attaches the root and marks the
+children as captured, which turns off the parser wait and the capture without a branch in the lifecycle.
+Its `deriveState()` adopts the styles, because that is the one step a hot update repeats. The generated class
+renders into `el.shadowRoot ?? el`. With the loop in `defineView` that added 19 bytes to the root entry,
+from 20,358 to 20,377 (minified and gzipped), and this entry is 408.
+
+`content` could have been left empty, with a diagnostic for a template that still reads it. As a slot it
+makes the option the whole fix that SB313 names.
+
+The stylesheets are parsed on the first connect and not in `shadowRoot()`, so that a module with text styles
+loads in Node. They are kept by their text: the utility sheet of a page is over 100 kB, and each component of
+an application would otherwise parse its own copy. An element that moves to another document (a popup
+window) loses adopted sheets, because the platform binds a constructed sheet to one document.
+
+The field code reads the control, the focus and the source of an event from the shadow root when there is
+one. An event that comes out of a shadow root has the element as its target, so `takeLabelClick` and the
+listener that ends the inner `input` look at the first node of `composedPath()`.
+
+## captured-children-check.ts
+
+A host fails in two ways, and neither a wrapper around the DOM methods nor a `MutationObserver` sees both. A
+call that names a moved child throws and changes nothing, so an observer has no record of it. `before()` and
+`remove()` on the child itself are not methods of the element, so a wrapper on its prototype does not see
+them.
+
+The commits of the view are kept out by emptying the observer around each one. An async directive writes
+outside a commit, so the rest goes by what lit-html does: it removes one node at a time, puts a marker on
+both sides of each captured node, and never leaves its last marker without a next node. The records say
+enough to tell the two apart without knowing the host.
+
+An observer exists only for an element whose template reads `inputs.content`. Another one has not said that it
+takes children, and browser extensions add nodes to any element.
+
 ## forms/field-array.ts
 
 `fieldArray()` covers the add/remove repeated field groups pattern, such as a task form's list of checkpoints or a project form's list of collaborators. It does not own the array's data. That data stays where the draft-to-commit model of `FormAssociatedElement` puts per-field data: in the concrete form's `Draft`. The primitive holds no array of its own to mutate, so a form wires `onAdd` and `onRemove` straight to its own protected `updateDraft`.
@@ -943,9 +1338,9 @@ The primitive reuses the sibling `formClasses.button`, `buttonOutline`, `buttonG
 
 ## overlays/command-element.ts
 
-The module is the generic half of a command palette. An application keeps its command registry, its `formatShortcut(spec, isMac)` platform formatting, its i18n copy and its query debounce on its own side, and composes `command` for everything else. A host supplies each item as a label, already-formatted shortcut text and a `run` thunk.
+The module is the generic half of a command palette. An application keeps its command registry, its `formatShortcut(spec, isMac)` platform formatting, its i18n copy and its query debounce on its own side, and composes `<sb-command>` or `mountCommand()` for everything else. A host supplies each item as a label and already-formatted shortcut text, and runs what `item-activate` names.
 
-The input carries `aria-label=${config.label}`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate config field. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
+The input carries `label` as its `aria-label`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate option. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
 
 The results popup is a grid rather than a listbox for two reasons. Grid is a legitimate WAI-ARIA APG combobox popup type (the pattern permits `listbox`, `grid`, `tree` or `dialog`), and it is the right one here: each row carries more than one meaningful piece of content, a label and a keyboard shortcut or group, which is the condition under which APG points at `grid`. Because a combobox popup is taken to be a listbox unless the input says otherwise, the input sets `aria-haspopup="grid"`, and `aria-expanded` follows whether the grid is shown (it is hidden when nothing matches). Switching to listbox would also change what assistive technology announces for existing consumers, and `command-element.a11y.test.ts` pins the grid semantics. Keeping focus in the input, with active-descendant rather than roving tabindex, is what lets the user keep typing.
 
@@ -1015,37 +1410,37 @@ Styling. Like `MenuElement` and `ContextMenuElement`, the element renders no mar
 
 ## overlays/overlay-element.ts
 
-A published library cannot depend on an application's i18n, which is why the close-button label and locale re-render go through the overlay-messages seams rather than a translation import.
-
 Small-viewport containment. The height cap is a height constraint, so it is not gated on a width breakpoint: a viewport that is short but narrow (a phone, a zoomed desktop window, mobile landscape) needs it most, or long dialog content pushes past the bottom of the viewport with no way to reach it. An `inline-start`/`inline-end` drawer is full height, so its cap is `100dvh` itself; the centred surface and the `block-end` sheet stop 2rem and the safe-area insets short of it. Edge drawers also reset the UA's `margin: auto` and the inset opposite their edge (`packages/ui/DESIGN.md`, "drawer.ts").
 
 The cap is an inline `max-height` written through the CSSOM (never a `style` attribute, which a strict `style-src` CSP blocks) rather than Tailwind utility classes, because it composes a `calc()` with the safe-area insets and, for a drawer, a `min()` with the size ceiling. It is a single `dvh` value. An earlier `vh`-then-`dvh` pair never worked as a fallback: the value contains `env()`, and a declaration containing `env()` or `var()` is always valid at parse time, so an engine without `dvh` would reject the second declaration only at computed-value time, after it had already replaced the first, and the dialog would have had no cap at all. The cap is written once per change and skipped on a re-render that leaves it unchanged. `dvh` tracks the actual visible viewport as mobile browser chrome (URL bar, toolbars) shows and hides; plain `vh` on those browsers is pinned to the largest possible viewport and under-reports how much chrome may cover the page, which is backwards for a cap meant to keep content reachable. Subtracting `env(safe-area-inset-*, 0px)` (the explicit 0px fallback is supported since iOS 11.2) keeps the dialog clear of a notch or home indicator in landscape. `dvh` is Baseline widely (low date 2022-12-05), so under ADR-0011 §1 it is adopted directly, with no fallback and no ledger row.
 
-The content region owns scrolling while the `<dialog>` stays fixed. The dialog is a fixed-max-height flex column whose header (title and close, `shrink-0`) never scrolls out of reach, followed by the content region, the one scroll surface. `min-h-0` is required because a flex child's default `min-height: auto` refuses to shrink below its content's natural height, which would push the dialog past its own `max-height` instead of scrolling internally.
+The content region owns scrolling while the `<dialog>` stays fixed. The dialog is a fixed-max-height flex column whose header (title and close, `shrink-0`) never scrolls out of reach, followed by the content region, the one scroll surface, and the `footer`, when there is one, which stays in view too. The region is wider than its content by the room of a focus ring, taken back with a negative margin, so that its `overflow` cuts no ring (#535), and `scroll-padding` keeps that room when focus scrolls to a control. `min-h-0` is required because a flex child's default `min-height: auto` refuses to shrink below its content's natural height, which would push the dialog past its own `max-height` instead of scrolling internally.
 
-A header that leaves little room scrolls too. A long title or description on a short viewport (400% zoom) would fill the capped dialog and leave the content region no height, with the end of the header cut off. When the region would get less than 96px, `data-overlay-stacked` goes on the dialog and the region: the dialog becomes the only scroller, and the header scrolls with the body. The region stays the Tab stop, and its arrow keys scroll the dialog, because `<dialog>` itself must not have a `tabindex`. The test compares the header with the height cap, which is the same in both layouts, so the two cannot alternate. A `ResizeObserver` on the dialog and its header repeats it while the dialog is open. A media query cannot replace it, since it does not know the height of the header.
+A header and footer that leave little room scroll too. A long title or description on a short viewport (400% zoom) would fill the capped dialog and leave the content region no height, with the end of the header cut off. When the region would get less than 96px, `data-overlay-stacked` goes on the dialog and the region: the dialog becomes the only scroller, and the header and footer scroll with the body. While the dialog scrolls, the region is the Tab stop, and its arrow keys scroll the dialog, because `<dialog>` itself must not have a `tabindex`. The test compares header and footer with the height cap, which is the same in both layouts, so the two cannot alternate. A `ResizeObserver` on the dialog, its header and its footer repeats it while the dialog is open. A media query cannot replace it, since it does not know the height of the header.
 
-The content region is a tab stop so it is reachable and scrollable by keyboard (arrow keys, Page Down, Space) even when none of its descendants are focusable: a scrollable region with no focusable content is a keyboard dead end in some browsers, and making the scrolling container itself a tab stop is the SCR29-style technique. It is a Tab stop, so it is one of the stops the focus trap moves through. It is a `role="group"` without a name; `region` would add a landmark inside the dialog. It was labelled by the dialog title until #453: when a dialog opens with the focus inside a named group, VoiceOver with Safari says the group's name and leaves out the dialog's role, title and message, so an alert dialog was heard as a button in a group. Any name does it. An unnamed group and no role at all were both read in full, and NVDA reads the three alike. The initial-focus lookup searches only the region's descendants, excluding the region itself, so it does not change which element receives initial focus.
+While the content region scrolls, it is a Tab stop, so it is reachable and scrollable by keyboard (arrow keys, Page Down, Space) even when none of its descendants are focusable: a scrollable region with no focusable content is a keyboard dead end in some browsers, and making the scrolling container itself a tab stop is the SCR29-style technique. While nothing scrolls it has no `tabindex` and no role, where it would be an extra stop that does nothing, and in an alert dialog without a body an empty one. `scroll-stop.ts` watches this, as it does for a popover, so late content, larger text and a smaller window make the stop when they make the region scroll, and a focused region keeps it. It is a Tab stop, so it is one of the stops the focus trap moves through. It is a `role="group"` without a name; `region` would add a landmark inside the dialog. It was labelled by the dialog title until #453: when a dialog opens with the focus inside a named group, VoiceOver with Safari says the group's name and leaves out the dialog's role, title and message, so an alert dialog was heard as a button in a group. Any name does it. An unnamed group and no role at all were both read in full, and NVDA reads the three alike. The initial-focus lookup searches only the region's descendants, excluding the region itself, so it does not change which element receives initial focus.
 
 Finding actual Tab stops. The focus trap's stops and the initial focus come from `tabbable.ts`, shared with `popover-element.ts`: a broad candidate selector (links, buttons, form controls, `summary`, `[contenteditable]`, `[tabindex]` and the rest), filtered by a test of each element: `tabIndex` of 0 or more (an editing host without a `tabindex` counts as 0), enabled, outside `inert`, and passing `checkVisibility()`. Hidden inputs are excluded. `checkVisibility()` is false inside `hidden`, `display: none`, a closed `<details>` and `visibility: hidden`. A selector cannot see any of those, and a stop that is not a real Tab stop (a combobox's hidden input) would be focused by the trap or, as an end, never reached. `tabOrder` puts them in the browser's sequential order: positive `tabindex` values first, ascending, and a named radio group as one stop (its checked button, or its first going forward and its last going back).
 
-The trap moves focus on every Tab (#232). `handleKeydown` calls `preventDefault()` on every Tab and Shift+Tab inside the dialog and focuses the next or previous stop in its own list, wrapping at the ends (`nextTabStop`; from an element not in the list, such as a `tabindex="-1"` row, the nearest stop after or before it in document order). An earlier trap intercepted only Tab on the last stop and Shift+Tab on the first and left every other press to the browser, which holds only while the browser's Tab visits the same stops. With macOS keyboard navigation off (the default), Safari's Tab reaches only text fields and lists and Option+Tab reaches every control, so in a dialog of buttons Tab never landed on an end and one press left the dialog. Owning every press makes containment independent of the platform's Tab. The trade-offs: in that Safari mode Tab inside a modal now reaches its buttons and links as Option+Tab does (focus cannot otherwise reach them without a pointer, and an APG modal cycles through all of its controls); Option+Tab is handled the same way; Ctrl+Tab and Cmd+Tab are left to the browser. A press an inner trap already claimed (`defaultPrevented`, such as `<sb-date-picker>`'s calendar inside the dialog, which listens on its own element so it runs first) is left alone. Controls in a shadow root are not stops; nothing in StateBloom renders into one.
+The trap moves focus on every Tab (#232). `#handleKeydown` calls `preventDefault()` on every Tab and Shift+Tab inside the dialog and focuses the next or previous stop in its own list, wrapping at the ends (`nextTabStop`; from an element not in the list, such as a `tabindex="-1"` row, the nearest stop after or before it in document order). An earlier trap intercepted only Tab on the last stop and Shift+Tab on the first and left every other press to the browser, which holds only while the browser's Tab visits the same stops. With macOS keyboard navigation off (the default), Safari's Tab reaches only text fields and lists and Option+Tab reaches every control, so in a dialog of buttons Tab never landed on an end and one press left the dialog. Owning every press makes containment independent of the platform's Tab. The trade-offs: in that Safari mode Tab inside a modal now reaches its buttons and links as Option+Tab does (focus cannot otherwise reach them without a pointer, and an APG modal cycles through all of its controls); Option+Tab is handled the same way; Ctrl+Tab and Cmd+Tab are left to the browser. A press an inner trap already claimed (`defaultPrevented`, such as `<sb-date-picker>`'s calendar inside the dialog, which listens on its own element so it runs first) is left alone. Controls in a shadow root are not stops; nothing in StateBloom renders into one.
 
-Initial focus is the first of these that takes focus: `initialFocus`, an `[autofocus]` element in the dialog, the first Tab stop in the content region, the close button. `showModal()` has already focused an `[autofocus]` element, so it is focused again rather than overridden; testing whether the dialog already holds focus would not tell autofocus apart, because `showModal()` always focuses something in the dialog (the close button, first in the header, when nothing has `autofocus`).
+Initial focus is the first of these that takes focus: `initialFocus`, an `[autofocus]` element in the dialog, the first Tab stop in the content region if it is in view, or, where that region has none and shows as a whole, the first one in the footer, the close button, and, where a page hides that, the content region while it scrolls. A Tab stop below the fold is passed over (#665): focusing it scrolls, so a long text with one action opened at its end, showing the last lines and a button that agrees. "In view" means all of it shows in every box up to the dialog that cuts off its overflow, a scroller inside the body included. Without `initialFocus` and `[autofocus]` the dialog and region are scrolled to their top first, which matters for an overlay opened a second time. `showModal()` has already focused an `[autofocus]` element, so it is focused again rather than overridden; testing whether the dialog already holds focus would not tell autofocus apart, because `showModal()` always focuses something in the dialog (the close button, first in the header, when nothing has `autofocus`).
 
 A field that restores its caret gets the initial focus two frames later (#461). VoiceOver with Safari left the dialog out when it opened on a field whose `value` property was set, for two reasons. `focus()` puts the caret back where the value left it, and WebKit reports that as a caret move by the user, so VoiceOver says the word at the caret and cuts the dialog off within 10 ms. The browser's own dialog focusing steps place no such caret, but the focus has to move once, and a single focus change that arrives together with the dialog is often lost: the element is not in the accessibility tree yet and VoiceOver stays on the opener. The usual two moves, to the close button and on to the target, hide that for every other target. So for this one the dialog opens at once with nothing focused, and two frames later it closes and opens again in the same task with `autofocus` on the field. On hosted runners VoiceOver read none of 15 openings before and all of 20 after. Rejected, with the openings read: `autofocus` during the first `showModal()` (about half), opening twice in the click task (24 of 35), stepping out of the field and back (none of 35). The cost is the two frames, in which a pressed key other than Escape does nothing, and in Safari a caret at the start of the value, where Safari puts it in any dialog that opens on an `autofocus` field; before, it was at the end. Chromium and Firefox keep it at the end. A field whose text is selected or whose caret was put elsewhere before the dialog opened keeps that, and it and every other target get the focus in the opening task as before.
 
 A field that controls a selected row waits the same two frames (#468). The first row of `sb-command` has `aria-selected="true"` from the start. When the dialog appears, Chrome reports each selected row in it as a new selection, and NVDA answers a selection inside what the focused field controls (`aria-controls`) by dropping its speech and saying the row, so the dialog and the field were never heard. The report and the focus came together; two frames later the report is over. Measured with NVDA and Chrome, five openings each: leaving `aria-selected` or `aria-controls` out until the user moves works too but changes the semantics; setting `aria-selected` later only moves the interruption; restoring `aria-controls` after 250 ms is too early and after 500 ms is not, which is a race. A dialog that StateBloom does not open keeps the interruption.
 
-Focus restore runs once per open, on close, on `dispose()` and on removal while open: to the element focused before the dialog opened when it is still in the document and takes focus, else to `fallbackFocus()`, else to the main landmark. `fallbackFocus` is a function because the element it names often exists only after the change the dialog made (the row after a deleted one). The main landmark is the default because it puts a screen reader's reading position at the page's content rather than at the top of `<body>`; a `<main>` without a `tabindex` gets `tabindex="-1"` until it loses focus, since removing it while focused would drop focus again, and focus does not scroll it. A close releases the scroll lock before `onClose`, so a caller's `destroy()` inside `onClose` does not restore focus from `disconnectedCallback`; the close restores it after `onClose` returns, as before.
+Focus restore runs once per open: after a close by the user, when `open` is cleared from code, when a required option is taken away and on removal while open: to the element focused before the dialog opened when it is still in the document and takes focus, else to `fallbackFocus()`, else to the main landmark. `fallbackFocus` is a function because the element it names often exists only after the change the dialog made (the row after a deleted one). The main landmark is the default because it puts a screen reader's reading position at the page's content rather than at the top of `<body>`; a `<main>` without a `tabindex` gets `tabindex="-1"` until it loses focus, since removing it while focused would drop focus again, and focus does not scroll it. A close releases the scroll lock before `overlay-close`, so a listener that removes the element does not restore focus from `disconnectedCallback`; the close restores it once the event has been dispatched.
 
 Page scroll lock. A modal `<dialog>` does not stop the page behind it scrolling, so each open overlay holds one count of a lock that writes `overflow: hidden` on the root element; the first holder saves the author's inline value and the last release restores it. Hiding the overflow removes a classic (space-taking) scrollbar, which would widen the page and shift it sideways on every open and close. When the page shows one (`innerWidth` above the root's `clientWidth`), the first holder also writes `scrollbar-gutter: stable` on the root and the last release puts back the author's inline value. The gutter reserves the space for the viewport itself, so in-flow, sticky and `position: fixed` content all stay put. The alternative, a `padding-inline-end` of the measured scrollbar width, keeps in-flow and sticky content still but lets fixed content (a header with `right: 0`) move by the scrollbar's width, since padding on the root does not change the viewport fixed content is placed against. Overlay scrollbars take no space, so nothing is written for them; writing the gutter then would add a gap that was not there. `scrollbar-gutter` is Baseline newly available and sits behind a capability check (`'scrollbarGutter' in style`) with a row in the expiry ledger; an engine without it keeps the shift.
 
-The close button's 32×32 CSS px hit area is above the WCAG 2.2 SC 2.5.8 24×24 minimum, larger where layout permits given the header's `gap-4` room, and has a hover background so the larger target is visually legible. For SC 1.4.12 Text Spacing the size stays fixed: its content is a single non-whitespace "✕" glyph standing in for an icon, so there is no run of text for a text-spacing override to wrap.
+The close button is 32×32 CSS px, never under `--sb-target-min` (44px with a coarse pointer), and has a hover background so the target is visually legible. For SC 1.4.12 Text Spacing the size stays fixed: its content is a single non-whitespace "✕" glyph standing in for an icon, so there is no run of text for a text-spacing override to wrap.
 
 `flex` and `flex-col` are gated behind Tailwind's `open:` variant (`open:flex open:flex-col`, that is `&[open]`). Chromium's UA stylesheet hides an unopened `<dialog>` with a plain `dialog { display: none; }` type-selector rule; any class selector outranks that on specificity and would keep the dialog laid out, and so hit-testable and visible, after `dialog.close()` removes `open`. Scoping the display utilities to `[open]` avoids the specificity fight: while closed, no author rule sets `display`, so the UA's own `dialog[open] { display: block }` and `dialog { display: none; }` pair governs.
 
-Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `dispose()`, removal while open) before `overlay-close`, `onClose` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster-element.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close.
+Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `open` cleared from code, removal while open) before `overlay-close` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster-element.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close.
+
+`open` is a state both sides write (ADR-0041 §6). The dialog opens in the first render that has `open`, `heading` and `body`, so an element that is set up before it is inserted opens as it is inserted, which `dialog()` relies on. Clearing `open` from code closes in the same call, unlike other writes: focus is back when the call returns, and a pending `beforeClose` is dropped. A close by the user keeps `open` true until `beforeClose` has settled, because the dialog is still there and still modal; then it closes the dialog, clears `open`, fires `overlay-close` and restores focus. Focus comes last so that a listener can put the element that `fallbackFocus` names into the page. A disconnected element closes its dialog but keeps `open`, so moving it in the page shows it again.
 
 Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the `AnimatePresence`-equivalent contract in design_system_authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `drawer()` owns its keyframes and its `AnimationController` in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
 
@@ -1055,7 +1450,9 @@ Scrolling by keyboard. Popover content may hold only text, or text after its las
 
 ## overlays/select.ts
 
-Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from a `configuration` object, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design_system_authoring.md §5d.
+Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from its own properties, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design_system_authoring.md §5d.
+
+The trigger shows its label from an open shadow root, the only one in the package (ADR-0017, profile 4). The author's text is the placeholder and has to give way to the label, but an element never changes its author's nodes (ADR-0041 §4), and CSS can hide elements and not text. The shadow root has manual slots for the author's elements and one text node, a copy of the author's text or the label. The text itself is never slotted, because Firefox drops the touch events of a tap on slotted text. The accessibility trees of Chromium, Firefox and WebKit are the same as when the label was written into the light DOM.
 
 The root owns all state: the selected value or values, open, the highlighted value, and the registered item set. The provided context value is a stable handle object whose reactive fields are signals, so the provider hands down one object with no re-notify churn, and each part re-syncs through its own `effect()` reading only the signals it cares about. This is the signals-first reactivity the package uses everywhere; as `context.ts` puts it, signals cover the value-changes-over-time need that `ContextRoot` is otherwise reached for. The parts (`SelectTriggerElement`, `SelectContentElement`, `SelectItemElement`) consume the context through a one-shot `ContextConsumer`, taking the stable handle once on connect.
 
@@ -1099,7 +1496,7 @@ The English default for aria-labels, or the host-configured provider, resolves t
 
 Modal dialogs. Under `<body>`, a toast is unusable while `dialog()` or `drawer()` is open. The HTML "blocked by a modal dialog" rule makes everything outside an open modal `<dialog>` inert, so its Undo and Dismiss buttons are dead and the hover and focus pauses cannot engage. The dialog's `::backdrop` paints over it, and Chromium and VoiceOver leave content outside the modal out of the accessibility tree, so no `announce()` speech is heard. That is exactly where `DialogAction.onSelect` tells a caller to report a failed action. Decision: while an `OverlayElement` modal is open, the toaster and the `announce()` regions live inside the topmost open modal dialog and return to their original position when none is open. The rejected alternative, a `role="status"` region in each overlay that toast and `announce()` speech route to while it is open, fixes speech only: a sighted user still sees an inert, dimmed toast.
 
-The open signal uses the module-level registry `open-modals.ts`. An `overlay-open` event would miss some state changes. `dispose()` and removal while open end a modal without `overlay-close`, a listener on `document` misses any event a consumer stops from propagating, and the stack order falls out of the registration order: the topmost modal wins, and closing it hands the stack to the next one down. `OverlayElement` drops its entry synchronously on every close route, before it dispatches `overlay-close`, calls `onClose` or restores focus. Only dialogs opened with `showModal()` count. The non-modal fallback and the non-modal overlays (popover, menu, tooltip) attract nothing, and a modal the page opens itself with `showModal()` is not tracked.
+The open signal uses the module-level registry `open-modals.ts`. An `overlay-open` event would miss some state changes. Clearing `open` and removal while open end a modal without `overlay-close`, a listener on `document` misses any event a consumer stops from propagating, and the stack order falls out of the registration order: the topmost modal wins, and closing it hands the stack to the next one down. `OverlayElement` drops its entry synchronously on every close route, before it dispatches `overlay-close` or restores focus. Only dialogs opened with `showModal()` count. The non-modal fallback and the non-modal overlays (popover, menu, tooltip) attract nothing, and a modal the page opens itself with `showModal()` is not tracked.
 
 The relocation rule for timers. A relocation is not a disconnect: the callbacks the move runs return at once, so every timer keeps running untouched. Remaining time is unchanged, nothing restarts or extends, and no toast is dropped or shown twice (`toaster-element.a11y.test.ts`, "toast timers behave per the documented relocation rule"). Hover and focus holds carry over, with one exception: a DOM move drops focus out of the moved subtree, and jsdom (like some engines) fires no `focusout` for it, so a toast that held focus resumes its full duration as if focus had left it. A move by the app is not a relocation and still runs the full disconnect and connect, which re-arms visible timers with their full duration.
 

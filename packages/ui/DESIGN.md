@@ -42,19 +42,52 @@ The panel's padding applies only while it is open. The primitive writes `padding
 collapsed panel (its `content-visibility: hidden` does not contain padding) and clears it on expand,
 so the class padding returns with the content.
 
+## app-shell.ts
+
+**The same `<nav>` in both forms.** A drawer would have to take the author's `<nav>` in, and an element never
+moves a node it did not create (ADR-0041 §4). `popover` works in place. The panel is not modal: the page
+behind it can be reached, so the panel closes when focus goes elsewhere (WCAG 2.4.11).
+
+**The button comes before the `<header>`.** The nodes an element adds come after the author's children
+everywhere else. Here that would put the button after `<main>` in the Tab order, although it is at the top.
+With the button before the header, Tab goes from the skip link to the button, into the open panel, and on to
+the header.
+
+**The header leaves room for the button.** The button is laid over the start of the header in a box without
+height, so the header's background and line go across the whole width. A header with `position: sticky` would
+stay while the button scrolls away, which the docs say.
+
+**One source for the breakpoint.** A container query cannot style the container itself, and script that
+compares widths has to know the size of a `rem` and hears nothing when it changes. So CSS computes an empty
+box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. `pre-upgrade.css` cannot
+ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
+`app-shell.browser.test.ts` compares the two at the breakpoint.
+
+**The column comes back 20px later than it goes.** Hiding the column can make the page short enough to lose
+its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would
+change its form again and again.
+
+**Focus.** The button takes the focus before the `<nav>` is hidden, since a browser drops focus from a hidden
+element to `<body>`. When the column comes back, the browser closes the popover and moves the focus to the
+button, which goes away, so the shell puts it back on the link that had it. If the button itself had the
+focus, the `<nav>` takes it.
+
+**No modes and no options.** The application writes the three landmarks, so their names and ids are its own.
+Icons without text in place of the column would hide the names of the links. That is another design.
+
 ## breadcrumb.ts
 
 Breadcrumb uses a template function because its whole render is a pure function of the
-caller-owned `items` trail, and a crumb click is reported outward through `onClick`, the same
-controlled idiom as `pagination.ts`'s `onPageChange`. It reuses `pagination.ts`'s `<nav>` convention
+caller-owned `items` trail, and a followed crumb is reported outward through `onItemActivate`, the
+same controlled idiom as `pagination.ts`'s `onPageChange`. It reuses `pagination.ts`'s `<nav>` convention
 with `aria-current="page"` on the active item rather than introducing a second one.
 
 The list uses `<ol>` to express order. In a pagination strip any page button could in principle come
 first; in a breadcrumb trail the order is the information, the ancestry path from the root to the
 current page.
 
-The current crumb is plain text, never a link, even though `BreadcrumbItem` accepts `href` and
-`onClick` on every item so a caller can map straight from a path array. This follows the GOV.UK
+The current crumb is plain text, never a link, even though every `BreadcrumbItem` takes an `href`,
+so a caller can map straight from a path array. This follows the GOV.UK
 Design System and MDN's breadcrumb pattern rather than the APG example markup, which links the
 current page to itself. A link to the page the user is already on is either dead or needs
 caller-side special-casing to swallow the click, and `aria-current="page"` already tells assistive
@@ -64,9 +97,9 @@ technology which crumb is current without presenting it as an interactive afford
 A crumb often takes its `href` from stored or synced data, so each one goes through `safeUrl` from
 `@statebloom/view`. A crumb whose URL could run script (`javascript:`, `vbscript:` or `data:`) renders
 its label in a plain `<span>`, so the trail keeps its place names. It is not an `<a>` without `href`:
-that is not focusable, so a kept `onClick` would work with a pointer and not with a keyboard. It has no
-`aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with an
-`onClick`, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
+that is not focusable, so a click handler on it would work with a pointer and not with a keyboard. It
+has no `aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with a
+click handler, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
 no script, and SVG `data:` images are supported.
 
 Separators are explicit `<span aria-hidden="true">` nodes, never CSS `content`, which some
@@ -80,11 +113,9 @@ writing mode, so under `dir="rtl"` the crumbs reverse and read start to end with
 or `rtl:` authoring. Each crumb is its own Tab stop, with no roving tabindex or arrow-key
 navigation, so there is no keyboard inversion either.
 
-Crumb links form inline text in a sequence of short labels, so the
-"Inline" exception of WCAG 2.2 SC 2.5.8 covers them as it covers a link in a paragraph. Padding each
-crumb to `min-h-6 min-w-6` would fight the compact, text-like presentation GOV.UK, MDN and shadcn
-share, for a guarantee the criterion does not ask for here. The focus ring's presence is not
-exempt, only the crumb's dimensions. No automated check in this repository measures either.
+A crumb link is 24px high at every density, so it meets WCAG 2.2 SC 2.5.8 by size and not by the space
+around it, which compact density takes away. With a coarse pointer it stays 24px: it is text in a line
+that wraps, and a 44px line would make a trail of three lines as high as a card.
 
 There is no tone axis, so `TONE_FORCED_COLORS_CLASS` does not apply. The current crumb differs from
 the others by element (`<a>` against plain text) and by weight (`font-medium`), never by colour alone,
@@ -100,8 +131,7 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
-between hosts without rework. `<sb-button>` wraps it for hosts that do not render lit templates (see
-"configuration-element.ts"). It belongs to
+between hosts without rework. `<sb-button>` renders it for hosts that do not render lit templates. It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
 domain concept.
 
@@ -131,76 +161,117 @@ guardrail.
 The island stylesheet has no reset, so a native control keeps the browser's own font. Every class
 string that styles one with text therefore sets `font-[family-name:inherit]`. A new native control is
 listed in `native-control-font.node.test.ts`, as covered or as an exception with a reason.
+For the same reason every element with a browser margin, padding or border that a component renders
+sets its own (#657), so a page with `styles.css` alone lays out like one with Tailwind's preflight.
+`browser-margins.test.ts` renders each component both ways and compares them. In a `space-y-*`
+container a plain `m-0` beats the spacing, which has no specificity, so an element that may be followed
+by another takes `last:my-0`.
 
-The `on` channel is keyed by real DOM event names so there is no camelCase guessing (`dblclick`, not
-`onDblClick` or `onDoubleClick`), and `lit-analyzer`'s `no-unknown-event` check rejects any key that
-is not a real event. lit-html event bindings are static (a dynamic `@${name}=` is not possible), so
-`on` is a curated set of static bindings. A directive-based dynamic binder is not used: it adds a
-listener-lifecycle and re-render leak surface for no gain over the curated set, and the curated set
-keeps the `no-unknown-event` alignment automatic.
+Each handler is `on` plus the DOM event's own name, so there is no guessing (`onDblclick` for
+`dblclick`, never `onDoubleClick`). lit-html event bindings are static (a dynamic `@${name}=` is not
+possible), so the handlers are a curated set of static bindings. A directive-based dynamic binder is
+not used: it adds a listener-lifecycle and re-render leak surface for no gain over the curated set, and
+the template check (`pnpm check:templates`) reads the name of a static binding.
 
 Only the activation events carry the loading guard. Keyboard activation (Enter, Space) reaches the
 button as a synthetic `click`, which is already guarded, so swallowing a raw `keydown` or `focus`
 while busy would hide legitimate observation without blocking any action. `pointerdown` and
 `pointerup` need no guard because `pointer-events-none` stops the platform from dispatching them.
 
-Value callbacks on sibling factories (`input`'s `onInput`, `checkbox`'s `onChange`,
-`pagination`'s `onPageChange`) deliver the extracted value rather than the DOM event. Routing them
-through an `on: { input: (e) => … }` channel would make every consumer extract `.value` or
-`.checked` by hand, so they stay a separate pattern.
+Callbacks of value controls (`onInput`, `onChange`) receive the value first and the event second. A
+button has no value, so its handlers receive only the event.
+
+`<sb-button>` takes a button the author wrote or renders one (ADR-0041 §4). An authored button keeps
+its children where they are, so the loading look cannot wrap them as `button()` does. Its text is
+painted with a transparent `-webkit-text-fill-color`, which leaves `color` alone, so the `::after`
+spinner can still draw itself in `currentColor`; child elements get `opacity-0`. `::after` is also the
+pressed frame, so a button that is pressed and loading shows the frame. The element stops the click of
+a loading button in the capture phase on the tag, before any listener of the page. An `<a href>` gets
+the same classes and `no-underline`.
 
 Icons are ordinary children rather than `leadingIcon`/`trailingIcon` options: one extra child does
 not justify a wider options surface. `buttonBase`'s `gap-2` spaces any icon and label in either order,
 and leaves a text-only button unchanged. `size: 'sm'` icons (16px) match the button's
 `text-sm`/`text-base` type scale.
 
+## callout.ts
+
+**The name.** Other libraries call this an alert. A factory `alert()` would pass the type check without its
+import and open `window.alert`, and the word promises `role="alert"`, which this component does not have.
+
+**Not an alert and not a live region.** A region that enters the page together with its text is often not
+read, and a message that is in the page as it loads should be read in place. `announce` sends the text to the
+shared polite region, as in the empty state. An urgent failure is `errorState()`.
+
+**Its own glyphs.** Every other icon of the package is a name in the host's catalog (`icon()`). A callout
+from plain HTML has to show its tone without one, and the shape of the glyph is what tells the tones apart
+without color, so `callout-icons.ts` draws them.
+
+**Closing.** The element sets `hidden` on its own tag and does not remove itself, since the tag is the
+host's. Focus moves when it was inside the callout or on nothing: WebKit does not focus a button that is
+clicked, so after a click there is no focus to lose and `<body>` would be left. The places are found before
+`dismiss` is fired, because a listener may remove the callout.
+
+**Narrow with large text.** The glyph, the close button and the padding grow with the text, and at 320 px
+and 200% they leave the text column about a button's width, less in a wide font. So the box wraps: a column
+narrower than its basis takes the whole width, under the glyph, and the close button follows it at the
+end, in the order of Tab. A container query was not used, since `container-type` makes the box's intrinsic
+width zero.
+
+## card.ts
+
+A region is a child of the card with a hook attribute, and the card styles it with a variant on its own
+classes. `<sb-card>` cannot wrap or move a child of the page (ADR-0041 §4), so the factory writes the
+same hooks and there is one set of rules.
+
+The card never sets `overflow`: clipping it would cut the focus ring of a control at its edge. The
+media region clips instead, to the card's radius, and stops while something in it has the focus.
+
+A card with any region has no padding, so that the media reaches the edges also in a card without a
+`data-card-body`.
+
+Some tones are underlined in forced colors and in print. An underline on the card would also go through the
+text of a button in a flex row in the footer. So a card with a footer has it on the other regions.
+
 ## checkbox-group.ts
 
-The group owns the summary's derived state and the toggle-all commit for two reasons. First,
-`checkbox.ts` already supports the indeterminate state, so the derivation is a three-line pure
-function over that vocabulary; leaving it to call sites would make every consumer re-derive the same
-three-way fold, the duplication a composition primitive exists to remove (as `card.ts` and
-`data-list.ts` do for markup). Second, a composition that owns a real, testable behaviour follows
-`table.ts`'s `createTable()`, rather than a wrapper that only forwards props.
-
-The group's `label` has no default for the reason `dialog.ts` gives for action labels: it is
-call-site copy, and a made-up default would be wrong more often than right.
+The group owns the summary's derived state and the toggle-all commit. `checkboxGroupSummaryState()` is a
+three-line pure function, but leaving it to call sites would make every consumer re-derive the same
+three-way fold, the duplication a composition exists to remove. The `label` has no default for the
+reason `dialog.ts` gives for action labels: it is call-site copy, and a made-up default would be wrong
+more often than right.
 
 The markup is `<fieldset>`/`<legend>`. There is no ARIA role for a checkbox group (as `radiogroup`
-exists for radios), and the APG checkbox example uses this native grouping. `disabled` is passed into
-every item's own configuration as well as set on the `<fieldset>`. The native cascade from a disabled
-fieldset to form-associated custom elements exists (`checkbox.a11y.test.ts` covers
-`formDisabledCallback`), but jsdom does not implement it and browser support for that corner of the
-Custom Elements specification is uneven. The fieldset attribute stays as defence in depth, and the
-explicit per-item flag is what the tests can assert.
+exists for radios), and the APG checkbox example uses this native grouping. The native cascade of the
+disabled fieldset disables the boxes, and each box carries `disabled` as well, because its look and
+`data-disabled` follow its own attribute.
 
-The element can remove an item, which the handle cannot. When the removed box has focus, focus moves on
-before the box goes, to a neighbour that can take it: the user stays in the list they were working in
-(`<body>` would send them to the top of the page).
+The element renders the boxes itself, with the markup of `checkbox-markup.ts`, and does not nest
+`<sb-checkbox>` tags. A nested tag would be a second control in `form.elements` with no value of its own,
+and each would add an element, an `ElementInternals` and an observer to every item.
 
-Toggle-all leaves disabled items inert without overriding their state, the same posture as
-`radio-group.ts`'s arrow navigation.
+`checked` of an item is only its default. The value is the array of the checked values, so the
+host writes one option to drive the group, and items can be created anew on every render without undoing
+what the user chose. An item that arrives after the user's first choice is in no such array: it shows its
+own default until the next choice.
 
-A constructor can be registered under only one tag per `CustomElementRegistry` (a second
-`customElements.define` throws `NotSupportedError`), and a host may bind `CheckboxElement` to its own
-tag, so the group takes `tag` rather than hardcoding `CHECKBOX_DEFAULT_TAG`. That tag is a runtime
-value, and a lit-html template's element tags are static parts of the literal, so `<${tag}>` cannot
-be written in `html`. That is why the group is an imperative handle built with
-`document.createElement(tag)`, like `dialog()`, while `card()` and `dataList()`, which compose only
-native elements, are template functions. `<sb-checkbox-group>` drives the same group through
-`configure()`, which also changes the options and the set of items; the handle keeps its narrower
-`update()`.
+When a removed item's box has focus, focus moves to a neighbour that can take it: the user stays in the
+list they were working in (`<body>` would send them to the top of the page).
 
-Form participation is described in the README's
-[`checkboxGroup`: form participation](./README.md#checkboxgroup-form-participation) section.
+Toggle-all leaves disabled items alone, the same posture as `radio-group.ts`'s arrow navigation, and
+reports nothing when no item changes.
 
 ## checkbox.ts
+
+A checkbox the author wrote is drawn with a background gradient and a CSS mask, because an `<input>` has
+no children. The browser toggles, submits and validates it, and Enter submits the form on its own.
 
 A checkbox has a third state that a switch does not: indeterminate, the "select all" summary over
 mixed children. ADR-0008's `data-state` idiom extends to three values without changing shape, and
 `aria-checked` maps to it one to one. A native checkbox's `indeterminate` is an IDL property with no
 content attribute and no effect on `.checked` or form submission, and this element matches that:
-`indeterminate` lives in the draft only to drive `data-state` and `aria-checked`.
+`indeterminate` is a property without an attribute and only drives `data-state` and `aria-checked`. A form
+reset brings back a mixed state that the user's click resolved, because the host still means it.
 
 Activating an indeterminate checkbox resolves to `checked=true`, as a click on a native
 indeterminate checkbox does: the click settles the ambiguity to a boolean rather than cycling through
@@ -217,8 +288,7 @@ registry has no bare check or minus glyph. The check mark is a small box with `b
 rotated 45 degrees, with `-translate-y-0.5` to re-centre its optical weight; the dash is a short filled
 bar.
 
-The card layout (`layout: 'card'`) is visual only: every method except `template()` is shared, and
-the inline layout's markup is pinned by an `outerHTML` baseline in `checkbox.a11y.test.ts`. It nests the
+The card layout (`layout: 'card'`) is visual only. It nests the
 button in the `<label>`, the native "wrap the control" pattern. A `<button>` is labelable, so a click
 anywhere in the card reaches it through the same bindings with no new listener, and the card still
 has exactly one focusable element. The card shows two focus rings on purpose: the box keeps the ring
@@ -230,41 +300,33 @@ as the gallery's radio-group and toggle-group cards do. Disabled card text uses
 contrast; the button keeps `disabled:opacity-50`, which fades only the control. The card sets no
 height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the caller gives it.
 
-## configuration-element.ts
+## Elements of the template functions
+
+Every element here is declared with `declareElement()`; packages/view/DESIGN.md,
+"declared-element.ts", has the reasoning, and ADR-0041 the interface.
 
 The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
-them, so each also has an element, built on one of the two base classes in this file. The element
-calls the template function and adds no markup of its own, so the two forms cannot drift.
+them, so each also has an element. The element calls the template function and adds no markup of its
+own, so the two forms cannot drift.
 
 `<sb-card>` and `<sb-badge>` hold arbitrary content. A framework adds, removes and changes children on
 every render, while `defineView`'s projection reads them once (ADR-0017), so these two style their own
 tag and render nothing. For the other elements the content sits in named regions inside markup the
 element renders. Two writers in one parent would break the one-writer rule, so the host passes that
-content through `configuration`. Text covers most of it, and a DOM element covers the rest: the
-element places the node, and the host stays the only writer of what is inside it.
+content through attributes and properties. Text covers most of it, and a DOM element covers the rest:
+the element places the node, and the host stays the only writer of what is inside it.
 
 A rendering element's tag is `display: contents`. Several templates size their root in percentages
 (`w-full`) or are flex and grid items, and an extra box between them and the page's layout would change
 both. Because the tag has no box and no role, there is one node with the role and the name, the one the
 template renders.
 
-The `display` comes from a class and not from an inline style: Vue's `v-show` and a framework's `style`
-binding write `style.display` themselves. An author class overrides the browser's `[hidden]` rule, and
-`styles.css` ships no reset to restore it, so the element leaves its display class out while the tag is
-`hidden`.
+`errorState()` and `breadcrumb()` report through one callback each, and their elements through one
+event, so the callback of a factory and the event of its element carry the same detail.
+`rejectNotice()`'s `reapply` and `store` are awaited and `describe` returns text; an event cannot
+replace either, so they are properties.
 
-The host may write the tag's `class` attribute, and a framework that changes it rewrites it whole. The
-element therefore observes the attribute and adds its own names again. It records which names it added,
-so an update never removes one that the host had put there.
-
-Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
-event listener. Notifications (`onPageChange`, `onActivate`, a group's `onChange`) are paired with a
-`CustomEvent`. The handlers of `button()`'s `on` and a crumb's `onClick` receive the native event,
-which already bubbles through the tag, so a second event would only repeat it. `rejectNotice()`'s
-`reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
-
-An element renders only while it is connected. A state announced by a render that happens outside the
-document would otherwise be spoken before it can be seen, and then not again.
+The tabs and avatar elements hold state, so `tabs()` and `avatar()` return the tag.
 
 ## data-list.ts
 
@@ -323,29 +385,27 @@ The consumer contract and most of the design reasoning for the date picker are i
 
 `OverlayElement` in `@statebloom/view` owns everything that makes a modal correct: the native
 `<dialog>` with `showModal()`, the focus trap (moving focus itself on every Tab), initial focus
-that keeps an `autofocus` element in the body, focus restore with a fallback when the invoker is gone,
+that keeps an `autofocus` element in the body and never scrolls a long text to its action, focus restore with a fallback when the invoker is gone,
 Escape through the native `cancel` event, a backdrop hit-test by coordinates so a click on the
 dialog's own padding does not discard form state, `aria-labelledby`/`aria-describedby`, and
 small-viewport height containment. This module composes it and adds only the handle, the role and
 the body shape.
 
-There is no message provider for action labels. `OverlayElement` resolves its close button's label
-through `overlay-messages.ts` because the caller never sees or configures that button, and a
-published package cannot read an application's i18n. Action labels are the opposite case: "Delete project"
-or "Keep editing" is the decision the caller is making, never boilerplate, and a built-in "OK" or
-"Cancel" would be wrong more often than right. Extending the overlay's provider would also break
-every host that implements it, since all of `OverlayMessages`' fields are required, and an
-application's default such as `i18n.t('common.cancel')` is application policy, which the two-layer
-split keeps out of the generic layer. The application resolves the string and passes it down.
+The message catalog has no action labels. `OverlayElement` takes its close button's label from the
+catalog because the caller never sees or configures that button. Action labels are the opposite case:
+"Delete project" or "Keep editing" is the decision the caller is making, never boilerplate, and a
+built-in "OK" or "Cancel" would be wrong more often than right. An application's default such as
+`i18n.t('common.cancel')` is application policy, which the two-layer split keeps out of the generic
+layer. The application resolves the string and passes it down.
 
-`alertDialog()` does not force `dismissable: false`, unlike shadcn's AlertDialog:
+`alertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
 
 - The APG Alert and Message Dialogs pattern says when to use the role without requiring Escape
   suppression, and the underlying Dialog (Modal) pattern still lists Escape as closing it.
 - Suppressing Escape is the ingredient of a keyboard trap (WCAG 2.1.2). It is defensible only because
   `OverlayElement` always renders an explicit close control. That makes suppression a legitimate
   option, but unsafe as a default.
-- A destructive confirmation usually should stay dismissable with Escape: Escape means "cancel",
+- A destructive confirmation usually should still close with Escape: Escape means "cancel",
   the safe outcome.
 
 What `alertDialog()` does add is semantic: the explicit role and a required `description`, so the
@@ -356,6 +416,12 @@ Registration happens when `dialog()` is first called, never at module load, so o
 adopter needs, while a host that bound its own tag passes it and hits `defineElement`'s
 same-constructor no-op path.
 
+The actions are in the overlay's `footer` and not in its `body`, so they stay in view under a long
+text. A sticky row inside the scrolling content was the other way. It covers a control that focus
+scrolls under it, and the overlay could not tell such a control from one in view. A footer that is
+always in view must not take the initial focus on a text nobody has read, so it takes it only when the
+whole body shows (#665).
+
 The module adds no background, border or colour-coded state (the surface is `OverlayElement`'s), so
 `tone-forced-colors.ts` has nothing to do here. A dialog announces itself by being a modal `<dialog>`
 with an accessible name (and, for `alertdialog`, a description); it must not also push a live-region
@@ -363,8 +429,8 @@ message.
 
 ## drawer.ts
 
-The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()` and
-`DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
+The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
+`dialogFooter()` and `DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
 right-aligned `actions`) applies unchanged. The tag rule and the absence of a tone axis, fixed
 heights and `aria-live` follow from the same reasoning as in `dialog.ts`.
 
@@ -411,21 +477,21 @@ Only the edge away from the viewport is rounded. A flush square edge reads as pa
 frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
-token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/view`). It does not run
-through `AnimationController` as `design_system_authoring.md` §5c asks: that controller is reachable
-only from `@statebloom/view`'s root barrel and loads `motion`, and a page without a bundler would
+token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view`). It does not run
+through `AnimationController` as `design_system_authoring.md` §5c asks: that controller
+(`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
 fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`
 (`src/module-graph.node.test.ts` holds every ui module off it). `slide()` honours reduced motion the way
 the controller does: under `prefers-reduced-motion: reduce`, or where `Element.animate` is missing
 (jsdom), it runs nothing and returns an already-resolved promise. On enter, `openDrawer()` animates
-the `<dialog>` right after `element.configuration = …` calls `showModal()`; under reduced motion the
+the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
 drawer simply appears.
 
-Exit needs a hook before the dialog closes. `OverlayElement.handleClose()` (Escape, backdrop click
+Exit needs a hook before the dialog closes. `OverlayElement` (Escape, backdrop click
 or the close button) closes the native `<dialog>`, and the dialog's `open:flex` display utilities
 are gated on `[open]` (a bare `.flex` would outrank the UA's `dialog { display: none }` and keep a
-closed dialog visible), so once `open` drops nothing is painted. `OverlayConfiguration.beforeClose`
-is an optional async hook `handleClose()` awaits first. `openDrawer()` passes one that plays
+closed dialog visible), so once `open` drops nothing is painted. `beforeClose`
+is an optional async hook it awaits first. `openDrawer()` passes one that plays
 `drawerExitKeyframes()` the same way. As a result:
 
 - The dialog stays open, painted and focus-trapped for the whole animation. The close event,
@@ -450,18 +516,21 @@ be the inner `<dialog>` rather than the host node that has to leave.
 
 ## errorState.ts
 
+The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
+Retry: it is always `role="alert"`, and a callout never is.
+
 Error State uses the `danger-*` tokens rather than the `destructive` alias, because `destructive` is
 reserved for destructive actions such as delete or revoke, and an error is a status verdict.
 
-Recovery actions are typed `ErrorStateAction` objects rather than a `TemplateResult` slot like
-`emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
-contract to each call site, and common recovery does not need arbitrary markup. Two named fields make
+Recovery actions are labels (`actionLabel`, `secondaryActionLabel`) with one event, rather than a
+`TemplateResult` slot like `emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
+contract to each call site, and common recovery does not need arbitrary markup. Two named options make
 the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a destructive
 action, so `tone: 'destructive'` would misrepresent it, and it is not the error's own verdict, so it
 does not borrow `danger-*` either; `danger-*` stays on the container.
 
 The element is a stateless template function, so it cannot hold a "retry in flight" flag;
-`pending` is threaded back in by the caller on every render, like the `slider` and `date-picker`
+`actionPending` is threaded back in by the caller on every render, like the `slider` and `date-picker`
 controlled idiom, and passed to `button()`'s `loading`.
 
 `aria-disabled` is used rather than native `disabled`, following the package's disabled contract
@@ -477,6 +546,71 @@ Entering `pending` adds only an `aria-hidden` spinner and keeps the label text n
 `role="alert"` announcement: the message is spoken once and retries leave it silent. Changing the label to
 "Retrying…" would be a text change inside the alert and would re-announce the whole region, which is
 why the label must stay constant.
+
+## Secret fields and the browser's session files
+
+A browser keeps the value of a secret field in two ways that `setFormValue(value, null)` does not turn off.
+Chromium saves the native control inside the element and fills it in again, without an event, before
+`pageshow`. Chromium and Firefox write the submission value to the profile's session files.
+
+The first is answered in `pageShown()`, where a text element writes its own text over the browser's.
+It does so for every text field and not only for a secret one: Chromium matches controls without a name by
+their order, so the text of a revealed password can come back in the field after it.
+
+The second needs `autocomplete="off"` on the owning form, which belongs to the page.
+`sb-declarative-form` sets it on its own form. What that does to card and code autofill comes from these
+sources and was not tried with a real saved card or a code from a text message:
+
+- **HTML.** The token of the control decides. The form's `off` applies to a control without the attribute
+  ([autofill processing model](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-processing-model)).
+- **Chromium.** It announced in 2014 that it ignores `off` for address and card autofill
+  ([WHATWG list](https://lists.w3.org/Archives/Public/public-whatwg-archive/2014Nov/0089.html)), and it
+  neither saves nor restores the controls of a form with `off`
+  ([source](https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/html/forms/html_form_control_element_with_state.cc)).
+- **Safari.** It ignores `autocomplete="off"`
+  ([Safari autofill](https://developer.apple.com/documentation/safari-developer-tools/autofill)), and
+  recognises a one-time code by the token of the control
+  ([password autofill](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element)).
+- **Firefox.** Card autofill reads the token of the control first
+  ([source](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/formautofill/shared/FormAutofillHeuristics.sys.mjs)).
+
+## file-input.ts
+
+The native input does most of the work and holds the files in both forms. A script can write its `files`
+from a `DataTransfer` in all three engines, which is how a file is removed or a dropped one is added.
+`required`, a reset and the submission follow by themselves. The attribute form submits through
+`ElementInternals` like every other field, from the same list.
+
+**Only the button of the native input is drawn.** Beside it the browser writes the name of the file as it
+is, and `exe<U+202E>gnp.txt` reads there as if it ended in `.png`. The text cannot be selected by CSS, so the
+input has the font size 0 and its button a size of its own. The list below says the same with signs for such
+characters. An input drawn as invisible over a button of ours could take its text from the catalog, but the
+authored form could not look the same, and the focus ring would sit on another element than the focused one
+(see `input-otp.ts`).
+
+**A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
+loses files without a word, and only a user who can drag would be able to collect files from two folders.
+
+**A file that breaks a limit stays in the list.** The browser puts it into an authored input before a script
+runs, and `accept` only filters the dialog. Taking it out again would change the author's input for an
+error the user has not read yet. So the file stays with its message, the field is invalid through
+`setCustomValidity()`, and the user removes it. The type of a file the browser does not know is empty. That
+is no reason to refuse it against a list of MIME types, or a `.heic` photo could not be chosen on a system
+without that type.
+
+**States come from a `Map`.** The application has the uploads, and a `File` is the one
+key both sides share: it stays the same object while other files come and go. A state that changes is a new
+`Map`, so the element sees the change as for any other property.
+
+**What the browser chooses again after Back** (Playwright's builds, files on disk):
+
+| Input                | Chromium | Firefox | WebKit |
+| -------------------- | -------- | ------- | ------ |
+| the author's         | yes      | yes     | yes    |
+| rendered by a script | yes      | no      | no     |
+
+Chromium does it at `pageshow`, the others while they parse the page, and no event tells of it.
+`file-input.browser.test.ts` holds this table.
 
 ## input-otp.ts
 
@@ -514,9 +648,21 @@ reads the input's `selectionStart` and `selectionEnd` on `selectionchange` (clam
 once full) and is not a second source of truth.
 
 `composeDescribedBy` is the shared helper rather than `input.ts` itself; `textarea.ts`'s header
-explains why. `controlled` and `length` are described in the README's
-[`input-otp`: `controlled` mode and `length`](./README.md#input-otp-controlled-mode-and-length)
-section.
+explains why. The README describes [the value and `length`](./README.md#input-otp-the-value-and-length).
+
+The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
+would mean moving the author's node.
+
+## forms/declarative-form-element.ts
+
+The form is the one element of the package on `FormAssociatedElement`, which has the draft, the errors and
+the commit. Its options come from `declaredOptions()`, which adds a declaration to a base class of its own;
+`declaredElement()` would be a second base class with a render loop of its own. The base still renders at
+once when the user edits; only written options wait for the end of the task, because `fields` and
+`initialValues` belong together and arrive one by one.
+
+`draft-change` leaves out what code wrote, as `input` does on a control. Unlike `input` it reports a reset
+and a restore: a host that shows or hides fields by the draft has no other way to follow them.
 
 ## item.ts
 
@@ -548,8 +694,8 @@ The root is a `<div>`, so it adds no list semantics to a parent that is not a li
 caller that builds a list supplies the `<li>`, the same "caller supplies the outer element" contract
 `card()` has. Item renders no heading because it repeats per row, where a fixed level is likely to
 clash with the page outline; see the README's
-[Headings in `emptyState` and `item`](./README.md#headings-in-emptystate-and-item). A string renders in
-Item's own title and description elements; a `TemplateResult` renders as given, while Item still owns
+[Headings in `emptyState` and `item`](./README.md#headings-in-emptystate-and-item). Text renders in
+Item's own title and description elements; a template or element renders as given, while Item still owns
 the icon box, the leading flex, the `min-w-0` text stack, the row flex and the actions wrapper.
 
 With no tone and no state carried by colour, `TONE_FORCED_COLORS_CLASS` has nothing to distinguish.
@@ -580,7 +726,7 @@ tab stop, so styling it would show one item as active in a closed menubar. The m
 
 The highlighted item holds focus, so it takes the accent tint (the combobox option's colours) and
 no separate focus ring. The tint is a soft fill, at most 1.4:1 against the popup's surface, so the
-item also has a one-pixel inset outline in `--focus-ring`, which has at least 3:1 in every theme
+item also has a one-pixel inset outline in `--sb-focus-ring`, which has at least 3:1 in every theme
 (WCAG 1.4.11). A darker tint was the alternative; it would have changed the text contrast on it.
 Under forced colors the tint is replaced, so a highlighted item, and an open menubar item, get a
 two-pixel inset `Highlight` outline: a non-colour change. Disabled items use muted
@@ -604,12 +750,62 @@ The elements have no checkbox or radio items of their own, so the module has no 
 A submenu needs none of its own: its popup takes `menuContentClass()` and its owner
 `menuItemClass()`.
 
+## number-input.ts
+
+**A text field and not `type="number"`.** Typed into a page in German, with Playwright's builds:
+
+| Typed                                 | Chromium      | Firefox    | WebKit                                     |
+| ------------------------------------- | ------------- | ---------- | ------------------------------------------ |
+| `1,5`                                 | 15, valid     | 1.5        | 15, valid (1.5 with the browser in German) |
+| `1.234,5`                             | 1.2345, valid | refused    | 1.2345, valid                              |
+| `١٫٥`                                 | nothing       | 1.5        | nothing                                    |
+| the wheel over the focused field at 5 | 4, no scroll  | 5, scrolls | 5, scrolls                                 |
+
+The language of the page plays no part, and the field cannot show a format. So there is no authored form.
+`sb-input` takes an author's own `<input type="number">`, and its docs warn.
+
+**A wrong number is worse than a refusal.** The parser compares the separators with where `Intl.NumberFormat`
+puts them, and refuses the rest. That also refuses texts most people would read alike, such as `1.234` in
+Spanish: the locale writes `1234`, so the point can be the decimal point of someone used to English. The
+message shows a number in the right writing. A second refusal guards the digits: `9007199254740993` would
+become another number.
+
+**A format never hides the number.** `format()` reads its own text back. If that gives another number, because
+of rounding, a short form or a hidden sign, the field shows the full number. The user sees what is submitted.
+
+**No group separators while the user is in the field.** Reading is strict, so deleting a digit of `1,234` would
+leave `1,23`, which is refused. The separators go when the field gets the focus and come back when it is left.
+With the mouse they go when the button is let go: the browser focuses the field first and then places the
+caret by the text it shows. The selection moves to the same digits. A double click selects the whole text by
+script, because Firefox ends a word at the decimal separator.
+
+**While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
+would submit one that is nowhere on the screen when the form has `novalidate`.
+
+**The message waits for a press to end.** Leaving the field shows it, and that moves the submit button below. A
+press on that button takes the focus first, so its click would miss. `FormAssociatedElement` waits in the same
+way for its own errors.
+
+**Home and End edit the text.** The APG's spinbutton pattern gives them to the minimum and the maximum, and also
+says not to take keys that edit text. Native fields leave them alone.
+
+**The step buttons** are out of the Tab order, as in the APG's example, and `aria-disabled` at a limit: a screen
+reader can put its focus on one, and a native `disabled` would drop it. They are `<button>`s with
+`buttonClass()`, because `button()` takes neither `tabindex` nor `aria-disabled`. Their signs are text, so no
+icon has to be registered.
+
+**Direction.** The field has `dir="ltr"`, since digits run from left to right in every script, and a rule for
+right-to-left pages puts the text at their start. `Intl` adds direction marks to Arabic and Persian numbers,
+which would move the minus sign to the end there, so they are left out.
+
 ## pagination.ts
 
 Pagination is a template function: its render is a pure function of `page`, `pageCount` and
 `siblingCount`, and it has no interactive state of its own, unlike `input`, `slider`, `switch` or
-`checkbox`. Page changes go out through `onPageChange`, the same controlled idiom as `slider.ts` and
-`date-picker.ts`.
+`checkbox`. Page changes go out through `onPageChange`, and the caller renders the new page.
+`<sb-pagination>` works from HTML alone, where no caller renders again: it sets its own `page` and
+then fires `page-change`. A write of `page` always applies, as with every option the user can change
+(ADR-0041 §3).
 
 Every button uses `buttonClass`, so the tone, variant and size matrix and the override contract stay
 in one place. The `button()` template cannot be used because the current page needs
@@ -729,10 +925,10 @@ other orientation inside a pane does not change it.
 
 The divider is a line drawn by the handle's `::before`, centred with zero size and auto margins and
 given its thickness by a border. A border, unlike a background, stays visible under forced colors,
-where it takes the forced text colour. At rest the line is `--border-control`, which has 3:1 against
+where it takes the forced text colour. At rest the line is `--sb-border-control`, which has 3:1 against
 the gutter. Under the pointer the handle takes the accent tint, where that colour drops below 3:1 in
-some themes, so the line turns `--accent-strong` there. While a drag is in progress the line doubles
-in width (a non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The
+some themes, so the line turns `--sb-accent-strong` there. While a drag is in progress the line doubles
+in width (a non-colour change) and turns `--sb-accent-strong`, or `Highlight` under forced colors. The
 handle and each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
 inside the gutter's padding. Both repeat the `target-size.ts` floor as a class, beside the floor the
 element writes inline, so it holds whatever happens to the inline style.
@@ -765,7 +961,7 @@ own click and keyboard handling, so like `<sb-radio>` a segment needs no nesting
 
 The palette is the one a tab strip usually has, not `radio-card.ts`'s: a segmented control is a muted
 track with a raised active pill, while a radio card is a full-bleed outlined card. `tabs.ts` supplies no
-palette, because it renders no classes of its own. The `--surface-muted` track with a `--surface` pill is covered by the axe run of the
+palette, because it renders no classes of its own. The `--sb-surface-muted` track with a `--sb-surface` pill is covered by the axe run of the
 `segmented-control` gallery section in `pnpm check:gallery`, in all eight themes, while an
 accent-soft pill on the muted track is unverified. That rendered run checks contrast; unit tests
 do not cover it.
@@ -797,9 +993,9 @@ primitive and no change to it. The overlay elements that render their own markup
 `sb-command`) already carry utility classes and get no module here.
 
 The trigger is the field the user reads and tabs to, so it copies `<sb-input>`'s field: the
-`border-control` border, `rounded-control`, the surface, `text-sm` and the `focus-ring` ring. It uses
-`min-h-10` where the input has `h-10`: a multiple select writes every selected label into the
-trigger, and a fixed height would clip a wrapped list. The content is a popup and copies the
+`border-control` border, `rounded-control`, the surface, `text-sm` and the `focus-ring` ring. Its
+height is the minimum of `control-size.ts`, as the input's is: a multiple select writes every selected
+label into the trigger, and a fixed height would clip a wrapped list. The content is a popup and copies the
 package's other popups (`date-picker.ts`'s panel, the combobox listbox): surface, border,
 `rounded-control` and `shadow-overlay`. It has no `display` utility because the Root hides it with the
 `hidden` attribute, which a display utility would override.
@@ -820,7 +1016,7 @@ selected row gets the borders, so forced colors, which can make a transparent bo
 nothing to show on the others. Both marks are shape changes with empty `content`, so they survive
 forced colors and add nothing to the accessible name. Under forced colors the highlighted row's
 background is replaced, so it gets a `Highlight` outline inside its box; in the other modes it has the
-thin `--focus-ring` outline of a menu item, for the reason given under "menu.ts".
+thin `--sb-focus-ring` outline of a menu item, for the reason given under "menu.ts".
 
 Disabled is muted text, never opacity. Under forced colors a disabled item adds `GrayText` and
 `line-through`, as `segmented-control.ts` does; a disabled trigger adds `GrayText` and a dashed
@@ -828,18 +1024,31 @@ border instead, because a struck-through value reads as a removed value. Items k
 from `target-size.ts`. Only the chevron's `rotate` and `translate` transition, and
 `motion-reduce:after:transition-none` removes that.
 
+## side-nav.ts
+
+**`data-current` beside `aria-current`.** The application writes `aria-current="page"`, and the element
+copies it, because ARIA is no styling hook here (ADR-0008 §9). One `MutationObserver` follows it, so a router
+only sets the attribute.
+
+**The bar is a border on the current link alone.** A transparent border on the others would keep the text
+aligned, but forced colors draw a transparent border as a visible one. The current link has less padding
+instead.
+
+**Groups are `<details>`.** They work before and without scripts, and a search in the page can open them. The
+element opens the groups around a link when it becomes the current one. It closes none, and leaves a group the
+user closed as it is.
+
 ## slider.ts
 
-The slider is a custom element because it holds real state: dragging, and a local copy of the value
-that follows the controlled `configuration.value` and also updates live during a drag, before the
-consumer's next render (D2). It carries no domain concept.
+The slider is a custom element because it holds real state: the value and a drag (D2). It carries no
+domain concept.
 
-It is a custom ARIA slider rather than a styled `<input type="range">` because the native element's
-keyboard and pointer model is entirely browser-owned and cannot expose the ADR-0008 `data-*` seam
-(such as `data-dragging`) a consumer needs to style a custom thumb and track. `aria-label` and
-`aria-labelledby` pass through so a caller can wire an external label, such as a composite header
-with a badge and a reset button; the optional `label` matches `input`'s and `combobox`'s for
-standalone use.
+It renders a custom ARIA slider and also styles an `<input type="range">` the author wrote. The rendered
+one has the range mode, the marks and the ADR-0008 `data-*` seam (such as `data-dragging`) that a
+consumer needs to style thumb and track, none of which a native range input can have. The authored one
+works before scripts load. It keeps the browser's own track and thumb and only takes the accent color,
+the ring and the height of the smallest target: Chromium and WebKit have no selector for the filled part of the track, and a
+drawn track without a fill would say less than the browser's.
 
 Range mode follows the APG multi-thumb reading: each thumb's movement is clamped to the other thumb's
 value, and that bound is also reflected in the moving thumb's own `aria-valuemin`/`aria-valuemax`
@@ -848,17 +1057,16 @@ and End on the lower thumb go to the upper thumb's value, which makes sense mech
 assistive technology. `largeStep` defaults to `step * 10`, as in Base UI.
 
 The two thumbs are named apart, as the APG example does: `lowerLabel` and `upperLabel` (default
-`Minimum` and `Maximum`; the package has no i18n, so a caller translates them) follow the slider's own
-name, giving "Price Minimum" and "Price Maximum". With `ariaLabel` the two are joined in each thumb's
-`aria-label`. With a name from `ariaLabelledby` or `label`, a thumb is `aria-labelledby="<name id>
-<own id>"` with its own `aria-label` set to the thumb label, so the visible label stays the source of
-the first half. `valueText` takes `(value, index)` in range mode and has no string form there: one
-fixed string would be announced on both thumbs.
+`Minimum` and `Maximum`, from the message catalog) follow the slider's own name,
+giving "Price Minimum" and "Price Maximum". With a name from `label` or `labelledby`, a thumb is
+`aria-labelledby="<name id> <own id>"` with its own `aria-label` set to the thumb label, so the visible
+label stays the source of the first half. With an outside `<label>` that has no id the two are joined in
+each thumb's `aria-label`. `valueText` takes `(value, index)`, and its string form is not used for a
+range: one fixed string would be announced on both thumbs.
 
 All parts of the geometry have to mirror together under right-to-left
 (`design_system_authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
-identical in both directions (`slider.rtl.test.ts` compares the rendered HTML), and the single-thumb
-fill needs no inset because an absolute box with both insets `auto` sits at the inline start.
+identical in both directions (`slider.rtl.test.ts` compares the rendered HTML).
 `clientX` is a physical coordinate, so the pointer math is the one place a direction read is
 unavoidable. `ArrowRight` means "toward the visual right", the minimum under RTL, so the horizontal
 pair inverts, while the block-axis arrows and Home/End (reading order) do not. Centring is the easily
@@ -878,9 +1086,10 @@ Touch: `preventDefault()` on `pointerdown` does not stop a browser from claiming
 fires `pointercancel` and ends the drag, so the track sets `touch-action: pan-y`. A drag along the track
 stays the slider's, and a vertical swipe that starts on it still scrolls the page; `touch-none` would
 trap a finger on every slider in a long form. The thumbs are children of the track and share its
-`touch-action`. The pointer target is 24px or more: each thumb is 24px square (`TARGET_SIZE_MIN_CLASS`,
-SC 2.5.8) and the 8px track has a transparent `::before` band that makes it 24px high, so a press just
-above or below the visible bar still counts as a press on the track. The track keeps its own pointer
+`touch-action`. Each thumb is 24px square (SC 2.5.8), also with a
+coarse pointer: a 44px thumb would hide the ends of the track and the other thumb of a range. The 8px
+track has a transparent `::before` band as high as `--sb-target-min`, so a press above or below the
+visible bar still counts as a press on the track. The track keeps its own pointer
 handlers, so the band needs no extra wiring.
 
 `data-dragging` exists because no CSS pseudo-class reports a drag. `data-disabled` mirrors
@@ -894,8 +1103,17 @@ treat ticks as hit targets.
 ## switch.ts
 
 The switch is a custom element because it holds state and takes part in native form submission like
-a checkbox (D2). It is a simple configuration primitive with one boolean and no compound parts, so it
-exposes no sub-part selectors.
+a checkbox (D2). It has one boolean and no compound parts, so it exposes no sub-part selectors.
+
+A checkbox the author wrote becomes a switch through CSS and `role="switch"` alone. It has no children,
+so the thumb is its `::before`, which Chromium, Firefox and WebKit draw once `appearance` is `none`. The
+track takes the rendered control's classes with `:checked` in place of `data-state`, because the browser
+changes a checkbox without telling the element. Enter does not toggle it: the browser owns its keys.
+The transition is only there while the switch's surroundings are hovered or hold focus
+(`transition.ts`), so its colors do not fade in from the browser's own when the element first styles it.
+
+The rendered control stores `'on'` or `'off'` as its restorable state and not the submitted value, so a
+switch that is on by default and was turned off comes back off.
 
 The OFF track uses `border-control` for its fill and border. The earlier `surface-muted` fill
 was 1.04:1 to 1.15:1 against the page, so the control's boundary failed SC 1.4.11; `border-control` is
@@ -930,8 +1148,8 @@ consumer from mixing `disabled:` and `data-[…]` variants. This is `slider.ts`'
 reasoning, applied to `disabled` because a `<button>` gets its disabled ARIA semantics from the
 native attribute.
 
-`label` is required, unlike `slider`'s, because a switch has no visible text of its own to name it;
-the thumb is decorative. `<label for>` does not reliably name anything but a native `<input>`,
+A switch has no visible text of its own; the thumb is decorative. `label` names it, or `labelledby`, or
+a `<label>` outside the element. A missing name does not stop it from rendering. `<label for>` does not reliably name anything but a native `<input>`,
 `<select>` or `<textarea>` (HTML-AAM names a `<button>` from its own subtree), so `aria-labelledby` is
 the authoritative channel and `for` is kept only for click-to-activate.
 

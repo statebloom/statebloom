@@ -6,9 +6,14 @@
 // label changes. It goes through the shared `announce()` regions, since a live region inserted with
 // its text is often silent; `aria-live="off"` keeps the node itself from speaking it a second time.
 //
-// Not i18n-aware (same convention as button.ts's `ariaLabel`/icon.ts's `ariaLabel`): the primitive
-// stays generic, so callers pass their own translated `label`; a plain "Loading" fallback covers
-// call sites that have nothing more specific to say.
+// Callers pass a `label` that says what loads; "Loading" from the message catalog covers call sites that
+// have nothing more specific to say.
+import {
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   html,
@@ -17,28 +22,40 @@ import {
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+import type { SpinnerMessages } from './messages.js';
+
+const spinnerText: MessageSource<SpinnerMessages> = /* @__PURE__ */ messageSource({
+  spinner: { label: 'Loading' },
+});
+
+/** What `<sb-spinner>` takes: its attributes and the shared options of `spinner()`. */
+export const spinnerDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  messages: spinnerText,
+  props: {
+    /** Text announced when the spinner appears, rendered inside its `role="status"` node as visually
+     * hidden text. Default: the `label` message, "Loading". A spinner inside `aria-hidden="true"`,
+     * `hidden` or `inert` is not announced. */
+    label: { type: 'string' },
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+  },
+  rootClass: true,
+});
 
 /** One size scale everywhere (§1). */
-export type SpinnerSize = 'sm' | 'md' | 'lg';
+export type SpinnerSize = ElementOptions<typeof spinnerDeclaration>['size'];
 
 /** Options for `spinner()`. */
-export interface SpinnerOptions {
+export interface SpinnerOptions extends FactoryOptions<typeof spinnerDeclaration> {
   /**
    * Escape-hatch extra classes, merged last through `cn`; once `@statebloom/ui/merge` is loaded, a
    * conflicting utility beats the primitive's own (§9).
    */
-  readonly class?: string;
-  /** Text announced when the spinner appears, rendered inside its `role="status"` node as visually
-   * hidden text. Defaults to "Loading". A spinner inside `aria-hidden="true"`, `hidden` or `inert` is
-   * not announced. */
-  readonly label?: string;
-  readonly size?: SpinnerSize;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly class?: string | undefined;
 }
 
 // Forced colors paint the transparent top side like the other three, which closes the ring and hides
@@ -67,7 +84,8 @@ export function spinnerClass(options: SpinnerOptions = {}): string {
  * ```
  */
 export function spinner(options: SpinnerOptions = {}): TemplateResult {
-  const { label = 'Loading', testId } = options;
+  const { testId } = options;
+  const label = options.label ?? spinnerText.read(options.messages).label;
   return html`<div
     class=${spinnerClass(options)}
     role="status"
@@ -80,14 +98,18 @@ export function spinner(options: SpinnerOptions = {}): TemplateResult {
 }
 
 /**
- * `<sb-spinner>`: {@link spinner} as an element; without a configuration its label is "Loading". The
- * label is spoken when the element appears and when a new configuration changes it.
+ * `<sb-spinner>`: {@link spinner} as an element; without a `label` it is "Loading". The label is
+ * spoken when the element appears and when it changes.
  */
-export class SpinnerElement extends TemplateElement<SpinnerOptions> {
-  protected override readonly defaultConfiguration = {};
-
-  protected template(configuration: SpinnerOptions): TemplateResult {
-    return spinner(configuration);
+export class SpinnerElement extends /* @__PURE__ */ declaredElement(spinnerDeclaration) {
+  protected override template(): TemplateResult {
+    return spinner({
+      class: this.rootClass,
+      label: this.label,
+      messages: this.messages,
+      size: this.size,
+      testId: this.testId,
+    });
   }
 }
 

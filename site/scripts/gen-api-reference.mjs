@@ -18,7 +18,7 @@
 // an installed version. No generated API page may exceed `MAX_PAGE_WORDS` words; the run fails and
 // lists the pages that do (the remedy is to split the source file).
 //
-// It also writes packages/<pkg>/API.md for each package in `TARBALL_API_MD`, the whole root export
+// It also writes packages/<pkg>/API.md for each package in `TARBALL_API_MD`, the whole export
 // reference in one file for that package's tarball, and packages/view/help-exports.json, the export
 // index `statebloom-help` (shipped in the @statebloom/view tarball) reads offline: one record per
 // export of each package entry point, with kind, signature, first doc paragraph and the link to its
@@ -86,21 +86,35 @@ const npmNameOf = (pkg) => `@statebloom/${pkg}`;
 // module with side effects and no exports of its own to list) have no page of their own.
 const SUBPATHS = {
   view: [
-    { entryRelative: 'src/view.ts', slug: 'view', summary: 'The lean authoring path: `defineView`, `signal`/`computed`/`effect`, the templating surface and the small helpers, without `AnchorController`, `AnimationController` or their packages.' },
-    { entryRelative: 'src/signals.ts', slug: 'signals', summary: 'The reactivity core alone — `signal`/`computed`/`effect`/`batch`/`untrack`/`on` — for a consumer that wants reactivity without the renderer.' },
+    { entryRelative: 'src/primitives.ts', slug: 'primitives', summary: 'The headless elements that are part of the page: accordion, radio group, toggle group and split pane, and `CompoundHostElement` to build one of your own.' },
+    { entryRelative: 'src/async.ts', slug: 'async', summary: 'Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.' },
+    { entryRelative: 'src/controllers.ts', slug: 'controllers', summary: 'The Reactive Controller protocol: `ReactiveController`, `ReactiveControllerHost`, `MountHost` and `RovingTabindexController`.' },
+    { entryRelative: 'src/animation-controller.ts', slug: 'animation', summary: 'Springs, tweens and gestures: `AnimationController`, `springTransition` and their types. Loads `motion`.' },
+    { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.' },
+    { entryRelative: 'src/pre-upgrade.ts', slug: 'pre-upgrade', summary: '`preUpgradeCss`, which writes the stylesheet for the time before the elements are defined, under a tag prefix of your own.' },
+    { entryRelative: 'src/signals-entry.ts', slug: 'signals', summary: 'The whole reactivity core without the renderer: `signal`/`computed`/`effect`/`batch`/`untrack`/`on`, the inspection functions, `keyedMap` and `reducerSignal`.' },
+    { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement`, `declaredOptions` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry.' },
+    { entryRelative: 'src/messages.ts', slug: 'messages', summary: 'The message catalog: every text the elements show or announce as the typed `MessageCatalog`, `provideMessages` and `messageLocale` to translate it, and `messageSource` for an element of your own.' },
+    { entryRelative: 'src/content-security-policy.ts', slug: 'content-security-policy', summary: 'The Content-Security-Policy StateBloom is tested under, for a page and for a store worker. It imports nothing, so a build or server config can load it.' },
     { entryRelative: 'src/latency-budget.ts', slug: 'latency-budget', summary: 'The `measureBudget`/`assertWithinBudget` timing-budget gate, standalone and engine-free.' },
-    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The day-one form primitives — `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, `FormAssociatedElement`, `DeclarativeFormElement`.' },
-    { entryRelative: 'src/virtual-list-entry.ts', slug: 'virtual-list', summary: 'The `createVirtualList` renderer, the `<sb-virtual-list>` element over it and their types, without the rest of the root barrel.' },
+    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The day-one form primitives — `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, `formControl`, `FormAssociatedElement`.' },
+    { entryRelative: 'src/virtual-list-entry.ts', slug: 'virtual-list', summary: 'The `createVirtualList` renderer, the `<sb-virtual-list>` element over it, and `bindProjection`, which feeds either from a live query.' },
     { entryRelative: 'src/table-entry.ts', slug: 'table', summary: 'The headless `createTable`, the `<sb-table>` element over it and the opt-in `applyTableQuery` row model.' },
+    { entryRelative: 'src/growing-rows.ts', slug: 'growing-rows', summary: '`enableGrowingRows`, for lists and tables whose rows are as high as their text (`rowHeight: \'auto\'`).' },
+    { entryRelative: 'src/shadow.ts', slug: 'shadow', summary: '`shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.' },
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
     { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
-    { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning on its own: `AnchorController`, its engine and options, and `Placement`.' },
+    { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },
     { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
   ],
   ui: [
-    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `DeclarativeFormElement`, `defineDeclarativeForm` and their configuration types. Separate from the root so a form that renders the input primitives sits above them.' },
+    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `declarativeForm`, `DeclarativeFormElement` and `defineDeclarativeForm`. Separate from the root so a form that renders the input primitives sits above them.' },
   ],
 };
+
+// The packages whose root entry is a core and whose subpaths are advanced subjects. Each export of one is
+// marked `core` (the root exports it) or `advanced` on its page, in API.md and in the help index.
+const CORE_PACKAGES = new Set(['view']);
 
 // A page holds at most this many estimated words of export entries; an entry point over it is split
 // by kind. The limit is below `MAX_PAGE_WORDS` to leave room for a page's heading and intro.
@@ -210,12 +224,15 @@ function rewriteRelativeLinks(markdown, baseDir) {
  * this script has not checked resolves anywhere, and a same-page anchor slug is not reliably
  * predictable without re-parsing Astro's own heading-id output). Multi-paragraph text (a blank
  * comment line in the source) is preserved as real markdown paragraph breaks, so the comment is
- * rendered in full and never truncated to a summary line. */
+ * rendered in full and never truncated to a summary line. A tag named outside code marks is text: in
+ * markdown it would be an element, and an unclosed `<button>` takes in the rest of the page. */
 function formatDocComment(text) {
   if (!text) return '';
-  return text.replace(/\{@link\s+([^\s}]+)(?:\s+([^}]+))?\}/g, (whole, target, label) => {
-    return `\`${label ?? target}\``;
-  });
+  return text
+    .replace(/\{@link\s+([^\s}]+)(?:\s+([^}]+))?\}/g, (whole, target, label) => {
+      return `\`${label ?? target}\``;
+    })
+    .replace(/(```[\s\S]*?```|`[^`]*`)|<(?=[a-z/!])/gi, (whole, code) => code ?? '&lt;');
 }
 
 // ── Per-export markdown rendering ────────────────────────────────────────────
@@ -238,7 +255,8 @@ function githubLinkFor(entry) {
 function renderEntry(entry, ctx) {
   const out = [];
   const kindLabel = entry.kind === 'unresolved' ? 'unresolved' : entry.kind;
-  out.push(`### \`${entry.name}\``, '', `_${kindLabel}_`, '');
+  const level = entry.level === undefined ? '' : `, ${entry.level}`;
+  out.push(`### \`${entry.name}\``, '', `_${kindLabel}${level}_`, '');
 
   out.push('```ts', entry.signatureLines.join('\n'), '```', '');
 
@@ -546,30 +564,43 @@ function indexSection(count, parts, route, level = 3) {
 
 /**
  * Generate the API page, or index and pages, of one entry point: the package's `src/index.ts`
- * (`subpath` null) or one of its `SUBPATHS`. Returns `{ entries, importPath, pages }` where `pages`
+ * (`subpath` null) or one of its `SUBPATHS`. Returns `{ entries, importPath, pages, sourceRelative }` where `pages`
  * are the pages that hold entries, each `{ entries, route }`, for the `statebloom-help` index.
+ * `coreNames` are the names the root entry exports, for a subpath of a `CORE_PACKAGES` package.
  */
-function generateReference(pkg, subpath, { checker, program }, examples) {
+function generateReference(pkg, subpath, { checker, program }, examples, coreNames) {
   const npmName = npmNameOf(pkg);
   const importPath = subpath ? `${npmName}/${subpath.slug}` : npmName;
   const entryRelative = subpath ? subpath.entryRelative : 'src/index.ts';
   const sourceRelative = `packages/${pkg}/${entryRelative}`;
   const entries = extractExports(program, checker, path.join(PACKAGES_DIR, pkg, entryRelative), REPO_ROOT);
+  if (CORE_PACKAGES.has(pkg)) {
+    for (const entry of entries) entry.level = !subpath || coreNames.has(entry.name) ? 'core' : 'advanced';
+  }
   const baseSegments = subpath ? [pkg, subpath.slug] : [pkg];
   const route = `/${['api', ...baseSegments].join('/')}/`;
   const note = `> Generated by \`site/scripts/gen-api-reference.mjs\` from ${sourceLink(`\`${sourceRelative}\``, sourceRelative)} — do not edit this file directly, it is gitignored output.`;
   const description = `Published-surface reference for ${importPath}, generated from its real TypeScript declarations.`;
 
+  const split = CORE_PACKAGES.has(pkg);
   const lead = subpath
     ? [
         subpath.summary,
         '',
-        `See the full [\`${npmName}\` reference](/api/${pkg}/) for the rest of the package. This entry point is the subset importable from \`${importPath}\` directly.`,
+        split
+          ? `Import these from \`${importPath}\`. An export marked advanced is on no other page of the [\`${npmName}\` reference](/api/${pkg}/); one marked core is also on the root entry.`
+          : `See the full [\`${npmName}\` reference](/api/${pkg}/) for the rest of the package. This entry point is the subset importable from \`${importPath}\` directly.`,
         '',
       ]
     : [
         `Install, usage and design notes are in the package README, ${readmeLink(pkg)}. This reference covers the exports.`,
         '',
+        ...(split
+          ? [
+              `\`${npmName}\` is the core: the names an application needs to write components. Each entry point below it is one advanced subject, imported from its own path.`,
+              '',
+            ]
+          : []),
         ...entryPointsSection(pkg),
       ];
 
@@ -596,7 +627,7 @@ function generateReference(pkg, subpath, { checker, program }, examples) {
     ].join('\n');
     emitPage({ content, entries, fileSegments: baseSegments, kind: 'page', route });
     pages.push({ entries, route });
-    return { entries, importPath, pages };
+    return { entries, importPath, pages, sourceRelative };
   }
 
   const indexContent = [
@@ -656,15 +687,22 @@ function generateReference(pkg, subpath, { checker, program }, examples) {
     emitPage({ content: kindContent, entries: [], fileSegments: kindSegments, kind: 'index', route: kindRoute });
     part.leaves.forEach(leafPage);
   }
-  return { entries, importPath, pages };
+  return { entries, importPath, pages, sourceRelative };
 }
 
-/** The tarball-bundled export reference of a package in `TARBALL_API_MD`: every root export in one
- * file, no Astro frontmatter (meaningless outside this site), written to the package's own directory
+/** The tarball-bundled export reference of a package in `TARBALL_API_MD`: every export in one file,
+ * the root entry first and each name once, no Astro frontmatter (meaningless outside this site), written to the package's own directory
  * so `pnpm pack` picks it up as an ordinary file. It is a file, not a page, so it is not split. The
  * README sits beside it in the tarball. See site/README.md for why this script (not
  * `statebloom-pack-check.mjs`) owns the write. */
-function writePackageApiMd(pkg, entries, examples) {
+function writePackageApiMd(pkg, references, examples) {
+  const written = new Set();
+  const sections = references.map(({ entries, importPath, sourceRelative }) => {
+    const own = entries.filter(({ name }) => !written.has(name));
+    for (const { name } of own) written.add(name);
+    const section = renderExportsSection(pkg, own, examples, sourceRelative, { report: false });
+    return references.length === 1 ? section : section.replace('## Public exports (generated)', `## \`${importPath}\``);
+  });
   const content = [
     `# ${npmNameOf(pkg)} — API Reference`,
     '',
@@ -673,7 +711,7 @@ function writePackageApiMd(pkg, entries, examples) {
       `\`cd site && npm install && npm run gen:api\`. Install, usage and design notes are in this ` +
       `package's \`README.md\`. The rendered version, split into pages, is at ${SITE_URL}/api/${pkg}/.`,
     '',
-    renderExportsSection(pkg, entries, examples, `packages/${pkg}/src/index.ts`, { report: false }),
+    ...sections,
   ].join('\n');
 
   const outPath = path.join(PACKAGES_DIR, pkg, 'API.md');
@@ -713,6 +751,7 @@ function writeHelpIndex(pages) {
         docs: `${SITE_URL}${route}#${githubHeadingSlug(entry.name)}`,
         importPath,
         kind: entry.kind,
+        level: entry.level,
         name: entry.name,
         signature: entry.signatureLines.join('\n'),
         summary,
@@ -789,12 +828,11 @@ const apiMdFiles = [];
 for (const pkg of PACKAGES) {
   const loaded = loadPackageProgram(path.join(PACKAGES_DIR, pkg));
   const references = [generateReference(pkg, null, loaded, examples)];
-  if (TARBALL_API_MD.has(pkg)) {
-    apiMdFiles.push(writePackageApiMd(pkg, references[0].entries, examples));
-  }
+  const coreNames = new Set(references[0].entries.map((entry) => entry.name));
   for (const subpath of SUBPATHS[pkg] ?? []) {
-    references.push(generateReference(pkg, subpath, loaded, examples));
+    references.push(generateReference(pkg, subpath, loaded, examples, coreNames));
   }
+  if (TARBALL_API_MD.has(pkg)) apiMdFiles.push(writePackageApiMd(pkg, references, examples));
   // The package entry point first, so a symbol also reachable from a subpath keeps its root import path.
   for (const { importPath, pages } of references) {
     for (const page of pages) {

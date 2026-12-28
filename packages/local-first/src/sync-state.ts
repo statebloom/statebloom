@@ -3,6 +3,7 @@
 // once and again after each change, as `syncState` events naming the request's subscription id,
 // until `unsubscribeSyncState` names it or the core closes the feed. The id is opaque here: the
 // multi-tab leader has already namespaced it per tab, and routes the events back by it.
+import { answering } from './answer.js';
 import type { SyncState } from './intent/coordinator.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
@@ -40,12 +41,13 @@ export function createSyncStateFeed<V extends object>(
         subscriptions.delete(subscriptionId);
         return;
       }
-      const tell = (state: SyncState<V>): void =>
-        emit({ kind: 'syncState', state, subscriptionId });
       if (!subscriptions.has(subscriptionId)) {
-        subscriptions.set(subscriptionId, source.subscribeSyncState(tell));
+        subscriptions.set(
+          subscriptionId,
+          source.subscribeSyncState((state) => emit({ kind: 'syncState', state, subscriptionId }))
+        );
       }
-      tell(source.syncState());
+      emit({ kind: 'syncState', state: source.syncState(), subscriptionId, ...answering(req) });
     },
     close() {
       for (const stop of subscriptions.values()) stop();

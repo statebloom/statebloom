@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import type { LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
+import { createChannelBus, makeFakeLockManager, readyAtBoot, waitFor } from './testing.js';
 
 describe('createMultiTabRuntime promotion with a sync in flight', () => {
   it('fails the sync the old leader took but never acked once this tab is promoted', async () => {
@@ -14,12 +14,12 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
     const locks = makeFakeLockManager();
     const leaderHandled: StoreRequest[] = [];
     // Tab A's core takes requests and never acks: its tab goes away before the ack is sent.
-    const silentCore = (): StoreCore => ({
+    const silentCore = readyAtBoot(() => ({
       handle: async (req) => {
         leaderHandled.push(req);
       },
       dispose: async () => {},
-    });
+    }));
     const aEvents: StoreEvent[] = [];
     const a = createMultiTabRuntime({
       channel: bus.open(),
@@ -38,13 +38,21 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
       emitToTab: (e) => bEvents.push(e),
       locks,
     });
+    for (const tab of [a, b]) {
+      tab.handleTabRequest({
+        kind: 'boot',
+        dataDir: 'memory://ws',
+        userId: 'user-1',
+        workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
+      });
+    }
     await waitFor(() => aEvents.some((e) => e.kind === 'role' && e.isLeader));
     expect(aEvents.filter((e) => e.kind === 'role').at(-1)).toEqual({
       isLeader: true,
       kind: 'role',
     });
 
-    b.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-1', table: 'tasks' });
+    b.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-1', table: 'tasks' });
     await waitFor(() => leaderHandled.some((r) => r.kind === 'sync'));
     expect(leaderHandled.filter((r) => r.kind === 'sync')).toHaveLength(1);
 
@@ -56,7 +64,7 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
       kind: 'role',
     });
     expect(bEvents.filter((e) => e.kind === 'synced')).toEqual([
-      { error: expect.stringContaining('leader'), kind: 'synced', syncId: 'sync-1' },
+      { error: expect.stringContaining('leader'), kind: 'synced', requestId: 'sync-1' },
     ]);
     await b.dispose();
   });
@@ -115,6 +123,9 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
     const handledB: StoreRequest[] = [];
     const eventsB: StoreEvent[] = [];
     const channelA = bus.open();
+    // A script of the origin that listens on the channel.
+    const overheard: unknown[] = [];
+    bus.open().onmessage = ({ data }) => overheard.push(data);
     createMultiTabRuntime({
       channel: channelA,
       dataDir: 'idb://notes',
@@ -135,6 +146,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       eventsB,
       handledA,
       handledB,
+      overheard,
       tabB,
       kill() {
         // The browser kills tab A: its channel goes silent before its lock is freed.
@@ -149,6 +161,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       kind: 'emit',
       spec: {
         id: 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91',
+        entityTable: 'notes',
         entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
         change: { title: 'typed in tab B' },
         expectedRevision: 3,
@@ -174,6 +187,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       kind: 'emit',
       spec: {
         id,
+        entityTable: 'notes',
         entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
         change: { title: 'typed in tab B' },
         expectedRevision: 3,
@@ -200,6 +214,58 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
     ]);
     expect(tabs.handledB.filter((r) => r.kind === 'emit')).toEqual([emit('unsent-2')]);
     errors.mockRestore();
+  });
+
+  const auth = (token: string, userId = 'user-1'): Extract<StoreRequest, { kind: 'setAuth' }> => ({
+    apiBaseUrl: '/api',
+    kind: 'setAuth',
+    token,
+    userId,
+    workspaceId: '7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b',
+  });
+
+  it('gives the promoted core the last credentials of its own page, then sends what waits', async () => {
+    const tabs = await twoTabs();
+    tabs.tabB.handleTabRequest({ ...auth('first'), requestId: 'req-1' });
+    tabs.tabB.handleTabRequest({ ...auth('secret-token'), requestId: 'req-2' });
+    tabs.tabB.handleTabRequest({ ...auth('of another user', 'user-2'), requestId: 'req-3' });
+    expect(tabs.eventsB.slice(-3)).toEqual([
+      { kind: 'answered', requestId: 'req-1' },
+      { kind: 'answered', requestId: 'req-2' },
+      expect.objectContaining({ context: { failure: 'store-owner' }, requestId: 'req-3' }),
+    ]);
+    tabs.kill();
+    tabs.tabB.handleTabRequest({ intentId: 'i1', kind: 'resolveConflict' });
+    tabs.promote();
+    await waitFor(() => tabs.handledB.some((r) => r.kind === 'flush'));
+
+    expect(tabs.handledB).toEqual([
+      BOOT,
+      auth('secret-token'),
+      { intentId: 'i1', kind: 'resolveConflict' },
+      { kind: 'flush' },
+    ]);
+    expect(JSON.stringify(tabs.overheard)).toContain('resolveConflict');
+    expect(JSON.stringify(tabs.overheard)).not.toContain('secret-token');
+    expect(tabs.handledA.map((r) => r.kind)).toEqual(['boot']);
+  });
+
+  it('gives the promoted core no credentials when its page set none, or is signing out', async () => {
+    const silent = await twoTabs();
+    silent.kill();
+    silent.promote();
+    await waitFor(() => silent.handledB.length > 0);
+    await waitFor(() => false, 5);
+    expect(silent.handledB).toEqual([BOOT]);
+
+    const leaving = await twoTabs();
+    leaving.kill();
+    leaving.tabB.handleTabRequest(auth('secret-token'));
+    leaving.tabB.handleTabRequest({ kind: 'wipe' });
+    leaving.promote();
+    await waitFor(() => leaving.handledB.length > 1);
+    await waitFor(() => false, 5);
+    expect(leaving.handledB.map((r) => r.kind).slice(0, 2)).toEqual(['boot', 'wipe']);
   });
 
   it('replays a subscription with the params it was made with, then its window', async () => {

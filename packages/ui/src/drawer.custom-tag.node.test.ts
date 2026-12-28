@@ -16,7 +16,7 @@ afterEach(() => {
 describe('drawer() tag', () => {
   it('renders into the element named by a non-default `tag`', async () => {
     const { drawer } = await import('./drawer.js');
-    drawer({ onClose: () => {}, placement: 'inline-end', title: 'Default' }).destroy();
+    drawer({ onClose: () => {}, placement: 'inline-end', heading: 'Default' }).destroy();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.resetModules();
     const fresh = await import('./drawer.js');
@@ -25,7 +25,7 @@ describe('drawer() tag', () => {
       onClose: () => {},
       placement: 'inline-end',
       tag: 'x-side-panel',
-      title: 'Tagged',
+      heading: 'Tagged',
     });
     const host = document.body.querySelector<HTMLElement>('x-side-panel');
     expect(customElements.get('x-side-panel')).toBeDefined();

@@ -7,17 +7,24 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   CommandElement,
   COMMAND_DEFAULT_TAG,
+  command,
   defineCommand,
-  type CommandConfiguration,
+  mountCommand,
   type CommandItem,
+  type CommandItemActivateDetail,
 } from './command-element.js';
+import { render } from '../render.js';
 
 beforeAll(() => {
   defineCommand();
 });
 
+/** The ids of the rows the mounted element reported as run. */
+let ran: string[] = [];
+
 afterEach(() => {
   document.body.replaceChildren();
+  ran = [];
 });
 
 const makeItem = (
@@ -27,7 +34,6 @@ const makeItem = (
 ): CommandItem => ({
   id,
   label,
-  run: vi.fn(),
   ...overrides,
 });
 
@@ -37,15 +43,18 @@ interface Mounted {
   items: readonly CommandItem[];
 }
 
-function mount(overrides: Partial<CommandConfiguration> = {}): Mounted {
+function mount(overrides: Partial<CommandElement> = {}): Mounted {
   const items = [
     makeItem('projects', 'Go to projects', { keywords: ['navigate'], shortcut: 'Ctrl+P' }),
     makeItem('portfolio', 'Go to portfolio', { group: 'Navigate' }),
     makeItem('members', 'Go to members'),
   ];
   const el = document.createElement(COMMAND_DEFAULT_TAG) as CommandElement;
+  el.addEventListener('item-activate', ({ detail }) =>
+    ran.push((detail as CommandItemActivateDetail).item.id)
+  );
+  Object.assign(el, { items, label: 'Command palette', ...overrides });
   document.body.append(el);
-  el.configuration = { idPrefix: 'test-command', items, label: 'Command palette', ...overrides };
   const input = el.querySelector<HTMLInputElement>('input[role="combobox"]');
   if (!input) throw new Error('command input not rendered');
   return { el, input, items: (overrides.items ?? items) as readonly CommandItem[] };
@@ -57,6 +66,12 @@ const key = (target: HTMLElement, k: string): void =>
 const type = (input: HTMLInputElement, value: string): void => {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+/** The index of the row the field names as active, or `null`. */
+const activeIndex = (input: HTMLInputElement): number | null => {
+  const id = input.getAttribute('aria-activedescendant');
+  return id === null ? null : Number(document.getElementById(id)!.dataset['index']);
 };
 
 const rows = (el: CommandElement): HTMLElement[] =>
@@ -77,7 +92,6 @@ describe('command primitive — combobox ↔ grid wiring', () => {
     expect(input.getAttribute('aria-haspopup')).toBe('grid');
     expect(input.getAttribute('autocomplete')).toBe('off');
     expect(input.getAttribute('aria-controls')).toBe(grid(el).id);
-    expect(grid(el).id).toBe('test-command-grid');
   });
 
   // The popup is a grid, not a listbox: each row carries two independent pieces of content (a label
@@ -105,34 +119,34 @@ describe('command primitive — combobox ↔ grid wiring', () => {
     expect(cells(el)[1]!.getAttribute('aria-selected')).toBe('false');
 
     key(input, 'ArrowDown');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-1');
+    expect(activeIndex(input)).toBe(1);
     expect(cells(el)[1]!.getAttribute('aria-selected')).toBe('true');
   });
 
   // With an active descendant on focus, a screen reader says the first result and never the field (#452).
   it('names no active cell on focus, until the user types or moves', () => {
-    const { el, input, items } = mount();
+    const { el, input } = mount();
     input.focus();
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
     expect(cells(el)[0]!.getAttribute('aria-selected')).toBe('true');
 
     type(input, 'go to');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
+    expect(activeIndex(input)).toBe(0);
 
     input.blur();
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
     input.focus();
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
     key(input, 'ArrowUp');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
-    expect(items[0]!.run).not.toHaveBeenCalled();
+    expect(activeIndex(input)).toBe(0);
+    expect(ran).toEqual([]);
   });
 
   it('runs the highlighted first result on Enter in the untouched field', () => {
     const { input, items } = mount();
     input.focus();
     key(input, 'Enter');
-    expect(items[0]!.run).toHaveBeenCalledTimes(1);
+    expect(ran).toEqual([items[0]!.id]);
   });
 
   it('is collapsed while nothing matches, and expanded again once something does', () => {
@@ -156,7 +170,7 @@ describe('command primitive — combobox ↔ grid wiring', () => {
 
 // The combobox input's own accessible name.
 //
-// `config.label` names both the input and the sibling `role="grid"` popup. `placeholder` alone is a
+// `label` names both the input and the sibling `role="grid"` popup. `placeholder` alone is a
 // last-resort accname source per HTML-AAM (so axe passes an input named only by it, and the
 // conformance gate reports `input-missing-label` in its warn tier rather than as a spec violation),
 // but the placeholder stops contributing once the field has a value, so a screen-reader user would
@@ -172,7 +186,7 @@ describe('command primitive — the input carries its own accessible name', () =
     expect(input.getAttribute('aria-label')).toBe('Command palette');
   });
 
-  it('takes the name from `label`, so no new public config field is introduced', () => {
+  it('takes the name from `label`, the one option for both', () => {
     const { input } = mount({ label: 'Jump to anything' });
     expect(input.getAttribute('aria-label')).toBe('Jump to anything');
   });
@@ -191,16 +205,16 @@ describe('command primitive — keyboard navigation', () => {
   it('moves the active index with ArrowDown/ArrowUp and clamps (does not wrap) at both ends', () => {
     const { input } = mount();
     key(input, 'ArrowUp'); // already at 0 — clamps, does not wrap to the last row
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
+    expect(activeIndex(input)).toBe(0);
 
     key(input, 'ArrowDown');
     key(input, 'ArrowDown');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
+    expect(activeIndex(input)).toBe(2);
     key(input, 'ArrowDown'); // at the last row — clamps, does not wrap to 0
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
+    expect(activeIndex(input)).toBe(2);
 
     key(input, 'ArrowUp');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-1');
+    expect(activeIndex(input)).toBe(1);
   });
 
   it('preventDefaults arrow/Enter so the host dialog never scrolls or submits', () => {
@@ -247,7 +261,7 @@ describe('command primitive — keyboard navigation', () => {
     const home = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home' });
     input.dispatchEvent(home);
     expect(home.defaultPrevented).toBe(false);
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-1');
+    expect(activeIndex(input)).toBe(1);
   });
 });
 
@@ -256,15 +270,14 @@ describe('command primitive — running items', () => {
     const { el, input, items } = mount();
     key(input, 'ArrowDown');
     key(input, 'Enter');
-    expect(items[1]!.run).toHaveBeenCalledTimes(1);
-    expect(items[0]!.run).not.toHaveBeenCalled();
+    expect(ran).toEqual([items[1]!.id]);
     expect(el.querySelector('[role="grid"]')).not.toBeNull(); // the primitive never self-closes
   });
 
   it('runs an item on pointer click', () => {
     const { el, items } = mount();
     cells(el)[2]!.click();
-    expect(items[2]!.run).toHaveBeenCalledTimes(1);
+    expect(ran).toEqual([items[2]!.id]);
   });
 
   it('never runs a disabled item, by keyboard or by click', () => {
@@ -272,7 +285,7 @@ describe('command primitive — running items', () => {
     const { el, input } = mount({ items: [blocked] });
     cells(el)[0]!.click();
     key(input, 'Enter');
-    expect(blocked.run).not.toHaveBeenCalled();
+    expect(ran).toEqual([]);
   });
 
   it('makes the hovered row active, and names it in the field that has focus', () => {
@@ -282,7 +295,7 @@ describe('command primitive — running items', () => {
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
     input.focus();
     cells(el)[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
+    expect(activeIndex(input)).toBe(2);
   });
 });
 
@@ -314,14 +327,16 @@ describe('command primitive — filtering', () => {
     key(input, 'ArrowDown');
     key(input, 'ArrowDown');
     type(input, 'go to');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
+    expect(activeIndex(input)).toBe(0);
   });
 
-  it('reports the typed query through onQueryChange', () => {
-    const onQueryChange = vi.fn();
-    const { input } = mount({ onQueryChange });
+  it('reports the typed query, and no input event of its own', () => {
+    const { el, input } = mount();
+    const heard: unknown[] = [];
+    el.addEventListener('query-change', ({ detail }) => heard.push(detail));
+    el.addEventListener('input', () => heard.push('input'));
     type(input, 'proj');
-    expect(onQueryChange).toHaveBeenCalledWith('proj');
+    expect(heard).toEqual([{ query: 'proj' }]);
   });
 
   it('renders the caller-supplied empty state when nothing matches', () => {
@@ -351,7 +366,7 @@ describe('command primitive — filtering', () => {
 
 describe('command primitive — announcements and rendered state', () => {
   it('announces the result count in a visually-hidden polite live region once typing pauses', async () => {
-    const { el, input } = mount({ resultsLabel: (count) => `Results: ${count}` });
+    const { el, input } = mount({ messages: { results: (count) => `Results: ${count}` } });
     const status = el.querySelector<HTMLElement>('[role="status"]');
     expect(status).not.toBeNull();
     expect(status!.getAttribute('aria-live')).toBe('polite');
@@ -413,14 +428,10 @@ describe('command primitive — announcements and rendered state', () => {
 });
 
 describe('command primitive — IME composition', () => {
-  const setup = (): { input: HTMLInputElement; run: ReturnType<typeof vi.fn> } => {
-    const run = vi.fn();
-    const { input } = mount({ items: [makeItem('del', 'Delete project', { run })] });
-    return { input, run };
-  };
+  const setup = (): Mounted => mount({ items: [makeItem('del', 'Delete project')] });
 
   it('Enter with isComposing does not run the active command', () => {
-    const { input, run } = setup();
+    const { input } = setup();
     input.dispatchEvent(
       new KeyboardEvent('keydown', {
         bubbles: true,
@@ -429,13 +440,13 @@ describe('command primitive — IME composition', () => {
         key: 'Enter',
       })
     );
-    expect(run).not.toHaveBeenCalled();
+    expect(ran).toEqual([]);
   });
 
   it('Enter without composition still runs it', () => {
-    const { input, run } = setup();
+    const { input } = setup();
     key(input, 'Enter');
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(ran).toEqual(['del']);
   });
 });
 
@@ -458,9 +469,9 @@ describe('command primitive — large result sets', () => {
     expect(rows(el)[99]!.getAttribute('aria-rowindex')).toBe('100');
   });
 
-  it('renders no "N more" line at exactly 100 matches, and honours moreLabel', () => {
+  it('renders no "N more" line at exactly 100 matches, and honours its message', () => {
     expect(more(mount({ items: many(100) }).el)).toBeNull();
-    const { el } = mount({ items: many(101), moreLabel: (n) => `${n} weitere` });
+    const { el } = mount({ items: many(101), messages: { more: (n) => `${n} weitere` } });
     expect(more(el)?.textContent?.trim()).toBe('1 weitere');
   });
 
@@ -468,10 +479,9 @@ describe('command primitive — large result sets', () => {
     const items = many(250);
     const { input } = mount({ items });
     for (let i = 0; i < 300; i += 1) key(input, 'ArrowDown');
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-99');
+    expect(activeIndex(input)).toBe(99);
     key(input, 'Enter');
-    expect(items[99]!.run).toHaveBeenCalledTimes(1);
-    expect(items[100]!.run).not.toHaveBeenCalled();
+    expect(ran).toEqual([items[99]!.id]);
   });
 
   it('narrowing the query shows the matches beyond the cap', () => {
@@ -497,18 +507,19 @@ describe('command primitive — large result sets', () => {
     expect(filter.mock.calls.length).toBe(afterMount + 2);
   });
 
-  it('refilters when a new items array arrives under the same query', () => {
+  it('refilters when a new items array arrives under the same query', async () => {
     const { el, input } = mount({ items: many(5) });
     type(input, 'Command 1');
     expect(cells(el)).toHaveLength(1);
-    el.configuration = { idPrefix: 'test-command', items: many(30), label: 'Command palette' };
+    el.items = many(30);
+    await el.updateComplete;
     expect(cells(el)).toHaveLength(11); // 1, 10..19
   });
 
   it('runs a row on a click anywhere inside it, from one handler on the grid', () => {
     const { el, items } = mount();
     cells(el)[1]!.querySelector('span')!.click();
-    expect(items[1]!.run).toHaveBeenCalledTimes(1);
+    expect(ran).toEqual([items[1]!.id]);
     for (const cell of cells(el)) expect(cell.getAttribute('onclick')).toBeNull();
   });
 
@@ -517,7 +528,7 @@ describe('command primitive — large result sets', () => {
     const { el } = mount({ items });
     more(el)!.click();
     grid(el).click();
-    for (const item of items) expect(item.run).not.toHaveBeenCalled();
+    expect(ran).toEqual([]);
   });
 
   it('does not take a data-index on an ancestor of the grid for a row', () => {
@@ -528,7 +539,7 @@ describe('command primitive — large result sets', () => {
     el.replaceWith(wrapper);
     wrapper.append(el);
     grid(el).click();
-    for (const item of items) expect(item.run).not.toHaveBeenCalled();
+    expect(ran).toEqual([]);
   });
 
   it('moves the active row with the pointer through the same delegated handler', () => {
@@ -537,6 +548,57 @@ describe('command primitive — large result sets', () => {
     cells(el)[2]!
       .querySelector('span')!
       .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
+    expect(activeIndex(input)).toBe(2);
+  });
+});
+
+describe('command() and mountCommand()', () => {
+  const items = [makeItem('open', 'Open file'), makeItem('close', 'Close file')];
+
+  it('command() reports the row and its position in `items`, whatever the query shows', () => {
+    const activated: CommandItemActivateDetail[] = [];
+    const queries: string[] = [];
+    const template = command({
+      items,
+      label: 'Commands',
+      onItemActivate: (detail) => activated.push(detail),
+      onQueryChange: ({ query }) => queries.push(query),
+    });
+    render(template, document.body);
+    const input = document.querySelector('input')!;
+    type(input, 'close');
+    key(input, 'Enter');
+    expect(activated).toEqual([{ index: 1, item: items[1] }]);
+    expect(queries).toEqual(['close']);
+  });
+
+  it('mountCommand() renders into the host itself and reports through its options', () => {
+    const host = document.createElement('section');
+    document.body.append(host);
+    const onItemActivate = vi.fn();
+    const onQueryChange = vi.fn();
+    const options = {
+      idPrefix: 'palette',
+      items,
+      label: 'Commands',
+      onItemActivate,
+      onQueryChange,
+    };
+    const handle = mountCommand(host, options);
+    handle.focus();
+    const input = host.querySelector('input')!;
+    expect(document.activeElement).toBe(input);
+    expect(host.querySelector('[role="grid"]')!.id).toBe('palette-grid');
+    type(input, 'file');
+    key(input, 'ArrowDown');
+    key(input, 'Enter');
+    expect(onQueryChange).toHaveBeenCalledExactlyOnceWith({ query: 'file' });
+    expect(onItemActivate).toHaveBeenCalledExactlyOnceWith({ index: 1, item: items[1] });
+    // The active row is clamped into the rows that are left, and the query stays.
+    handle.configure({ ...options, items: items.slice(0, 1), label: 'Files' });
+    expect(input.value).toBe('file');
+    expect(input.getAttribute('aria-label')).toBe('Files');
+    key(input, 'Enter');
+    expect(onItemActivate).toHaveBeenLastCalledWith({ index: 0, item: items[0] });
   });
 });

@@ -4,21 +4,19 @@
 // `checkbox-switch-required.browser.test.ts`; jsdom has no `setValidity`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CheckboxElement, type CheckboxConfiguration } from './checkbox.js';
+import { type CheckboxElement, defineCheckbox } from './checkbox.js';
 import { descriptionIdOf } from './error-description.test.support.js';
-import { SwitchElement, type SwitchConfiguration } from './switch.js';
+import { defineSwitch, type SwitchElement } from './switch.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-checkbox')) customElements.define('sb-checkbox', CheckboxElement);
-  if (!customElements.get('sb-switch')) customElements.define('sb-switch', SwitchElement);
+  defineCheckbox();
+  defineSwitch();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-// What both elements accept, so one configuration can be assigned to either.
-type Config = CheckboxConfiguration & SwitchConfiguration;
 type Host = CheckboxElement | SwitchElement;
 
 const cases = [
@@ -29,10 +27,13 @@ const cases = [
 
 describe.each(cases)('$tag required and error display ($control, layout: $layout)', (c) => {
   const layout = 'layout' in c ? { layout: c.layout } : {};
-  function mount(config: Partial<Config>): Host {
-    const el = document.createElement(c.tag);
+  function mount(options: Partial<CheckboxElement>): Host {
+    const el = Object.assign(document.createElement(c.tag), {
+      label: 'Accept terms',
+      ...layout,
+      ...options,
+    });
     document.body.append(el);
-    el.configuration = { checked: false, label: 'Accept terms', ...layout, ...config };
     return el;
   }
 
@@ -45,14 +46,15 @@ describe.each(cases)('$tag required and error display ($control, layout: $layout
     expect(el.querySelector('[id$="-label"]')!.textContent!.trim()).toBe('Accept terms *');
   });
 
-  it('shows neither when not required, and drops them when required is removed', () => {
+  it('shows neither when not required, and drops them when required is removed', async () => {
     const el = mount({});
     expect(el.querySelector('[data-required-marker]')).toBeNull();
     expect(el.querySelector(c.control)!.hasAttribute('aria-required')).toBe(false);
-    const base = { checked: false, label: 'Accept terms', ...layout };
-    el.configuration = { ...base, required: true };
+    el.required = true;
+    await el.updateComplete;
     expect(el.querySelector('[data-required-marker]')).not.toBeNull();
-    el.configuration = { ...base, required: false };
+    el.required = false;
+    await el.updateComplete;
     expect(el.querySelector('[data-required-marker]')).toBeNull();
   });
 

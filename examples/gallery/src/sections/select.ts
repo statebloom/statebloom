@@ -5,8 +5,8 @@ import {
   selectTriggerClass,
   type SelectSize,
 } from '@statebloom/ui/select';
-import { defineSelect, type SelectChangeDetail } from '@statebloom/view/overlays';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { defineSelect, type SelectElement } from '@statebloom/view/overlays';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -92,16 +92,20 @@ export const section: GallerySection = {
     defineSelect();
     const country = signal('fr');
     const topics = signal<readonly string[]>(['security']);
-    return html`<div class="gallery-grid">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Single, with a disabled option</h3>
+    return html`<div class="sb-grid">
+      <p class="mt-4 mb-4">
+        The trigger shows the label of the chosen option in place of the text written in it. Its
+        <code>textContent</code> stays that text, so read <code>value</code> of the
+        <code>&lt;sb-select&gt;</code>.
+      </p>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Single, with a disabled option</h3>
         <span id="select-country-label">Country</span>
         <sb-select
           class=${selectClass()}
           name="country"
           value="fr"
-          @change=${(event: CustomEvent<SelectChangeDetail>) =>
-            country.set(event.detail.value ?? '')}
+          @change=${(event: Event) => country.set((event.currentTarget as SelectElement).value)}
         >
           <sb-select-trigger
             aria-labelledby="select-country-label"
@@ -115,15 +119,15 @@ export const section: GallerySection = {
         </sb-select>
         ${readout('Current value', () => country() || '(none)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Multiple</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Multiple</h3>
         <span id="select-topics-label">Topics</span>
         <sb-select
           class=${selectClass()}
           multiple
           name="topics"
           .values=${['security']}
-          @change=${(event: CustomEvent<SelectChangeDetail>) => topics.set(event.detail.values)}
+          @change=${(event: Event) => topics.set((event.currentTarget as SelectElement).values)}
         >
           <sb-select-trigger
             aria-labelledby="select-topics-label"
@@ -137,8 +141,8 @@ export const section: GallerySection = {
         </sb-select>
         ${readout('Current values', () => topics().join(', ') || '(none)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Nothing selected</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Nothing selected</h3>
         <span id="select-region-label">Region</span>
         <sb-select class=${selectClass()} name="region">
           <sb-select-trigger
@@ -155,8 +159,8 @@ export const section: GallerySection = {
           </sb-select-content>
         </sb-select>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
         <span id="select-plan-label">Plan</span>
         <sb-select class=${selectClass()} disabled name="plan" value="team">
           <sb-select-trigger aria-labelledby="select-plan-label" class=${selectTriggerClass()}
@@ -172,8 +176,8 @@ export const section: GallerySection = {
       </div>
       ${SIZES.map(
         ([size, title]) =>
-          html`<div class="gallery-stack">
-            <h3 class="gallery-label">${title}</h3>
+          html`<div class="sb-stack">
+            <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
             <span id=${`select-size-${size}-label`}>Shirt size (${size})</span>
             <sb-select class=${selectClass()} name=${`size-${size}`} value="m">
               <sb-select-trigger

@@ -1,21 +1,23 @@
-// The `@statebloom/view/overlays` subpath barrel: the headless overlay shells. The modal
+// The `@statebloom/view/overlays` entry point: the headless overlay shells. The modal
 // `OverlayElement` (native `<dialog>` + focus trap), the non-modal `PopoverElement`, the
 // `TooltipElement` and `MenuElement` (WAI-ARIA APG behavior over light-DOM children), the
 // `ToasterElement` + its framework-free `toast` pub/sub bus, and the `ComboboxElement`
 // searchable-select. Positioning/motion go through `AnchorController` / `AnimationController`; no
-// primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: the
-// aria-label strings on the overlay/toaster and
-// their locale-change re-render are host-injected via `configureDefaultOverlayMessages` /
-// `refreshMountedOverlays`, and every element registers explicitly through a caller-invoked
-// `defineXxx()` helper (never a module-load side-effect). Also re-exported through the root barrel;
-// this subpath is a tree-shakeable subset of the root export, like `forms` / `signals`.
+// primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: built-in
+// text comes from the message catalog (`@statebloom/view/messages`), and every element registers
+// explicitly through a caller-invoked
+// `defineXxx()` helper (never a module-load side-effect). None of it is on the root entry.
 export {
   OverlayElement,
   OVERLAY_DEFAULT_TAG,
   defineOverlay,
-  type OverlayConfiguration,
+  type OverlayPlacement,
   type OverlaySize,
 } from './overlay-element.js';
+// Where Tab goes and focus without scrolling, for an element that closes itself and has to leave
+// focus somewhere (`sb-callout` of `@statebloom/ui`).
+export { tabOrder } from './tabbable.js';
+export { focusTransiently } from '../transient-focus.js';
 export { PopoverElement, POPOVER_DEFAULT_TAG, definePopover } from './popover-element.js';
 export { TooltipElement, TOOLTIP_DEFAULT_TAG, defineTooltip } from './tooltip-element.js';
 export { MenuElement, MENU_DEFAULT_TAG, defineMenu } from './menu-element.js';
@@ -35,8 +37,8 @@ export { ToasterElement, TOASTER_DEFAULT_TAG, defineToaster } from './toaster-el
 export {
   ComboboxElement,
   COMBOBOX_DEFAULT_TAG,
+  combobox,
   defineCombobox,
-  type ComboboxConfiguration,
   type ComboboxOption,
 } from './combobox.js';
 // The generic command primitive: a filtered, keyboard-navigated command list (combobox input +
@@ -45,14 +47,16 @@ export {
 export {
   CommandElement,
   COMMAND_DEFAULT_TAG,
-  DEFAULT_EMPTY_LABEL,
   command,
-  defaultResultsLabel,
   defineCommand,
   filterCommandItems,
-  type CommandConfiguration,
+  mountCommand,
+  type CommandFilter,
   type CommandHandle,
   type CommandItem,
+  type CommandItemActivateDetail,
+  type CommandOptions,
+  type CommandQueryChangeDetail,
 } from './command-element.js';
 export {
   SelectElement,
@@ -64,7 +68,6 @@ export {
   defineSelect,
   type SelectContext,
   type SelectItemHandle,
-  type SelectChangeDetail,
 } from './select.js';
 export {
   subscribeToastRetractions,
@@ -75,9 +78,4 @@ export {
   type ToastOptions,
   type ToastType,
 } from './toast.js';
-export {
-  configureDefaultOverlayMessages,
-  refreshMountedOverlays,
-  type OverlayMessages,
-} from './overlay-messages.js';
 export { clampedStep, scrollActiveIntoView } from './list-active-index.js';

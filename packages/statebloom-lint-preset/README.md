@@ -1,7 +1,7 @@
 # statebloom-lint-preset
 
-The oxlint config + ast-grep rule pack for StateBloom's view-layer authoring patterns, so the
-framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
+The oxlint config, the ast-grep rule pack and the template check for StateBloom's view-layer authoring
+patterns, so the framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
 reinvent the same checks locally.
 
 ## Why oxlint + ast-grep
@@ -11,7 +11,8 @@ directly: no ESLint flat-config translation layer and no second lint engine to k
 `ast-grep` (0.44.0+) is a single static binary with no Node runtime dependency, which matters for a
 preset that other, non-Node StateBloom consumers might one day want to run standalone.
 
-Most of this package is pure YAML (ast-grep rules) plus a `.jq` script, with no build step. The one
+Most of this package is pure YAML (ast-grep rules), plain `.mjs` (the template check) and a `.jq` script,
+with no build step. The one
 exception is `oxlint/preset.ts` (oxlint config, `typescript/no-explicit-any`): oxlint's own TS/JS
 config loader can execute the raw `.ts` source directly via Node's native type-stripping when
 imported by relative path (as this repo's own root `oxlint.config.ts` does) — but Node refuses
@@ -24,6 +25,68 @@ So `oxlint/preset.ts` does have a `tsc` build (`dist/oxlint/preset.js` +
 `.ts` source directly, unaffected.
 
 The repo pins `ast-grep` as the root devDependency `@ast-grep/cli` (0.51.3 or later; it honours `// ast-grep-ignore`). `pnpm run` puts `node_modules/.bin` first on `PATH`, so the repo's scripts, and the justfile recipes that call them, use that pinned binary and never a system one.
+
+## Template check
+
+`statebloom-templates` checks what `tsc` does not look into: the markup of `` html`...` `` templates.
+
+```bash
+npx --no statebloom-templates         # reads ./tsconfig.json
+npx --no statebloom-templates -p app  # reads app/tsconfig.json
+```
+
+It reports an unknown tag, attribute, property or event, a value or an attribute text of the wrong type,
+a listener for another event type, and a tag whose declaring module the file does not import. A finding
+has the form `file(line,column): error <rule>: <message>`. The exit status is 0 without a finding, 1 with
+one, and 2 when the check could not run. It needs `typescript` 6 or later, `@ast-grep/cli` and
+`@statebloom/view` in the project. A comment with `statebloom-templates-ignore` on the line above a
+finding, or above its template, keeps the line.
+
+**How it works.** `templates/rewrite.mjs` turns each binding into a typed call, on the same line:
+`` html`<sb-button .label=${text}>` `` gets `$.property<'sb-button', 'label'>(text)` around the value.
+`templates/check.mjs` writes the result into a temporary copy of the project, runs the project's own
+`tsc` there, and maps each error back. The types are `TemplateChecks` in `@statebloom/view/element`
+(`packages/view/src/template-checks.ts`). They read `HTMLElementTagNameMap` and the declaration of each
+element, so there is no list of elements to keep.
+
+A name comes from the type of the element:
+
+- A `defineView` element and every element of the library declare their attributes and events.
+- Any other custom element has an attribute for each property it adds, in kebab case. For an attribute
+  without a property, add the member `templateSurface` with `AttributesWithoutProperty`, both from
+  `@statebloom/view/element`.
+- An event of another library goes on `HTMLElementEventMap`.
+
+**What it does not check.** The attribute text of a native element (`<button type="buton">`), the
+attributes of SVG and MathML, a value that only exists at run time, `.tsx` files, and a template whose
+tag function is not called `html`, `svg` or `mathml`. A path alias from `imports` in `package.json` turns
+the check for a missing import off for the files that reach it.
+
+**Why it is not `lit-analyzer`.** The scaffold used `lit-analyzer` and `ts-lit-plugin` before. Measured on
+2026-12-27 with `lit-analyzer` 2.0.3:
+
+- It cannot read a type that is derived from another one. It reported every declared attribute and
+  property of the library's elements, and of a component typed with `ElementOf<typeof View>`, as
+  unknown.
+- It loads the classic compiler API, which the `typescript` 7 package does not have. It held the scaffold
+  on TypeScript 6.
+- Its last release is from January 2024.
+
+These were considered in its place:
+
+- _Generated interfaces that `lit-analyzer` can read._ They would cover the library. A component
+  of the application would still need a copy written by hand in place of `ElementOf`. The other two
+  points stay.
+- _A check over the manifests, or more ast-grep rules._ Both see names and no types, and neither sees a
+  component of the application.
+- _A TypeScript 7 content mapper._ It would show findings in the editor. TypeScript 7.1 refuses one for
+  `.ts` files.
+- _`ts7-lit-analyzer`, a rewrite on the TypeScript 7 API._ It was not published on npm and had one
+  contributor. Look at it again when it has a release: it aims at an editor extension, which this check
+  does not have.
+
+What was lost with `ts-lit-plugin` is the finding in the editor while you type. The scaffold has a VS Code
+task that puts the findings into the Problems panel instead.
 
 ## Rules
 
@@ -38,10 +101,9 @@ own subscribe/render/teardown lifecycle; it must compose `MountHost` (directly, 
 correctness guarantees the protocol exists to provide, instead of a bespoke copy of the pattern that
 can silently regress (the exact class of bug — an async-rebuild race — ADR-0006 cites as motivation).
 
-The rule checks only a file that imports `MountHost` or `ReactiveController` from `@statebloom/view`
-(or one of its subpaths). Such a file has opted into the protocol. A file without either import, for
-example an app that follows the lean `@statebloom/view/view` entry and builds components with
-`defineView`, can export `mount*` helpers without a report. In a checked file the rule matches the
+The rule checks only a file that imports `MountHost` or `ReactiveController` from
+`@statebloom/view/controllers`. Such a file has opted into the protocol. A file without either import,
+for example an app that builds its components with `defineView`, can export `mount*` helpers without a report. In a checked file the rule matches the
 violation directly: an exported `mount*` function whose entire body never
 references the `MountHost` identifier. A function that only creates a custom element with
 `document.createElement(...)`, configures it and appends it (`append`/`appendChild`, with no
@@ -202,6 +264,41 @@ not read `.tsx`, and a StateBloom template lives in `.ts`.
 **Tested via `ast-grep test`** (`rule-tests/<rule>-test.yml` + `rule-tests/__snapshots__/`): each
 test file holds `valid` cases that must not fire (the correct form, and the near-misses each rule
 is built to skip) and `invalid` cases that must.
+
+### Security rules (ast-grep, `rules/<rule>.yml`)
+
+**Pattern doc:** the [security model](https://docs.statebloom.dev/security/). `render()` refuses a
+bound value that would run as script (SB209). These rules report the same mistake before the code
+runs, and the import of the lit-html directives that `render()` does not check.
+
+| Rule                      | Code  | Severity | Reports                                                                                                  | Fix                                 |
+| ------------------------- | ----- | -------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `event-handler-attribute` | SB210 | error    | a value in an `on*` attribute, such as `onclick=${save}`                                                 | `@click=${save}`                    |
+| `unmarked-markup-binding` | SB211 | error    | a value in `srcdoc`, `.srcdoc`, `.innerHTML`, `.outerHTML` or a script's text, without `trustedHtml()`   | a template, or `trustedHtml(value)` |
+| `unmarked-script-address` | SB212 | error    | a value in `src`, `href` or `xlink:href` of a `<script>`, without `trustedUrl()`                         | a static address, or `trustedUrl()` |
+| `unsafe-directive-import` | SB213 | error    | an import of `unsafeHTML`, `unsafeSVG`, `unsafeMathML` or `unsafeStatic`, from `lit-html` or `lit` paths | a template, or `trustedHtml(value)` |
+
+**URL attributes are left to the runtime.** No rule reports `href=${url}`, `action=${url}`, a frame's
+`src` or another URL attribute. Whether a URL is safe depends on its value, which ast-grep cannot
+read, and a rule on every `href` would only be noise. `render()` checks the value, and `safeUrl()`
+checks a link that comes from data.
+
+What these rules cannot see, beyond the limits above:
+
+- A value passes when it is a call of the wrapper, `nothing`, `noChange`, `undefined`, `null`, `''`,
+  or a ternary of those. A marked value kept in a variable, or a `TrustedHTML` or `TrustedScriptURL`
+  from your own policy, is reported: call `trustedHtml()` or `trustedUrl()` in the binding, which
+  takes the policy value too.
+- Only the first value of an attribute or of a script's text is checked.
+- A finding is on the bound value. To keep one, put `// ast-grep-ignore: <rule-id>` inside the `${}`,
+  on the line above the value.
+- `event-handler-attribute` matches the names of events that Chromium, Firefox and WebKit have
+  handlers for, so `online` and `one` on a custom element pass.
+- A tag whose name is itself bound is not read.
+
+**Tested via `ast-grep test`** (`rule-tests/<rule>-test.yml` + `rule-tests/__snapshots__/`).
+`packages/view/src/script-sinks.lint.node.test.ts` also checks that every position the runtime guard
+always refuses has a failing fixture.
 
 ### `typescript/no-explicit-any` (oxlint config entry, `oxlint/preset.ts`)
 

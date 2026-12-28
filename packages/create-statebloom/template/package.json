@@ -5,8 +5,7 @@
   "description": "StateBloom app scaffold: a defineView hello counter (signal), a createLocalStore todo example (computed) and a keyboard-operable rename example with its own accessibility test, mounted into index.html by src/app.ts.",
   "type": "module",
   "comments": {
-    "typescript": "TypeScript 6, not 7, on purpose. typescript@7's package exposes no classic compiler API and ships no tsserver, and the two template-diagnostics tools below need both: lit-analyzer (the `lint` script) loads `typescript` at startup, and ts-lit-plugin (the tsconfig.json plugin) runs inside your editor's tsserver. Move to 7 once those tools support it.",
-    "lit-analyzer": "Type-checks the markup inside html`...` templates, which tsc does not look inside. Configured by the ts-lit-plugin entry in tsconfig.json; part of `npm run lint`.",
+    "statebloom-lint-preset": "The lint rules, and `statebloom-templates`: the check of the markup inside html`...` templates, which tsc does not look inside. It runs this project's own tsc on a copy where each binding is a typed expression, so it needs no TypeScript plugin and follows your TypeScript version. Part of `npm run lint`.",
     "axe-core": "With @testing-library/dom and @testing-library/user-event: the accessibility test kit src/rename-title.a11y.test.ts uses. user-event sends real keyboard and focus event sequences; axe-core scans the rendered markup.",
     "@ast-grep/cli": "The ast-grep binary for the last step of `npm run lint`, `ast-grep scan src`, which runs statebloom-lint-preset's rules (sgconfig.yml) against mistakes that otherwise show only at runtime. Its install script puts the native binary in place: pnpm-workspace.yaml allows it for pnpm, `trustedDependencies` for Bun.",
     "verify": "`npm run verify` is statebloom-verify from @statebloom/testing: typecheck, template diagnostics, lint, index.html booted in happy-dom (coded dev diagnostics and errors fail it), an axe scan and the *.a11y.test.ts files, in that order, stopping at the first problem with its fix. `npm run verify -- --browser` also loads the dev server in Chromium (install @playwright/test and run `npx --no playwright install chromium` first)."
@@ -14,8 +13,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint . && lit-analyzer src && ast-grep scan src",
+    "lint": "oxlint . && statebloom-templates && ast-grep scan src",
     "test": "vitest run",
     "verify": "statebloom-verify"
   },
@@ -33,10 +33,8 @@
     "statebloom-lint-preset": "^0.1.0",
     "axe-core": "^4.13.0",
     "happy-dom": "^21.0.4",
-    "lit-analyzer": "^2.0.3",
     "oxlint": "^1.57.0",
-    "ts-lit-plugin": "^2.0.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.3.7",
     "vitest": "^5.0.5"
   },

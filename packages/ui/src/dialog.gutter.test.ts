@@ -30,7 +30,7 @@ const sizes: readonly (readonly [OverlaySize, number])[] = [
 
 const surface = (size: OverlaySize): DOMRect => {
   handle = dialog({
-    title: 'Delete project',
+    heading: 'Delete project',
     message: 'This cannot be undone.',
     size,
     onClose() {},

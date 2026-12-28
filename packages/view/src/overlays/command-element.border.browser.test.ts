@@ -10,7 +10,8 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 const stylesheet = ['styles.css', 'themes/catppuccin.css']
   .map((file) =>
@@ -21,38 +22,38 @@ const stylesheet = ['styles.css', 'themes/catppuccin.css']
 const entry = `
 import { defineCommand } from ${overlaySource('command-element.ts')};
 defineCommand();
-document.getElementById('palette').configuration = {
+Object.assign(document.getElementById('palette'), {
   label: 'Commands',
-  items: ['one', 'two', 'three'].map((id) => ({ id, label: id, run: () => {} })),
-};
-document.getElementById('disabled').configuration = {
+  items: ['one', 'two', 'three'].map((id) => ({ id, label: id })),
+});
+Object.assign(document.getElementById('disabled'), {
   label: 'Unavailable commands',
   items: ['four', 'five'].map((id) => ({
-    id, label: id, disabled: true, shortcut: 'K', group: 'Group', run: () => {},
+    id, label: id, disabled: true, shortcut: 'K', group: 'Group',
   })),
-};
+});
 window.ready = true;
 `;
 
-let server: FixtureServer;
+let server: PolicyPage;
 let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
   server = await serveFixture(
     entry,
-    '<sb-command id="palette"></sb-command><sb-command id="disabled"></sb-command>'
+    '<sb-command id="palette"></sb-command><sb-command id="disabled"></sb-command>',
+    { css: stylesheet }
   );
   browser = await chromium.launch();
   page = await browser.newPage();
   await page.goto(server.url);
   await page.waitForFunction(() => 'ready' in window);
-  await page.addStyleTag({ content: stylesheet });
 }, scaled(60_000));
 
 afterAll(async () => {
   await browser?.close();
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 describe('command row borders without a CSS reset', () => {

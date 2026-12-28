@@ -1,0 +1,26 @@
+{
+  // "Tasks: Run Task", "Check templates" puts what `statebloom-templates` finds into the Problems panel,
+  // at the place in the template. README.md, "Editor setup and template diagnostics".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Check templates",
+      "type": "shell",
+      "command": "npx --no statebloom-templates",
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": {
+        "owner": "statebloom-templates",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.+?)\\((\\d+),(\\d+)\\): (error) ([a-z-]+): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "code": 5,
+          "message": 6
+        }
+      }
+    }
+  ]
+}

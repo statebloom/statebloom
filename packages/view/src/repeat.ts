@@ -25,6 +25,9 @@ const LitRepeat = /* @__PURE__ */ getDirectiveClass(
 ) as unknown as typeof RepeatDirective;
 
 class Repeat extends LitRepeat {
+  /** Read by `render()`: the caller passed each row through `processValue`, so it is not walked again. */
+  static readonly rowsWalked = true;
+
   override update<T>(
     part: ChildPart,
     args: [Iterable<T>, KeyFn<T> | ItemTemplate<T>, ItemTemplate<T>]
@@ -43,5 +46,9 @@ class Repeat extends LitRepeat {
   }
 }
 
-/** `repeat(items, keyFn, template)`, as lit-html's, without the marker a removed row leaves there. */
+/**
+ * `repeat(items, keyFn, template)`, as lit-html's, without the marker a removed row leaves there.
+ * lit-html commits the rows itself, out of reach of `render()`, so `template` must return what
+ * `processValue` (`render.ts`) made of each row.
+ */
 export const repeat = /* @__PURE__ */ directive(Repeat) as typeof litRepeat;

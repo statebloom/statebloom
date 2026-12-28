@@ -6,7 +6,7 @@ runtime ships the element/render/signals/forms machinery with no opinion on appe
 ships 35 generic, **domain-free** primitives. All but `tabs` render with a real look; `tabs` renders only
 the tab strip with no classes of its own, and `tabClass` is where you style it.
 
-**No application-domain coupling crosses this boundary**: no i18n, no copy policy, no
+**No application-domain coupling crosses this boundary**: no i18n library, no copy policy, no
 signals/experiment/notice domain type. What ships is generic; what is
 Application-specific components are not part of this package (see "Scope" below).
 
@@ -33,26 +33,55 @@ A Tailwind build of this entry contains `.border-border-control` and `.bg-succes
 `@source` lines it contains neither. No Tailwind pipeline? Use `styles.css` instead (see "No-build /
 island styling" below), never both.
 
-**2. Register icons and elements.** The custom-element primitives are inert `HTMLElement`s until you
-register them: importing a module has no side effect, so call its `define*()` once at boot. Icons
-are named by string; your host supplies the glyphs with `registerIcons` (from `@statebloom/view`):
+**2. Write the HTML.** Where an element takes a native control, write the control yourself. It keeps
+its value, events and place in the form, and it works before scripts load. The element gives it its
+look and what is missing around it:
 
-```ts
-import { registerIcons, svg } from '@statebloom/view';
-import { defineTabs } from '@statebloom/ui';
-
-registerIcons({ User: svg`<path d="…" />` });
-defineTabs(); // registers <sb-tabs>; pass a tag, e.g. defineTabs('app-tabs'), to rename it
-
-const tabs = document.createElement('sb-tabs');
-tabs.configuration = {/* see TabsConfiguration */};
-document.body.append(tabs);
+```html
+<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>
+<sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
 ```
 
-**3. Template-function primitives** return a lit `TemplateResult` (or a class string) and need no
-registration: `render(button({ variant: 'primary' }, 'Save'), host)`. Each one also comes as an
-element, for a page or framework that does not render lit templates: see
-[Elements for the template functions](#elements-for-the-template-functions).
+Or write attributes, and the element renders the control. Nothing shows before scripts load:
+
+```html
+<sb-input label="Email" name="email" type="email" required></sb-input>
+```
+
+**3. Register the elements.** They are inert until you register them: importing a module has no side
+effect, so call its `define*()` once at boot. A list, such as the tabs, is a property. No element
+needs an icon catalog; see [Icons](#icons-your-glyphs-or-the-built-in-ones) to use your own.
+
+```ts
+import { defineButton, defineInput, defineTabs } from '@statebloom/ui';
+
+defineButton();
+defineInput(); // registers <sb-input>; pass a tag, e.g. defineInput('app-input'), to rename it
+defineTabs();
+
+const sections = document.querySelector('sb-tabs')!;
+sections.tabs = [
+  { content: 'Files', value: 'files' },
+  { content: 'Mail', value: 'mail' },
+];
+sections.addEventListener('change', () => show(sections.value));
+```
+
+**In a lit template**, each component is a typed function. `button()`, `badge()` and the other
+stateless ones return their markup and need no registration. The functions of stateful elements,
+such as `input()`, write the tag and register it:
+
+```ts
+html`${input({ label: 'Email', name: 'email', onChange: (email) => save(email) })}
+${button({ tone: 'info', type: 'submit' }, 'Subscribe')}`;
+```
+
+**In a framework**, write the tag. `defaultValue` starts a field, `value` drives it, and a page
+rendered on a server needs `defer-hydration`: see
+[Attributes, properties and events](#attributes-properties-and-events) and the "Coming from" page of
+your framework at <https://docs.statebloom.dev/coming-from-react/>.
 
 **4. Load the merge entry** if you pass classes that conflict with a primitive's own through
 `class` (`button({ class: 'px-8' })`): `import '@statebloom/ui/merge';` once at boot. Without it
@@ -61,7 +90,8 @@ says what it costs and when an override still loses.
 
 ### Components
 
-Kind: **element** = custom element, call the `define*` first, then set `.configuration`;
+Kind: **element** = custom element, call the `define*` first, then write its attributes and
+properties (see [Attributes, properties and events](#attributes-properties-and-events));
 **template** = function returning a `TemplateResult`; **class** = function returning a Tailwind class
 string for your own markup; **handle** = imperative function returning a handle (mounts its own element).
 A module with two kinds has the same component in both forms; use the element where you do not write
@@ -70,18 +100,22 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 
 | Module / subpath    | Kind              | Entry point(s)                                                                                                                                                    | Default tag         |
 | ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `avatar`            | element           | `defineAvatar`                                                                                                                                                    | `sb-avatar`         |
-| `checkbox`          | element           | `defineCheckbox`                                                                                                                                                  | `sb-checkbox`       |
-| `date-picker`       | element           | `defineDatePicker`                                                                                                                                                | `sb-date-picker`    |
-| `input`             | element           | `defineInput`                                                                                                                                                     | `sb-input`          |
-| `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
-| `slider`            | element           | `defineSlider`                                                                                                                                                    | `sb-slider`         |
-| `switch`            | element           | `defineSwitch`                                                                                                                                                    | `sb-switch`         |
-| `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
-| `textarea`          | element           | `defineTextarea`                                                                                                                                                  | `sb-textarea`       |
+| `avatar`            | element           | `defineAvatar`, `avatar`                                                                                                                                          | `sb-avatar`         |
+| `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
+| `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
+| `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`     |
+| `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
+| `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
+| `number-input`      | element           | `defineNumberInput`, `numberInput`                                                                                                                                | `sb-number-input`   |
+| `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
+| `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
+| `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`           |
+| `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
+| `app-shell`         | element           | `defineAppShell`, `appShell`                                                                                                                                      | `sb-app-shell`      |
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
 | `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
 | `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`         |
+| `callout`           | element           | `defineCallout`, `callout`, `calloutClass`                                                                                                                        | `sb-callout`        |
 | `card`              | template, element | `card`, `cardClass`, `defineCard`                                                                                                                                 | `sb-card`           |
 | `data-list`         | template, element | `dataList`, `dataListClass`, `defineDataList`                                                                                                                     | `sb-data-list`      |
 | `emptyState`        | template, element | `emptyState`, `emptyStateClass`, `defineEmptyState`                                                                                                               | `sb-empty-state`    |
@@ -90,6 +124,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `pagination`        | template, element | `pagination`, `paginationRange`, `definePagination`                                                                                                               | `sb-pagination`     |
 | `progress`          | template, element | `progress`, `progressClass`, `defineProgress`                                                                                                                     | `sb-progress`       |
 | `reject-notice`     | template, element | `rejectNotice`, `rejectNoticeClass`, `rejectNoticeItemClass`, `defineRejectNotice`                                                                                | `sb-reject-notice`  |
+| `side-nav`          | element           | `defineSideNav`, `sideNav`                                                                                                                                        | `sb-side-nav`       |
 | `skeleton`          | template, element | `skeleton`, `skeletonClass`, `defineSkeleton`                                                                                                                     | `sb-skeleton`       |
 | `sparkline`         | template, element | `sparkline`, `SparklineOptions`, `defineSparkline`                                                                                                                | `sb-sparkline`      |
 | `spinner`           | template, element | `spinner`, `spinnerClass`, `defineSpinner`                                                                                                                        | `sb-spinner`        |
@@ -102,8 +137,8 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `segmented-control` | class             | `segmentedControlClass`, `segmentedItemClass`                                                                                                                     | n/a                 |
 | `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                 |
 | `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                 |
-| `checkbox-group`    | handle, element   | `checkboxGroup`, `checkboxGroupSummaryState`, `defineCheckboxGroup`                                                                                               | `sb-checkbox-group` |
-| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`                                                                                                                             | n/a                 |
+| `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group` |
+| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                 |
 | `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                 |
 
 `cn` (the class merge) and `composeDescribedBy` are exported from the root as well. The element
@@ -120,6 +155,7 @@ choice of markup arrangement is `layout` and a choice of outline is `shape`. The
 | `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `destructive` |                                        |
 | `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
 | `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
+| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
 | `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
 | `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
 | `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`           |                                        |
@@ -151,7 +187,7 @@ model (`guides/design_system_authoring.md`):
 
 - Factories emit **Tailwind-v4 utility class strings** bridged to `@theme` design tokens (e.g.
   `bg-success-strong`, `text-app-fg`, `data-[highlighted]:bg-accent-soft`, `border-border-control`).
-- Elements render into the **light DOM** (no shadow root) and expose state through **two channels,
+- Elements render into the **light DOM** (the text of `<sb-select-trigger>` is the one exception) and expose state through **two channels,
   chosen by what kind of node carries the state** (ADR-0008 §6 and §7):
   - **A real custom element** exposes its own state as a **custom state** on
     `ElementInternals.states`, styled `:state(name)`. It cannot be forged from consumer code, because the
@@ -182,34 +218,39 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 
 <!-- generated:ui-styling-hooks -->
 
-| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                      | Custom properties read                                                                                                         | `size`         |
-| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                               | none           |
-| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--spacing`                                                                                                                    | `sm` `md` `lg` |
-| `sb-card`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-checkbox`         | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-disabled` `data-state`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong` `--accent-contrast`                                                                                          | none           |
-| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-date-picker`      | none                                                 | `data-dp-dialog` `data-dp-trigger` `data-dp-input` `data-invalid` `data-dp-day` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--accent-strong` `--accent-contrast`                                                                                          | none           |
-| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--border` `--surface-muted`                                                                                                   | none           |
-| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `lg` `sm`      |
-| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-input`            | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-input-otp`        | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
-| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
-| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--surface-muted` `--accent-strong` `--neutral-strong` `--info-strong` `--success-strong` `--warning-strong` `--danger-strong` | `sm` `md` `lg` |
-| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                           | none           |
-| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-disabled` `data-dragging` `data-name` `data-thumb-index`                                                                                                                                                                                                                                           | `--surface-muted` `--accent-strong`                                                                                            | none           |
-| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--surface-muted`                                                                                                              | none           |
-| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-switch`           | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
-| `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                           | none           |
-| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
-| `sb-textarea`         | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
+| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Custom properties read                                                                                                                              | `size`         |
+| --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `sb-app-shell`        | none                                                 | `data-app-shell-toggle` `data-state` `data-app-shell-measure`                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-control-md` `--sb-target-min` `--spacing` `--app-shell-top`                                                                                   | none           |
+| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-radius-sm`                                                                                                                                    | none           |
+| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-callout`          | none                                                 | `data-callout-text` `data-tone`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
+| `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                                       | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | none           |
+| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-placement` `data-invalid` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
+| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-border` `--sb-surface-muted`                                                                                                | none           |
+| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `lg` `sm`      |
+| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-file-input`       | none                                                 | `data-invalid` `data-state` `data-file-remove` `data-dragging`                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-control-md` `--sb-target-min`                                                                                                                 | none           |
+| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
+| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-number-input`     | none                                                 | `data-invalid` `data-disabled` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
+| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
+| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                                         | none                                                                                                                                                | none           |
+| `sb-side-nav`         | none                                                 | `data-current`                                                                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-target-min`                                                                                                                                   | none           |
+| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                                            | `--sb-target-min` `--sb-surface-muted` `--sb-accent-strong` `--spacing`                                                                             | none           |
+| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-surface-muted`                                                                                                                                | none           |
+| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                                    | `--sb-accent-strong` `--sb-target-min`                                                                                                              | none           |
+| `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | none           |
+| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                                               | `--sb-target-min`                                                                                                                                   | none           |
+| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
 
 <!-- /generated:ui-styling-hooks -->
 
@@ -219,7 +260,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 - "Custom properties read" lists the `var(--…)` reads in the element's own module. Colours that
   arrive through utility classes (`bg-accent-strong`) are tokens from `tokens.css` and are not listed
   here.
-- `size` lists the values of the `size` option in the element's configuration.
+- `size` lists the values of the element's `size` attribute.
 - The compound elements these primitives compose (`sb-radio`, `sb-toggle`, the accordion and select
   parts, `sb-overlay`) belong to `@statebloom/view`. Their `:state()` names and events are in that
   package's `custom-elements.json`.
@@ -290,8 +331,8 @@ only**; the `@statebloom/view` core takes no `tailwind-merge` dependency (it shi
 
 **Per-component byte budget (gzip, `src/cn.node.test.ts`).** Importing only the template function,
 bundled with vite, minified ESM, browser: `skeleton` 3,746 → ≤ 4,400; `badge` 4,012 → ≤ 4,700; `card`
-3,953 → ≤ 4,700; `button` 5,860 → ≤ 6,600; `dialog` 13,015 → ≤ 13,200; the merge entry alone is 9,904.
-The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module.
+3,953 → ≤ 4,700; `button` 7,768 → ≤ 8,900; `dialog` 26,321 → ≤ 27,500; the merge entry alone is 9,904.
+The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `dialog()` creates an `<sb-overlay>`, which is in its number.
 
 `cn` is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
 `text-2xs`, `duration-fast`/`-base`/`-slow`, `ease-standard`, `rounded-control`, `rounded-surface`,
@@ -332,16 +373,36 @@ and resolve. This package ships a **runnable starting-point theme**, `@statebloo
 
 `tokens.css` is **minimal**: it defines only the tokens the shipped factories reference, as the OKLCH
 equivalents of a calm-light palette (a coherent baseline), plus dark, high-contrast and
-dark high-contrast variants of the same token names. It is a **starting point**: it has no density
-or motion scales, no 12-step ramps and no named brand themes (a brand accent is a
+dark high-contrast variants of the same token names. It has one other density (see
+"Density" below). It is a **starting point**: it has no 12-step ramps and no named brand themes (a brand accent is a
 recipe, see "A brand accent" below). It does define the full layer
 scale (six `z-*` tiers and four `shadow-*` tiers, see "Structure" below) so a host's sticky header
 or debug overlay stacks in the same order as the primitives. An adopter re-points a single
 `:root` custom property to re-theme every bridged utility. A consuming application can supply its own
-richer theme stylesheet (named themes, 12-step OKLCH ramps, a density knob) as the source of
+richer theme stylesheet (named themes, 12-step OKLCH ramps, more densities) as the source of
 truth and point Tailwind's `@source` at this package so the extracted utilities are still generated
 (the `@source` lines in "Quick start"). The four Catppuccin flavors ship
 beside `tokens.css` as a separate, optional stylesheet (see "Catppuccin themes" below).
+
+### Density: the `data-density` attribute
+
+`data-density="compact"` on `<html>`, or on any element, makes every control inside it smaller: a medium
+button or field is 32px high instead of 40px. The switch keeps its size, and grid rows keep the
+`rowHeight` you give.
+
+```html
+<html data-density="compact"></html>
+```
+
+It sets Tailwind's `--spacing` to `0.2rem` there, so in an application with Tailwind your own spacing
+utilities inside the element tighten too. `tokens.css` sets `--spacing` nowhere else. For another value,
+write `[data-density='compact'] { --spacing: 0.22rem; }`; any other name for the attribute works the same way.
+
+Three properties hold the minimum height of a button, a field and a select trigger: `--sb-control-sm`,
+`--sb-control-md` and `--sb-control-lg` (32, 40 and 48px). `--sb-target-min` is the smallest target: 24px,
+and 44px where any pointer is coarse, so controls are larger on a touch screen. To keep 24px there, set it
+on `:root` inside `@media (any-pointer: coarse)`. These are the sizes in success criteria 2.5.8 (AA) and 2.5.5 (AAA). The
+Tokens page lists every token with its default.
 
 ### Switching themes: the `data-theme` attribute
 
@@ -378,7 +439,7 @@ works on any element, not only `<html>`: the tokens are literal custom propertie
 `data-theme` re-declares them for that subtree and every bridged utility inside it follows.
 
 **Overriding.** Every theme selector is wrapped in `:where()` (zero specificity), so your own
-`:root { --accent-strong: … }` beats the shipped value in **every** theme, whatever the load order.
+`:root { --sb-accent-strong: … }` beats the shipped value in **every** theme, whatever the load order.
 That is rarely what you want for a colour: one value then has to work on the light and the dark
 surfaces. To override one theme only, target it where it is pinned (`[data-theme='dark'] { … }`)
 and where the OS picks it (the same declarations inside `@media (prefers-color-scheme: dark)` on
@@ -386,10 +447,10 @@ and where the OS picks it (the same declarations inside `@media (prefers-color-s
 theme. To pin a page to one theme regardless of the OS (for example a light-only host page
 embedding the island stylesheet), set `data-theme="light"` on `<html>`.
 
-The focus ring follows the accent: `--focus-ring` is `var(--accent-strong)` in every theme, so an
-override of `--accent-strong` moves the ring too. Override `--focus-ring` itself only to give the
+The focus ring follows the accent: `--sb-focus-ring` is `var(--sb-accent-strong)` in every theme, so an
+override of `--sb-accent-strong` moves the ring too. Override `--sb-focus-ring` itself only to give the
 ring a colour of its own, and then in every theme block you override; it needs 3:1 against
-`--app-bg`, `--surface` and `--surface-muted` (WCAG 1.4.11).
+`--sb-app-bg`, `--sb-surface` and `--sb-surface-muted` (WCAG 1.4.11).
 
 **Persisting a choice** is application policy, so it stays in your code. Render the attribute from
 the server when you can (no flash, no script); otherwise set it from a small synchronous script in
@@ -403,11 +464,40 @@ The values live in `tokens.json` as `$extensions["app.statebloom.themes"]` on ea
 (`dark`, `high-contrast`, `dark-high-contrast`); `tokens.css` is generated from it (see "Design
 tokens" below).
 
+### A brand theme from a file
+
+`statebloom-theme` writes a theme for all four modes from the file with your design tokens, and prints what
+became of your brand color. It runs with Node alone.
+
+```bash
+npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+```
+
+Load the file after `styles.css`, or after `tokens.css` in a Tailwind build. It sets only the tokens that
+change, with the selectors `tokens.css` has, so `data-theme` and your own `:root` overrides work as before.
+Load it before `themes/catppuccin.css`, whose flavors then keep their colors.
+
+- `--accent` names the token of your brand color. It becomes `--sb-accent-strong` as it is where it reaches 3:1
+  on the surfaces. Elsewhere its lightness moves to the nearest value that does. The other accent colors take
+  its hue. In the high-contrast modes derived colors aim for 7:1 for text and 4.5:1 for the rest.
+- `--neutral` names a gray that gives surfaces, borders, text and the neutral tone its hue. `--font`,
+  `--heading-font` and `--radius` take a token or a value.
+- The file is DTCG 2025.10 with nested groups and aliases. Colors are `srgb`, `oklch`, `display-p3` or hex
+  strings. With one file per mode, add `--dark`, `--high-contrast` and `--dark-high-contrast`.
+- Figma's export is read as Figma's documentation describes it. It is not tested with a real export.
+- A color the file sets for a StateBloom token, such as `sb.accent.contrast`, wins. If it misses its contrast,
+  the command writes nothing, exits with 1 and names the nearest color of its hue that passes. It exits with 2
+  when it cannot read the options or a file.
+
+[A theme from your brand](https://docs.statebloom.dev/brand-theme/) has the details.
+
 ### A brand accent
+
+This is what the command does for the accent, by hand.
 
 A brand is not a fifth `data-theme` value: `data-theme` picks the mode (light, dark, high
 contrast), and a brand has to look right in each of them. So a brand recipe re-points the six
-`--accent-*` properties once per mode, in the same selectors `tokens.css` uses, in a stylesheet
+`--sb-accent-*` properties once per mode, in the same selectors `tokens.css` uses, in a stylesheet
 loaded after it (or after `styles.css`, whose tokens sit in `@layer theme`):
 
 | Mode               | Pinned by                         | Picked by the OS (no `data-theme`, or `system`)           |
@@ -417,48 +507,48 @@ loaded after it (or after `styles.css`, whose tokens sit in `@layer theme`):
 | high-contrast      | `data-theme="high-contrast"`      | `prefers-contrast: more`                                  |
 | dark-high-contrast | `data-theme="dark-high-contrast"` | `prefers-color-scheme: dark` and `prefers-contrast: more` |
 
-Each mode sets `--accent-soft`, `--accent-soft-border`, `--accent-soft-text`, `--accent-strong`,
-`--accent-strong-hover` and `--accent-contrast`. Keep the lightness of the shipped values for that
+Each mode sets `--sb-accent-soft`, `--sb-accent-soft-border`, `--sb-accent-soft-text`, `--sb-accent-strong`,
+`--sb-accent-strong-hover` and `--sb-accent-contrast`. Keep the lightness of the shipped values for that
 mode and change hue and chroma: the lightness is what carries the contrast. The focus ring needs
-nothing, as it follows `--accent-strong`. This violet example (hue 300)
+nothing, as it follows `--sb-accent-strong`. This violet example (hue 300)
 reaches 7:1 or more for every text pair and for the focus ring in all four modes:
 
 ```css
 /* brand.css: load after @statebloom/ui/tokens.css or styles.css */
 :where(:root, [data-theme='light'], [data-theme='system']) {
-  --accent-soft: oklch(0.9428 0.02 300);
-  --accent-soft-border: oklch(0.8915 0.04 300);
-  --accent-soft-text: oklch(0.3546 0.1 300);
-  --accent-strong: oklch(0.4414 0.14 300);
-  --accent-strong-hover: oklch(0.3866 0.13 300);
-  --accent-contrast: oklch(0.9854 0.005 300);
+  --sb-accent-soft: oklch(0.9428 0.02 300);
+  --sb-accent-soft-border: oklch(0.8915 0.04 300);
+  --sb-accent-soft-text: oklch(0.3546 0.1 300);
+  --sb-accent-strong: oklch(0.4414 0.14 300);
+  --sb-accent-strong-hover: oklch(0.3866 0.13 300);
+  --sb-accent-contrast: oklch(0.9854 0.005 300);
 }
 
 :where([data-theme='dark']) {
-  --accent-soft: oklch(0.254 0.03 300);
-  --accent-soft-border: oklch(0.413 0.07 300);
-  --accent-soft-text: oklch(0.771 0.1 300);
-  --accent-strong: oklch(0.766 0.12 300);
-  --accent-strong-hover: oklch(0.816 0.1 300);
-  --accent-contrast: oklch(0.235 0.012 250);
+  --sb-accent-soft: oklch(0.254 0.03 300);
+  --sb-accent-soft-border: oklch(0.413 0.07 300);
+  --sb-accent-soft-text: oklch(0.771 0.1 300);
+  --sb-accent-strong: oklch(0.766 0.12 300);
+  --sb-accent-strong-hover: oklch(0.816 0.1 300);
+  --sb-accent-contrast: oklch(0.235 0.012 250);
 }
 
 :where([data-theme='high-contrast']) {
-  --accent-soft: oklch(0.955 0.025 300);
-  --accent-soft-border: oklch(0.72 0.08 300);
-  --accent-soft-text: oklch(0.26 0.1 300);
-  --accent-strong: oklch(0.4 0.14 300);
-  --accent-strong-hover: oklch(0.34 0.12 300);
-  --accent-contrast: oklch(0.99 0.002 264);
+  --sb-accent-soft: oklch(0.955 0.025 300);
+  --sb-accent-soft-border: oklch(0.72 0.08 300);
+  --sb-accent-soft-text: oklch(0.26 0.1 300);
+  --sb-accent-strong: oklch(0.4 0.14 300);
+  --sb-accent-strong-hover: oklch(0.34 0.12 300);
+  --sb-accent-contrast: oklch(0.99 0.002 264);
 }
 
 :where([data-theme='dark-high-contrast']) {
-  --accent-soft: oklch(0.25 0.03 300);
-  --accent-soft-border: oklch(0.62 0.08 300);
-  --accent-soft-text: oklch(0.93 0.03 300);
-  --accent-strong: oklch(0.87 0.06 300);
-  --accent-strong-hover: oklch(0.92 0.035 300);
-  --accent-contrast: oklch(0.15 0.005 264);
+  --sb-accent-soft: oklch(0.25 0.03 300);
+  --sb-accent-soft-border: oklch(0.62 0.08 300);
+  --sb-accent-soft-text: oklch(0.93 0.03 300);
+  --sb-accent-strong: oklch(0.87 0.06 300);
+  --sb-accent-strong-hover: oklch(0.92 0.035 300);
+  --sb-accent-contrast: oklch(0.15 0.005 264);
 }
 
 /* The OS-picked modes: the same values, in the same order as tokens.css, so the last match wins. */
@@ -482,8 +572,7 @@ reaches 7:1 or more for every text pair and for the focus ring in all four modes
 Every selector is zero-specificity, as in `tokens.css`, so the order decides: the light block
 first, the media blocks last, and the whole file after the package's stylesheet. The Catppuccin
 flavors keep their own accent; add `[data-theme='mocha']` (and the others) blocks to brand them
-too. Check a brand palette the way the package checks its own: `guides/design_system_tokens.md`
-lists the pairs and the ratios they need.
+too. `statebloom-theme` checks a palette of your own when its file sets these tokens (see above).
 
 ### Catppuccin themes
 
@@ -520,7 +609,7 @@ either order; load it second there too.
 A flavor behaves like the shipped themes. It works on `<html>` or on any element for a subtree, it
 sets `color-scheme`, and it prints in the light theme: the flavor blocks sit inside
 `@media not print`, so on paper the print block of `tokens.css` applies. Your own
-`:root { --accent-strong: … }` beats every flavor; to change one flavor only, target it
+`:root { --sb-accent-strong: … }` beats every flavor; to change one flavor only, target it
 (`[data-theme='mocha'] { … }`). If you keep overrides in `@layer theme` next to `styles.css`, import
 the file into that layer after `styles.css` so they still win:
 `@import '@statebloom/ui/themes/catppuccin.css' layer(theme);`.
@@ -537,6 +626,54 @@ so its tone text and its blue, green, yellow and sapphire fills are darker. The 
 
 Catppuccin is MIT licensed, Copyright (c) 2021 Catppuccin. This package's `NOTICE` carries the
 licence text.
+
+## Layout and text
+
+`layout.css` has classes for the layout around your components. They are classes and not elements, so
+they need no script and go on the element that fits: a `<main>`, a `<ul>`, a `<form>`, an `<h2>`.
+
+| Class        | What it does                                                             | Attributes  |
+| ------------ | ------------------------------------------------------------------------ | ----------- |
+| `sb-page`    | Reading width (48rem), centered, with page padding and `--sb-font-body`. |             |
+| `sb-stack`   | A column.                                                                | `data-gap`  |
+| `sb-cluster` | A row that wraps, centered vertically.                                   | `data-gap`  |
+| `sb-grid`    | Columns at least 16rem wide, as many as fit. One on a narrow screen.     | `data-gap`  |
+| `sb-heading` | Heading size, weight and `--sb-font-heading`. The tag keeps its level.   | `data-size` |
+| `sb-text`    | Text size and line height.                                               | `data-size` |
+| `sb-divider` | A line, on an `<hr>`. It stays visible in forced colors.                 |             |
+
+`data-gap` and `data-size` take `sm`, `md` (the default) and `lg`. Types do not check them: any other
+value gives the default, with no message.
+
+```html
+<main class="sb-page">
+  <form class="sb-stack" data-gap="sm">
+    <h2 class="sb-heading" data-size="lg">Profile</h2>
+    <p class="sb-text" data-size="sm">Everyone in your workspace sees this.</p>
+    <sb-input label="Name" name="name"></sb-input>
+    <hr class="sb-divider" />
+    <div class="sb-cluster">
+      <sb-button type="submit">Save</sb-button>
+      <sb-button type="reset" variant="outline">Reset</sb-button>
+    </div>
+  </form>
+</main>
+```
+
+`styles.css` includes the classes. With your own Tailwind build, add this line to the entry of "Quick
+start", which also imports the tokens they read:
+
+```css
+@import '@statebloom/ui/layout.css' layer(components);
+```
+
+Keep `layer(components)`. Without a layer the rules beat every utility. With it, a utility on the same
+element wins (`class="sb-stack gap-1"`), and so does any rule of yours, because the classes have zero
+specificity.
+
+Stacks, clusters and grids remove the margin of their direct children, so the gap is the only space
+between them. A child that is a `<dialog>` or has `popover` keeps its margin. A list keeps its markers
+and indent. Spacing follows `--spacing`, so `data-density="compact"` makes the gaps smaller too.
 
 ## No-build / island styling
 
@@ -591,7 +728,7 @@ or `<link>` before StateBloom's works as well as one after it. `examples/statebl
 
 ```css
 sb-input label {
-  color: var(--accent-strong);
+  color: var(--sb-accent-strong);
 }
 ```
 
@@ -635,10 +772,63 @@ over the primitives.
 StateBloom's colour custom properties and author your own CSS against them — components render
 structurally correct but unstyled beyond whatever you write.
 
+## Before the elements are defined
+
+Until your module has loaded and registered them, `<sb-…>` tags are plain unknown elements: popup
+content you wrote shows on the page, fields written as attributes take no room, and the page jumps
+when they appear. `pre-upgrade.css` is an optional stylesheet for that time:
+
+```html
+<link rel="stylesheet" href="/statebloom/pre-upgrade.css" />
+```
+
+```ts
+// or, with a bundler
+import '@statebloom/ui/pre-upgrade.css';
+```
+
+Load it after `styles.css` or your own Tailwind entry, and in a way that does not wait for your
+JavaScript, such as a `<link>` in the page.
+
+- It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
+  `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
+  `sb-input-otp`, `sb-number-input`, `sb-progress`, `sb-side-nav`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
+  `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
+  skeleton. A button or a badge gets its height; its width depends on its text.
+- It gives `sb-app-shell` its column where there is room. In a narrow one the links show above the page until
+  the element is defined, and then the button takes their place.
+- It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
+  `sb-tooltip` and `sb-select`. It hides nothing else. If the element is still not defined after ten
+  seconds, the content shows again.
+- It keeps no room for elements whose size depends on data or free text (`sb-table`,
+  `sb-virtual-list`, `sb-data-list`, `sb-tabs`, `sb-empty-state` and the rest), and a long hint or
+  error message that wraps still moves what is below it.
+- It has no effect on a defined element, or with JavaScript off. It needs no inline style, so
+  `style-src 'self'` allows it.
+
+The reserved sizes are those of `styles.css`. Any rule of yours that sets the same property wins.
+`@statebloom/view/pre-upgrade.css` holds the rules for the `@statebloom/view` elements alone; this
+package's sheet includes them.
+
+With another tag prefix (`configureTagPrefix('acme')`), write your own copy at build time and link
+that file in place of the shipped one:
+
+```js
+// write-pre-upgrade.mjs: node write-pre-upgrade.mjs
+import { writeFileSync } from 'node:fs';
+import { preUpgradeCss } from '@statebloom/ui/pre-upgrade';
+
+writeFileSync('public/pre-upgrade.css', preUpgradeCss('acme'));
+```
+
+An element you register under a tag of its own, such as `defineButton('app-save')`, gets no rule.
+
 ## Content Security Policy
 
-`@statebloom/ui` works under `Content-Security-Policy: style-src 'self'` with no
-`style-src-attr 'unsafe-inline'`. No component writes a `style` attribute: the values that change
+`@statebloom/ui` works under `PAGE_POLICY` from `@statebloom/view/content-security-policy`, Trusted
+Types included: every page its browser tests serve has it. Of that policy it needs what
+`@statebloom/view` needs, `style-src 'self'` for `styles.css` and `pre-upgrade.css`, and `img-src` for the
+pictures you give an avatar, with `data:` if they are `data:` URLs. No component writes a `style` attribute: the values that change
 at runtime (slider thumb and range positions, the progress fill width) are written through the
 CSSOM with `@statebloom/view`'s `styleProperties`, anchored popovers are placed through the CSSOM,
 and fixed positioning comes from utility classes. The date-picker dialog (`[data-dp-dialog]`) takes
@@ -671,13 +861,13 @@ the committed copy differs. The script has no dependencies and reads only the DT
 
 Why a portable artifact at all: CSS cannot be read by design tools, documentation generators,
 native targets, or non-Tailwind consumers without bespoke parsing. It also cannot express that
-`--info-soft` in `:root` and `--color-info-soft` in the bridge are the _same_ token, so adding a
+`--sb-info-soft` in `:root` and `--color-info-soft` in the bridge are the _same_ token, so adding a
 token to one list and forgetting the other would silently produce a utility that never compiles.
 
 ### Structure
 
 Raw semantic custom properties live in the light-theme block (`:where(:root, [data-theme='light'],
-[data-theme='system'])`), so arbitrary utilities like `bg-[color:var(--surface-muted)]` resolve.
+[data-theme='system'])`), so arbitrary utilities like `bg-[color:var(--sb-surface-muted)]` resolve.
 The dark, high-contrast and dark-high-contrast blocks re-declare the colour properties only, each
 twice: once pinned by `data-theme`, once inside its `prefers-*` media query for an element with no
 theme pinned. A
@@ -686,7 +876,10 @@ these blocks from one entry per token in `tokens.json`. `@theme inline` then bri
 first-class Tailwind utility, so `bg-success-strong`, `text-app-fg`, `border-border-control` and
 `data-[highlighted]:bg-accent-soft` compile. `inline` is what keeps the utility pointing at the live
 custom property: re-point one value, or switch `data-theme`, and every utility built on it follows.
-Token name == utility name is the ADR-0008 convention.
+Every property on `:root` starts with `--sb-`, so a property of your page cannot
+restyle a component by accident. Tailwind's keys and the utility classes leave the prefix out
+(`--sb-surface`, `--color-surface`, `bg-surface`), so the name of a token is still the name of its
+utility (ADR-0008).
 
 Elevation (`--shadow-raised`, `--shadow-sticky`, `--shadow-overlay`, `--shadow-toast`), the layer
 tiers and the radii sit outside the theme columns: those are theme-independent literals. The layer
@@ -715,16 +908,16 @@ them. Re-point `--sb-radius-md` or `--sb-radius-lg` on `:root` to change every c
 them. `sm` and `xl` are not used by the components; reach them with an arbitrary radius utility
 whose value is `var(--sb-radius-sm)` or `var(--sb-radius-xl)`.
 
-**Focus ring, icon stroke, scrim.** `--focus-ring-width` (2px) is the width of every focus
+**Focus ring, icon stroke, scrim.** `--sb-focus-ring-width` (2px) is the width of every focus
 indicator: the components draw it with `ring-focus` (a `box-shadow` ring) or `outline-focus`, the
 two bridged keys `--ring-width-focus` and `--outline-width-focus`, beside the colour
-`ring-focus-ring`. `--icon-stroke` (2) is the stroke width of `icon()` glyphs, through the
+`ring-focus-ring`. `--sb-icon-stroke` (2) is the stroke width of `icon()` glyphs, through the
 `stroke-icon` utility (`--stroke-width-icon`); without this stylesheet an icon keeps its own
 `stroke-width="2"`. Both are `:root` custom properties, so re-pointing either on `:root` changes
 every component at once. A host that supplies its own `@theme` instead of `tokens.css` defines
 `--ring-width-focus`, `--outline-width-focus` and `--stroke-width-icon`, or focus indicators lose
 their width. The modal scrim behind `dialog()` and `drawer()` is `backdrop:bg-overlay`, the
-per-theme `--overlay`.
+per-theme `--sb-overlay`.
 
 **Container breakpoints.** The primitives that reflow by their own width use three container
 variants: `@sb-sm:` (26rem: `dataList` columns, the full `pagination` range), `@sb-md:` (40rem: a
@@ -740,11 +933,11 @@ are the same values in seconds for JavaScript animation; `tokens.node.test.ts` f
 
 **Tokens no component uses.** Kept so each tone family has the same names, or for adopters:
 
-- `--neutral-soft-border`: every tone family has a `-soft-border`; the components draw the neutral
+- `--sb-neutral-soft-border`: every tone family has a `-soft-border`; the components draw the neutral
   tint without it (`badge()` explains its neutral border).
 - `--sb-radius-sm` and `--sb-radius-xl`: radius steps outside `rounded-control` and
   `rounded-surface` (see "Radii").
-- `--text-soft` equals `--text-muted` in the dark and both high-contrast themes; only the light
+- `--sb-text-soft` equals `--sb-text-muted` in the dark and both high-contrast themes; only the light
   theme sets placeholder text (`text-soft`) slightly lighter than hint text (`text-muted`).
 
 ### Token tools are optional
@@ -807,7 +1000,7 @@ for (const mode of ['light', 'dark', 'high-contrast', 'dark-high-contrast']) {
 ```
 
 Style Dictionary builds each name from the full token path, so `structural.app-bg` becomes
-`--structural-app-bg` where `tokens.css` has `--app-bg`. Its `css` transforms write colours as sRGB
+`--structural-app-bg` where `tokens.css` has `--sb-app-bg`. Its `css` transforms write colours as sRGB
 hex. Some colours of the high-contrast theme, `accent.strong` among them, are outside sRGB, and
 those are clipped to the nearest value each channel allows.
 
@@ -820,7 +1013,7 @@ default convention:
 
 | Field            | Meaning                                                | Used by                                                |
 | ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| `prefix: false`  | the group contributes no name segment                  | `structural` (`--app-bg`)                              |
+| `prefix: false`  | the group contributes no name segment                  | `structural` (`--sb-app-bg`)                           |
 | `bridge: false`  | emit no `@theme inline` utility                        | `sb-radius`, `focus`, `icon` (bridged by an alias)     |
 | `rootVar: false` | emit no `:root` custom property                        | `destructive`, `radius` and other bridge-only groups   |
 | `theme: true`    | emit a literal in `@theme` and nothing on `:root`      | `typography`, `motion`, `container`, `shadow`, `layer` |
@@ -829,10 +1022,10 @@ default convention:
 The bridge-only groups besides `destructive` and `radius` are `ring-width`, `outline-width` and
 `stroke-width`. `follow: true` is the one field set on a token rather than a group. Its custom
 property is `var()` of its alias target in every theme block, so an override of the target moves it
-too (`--focus-ring: var(--accent-strong)`). Any other
+too (`--sb-focus-ring: var(--sb-accent-strong)`). Any other
 alias on `:root` is written as a copy of its target's value.
 
-A bridged colour gets Tailwind's `--color-*` key (`--color-accent-soft: var(--accent-soft)`). Any
+A bridged colour gets Tailwind's `--color-*` key (`--color-accent-soft: var(--sb-accent-soft)`). Any
 other bridged token is a `rootVar: false` alias whose own name is the Tailwind key, pointing at its
 target's custom property (`radius.control` gives `--radius-control: var(--sb-radius-md)`).
 
@@ -846,14 +1039,58 @@ extension on any other type.
 Other tools can ignore both safely: the DTCG spec requires implementations to _preserve_
 extensions they do not understand. A tool that ignores `app.statebloom.themes` sees the light theme.
 
-## Icons: the host owns the catalog
+## Every control needs a name
 
-`avatar` and `date-picker` render icons through `@statebloom/view`'s generic **icon mechanism**
-(`icon('User')`, `icon('Calendar')`, etc.). This package names glyphs by string contract and
-ships **no icon catalog**; a host registers its own once at boot via `registerIcons`. The package's
-own a11y tests register a tiny fixture catalog for the names its factories use. `ArrowLeft` and
-`ArrowRight` must be registered as directional entries (`{ fragment, directional: true }`), so the
-date-picker's month-nav chevrons mirror under right-to-left.
+A form control takes it from `label` (with `hide-label` to hide it), `labelledby`, a `<label>`
+outside it, or the authored control's own label. A button takes it from its `label` or its content.
+`tabs()` asks for a `label` or a `labelledby`, since no `<label>` can name the tablist. A development
+build warns about a control without a name (SB405); see
+[Name every control](../view/README.md#name-every-control).
+
+## Text the elements bring themselves
+
+The close button of a dialog, "Previous page" or "Loading" are in English until you translate them. The
+[message catalog of `@statebloom/view`](../view/README.md#translating-built-in-text) holds the text of
+both packages. Take its type from here, and `tsc` reports every message that is missing:
+
+```ts
+import { provideMessages } from '@statebloom/view/messages';
+import type { MessageCatalog } from '@statebloom/ui/messages';
+
+const de: Pick<MessageCatalog, 'pagination' | 'spinner'> = {
+  pagination: {
+    compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,
+    label: 'Seitennavigation',
+    next: 'Weiter',
+    nextPage: 'Weiter zur nächsten Seite',
+    page: (page) => `Seite ${page}`,
+    previous: 'Zurück',
+    previousPage: 'Zurück zur vorigen Seite',
+  },
+  spinner: { label: 'Wird geladen' },
+};
+provideMessages((locale) => (locale === 'de' ? de : undefined));
+```
+
+[`messages.de.test.support.ts`](./src/messages.de.test.support.ts) is a complete translation, checked
+with every build and not published. For one element, set its `messages` property, or the `messages`
+option of the function: `pagination({ messages: { next: 'Older' }, … })`.
+
+## Icons: your glyphs or the built-in ones
+
+An application registers no icon for this package. `avatar` draws a `User` icon, and `date-picker`
+draws `Calendar`, `ArrowLeft` and `ArrowRight`. Each has a glyph of its own for them. To use yours,
+register the name with `registerIcons` (from `@statebloom/view`) before the element draws, once at
+boot:
+
+```ts
+import { registerIcons, svg } from '@statebloom/view';
+
+registerIcons({ User: svg`<path d="…" />` });
+```
+
+Register your own `ArrowLeft` and `ArrowRight` as directional entries
+(`{ fragment, directional: true }`), so the date-picker's month chevrons mirror under right-to-left.
 
 ## `date-picker`: the calendar dialog
 
@@ -882,21 +1119,21 @@ Each day is a focusable `gridcell` (`[data-dp-day]`), as in the APG example. Tod
 `aria-selected`; `data-selected` marks the two ends and `data-in-range` the days between.
 
 An `invalid` picker-only trigger is a button, so it takes no `aria-invalid`. It renders
-`errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedBy`.
-With no `errorMessage` it is described by the visually hidden `invalidLabel` (default `'Invalid'`).
+`errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedby`.
+With no `errorMessage` it is described by the visually hidden `invalidValue` message ("Invalid").
 
 ## `date-picker`: sizes
 
-`size: 'sm' | 'md' | 'lg'` (default `'md'`) sets the height, inline padding and type size of the
+`size` (`sm`, `md` or `lg`, default `md`) sets the height, inline padding and type size of the
 trigger button, or in text-entry mode of the field(s) and the calendar button beside them. The steps
 are `input`'s: 32px, 40px and 48px, with 16px type below the `md` breakpoint (see "Text-entry
 controls are 16px below the `md` breakpoint"), so a date picker in a row of inputs lines up. The
 trigger button and the calendar button use a height floor (`min-h-*`), so a wrapped value grows them
-instead of clipping; the text field keeps a fixed height. The calendar popup does not change size.
+instead of clipping. The text field has the same minimum. The calendar popup does not change size.
 
 ## `date-picker`: direct text entry
 
-`date-picker` is picker-only by default. Passing **`textEntry: true`** adds a real
+`date-picker` is picker-only by default. The attribute **`text-entry`** adds a real
 `<input type="text">` beside an icon-only calendar trigger, for users who already know the date
 and should not have to navigate a calendar to enter it. This section describes single-date mode;
 range mode is described in the next section, and the parsing and rejection contract below applies
@@ -907,17 +1144,18 @@ and the all-numeric date in the order `locale` writes it: `20/06/2026` for `fr-F
 `en-US`, `20.06.2026` for `de-DE`. The separator can be any punctuation or space, the year needs four
 digits, and the day must exist in the month. Any Unicode decimal digits count as their ASCII digits
 (Arabic-Indic, Devanagari, full-width), so `٢٠٢٦-٠٦-٢٠` and `٢٠/٠٦/٢٠٢٦` (`ar-EG`) are read. With no
-`locale` configured, the runtime default locale (`new Intl.DateTimeFormat().resolvedOptions().locale`,
-resolved once) is used for the typed order, the month and day names and the first day of the week
-alike. A locale whose default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
+`locale`, `messageLocale` of the message catalog, or the runtime default locale
+(`new Intl.DateTimeFormat().resolvedOptions().locale`, resolved once) while that is not set, is used
+for the typed order, the month and day names and the first day of the week alike. A locale whose
+default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
 `YYYY-MM-DD`, because its typed years are not Gregorian years. The default hint and placeholder
-still name `YYYY-MM-DD`; pass `formatHint` and `placeholder` to name the locale's own order. The hint
+still name `YYYY-MM-DD`; the messages `formatHint` and `placeholder` name the locale's own order. The hint
 (`[data-dp-hint]`) is always visible and wired into the field's `aria-describedby`, alongside any
 error id, through [`composeDescribedBy`](./src/aria.ts), so a hint and an error are announced
 together and neither silently replaces the other.
 
 **The order comes from the locale, never from a guess.** `03/04/2026` is March 4 in `en-US` and 4
-March in `en-GB`. The field reads it the way the configured `locale` writes it, taken from the
+March in `en-GB`. The field reads it the way its `locale` writes it, taken from the
 `Intl.DateTimeFormat` parts for that locale, so no per-locale table is kept in the package. A date
 that does not exist in that order (`06/20/2026` in `fr-FR`) is rejected like any other bad input
 rather than read the other way round. Text with letters (`20 juin 2026`), a two-digit year and
@@ -925,18 +1163,21 @@ anything with a missing part are rejected. `new Date(someString)` is never calle
 primitive: its handling of non-ISO strings is implementation-defined, so it produces silent wrong
 dates.
 
-**`parse` reads any other format.** Pass `parse: (text) => Date | null` to read the text yourself.
+**`parse` reads any other format.** Set the property `parse`, a `(text) => Date | null`, to read the text yourself.
 It replaces the built-in reading, so `YYYY-MM-DD` is accepted only if the hook accepts it. It
 receives the trimmed text; return `null` to reject. The `Date` is read in the local time zone, as
 `new Date(2026, 5, 20)` is, so do not return `new Date('2026-06-20')`, which is UTC midnight and
 reads as the day before in time zones west of Greenwich. An invalid `Date` rejects. `min`, `max`, the
 rejection message and the commit path are the same as for typed text without the hook.
 
-**Messages in the user's language.** `invalidFormatMessage`, `formatHint`, `placeholder`,
-`incompleteRangeMessage` and `reversedRangeMessage` take strings. `outOfRangeMessage` takes a string
-or a function `({ max, min }) => string` that receives the bounds already formatted for `locale`
-(`null` for a bound that is not set), for a translated sentence that names the dates. In range mode
-`rangeSelectedMessage` does the same for the committed-range announcement.
+**Messages in the user's language.** They are the `datePicker` group of the
+[message catalog](#text-the-elements-bring-themselves), and the `messages` property sets them for one
+picker. `outOfRange` is a function `({ max, min }) => string` that receives the bounds already formatted
+for `locale` (`null` for a bound that is not set), for a sentence that names the dates. In range mode
+`rangeSelected(start, end)` does the same for the committed-range announcement.
+
+**A refusal does not take a click.** The message moves what is below the field. When a mouse press took the
+focus, on a Send button for example, the message appears after its click. The form is invalid at once.
 
 **Rejection is calm and never lossy.** Unparseable, incomplete, ambiguous, impossible
 (`2026-02-30`, checked against the real days-in-month, never rolled forward to March 2), and
@@ -948,15 +1189,14 @@ once the text is accepted (or the field is empty or unchanged), submits the form
 `requestSubmit()`, as Enter does in any other text field; a rejected entry keeps the form from
 submitting. The range fields do the same.
 
-**Typed text survives a re-render that did not change the value.** Re-assigning `configuration` with
-the same committed `value` (a store tick, a sibling field's edit, a locale refresh) keeps the
-in-flight typed text, and any rejection and its message, so the next blur or Enter still commits what
-the field shows. Only a _different_ `value` (the controlled round-trip) or a `mode` switch replaces
-the draft.
+**Typed text survives a render that did not change the value.** Writing the `value` the picker already
+has, as `datePicker()` does on every render, keeps unfinished text, and any rejection and its message,
+so the next blur or Enter still commits what the field shows. A _different_ `value`, a form reset or
+another `mode` replaces it.
 
 **One value contract.** Typed entry and calendar selection funnel through the same internal commit,
-so `onChange` receives an identical `YYYY-MM-DD` string (or `''` on clear) and cannot tell the two
-routes apart.
+so `value` is the same `YYYY-MM-DD` text (or `''` on clear) and a `change` listener cannot tell the two
+routes apart. The calendar is closed and focus is back on the button when `input` and `change` fire.
 
 **Optional bounds.** `min`/`max` (both inclusive, both `YYYY-MM-DD`) are enforced on _both_ routes:
 typed entry rejects an out-of-window date inline, and out-of-window calendar days render
@@ -964,40 +1204,39 @@ typed entry rejects an out-of-window date inline, and out-of-window calendar day
 primitive imposes no window of its own. They apply in **range mode too** (decision 5, below):
 both endpoints must be in the window.
 
-**Opt-in.** `textEntry` is opt-in and every related field is optional; without it only the calendar
-trigger renders. Two things differ _only_ inside `textEntry: true`, because the trigger is not
-the value-bearing control there: `config.id` lands on the `<input>` (the control an error-summary anchor
-should focus) rather than on the trigger button, and `aria-invalid` is set on the field.
+**Opt-in.** Without `text-entry` only the calendar trigger renders. With it, `focus()` and a click on
+the label go to the `<input>` and not to the trigger, and `aria-invalid` is set on the field.
 
 ## `date-picker`: typed entry in range mode
 
-`textEntry` lives on the **shared** configuration, so `mode: 'range'` honours it. Everything above
+`mode="range"` takes `text-entry` too. Its `value` is the pair `[start, end]`, in order, or `['', '']` for
+none; the attributes `value-start` and `value-end` set its default. Everything above
 holds: the same accepted formats and `parse` hook, no locale guessing, no `new Date(nonIsoString)`,
 calm rejection that never rewrites what the user typed. What follows is what range mode decides on
 top.
 
 **Decision 1: two fields.** A single field needs a separator, and a separator is a
 _parsing_ rule: a second ambiguity stacked on the date format, which one unambiguous reading per
-field avoids. Two `<input>`s (`startLabel` / `endLabel`, default "Start" / "End")
+field avoids. Two `<input>`s (`start-label` / `end-label`, default "Start" / "End")
 reuse the same parser per endpoint and add **no** new parsing surface. They also give each endpoint
 its own `aria-describedby` and error slot, so a rejection names the endpoint at fault instead of
 leaving the user to work out which half of one string was wrong. The costs are accepted: two
 controls instead of one, and a "clear" that means both fields empty. The pair sits in a `role="group"`
-labelled by `config.label`, with one shared format hint (both endpoints take the same format).
+with the name of the picker, with one shared format hint (both endpoints take the same format).
 
 **Decision 2: no separator, by construction.** Each candidate fails on its own terms: `-` is already
 the intra-date separator, so `2026-06-20-2026-06-26` is ambiguous at the character level; `–` is
 typographically right but cannot be typed on an ordinary keyboard; `..` is unambiguous but obscure
 enough to need teaching; `to` is readable but locale-shaped, and a **parsing** token that must be
-localized is worse than a display string that must be (get the override wrong and input silently
-stops parsing), and this primitive owns no i18n.
+localized is worse than a display string that must be: get the translation wrong and input silently
+stops parsing.
 
-**Decision 3: a partial range never commits.** `onChange` keeps its `DateRange | null` shape: two
-dates or nothing, never an open-ended range. The two-click calendar flow cannot express an
+**Decision 3: a partial range never commits.** `value` is two
+dates or none, never an open-ended range. The two-click calendar flow cannot express an
 open-ended range at all, so a value shape only _one_ route can produce would break the shared commit
 path. A half-entered range gets no error: leaving the start field with the end still empty commits
 nothing **and says nothing**; an explicit commit (Enter) names the missing endpoint
-(`incompleteRangeMessage`). An endpoint that is present but unparseable is flagged either way, since
+(the `incompleteRange` message). An endpoint that is present but unparseable is flagged either way, since
 it is wrong regardless of what the other field holds. The two routes interoperate: a
 typed-but-incomplete start **seeds the calendar's in-progress anchor**, so typing the start and
 clicking one day finishes the range; symmetrically, a first calendar click fills the start field.
@@ -1008,15 +1247,14 @@ movement, there is no text to rewrite, and the resulting range is shaded in fron
 commits. Typed text asserts an order: the user wrote one value into a box labelled "Start" and
 another into one labelled "End". Swapping them would rewrite visible text the user authored, the
 same silent substitution this primitive refuses everywhere else. So a reversed pair raises a
-pair-level `role="alert"` (`reversedRangeMessage`) that describes both fields, commits nothing, and
+pair-level `role="alert"` (the `reversedRange` message) that describes both fields, commits nothing, and
 leaves both strings exactly as typed. The rule, **the swap follows the gesture that supplies the
 second endpoint**, also settles the mixed case: a typed start completed by a calendar click swaps,
 because a click is a click. Accept-and-normalize with a live announcement is not used: it still
 rewrites the user's text, and spends an interruption on a one-keystroke fix.
 
 **Decision 5: `min`/`max` apply in range mode.** Both endpoints must be in bounds, on both routes,
-and the calendar's `aria-disabled` day rendering applies as in single mode. A range config that sets
-neither is unaffected. Presets follow the same rule: a preset whose start or end is outside
+and the calendar's `aria-disabled` day rendering applies as in single mode. Presets follow the same rule: a preset whose start or end is outside
 `min`/`max` renders `aria-disabled="true"` + `data-disabled` and commits nothing.
 
 **A cancelled re-pick changes nothing.** The first calendar click of a new range only sets the
@@ -1025,100 +1263,113 @@ until the second click replaces it. Escape or an outside click discards the anch
 range is exactly as it was. While the anchor is pending the start field shows it and the end field
 is empty.
 
-**Opt-in.** A `mode: 'range'` config without `textEntry` renders only the calendar trigger. Inside
-`textEntry: true`, `config.id` lands on the **start** field (the control an error-summary anchor
-should focus). Form naming belongs to the picker itself; see the next section.
-
 **A committed range is announced.** Every route that commits a range (two calendar clicks, a preset,
 typed entry) speaks "Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026" through
 the shared announcer, because the dialog's own live region leaves the page when the dialog closes.
-Pass `rangeSelectedMessage: (start, end) => string` for another language or wording; it receives the
-endpoints already formatted for `locale`.
+The `rangeSelected` message has the wording; it receives the endpoints already formatted for `locale`.
+
+## The members every form control has
+
+`sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-input-otp`,
+`sb-file-input`, `sb-number-input`, `sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
+`sb-radio-group` of `@statebloom/view`, have the members of a native form control:
+
+| Member                                                                                                               | Meaning                                                                            |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `value` and `defaultValue`                                                                                           | the current value, and what `form.reset()` restores                                |
+| `checked` and `defaultChecked`                                                                                       | the same for `sb-checkbox` and `sb-switch`, where `value` is what the form submits |
+| `name`, `required`, `disabled`                                                                                       | reflect the attributes                                                             |
+| `form`, `labels`, `type`                                                                                             | read only; `type` only where a native control has one                              |
+| `validity`, `validationMessage`, `willValidate`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)` | constraint validation                                                              |
+
+- **A write takes effect in the same call.** After `slider.value = 40`, `new FormData(form)` and
+  `form.checkValidity()` are right on the next line. It fires no event, calls no callback, and
+  leaves the default alone.
+- **The default shows until something changes the value.** Set `defaultValue` or `defaultChecked` for
+  a starting value that a reset returns to.
+- **`value` has the control's own type.** It is a number for `sb-slider`, or `[lower, upper]` for a
+  range; a number or `null` for `sb-number-input`; `YYYY-MM-DD` for `sb-date-picker`, or `[start, end]` for a range; the array of the
+  checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
+- **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
+  has one. In a `sb-declarative-form`, `parse` decides.
+- **A slider moves a value into `min` and `max`**, and a date picker and a number field keep a value outside
+  them and report `rangeUnderflow` or `rangeOverflow`, as the native controls do.
+- **With a native control you wrote inside the tag**, such as an `<input>` in `<sb-input>`, these members read and write that control. It submits and validates itself, and the
+  element submits nothing.
+- **Back and a restored session.** The element takes back the value it held. Firefox can give an element
+  the state of another one on a page that renders its controls with a script. The element ignores such
+  a state and shows its default.
+
+`formControl()` from `@statebloom/view/forms` gives your own element the same members.
 
 ## `date-picker` and `slider`: native form participation
 
 Both elements are form-associated (`static formAssociated = true`): the host element submits the
 control's value through `ElementInternals`, so it reaches `new FormData(form)` and a native
-`<form method=post>` submission, like `switch`, `checkbox` and `input`. The value is the raw string
+`<form method=post>` submission, like `checkbox` and `input`. The value is the raw string
 the native counterpart submits (`<input type="date">`, `<input type="range">`), never JSON.
 
-- **The name.** A non-empty `name` attribute on the host (`<sb-slider name="volume">`) names the
-  entries. Without one, `configuration.name` does, and is reflected onto the host as its `name`.
-  With both set, the host's `name` wins and `configuration.name` is not submitted, so a form never
-  holds the value twice. An empty `name=""` counts as no host name. Adding, changing or removing the
-  host's `name` later renames the entries at once. With neither, the control contributes nothing.
+- **The name.** The entries take the `name` of the element. Changing it renames them at once. Without a
+  name the control contributes nothing.
 - **A range** has no single native counterpart, so it submits two entries, as two native fields
   would: `{name}-start` and `{name}-end` for a date range, `{name}-lower` and `{name}-upper` for a
   range slider.
 
-What each control submits. For `date-picker` and `slider`, `name` is resolved as above; `select` and
-`radio-group` have no configuration object, so it is the host's `name`; the text controls follow the
-same host-first rule (see below). A control disabled through `configuration.disabled`, its
-`disabled` attribute or a `<fieldset disabled>` submits nothing. On `checkbox`, `switch`, `input`,
-`textarea`, `input-otp` and `declarative-form`, the `disabled` property reads and writes that
-attribute. `select` and `radio-group` also
-submit a value only while an enabled item carries it, as native options and radios do; `value` and
-`values` keep what was written.
+What each control submits. One that is disabled, by its `disabled` attribute or a
+`<fieldset disabled>`, submits nothing. `select` and `radio-group` also submit a value only while an
+enabled item carries it, as native options and radios do; `value` and `values` keep what was written.
 
-| Control                                | Configuration           | Entries in `new FormData(form)`                                   |
-| -------------------------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `date-picker`                          | single                  | `name` = the committed `YYYY-MM-DD`, or `''` while empty          |
-| `date-picker`                          | `mode: 'range'`         | `name-start` and `name-end` = `YYYY-MM-DD`, each `''` while unset |
-| `slider`                               | single                  | `name` = the value as a number string (`20`, `0.5`)               |
-| `slider`                               | `value: [lower, upper]` | `name-lower` and `name-upper` = number strings                    |
-| `select` (`@statebloom/view/overlays`) | single                  | `name` = the selected value; none while nothing is selected       |
-| `select` (`@statebloom/view/overlays`) | `multiple`              | one `name` entry per selected value; none when `name` is empty    |
-| `radio-group` (`@statebloom/view`)     | (none)                  | `name` = the checked radio's value; none while nothing is checked |
-| `input`, `textarea`, `input-otp`       | (any)                   | `name` = the typed string, `''` when empty (see below)            |
+| Control                                | Options        | Entries in `new FormData(form)`                                   |
+| -------------------------------------- | -------------- | ----------------------------------------------------------------- |
+| `date-picker`                          | single         | `name` = the committed `YYYY-MM-DD`, or `''` while empty          |
+| `date-picker`                          | `mode="range"` | `name-start` and `name-end` = `YYYY-MM-DD`, each `''` while unset |
+| `slider`                               | single         | `name` = the value as a number string (`20`, `0.5`)               |
+| `slider`                               | `mode="range"` | `name-lower` and `name-upper` = number strings                    |
+| `select` (`@statebloom/view/overlays`) | single         | `name` = the selected value; none while nothing is selected       |
+| `select` (`@statebloom/view/overlays`) | `multiple`     | one `name` entry per selected value; none when `name` is empty    |
+| `radio-group` (`@statebloom/view`)     | (none)         | `name` = the checked radio's value; none while nothing is checked |
+| `input`, `textarea`, `input-otp`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
+| `number-input`                         | (any)          | `name` = the number as plain text (`1234.5`), `''` without one    |
+| `file-input`                           | (any)          | one `name` entry per file, with its own name; none without a file |
 
 - **A `multiple` select needs a name.** It submits nothing when its `name` is absent or empty, as the
   platform does for every control. Renaming or removing its `name`, or toggling `multiple`, rebuilds
   its submitted entries at once.
-- **Committed value only.** With `textEntry: true` the typed fields carry no `name`; the host
+- **Committed value only.** With `text-entry` the typed fields carry no `name`; the host
   submits the committed value, so text the picker rejected (`2026-02-30`) is never posted. A rejected
   entry also marks the element invalid through `setValidity` (a custom error carrying the same inline
   message, anchored on the field), so native constraint validation blocks the submit until the field is
   corrected.
-- **Current inside `onChange`.** When `date-picker` calls `onChange`, the form already holds the
-  reported value, restore state and validity, so saving or submitting the form from the callback
-  sends what it reports. A `configuration` set from the callback wins over the edit that raised it.
-- **Reset.** `form.reset()` restores the value the control was **first configured with**: the
-  committed value, any typed draft and its error, a pending range anchor and an open calendar. When
-  that differs from the current value `onChange` is called with the restored value, so a controlled
-  host stays in step.
+- **Current in the listener.** When `input` or `change` fires, the form already holds the reported value
+  and validity, so saving or submitting the form from the listener sends what it reports. A `value` written
+  there wins over the edit that raised it.
+- **Reset.** `form.reset()` restores `defaultValue` and drops a typed draft and its error, a pending range
+  anchor and an open calendar. No event fires. A host that keeps its own copy of the value listens for the
+  form's `reset` event.
 - **Restore.** When the browser restores a page's form state (Back/Forward, session restore),
-  `date-picker`, `slider` and `select` take back the value they held, including while disabled or
-  unnamed. `date-picker` and `slider` call `onChange` when it differs from the current value, and
-  `select` emits no `change`. A malformed value, one of the other mode, or a date outside `min`/`max`
-  is ignored; a slider value is clamped to them. A state restored before `configuration` is set is
-  applied once it is. Reset still returns the first configured value. A restored `select` value that
+  `date-picker`, `slider` and `select` take back the value they held, including while disabled. No event fires. A malformed value, one of the other mode, or a date outside `min`/`max`
+  is ignored; a slider value is moved into them. A reset still returns to the default. A restored `select` value that
   no enabled item carries is kept but not submitted.
 - **Disabled.** A `<fieldset disabled>` ancestor disables the control exactly like
-  `configuration.disabled` (the calendar closes, a drag ends), and it submits nothing.
+  its own `disabled` (the calendar closes, a drag ends), and it submits nothing.
 
 ## `autocomplete`: the purpose of a field
 
-`input`, `textarea`, the typed field(s) of `date-picker` and the `input`, `number`, `select` and
+`input`, `number-input`, `textarea`, the typed field(s) of `date-picker` and the `input`, `number`, `select` and
 `textarea` fields of `DeclarativeFormElement` take `autocomplete`, forwarded to the native
 attribute. Set it on every field that asks for information about the user, so the browser can fill
 it and assistive technology can identify it (WCAG 2.2 SC 1.3.5). The type, `AutocompleteToken`, is
 the whole WHATWG autofill grammar:
 
-```ts
-street.configuration = { autocomplete: 'shipping address-line1', label: 'Street' };
-birthday.configuration = { autocomplete: 'bday', label: 'Date of birth', textEntry: true };
-phone.configuration = {
-  autocomplete: 'section-gift billing work tel',
-  label: 'Phone',
-  type: 'tel',
-};
+```html
+<sb-input label="Street" autocomplete="shipping address-line1"></sb-input>
+<sb-date-picker label="Date of birth" autocomplete="bday" text-entry></sb-date-picker>
+<sb-input label="Phone" type="tel" autocomplete="section-gift billing work tel"></sb-input>
 ```
 
-`date-picker` defaults to `'off'`; the others omit the attribute.
+`date-picker` and `number-input` default to `'off'`; the others omit the attribute.
 
 ## `input`: max length, focus, and ids
-
-Three API questions for this primitive, two of them settled by **not** adding API.
 
 **`maxLength` is supported**. `@statebloom/view`'s sibling form primitive `DeclarativeField`
 (`kind: 'input'`) carries `maxLength` as a plain presentational affordance too. Native `maxlength` is
@@ -1130,12 +1381,13 @@ consumer's schema, and this attribute is the DOM's echo of it. **Authoring rule:
 known accessibility complaint, and `hint` is the persistent `aria-describedby`-wired channel that
 answers it. Documented and unenforced, matching the `invalid` + `errorMessage` pairing.
 
-**`required` is visible.** `required: true` on `input`, `textarea` and `input-otp` sets the native
+**`required` is visible.** `required` on `input`, `textarea`, `input-otp` and `file-input` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
 submit. Assistive tech hears "required" from the control itself. `checkbox` and `switch`
-take `required` too, and also `invalid` and `errorMessage`, which work as on `input`. Because their
-control is a `<button role="checkbox">` or `role="switch"`, which has no native `required`, the host
+take `required` too, and also `invalid` and `errorMessage`, which work as on `input`. A checkbox you wrote
+yourself carries its own `required` and validates itself. Because the control they render
+is a `<button role="checkbox">` or `role="switch"`, which has no native `required`, the host
 reports `valueMissing` through `ElementInternals` while the control is off (`aria-required` is set on
 the control): `form.checkValidity()` is false, and a native submit is blocked and focuses it.
 
@@ -1145,18 +1397,13 @@ entry fields, `combobox`, and `formClasses.input`/`select`/`textarea` use `text-
 16px on narrow viewports and 14px from `md` up. A `class` override that sets its own text size
 replaces the narrow-viewport size, so keep it at 16px or larger on touch devices.
 
-**There is no `autofocus` property; `focus()` works instead.** The host is a light-DOM element with
-no `tabindex`, so a bare `autofocus` attribute on it could never focus the inner control anyway (the
-platform's autofocus algorithm needs the attribute-carrying element to be focusable, and there is no
-shadow root for `delegatesFocus`). The deciding argument is not mechanical: focus-on-load steals
-the caret and pushes a screen-reader's cursor past the headings and errors that explain the form,
-the classic WCAG 3.2.1 "On Focus" complaint. So the primitive overrides the inherited
-`HTMLElement.focus()` to delegate to its native `<input>` and leaves the _timing_ with the consumer,
-which is where a legitimate focus move (after a failed submit, on a deliberate step change)
-belongs.
+**`focus()`, `autofocus` and a click on an outside `<label for>` reach the inner field.** The tag itself
+has no `tabindex`. Use `autofocus` with care: focus on load moves a screen reader past the headings and
+errors that explain the form (WCAG 3.2.1). Calling `focus()` after a failed submit or a deliberate step
+change is the better moment.
 
-`focus()` is overridden the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
-`sb-date-picker` (the text-entry input, or the trigger button without `textEntry`) and
+`focus()` works the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
+`sb-date-picker` (the text field, or the trigger button without `text-entry`) and
 `sb-declarative-form` (the first enabled control). Clicking a slider's label, or a picker-only date
 picker's label, focuses that same target; a click on the label of a text-entry date picker already
 did, through `for`.
@@ -1167,104 +1414,203 @@ that appears on the first keystroke, or an icon that comes and goes, no longer r
 input and drops the caret. The wrapper `<div>` around the `<input>` is always present; without an
 addon it carries no classes and the `<input>` keeps its own border.
 
-**There is no id override, and callers should not need one.** The generated `sb-input-{n}` id is
-internal wiring for `<label for>` and `aria-describedby`. Pinning a caller-chosen id turns into a
-duplicate-id defect the moment one configuration renders twice, which breaks the very association
-the id exists to make correct. The supported external hooks are `testId`, `name`, and the accessible
-name; "focus this field", the one real reason to want an id, is served by `focus()`.
+**An `id` goes on the tag.** The generated id of the inner field (`sb-input-{n}`) is internal wiring for
+`<label for>` and `aria-describedby`; one id for both would be a duplicate. Find the field in a test by
+`test-id`, by `name`, or by its accessible name.
 
-## `input`: `controlled` mode
+## A starting value or a driven one
 
-By default `configuration.value` seeds the draft **once** and the user's typing wins from then on.
-That is the `FormAssociatedElement` default (`configurationIdentity()` returns `undefined`, i.e.
-"always the same entity"), and for a text control it is the right default: the draft is in-progress
-user content, and a caller re-rendering for an unrelated reason must not clobber it. This package's
-own gallery demonstrates the case: a show/hide-password toggle flips `type` on a live element while
-the typed password stays put.
+`defaultValue` starts a field and `value` drives it, as on the native controls:
 
-Some callers need the opposite: a search box whose value has an external source of truth (a
-URL), where "Clear filters" and the browser Back button both have to be able to put text back into
-the control. `controlled: true` serves exactly that. It makes `value` authoritative on **every**
-configuration assignment, so an external write replaces what is displayed even after the user has
-typed.
+```ts
+input({ label: 'Name', defaultValue: user.name });
+input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
+```
 
-**It is opt-in.** Folding `value` into the identity _unconditionally_ would make the password toggle
-above wipe the password on every reveal, because a changed `type` would be a changed configuration
-and would rebuild the draft. Omit the flag and `value` only seeds the draft.
+- **`defaultValue`** (the `value` attribute in HTML) shows until the user types, and again after a form
+  reset. A render that changes other options, such as the `type` of a password field with a Show button,
+  leaves the typed text alone.
+- **`value`** always replaces what the field shows. A function such as `input()` writes it on every
+  render, so an edit the host did not accept is undone. In plain DOM code, `el.value = ''` clears the
+  field.
+- React skips a property whose value did not change, so `value` on the tag cannot reject an edit there.
+  Write the `<input>` inside the tag for that: React controls it like any other.
 
-Two properties worth knowing before wiring it:
+`checked` and `defaultChecked` work the same way on a switch.
 
-- **An unchanged value does not interrupt typing.** A controlled host usually round-trips each
-  keystroke through its own state, so it re-pushes the _previous_ value while later keystrokes are
-  still arriving. Identity is a composite of the value, so an echo of the same value is the same
-  identity and takes the cheap in-place path. Only a value that actually _differs_ rebuilds.
-- **Flipping the flag rebuilds, in both directions.** The identity carries a fixed `controlled|`
-  segment rather than being the bare value, so a controlled configuration that omits `value` can
-  never be mistaken for an uncontrolled one (otherwise `uncontrolled -> controlled-with-no-value`
-  would compare equal and the caller's assertion of control would be silently ignored). The cost is
-  that `controlled -> uncontrolled` also rebuilds once, from the new (final) configuration.
+## `input-otp`: the value and `length`
 
-## `input-otp`: `controlled` mode and `length`
+`value` holds digits only and at most `length` of them (default 6), whatever was typed, pasted or written.
+Write `value = ''` to clear the code, for example after a refused one. In a template, pass `value` and take
+the code from `onInput` to drive the field; without `value` a render leaves the typed code alone. A smaller
+`length` trims the code, so the element never submits more digits than it has boxes.
 
-`input-otp` takes the same `controlled` flag as `input`, with the same semantics: a controlled host
-that round-trips `onInput` into its own state can push `value: ''` to clear the code, for example
-after a failed verification. Without the flag the typed code is kept across re-renders. Lowering
-`length` trims a code that no longer fits, in both modes, so the element never holds or submits more
-digits than it has boxes.
+## `file-input`: files, limits and progress
+
+```ts
+fileInput({
+  accept: '.pdf,image/*',
+  fileStates: states(),
+  hint: 'PDF or images, up to 3 files of 5 MB. You can drop them here.',
+  label: 'Attachments',
+  maxFiles: 3,
+  maxSize: 5_000_000,
+  multiple: true,
+  onChange: (files) => send(files),
+});
+```
+
+- **`files`** takes the place of `value`. It is an array of the browser's `File` objects, in the order of
+  the list. It has no attribute and no default, so a form reset empties it. A function such as
+  `fileInput()` writes it on every render while you pass it.
+- **Adding.** With `multiple`, a second choice and a drop add to the list, and a file that is there already
+  is not added twice. Without it, the new file replaces the old one.
+- **Limits.** `accept`, `max-size` (bytes) and `max-files` give each file that breaks one a message with its
+  name and the limit, however it came in. The file stays in the list and the field is invalid until it is
+  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file.
+- **The server must check every file again.** The limits help the user and protect nothing. The type the
+  browser reports comes from the ending of the name.
+- **Sending.** A form needs `method="post"` and `enctype="multipart/form-data"`; without the second one the
+  server gets the names alone. To send the files yourself, take them from `onChange` and report back with
+  `fileStates`, a `Map` from a `File` to `{ status: 'uploading', progress: 40 }`, `{ status: 'done' }` or
+  `{ status: 'error', message }`. Write a new `Map` for each change. The element shows the state and
+  announces the start, the end and a failure once. It sends nothing itself. A file the user removes is gone
+  from `files` in the next `change`: stop its upload there.
+- **Names.** A file name is text from someone else. It is shown as text, with `[U+202E]` in place of a
+  character that is invisible or turns the direction of the text, and submitted unchanged.
+- **Previews.** There are none. The page policy blocks `blob:` addresses, so an application that shows
+  previews adds `blob:` to its `img-src`.
+- **A drop beside the field** makes the browser open the file and leave the page, as it does anywhere on a
+  page. Cancel `dragover` and `drop` on the document if that would lose work.
+- **Your own `<input>`.** The element writes its files when the user drops or removes one, and fires `input`
+  and `change` from it, since the browser does not. A script that empties the input itself fires nothing
+  either: write `files = []` on the tag instead, and set an error of your own with `setCustomValidity()` on
+  the tag. An empty `<input>` submits an entry with an empty file, as in plain HTML. The attribute form
+  submits none.
+- **The button** is the browser's, so its text is in the language of the browser and not in the catalog.
+- **After Back** the list shows what the form would submit. All three browsers choose the files of your own
+  `<input>` again. Only Chromium does it for the attribute form.
+
+## `number-input`: reading and writing a number
+
+```ts
+numberInput({
+  formatOptions: { currency: 'EUR', style: 'currency' },
+  label: 'Budget',
+  min: 0,
+  onChange: (budget) => save(budget),
+});
+```
+
+- **`value`** is a number, or `null` for an empty field. The `value` attribute and the form use plain text
+  (`1234.5`) in every locale. The field shows the number in the locale's format. While the user is in it, the
+  group separators are left out, so that a digit can be added or removed anywhere: `1,234.5` becomes `1234.5`.
+- **Locale.** `locale`, else `messageLocale` of the message catalog, else the browser's, as for the date picker.
+- **Reading is strict.** The field refuses a text that is not clearly one number. In English `1,234` is
+  1234 and `1,5` is refused; in German `1,5` is one and a half and `1.5` is refused. A group separator is
+  read only where the locale writes one, and it can always be left out. Spanish and Italian write 1234 without
+  a separator, so `1.234` is refused there. `1e3`, `5.` and more digits than a number holds are refused too.
+- **Refused text** stays in the field. `value` is `null`, `validity.badInput` is true, and leaving the field
+  shows the `notANumber` message. Once the page calls `setCustomValidity()`, showing a message is up to the page.
+- **`step`** makes numbers between two steps invalid. Without it any number is valid, and the arrow keys and
+  buttons change the number by 1. Page Up and Page Down use `large-step`, by default ten steps. The steps are
+  counted from `min`, or from 0.
+- **Limits** do not change the number. One outside `min`, `max` or `step` is kept, and `validity` has the
+  message. State the limits in `hint`.
+- **`formatOptions`** are those of `Intl.NumberFormat`. A currency, a unit or a percent sign can be typed or
+  left out. With `style: 'percent'` a typed `25` is 0.25. A format that would round a number, shorten it or
+  hide its sign is not used for that number: the field shows it in full.
+- **Keys.** Home, End and Shift with an arrow key edit the text, as in any text field. The wheel scrolls the page.
+- **The buttons** are not in the Tab order, since the arrow keys do the same. Their names contain the label of
+  the field, so a test that looks for a label finds three elements: ask for the role `spinbutton`.
+- **For amounts only.** A number loses zeros in front and digits after about the 15th. Use `sb-input` with
+  `inputmode="numeric"` for a card number, a code or a year.
+- **Not tested with a screen reader yet**, on a computer or on a phone. The role `spinbutton` is on a text field,
+  as in the pattern of the ARIA Authoring Practices Guide. What NVDA, VoiceOver and TalkBack say was not tried.
+- **On-screen keyboard.** A phone shows its keyboard for decimals only with a `min` of 0 or more, because that
+  keyboard may have no minus sign. This was not tried on a phone.
+
+`<input type="number">` inside `sb-input` stays possible. The browser then decides what it reads: in Chromium and
+WebKit a typed `1,5` becomes 15 without an error, and in Chromium the wheel can change the value of the
+focused field.
 
 ## `input`, `input-otp` and `textarea`: what a form submits
 
 These elements put the raw string in `new FormData(form)`, like a native text control: the typed text
 for `input` and `textarea`, the code for `input-otp`. An empty value is an entry with an empty
-string; the entry is never missing. A control disabled through `configuration.disabled` contributes
-nothing.
+string. A disabled control contributes nothing.
 
-- **A `name` attribute on the host element** (`<sb-input name="email">`) makes the host the only
-  submitter: it submits the raw string under that name, through `ElementInternals`, and the inner
-  native control is rendered without a `name`. `serializedFormValue` holds that string too; it does
-  not hold the JSON of the draft. Adding or removing the attribute later updates the inner control at once.
-  An empty `name=""` counts as no host name: the platform submits nothing for a form-associated
-  custom element with an empty name, so the inner control keeps `configuration.name`.
-- **`configuration.name`** is set on the inner native `<input>` (`<textarea>` for `textarea`) when
-  the host has no `name`, and that control submits the string under it. This is the usual way to
-  name the control.
-- **Both set** gives one entry, under the host's `name`. `configuration.name` is not submitted, even
-  when it differs from the host's `name`, so `FormData.getAll(name)` returns one value.
+The tag submits under its `name`, and the field it renders has no name of its own. A field you wrote inside
+an `sb-input` or `sb-textarea` submits itself, and the tag submits nothing.
 
-The restorable state is a separate value (next section). For `input` and `textarea` it stays the
-serialised draft, so a state stored by an earlier version still restores.
+## Passwords, one-time codes and card numbers are empty after Back
 
-## Passwords, one-time codes and card numbers are not restored
+When the user goes Back, the browser fills in the form fields of the page again. These fields are empty
+instead, in Chromium, Firefox and WebKit:
 
-A form-associated control hands the browser two things through `ElementInternals.setFormValue`: the
-value a form submits, and a restorable state that the browser keeps with the session-history entry
-and gives back on Back, tab reopen or session restore. A native `<input type="password">` is never
-restored that way, and these controls follow the same rule:
-
-- `input` with `type: 'password'`;
-- `input`, `textarea` and `date-picker` with an `autocomplete` value that contains
+- `input` with `type="password"`;
+- `input`, `number-input`, `textarea` and `date-picker` with an `autocomplete` value that contains
   `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`, alone or in a longer
   value such as `section-login current-password`;
 - `input-otp`, always;
 - a `DeclarativeFormElement` field with one of those `autocomplete` tokens. The other fields of
   the same form are still restored.
 
-The value is still submitted, so a password reaches `new FormData(form)` as before. A restored state
-never refills such a field, including one stored before the field became a secret: the check reads
-the configuration at the time of the restore, so switching `type` to `'password'` takes effect at
-once. The secret is latched: once a configuration has made an `input` a secret, it stays one for the
-element's lifetime, and so does a `textarea`. A field behind a show/hide-password toggle therefore stays unrestorable while
-revealed as `type: 'text'`, with or without a credential `autocomplete`, and a field reused as plain
-text after it was a password never restores.
+The value is still submitted, so a password reaches `new FormData(form)` as before. The element gives
+the browser no state to restore for such a field, and ignores one stored before the field became a
+secret. Chromium also keeps the text of the `<input>` inside by itself and puts it back while the page
+loads. The element then writes its own value over it, so the field shows what the form submits.
+
+The secret is latched: once its options have made an `input` a secret, it stays one for the
+element's lifetime, and so do a `textarea` and a `date-picker`. A field behind a show/hide-password toggle therefore stays
+unrestorable while revealed as `type="text"`, with or without a credential `autocomplete`, and a field
+reused as plain text after it was a password never restores.
+
+### Keep secrets out of the browser's session files
+
+An empty field does not mean that the browser kept nothing. Chromium and Firefox write the value a control
+submits to the session files of the profile, on disk. To keep it out, set `autocomplete="off"` on the form
+that holds a secret field:
+
+```html
+<form autocomplete="off" method="post">
+  <sb-input label="Card number" name="card" autocomplete="cc-number"></sb-input>
+</form>
+```
+
+- **Other fields of that form.** Chromium and WebKit do not restore them either, and a field without an
+  `autocomplete` of its own gets no suggestions from what the user typed before. Give each field its own
+  token, or put the secret fields in a form of their own.
+- **Card and code autofill.** A field's own token decides whether the browser offers a saved card or a
+  code, and the form's `off` applies to fields without one. This follows from the HTML standard and the
+  browsers' documentation and source ([sources](./DESIGN.md#secret-fields-and-the-browsers-session-files)).
+  It was not tried with a saved card or with a code from a text message.
+- **`sb-declarative-form`** sets the attribute on the form it renders once it has had a secret field. It
+  then hands the browser its values only while it has a `name` and a form around it to submit them. That
+  outer form needs `autocomplete="off"` too.
+
+### A field you wrote yourself
+
+An `<input>` or `<textarea>` you write inside `sb-input` or `sb-textarea` behaves as in plain HTML. After
+Back, the browser fills in one with a card or code token:
+
+| Your field                                        | Chromium  | Firefox   | WebKit                                  |
+| ------------------------------------------------- | --------- | --------- | --------------------------------------- |
+| `type="password"`                                 | empty     | empty     | empty                                   |
+| with a card or code token                         | filled in | filled in | filled in                               |
+| with such a token, in `<form autocomplete="off">` | empty     | empty     | `<input>` filled in, `<textarea>` empty |
+| with `autocomplete="off"` on the field itself     | empty     | empty     | empty                                   |
+
+WebKit fills in an `<input>` whatever the form says. Use the attribute form of the tag for a secret, or set
+`autocomplete="off"` on your field, which also turns its autofill off.
 
 A subclass of `FormAssociatedElement` chooses its own restorable state by overriding the protected
 `restorableState(draft, formValue)` hook and reads it back in `restoreDraft(draft, state)`. The
 default returns `formValue`, the `serializeFormValue(draft)` result the submission value was just
-built from, so the draft is serialised once per edit; return `null` to store nothing. A form whose
+built from, so the draft is serialised once per edit; return `null` to restore nothing. The browser may
+still write the submission value to its session files. A form whose
 draft should never be restored overrides `restoresFormState()` to return `false`: the browser is
-given no state, `restorableState` is not called, and a state handed back is ignored. `input`,
-`input-otp` and `textarea` submit the raw string, so they do not use the default: `input` and
-`textarea` store the serialised draft as their state, and `input-otp` stores none.
+given no state, `restorableState` is not called, and a state handed back is ignored.
 
 The default `restoreDraft` asks the protected `restoresMember(name, value, draft)` hook about each
 member of the saved state, because an older version of the page may have stored it. By default a
@@ -1273,41 +1619,116 @@ both values have the same JSON type; any other member is ignored. Override the h
 optional member that starts absent, to accept `null` for a member that starts with a value, or to
 validate what is inside an array or object. `__proto__` is never restored. A `DeclarativeFormElement`
 accepts every declared field except a secret one, listed in `initialValues` or not, when the value
-suits the field's kind. A conditional field, one your `onDraftChange` adds to `fields` later, is not
+suits the field's kind. A conditional field, one you add to `fields` on `draft-change`, is not
 declared yet when the state is restored: list it in `initialValues`, or its saved value is dropped.
 
-## `checkboxGroup`: form participation
+## `checkbox-group`: items and value
 
-Pass `name` and every item checkbox submits under it: inside a `<form>`, each checked, enabled item
-contributes `name=item.value`, like a native set of same-named checkboxes. The "select all" summary
-never submits. Without `name` the group contributes nothing to a form.
+`items` lists the choices. Each has a `label`, a `value`, and optionally `checked`, which is its default,
+`disabled` and `testId`. `value` is the array of the checked values.
 
-`form.reset()` restores the `checked` you last configured for each item, and the summary with it. As
-with a native reset, neither `onChange` nor `items-change` runs: a host that keeps its own copy of
-the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
-`configuration`, with the choices the user made become what the next reset restores.
+```ts
+html`${checkboxGroup({
+  label: 'Notify me by',
+  name: 'channel',
+  items: [
+    { label: 'Email', value: 'email', checked: true },
+    { label: 'Text message', value: 'sms' },
+  ],
+  onChange: (values) => save(values),
+})}`;
+```
 
-When the browser restores the form (Back, a reopened tab), the group takes the restored choices too:
-the summary shows them and the next `onChange` reports them. The restore itself calls neither
-`onChange` nor `items-change`, and a later `form.reset()` still returns to what you configured.
+- **The default** is `defaultValue`, or without it the items with `checked: true`. It shows until the user
+  chooses or you write `value`, and `form.reset()` restores it. To drive the group, pass `value` on every
+  render.
+- **New items.** The choices stay when you set `items` again, and an item that was not there before shows
+  its own `checked`. When the focused item is removed, focus moves to the nearest item left.
+- **The form.** The element is one form control. It submits `name=value` for each checked, enabled item,
+  like native checkboxes with the same name. `value` also holds a checked item that is disabled, which is
+  not submitted.
+- **"Select all"** checks or clears every enabled item and never submits. It fires `input` and `change`
+  only when that changes something.
+
+## `input` and `change`
+
+Every value control fires the two events a native control does, from its tag, after the value, the form
+value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
+checkbox and a switch, `files` on a file input, `pressed` on a toggle. This covers `sb-switch`,
+`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
+`sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
+`sb-toggle-group`, `sb-accordion` and `sb-resizable`.
+
+```ts
+form.addEventListener('change', (event) => autosave(event.target));
+```
+
+- `input` fires while the value changes, and `change` when it is committed: when a text field is left or
+  takes Enter, and when a slider is let go. A control with one step, such as a checkbox or a select,
+  fires both together.
+- `input` is an `InputEvent`. Typing gives it the `data`, `inputType` and `isComposing` of the field.
+- Writing a value from code, a form reset and a restore of the page fire nothing.
+- Text that only filters a combobox or a command list, and a date that is not finished, fire nothing. A
+  number field also fires `input` when its text stops or starts being a number.
+- The field inside a tag does not fire `input` or `change` of its own past the tag. `beforeinput`,
+  composition, keyboard and focus events pass as the browser sends them.
+- A control you wrote inside the tag fires its own events, and the element adds none.
+- The `onInput` and `onChange` of a template function receive the value and the event.
 
 ## `checkbox`: Enter submits the form
 
 Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
 (through `requestSubmit()`, so validation runs), as a native checkbox does. This holds for the items
-and the select-all box of `checkboxGroup` too. Use Space, or `<sb-switch>` where Enter toggles, to
+and the select-all box of a checkbox group too. Use Space, or `<sb-switch>` where Enter toggles, to
 change the value from the keyboard.
+
+`indeterminate` shows the mixed state. It is a property, as on a native checkbox, and changes neither
+`checked` nor what the form submits. A click clears it and checks the box.
+
+## `sb-declarative-form`: a form from a list of fields
+
+```ts
+html`${declarativeForm({
+  fields: [
+    { kind: 'input', label: 'Title', name: 'title', required: true },
+    { kind: 'textarea', label: 'Note', name: 'note' },
+  ],
+  initialValues: { title: task.title, note: task.note },
+  parse: (draft) => parseTask(draft),
+  commit: (value) => save(value),
+  onFormCancel: () => close(),
+  submitLabel: 'Save',
+})}`;
+```
+
+- **Required** are `fields`, `initialValues`, `parse`, `commit` and `submitLabel`. The form shows nothing
+  until it has all of them. `submit-label`, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`
+  and `readonly` are attributes too; the others are properties.
+- **`parse` and `commit` are functions whose results the form uses**, so they are options and not events.
+  `commit` receives what `parse` returned, and the form is busy until its promise settles. `commitError`
+  receives what it threw and can return the messages to show.
+- **`draft-change`** fires when the user edited a field, and when a reset or the browser replaced the values.
+  Its `detail` is the draft. Writing options or `value` fires nothing. **`form-cancel`** fires when Cancel is
+  pressed.
+- **`initialValues`** can be written again. Equal ones change nothing. Different ones are a new record: a
+  reset returns to them, and the fields the user has not edited take them.
+- **`readonly`** locks the fields: no keyboard, pointer or touch input changes one, and their values are
+  still submitted. Text and number fields are natively `readonly`. A checkbox and a select have no
+  `readonly` in HTML, so they carry `aria-readonly="true"`, and a click or a choice is undone. The fields
+  stay focusable. Code still writes them, and what you put in `body` is yours to lock. Submit and Cancel
+  work as before, and `parse` still decides what is valid. As HTML does for a read-only control, a field
+  is not validated on blur, the form's own checks of a required `select` and of a half-typed number are
+  left out, and a surrounding `<form>` does not validate the element. The element is `:state(readonly)`.
 
 ## `DeclarativeFormElement`: field names and ids
 
-Every field `name` must be non-empty, well-formed (no lone surrogate) and unique within the
-configuration. Assigning a configuration that breaks this throws an `Error` naming the field, and the
-element keeps its previous configuration. Names with spaces, `%` or astral characters are accepted
+Every field `name` must be non-empty, well-formed (no lone surrogate) and unique within the form. Writing
+`fields` that break this throws an `Error` naming the field, and the element keeps the previous ones. Names with spaces, `%` or astral characters are accepted
 and percent-encoded into one id token.
 
 The element renders ids that embed a number unique to the instance, so two forms on one page never
 share an id: the error slot of a field is `declarative-form-<n>-<field>-error` (read it from
-`fieldErrorId(field)`), and a select or number control has the id
+`fieldErrorId(field)`), and a select has the id
 `declarative-form-control-<n>-<field>`. A field name can never make a control id equal an error-slot
 id. The text of the form-level summary has the id `form-validation-error-<n>` (`validationSummaryId`). Do not
 hard-code these ids; query a control by `name` or `data-testid`.
@@ -1316,14 +1737,14 @@ hard-code these ids; query a control by `name` or `data-testid`.
 
 `required: true` on a field of any `kind` adds the ` *` marker to its label and exposes the required
 state to assistive tech: from the control, or for `checkboxes` from the group's name, which ends with
-`requiredLabel` (default `'required'`; pass a translated word). It states the rule and does not enforce
+`requiredLabel` (default: the `required` message). It states the rule and does not enforce
 it, so `parse` still has to reject the empty value. A required `select` that shows no choice because
 none of its options holds its value is refused whatever `parse` says.
 
 ## `DeclarativeFormElement`: a select value without an option
 
 A `select` shows no choice while none of its `options` holds the field's value: the initial value is
-not listed, or a refresh removed the option the user had picked. `parse`, and so `onCommit`, then
+not listed, or a refresh removed the option the user had picked. `parse`, and so `commit`, then
 receives `''` for the field, as the native control submits nothing. The draft keeps the value, so the
 choice shows again when a later refresh brings the option back. To offer an explicit empty choice,
 list an option with the value `''`.
@@ -1350,95 +1771,195 @@ The person filling in the form reads the `message` of each issue `parse` returns
 (`path[0]`), or above the fields for an empty `path`. Write each one as a sentence that names the
 field and says what is wrong and how to fix it, since a single field error is also the text above
 the fields. A schema library's own messages are usually written for developers, so set your own. An empty `message`
-shows "{label} is not valid.". `configureDefaultFormMessages` from `@statebloom/view/forms` translates
-or replaces the text through `invalid(label, issue)`.
+shows "{label} is not valid.". The `invalid(label, issue)` message of the `form` group translates or
+replaces the text ([message catalog](#text-the-elements-bring-themselves)).
 
-A `number` field holding text that is not a number yet, such as `1e`, is `''` in the draft. Submitting
-it marks the field invalid, whatever `parse` says about `''`.
+A `number` field is an [`sb-number-input`](#number-input-reading-and-writing-a-number). It shows the draft in
+the writing of the user's locale, and the draft has the number as plain text: a typed `1.234,50` in German is
+`'1234.5'`. `formatOptions` on the field sets the format, such as `{ useGrouping: false }` for a year. Text
+that is not a number, such as `1e`, is `''` in the draft. The field says so when the user leaves it, and
+submitting it marks the field invalid, whatever `parse` says about `''`. The draft does not keep zeros in
+front, so use `kind: 'input'` with `inputmode: 'numeric'` for a security code or a postal code.
 
 When a mouse press on Submit or Cancel takes focus from such a field, its error and the summary above
 the fields appear only when the press ends. The buttons therefore stay where they
 are until the release, and the first click submits or cancels. Leaving the field with the keyboard
 shows the error at once.
 
-While `onCommit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
+A field whose `autocomplete` token marks a password, one-time code or payment card is submitted and
+[never restored](#passwords-one-time-codes-and-card-numbers-are-empty-after-back). The element remembers the name for as long as it lives, so this holds
+after a later `fields` leaves the field out or changes its token. If a stored state had filled a field
+before a later `fields` marked it, the field goes back to its `initialValues` entry unless the user or
+your code has changed it since.
+
+While `commit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
 (text fields are `readonly`, a checkbox or select change is undone, Cancel and a second submit do
 nothing). They are not natively disabled, so the control that had focus keeps it; style the in-flight
-state with the host's `:state(loading)`. The configuration's `disabled` and a disabled `<fieldset>`
+state with the host's `:state(loading)`. `disabled` and a disabled `<fieldset>`
 still disable the controls natively.
 
 When a submit fails, focus moves to the first invalid field, or to the summary above the fields when
-no field is invalid (a failed save with no field issue from `onCommitError`).
+no field is invalid (a failed save with no field issue from `commitError`).
+
+## Attributes, properties and events
+
+The button and every form control work from HTML alone. Define them once. `sb-button`, `sb-input`,
+`sb-textarea`, `sb-checkbox`, `sb-switch` and `sb-slider` take your own control or attributes. The others
+take attributes only:
+
+```html
+<!-- You write the native control. The element gives it its look and what is missing around it. -->
+<sb-button tone="info"><button type="submit">Save</button></sb-button>
+<sb-switch
+  ><label>Alerts <input type="checkbox" name="alerts" checked /></label
+></sb-switch>
+
+<!-- You write attributes. The element renders the control. -->
+<sb-button tone="info" type="submit" label="Save"></sb-button>
+<sb-switch label="Alerts" name="alerts" checked></sb-switch>
+```
+
+**With your own control**, that control keeps its value, its events, its validation and its place in
+the form, and it works before the script loads. Options that belong to it (`name`, `value`, `type`,
+`disabled`, `required`, `checked`) go on the control. The element adds classes, ids in
+`aria-describedby` and the ARIA state it needs, puts them back when a framework rewrites an attribute,
+and never moves or changes your nodes. An `<sb-button>` also takes an `<a href>`, and an icon beside or
+in place of the text.
+
+**With attributes**, every option is an attribute and a property: `hide-label` and `hideLabel`. An
+invalid value gives the default, and development builds say so. `<sb-button>` needs a `label`. Loose
+text (`<sb-button>Save</sb-button>`) stays plain text, and development builds show both correct forms.
+
+```ts
+const alerts = document.querySelector('sb-switch');
+alerts.checked = true; // shown, submitted and valid at once; fires nothing
+alerts.addEventListener('change', () => save(alerts.checked));
+```
+
+- **Values.** `checked` is the state now. `defaultChecked`, which the `checked` attribute sets, is what
+  shows until something changes it and what a form reset restores. To give a switch its starting state
+  from a framework, bind `defaultChecked`; to drive it, bind `checked`.
+- **Events.** A switch fires `input` and then `change` from its tag, after `checked`, the form value and
+  the validity have changed. A button's native `click` bubbles from the button inside; it does not fire
+  while the button is disabled or `loading`. Elements have no `on…` properties.
+- **Rendering.** An option reads back at once. Several writes in one task cause one render, in a
+  microtask; await `updateComplete` before you measure or read the DOM. `focus()` renders first.
+- **Names.** `label` is visible and names the control; `hide-label` hides it from sight. `labelledby` and
+  `describedby` take ids. A `<label for>` outside a switch names it and toggles it.
+- **The tag.** `class` styles the tag, `root-class` the control inside it, and `test-id` sets the
+  `data-testid` of the control the element renders. `<sb-button>` is `display: contents`, so give a margin
+  to `root-class`. `hidden` hides the component.
+
+In a lit template, `button()` returns a bare `<button>` and `switchControl()` an `<sb-switch>`:
+
+```ts
+html`${button({ tone: 'info', onClick: save }, 'Save')}
+${switchControl({ label: 'Alerts', checked: alerts(), onChange: (on) => alerts.set(on) })}`;
+```
+
+**Server-rendered React.** Write `defer-hydration` on the tag until the component has hydrated. The
+element does nothing while the attribute is there, and a control you wrote works as plain HTML. Without
+it, an element that upgrades first adds nodes React does not expect, and React replaces them together
+with what the user has typed.
+
+```tsx
+export function EmailField() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return (
+    <sb-input defer-hydration={!hydrated}>
+      <label>
+        Email <input name="email" type="email" />
+      </label>
+    </sb-input>
+  );
+}
+```
 
 ## Elements for the template functions
 
-`button`, `card`, `spinner` and the other template functions, and the `checkboxGroup` handle, each
-have an element that renders them. It needs no lit in your code: define it once, then set its
-`configuration` property to the options the function takes.
+`card`, `spinner` and the other template functions each have an element that renders them.
+(`<sb-button>` is described above.) It needs no lit in your code: define it once, then write its
+options as attributes, or as properties where they hold a list, a function or a DOM node.
 
 ```ts
-import { defineButton } from '@statebloom/ui/button';
+import { definePagination } from '@statebloom/ui/pagination';
 
-defineButton(); // registers <sb-button>
-
-const save = document.createElement('sb-button');
-save.configuration = { content: 'Save plan', variant: 'primary' };
-save.addEventListener('click', () => savePlan());
-document.body.append(save);
+definePagination(); // registers <sb-pagination>
 ```
 
-In React 19: `<sb-button configuration={{ content: 'Save plan' }} onClick={savePlan} />`. Set a new
-`configuration` object whenever something changes. The element updates its nodes in place, so focus
-stays where it was. `configuration` is a property and has no attribute; one assigned before the tag
-is defined is applied when it is.
+```html
+<sb-pagination page="1" page-count="8"></sb-pagination>
+```
 
-**Who owns the children.** `<sb-card>` and `<sb-badge>` style their own tag, and what is inside it is
-yours: add, change and remove children on every render. Every other element renders its own content,
-so put nothing between its tags and pass the content in `configuration`:
+```ts
+const pages = document.querySelector('sb-pagination')!;
+pages.addEventListener('page-change', (event) => {
+  show(event.detail.page);
+});
+```
 
-| Element             | Content fields                             | Events                                                                |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `sb-button`         | `content` (one, or several in order)       | the native `click`, `keydown` and so on, from the button inside       |
-| `sb-breadcrumb`     | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
-| `sb-checkbox-group` | none; `items` takes text                   | `items-change`, detail `{ items }`                                    |
-| `sb-data-list`      | the `values` of an item                    | none                                                                  |
-| `sb-empty-state`    | `title`, `description`, `icon`, `action`   | none                                                                  |
-| `sb-error-state`    | `message`                                  | `error-state-action`, detail `{ action: 'primary' \| 'secondary' }`   |
-| `sb-item`           | `title`, `description`, `media`, `actions` | none                                                                  |
-| `sb-pagination`     | none; labels are text                      | `page-change`, detail `{ page }`                                      |
+In React 19: `<sb-pagination page={page} page-count={8} onpage-change={show} />`. The element goes to
+the page the user chose, sets its `page` and then fires `page-change`. A `page` you write always
+applies, so write the previous one to stay there. The element updates its nodes in place, so focus
+stays where it was. A property assigned before the tag is defined is applied when it is.
 
-A content field takes a string, a DOM element you built, or a lit template. An element you pass stays
-yours to update; in React, `createPortal` into it. Pass one instance in one place only, since a node
-has one parent.
+| Element            | Attributes                                                                                                      | Properties only                                                      | Events                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `sb-app-shell`     |                                                                                                                 |                                                                      |                                                                    |
+| `sb-avatar`        | `alt`, `src`, `initials`, `size`                                                                                |                                                                      |                                                                    |
+| `sb-badge`         | `tone`, `label`                                                                                                 |                                                                      |                                                                    |
+| `sb-breadcrumb`    | `label`                                                                                                         | **`items`**                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
+| `sb-card`          | `size`, `tone`                                                                                                  |                                                                      |                                                                    |
+| `sb-callout`       | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                | `action`, `returnFocus`; rich `heading` and `description`            | `dismiss`; cancel to keep it open                                  |
+| `sb-data-list`     |                                                                                                                 | **`items`**                                                          |                                                                    |
+| `sb-empty-state`   | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                   |                                                                    |
+| `sb-error-state`   | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
+| `sb-item`          | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                 |                                                                    |
+| `sb-pagination`    | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                      | `page-change`, detail `{ page }`                                   |
+| `sb-progress`      | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                      |                                                                    |
+| `sb-reject-notice` |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus` |                                                                    |
+| `sb-side-nav`      |                                                                                                                 |                                                                      |                                                                    |
+| `sb-skeleton`      | `shape`                                                                                                         |                                                                      |                                                                    |
+| `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
+| `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
+| `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
+| `sb-tabs`          | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                  | **`tabs`**                                                           | `input`, `change`                                                  |
 
-Callbacks (`onPageChange`, `onActivate`, `on.click`) go inside `configuration`, where a framework does
-not mistake them for event listeners. Each has an event that fires at the same moment, so use whichever
-suits the host. The events bubble. `sb-reject-notice` has no events: `reapply` and the `store` calls do
-the work and are awaited, so they are always functions.
+A bold option is required: the element renders nothing until it has it. Each element also takes
+`test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
+you built, or a lit template. An element you pass stays yours to update; in React, `createPortal`
+into it. Pass one instance in one place only, since a node has one parent. `sb-reject-notice` has no
+events: `reapply` and the `store` calls do the work and are awaited, so they are always functions.
+
+In a lit template the functions take the same options, `root-class` spelled `class`, with a callback
+for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => show(page) })`.
+`avatar()` and `tabs()` return their tag, and `tabs()` takes `onChange` and `onInput`.
 
 **The tag itself.**
 
-- The rendering elements are `display: contents`: the component is laid out as if the tag were not
-  there, so a margin on the tag does nothing. Style the component through `configuration.class`.
-- The element adds its class names to the tag beside yours, and puts them back when a framework
-  rewrites the `class` attribute.
+- `<sb-card>` and `<sb-badge>` style their own tag, and what is inside it is yours: add, change and
+  remove children on every render. `class` on the tag is yours too.
+- A child of `<sb-card>` or of the card of `card()` with `data-card-media`, `data-card-header`,
+  `data-card-body` or `data-card-footer` is a region. The media reaches the edges, the footer has a line
+  above it, and the card has no padding of its own, so put its text in a region too. `card()` writes
+  them for its `media`, `header` and `footer` options and takes the children as the body.
+- The other elements render their own content, so put nothing between their tags. They are
+  `display: contents`: the component is laid out as if the tag were not there, so a margin on the tag
+  does nothing. Style the component through `root-class`.
 - `hidden` on the tag hides the component.
-- The role and the name are on the component's own node, inside the tag for a rendering element. An
-  `aria-label` on `<sb-button>` names nothing: use `configuration.ariaLabel`. `focus()`, `blur()` and
-  `click()` on `<sb-button>` act on the native button, which submits and resets the form around it.
-- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>` and an `<sb-empty-state>` with `announce`
-  speak as their template functions do. Moving one in the page does not repeat what it said.
-- `<sb-checkbox-group>` can change its items, their order and every other option, which the handle's
-  `update()` cannot. An item whose `checked` is the same as in the previous configuration keeps what
-  the user chose, as in `<sb-checkbox>`; set the items from `items-change` to stay in step.
+- The role and the name are on the component's own node, inside the tag for a rendering element, so an
+  `aria-label` on the tag names nothing.
+- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
+  `announce`, speak as their template functions do. Moving one in the page does not repeat what it said.
 
 ## Headings in `emptyState` and `item`
 
-`emptyState` renders its title as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
-follow the page outline without skipping a level. `item` renders no heading of its own. Its `title`
-and `description` take `string | TemplateResult`, as `emptyState`'s do: a string renders as a plain
-title line or a muted paragraph, and a `TemplateResult` carries your own heading at whatever level
-the outline needs.
+`emptyState` renders its `heading` as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
+follow the page outline without skipping a level. `item` renders no heading of its own. Its `heading`
+and `description` take text, a template or a DOM element, as `emptyState`'s do: text renders as a
+plain title line or a muted paragraph, and a template or element carries your own heading at whatever
+level the outline needs.
 
 ## Announcements from `spinner` and `emptyState`
 
@@ -1448,13 +1969,74 @@ spinners with the same label that appear together are spoken once. A spinner ins
 other text already says what is loading.
 
 `emptyState` is silent unless you pass `announce: true`. Pass it when the empty state answers
-something the user did, such as a filter that matches nothing: its title and description are then
+something the user did, such as a filter that matches nothing: its heading and description are then
 spoken once, politely, when it appears and when a render changes them. Leave it out for a list that is
 empty when the page opens.
 
 Both speak through the shared live regions of `announce()` from `@statebloom/view`, since a live region
 that enters the page together with its text is often not read. An application whose first announcement
-comes right after it starts calls `mountAnnouncer()` from `@statebloom/view` at startup.
+comes right after it starts calls `mountAnnouncer()` from `@statebloom/view/announcer` at startup.
+
+## `app-shell` and `side-nav`: the frame of an application
+
+`<sb-app-shell>` lays out landmarks you write, as its direct children: a `<header>`, a `<nav>` with a name, and
+your `<main>` right after the `<nav>`. Any other child takes a full row.
+
+```html
+<sb-app-shell>
+  <header>Acme</header>
+  <nav aria-label="Main">
+    <sb-side-nav>
+      <ul>
+        <li><a href="/" aria-current="page">Home</a></li>
+        <li>
+          <details>
+            <summary>Reports</summary>
+            <ul>
+              <li><a href="/reports/sales">Sales</a></li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </sb-side-nav>
+  </nav>
+  <main id="main" tabindex="-1">…</main>
+</sb-app-shell>
+```
+
+- The `<nav>` is a column of 15rem while the shell is at least 48rem wide. Below that, a button in the header
+  opens the same `<nav>` as a panel at the inline start. No child is moved or replaced.
+- The panel is not modal. It closes on Escape, on a press outside, on a followed link and when focus goes
+  elsewhere. Focus in the `<nav>` goes to the button when the `<nav>` is hidden.
+- `<sb-side-nav>` styles your list. It marks the link that has `aria-current="page"` with `data-current` and
+  opens the groups around it. Your application sets `aria-current`, in each page or after each navigation of
+  its router.
+- The shell sets `popover` on the `<nav>`, and an `id` if it has none. Do not use `popover` there yourself.
+  The menu button scrolls with the page, so a `<header>` with `position: sticky` would lose it.
+- In a lit template, `appShell({}, …children)` and `sideNav({}, …children)` return the tags.
+
+## `callout`: a message that stays in the page
+
+`<sb-callout>` and `callout()` show a title, an optional `description`, one or two buttons in `action` and,
+with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `destructive`. Each
+has its own icon and a hidden word from the message catalog, so the tones do not differ by color alone. The
+title is plain text unless `headingLevel` makes it a heading.
+
+```ts
+callout({ tone: 'warning', heading: 'Your trial ends in 3 days' });
+callout({ tone: 'success', heading: 'Invitation sent', announce: true, dismissible: true });
+```
+
+There is no `alert()`, since a factory of that name passes the type check without its import and opens the
+browser's own alert. The callout is no live region and is silent unless you set `announce`. With it, the
+text is spoken once, politely, when the callout appears and when a render changes it. Set it on a message
+that answers something the user did. For a load that failed and offers Retry, use
+`errorState({ layout: 'banner' })`, which is always an alert.
+
+The close button fires a cancelable `dismiss` and then sets `hidden` on the tag, so the callout stays closed
+across renders. Set `hidden = false` to show it again. If the focus was inside, or nowhere, it moves to what
+`returnFocus()` returns, else to the next Tab stop after the callout, else to the one before, else to
+`<main>`. Focus that is elsewhere does not move. `callout()` returns the `<sb-callout>` tag.
 
 ## `rejectNotice` and `syncStatus`: telling the user where their changes are
 
@@ -1480,7 +2062,8 @@ that did not go through, in the order given, each with a Retry and a Discard but
 The text of each write is `describe(reject)`, in the user's terms ("Marking 'Write the docs' as done
 was not saved."), or else a generic sentence per reason. The `auditLabel` of an intent is a
 developer's name and is never shown. Every string, the button labels and the announcement included,
-can be replaced through `messages` for translation.
+can be replaced through `messages`, or translated for the whole application in the `rejectNotice` group
+of the [message catalog](#text-the-elements-bring-themselves).
 
 New rejects are announced with `announce()` from `@statebloom/view`, politely and once each; the
 list itself is not a live region, so nothing is spoken twice. When the user resolves a notice and
@@ -1489,17 +2072,20 @@ then to `returnFocus()` once the list is empty, else to the notice's own contain
 continues from where the notice was. Pass the control the change came from as `returnFocus`.
 Focus the user moved elsewhere while the action ran stays where it is.
 
-`syncStatus({ online, pending, retrying?, unanswered?, messages? })` is one line of text: empty when
-everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying again.",
-"2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.". When
-several apply, the later one in that list is shown; `syncStatusPhase()` returns which. The line
-keeps its height when empty. Going offline, a retry and writes that were not sent are announced
+`syncStatus({ offline?, pending?, retrying?, unanswered?, durability?, messages? })` is one line of text:
+empty when everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying
+again.", "2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.".
+When several apply, the later one in that list is shown; `syncStatusPhase()` returns which. Give
+`durability` what `store.durability()` of `@statebloom/local-first` answers: with `'best-effort'` or
+`'memory'` the offline text adds that the browser may delete the changes. The line keeps its height when
+empty. Going offline, a retry and writes that were not sent are announced
 politely, as is the recovery from them; the routine saving and saved of each write is not.
 `syncStatusState({ online, intents, retrying?, rejects? })` derives the numbers from an intent log:
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's
 `log.intents`. In place of `intents` it takes `pending`, the count of writes not confirmed yet, so a
 sync state (`{ pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
-store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`.
+store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
+`offline`.
 `@statebloom/local-first` does not detect connectivity; `online` is the application's, for example
 `navigator.onLine` kept current by the `online` and `offline` events.
 
@@ -1554,7 +2140,7 @@ README, "Showing it to the user", has the wiring.
 
 ## `accordion` and `resizable`: the markup the class functions expect
 
-Both modules style elements of `@statebloom/view` (`defineAccordion()`, `defineResizable()`); you
+Both modules style elements of `@statebloom/view/primitives` (`defineAccordion()`, `defineResizable()`); you
 register those and write their markup, then put one class function on each part.
 
 - `accordion`: put `accordionClass()` on `<sb-accordion>`, `accordionItemClass()` on each
@@ -1577,7 +2163,9 @@ register those and write their markup, then put one class function on each part.
 `select` styles the compound Select of `@statebloom/view/overlays` (`defineSelect()`); you register
 it and write its markup. Put `selectClass()` on `<sb-select>`, `selectTriggerClass()` on
 `<sb-select-trigger>`, `selectContentClass()` on `<sb-select-content>` and `selectItemClass()` on
-each `<sb-select-item>`. The trigger is a `combobox` and the content a `listbox`, and neither takes
+each `<sb-select-item>`. The text you write in the trigger is the placeholder, and it stays as you wrote
+it: the trigger shows the selected label in its place, and an icon beside it stays. So `textContent` of
+the trigger is the placeholder also after a choice; read `value` of the `<sb-select>`. The trigger is a `combobox` and the content a `listbox`, and neither takes
 its name from its text, so give both an `aria-labelledby` that points at your visible label. The
 chevron on the trigger and the check mark on a selected item are drawn by the parts' own
 pseudo-elements; you add no icon. A disabled select is styled from the `disabled` attribute on
@@ -1623,6 +2211,32 @@ any other item; it draws no check mark, so add one from `aria-checked`. In all t
 character moves to the next item whose label starts with it; typing it again cycles through the
 matches.
 
+## `dialog`, `alertDialog` and `drawer`: the panel
+
+The `actions` are a footer under the content. It stays in view while the content scrolls, and it
+scrolls with the content where the panel is too low for both, for example at 400% zoom.
+
+`rootClass` puts your classes on the panel, the `<dialog>`, and `class` puts them on the body. One rule
+changes its padding, border and radius:
+
+```ts
+dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.destroy() });
+```
+
+```css
+.compact-panel {
+  padding: 1rem;
+  border-width: 2px;
+  border-radius: 4px;
+}
+```
+
+The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
+`--sb-radius-lg`.
+
+`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
+you open yourself.
+
 ## `dialog`, `alertDialog` and `drawer`: where focus goes
 
 When one of these opens, focus goes to the first of these that can take it:
@@ -1632,7 +2246,7 @@ When one of these opens, focus goes to the first of these that can take it:
    one comes first:
    ```ts
    const handle = alertDialog({
-     title: 'Discard changes?',
+     heading: 'Discard changes?',
      description: 'Your unsaved edits will be lost.',
      actions: [
        { label: 'Discard', tone: 'destructive', onSelect: discard },
@@ -1643,8 +2257,15 @@ When one of these opens, focus goes to the first of these that can take it:
    });
    ```
 2. An element in `body` with the `autofocus` attribute.
-3. The first element in the body that Tab reaches.
-4. The close button.
+3. The first element in the body that Tab reaches, if it is in view without scrolling.
+4. Where Tab reaches nothing in the body and the whole body is in view, the first footer action.
+5. The close button.
+
+So a dialog whose text is longer than the panel opens at the start of the text, with the focus on the
+close button. The actions stay in view under such a text, and they do not take the focus: nobody
+accepts by pressing Enter at once a text they have not read. `initialFocus` and `autofocus` win
+also when their element is further down, and the dialog scrolls to it. The close button is always
+rendered. Where a stylesheet of the page hides it, the content takes the focus instead, at its top.
 
 A text field that already holds a value gets the focus two frames after the dialog opened, so that
 VoiceOver reads the dialog first; other targets get it at once. In Safari the caret is then at the

@@ -2,16 +2,12 @@
 // an unchanged `value`, and replaces it when the `value` really changes.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  DatePickerElement,
-  type RangeDatePickerConfiguration,
-  type SingleDatePickerConfiguration,
-} from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-state')) {
-    customElements.define('sb-date-picker-state', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
@@ -19,29 +15,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mountDate(
-  config: SingleDatePickerConfiguration | RangeDatePickerConfiguration,
-  parent: HTMLElement = document.body
-): DatePickerElement {
-  const el = document.createElement('sb-date-picker-state') as DatePickerElement;
-  parent.append(el);
-  el.configuration = config;
+function mountDate(config: PickerOptions, parent: HTMLElement = document.body): DatePickerElement {
+  const el = mountPicker(config, parent);
   return el;
 }
 
-function typeInto(input: HTMLInputElement, value: string): void {
+async function typeInto(input: HTMLInputElement, value: string): Promise<void> {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  await taskEnd();
 }
 
-function keydown(target: Element, key: string): void {
+async function keydown(target: Element, key: string): Promise<void> {
   target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }));
+  await taskEnd();
 }
 
-describe('typed draft survives an unchanged-value configuration re-push', () => {
-  it('single: typing, an equal-value re-push, then blur commits the typed date', () => {
+describe('typed draft survives an unchanged value written again', () => {
+  it('single: typing, an equal-value re-push, then blur commits the typed date', async () => {
     const onChange = vi.fn();
-    const config: SingleDatePickerConfiguration = {
+    const config: PickerOptions = {
       label: 'Due',
       locale: 'en-US',
       onChange,
@@ -51,38 +44,41 @@ describe('typed draft survives an unchanged-value configuration re-push', () => 
     const el = mountDate(config);
     const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
     if (!input) throw new Error('input not rendered');
-    typeInto(input, '2026-07-01');
-    el.configuration = { ...config }; // a parent re-render that did not touch the value
+    await typeInto(input, '2026-07-01');
+    Object.assign(el, { ...config });
+    await taskEnd(); // a parent re-render that did not touch the value
     expect(input.value).toBe('2026-07-01');
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    await taskEnd();
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-07-01');
   });
 
-  it('range: typing both endpoints, an equal-value re-push, then Enter commits the range', () => {
+  it('range: typing both endpoints, an equal-value re-push, then Enter commits the range', async () => {
     const onChange = vi.fn();
-    const config: RangeDatePickerConfiguration = {
+    const config: PickerOptions = {
       label: 'Window',
       locale: 'en-US',
       mode: 'range',
       onChange,
       textEntry: true,
-      value: null,
+      value: ['', ''],
     };
     const el = mountDate(config);
     const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
     const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
-    typeInto(start, '2026-07-01');
-    typeInto(end, '2026-07-09');
-    el.configuration = { ...config };
+    await typeInto(start, '2026-07-01');
+    await typeInto(end, '2026-07-09');
+    Object.assign(el, { ...config });
+    await taskEnd();
     expect([start.value, end.value]).toEqual(['2026-07-01', '2026-07-09']);
-    keydown(end, 'Enter');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-07-09', start: '2026-07-01' });
+    await keydown(end, 'Enter');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-07-01', '2026-07-09']);
   });
 
-  it('a re-push with a DIFFERENT value replaces the draft (controlled path)', () => {
+  it('a re-push with a DIFFERENT value replaces the draft (controlled path)', async () => {
     const onChange = vi.fn();
-    const config: SingleDatePickerConfiguration = {
+    const config: PickerOptions = {
       label: 'Due',
       locale: 'en-US',
       onChange,
@@ -92,32 +88,35 @@ describe('typed draft survives an unchanged-value configuration re-push', () => 
     const el = mountDate(config);
     const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
     if (!input) throw new Error('input not rendered');
-    typeInto(input, '2026-07-01');
-    el.configuration = { ...config, value: '2026-08-15' };
+    await typeInto(input, '2026-07-01');
+    Object.assign(el, { ...config, value: '2026-08-15' });
+    await taskEnd();
     expect(input.value).toBe('2026-08-15');
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    await taskEnd();
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('a range re-push with a DIFFERENT value replaces both drafts', () => {
-    const config: RangeDatePickerConfiguration = {
+  it('a range re-push with a DIFFERENT value replaces both drafts', async () => {
+    const config: PickerOptions = {
       label: 'Window',
       locale: 'en-US',
       mode: 'range',
       textEntry: true,
-      value: { end: '2026-06-20', start: '2026-06-10' },
+      value: ['2026-06-10', '2026-06-20'],
     };
     const el = mountDate(config);
     const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
     const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
-    typeInto(start, '2026-07-01');
-    el.configuration = { ...config, value: { end: '2026-09-30', start: '2026-09-01' } };
+    await typeInto(start, '2026-07-01');
+    Object.assign(el, { ...config, value: ['2026-09-01', '2026-09-30'] });
+    await taskEnd();
     expect([start.value, end.value]).toEqual(['2026-09-01', '2026-09-30']);
   });
 
-  it('a rejected draft and its error message survive an equal-value re-push', () => {
-    const config: SingleDatePickerConfiguration = {
+  it('a rejected draft and its error message survive an equal-value re-push', async () => {
+    const config: PickerOptions = {
       label: 'Due',
       locale: 'en-US',
       textEntry: true,
@@ -126,32 +125,34 @@ describe('typed draft survives an unchanged-value configuration re-push', () => 
     const el = mountDate(config);
     const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
     if (!input) throw new Error('input not rendered');
-    typeInto(input, '2026-02-30');
-    keydown(input, 'Enter');
+    await typeInto(input, '2026-02-30');
+    await keydown(input, 'Enter');
     const message = el.querySelector('[data-dp-error]')?.textContent?.trim();
     expect(message).toBeTruthy();
-    el.configuration = { ...config };
+    Object.assign(el, { ...config });
+    await taskEnd();
     expect(input.value).toBe('2026-02-30');
     expect(el.querySelector('[data-dp-error]')?.textContent?.trim()).toBe(message);
   });
 
-  it('a rejected range draft and its error survive an equal-value re-push', () => {
-    const config: RangeDatePickerConfiguration = {
+  it('a rejected range draft and its error survive an equal-value re-push', async () => {
+    const config: PickerOptions = {
       label: 'Window',
       locale: 'en-US',
       mode: 'range',
       textEntry: true,
-      value: null,
+      value: ['', ''],
     };
     const el = mountDate(config);
     const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
     const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
-    typeInto(start, '2026-07-09');
-    typeInto(end, '2026-07-01');
-    keydown(end, 'Enter');
+    await typeInto(start, '2026-07-09');
+    await typeInto(end, '2026-07-01');
+    await keydown(end, 'Enter');
     expect(el.querySelector('[data-dp-error]')).not.toBeNull();
-    el.configuration = { ...config };
+    Object.assign(el, { ...config });
+    await taskEnd();
     expect([start.value, end.value]).toEqual(['2026-07-09', '2026-07-01']);
     expect(el.querySelector('[data-dp-error]')).not.toBeNull();
   });

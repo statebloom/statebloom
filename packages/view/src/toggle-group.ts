@@ -4,13 +4,13 @@
 //   <!-- standalone -->
 //   <sb-toggle pressed @change=${onChange}>Bold</sb-toggle>
 //   <!-- grouped -->
-//   <sb-toggle-group type="single" value="left" @change=${onChange}>
+//   <sb-toggle-group aria-label="Alignment" type="single" value="left" @change=${onChange}>
 //     <sb-toggle value="left">Left</sb-toggle>
 //     <sb-toggle value="center">Center</sb-toggle>
 //     <sb-toggle value="right">Right</sb-toggle>
 //   </sb-toggle-group>
 //   <!-- grouped, multiple: a comma-separated value presses each listed toggle -->
-//   <sb-toggle-group type="multiple" value="bold,italic" @change=${onChange}>
+//   <sb-toggle-group aria-label="Text style" type="multiple" value="bold,italic" @change=${onChange}>
 //     <sb-toggle value="bold">Bold</sb-toggle>
 //     <sb-toggle value="italic">Italic</sb-toggle>
 //     <sb-toggle value="underline">Underline</sb-toggle>
@@ -20,7 +20,7 @@
 // (unlike an orphan `sb-radio`). Its one-shot `ContextConsumer` over `TOGGLE_GROUP_CONTEXT` is
 // answered synchronously during `connectHost()` when a group is already providing: a `null`
 // `#groupContext` means self-manage (own `pressed` signal seeded from the attribute, own
-// click/Enter/Space handling, own `change` event); non-null means the Root (`ToggleGroupElement`)
+// click/Enter/Space handling, own `input` and `change` events); non-null means the Root (`ToggleGroupElement`)
 // drives `pressed`/tabindex through the context's `ReadonlySignal`s and clicks/keys ask the Root to
 // act. A standalone toggle whose enclosing group starts providing later (the group's tag defined
 // after the toggle's) is answered then and switches to grouped. Parts and context follow ADR-0010
@@ -61,6 +61,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -71,7 +72,6 @@ import {
   type Signal,
 } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
-
 /** A registered toggle, as the Root sees it: its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation / tab-stop resolution). Supplied by `ToggleElement` on
  * registration with a Root. */
@@ -118,22 +118,6 @@ export interface ToggleGroupContext {
 export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<ToggleGroupContext>(
   Symbol('sb-toggle-group-context')
 );
-
-/** Detail of the `change` `CustomEvent` a standalone (ungrouped) `toggle` emits on every press/unpress. */
-export interface ToggleChangeDetail {
-  readonly pressed: boolean;
-}
-
-/** Detail of the `change` `CustomEvent` the ToggleGroup Root emits on every toggle commit. Mirrors
- * `SelectChangeDetail`'s shape: `value` is the value just acted on (single mode: the newly pressed value,
- * or `null` when the press cleared it; multiple mode: whichever value was just toggled, on or off),
- * the right shape for a single-mode consumer reading `.value`. `values` is the full pressed set, the
- * right shape for a multiple-mode consumer reading `.values`. */
-export interface ToggleGroupChangeDetail {
-  readonly type: 'multiple' | 'single';
-  readonly value: string | null;
-  readonly values: readonly string[];
-}
 
 /**
  * The ToggleGroup root. Owns state, provides {@link TOGGLE_GROUP_CONTEXT}, and owns keyboard (roving
@@ -195,6 +179,15 @@ export class ToggleGroupElement extends CompoundHostElement {
     reflectAttribute(this, 'type', next);
   }
 
+  /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"`
    * use {@link values}. As the initial state, a `type="multiple"` group also reads a comma-separated
    * `value` attribute: `<sb-toggle-group type="multiple" value="bold,italic">` presses `bold` and
@@ -220,7 +213,7 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'orientation');
+    this.upgradeProperties('type', 'orientation', 'disabled');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     // The authored `value` is the initial state, read on the first connect only. A later
     // re-insertion must keep what the user did (including clearing a deselectable selection, which
@@ -370,29 +363,15 @@ export class ToggleGroupElement extends CompoundHostElement {
 
   #toggle(value: string): void {
     const current = this.#pressedSig.peek();
+    const on = current.includes(value);
     if (this.#type === 'multiple') {
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      this.#pressedSig.set(next);
-      this.#recomputeTabStop();
-      this.#emitChange(value, next);
-      return;
+      this.#pressedSig.set(on ? current.filter((v) => v !== value) : [...current, value]);
+    } else {
+      // Single mode is deselectable.
+      this.#pressedSig.set(on ? [] : [value]);
     }
-    const clearing = current.includes(value); // single mode is deselectable
-    const next = clearing ? [] : [value];
-    this.#pressedSig.set(next);
     this.#recomputeTabStop();
-    this.#emitChange(clearing ? null : value, next);
-  }
-
-  #emitChange(value: string | null, values: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent<ToggleGroupChangeDetail>('change', {
-        bubbles: true,
-        detail: { type: this.#type, value, values },
-      })
-    );
+    reportChoice(this);
   }
 
   /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is
@@ -532,6 +511,16 @@ export class ToggleElement extends CompoundHostElement {
     reflectAttribute(this, 'value', next);
   }
 
+  /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group
+   * disables it without setting this. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership,
    * driven by the Root, so setting it while grouped is a no-op; drive state through the group's
    * `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
@@ -549,7 +538,7 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('value');
+    this.upgradeProperties('value', 'disabled');
     this.ariaDefaults.set('role', 'button');
     this.addEventListener('click', this.#onClick);
     this.connectHost(); // resolves #groupContext synchronously when a Root ancestor is listening
@@ -683,16 +672,7 @@ export class ToggleElement extends CompoundHostElement {
     }
     this.#pressedSig.set(!this.#pressedSig.peek());
     this.#syncStandalone();
-    this.#emitStandaloneChange();
-  }
-
-  #emitStandaloneChange(): void {
-    this.dispatchEvent(
-      new CustomEvent<ToggleChangeDetail>('change', {
-        bubbles: true,
-        detail: { pressed: this.#pressedSig.peek() },
-      })
-    );
+    reportChoice(this);
   }
 }
 

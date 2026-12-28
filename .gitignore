@@ -12,6 +12,8 @@ dist
 # scripts/check-framework-interop-conformance.mjs. Not `dist`, so the rule above misses it.
 examples/framework-interop-conformance/dist-browser
 packages/create-statebloom/bin/
+# The bundle `no-build.html` loads, written by scripts/lib/vendor-view.mjs on build and pack.
+packages/create-statebloom/template/vendor/
 .tsbuildinfo
 stats.html
 

@@ -55,10 +55,8 @@ function mountMarkup(markup: string, control: string, row: string, open = '{Ente
 const LISTS: Record<string, () => List> = {
   command: () => {
     const element = document.createElement('sb-command') as CommandElement;
-    element.configuration = {
-      items: NAMES.map((name) => ({ id: name, label: name, run: () => {} })),
-      label: 'Commands',
-    };
+    element.items = NAMES.map((name) => ({ id: name, label: name }));
+    element.label = 'Commands';
     document.body.append(element);
     element.querySelector<HTMLElement>('[role="grid"]')!.style.cssText = LIST;
     const rows = [...element.querySelectorAll<HTMLElement>('[role="gridcell"]')];

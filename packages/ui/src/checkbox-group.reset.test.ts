@@ -3,20 +3,14 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import {
-  checkboxGroup,
-  defineCheckboxGroup,
-  type CheckboxGroupConfiguration,
-  type CheckboxGroupElement,
-  type CheckboxGroupItem,
-} from './checkbox-group.js';
+import { defineCheckboxGroup, type CheckboxGroupItem } from './checkbox-group.js';
 
 beforeAll(() => defineCheckboxGroup());
 afterEach(() => document.body.replaceChildren());
 
 const EMAIL: CheckboxGroupItem = { checked: true, label: 'Email', value: 'email' };
-const TEXT: CheckboxGroupItem = { checked: false, label: 'Text', value: 'sms' };
-const PUSH: CheckboxGroupItem = { checked: false, label: 'Push', value: 'push' };
+const TEXT: CheckboxGroupItem = { label: 'Text', value: 'sms' };
+const PUSH: CheckboxGroupItem = { label: 'Push', value: 'push' };
 
 const boxes = (element: Element): HTMLButtonElement[] => [
   ...element.querySelectorAll<HTMLButtonElement>('[role="checkbox"]'),
@@ -33,41 +27,38 @@ function newForm(): HTMLFormElement {
   return form;
 }
 
-function mount(
-  items: readonly CheckboxGroupItem[],
-  more: Partial<CheckboxGroupConfiguration> = {}
-) {
-  const onChange = vi.fn<(items: readonly CheckboxGroupItem[]) => void>();
-  const onEvent = vi.fn();
-  const element = document.createElement('sb-checkbox-group') as CheckboxGroupElement;
-  const configure = (next: readonly CheckboxGroupItem[]): void => {
-    element.configuration = { items: next, label: 'Channels', name: 'channel', onChange, ...more };
-  };
-  configure(items);
-  element.addEventListener('items-change', onEvent);
+function mount(items: readonly CheckboxGroupItem[]) {
+  const element = Object.assign(document.createElement('sb-checkbox-group'), {
+    items,
+    label: 'Channels',
+    name: 'channel',
+  });
+  const onChange = vi.fn();
+  for (const type of ['input', 'change']) {
+    element.addEventListener(type, () => onChange(type, element.value));
+  }
   const form = newForm();
   form.append(element);
-  return { configure, element, form, onChange, onEvent };
+  return { element, form, onChange };
 }
 
 describe('form.reset() on <sb-checkbox-group>', () => {
-  it('restores the configured choices, without a change callback or event', async () => {
-    const { element, form, onChange, onEvent } = mount([EMAIL, TEXT, PUSH]);
+  it('restores the configured choices, without an event', async () => {
+    const { element, form, onChange } = mount([EMAIL, TEXT, PUSH]);
     const nodes = boxes(element);
     await userEvent.click(nodes[2]!);
     expect(entries(form)).toEqual(['email', 'sms']);
     onChange.mockClear();
-    onEvent.mockClear();
     nodes[2]!.focus(); // WebKit does not focus a button on click
 
     form.reset();
+    await element.updateComplete;
 
     expect(entries(form)).toEqual(['email']);
     expect(states(element)).toEqual(['mixed', 'true', 'false', 'false']);
     expect(boxes(element)).toEqual(nodes);
     expect(document.activeElement).toBe(nodes[2]);
     expect(onChange).not.toHaveBeenCalled();
-    expect(onEvent).not.toHaveBeenCalled();
   });
 
   it('undoes a toggle of the summary, and again after the next edit', async () => {
@@ -76,6 +67,7 @@ describe('form.reset() on <sb-checkbox-group>', () => {
       await userEvent.click(boxes(element)[0]!);
       expect(entries(form)).toEqual(['email', 'sms']);
       form.reset();
+      await element.updateComplete;
       expect(entries(form)).toEqual([]);
       expect(states(element)).toEqual(['false', 'false', 'false']);
     }
@@ -85,9 +77,10 @@ describe('form.reset() on <sb-checkbox-group>', () => {
     const { element, form, onChange } = mount([EMAIL, TEXT, PUSH]);
     await userEvent.click(boxes(element)[2]!);
     form.reset();
+    await element.updateComplete;
     onChange.mockClear();
     await userEvent.click(boxes(element)[3]!);
-    expect(onChange.mock.calls).toEqual([[[EMAIL, TEXT, { ...PUSH, checked: true }]]]);
+    expect(onChange.mock.lastCall).toEqual(['change', ['email', 'push']]);
     expect(entries(form)).toEqual(['email', 'push']);
   });
 
@@ -96,6 +89,7 @@ describe('form.reset() on <sb-checkbox-group>', () => {
     await userEvent.click(boxes(element)[2]!);
     form.addEventListener('reset', (event) => event.preventDefault(), { once: true });
     form.reset();
+    await element.updateComplete;
     expect(entries(form)).toEqual(['email', 'sms']);
     expect(states(element)).toEqual(['true', 'true', 'true']);
   });
@@ -105,36 +99,36 @@ describe('form.reset() on <sb-checkbox-group>', () => {
     const { element, form } = mount([EMAIL, TEXT, locked]);
     await userEvent.click(boxes(element)[2]!);
     form.reset();
+    await element.updateComplete;
     expect(states(element)).toEqual(['mixed', 'true', 'false', 'true']);
     expect(entries(form)).toEqual(['email']);
   });
 
-  it('follows a host change of the choices, and not a repeated configuration', async () => {
-    const { configure, element, form } = mount([EMAIL, TEXT]);
+  it('restores the defaults the host set last, in the items or as `defaultValue`', async () => {
+    const { element, form } = mount([EMAIL, TEXT]);
     await userEvent.click(boxes(element)[2]!);
-    configure([{ ...EMAIL }, { ...TEXT }]);
-    expect(entries(form)).toEqual(['email', 'sms']); // the user's choice stays
-    form.reset();
-    expect(entries(form)).toEqual(['email']);
-
-    configure([
+    element.items = [
       { ...EMAIL, checked: false },
       { ...TEXT, checked: true },
-    ]);
-    await userEvent.click(boxes(element)[1]!);
-    expect(entries(form)).toEqual(['email', 'sms']);
+    ];
+    expect(entries(form)).toEqual(['email', 'sms']); // the user's choice stays
     form.reset();
     expect(entries(form)).toEqual(['sms']);
+    element.defaultValue = ['email'];
+    expect(entries(form)).toEqual(['email']);
+    element.value = [];
+    form.reset();
+    expect(element.value).toEqual(['email']);
   });
 
   it('keeps each item’s own default when the items are reordered, added and removed', async () => {
-    const { configure, element, form } = mount([EMAIL, TEXT]);
+    const { element, form } = mount([EMAIL, TEXT]);
     await userEvent.click(boxes(element)[2]!);
-    configure([{ ...PUSH, checked: true }, TEXT, EMAIL]);
+    element.items = [{ ...PUSH, checked: true }, TEXT, EMAIL];
     expect(entries(form)).toEqual(['push', 'sms', 'email']);
     form.reset();
     expect(entries(form)).toEqual(['push', 'email']);
-    configure([TEXT]);
+    element.items = [TEXT];
     form.reset();
     expect(entries(form)).toEqual([]);
   });
@@ -147,44 +141,7 @@ describe('form.reset() on <sb-checkbox-group>', () => {
     form.reset(); // no longer its form
     expect(entries(other)).toEqual(['email', 'sms']);
     other.reset();
+    await element.updateComplete;
     expect(entries(other)).toEqual(['email']);
-  });
-});
-
-describe('form.reset() on a checkboxGroup() handle', () => {
-  function mountHandle() {
-    const onChange = vi.fn();
-    const group = checkboxGroup({
-      items: [EMAIL, TEXT],
-      label: 'Channels',
-      name: 'channel',
-      onChange,
-    });
-    const form = newForm();
-    form.append(group.element);
-    return { form, group, onChange };
-  }
-
-  it('restores the choices it was built with, and those update() names', async () => {
-    const { form, group, onChange } = mountHandle();
-    await userEvent.click(boxes(group.element)[2]!);
-    form.reset();
-    expect(entries(form)).toEqual(['email']);
-    expect(states(group.element)).toEqual(['mixed', 'true', 'false']);
-    expect(onChange).toHaveBeenCalledTimes(1);
-
-    group.update([{ ...TEXT, checked: true }]);
-    await userEvent.click(boxes(group.element)[0]!); // clears both
-    expect(entries(form)).toEqual([]);
-    form.reset();
-    expect(entries(form)).toEqual(['email', 'sms']);
-  });
-
-  it('is left alone once destroyed', async () => {
-    const { form, group } = mountHandle();
-    await userEvent.click(boxes(group.element)[2]!);
-    group.destroy();
-    form.reset();
-    expect(states(group.element)).toEqual(['true', 'true', 'true']);
   });
 });

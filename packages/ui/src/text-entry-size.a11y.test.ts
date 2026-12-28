@@ -3,33 +3,26 @@
 // needs a real engine with the generated stylesheet; this pins the classes that produce it.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { DatePickerElement } from './date-picker.js';
-import { InputElement } from './input.js';
-import { InputOtpElement } from './input-otp.js';
-import { TextareaElement } from './textarea.js';
+import { defineDatePicker } from './date-picker.js';
+import { defineInput } from './input.js';
+import { defineInputOtp } from './input-otp.js';
+import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
-  const tags: ReadonlyArray<readonly [string, CustomElementConstructor]> = [
-    ['sb-date-picker', DatePickerElement],
-    ['sb-input', InputElement],
-    ['sb-input-otp', InputOtpElement],
-    ['sb-textarea', TextareaElement],
-  ];
-  for (const [tag, ctor] of tags) {
-    if (!customElements.get(tag)) customElements.define(tag, ctor);
-  }
+  defineDatePicker();
+  defineInput();
+  defineInputOtp();
+  defineTextarea();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Host = HTMLElement & { configuration: unknown };
-
-function mount(tag: string, configuration: unknown): Host {
-  const el = document.createElement(tag) as Host;
+function mount(tag: string, options: object): HTMLElement {
+  const el = document.createElement(tag);
+  Object.assign(el, options);
   document.body.append(el);
-  el.configuration = configuration;
   return el;
 }
 

@@ -1,5 +1,5 @@
 import { defineSkeleton, skeleton } from '@statebloom/ui/skeleton';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 export const section: GallerySection = {
@@ -11,34 +11,34 @@ export const section: GallerySection = {
     'A decorative placeholder shape for content that is still loading: a text line, a block or a circle.',
   render: () => {
     defineSkeleton(); // registers <sb-skeleton>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Text</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Text</h3>
         ${skeleton()} ${skeleton()} ${skeleton({ class: 'w-1/2' })}
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Block</h3>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Block</h3>
         ${skeleton({ shape: 'block' })} ${skeleton({ shape: 'block', class: 'h-40' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Circle</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Circle</h3>
+        <div class="sb-cluster">
           ${skeleton({ shape: 'circle' })} ${skeleton({ shape: 'circle', class: 'h-12 w-12' })}
         </div>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Composed: a list row</h3>
-        <div class="gallery-row">
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Composed: a list row</h3>
+        <div class="sb-cluster">
           ${skeleton({ shape: 'circle' })}
-          <div class="gallery-stack">${skeleton({ class: 'w-1/2' })} ${skeleton()}</div>
+          <div class="sb-stack">${skeleton({ class: 'w-1/2' })} ${skeleton()}</div>
         </div>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">As an element</h3>
-        <div class="gallery-row">
-          <sb-skeleton .configuration=${{ shape: 'circle' }}></sb-skeleton>
-          <div class="gallery-stack">
-            <sb-skeleton .configuration=${{ class: 'w-1/2' }}></sb-skeleton>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <div class="sb-cluster">
+          <sb-skeleton shape="circle"></sb-skeleton>
+          <div class="sb-stack">
+            <sb-skeleton root-class="w-1/2"></sb-skeleton>
             <sb-skeleton></sb-skeleton>
           </div>
         </div>

@@ -32,8 +32,9 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
   <h1>Routing</h1>
 
   <p>
-    Add <code>@statebloom/router</code> to a project made by the scaffold
-    (<a href="/getting-started/#install">Getting Started</a>), then write one small loop that
+    The application the scaffold writes (<a href="/getting-started/#project">Getting Started</a>) has a
+    router in <code>src/router.ts</code>. In another project, add <code>@statebloom/router</code>, then
+    write one small loop that
     connects its parts: a route table and <code>matchRoutes</code>, the <code>currentMatch</code>
     <a href="/glossary/#signal">signal</a>, a navigator, and <code>createRouteTransition</code> for
     focus, title and announcement.
@@ -45,7 +46,7 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
   <h2 id="install">Install</h2>
 
   <p>
-    In the project, run <code>pnpm add @statebloom/router zod</code>. A project made by
+    In the project, run <code>pnpm add @statebloom/router zod</code>. A project made with <code>--minimal</code> by
     <code>pnpm create:local</code> installs the router packed from your checkout; after the first
     release, <code>npm install @statebloom/router zod</code> does the same. <code>zod</code> is an
     optional peer: you need it only for a route's <code>paramsSchema</code>.
@@ -182,6 +183,16 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
       leaves fragments to the browser.
     </li>
   </ul>
+
+  <h2 id="current-page">Mark the current page in a navigation</h2>
+
+  <p>
+    The router changes no links. After each navigation, give the link of the current page
+    <code>aria-current="page"</code>. <a href="/components/side-nav/">Side navigation</a> has the few lines
+    for it and styles that link, and <a href="/components/app-shell/">Application shell</a> puts the
+    navigation beside the page. Links outside <code>&lt;main&gt;</code> need the click listener of the
+    loop above on <code>document</code>.
+  </p>
 
   <h2 id="scroll">Scroll position</h2>
 

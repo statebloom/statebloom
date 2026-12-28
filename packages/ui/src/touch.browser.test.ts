@@ -5,8 +5,6 @@
 // components are bundled by Vite and served with the checked-in ui stylesheet from a loopback
 // origin, in a context that has a touch screen. Held and moving contacts are sent through the
 // DevTools protocol, so the gesture tests run in Chromium only.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +20,7 @@ import {
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,7 +28,13 @@ const source = (file: string): string => JSON.stringify(resolve(here, file));
 const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
 
 const entry = `
-import { defineAccordion, defineRadioGroup, defineResizable, defineToggleGroup, html, render } from '@statebloom/view';
+import { html, render } from '@statebloom/view';
+import {
+  defineAccordion,
+  defineRadioGroup,
+  defineResizable,
+  defineToggleGroup,
+} from '@statebloom/view/primitives';
 import { defineCommand, defineContextMenu, defineMenu, defineMenubar, defineSelect } from '@statebloom/view/overlays';
 import { button } from ${source('button.ts')};
 import { checkboxGroup } from ${source('checkbox-group.ts')};
@@ -40,19 +45,14 @@ for (const define of [defineAccordion, defineCommand, defineContextMenu, defineI
   defineMenubar, defineRadioGroup, defineResizable, defineSelect, defineTabs, defineTextarea, defineToggleGroup]) define();
 window.log = [];
 const record = (name) => () => window.log.push(name);
-render(button({ on: { click: record('button') } }, 'Save'), document.getElementById('button'));
-document.getElementById('checkboxes').append(
-  checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email', checked: false }], onChange: () => {} }).element);
-const tabs = document.querySelector('sb-tabs');
-const show = (selected) => {
-  tabs.configuration = { ariaLabel: 'Sections', selected, onChange: show,
-    tabs: [{ content: 'One', value: 'one' }, { content: 'Two', value: 'two' }] };
-};
-show('one');
-document.querySelector('sb-command').configuration = { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
-  items: [{ id: 'new', label: 'New project', run: record('command') }] };
-document.querySelector('sb-input-otp').configuration = { label: 'Code', length: 4 };
-document.querySelector('sb-textarea').configuration = { label: 'Notes', name: 'notes' };
+render(button({ onClick: record('button') }, 'Save'), document.getElementById('button'));
+render(checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email' }] }), document.getElementById('checkboxes'));
+Object.assign(document.querySelector('sb-tabs'), { label: 'Sections', value: 'one',
+  tabs: [{ content: 'One', value: 'one' }, { content: 'Two', value: 'two' }] });
+Object.assign(document.querySelector('sb-command'), { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
+  items: [{ id: 'new', label: 'New project' }] });
+document.querySelector('sb-command').addEventListener('item-activate', record('command'));
+document.querySelector('sb-textarea').label = 'Notes';
 document.addEventListener('click', (event) => {
   const item = event.target.closest('[data-menu-item], [data-context-menu-item]');
   if (item) window.log.push(item.textContent.trim());
@@ -75,17 +75,25 @@ const fixtures: Record<string, string> = {
   menubar:
     '<sb-menubar aria-label="Document"><button type="button" data-menubar-item>File</button><div data-menu-content><button type="button" data-menu-item>New</button></div></sb-menubar>',
   context:
-    '<sb-context-menu><div data-context-menu-trigger style="width:200px;height:60px">report.pdf</div><div data-context-menu-content><button type="button" data-context-menu-item>Open</button></div></sb-context-menu>',
+    '<sb-context-menu><div data-context-menu-trigger>report.pdf</div><div data-context-menu-content><button type="button" data-context-menu-item>Open</button></div></sb-context-menu>',
   resizable:
-    '<sb-resizable aria-label="Panes" orientation="vertical" value="30" min="20" max="70" step="5" style="display:flex;width:400px;height:200px"><div data-resizable-pane>Left</div><div data-resizable-gutter><div data-resizable-handle style="width:24px;height:100px"></div><button type="button" data-resizable-step="increase">+</button></div><div data-resizable-pane>Right</div></sb-resizable>',
+    '<sb-resizable aria-label="Panes" orientation="vertical" value="30" min="20" max="70" step="5"><div data-resizable-pane>Left</div><div data-resizable-gutter><div data-resizable-handle></div><button type="button" data-resizable-step="increase">+</button></div><div data-resizable-pane>Right</div></sb-resizable>',
 };
+
+const css = `
+body { margin: 0; padding: 16px; display: grid; gap: 12px; justify-items: start; }
+[data-context-menu-trigger] { width: 200px; height: 60px; }
+sb-resizable { display: flex; width: 400px; height: 200px; }
+[data-resizable-handle] { width: 24px; height: 100px; }
+`;
 
 const fixture = `<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>touch fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<body style="margin:0;padding:16px;display:grid;gap:12px;justify-items:start">
+<link rel="stylesheet" href="/fixture.css">
+<body>
 ${Object.values(fixtures).join('')}
-<sb-tabs></sb-tabs><sb-command></sb-command><sb-input-otp></sb-input-otp><sb-textarea></sb-textarea>
+<sb-tabs></sb-tabs><sb-command></sb-command><sb-input-otp label="Code" length="4"></sb-input-otp><sb-textarea></sb-textarea>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -124,28 +132,19 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
-let url: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
   const code = await bundle();
-  server = createServer((req, res) => {
-    const [type, body] =
-      req.url === '/bundle.js'
-        ? ['text/javascript', code]
-        : req.url === '/styles.css'
-          ? ['text/css', stylesheet]
-          : ['text/html', fixture];
-    res.setHeader('content-type', type);
-    res.end(body);
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': stylesheet,
+    '/fixture.css': css,
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 const engines: readonly (readonly [string, BrowserType])[] = [
   ['chromium', chromium],
@@ -160,7 +159,7 @@ const log = (page: Page): Promise<string[]> =>
   page.evaluate(() => (globalThis as unknown as { log: string[] }).log);
 
 async function load(page: Page): Promise<void> {
-  await page.goto(url);
+  await page.goto(server.url);
   await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
 }
 

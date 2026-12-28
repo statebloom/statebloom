@@ -1,12 +1,10 @@
 // @vitest-environment node
 //
-// `<sb-slider>` under a strict style CSP, observed in real browser engines. The page is served with
-// `Content-Security-Policy: style-src 'self'`, which blocks every `style` attribute (static or set
+// `<sb-slider>` under a strict policy, observed in real browser engines. `style-src 'self'` of
+// the policy every fixture is served with (`content-security-policy.ts`) blocks every `style` attribute (static or set
 // with `setAttribute`) and allows CSSOM writes. jsdom enforces no CSP, so only a real engine shows
 // whether the thumb and range keep their positions. The slider source is bundled by Vite and served
 // with the checked-in ui stylesheet from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,36 +21,24 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sliderPath = resolve(here, 'slider.ts');
 const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
 
-const CSP = "style-src 'self'";
-
 const entry = `
 import { defineSlider } from ${JSON.stringify(sliderPath)};
 defineSlider();
-document.getElementById('single').configuration = { ariaLabel: 'Volume', value: 70 };
-document.getElementById('range').configuration = { ariaLabel: 'Price', value: [20, 80] };
 window.ready = true;
 `;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>slider csp fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<sb-slider id="single"></sb-slider>
-<sb-slider id="range"></sb-slider>
+<sb-slider id="single" label="Volume" hide-label value="70"></sb-slider>
+<sb-slider id="range" label="Price" hide-label mode="range" value-lower="20" value-upper="80"></sb-slider>
 <script type="module" src="/bundle.js"></script>`;
-
-// Runs before any page script, so it records violations from the first render on.
-const recordViolations = (): void => {
-  const g = globalThis as unknown as { violations: string[] };
-  g.violations = [];
-  document.addEventListener('securitypolicyviolation', (event) => {
-    g.violations.push(`${event.violatedDirective} ${event.blockedURI}`);
-  });
-};
 
 async function bundle(): Promise<string> {
   const entryFile = join(mkdtempSync(join(tmpdir(), 'sb-slider-csp-')), 'entry.ts');
@@ -78,30 +64,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    res.setHeader('content-security-policy', CSP);
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/styles.css': stylesheet });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 interface Geometry {
   /** The range fill's left edge and width as fractions of the track width. */
@@ -129,15 +99,7 @@ const geometry = (page: Page, id: string): Promise<Geometry> =>
     };
   }, id);
 
-const violations = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    // A violation event is dispatched from a task the engine queues, and a clean run has no event
-    // to await, so give any pending one a short real-time window to land before reading.
-    await new Promise((ok) => setTimeout(ok, 50));
-    return (globalThis as unknown as { violations: string[] }).violations;
-  });
-
-describe.each(engines)("sb-slider under style-src 'self' in %s", (_name, type) => {
+describe.each(engines)('sb-slider under the policy in %s', (_name, type) => {
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
   let page: Page;
@@ -145,10 +107,8 @@ describe.each(engines)("sb-slider under style-src 'self' in %s", (_name, type) =
   beforeAll(async () => {
     browser = await type.launch();
     context = await browser.newContext({ viewport: { width: 800, height: 600 } });
-    await context.addInitScript(recordViolations);
     page = await context.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.waitForSelector('#range [data-thumb-index="1"]');
   }, scaled(60_000));
@@ -161,10 +121,9 @@ describe.each(engines)("sb-slider under style-src 'self' in %s", (_name, type) =
     await browser?.close().catch(() => undefined);
   }, scaled(30_000));
 
-  it("thumb and range track the value under `style-src 'self'` with no CSP violation", async () => {
+  it('thumb and range track the value', async () => {
     const single = await geometry(page, 'single');
     const range = await geometry(page, 'range');
-    expect(await violations(page)).toEqual([]);
 
     expect(single.thumbs[0]).toBeCloseTo(0.7, 2);
     expect(single.rangeStart).toBeCloseTo(0, 2);
@@ -188,7 +147,5 @@ describe.each(engines)("sb-slider under style-src 'self' in %s", (_name, type) =
     expect(met.thumbs[0]).toBeCloseTo(0.8, 2);
     expect(met.rangeStart).toBeCloseTo(0.8, 2);
     expect(met.rangeWidth).toBeCloseTo(0, 2);
-
-    expect(await violations(page)).toEqual([]);
   });
 });

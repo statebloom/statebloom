@@ -73,8 +73,10 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
  * submit/requeue/ack/reject/cancel act on a live id. */
 function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
   let log = createLog<Task>({
-    A: { value: { status: 'base' }, revision: 1 },
-    B: { value: { status: 'base' }, revision: 1 },
+    tasks: {
+      A: { value: { status: 'base' }, revision: 1 },
+      B: { value: { status: 'base' }, revision: 1 },
+    },
   });
   const current = new Map<'A' | 'B', IntentId>();
   let seq = 0;
@@ -85,6 +87,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
         const id = asIntentId(`gen-${seq++}`);
         log = createIntent(log, {
           id,
+          entityTable: 'tasks',
           entityId,
           change: { status: action.status },
           expectedRevision: 1,
@@ -135,7 +138,13 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
         break;
       }
       case 'sync': {
-        log = syncBase(log, entityId, { status: `synced-${action.revision}` }, action.revision);
+        log = syncBase(
+          log,
+          'tasks',
+          entityId,
+          { status: `synced-${action.revision}` },
+          action.revision
+        );
         break;
       }
     }
@@ -146,14 +155,18 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
 const actionsArb = fc.array(actionArb, { minLength: 0, maxLength: 40 });
 
 describe('property: projectionAtStep replay consistency, over arbitrary intent-log histories', () => {
-  it('projectionAtStep(log, e, k) always equals project(logAtStep(log, k), e), for every valid step of an arbitrary generated log', () => {
+  it('projectionAtStep(log, table, e, k) always equals project(logAtStep(log, k), table, e), for every valid step of an arbitrary generated log', () => {
     fc.assert(
       fc.property(actionsArb, (actions) => {
         const log = buildLog(actions);
         const total = stepCount(log);
         for (let step = 0; step <= total; step++) {
-          expect(projectionAtStep(log, A, step)).toEqual(project(logAtStep(log, step), A));
-          expect(projectionAtStep(log, B, step)).toEqual(project(logAtStep(log, step), B));
+          expect(projectionAtStep(log, 'tasks', A, step)).toEqual(
+            project(logAtStep(log, step), 'tasks', A)
+          );
+          expect(projectionAtStep(log, 'tasks', B, step)).toEqual(
+            project(logAtStep(log, step), 'tasks', B)
+          );
         }
       }),
       { numRuns: 100 }
@@ -170,8 +183,8 @@ describe('property: projectionAtStep replay consistency, over arbitrary intent-l
           conflicts: log.conflicts,
           rejects: log.rejects,
         };
-        expect(projectionAtStep(log, A, 0)).toEqual(project(baseOnly, A));
-        expect(projectionAtStep(log, B, 0)).toEqual(project(baseOnly, B));
+        expect(projectionAtStep(log, 'tasks', A, 0)).toEqual(project(baseOnly, 'tasks', A));
+        expect(projectionAtStep(log, 'tasks', B, 0)).toEqual(project(baseOnly, 'tasks', B));
       }),
       { numRuns: 100 }
     );
@@ -182,8 +195,8 @@ describe('property: projectionAtStep replay consistency, over arbitrary intent-l
       fc.property(actionsArb, (actions) => {
         const log = buildLog(actions);
         const total = stepCount(log);
-        expect(projectionAtStep(log, A, total)).toEqual(project(log, A));
-        expect(projectionAtStep(log, B, total)).toEqual(project(log, B));
+        expect(projectionAtStep(log, 'tasks', A, total)).toEqual(project(log, 'tasks', A));
+        expect(projectionAtStep(log, 'tasks', B, total)).toEqual(project(log, 'tasks', B));
       }),
       { numRuns: 100 }
     );
@@ -198,9 +211,11 @@ describe('property: projectionAtStep replay consistency, over arbitrary intent-l
         (actions, negativeStep, tooLargeStep) => {
           const log = buildLog(actions);
           const total = stepCount(log);
-          expect(projectionAtStep(log, A, negativeStep)).toEqual(projectionAtStep(log, A, 0));
-          expect(projectionAtStep(log, A, total + tooLargeStep)).toEqual(
-            projectionAtStep(log, A, total)
+          expect(projectionAtStep(log, 'tasks', A, negativeStep)).toEqual(
+            projectionAtStep(log, 'tasks', A, 0)
+          );
+          expect(projectionAtStep(log, 'tasks', A, total + tooLargeStep)).toEqual(
+            projectionAtStep(log, 'tasks', A, total)
           );
         }
       ),

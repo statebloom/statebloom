@@ -152,7 +152,7 @@ describe('a toast at 320 by 256 CSS px', () => {
       return field;
     });
     content.append(...fields);
-    overlay.configuration = { content, onClose: () => overlay.remove(), title: 'Edit' };
+    Object.assign(overlay, { body: content, heading: 'Edit', open: true });
     await expect.poll(() => overlay.querySelector('dialog')?.open).toBe(true);
     toast.error(LONG.repeat(6)); // over the whole dialog, unless it is capped
     fields[0]!.focus();

@@ -5,8 +5,8 @@ import {
   accordionPanelClass,
   accordionTriggerClass,
 } from '@statebloom/ui/accordion';
-import { defineAccordion } from '@statebloom/view';
-import { html, type TemplateResult } from '@statebloom/view/view';
+import { html, type TemplateResult } from '@statebloom/view';
+import { defineAccordion } from '@statebloom/view/primitives';
 import type { GallerySection } from '../section.js';
 
 interface Entry {
@@ -75,21 +75,21 @@ export const section: GallerySection = {
   render: () => {
     // Registers <sb-accordion>, <sb-accordion-item>, <sb-accordion-trigger>, <sb-accordion-panel>.
     defineAccordion();
-    return html`<div class="gallery-grid">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Single (one item always open)</h3>
+    return html`<div class="sb-grid">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Single (one item always open)</h3>
         <sb-accordion class=${accordionClass()} type="single" value="shipping">
           ${ENTRIES.map(item)}
         </sb-accordion>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Single, collapsible</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Single, collapsible</h3>
         <sb-accordion class=${accordionClass()} type="single" collapsible>
           ${ENTRIES.map(item)}
         </sb-accordion>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Multiple, with a disabled item</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Multiple, with a disabled item</h3>
         <sb-accordion class=${accordionClass()} type="multiple" value="shipping,returns">
           ${[...ENTRIES, DISABLED_ENTRY].map(item)}
         </sb-accordion>

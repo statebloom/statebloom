@@ -22,10 +22,9 @@
 # function that also runs an `effect(...)` is wiring a lifecycle by hand and is still reported.
 #
 # The rule is gated on the file: it runs only in a file that imports `MountHost` or
-# `ReactiveController` from `@statebloom/view`. Those files have opted into the ADR-0006 protocol. A
-# file without either import (an app that follows the lean `/view` entry, which does not export
-# `MountHost`, and authors with `defineView`) can export `mount*` helpers freely, so SB106 would only
-# tell it to build something its entry point does not offer. `program` plus a direct-child `has` on
+# `ReactiveController` from `@statebloom/view/controllers`. Those files have opted into the ADR-0006
+# protocol. A file without either import (an app that authors with `defineView`) can export `mount*` helpers freely, so SB106 would only
+# tell it to build something it does not need. `program` plus a direct-child `has` on
 # the import statement expresses that; ast-grep has no file-level constraint of its own.
 #
 # The rule has no allowlist for helpers that own a `MountHost` without the `mount*` function naming
@@ -57,7 +56,7 @@ rule:
             - has:
                 field: source
                 stopBy: end
-                regex: ^['"]@statebloom/view(/[^'"]*)?['"]$
+                regex: ^['"]@statebloom/view/controllers['"]$
             - has:
                 kind: import_specifier
                 stopBy: end

@@ -134,7 +134,7 @@ describe('member picker — stage 2 (+ RovingTabindexController, same state/temp
   });
 });
 
-describe('member picker — stage 3 (ejected element + mount* + configuration)', () => {
+describe('member picker — stage 3 (ejected element + mount* + options)', () => {
   it('renders and filters via the SAME query signal + filterMembers helper', () => {
     const container = document.createElement('div');
     document.body.append(container);

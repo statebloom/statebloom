@@ -1,6 +1,6 @@
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
-import { defineToggleGroup, type ToggleGroupChangeDetail } from '@statebloom/view';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
+import { defineToggleGroup, type ToggleGroupElement } from '@statebloom/view/primitives';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -31,9 +31,9 @@ export const section: GallerySection = {
     defineToggleGroup(); // registers <sb-toggle-group> and <sb-toggle>
     const range = signal('week');
     const layout = signal<readonly string[]>(['bold']);
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">
           Single, with a disabled segment (pressing the pressed one clears it)
         </h3>
         <sb-toggle-group
@@ -41,8 +41,7 @@ export const section: GallerySection = {
           class=${segmentedControlClass()}
           type="single"
           value="week"
-          @change=${(event: CustomEvent<ToggleGroupChangeDetail>) =>
-            range.set(event.detail.value ?? '')}
+          @change=${(event: Event) => range.set((event.currentTarget as ToggleGroupElement).value)}
         >
           <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
@@ -51,15 +50,14 @@ export const section: GallerySection = {
         </sb-toggle-group>
         ${readout('Current value', () => range() || '(none)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Multiple</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Multiple</h3>
         <sb-toggle-group
           aria-label="Text style"
           class=${segmentedControlClass()}
           type="multiple"
           value="bold"
-          @change=${(event: CustomEvent<ToggleGroupChangeDetail>) =>
-            layout.set(event.detail.values)}
+          @change=${(event: Event) => layout.set((event.currentTarget as ToggleGroupElement).values)}
         >
           <sb-toggle class=${segmentedItemClass()} value="bold">Bold</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="italic">Italic</sb-toggle>
@@ -67,8 +65,8 @@ export const section: GallerySection = {
         </sb-toggle-group>
         ${readout('Pressed', () => (layout().length > 0 ? layout().join(', ') : '(none)'))}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled group</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
         <sb-toggle-group
           aria-label="View"
           class=${segmentedControlClass()}

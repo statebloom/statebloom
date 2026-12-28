@@ -1,0 +1,10 @@
+{
+  "name": "statebloom-docs-deploy",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "The Wrangler that the Deploy docs workflow runs, locked with the workspace.",
+  "dependencies": {
+    "wrangler": "4.171.1"
+  }
+}

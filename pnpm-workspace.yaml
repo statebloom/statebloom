@@ -2,6 +2,7 @@ packages:
   - 'packages/*'
   - 'examples/*'
   - 'benchmarks'
+  - 'docs-deploy'
 
 # Floors for transitive dependencies, carried over from the source repository. Each holds a
 # dependency at or above a patched release; raise a floor when an advisory moves its fix.
@@ -36,20 +37,12 @@ overrides:
   ws: ^8.20.1
   # postcss source-map path traversal, fixed in 8.5.18.
   postcss: ^8.5.18
+  # GHSA-wp8c-jm64-5g84, fixed in 8.1.1; reached through babel-preset-solid, which compiles the Solid
+  # documentation samples.
+  'babel-plugin-jsx-dom-expressions>parse5': ^8.1.1
   # Optional screen recorder of the screen reader setup CLI. Unused here, and it would add
   # ffmpeg-static with its install script; `-` removes it.
   '@guidepup/setup>@guidepup/record': '-'
-
-# lit-analyzer 2.0.3 reads TypeScript's classic API (ScriptTarget/ModuleKind enums) that TypeScript 7
-# no longer ships, and crashes at load if it resolves typescript 7. `pnpm run check:lit-analyzer`
-# depends on this pin.
-packageExtensions:
-  lit-analyzer@2.0.3:
-    dependencies:
-      typescript: 6.0.3
-  ts-lit-plugin@2.0.2:
-    dependencies:
-      typescript: 6.0.3
 
 # Same install layout whether or not CI is set, so a later pnpm command does not reinstall.
 enableGlobalVirtualStore: false
@@ -71,3 +64,6 @@ allowBuilds:
   '@parcel/watcher': true
   # Platform binary for esbuild (Vite's optional peer; the prod-bundle tests bundle with it).
   esbuild: true
+  # Wrangler's local Workers runtime (docs-deploy). A Pages upload of a built site does not run
+  # it, and the platform binary comes as an optional dependency, so the script is not needed.
+  workerd: false

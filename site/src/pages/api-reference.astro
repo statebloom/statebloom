@@ -1,5 +1,6 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 // One line per package, linking to that package's generated reference (src/pages/api/<slug>.md,
 // from scripts/gen-api-reference.mjs). A package's page lists its other entry points and, when its
@@ -11,7 +12,7 @@ const packages = [
   {
     slug: 'view',
     name: '@statebloom/view',
-    role: 'Signals and the owned custom-element renderer: `defineView` and the Reactive Controller protocol.',
+    role: 'Signals and the owned custom-element renderer. The root entry is the core; its page lists the advanced entries.',
   },
   {
     slug: 'ui',
@@ -81,6 +82,10 @@ const packages = [
       ))
     }
   </ul>
+  <p>
+    The worker store of <code>@statebloom/local-first</code> is experimental:
+    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
+  </p>
   <p>
     <code>create-statebloom</code> and <code>statebloom-lint-preset</code> have no page: the first is
     a command-line scaffolder with no importable API, and the second exports one oxlint

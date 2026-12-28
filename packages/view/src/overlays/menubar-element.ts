@@ -42,6 +42,7 @@ import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AriaDefaults } from '../aria-defaults.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { nameCheck } from '../name-check-gate.js';
 import type { Dispose } from '../signals.js';
 import { isMenuItemDisabled } from './menu-level.js';
 import { MenuTree } from './menu-tree.js';
@@ -111,6 +112,7 @@ export class MenubarElement extends HTMLElementBase {
       this.#tree.wire(item);
     }
     this.#setActiveTop(0);
+    nameCheck?.(this, { targets: ':scope, [role^="menuitem"]' });
   }
 
   public disconnectedCallback(): void {

@@ -5,7 +5,8 @@
 // isolation, the `tag()`-routed registration, and the `defineElement` collision diagnostic.
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineElement, resetRenderStats, tag } from '@statebloom/view';
+import { defineElement, tag } from '@statebloom/view';
+import { resetRenderStats } from '@statebloom/view/dev';
 import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/local-first';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
@@ -309,7 +310,8 @@ describe('registration collision', () => {
 
 describe('installStatebloomDevtools — single-call setup', () => {
   it('the HUD lists a view constructed after the one install call, and the inspector can list it', async () => {
-    const { defineView, getInspectableComponents, html, signal } = await import('@statebloom/view');
+    const { defineView, html, signal } = await import('@statebloom/view');
+    const { getInspectableComponents } = await import('@statebloom/view/dev');
     const teardown = installStatebloomDevtools();
     defineView({
       tag: 'zz-single-call-demo',

@@ -6,6 +6,7 @@
 // policy) decides from this view.
 
 import { conflictError, type ConflictError, type EntityId, type IntentId } from '@statebloom/core';
+import { entityKey, rowKey } from '../id-key.js';
 import type { IntentConflict, IntentLog } from './machine.js';
 
 /** One field the rejected intent would have changed, with attempted vs. authoritative value. */
@@ -66,6 +67,11 @@ export function listConflicts<V extends object>(
 }
 
 /** True iff the entity has at least one unresolved conflict on record. */
-export function hasConflict<V extends object>(log: IntentLog<V>, entityId: EntityId): boolean {
-  return log.conflicts.some((c) => c.entityId === entityId);
+export function hasConflict<V extends object>(
+  log: IntentLog<V>,
+  entityTable: string,
+  entityId: EntityId
+): boolean {
+  const key = rowKey(entityTable, entityId);
+  return log.conflicts.some((c) => entityKey(c) === key);
 }

@@ -1,7 +1,7 @@
 [
   {
     "file": "README.md",
-    "text": "Browser conformance: six checks build and its workspace dependencies and run in real browsers. loads a fixture page in Chromium, Firefox and WebKit that gives an element properties and children before its definition arrives and checks the browser's own upgrade keeps them. runs the shared interop specification against eight host frameworks in the same three engines. packs and checks in Chromium that the no-build island hydrates, styles and validates with only an import map. loads the shipped no-build page in Chromium against the built entry, checks that the counter increments and that the page never requests or . builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens.",
+    "text": "Browser conformance: six checks build and its workspace dependencies and run in real browsers. loads a fixture page in Chromium, Firefox and WebKit that gives an element properties and children before its definition arrives and checks the browser's own upgrade keeps them. runs the shared interop specification against eight host frameworks in the same three engines. packs and checks in Chromium that the no-build island hydrates, styles and validates with only an import map. packs the scaffolder and loads the new project's no-build page in Chromium, Firefox and WebKit under the page policy, checks that the counter increments and that the page requests nothing from another origin. builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens.",
     "reason": "Says which axe rules run and that they test part of the standard."
   },
   {
@@ -90,9 +90,9 @@
     "reason": "Says which automated tests exist: every primitive has its `*.a11y.test.ts`. The sentence is there to limit what they prove."
   },
   {
-    "file": "packages/ui/src/checkbox.ts",
-    "text": "The box must be checked for the owning form to be valid: sets , shows a visible after the label (hidden from assistive tech), and fails with while unchecked (so a native submit is blocked and the control is focused).",
-    "reason": "Says where the required state is shown; \"checked\" is the checkbox."
+    "file": "packages/ui/README.md",
+    "text": "- **Not tested with a screen reader yet**, on a computer or on a phone.",
+    "reason": "Says that a component was not tested."
   },
   {
     "file": "packages/ui/src/emptyState.ts",
@@ -100,24 +100,9 @@
     "reason": "Says what an option writes to the live region."
   },
   {
-    "file": "packages/ui/src/input.ts",
-    "text": "**Always pass this alongside **: the border's color+width change is not sufficient on its own; literal text is the most robust, universally accessible channel explaining what is wrong.",
-    "reason": "Advice to pass an error message with the invalid state."
-  },
-  {
-    "file": "packages/ui/src/pagination.ts",
-    "text": "When passed, it is also the button's visible text unless is given, so the accessible name always contains the visible text (WCAG 2.5.3) and a localised label localises the button.",
-    "reason": "Cites the criterion an option keeps; \"passed\" is the option."
-  },
-  {
     "file": "packages/ui/src/skeleton.ts",
     "text": "Always : it is a decorative stand-in, never the accessible loading announcement (pair it with a or a live region when one is needed):",
     "reason": "Says what a skeleton is not for."
-  },
-  {
-    "file": "packages/ui/src/slider.ts",
-    "text": "Screen readers announce it after the slider's own name ( , or ), so \"Price\" and \"Minimum\" read as \"Price Minimum\".",
-    "reason": "Says in which order the two parts of the accessible name come, so that the caller can word them."
   },
   {
     "file": "packages/view/README.md",
@@ -146,7 +131,7 @@
   },
   {
     "file": "packages/view/src/forms/field-array.ts",
-    "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with a localized label.",
+    "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with it.",
     "reason": "Tells the caller what the label must contain; \"pass\" is the option."
   },
   {
@@ -196,11 +181,6 @@
   },
   {
     "file": "site/src/pages/accessibility-testing.astro",
-    "text": "Checkboxes and breadcrumb links are smaller and pass by WCAG 2.5.8's spacing exception, which the check measures.",
-    "reason": "Says by which exception of one criterion the check passes them."
-  },
-  {
-    "file": "site/src/pages/accessibility-testing.astro",
     "text": "This is no claim of WCAG conformance: axe tests only part of WCAG, and only what the gallery shows is measured.",
     "reason": "Denies the claim."
   },
@@ -246,7 +226,7 @@
   },
   {
     "file": "site/src/pages/diagnostics.astro",
-    "text": "With no aria-label or aria-labelledby on the element or the handle, a screen reader announces a value with no name.",
+    "text": "A button, field, slider, grid, menu, dialog or another control of @statebloom/ui and @statebloom/view has no accessible name, so a screen reader announces only its role or its value.",
     "reason": "Says what goes wrong without a name."
   },
   {
@@ -261,12 +241,12 @@
   },
   {
     "file": "site/src/pages/theming.astro",
-    "text": "There's no independent \"dark mode\" toggle layered on top; picking a dark-flavored theme is picking dark mode, and every token resolves to a value with sufficient contrast in that theme (WCAG 2 AA, checked for the token pairs the primitives combine, by packages/ui/src/catppuccin-contrast.node.test.ts , which covers the themes in tokens.css and the Catppuccin flavors).",
-    "reason": "Text contrast of token pairs, checked by the test the sentence names."
-  },
-  {
-    "file": "site/src/pages/theming.astro",
     "text": "The colors are Catppuccin's published palette, with lightness adjusted where a token pair would miss WCAG 2 AA; Latte's accents are darkened the most, since they are published too light for text on its light surfaces.",
     "reason": "Says why palette colours were changed; the ratios are tested per token pair."
+  },
+  {
+    "file": "site/usage/number-input.md",
+    "text": "**Not tested with a screen reader yet.** The role is on a text field.",
+    "reason": "Says that a component was not tested."
   }
 ]

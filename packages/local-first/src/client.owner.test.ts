@@ -5,16 +5,18 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, StoreRequest } from './protocol.js';
+import type { StoreEvent, TabRequest } from './protocol.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
+import { ClientSchemaError } from './client-schema-error.js';
+import { WasmBlockedError } from './wasm-blocked.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
 
 /** A worker that answers each request with the events `reply` returns for it. */
-function makeWorker(reply: (req: StoreRequest) => StoreEvent[]) {
-  const posted: StoreRequest[] = [];
+function makeWorker(reply: (req: TabRequest) => StoreEvent[]) {
+  const posted: TabRequest[] = [];
   const terminate = vi.fn();
   const worker: WorkerLike = {
     onmessage: null,
@@ -28,7 +30,7 @@ function makeWorker(reply: (req: StoreRequest) => StoreEvent[]) {
   return { emit, posted, terminate, worker };
 }
 
-const boot = (worker: WorkerLike, dataDir = 'memory://notes-user-1') =>
+const boot = (worker: WorkerLike, dataDir = 'memory://notes') =>
   createStore({
     dataDir,
     userId: 'user-1',
@@ -70,6 +72,27 @@ describe('createStore and the user a store belongs to', () => {
     ]);
     await expect(boot(refused.worker)).rejects.toBeInstanceOf(SchemaDowngradeError);
   });
+
+  it('rejects a boot whose worker may not run WebAssembly with WasmBlockedError', async () => {
+    const blocked = makeWorker(() => [
+      {
+        kind: 'error',
+        message: new WasmBlockedError().message,
+        context: { failure: 'wasm-blocked' },
+      },
+    ]);
+    await expect(boot(blocked.worker)).rejects.toBeInstanceOf(WasmBlockedError);
+  });
+
+  it('rejects a boot whose schema has a mistake with ClientSchemaError, which says what to change', async () => {
+    const message = '[store] the schema declares intents, which the library creates: remove it';
+    const mistaken = makeWorker(() => [
+      { kind: 'error', message, context: { failure: 'client-schema' } },
+    ]);
+    const error: unknown = await boot(mistaken.worker).catch((e) => e);
+    expect(error).toBeInstanceOf(ClientSchemaError);
+    expect(error).toMatchObject({ failure: 'client-schema', message });
+  });
 });
 
 describe('createStore boot deadline', () => {
@@ -78,7 +101,7 @@ describe('createStore boot deadline', () => {
     const startTimer = vi.fn(() => () => {});
     const booting = createStore({
       bootTimeoutMs: 20,
-      dataDir: 'idb://notes-user-1',
+      dataDir: 'idb://notes',
       userId: 'user-1',
       watchdog: { startTimer },
       worker,
@@ -123,11 +146,11 @@ describe('StoreHandle.wipe', () => {
     const { terminate, worker } = makeWorker((req) =>
       req.kind === 'boot' ? [READY] : req.kind === 'wipe' ? [{ kind: 'closed' }] : []
     );
-    const store = await boot(worker, 'idb://notes-user-1');
+    const store = await boot(worker, 'idb://notes');
     await expect(store.wipe()).rejects.toThrow('failed to remove the data directory');
     expect(terminate).toHaveBeenCalledOnce();
 
-    const onDisk = await boot(worker, './notes-user-1');
+    const onDisk = await boot(worker, './notes');
     await expect(onDisk.wipe()).rejects.toThrow('the application has to remove it');
   });
 
@@ -152,7 +175,7 @@ describe('StoreHandle.wipe', () => {
           ? [{ kind: 'closed' }]
           : []
     );
-    const store = await boot(worker, 'idb://notes-user-1');
+    const store = await boot(worker, 'idb://notes');
     await expect(store.wipe()).resolves.toBeUndefined();
   });
 });

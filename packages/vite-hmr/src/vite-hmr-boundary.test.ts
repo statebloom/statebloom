@@ -47,8 +47,8 @@ function makeApp(): string {
   const stubs: Record<string, string> = {
     view:
       'export const defineView=()=>class{};export const html=()=>"";export const signal=()=>({});' +
-      'export const installUnregisteredElementCheck=()=>{};export const installDefineViewHotReload=()=>{};' +
-      'export const acceptDefineViewHotReload=()=>{};export const computed=()=>({});export const announce=()=>{};' +
+      'export const installUnregisteredElementCheck=()=>{};' +
+      'export const computed=()=>({});export const announce=()=>{};' +
       'export const createRef=()=>({});export const ref=()=>{};',
     core: 'export const asEntityId=(x)=>x;',
     'local-first': 'export const createLocalStore=()=>({});',
@@ -62,11 +62,16 @@ function makeApp(): string {
         name: `@statebloom/${name}`,
         version: name === 'view' ? runtimeVersion : '0.1.0',
         type: 'module',
-        exports: { '.': './index.js' },
+        exports: { '.': './index.js', ...(name === 'view' && { './dev': './dev.js' }) },
       })
     );
     writeFileSync(path.join(dir, 'index.js'), source);
   }
+  // What the plugin imports into a component module.
+  writeFileSync(
+    path.join(app, 'node_modules/@statebloom/view/dev.js'),
+    'export const installDefineViewHotReload=()=>{};export const acceptDefineViewHotReload=()=>{};'
+  );
   return app;
 }
 
@@ -182,6 +187,23 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
       const loaded = ['main.ts', 'counter.ts', 'panel.ts', 'label.ts'];
       expect(await editAndCollect('panel.ts', loaded, extra)).toEqual(['update']);
     });
+  });
+
+  it('bundles what it imports before the first request, which would reload the page otherwise', async () => {
+    const server = await createServer({
+      root: makeApp(),
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false },
+      plugins: [statebloomDefineViewHmr()],
+    });
+    try {
+      await expect
+        .poll(() => Object.keys(server.environments.client.depsOptimizer?.metadata.optimized ?? {}))
+        .toContain('@statebloom/view/dev');
+    } finally {
+      await server.close();
+    }
   });
 
   it('every scaffold component module is its own HMR boundary, so a new one needs no accept list', async () => {

@@ -4,8 +4,6 @@
 // preflight), so the browser's default `list-item` markers would show unless the recipe removes
 // them. jsdom does no layout or cascade with a stylesheet, so this runs in real browser engines
 // against the shipped `styles.css`, in every rendering mode of the component.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,11 +12,12 @@ import { chromium, firefox, webkit, type Browser, type BrowserType } from '@play
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const paginationPath = resolve(here, 'pagination.ts');
-const viewPath = resolve(here, '../../view/dist/view.js');
+const viewPath = resolve(here, '../../view/dist/index.js');
 const stylesPath = resolve(here, '../styles.css');
 
 // Each host is one rendering mode: a wide container shows the numbered range, a narrow one shows
@@ -39,14 +38,18 @@ for (const [id, state] of Object.entries(modes)) {
 window.ready = true;
 `;
 
+const css = `body, div { width: 900px; }
+#narrowCompact { width: 200px; }`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><title>pagination list markers</title>
 <link rel="stylesheet" href="/styles.css">
-<body style="width: 900px">
-<div id="wideRange" style="width: 900px"></div>
-<div id="wideFew" style="width: 900px"></div>
-<div id="narrowCompact" style="width: 200px"></div>
-<div id="zeroPages" style="width: 900px"></div>
-<div id="onePage" style="width: 900px"></div>
+<link rel="stylesheet" href="/fixture.css">
+<body>
+<div id="wideRange"></div>
+<div id="wideFew"></div>
+<div id="narrowCompact"></div>
+<div id="zeroPages"></div>
+<div id="onePage"></div>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -73,31 +76,19 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
-let css: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  css = readFileSync(stylesPath, 'utf8');
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(css);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  const code = await bundle();
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': readFileSync(stylesPath, 'utf8'),
+    '/fixture.css': css,
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('pagination list markers in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -116,8 +107,7 @@ describe.each(engines)('pagination list markers in %s', (_name, type) => {
       const context = await browser!.newContext();
       const page = await context.newPage();
       try {
-        const { port } = server.address() as AddressInfo;
-        await page.goto(`http://127.0.0.1:${port}/`);
+        await page.goto(server.url);
         await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
         const markers = await page.evaluate((id) => {
           const host = document.getElementById(id)!;

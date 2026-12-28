@@ -1,0 +1,38 @@
+# positive (invalid) and negative (valid) cases for rules/unsafe-directive-import.yml.
+id: unsafe-directive-import
+valid:
+  - |
+    import { html, literal } from 'lit-html/static.js';
+  - |
+    import { html } from 'lit/static-html.js';
+  - |
+    import { repeat } from 'lit/directives/repeat.js';
+  - |
+    import type { UnsafeHTMLDirective } from 'lit-html/directives/unsafe-html.js';
+  - |
+    import { unsafeStatic } from './tags.js';
+  - |
+    import { trustedHtml } from '@statebloom/view';
+invalid:
+  - |
+    import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
+  - |
+    import { unsafeSVG } from 'lit-html/directives/unsafe-svg.js';
+  - |
+    import { unsafeMathML } from 'lit-html/directives/unsafe-mathml.js';
+  - |
+    import { unsafeHTML as markup } from 'lit/directives/unsafe-html.js';
+  - |
+    import * as svgDirective from 'lit/directives/unsafe-svg.js';
+  - |
+    export { unsafeMathML } from 'lit/directives/unsafe-mathml.js';
+  - |
+    const { unsafeHTML } = await import('lit-html/directives/unsafe-html.js');
+  - |
+    import { unsafeStatic } from 'lit-html/static.js';
+  - |
+    import { html, unsafeStatic } from 'lit/static-html.js';
+  - |
+    import * as statics from 'lit/static-html.js';
+  - |
+    export * from 'lit-html/static.js';

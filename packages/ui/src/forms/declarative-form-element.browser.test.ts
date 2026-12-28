@@ -4,8 +4,6 @@
 // jsdom nor happy-dom has layout, so only a real engine shows whether a summary rendered on blur
 // moves Submit or Cancel between `mousedown` and `mouseup` and swallows the click. The form source is
 // bundled by Vite and served from a loopback origin with a small fixture page.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +19,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -48,59 +47,91 @@ for (const type of ['blur', 'click', 'focus', 'focusin', 'focusout', 'mousedown'
 }
 document.addEventListener('submit', () => window.calls.push('submit'), true);
 const form = document.getElementById('form');
-form.configuration = {
+form.addEventListener('form-cancel', () => window.calls.push('cancel'));
+Object.assign(form, {
   cancelLabel: 'Cancel',
   fields: [
     { type: 'email', kind: 'input', label: 'Email', name: 'email' },
     { kind: 'input', label: 'Name', name: 'name' },
+    { kind: 'number', label: 'Amount', name: 'amount' },
   ],
-  initialValues: { email: '', name: '' },
-  onCancel: () => window.calls.push('cancel'),
-  onCommit: () => {
+  initialValues: { amount: '', email: '', name: '' },
+  commit: () => {
     window.calls.push('commit');
     if (!window.holdCommit) return;
     const commit = Promise.withResolvers();
     window.failCommit = () => commit.reject(new Error('offline'));
     return commit.promise;
   },
-  onCommitError: () => window.commitIssues,
+  commitError: () => window.commitIssues,
   parse: (draft) =>
     String(draft.email).includes('@')
       ? { data: draft, success: true }
       : { error: { issues: [{ message: 'invalid', path: ['email'] }] }, success: false },
   submitLabel: 'Save',
   testIds: { cancel: 'cancel', submit: 'submit' },
-};
-// A second form holding one select. window.pushOptions configures it again with the same initial
+});
+// A second form holding one select. window.pushOptions writes its options again with the same initial
 // value, as a catalog refresh does; window.committed is what the last commit received.
 const choice = document.createElement('sb-declarative-form');
 choice.id = 'choice';
 window.pushOptions = (options) => {
-  choice.configuration = {
+  Object.assign(choice, {
     cancelLabel: 'Cancel',
     fields: [{ kind: 'select', label: 'Size', name: 'size', options }],
     initialValues: { size: 'a' },
-    onCancel: () => {},
-    onCommit: (value) => { window.committed = value; },
+    commit: (value) => { window.committed = value; },
     parse: (draft) => ({ data: { ...draft }, success: true }),
     submitLabel: 'Choose',
     testIds: { submit: 'choose' },
-  };
+  });
 };
 window.mountChoice = (options) => {
   document.body.append(choice);
   window.pushOptions(options);
+};
+// A read-only form with every kind of field, named, inside a form of the page's.
+window.mountLocked = () => {
+  const outer = document.createElement('form');
+  outer.id = 'outer';
+  const locked = document.createElement('sb-declarative-form');
+  locked.id = 'locked';
+  locked.name = 'locked';
+  locked.readOnly = true;
+  const options = [{ label: 'Alpha', value: 'a' }, { label: 'Bravo', value: 'b' }];
+  Object.assign(locked, {
+    fields: [
+      { kind: 'checkbox', label: 'Agree', name: 'agree' },
+      { kind: 'checkboxes', label: 'Days', name: 'days', options },
+      { kind: 'input', label: 'Title', name: 'title' },
+      { kind: 'input', label: 'Mail', name: 'mail', type: 'email' },
+      { kind: 'number', label: 'Count', name: 'count' },
+      { kind: 'select', label: 'Size', name: 'size', options },
+      { kind: 'textarea', label: 'Notes', name: 'notes' },
+      { kind: 'select', label: 'Missing', name: 'missing', options, required: true },
+    ],
+    initialValues: { agree: true, days: ['b'], title: 'Ada', mail: 'none', count: '3', size: 'a',
+      notes: 'Hi', missing: 'z' },
+    commit: (value) => { window.committed = value; },
+    parse: (draft) => ({ data: { ...draft }, success: true }),
+    submitLabel: 'Keep',
+    testIds: { submit: 'keep' },
+  });
+  outer.append(locked);
+  document.body.append(outer);
 };
 window.ready = true;
 `;
 
 // The summary gets the padding and border of its real styling (\`formClasses.error\`), so inserting
 // it moves the buttons by about as much as it does in an application.
-const fixture = `<!doctype html><meta charset="utf-8"><title>declarative form fixture</title>
-<style>
+const css = `
   [role='alert'] { border: 1px solid; padding: 12px; }
   button { padding: 8px 16px; }
-</style>
+`;
+
+const fixture = `<!doctype html><meta charset="utf-8"><title>declarative form fixture</title>
+<link rel="stylesheet" href="/fixture.css">
 <sb-declarative-form id="form"></sb-declarative-form>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -133,26 +164,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/fixture.css': css });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 /** What has focus: a control's `name`, a button's test id, `alert` for the summary, or the tag. */
 const focused = (page: Page): Promise<string> =>
@@ -160,7 +179,7 @@ const focused = (page: Page): Promise<string> =>
     const el = document.activeElement as HTMLElement | null;
     if (el === null || el === document.body) return 'body';
     if (el.getAttribute('role') === 'alert') return 'alert';
-    return el.getAttribute('name') ?? el.dataset.testid ?? el.tagName;
+    return el.closest('[name]')?.getAttribute('name') ?? el.dataset.testid ?? el.tagName;
   });
 
 /** Hold the next commit in flight; when it fails, `onCommitError` returns `issues`. */
@@ -210,67 +229,76 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
   beforeEach(async () => {
     await page?.close().catch(() => undefined);
     page = await browser!.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-    await page.waitForSelector('input[name="email"]');
+    await page.waitForSelector('[name="email"] input');
   }, scaled(30_000));
 
   it('the first click on Submit after typing an invalid email submits the form', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await clickWhereItWas(page, '[data-testid="submit"]');
 
     expect(await calls(page), await trail(page)).toEqual(['submit']);
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
     expect(await page.locator('[role="alert"]').count()).toBe(1);
   });
 
   it('the first click on Cancel after typing an invalid email cancels', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await clickWhereItWas(page, '[data-testid="cancel"]');
 
     expect(await calls(page), await trail(page)).toEqual(['cancel']);
     // The blur still validates the field, once the press has ended.
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
+  });
+
+  it('the first click on Submit after typing text that is no number submits the form', async () => {
+    await page.click('[name="amount"] input');
+    await page.keyboard.type('1,5');
+
+    await clickWhereItWas(page, '[data-testid="submit"]');
+
+    expect(await calls(page), await trail(page)).toEqual(['submit']);
+    expect(await page.getAttribute('[name="amount"] input', 'aria-invalid')).toBe('true');
   });
 
   it('a blur from the keyboard still shows the error at once', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await page.keyboard.press('Tab');
 
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
     expect(await calls(page)).toEqual([]);
   });
 
   it('Enter in a field keeps focus there while the commit is in flight, which takes no typing', async () => {
     await holdCommit(page, [{ message: 'Taken.', path: ['name'] }]);
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane@example.com');
 
     await page.keyboard.press('Enter');
-    await page.waitForSelector('input[name="email"][aria-disabled="true"]');
+    await page.waitForSelector('[name="email"] input[aria-disabled="true"]');
 
     expect(await calls(page)).toEqual(['submit', 'commit']);
     expect(await focused(page)).toBe('email');
     await page.keyboard.type('x');
-    expect(await page.inputValue('input[name="email"]')).toBe('jane@example.com');
+    expect(await page.inputValue('[name="email"] input')).toBe('jane@example.com');
 
     // The failure names `name`, so focus moves there.
     await failCommit(page);
-    await page.waitForSelector('input[name="name"][aria-invalid="true"]');
+    await page.waitForSelector('[name="name"] input[aria-invalid="true"]');
     expect(await focused(page)).toBe('name');
-    expect(await page.getAttribute('input[name="email"]', 'aria-disabled')).toBeNull();
+    expect(await page.getAttribute('[name="email"] input', 'aria-disabled')).toBeNull();
   });
 
   it('Enter on Submit keeps focus on Submit, and a failure with no field focuses the summary', async () => {
     await holdCommit(page, []);
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane@example.com');
     await page.focus('[data-testid="submit"]');
 
@@ -355,5 +383,133 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
 
     await configure('pushOptions', [a, b]);
     expect(await state()).toEqual({ committed: { size: 'b' }, entry: 'b', index: 1, value: 'b' });
+  });
+
+  /** What the controls of the read-only form show, and what the page's form would submit. */
+  const lockedState = () =>
+    page.evaluate(() => {
+      const outer = document.getElementById('outer') as HTMLFormElement;
+      const inner = document.querySelector('#locked form') as HTMLFormElement;
+      return {
+        controls: [...new FormData(inner)],
+        submitted: JSON.parse(new FormData(outer).get('locked') as string) as unknown,
+      };
+    });
+
+  const HELD = {
+    agree: true,
+    count: '3',
+    days: ['b'],
+    mail: 'none',
+    // A select without a choice submits `''`, as its control does.
+    missing: '',
+    notes: 'Hi',
+    size: 'a',
+    title: 'Ada',
+  };
+
+  /** Try to change every field, by `press` for the controls a press changes. */
+  async function tryToEdit(press: (selector: string) => Promise<void>): Promise<void> {
+    await press('#locked input[name="agree"]');
+    await press('#locked label:has(input[name="agree"]) span');
+    await press('#locked input[name="days"][value="a"]');
+    await press('#locked input[name="days"][value="b"]');
+    for (const selector of [
+      '[name="title"] input',
+      '[name="mail"] input',
+      '[name="count"] input',
+      '[name="notes"] textarea',
+    ]) {
+      await press(`#locked ${selector}`);
+      await page.keyboard.type('9');
+      // No Backspace: Playwright's WebKit goes back a page for it in any read-only field.
+      await page.keyboard.press('Delete');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('PageUp');
+    }
+    for (const name of ['size', 'missing']) {
+      await page.selectOption(`#locked select[name="${name}"]`, 'b');
+    }
+  }
+
+  const mountLocked = async (): Promise<void> => {
+    await page.evaluate(() => (globalThis as unknown as { mountLocked: () => void }).mountLocked());
+    await page.waitForSelector('#locked [name="notes"] textarea');
+  };
+
+  it('readonly: the keyboard and the pointer change no field, and the values are submitted', async () => {
+    await mountLocked();
+    const before = await lockedState();
+    expect(before.submitted).toEqual(HELD);
+
+    await tryToEdit((selector) => page.click(selector));
+    for (const selector of ['input[name="agree"]', 'input[name="days"][value="a"]']) {
+      await page.focus(`#locked ${selector}`);
+      await page.keyboard.press('Space');
+    }
+    for (const name of ['size', 'missing']) {
+      await page.focus(`#locked select[name="${name}"]`);
+      await page.keyboard.press('b');
+      await page.keyboard.press('Tab');
+    }
+
+    expect(await lockedState()).toEqual(before);
+
+    await page.click('[data-testid="keep"]');
+    const committed = await page.evaluate(
+      () => (globalThis as unknown as { committed: unknown }).committed
+    );
+    expect(committed).toEqual(HELD);
+    expect(await lockedState()).toEqual(before);
+    expect(await page.locator('#locked [aria-invalid="true"]').count()).toBe(0);
+    expect(
+      await page.evaluate(() =>
+        (document.getElementById('outer') as HTMLFormElement).checkValidity()
+      )
+    ).toBe(true);
+  });
+
+  it('readonly: touch changes no field', async () => {
+    await page.close();
+    const context = await browser!.newContext({ hasTouch: true });
+    page = await context.newPage();
+    try {
+      await page.goto(server.url);
+      await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+      await mountLocked();
+      const before = await lockedState();
+
+      await tryToEdit((selector) => page.tap(selector));
+
+      expect(await lockedState()).toEqual(before);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('a form that is no longer readonly takes edits again', async () => {
+    await mountLocked();
+    await page.click('#locked input[name="agree"]');
+    expect((await lockedState()).submitted).toEqual(HELD);
+    await page.$eval('#locked', (node) => {
+      (node as HTMLElement & { readOnly: boolean }).readOnly = false;
+    });
+
+    await page.click('#locked input[name="agree"]');
+    await page.fill('#locked [name="title"] input', 'Bo');
+    await page.fill('#locked [name="notes"] textarea', 'Yo');
+    await page.fill('#locked [name="count"] input', '4');
+    await page.selectOption('#locked select[name="size"]', 'b');
+
+    expect((await lockedState()).submitted).toEqual({
+      ...HELD,
+      agree: false,
+      count: '4',
+      notes: 'Yo',
+      size: 'b',
+      title: 'Bo',
+    });
+    expect(await page.locator('#locked [readonly], #locked [aria-readonly]').count()).toBe(0);
   });
 });

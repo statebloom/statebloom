@@ -134,7 +134,7 @@ export class MountHost implements ReactiveControllerHost {
 
   /**
    * @param render   Called once per flush, between `hostUpdate` and `hostUpdated`. This is where the
-   *                 host pushes its view state (e.g. the element's `configuration`).
+   *                 host pushes its view state (e.g. the element's options).
    * @param schedule Coalesces `requestUpdate()` into a flush. Defaults to synchronous.
    * @param options  Optional debug label, included in {@link MountHostFlushLoopError}.
    */

@@ -1,5 +1,5 @@
 // The `@statebloom/view/table` entry point: the headless Table (`createTable`) and its opt-in
-// in-memory row model (`applyTableQuery`), and the element over it (`<sb-table>`), with the same names the root barrel exports for them.
+// in-memory row model (`applyTableQuery`), and the element over it (`<sb-table>`).
 // Its module graph is the table, the virtual list it composes and lit-html; it reaches neither
 // `motion` nor `@floating-ui/dom`, so a no-build page loading it does not fetch either
 // (`subpath-graph.node.test.ts`). `table.ts` does not import `table-query.ts`, so this file joins them.
@@ -18,6 +18,7 @@ export {
   TABLE_DEFAULT_TAG,
   TableElement,
   defineTable,
+  table,
   type SortChangeDetail,
-  type TableConfiguration,
+  type TableFactoryOptions,
 } from './table-element.js';

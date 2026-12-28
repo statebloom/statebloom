@@ -1,17 +1,16 @@
 // What `<sb-textarea>` hands `ElementInternals.setFormValue`: the raw string as the submission value
-// and the serialised draft as the restorable state. jsdom's `attachInternals()` has no
+// and as the restorable state. jsdom's `attachInternals()` has no
 // `setFormValue`, so the internals are recorded (as in `input.restore.test.ts`).
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TextareaElement, type TextareaConfiguration } from './textarea.js';
+import { defineTextarea, type TextareaElement } from './textarea.js';
+import { ownState } from './form.test.support.js';
 
 type FormValue = File | FormData | string | null;
 
 const recorded = new WeakMap<HTMLElement, (readonly [FormValue, FormValue | undefined])[]>();
 
-beforeAll(() => {
-  if (!customElements.get('sb-textarea')) customElements.define('sb-textarea', TextareaElement);
-});
+beforeAll(() => defineTextarea());
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'attachInternals').mockImplementation(function (
@@ -24,7 +23,7 @@ beforeEach(() => {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        calls.push([value, ownState(state)]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -36,10 +35,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(config: Partial<TextareaConfiguration> = {}): TextareaElement {
-  const el = document.createElement('sb-textarea') as TextareaElement;
+function mount(options: Partial<TextareaElement> = {}): TextareaElement {
+  const el = Object.assign(document.createElement('sb-textarea'), { label: 'Notes', ...options });
   document.body.append(el);
-  el.configuration = { label: 'Notes', ...config };
   return el;
 }
 
@@ -56,13 +54,10 @@ const lastCall = (el: TextareaElement): readonly [FormValue, FormValue | undefin
 };
 
 describe('TextareaElement form value and restorable state', () => {
-  it('submits the raw string and stores the serialised draft as restorable state', () => {
+  it('submits the raw string and stores it as restorable state', () => {
     const el = mount();
     typeValue(el, 'line one\nline two');
-    expect(lastCall(el)).toEqual([
-      'line one\nline two',
-      JSON.stringify({ value: 'line one\nline two' }),
-    ]);
+    expect(lastCall(el)).toEqual(['line one\nline two', 'line one\nline two']);
   });
 
   it('restores the typed value from the state it stored', () => {
@@ -74,20 +69,12 @@ describe('TextareaElement form value and restorable state', () => {
     const restored = mount();
     restored.formStateRestoreCallback(stored, 'restore');
     expect(restored.querySelector('textarea')!.value).toBe('typed notes');
-    expect(restored.isDirty).toBe(true);
-    expect(restored.serializedFormValue).toBe('typed notes');
-  });
-
-  it('restores a state stored by a version that submitted the JSON draft', () => {
-    const el = mount();
-    el.formStateRestoreCallback('{"value":"kept"}', 'restore');
-    expect(el.querySelector('textarea')!.value).toBe('kept');
-    expect(el.serializedFormValue).toBe('kept');
+    expect(restored.value).toBe('typed notes');
   });
 
   it('an empty textarea submits an empty string, like a native textarea', () => {
     const el = mount();
-    expect(lastCall(el)).toEqual(['', JSON.stringify({ value: '' })]);
+    expect(lastCall(el)).toEqual(['', '']);
   });
 
   it('forwards autocomplete to the native textarea', () => {
@@ -102,31 +89,23 @@ describe('TextareaElement form value and restorable state', () => {
     const el = mount({ autocomplete: 'one-time-code' });
     typeValue(el, '123456');
     expect(lastCall(el)).toEqual(['123456', null]);
-    el.configuration = { label: 'Notes' };
+    el.autocomplete = undefined;
     typeValue(el, '654321');
     expect(lastCall(el)).toEqual(['654321', null]);
   });
 
   it('a secret textarea ignores a restored state', () => {
     const el = mount({ autocomplete: 'one-time-code' });
-    el.formStateRestoreCallback('{"value":"123456"}', 'restore');
+    el.formStateRestoreCallback('123456', 'restore');
     expect(el.querySelector('textarea')!.value).toBe('');
-    expect(el.isDirty).toBe(false);
-  });
-
-  it('a configuration-disabled textarea submits nothing but keeps its restorable state', () => {
-    const el = mount({ disabled: true, value: 'seed' });
-    expect(lastCall(el)).toEqual([null, JSON.stringify({ value: 'seed' })]);
-    el.configuration = { disabled: false, label: 'Notes', value: 'seed' };
-    expect(lastCall(el)).toEqual(['seed', JSON.stringify({ value: 'seed' })]);
   });
 
   it('form reset returns the seed as the submitted value', () => {
-    const el = mount({ value: 'seed' });
+    const el = mount({ defaultValue: 'seed' });
     typeValue(el, 'edited');
-    expect(el.serializedFormValue).toBe('edited');
+    expect(el.value).toBe('edited');
     el.formResetCallback();
-    expect(lastCall(el)).toEqual(['seed', JSON.stringify({ value: 'seed' })]);
+    expect(lastCall(el)).toEqual(['seed', 'seed']);
     expect(el.querySelector('textarea')!.value).toBe('seed');
   });
 });

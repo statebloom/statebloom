@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 6,
+  "previous": "33400961305ba10f55f5f666354d21bc8f66ac2725fb055c807887fd499491fc",
+  "sha256": "61b70afa371b3e46fb75b7d063f8f27bcc1aef9ecd180a26bfe50b93ff8a4972",
+  "date": "2026-12-28",
+  "version": "0.1.0",
+  "reason": "render() refuses the values after markup that lit-html and the browser read differently (#573)"
+}

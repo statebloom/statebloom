@@ -5,9 +5,11 @@
 //
 // Usage: node benchmarks/update-baseline.mjs counts --reason "<why>"
 //        node benchmarks/update-baseline.mjs timing --from <results file> --reason "<why>"
+//        node benchmarks/update-baseline.mjs interactions --from <results file> --reason "<why>"
 //   (pnpm bench:baseline …)
 //   counts  measures the counts again and records them
 //   timing  adopts a finished, quiet, measured run of all six libraries from benchmarks/results/
+//   interactions  adopts a finished, quiet, measured run of the interactions from there
 // Exit: 0 written, or the baseline already equals the measurement; 2 bad usage or a run that cannot
 // be a baseline. Afterwards, restamp published numbers: `node
 // scripts/statebloom-guards/benchmark-published.mjs --write`.
@@ -30,15 +32,16 @@ import { unusable } from './gate/timing-compare.mjs';
 import { REPO_ROOT, RESULTS_DIR } from './harness/config.mjs';
 import { summarize } from './harness/summary.mjs';
 
-function adopt(from) {
-  if (from === undefined) throw new UsageError('timing needs --from <results file>');
+function adopt(name, from) {
+  if (from === undefined) throw new UsageError(`${name} needs --from <results file>`);
   const file = resolve(from);
   if (!file.startsWith(`${RESULTS_DIR}/`)) {
     throw new UsageError(`${from} is not in ${relative(REPO_ROOT, RESULTS_DIR)}/`);
   }
   const results = JSON.parse(readFileSync(file, 'utf8'));
+  if (results.suite !== name) throw new UsageError(`${from} is no run for the ${name} baseline`);
   const problems = unusable(results);
-  if (problems.length === 0 && summarize(results).verdict === null) {
+  if (problems.length === 0 && name === 'timing' && summarize(results).verdict === null) {
     problems.push(
       'it does not cover all six libraries, so it cannot be the source of a comparison'
     );
@@ -79,7 +82,7 @@ async function main(argv) {
     throw new UsageError(`restore the baseline and its records first:\n  ${audit.join('\n  ')}`);
   }
 
-  const data = name === 'counts' ? await recount() : adopt(values.from);
+  const data = name === 'counts' ? await recount() : adopt(name, values.from);
   const sha256 = hashOf(data);
   const previous = updates.at(-1)?.sha256 ?? null;
   if (sha256 === previous) {

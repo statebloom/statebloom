@@ -65,13 +65,21 @@ export const NAV = [
           { href: '/announcements/', title: 'Announcements, toasts and focus' },
         ],
       },
+      { href: '/translation/', title: 'Translating built-in text' },
       { href: '/tools/', title: 'Hot reloading and devtools' },
       { href: '/no-build/', title: 'Without a build step' },
-      { href: '/content-projection/', title: 'Content & Slots' },
+      {
+        href: '/content-projection/',
+        title: 'Content & Slots',
+        children: [{ href: '/shadow-root/', title: 'Shadow root and slots' }],
+      },
+      { href: '/layout/', title: 'Layout and text' },
       {
         href: '/theming/',
         title: 'Theming & Tokens',
         children: [
+          { href: '/brand-to-app/', title: 'From a brand to an app' },
+          { href: '/brand-theme/', title: 'A theme from your brand' },
           { href: '/tokens/', title: 'Token reference' },
           { href: '/token-swatches/', title: 'Token swatches' },
         ],

@@ -1,7 +1,9 @@
 // The public types of `createVirtualList`, kept apart from `virtual-list.ts` (which re-exports every
 // one) so the `vlist-*` implementation modules can use them without an import cycle.
 import type { ProjectionDelta } from '@statebloom/boundaries';
+import type { GridMessages } from './messages.js';
 import type { SelectionModel } from './vlist-identity.js';
+import type { RowPlace } from './vlist-layout.js';
 
 /**
  * Inline editor for an enumerated cell (e.g. status/commitment). When a column carries one,
@@ -93,7 +95,7 @@ export interface VirtualListKeymap<Row> {
 export type VirtualListSelection = readonly string[] | { readonly except: readonly string[] };
 
 /**
- * The cursor, active cell and selection of a list, taken with `VirtualList.snapshot()` for the
+ * The cursor, active cell, selection and scroll position of a list, taken with `VirtualList.snapshot()` for the
  * `restore` option of the list that replaces it. Treat it as opaque: only hand it back.
  */
 export interface VirtualListSnapshot {
@@ -102,6 +104,7 @@ export interface VirtualListSnapshot {
   readonly cursor: number;
   readonly cursorSelects: boolean;
   readonly namesCursor: boolean;
+  readonly place: RowPlace;
   readonly selection: SelectionModel;
 }
 
@@ -110,9 +113,7 @@ export interface VirtualListSnapshot {
 export interface VirtualListOptions<Row> {
   /**
    * Formats the live-region string announced on cursor move. Receives the 0-based rank and
-   * the full result count; defaults to the English `Row ${rank + 1} of ${count}`. The library never
-   * hardcodes locale-specific text beyond that default; a host with i18n (e.g. i18next) supplies its
-   * own translated formatter here instead of patching the library.
+   * the full result count. Default: the `row` message of the message catalog, "Row 3 of 120".
    */
   announce?: (rank: number, count: number) => string;
   columns: ReadonlyArray<Column<Row>>;
@@ -120,9 +121,8 @@ export interface VirtualListOptions<Row> {
   container: HTMLElement;
   /**
    * Opt-in key bindings: a row preview key, selection-toggle keys, a selection that survives cursor
-   * moves. With a keymap and no `onSelectionChange`, the grid is not multi-selectable: it sets no
-   * `aria-multiselectable` and leaves every selection key and modifier click alone. With a keymap
-   * the grid also takes no key from another element inside the container, or during IME composition.
+   * moves. With a keymap the grid also takes no key from another element inside the container, or
+   * during IME composition.
    */
   keymap?: VirtualListKeymap<Row>;
   /**
@@ -131,6 +131,14 @@ export interface VirtualListOptions<Row> {
    * locale switch, set `aria-label` on the container again.
    */
   label?: string;
+  /** Overrides the built-in text of the list. `announce` wins over `row`. */
+  messages?: Partial<GridMessages> | undefined;
+  /**
+   * Lets the user select several rows, with Space, Shift, Ctrl/Cmd and Ctrl/Cmd+A. Default false: the
+   * grid sets no `aria-multiselectable`, leaves those keys and modifier clicks alone, and only the
+   * cursor row is marked as selected.
+   */
+  multiselectable?: boolean;
   /**
    * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
    * editor, has focus; or a pointer press); the host opens its detail. A press activates on
@@ -191,8 +199,9 @@ export interface VirtualListOptions<Row> {
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
   /**
-   * Start with the cursor, active cell and selection of an earlier list, from its `snapshot()`: for
-   * a list that has to be created again, because its columns changed or its container left the page.
+   * Start with the cursor, active cell, selection and scroll position of an earlier list, from its
+   * `snapshot()`: for a list that has to be created again, because its columns changed or its container
+   * left the page. It scrolls when the first rows are applied.
    * Nothing is announced and no callback fires. Apply the same rows to it first; an active cell
    * whose column is gone falls back to its row.
    */
@@ -201,10 +210,24 @@ export interface VirtualListOptions<Row> {
    * Test seam: derive arbitrary attributes (e.g. `data-task-id` / `data-task-title`) from a row.
    * Each returned entry with a defined value is set on the row host element; entries whose value
    * is undefined (and any key no longer returned when a pooled host is reused for another row)
-   * are removed so attributes never leak across rows. Generic across tasks.
+   * are removed so attributes never leak across rows. Generic across tasks. An `on*` attribute is
+   * refused as `render()` refuses one (SB209).
    */
   rowAttrs?: (row: Row) => Record<string, string | undefined>;
-  rowHeight: number;
+  /**
+   * The height of every row and of the header row: a number of CSS pixels, or a CSS length such as
+   * `'2.25rem'` or `'calc(1lh + 0.75rem)'`. A length follows the font: `lh` is one line of the grid's
+   * text and `rem` the root font size, so with `calc(1lh + 0.75rem)` a line is never cut in its height,
+   * whatever the reader's text size and spacing. The list measures it on the header row, rounds it up to
+   * a whole pixel, and lays its rows out again in place when it changes. Choose a number when the content
+   * has a size in pixels of its own. A percentage or a keyword is no length (SB410).
+   *
+   * `'auto'` lets the text of the cells and headers wrap, and each row be as high as its content, for a
+   * grid where the full text matters. It needs `enableGrowingRows()` from `@statebloom/view/growing-rows`,
+   * a {@link VirtualListOptions.rowId}, and at most 1,000,000 rows. Without one of these the rows are
+   * `calc(1lh + 0.75rem)` high, and a development build says so (SB411).
+   */
+  rowHeight: number | string;
   /**
    * Stable row identity (e.g. a task id), opt-in. Governs three
    * identity-aware behaviors, all no-ops when omitted:
@@ -233,12 +256,27 @@ export interface VirtualListOptions<Row> {
    */
   rowId?: (row: Row) => string;
   /**
+   * What the user calls a row, such as its title: the name of its checkbox in the
+   * {@link VirtualListOptions.selectionColumn}. Without it a box is named by the number of its row, and
+   * a development build says so (SB409).
+   */
+  rowLabel?: (row: Row) => string;
+  /**
    * Test seam: derive a `data-testid` attribute value from a row. When provided and the function
    * returns a non-undefined string, the row host element receives `data-testid="<value>"`. When
    * the row is hidden or the function returns undefined, the attribute is removed. Generic across
    * tasks.
    */
   rowTestId?: (row: Row) => string | undefined;
+  /**
+   * Puts a column of native checkboxes before the others, so that several rows can be selected by
+   * touch, and with a mouse without a modifier key. The box in the header selects or clears every row
+   * of the result. Needs {@link VirtualListOptions.multiselectable} (without it there is no column, and
+   * a development build says so, SB409), and implies {@link VirtualListKeymap.keepSelection}. Pass
+   * {@link VirtualListOptions.rowLabel} to name the boxes. The column has a width of its own, which the
+   * widths of `columns` leave out. Its cells have the class `sb-selection`. Default false.
+   */
+  selectionColumn?: boolean;
   /**
    * Explicit viewport height for environments where clientHeight is 0 (headless tests). When set,
    * the list uses it as is and does not follow the container's size. When omitted, the list reads
@@ -291,12 +329,17 @@ export interface VirtualList<Row> {
   /** Replace the selection set with the inclusive band between the anchor and `rank`. */
   selectRange(rank: number): void;
   /**
+   * Change {@link VirtualListOptions.rowHeight}. The rows stay as they are, with their focus and an open
+   * editor, and the row at the top stays there, scrolled by the same share of its height.
+   */
+  setRowHeight(rowHeight: number | string): void;
+  /**
    * Replace the multi-selection with the rows of these ids, loaded or not, or with every row but
    * some. For a host that owns the selection: the cursor does not move, nothing is announced and
    * `onSelectionChange` does not fire. A no-op when that is the selection already. Needs `rowId`.
    */
   setSelection(selection: VirtualListSelection): void;
-  /** The cursor, active cell and selection, for the `restore` option of the list replacing this one. */
+  /** The cursor, active cell, selection and scroll position, for the `restore` option of the list replacing this one. */
   snapshot(): VirtualListSnapshot;
   /** Toggle `rank` (default: the cursor) in/out of the selection set; (re)anchors at `rank`. */
   toggleSelection(rank?: number): void;

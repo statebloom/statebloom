@@ -2,7 +2,7 @@
 // beside Save) lines up.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { button, type ButtonSize, type ButtonVariant } from './button.js';
 
 const variants: readonly ButtonVariant[] = ['primary', 'outline', 'ghost', 'subtle'];
@@ -23,8 +23,8 @@ afterEach(() => document.body.replaceChildren());
 describe('button height', () => {
   it.each<[ButtonSize, number]>([
     ['sm', 32],
-    ['md', 36],
-    ['lg', 44],
+    ['md', 40],
+    ['lg', 48],
   ])('every variant at size %s is %ipx tall', (size, height) => {
     const heights = variants.map((variant) => {
       const host = document.createElement('div');

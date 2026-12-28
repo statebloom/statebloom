@@ -157,7 +157,7 @@ export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string 
  */
 export function contextMenuTriggerClass(options: ContextMenuTriggerClassOptions = {}): string {
   return cn(
-    'flex min-h-24 w-full min-w-0 cursor-context-menu items-center justify-center rounded-surface border border-dashed border-border-control bg-surface-muted p-6 text-center text-sm text-app-fg transition-colors duration-fast ease-standard select-none focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface data-[context-menu-open]:border-solid data-[context-menu-open]:border-[color:var(--accent-strong)] forced-colors:data-[context-menu-open]:border-2 forced-colors:data-[context-menu-open]:[border-color:Highlight]',
+    'flex min-h-24 w-full min-w-0 cursor-context-menu items-center justify-center rounded-surface border border-dashed border-border-control bg-surface-muted p-6 text-center text-sm text-app-fg transition-colors duration-fast ease-standard select-none focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface data-[context-menu-open]:border-solid data-[context-menu-open]:border-[color:var(--sb-accent-strong)] forced-colors:data-[context-menu-open]:border-2 forced-colors:data-[context-menu-open]:[border-color:Highlight]',
     options.class
   );
 }

@@ -80,8 +80,8 @@ describe('cardClass — size mapping', () => {
 
   it('lets a conflicting consumer padding override win over the size default', () => {
     const cls = cardClass({ size: 'lg', class: 'p-0' });
-    expect(cls).toContain('p-0');
-    expect(cls).not.toContain('p-6');
+    expect(cls.split(' ')).toContain('p-0');
+    expect(cls.split(' ')).not.toContain('p-6');
   });
 });
 

@@ -1,0 +1,123 @@
+/*
+ * @statebloom/ui layout and text primitives: classes, not elements, because layout has no behavior
+ * (ADR-0041). `styles.css` includes this file. With your own Tailwind build, import it in a layer, or
+ * its rules beat your utilities: `@import '@statebloom/ui/layout.css' layer(components);`
+ *
+ * Every selector has zero specificity, so a utility or a rule of yours on the same element wins. The
+ * order below decides between these rules themselves.
+ */
+
+/* Before the margin reset: inside a stack, cluster or grid the gap alone spaces a divider. A border,
+   not a background, so forced colors keep the line. */
+:where(.sb-divider) {
+  inline-size: 100%;
+  block-size: 0;
+  margin: calc(var(--spacing) * 4) 0;
+  border: 0;
+  border-block-start: 1px solid var(--sb-border);
+  grid-column: 1 / -1;
+}
+
+/* The browser's margins of headings, paragraphs and lists would add to the gap. A dialog and a popover
+   are placed by their margin. `min-width` lets a child with a long word shrink to its container. */
+:where(.sb-stack, .sb-cluster, .sb-grid) > :where(:not(dialog, [popover])) {
+  margin: 0;
+  min-width: 0;
+}
+
+:where(.sb-stack, .sb-cluster, .sb-grid) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* `:not([hidden])`, or `display` here would show what the `hidden` attribute hides. */
+:where(.sb-stack:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 4);
+}
+
+:where(.sb-stack[data-gap='sm']) {
+  gap: calc(var(--spacing) * 2);
+}
+
+:where(.sb-stack[data-gap='lg']) {
+  gap: calc(var(--spacing) * 6);
+}
+
+:where(.sb-cluster:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+}
+
+:where(.sb-cluster[data-gap='sm']) {
+  gap: calc(var(--spacing) * 2);
+}
+
+:where(.sb-cluster[data-gap='lg']) {
+  gap: calc(var(--spacing) * 4);
+}
+
+/* In `rem`, so larger text gives fewer columns. */
+:where(.sb-grid:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: calc(var(--spacing) * 5);
+}
+
+:where(.sb-grid[data-gap='sm']) {
+  gap: calc(var(--spacing) * 3);
+}
+
+:where(.sb-grid[data-gap='lg']) {
+  gap: calc(var(--spacing) * 8);
+}
+
+:where(.sb-page) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--container-3xl);
+  margin-inline: auto;
+  padding: calc(var(--spacing) * 6) calc(var(--spacing) * 4);
+  font-family: var(--sb-font-body);
+  overflow-wrap: break-word;
+}
+
+:where(.sb-heading) {
+  min-width: 0;
+  font-family: var(--sb-font-heading);
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+:where(.sb-heading[data-size='sm']) {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+}
+
+:where(.sb-heading[data-size='lg']) {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+}
+
+:where(.sb-text) {
+  min-width: 0;
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  overflow-wrap: anywhere;
+}
+
+:where(.sb-text[data-size='sm']) {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+:where(.sb-text[data-size='lg']) {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+}

@@ -32,6 +32,7 @@ function mount(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {})
     columns,
     viewportHeight: 100,
     overscan: 2,
+    multiselectable: true,
     ...opts,
   });
   return currentList;

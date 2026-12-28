@@ -2,7 +2,12 @@
 
 A minimal [StateBloom](https://github.com/statebloom/statebloom) app: no virtual DOM, no framework
 — two idioms to learn, `defineView` for components and `createLocalStore` for local-first,
-signals-reactive data. This scaffold puts both to work in a few files.
+signals-reactive data. This scaffold puts both to work in a few files. It is the project
+`create-statebloom` writes with `--minimal`; without that option you get a small styled application.
+
+The worker store of `@statebloom/local-first` is experimental:
+[what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental).
+This app uses `createLocalStore`, which is not.
 
 ## Run it
 
@@ -23,6 +28,8 @@ an install from picking a version published less than 7 days ago, and strict mod
 instead of quietly allowing it. It exempts the `@statebloom/*` packages, so a project can install
 a StateBloom release the day it is published; every other dependency keeps the cooldown. npm, Yarn
 and Bun do not read this file.
+
+`npm run build` writes the production files to `dist/`, and `npm run preview` serves them.
 
 Open the printed local URL — you'll see a click counter (`src/hello-counter.ts`), a small todo
 readout (`src/todo-store.ts`) and an inline rename control (`src/rename-title.ts`), all mounted by
@@ -57,7 +64,7 @@ template: ({ count }) => html`
 
 One call generates the custom-element class, its render effect, and its external "props" input
 channel — collapsing what would otherwise be a three-piece split (element class + controller +
-configuration setter) into one:
+options setter) into one:
 
 ```ts
 export const HelloCounter = defineView({
@@ -101,8 +108,9 @@ required option: passing `@statebloom/view`'s `signal` makes every projection si
 const store = createLocalStore<Todo>({ signalFactory: signal });
 const todo = asEntityId('todo-write-docs');
 
-store.update(todo, { title: 'Write the docs', done: false }); // create (one line, auto id/ts)
-store.update(todo, { title: 'Write the docs', done: true }); // mark done (latest intent wins)
+const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
+// There is no server here, so the app answers its own writes, or each one stays in the log for good.
+store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
 
 const title = computed(() => store.project(todo)?.value.title ?? '(none)');
 const done = computed(() => store.project(todo)?.value.done ?? false);
@@ -112,8 +120,8 @@ const done = computed(() => store.project(todo)?.value.done ?? false);
 `state()` factory is `() => createTodoStore()` and whose `template()` reads `title()`/`done()` —
 the same subscribe-on-read behavior as the counter's `count()` above, just sourced from a store
 round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavior it's tested
-against, including time-travel (`store.projectionAt(todo, step)`) over the same intent log and a
-conflict: `store.resolve` answers the writes as a server would, and the refused write is listed by
+against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
+conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
 `listConflicts(store.log)`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
 [Local-first data guide](https://docs.statebloom.dev/local-first-data/) walks through these files
 and says where a server plugs in.
@@ -134,45 +142,92 @@ moves focus, sets ARIA, shows or hides content, or announces its own `<name>.a11
 this one. happy-dom has no layout, so color contrast, reflow and target size still need a browser.
 The StateBloom docs page "Accessible components" covers each rule and when a test is required.
 
-## No-build CDN snippet
+## When scripts do not run
 
-This scaffold's default path (`npm install && npm run dev`) runs through Vite. StateBloom's custom
-elements need none of that to work — `no-build.html`, next to this README, is a single
-hand-authored HTML file with no TypeScript and no build step: an [import
-map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap)
-pointing `@statebloom/view/view` at `https://esm.sh/@statebloom/view@0.1.0/view?dev`, and an inline `<script
-type="module">` registering the same click counter as
-`src/hello-counter.ts` above, verbatim in behavior.
+The app renders in the browser, so `index.html` says what happened when it cannot. With JavaScript
+off, a `<noscript>` message asks for it. When the module does not load, or throws before the app has
+mounted, `public/load-failure.js` shows the message `#app-failed`, and `src/app.ts` removes that
+message once the app has mounted. Both work under the policy below: the page has no inline script or
+style.
 
-To try it, serve the file with any plain static file server — for example:
+## Content-Security-Policy
+
+`content-security-policy.ts` holds the app's policy. It starts from `PAGE_POLICY` of
+`@statebloom/view/content-security-policy`, the policy StateBloom's own browser tests run under. It allows
+scripts, styles and requests from the app's own origin only, and enforces Trusted Types. When something
+is blocked, the browser's console names the directive.
+
+- **What the app loads from elsewhere.** Add the origin to `policy` in that file, for example
+  `'connect-src': ["'self'", 'https://api.example.com']`.
+- **Development.** `npm run dev` sends the same policy with a nonce for the `<style>` elements Vite adds
+  for a stylesheet that a module imports.
+- **Production.** `npm run build` writes the policy to `dist/_headers`. Cloudflare Pages and Netlify read
+  that file. On another host, set the same header in the host's configuration: without the header there
+  is no policy. `npm run preview` serves the build with it.
+- **A worker.** A worker follows the policy of its own response. The store worker of
+  `@statebloom/local-first` needs another one: see "Content-Security-Policy" in that package's README.
+
+The docs page [Security model](https://docs.statebloom.dev/security/#policy) lists each directive with the
+package that needs it.
+
+## Without a build step
+
+StateBloom's custom elements need no bundler. `no-build.html`, next to this README, loads
+`no-build.js`, which registers the same click counter as `src/hello-counter.ts`. That script imports
+`vendor/statebloom-view.js`: the root entry of `@statebloom/view` and lit-html in one file, with
+their licence texts at its top. The page uses no import map and loads nothing from another origin.
+
+To try it, serve the folder with any plain static file server, for example:
 
 ```bash
 npx serve .
 ```
 
-then open the printed URL's `/no-build.html`. Do **not** use `npm run dev` for this file: Vite's
-dev server applies its own module-resolution/transform pipeline, which is exactly the kind of
-build-time processing this file exists to demonstrate the absence of.
+Then open the printed URL's `/no-build.html`. Do not use `npm run dev` for this file: Vite's dev
+server transforms modules, which is what the file does without.
 
-**Verification method and CDN blocker.** `no-build.html` is verified
-against the real built `@statebloom/view` output (never a hand-copied fixture) via a local static
-server: `packages/view/dist/` is built and served locally, a Playwright-driven headless
-browser loads a copy of this file with its import map pointed at that local server, and asserts
-the counter both renders its initial count and increments on click (`pnpm run check:create-statebloom-nobuild`, which runs
-`scripts/create-statebloom-nobuild-check.mjs`, in the StateBloom repository). What this verification
-does not and cannot cover: whether `https://esm.sh/@statebloom/view@0.1.0/view?dev` itself resolves —
-that URL only exists once `@statebloom/view` is published to a public registry esm.sh can fetch
-from. Live CDN resolution of the shipped snippet is blocked on that publish step.
+- **Policy.** The page has no inline script or style, so it runs under `PAGE_POLICY` of
+  `@statebloom/view/content-security-policy`. A static file server sends no header by itself. Set it
+  in your host's configuration.
+- **What the file holds.** The root entry only. `@statebloom/view/overlays` and the other entries are
+  not in it.
+- **Updates.** The file is a copy made when `create-statebloom` was released. `npm update` does not
+  change it. Delete `no-build.html`, `no-build.js` and `vendor/` if you do not want this page.
+- **Development posture.** A file loaded without a bundler has no `process.env.NODE_ENV`, so
+  StateBloom's diagnostics run.
 
-**Remove `?dev` for production.** The `?dev` in the esm.sh URL asks for the
-[development build](https://esm.sh/#development-build), so StateBloom's diagnostics run on this
-page. Without it esm.sh serves a production build, with `process.env.NODE_ENV` replaced by
-`"production"` and the diagnostics off. A copy of `dist` you host yourself, loaded without a bundler,
-is not replaced and runs in the development posture.
+StateBloom's repository checks this page with `pnpm check:create-statebloom-nobuild`: it packs the
+scaffolder, creates a project, serves it under the policy and fails on a request to another origin.
 
-**Prototyping only.** The CDN form is for prototyping. The page runs whatever esm.sh serves for
-those URLs, esm.sh resolves the transitive imports at request time, and the import map has no
-`integrity` check. A production page installs the packages and bundles or self-hosts them.
+### The CDN form
+
+The same page can load StateBloom from a CDN. Use it to try things, **not in production**: the page
+runs whatever esm.sh serves for that address, esm.sh resolves the dependencies when the page asks,
+and the import map has no `integrity` check.
+
+```html
+<!-- Prototyping only: the page runs whatever esm.sh serves. Nothing is checked. -->
+<script type="importmap">
+  { "imports": { "@statebloom/view": "https://esm.sh/@statebloom/view@0.1.0?dev" } }
+</script>
+<sb-hello-counter></sb-hello-counter>
+<script type="module">
+  import { defineView, html, signal } from '@statebloom/view';
+
+  defineView({
+    tag: 'sb-hello-counter',
+    state: () => ({ count: signal(0) }),
+    template: ({ count }) => html`
+      <button type="button" @click=${() => count.set(count() + 1)}>count is ${count()}</button>
+    `,
+  });
+</script>
+```
+
+An inline script and an import map are inline code, so the policy above refuses this form. The
+address works only once `@statebloom/view` is published. `?dev` asks esm.sh for the
+[development build](https://esm.sh/#development-build). Without it esm.sh serves a production build,
+with the diagnostics off.
 
 ## Hot reloading (dev) — what is and isn't state-preserving
 
@@ -232,7 +287,7 @@ than leaving the page in a broken state.
 
 `npm run verify` runs `statebloom-verify` from `@statebloom/testing`. It checks the project in this
 order and stops at the first step that finds a problem: `tsc`, template diagnostics
-(`lit-analyzer`), lint (`oxlint` and the StateBloom ast-grep rules), a boot of `index.html` in
+(`statebloom-templates`), lint (`oxlint` and the StateBloom ast-grep rules), a boot of `index.html` in
 happy-dom, then accessibility (an axe scan of the booted page and every `*.a11y.test.ts`). The boot
 fails on an error thrown while the app starts, on `console.error`, on any coded diagnostic such as
 `[SB203]`, and on a custom element in the page that nothing registered. Each problem is printed with
@@ -250,13 +305,19 @@ Playwright, with the same console checks and an axe scan that includes contrast.
 
 TypeScript checks your `.ts` code but never looks inside an `` html`...` `` template, so a typo'd
 attribute, a misspelled event or a wrong-typed binding in markup compiles without complaint. This
-scaffold adds template diagnostics for that gap:
-[`lit-analyzer`](https://github.com/runem/lit-analyzer) for the command line and CI, and
-`ts-lit-plugin` for your editor. Both read one configuration, the `ts-lit-plugin` entry in
-`tsconfig.json`, so the editor and CI report the same findings.
+scaffold adds template diagnostics for that gap: `statebloom-templates`, from
+`statebloom-lint-preset`. It copies your project to a temporary directory, writes every tag and
+binding of a template there as a typed expression, and runs this project's own `tsc` on the copy. So a
+template is judged by the same types as the rest of your code, under the TypeScript version you
+install.
 
-**CI and the command line.** `npm run lint` runs `oxlint`, then `lit-analyzer src`, then
+**CI and the command line.** `npm run lint` runs `oxlint`, then `statebloom-templates`, then
 `ast-grep scan src`, and exits non-zero on any template error or StateBloom lint error.
+`npx --no statebloom-templates` runs the template check alone.
+
+A finding is printed as `file(line,column): error <rule>: <message>`. To keep a line the check reports
+on purpose, put a comment with `statebloom-templates-ignore` on the line above it or above the
+template.
 
 **The StateBloom lint rules.** The last step runs the [ast-grep](https://ast-grep.github.io/) rules
 from `statebloom-lint-preset` (`sgconfig.yml` points at them; the `@ast-grep/cli` dev dependency
@@ -268,88 +329,143 @@ provides the binary). They catch mistakes that otherwise show only in the browse
 - a hand-built dialog, menu, popover or tooltip instead of the library one (SB403, warning),
 - `as any` on data read from a store (SB501, error),
 - an exported `mount*` function that composes no `MountHost`, in a file that imports `MountHost` or
-  `ReactiveController` from `@statebloom/view` (SB106, error); other files are not checked,
+  `ReactiveController` from `@statebloom/view/controllers` (SB106, error); other files are not checked,
 - a bare `customElements.define('x-tag', …)` instead of `defineElement` (error),
 - a `@click` on an element a keyboard cannot reach: not a `<button>`, `<a href>` or other native control,
-  and with no `role`, `tabindex` or key handler in the tag (warning).
+  and with no `role`, `tabindex` or key handler in the tag (warning),
+- a value in an `on*` attribute such as `onclick=${save}`, where `@click` was meant (SB210, error),
+- markup bound to `.innerHTML`, `srcdoc` or the like without `trustedHtml()` (SB211, error),
+- a bound `<script>` address without `trustedUrl()` (SB212, error),
+- an import of lit-html's `unsafeHTML`, `unsafeSVG`, `unsafeMathML` or `unsafeStatic` (SB213, error).
 
 Each message names the fix and links the StateBloom docs page that explains it. An error fails
 the scan; a warning is advice. To keep a line a rule flags on purpose, put
 `// ast-grep-ignore: <rule-id>` on the line above it. With pnpm, `pnpm-workspace.yaml` allows
 `@ast-grep/cli`'s install script, which pnpm 11 otherwise refuses.
 
-**VS Code.** Open the project and accept the prompt to use the workspace TypeScript version (or run
-_TypeScript: Select TypeScript Version_ → _Use Workspace Version_). `.vscode/settings.json` points VS
-Code at `node_modules/typescript`, and the plugin loads into that TypeScript server only. Template
-errors then appear inline as you type, marked `lit-plugin(<rule>)`.
+**VS Code.** Run the task **Check templates** (_Tasks: Run Task_). `.vscode/tasks.json` puts the
+findings into the Problems panel, each linked to its place in the template. They do not appear while you
+type: TypeScript 7 has no plugin that can look into a template.
 
-**Other editors.** Any editor that runs the project's own TypeScript server (`node_modules/typescript`)
-loads the plugin from `tsconfig.json` with no further setup. JetBrains IDEs also complete
-StateBloom's own elements from the `web-types.json` the packages ship.
-
-**Why TypeScript 6.** This scaffold pins `typescript` to `^6` and does not use 7. The TypeScript 7 package has no
-classic compiler API and no `tsserver`, and both tools need them: `lit-analyzer` loads `typescript`
-when it starts, and `ts-lit-plugin` runs inside the TypeScript server. Move to 7 once both support it.
+**Other editors.** The output has the form `tsc` uses, so an editor that reads `tsc` errors from a
+command can read these. JetBrains IDEs also complete StateBloom's own elements from the `web-types.json`
+the packages ship.
 
 ### What each layer catches
 
-| Layer                                                    | Catches                                                                                                                                                                                                                                      | Does not catch                                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| TypeScript (`npm run typecheck`)                         | Your `.ts` code, including `defineView`'s `props`, `properties`, `events` and `state()` types, and `host.emit()` details checked against the declared event                                                                                  | Anything inside an `` html`...` `` template                                                          |
-| Template diagnostics (`npm run lint`, the editor plugin) | Inside templates: unknown tags (a typo, or an element nothing declares), a tag whose declaring module the template's file does not import, unknown attributes, properties and events, and values bound to a property of an incompatible type | Values that only exist at runtime; the `detail` type of a custom event (only its name is checked)    |
-| Runtime checks (in the browser)                          | `defineView` definition errors (two inputs sharing a name or attribute), attribute values that cannot be parsed, `host.emit()` of an undeclared event, and — dev only — a `<sb-…>` element in the page that nothing registered               | Mistakes on code paths that never run                                                                |
-| StateBloom lint rules (`npm run lint`, ast-grep)         | The SB-coded mistakes listed above, before the code runs                                                                                                                                                                                     | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types |
+| Layer                                            | Catches                                                                                                                                                                                                                                                                     | Does not catch                                                                                                                  |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript (`npm run typecheck`)                 | Your `.ts` code, including `defineView`'s `props`, `properties`, `events` and `state()` types, `host.emit()` details checked against the declared event, and the options of a factory such as `combobox({ … })`                                                             | Anything inside an `` html`...` `` template                                                                                     |
+| Template diagnostics (`npm run lint`)            | Inside templates: unknown tags (a typo, or an element nothing declares), a tag whose declaring module the template's file does not import, unknown attributes, properties and events, a value or an attribute text of the wrong type, and a listener for another event type | Values that only exist at runtime; the text of a native element's attribute (`<button type="buton">`) and the attributes of SVG |
+| Runtime checks (in the browser)                  | `defineView` definition errors (two inputs sharing a name or attribute), attribute values that cannot be parsed, `host.emit()` of an undeclared event, and in development a `<sb-…>` element in the page that nothing registered                                            | Mistakes on code paths that never run                                                                                           |
+| StateBloom lint rules (`npm run lint`, ast-grep) | The mistakes listed above, before the code runs                                                                                                                                                                                                                             | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types                            |
 
 The runtime checks throw during development; in a production build the attribute and `emit` checks
 log a warning instead and keep the page running.
 
 ### Declaring your elements
 
-A `defineView` element has no class the tools can see, so each one needs one declaration on
-`HTMLElementTagNameMap` — otherwise a template that uses it reports an unknown tag.
-`src/hello-counter.ts`, `src/rename-title.ts` and `src/app.ts` each carry one for their element. Put the declaration in the
-module that calls `defineView`: a template using the tag then has to import that module, which is
-what lets `no-missing-import` catch a template whose element is never registered on its code path.
+A template names an element by its tag, so TypeScript has to know which element a tag stands for. Each
+`defineView` element needs one declaration on `HTMLElementTagNameMap`; without it, a template that uses
+the tag reports an unknown tag. `src/hello-counter.ts`, `src/rename-title.ts` and `src/app.ts` each
+carry one for their element. Put the declaration in the module that calls `defineView`: a template that
+uses the tag then has to import that module, which is how a template whose element is never registered
+on its code path gets caught.
 
-An element with no inputs or events maps to `HTMLElement`. One with `props`, `properties` or
-`events` maps to the type `defineView` generates, `ElementOf<typeof View>`: it carries the declared
-inputs as typed properties and types each declared event's `detail` in `addEventListener`. Name it
-with an interface when the element has events, so it can carry one `@fires` tag per event for the
-template tools:
+An element with no inputs or events maps to `HTMLElement`. One with `props`, `properties` or `events`
+maps to the type `defineView` generates, `ElementOf<typeof View>`:
 
 ```ts
+// src/color-field.ts
 import { defineView, eventType, html, type ElementOf } from '@statebloom/view';
 
-const ColorField = defineView({
+export const ColorField = defineView({
   tag: 'my-color-field',
-  props: { value: '' },
+  props: { value: '', maxLength: { default: 7, attribute: 'maxlength' } },
+  properties: { swatches: [] as readonly string[] },
   events: { 'value-change': eventType<{ value: string }>() },
   state: () => ({}),
-  template: (_state, { value }) => html`<label>Color <input .value=${value()} /></label>`,
+  template: (_state, { maxLength, value }) =>
+    html`<label>Color <input maxlength=${maxLength()} .value=${value()} /></label>`,
 });
-
-/**
- * @fires {CustomEvent<{ value: string }>} value-change - The user committed a new value.
- */
-export interface ColorFieldElement extends ElementOf<typeof ColorField> {}
 
 declare global {
   interface HTMLElementTagNameMap {
-    'my-color-field': ColorFieldElement;
+    'my-color-field': ElementOf<typeof ColorField>;
   }
 }
 ```
 
-A parent template binding `.value=${…}` is then type-checked against `string`, and
-`@value-change=${…}` is accepted while `@value-chnage=${…}` is reported. The members come from the
-definition, so there is no second copy of them to keep in step; only the `@fires` tags are written by
-hand, so update them when you change the element's events.
+Attributes, properties and events are then checked against the definition, so there is no second copy
+of them to keep in step. The elements of `@statebloom/view` and `@statebloom/ui` declare their default
+`sb-*` tags themselves:
 
-Two caveats. The declaration records one tag: if you change the `tag` in the `defineView` call,
-change the key here to match. Elements from `@statebloom/view` and
-`@statebloom/ui` already declare their default `sb-*` tags (`sb-input`, `sb-select`, …), so they need
-nothing from you; if you register them under another prefix (`configureTagPrefix`) or tag, declare
-those tags yourself.
+```ts
+// src/theme-panel.ts
+import { defineView, html, signal } from '@statebloom/view';
+import { combobox, defineCombobox } from '@statebloom/view/overlays';
+import './color-field.js';
+
+defineCombobox();
+
+const FONTS = [
+  { label: 'Serif', value: 'serif' },
+  { label: 'Sans serif', value: 'sans' },
+];
+
+export const ThemePanel = defineView({
+  tag: 'my-theme-panel',
+  state: () => ({ color: signal('#336699'), font: signal('serif') }),
+  template: ({ color, font }) => html`
+    <my-color-field value="#ffffff" maxlength="7"></my-color-field>
+    <my-color-field
+      .value=${color()}
+      .swatches=${['#336699', '#ffffff']}
+      @value-change=${(event: CustomEvent<{ value: string }>) => color.set(event.detail.value)}
+    ></my-color-field>
+    <sb-combobox label="Font" name="font" ?required=${true} .options=${FONTS}></sb-combobox>
+    ${combobox({
+      label: 'Font',
+      options: FONTS,
+      value: font(),
+      onChange: (value) => font.set(value),
+    })}
+  `,
+});
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'my-theme-panel': HTMLElement;
+  }
+}
+```
+
+A misspelled name is reported in both forms: `@value-chnage` and `.vaule` by the template check, and
+`combobox({ lable: 'Font' })` by `tsc`.
+
+The declaration records one tag: if you change the `tag` in the `defineView` call, change the key here
+to match. If you register the library's elements under another prefix or tag, declare those tags
+yourself, with the element's class:
+
+```ts
+// src/acme-elements.ts
+import { configureTagPrefix, html } from '@statebloom/view';
+import { defineCombobox, type ComboboxElement } from '@statebloom/view/overlays';
+
+configureTagPrefix('acme');
+defineCombobox();
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'acme-combobox': ComboboxElement;
+  }
+}
+
+export const fontPicker = html`<acme-combobox label="Font" name="font"></acme-combobox>`;
+```
+
+An event that your own code dispatches with no element that declares it goes on `HTMLElementEventMap`,
+in the same way.
 
 ## Where to next
 
@@ -360,4 +476,5 @@ those tags yourself.
   accessibility test.
 - `src/app.ts` — mounts all three into `index.html` and adds the skip link that moves focus to
   `<main id="main-content" tabindex="-1">`.
-- `no-build.html` — the no-build CDN snippet described above.
+- `public/load-failure.js` — the message for an app that did not start.
+- `no-build.html`, `no-build.js` and `vendor/` — the page without a build step described above.

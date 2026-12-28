@@ -7,8 +7,8 @@ import {
   selectItemClass,
   selectTriggerClass,
 } from '@statebloom/ui/select';
-import { defineMenu, defineSelect, type SelectChangeDetail } from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { defineMenu, defineSelect, type SelectElement } from '@statebloom/view/overlays';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -48,15 +48,14 @@ export const section: GallerySection = {
 
     function openMove(): void {
       const handle = dialog({
-        title: 'Move task',
+        heading: 'Move task',
         description: 'Pick a folder, or use the menu for more actions.',
-        body: html`<div class="gallery-stack">
+        body: html`<div class="sb-stack">
           <span id="nested-folder-label">Folder</span>
           <sb-select
             class=${selectClass()}
             value=${folder()}
-            @change=${(event: CustomEvent<SelectChangeDetail>) =>
-              folder.set(event.detail.value ?? '')}
+            @change=${(event: Event) => folder.set((event.currentTarget as SelectElement).value)}
           >
             <sb-select-trigger
               aria-labelledby="nested-folder-label"
@@ -110,7 +109,7 @@ export const section: GallerySection = {
 
     function openRename(): void {
       const handle = dialog({
-        title: 'Rename document',
+        heading: 'Rename document',
         description: 'Opened from a menu item.',
         message: 'Choose Done to keep the name.',
         actions: [
@@ -126,17 +125,17 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">A select and a menu inside a dialog</h3>
-        <div class="gallery-row">
-          ${button({ attrs: { 'data-gallery-open': '' }, on: { click: openMove } }, 'Move task…')}
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">A select and a menu inside a dialog</h3>
+        <div class="sb-cluster">
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openMove }, 'Move task…')}
           ${readout('Last action', () => lastMove())}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">A dialog opened from a menu item</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">A dialog opened from a menu item</h3>
+        <div class="sb-cluster">
           <sb-menu>
             <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>
               Document

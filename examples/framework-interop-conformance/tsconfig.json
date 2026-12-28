@@ -10,6 +10,8 @@
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
+    // The Angular samples are written as an application writes them.
+    "experimentalDecorators": true,
     "allowArbitraryExtensions": true,
     "types": [],
     "resolveJsonModule": true

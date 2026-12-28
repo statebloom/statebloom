@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Real-browser check of the component gallery (examples/gallery): it builds the gallery, serves its
 // `dist/` from a local server and, in headless Chromium, for each theme proves that
-//   - `?theme=<id>` reached <html data-theme> and changed the page's colours (`--app-bg` and
+//   - `?theme=<id>` reached <html data-theme> and changed the page's colours (`--sb-app-bg` and
 //     `color-scheme` on <html>; every theme but `system` and `light` must differ from `light`),
 //   - the rendered sections are exactly the files in examples/gallery/src/sections/, and none
 //     shows the shell's "failed to render" state or an empty demo,
@@ -49,11 +49,21 @@
 //     something that is loading may run; scripts/lib/gallery-motion.mjs has the rule. See
 //     `checkReducedMotion`.
 //   - target-size: every visible, enabled interactive element on the page and in each open
-//     overlay must measure at least 24 by 24 CSS px, or have a `<label>` that does (WCAG 2.5.8).
+//     overlay must measure at least 24 by 24 CSS px, or have a `<label>` that does (WCAG 2.5.8),
+//     at the default density and at `data-density="compact"`.
+//   - touch-target: with a coarse pointer each of them is 44 CSS px high, or has a `<label>` that
+//     is, or a 44px circle on its centre meets no other target; and at 320 CSS px nothing is wider
+//     than the screen. This is the library's own rule. WCAG asks for 44 by 44 at AAA (2.5.5).
 //   - text-spacing: WCAG 1.4.12's line, letter, word and paragraph spacing is applied over the
-//     page's styles; no text may be cut off by an `overflow: hidden` or `clip` box, or overlap
-//     another element's text, where it was not before the override. A virtual list or table cell may
+//     page's styles, at both densities; no text may be cut off by an `overflow: hidden` or `clip`
+//     box, or overlap another element's text, where it was not at the default density before the
+//     override. A virtual list or table cell may
 //     end its line in an ellipsis; see `textLayout`.
+//   - text-size: the root font size is doubled, as a browser's font size setting does it, on the
+//     page and in each open overlay; no text may be cut off or overlap another element's text where
+//     it did not at the usual size, the computed size of each run of text must double, and an
+//     overlay must stay inside the viewport. It first proves on a page of its own that it finds a
+//     size in pixels and an overlay that is cut. A browser's text-only zoom is not run.
 //   - keyboard: `tabWalk` from `@statebloom/testing` presses Tab from the top of the page to the
 //     end (no stop without a visible focus indicator, outside the viewport or second inside one
 //     composite widget; no focus on <body> before the end; no trap). Each `data-gallery-open`
@@ -77,7 +87,8 @@
 //
 // scripts/gallery-check-exceptions.json does the same for the checks above, as
 // `{ check, section, target?, issue | wcag, when?, reason }`. `target` is a substring of the
-// problem's element label (`tag#id[role=…] "name"`). An entry names either `issue`, the open issue
+// problem's element label (`tag#id[role=…] "name"`). A `touch-target` entry has neither `issue` nor
+// `wcag`: it is an exception from the library's own rule, and its reason says why. An entry names either `issue`, the open issue
 // that owns the failure (the entry goes stale, and so fails, once that fix lands), or, for
 // target-size only, `wcag`, the SC 2.5.8 exception that applies: `spacing` (verified: it covers only
 // a target whose 24 CSS px circle meets no other target), `inline`, `user-agent`, `essential` or
@@ -147,7 +158,9 @@ const CHECKS = [
   'forced-colors-shape',
   'reduced-motion',
   'target-size',
+  'touch-target',
   'text-spacing',
+  'text-size',
   'keyboard',
   'rtl',
 ];
@@ -158,6 +171,8 @@ const CHECKS = [
 const TARGET_SIZE_WCAG_EXCEPTIONS = ['spacing', 'inline', 'user-agent', 'essential', 'equivalent'];
 /** The minimum target size, in CSS px (WCAG 2.2 SC 2.5.8). */
 const MIN_TARGET = 24;
+/** The height of a target with a coarse pointer, in CSS px: `--sb-target-min` in tokens.css. */
+const TOUCH_TARGET = 44;
 /** WCAG 1.4.12's text-spacing values, applied over the page's own styles. */
 const TEXT_SPACING_CSS = `*, *::before, *::after {
   line-height: 1.5 !important;
@@ -165,6 +180,18 @@ const TEXT_SPACING_CSS = `*, *::before, *::after {
   word-spacing: 0.16em !important;
 }
 p { margin-bottom: 2em !important; }`;
+/** The root font size doubled, which is what a browser's font size setting does. */
+const TEXT_SIZE_CSS = 'html { font-size: 200% !important; }';
+/**
+ * What the text-size check has to find before its silence about the gallery counts: a run with a size
+ * in pixels, and an overlay that is wider than the screen at the doubled size.
+ */
+const TEXT_SIZE_FIXTURE = `<!doctype html><html lang="en"><body>
+<section data-testid="gallery.section.fixture" id="fixture"><div class="gallery-demo">
+<p style="font-size: 14px">Fixed size</p>
+<button type="button" data-gallery-open popovertarget="cut">Open</button>
+<div popover id="cut" role="dialog" style="inset: 0 auto auto 0; margin: 0; width: 50rem">Cut</div>
+</div></section></body></html>`;
 
 const THEMES = [
   'system',
@@ -371,7 +398,7 @@ const inPage = {
     const style = getComputedStyle(document.documentElement);
     return {
       dataTheme: document.documentElement.dataset.theme,
-      appBg: style.getPropertyValue('--app-bg').trim(),
+      appBg: style.getPropertyValue('--sb-app-bg').trim(),
       colorScheme: style.colorScheme,
       pageBg: getComputedStyle(document.documentElement).backgroundColor,
     };
@@ -539,6 +566,7 @@ const inPage = {
         found.push({
           section: null,
           target: label,
+          offScreen: true,
           message: `${label} is partly off screen (left, top, right, bottom ${edges} in ${clientWidth}x${clientHeight})`,
         });
       }
@@ -649,9 +677,10 @@ const inPage = {
    * lists selectors, inside those elements) that is smaller than `min` CSS px in either dimension
    * and has no `<label>` of at least `min` by `min`. `spaced` applies SC 2.5.8's spacing test: a
    * circle of diameter `min` centred on the element meets no other target (its box or its labels'
-   * boxes) and no other undersized target's circle. `section` is null outside a section.
+   * boxes) and no other undersized target's circle. `section` is null outside a section. With
+   * `heightOnly` the width does not count.
    */
-  undersizedTargets: ({ selector, min, within }) => {
+  undersizedTargets: ({ selector, min, within, heightOnly = false }) => {
     const roots = (within ?? []).map((css) => document.querySelector(css)).filter(Boolean);
     const candidates = new Set([
       ...document.querySelectorAll(`section[data-testid^="gallery.section."] :is(${selector})`),
@@ -669,7 +698,7 @@ const inPage = {
       boxes[i],
       ...[...(el.labels ?? [])].map((label) => label.getBoundingClientRect()),
     ]);
-    const fits = (box) => box.width >= min - 0.01 && box.height >= min - 0.01;
+    const fits = (box) => (heightOnly || box.width >= min - 0.01) && box.height >= min - 0.01;
     const centre = (box) => [box.left + box.width / 2, box.top + box.height / 2];
     const undersized = [];
     targets.forEach((el, i) => {
@@ -705,14 +734,19 @@ const inPage = {
    * `clipped`: an ancestor up to the section whose `overflow` is `hidden` or `clip` cuts part of
    * the run off. `overlaps`: the runs of two different elements in one section intersect by more
    * than 1 CSS px each way. A virtual list or table cell keeps its text on one line and ends it in an
-   * ellipsis (rows have a fixed height), so a run in one counts only as far as its cell reaches:
+   * ellipsis, so a run in one counts only as far as its cell reaches:
    * being cut at the cell's inline end is not `clipped`, while being cut off above or below is, as is
    * any text cut by an ellipsis elsewhere. Each item has a `key` that is the same on a second call for the same
-   * finding, so a caller can compare two layouts of one page.
+   * finding, so a caller can compare two layouts of one page. What is scrolled out of a box that
+   * scrolls, such as a list's rows below its edge, is not visible and does not count.
+   *
+   * With `roots` (selectors) it measures those elements in place of the sections, and their items
+   * name no section. `sizes` has each run's computed font size, under a `key` of the same kind.
    */
-  textLayout: () => {
+  textLayout: (roots) => {
     const clipped = [];
     const overlaps = [];
+    const sizes = [];
     let runs = 0;
     const truncates = (cell) => {
       const { overflowX, textOverflow, whiteSpace } = getComputedStyle(cell);
@@ -728,7 +762,30 @@ const inPage = {
         bottom,
       };
     };
-    for (const section of document.querySelectorAll('section[data-testid^="gallery.section."]')) {
+    /** The parts of `rects`, the text of `el`, that no scrolling box up to `section` has out of view. */
+    const inView = (rects, el, section) => {
+      let shown = rects;
+      for (let box = el; box !== section.parentElement; box = box.parentElement) {
+        const style = getComputedStyle(box);
+        const scrolls = (overflow) => overflow === 'auto' || overflow === 'scroll';
+        if (!scrolls(style.overflowX) && !scrolls(style.overflowY)) continue;
+        const outer = box.getBoundingClientRect();
+        const left = outer.left + box.clientLeft;
+        const top = outer.top + box.clientTop;
+        shown = shown.map((r) => ({
+          left: Math.max(r.left, left),
+          right: Math.min(r.right, left + box.clientWidth),
+          top: Math.max(r.top, top),
+          bottom: Math.min(r.bottom, top + box.clientHeight),
+        }));
+      }
+      return shown.filter((r) => r.right > r.left && r.bottom > r.top);
+    };
+    const boxes = roots
+      ? roots.flatMap((css) => [...document.querySelectorAll(css)])
+      : document.querySelectorAll('section[data-testid^="gallery.section."]');
+    for (const section of boxes) {
+      const id = roots ? null : section.id;
       const inSection = [];
       const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -759,15 +816,22 @@ const inPage = {
         const range = document.createRange();
         range.selectNodeContents(node);
         const cell = el.closest('[data-vlist] :is([role="gridcell"], [role="columnheader"])');
-        const rects = [...range.getClientRects()]
+        const laidOut = [...range.getClientRects()]
           .filter((r) => r.width > 0 && r.height > 0)
           .map((r) => (cell && truncates(cell) ? withinInline(r, cell) : r));
+        const rects = inView(laidOut, el, section);
         if (rects.length === 0) continue;
         runs += 1;
         const text = node.data.trim().replaceAll(/\s+/g, ' ').slice(0, 40);
         const described = window.__galleryDescribe(el);
         const run = { el, rects, text, ...described };
         inSection.push(run);
+        sizes.push({
+          key: `${run.path} ${text}`,
+          section: id,
+          target: `${run.label} "${text}"`,
+          size: Number.parseFloat(getComputedStyle(el).fontSize),
+        });
         for (let box = el; box && box !== section.parentElement; box = box.parentElement) {
           const style = getComputedStyle(box);
           const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
@@ -785,7 +849,7 @@ const inPage = {
           const by = box === el ? 'itself' : window.__galleryDescribe(box).label;
           clipped.push({
             key: `clip ${run.path} ${text}`,
-            section: section.id,
+            section: id,
             target: `${run.label} "${text}"`,
             message: `text "${text}" in ${run.label} is cut off by ${by}`,
           });
@@ -807,14 +871,19 @@ const inPage = {
           if (!meets) continue;
           overlaps.push({
             key: `overlap ${a.path} ${a.text} ${b.path} ${b.text}`,
-            section: section.id,
+            section: id,
             target: `${a.label} "${a.text}" / ${b.label} "${b.text}"`,
             message: `text "${a.text}" in ${a.label} overlaps "${b.text}" in ${b.label}`,
           });
         }
       }
     }
-    return { clipped, overlaps, runs };
+    return { clipped, overlaps, runs, sizes };
+  },
+  /** The next frame after the fonts are there and what a change of size sets off has run. */
+  settled: async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   },
   /**
    * Where focus is relative to the open overlay (`__galleryOverlay`, and everything else it added)
@@ -849,6 +918,8 @@ const inPage = {
       activeDescendant:
         trigger.hasAttribute('aria-activedescendant') ||
         trigger.getAttribute('role') === 'combobox',
+      // A button that shows its navigation keeps the focus: Tab leads into it (APG disclosure).
+      disclosure: layer?.localName === 'nav' && trigger.getAttribute('aria-controls') === layer.id,
     };
   },
   /**
@@ -952,6 +1023,7 @@ async function loadCheckExceptions() {
   }
   for (const [index, entry] of entries.entries()) {
     const owned = Number.isInteger(entry?.issue) && entry.issue > 0;
+    const ownRule = entry?.check === 'touch-target';
     const wcag = entry?.check === 'target-size' && TARGET_SIZE_WCAG_EXCEPTIONS.includes(entry.wcag);
     const ok =
       CHECKS.includes(entry?.check) &&
@@ -959,7 +1031,7 @@ async function loadCheckExceptions() {
       (entry.target === undefined || typeof entry.target === 'string') &&
       typeof entry.reason === 'string' &&
       entry.reason !== '' &&
-      owned !== wcag &&
+      (ownRule ? !owned && !wcag : owned !== wcag) &&
       (entry.issue === undefined || owned) &&
       (entry.wcag === undefined || wcag) &&
       (entry.when === undefined || CONDITIONS.includes(entry.when));
@@ -968,6 +1040,7 @@ async function loadCheckExceptions() {
         `${CHECK_EXCEPTIONS_FILE} entry ${index} must be { check, section, target?, issue | wcag, when?, reason }: ` +
           `check one of ${CHECKS.join(', ')}; issue the number of the open issue that owns the failure, ` +
           `or, for target-size only, wcag one of ${TARGET_SIZE_WCAG_EXCEPTIONS.join(', ')}; ` +
+          `neither for touch-target; ` +
           `when one of ${CONDITIONS.join(', ')}; a non-empty reason.`
       );
     }
@@ -1111,18 +1184,18 @@ async function checkTheme(browser, baseUrl, theme, options) {
       failures.push(`color-scheme is "${applied.colorScheme}", expected "${expectedScheme}"`);
     }
     if (applied.appBg === '') {
-      failures.push('--app-bg is empty on <html>: the tokens did not load');
+      failures.push('--sb-app-bg is empty on <html>: the tokens did not load');
     } else if (theme === 'system' || theme === 'light') {
       if (lightBg !== null && applied.appBg !== lightBg) {
-        failures.push(`--app-bg is ${applied.appBg} but the light theme's is ${lightBg}`);
+        failures.push(`--sb-app-bg is ${applied.appBg} but the light theme's is ${lightBg}`);
       }
     } else if (applied.appBg === lightBg) {
       failures.push(
-        `--app-bg is ${applied.appBg}, the same as the light theme: the theme changed no colour`
+        `--sb-app-bg is ${applied.appBg}, the same as the light theme: the theme changed no colour`
       );
     }
     if (applied.pageBg === 'rgba(0, 0, 0, 0)') {
-      failures.push('the page background is transparent: --app-bg is not applied');
+      failures.push('the page background is transparent: --sb-app-bg is not applied');
     }
 
     // Sections: the rendered set equals the files, and each demo rendered.
@@ -1603,7 +1676,8 @@ async function checkReducedMotion(browser, baseUrl, checked) {
 }
 
 /**
- * Target size (WCAG 2.2 SC 2.5.8) and text spacing (SC 1.4.12) on one light-theme page.
+ * Target size (WCAG 2.2 SC 2.5.8) and text spacing (SC 1.4.12) on a light-theme page per density,
+ * and the size of targets with a coarse pointer.
  *
  * Target size: every visible, enabled interactive element in a checked section must measure at
  * least 24 by 24 CSS px, or have a `<label>` that does. A smaller one is a problem; its `spaced`
@@ -1613,76 +1687,254 @@ async function checkReducedMotion(browser, baseUrl, checked) {
  *
  * Text spacing: the SC's values (line height 1.5, letter spacing 0.12em, word spacing 0.16em,
  * 2em after a paragraph) are applied over every element, and each text run is compared with the
- * same page before: a run that a `hidden` or `clip` overflow now cuts off, or that now overlaps
- * another element's text, is a problem. A run already cut off or overlapping before is not.
+ * page at the default density before that: a run that a `hidden` or `clip` overflow now cuts off,
+ * or that now overlaps another element's text, is a problem. A run already cut off or overlapping
+ * before is not. At compact density the page is also compared before the values are applied.
  */
 async function checkLayout(browser, baseUrl, checked) {
+  const errors = [];
+  const targets = [];
+  const touch = [];
+  const text = [];
+  let measured = 0;
+  let touched = 0;
+  let runs = 0;
+  let known;
+
+  for (const density of ['', 'compact ']) {
+    const query = density === '' ? '' : '&density=compact';
+    await withLayoutPage(browser, baseUrl, { query }, async (page) => {
+      measured += await measureTargets(page, checked, errors, {
+        min: MIN_TARGET,
+        where: density,
+        problems: targets,
+      });
+      const layout = async (where) => {
+        const found = await page.evaluate(inPage.textLayout);
+        const items = [...found.clipped, ...found.overlaps];
+        known ??= new Set(items.map((item) => item.key));
+        for (const item of items) {
+          if (known.has(item.key) || !checked(item.section)) continue;
+          text.push({
+            section: item.section,
+            target: item.target,
+            message: `${where}${item.message}`,
+          });
+        }
+        runs += found.runs;
+      };
+      await layout(density);
+      await page.addStyleTag({ content: TEXT_SPACING_CSS });
+      await page.evaluate(
+        // oxlint-disable-next-line no-undef -- runs inside the page
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      );
+      await layout(`${density}with text spacing: `);
+    });
+  }
+
+  for (const [width, height] of [
+    [390, 844],
+    [320, 844],
+  ]) {
+    const where = `${width}px wide: `;
+    const viewport = { width, height };
+    await withLayoutPage(browser, baseUrl, { hasTouch: true, viewport }, async (page, sections) => {
+      touched += await measureTargets(page, checked, errors, {
+        min: TOUCH_TARGET,
+        where,
+        problems: touch,
+        coarse: true,
+      });
+      for (const found of await page.evaluate(inPage.overflow, { sections, overlay: false })) {
+        errors.push(`${where}${found.message}`);
+      }
+    });
+  }
+
+  return {
+    'target-size': {
+      errors,
+      problems: targets,
+      summary: `${measured} target(s) on the page and in overlays, at two densities, measured against ${MIN_TARGET}x${MIN_TARGET} CSS px`,
+    },
+    'touch-target': {
+      errors: [],
+      problems: touch,
+      summary: `${touched} target(s) on the page and in overlays, at two widths with a coarse pointer, measured against ${TOUCH_TARGET} CSS px`,
+    },
+    'text-spacing': {
+      errors: [],
+      problems: text,
+      summary: `${runs} text run(s) at two densities, before and with WCAG 1.4.12 spacing`,
+    },
+  };
+}
+
+/**
+ * The text of `page`, on it and in each overlay, at the size it has: what is cut off or overlaps,
+ * every run's font size, and the overlays that are partly off screen.
+ */
+async function measureText(page, checked, errors) {
+  const found = { items: [], sizes: new Map(), offScreen: [], runs: 0 };
+  const record = async (roots, section, where) => {
+    await page.evaluate(inPage.settled);
+    const layout = await page.evaluate(inPage.textLayout, roots);
+    found.runs += layout.runs;
+    for (const item of [...layout.clipped, ...layout.overlaps]) {
+      const inSection = section ?? item.section;
+      if (!checked(inSection)) continue;
+      found.items.push({
+        key: `${where}${item.key}`,
+        section: inSection,
+        target: item.target,
+        message: `${where}${item.message}`,
+      });
+    }
+    for (const run of layout.sizes) {
+      const inSection = section ?? run.section;
+      if (!checked(inSection)) continue;
+      found.sizes.set(`${where}${run.key}`, {
+        section: inSection,
+        target: run.target,
+        where,
+        size: run.size,
+      });
+    }
+  };
+  await record(null, null, '');
+  const sections = (await page.evaluate(inPage.sections)).map((section) => section.id);
+  await visitOverlays(page, sections.filter(checked), OPEN_ACTIONS, errors, async (open) => {
+    const where = `${open.label} overlay: `;
+    await record(open.overlay.added, open.id, where);
+    for (const box of await page.evaluate(inPage.overflow, { sections: [], overlay: true })) {
+      if (!box.offScreen) continue;
+      found.offScreen.push({
+        section: open.id,
+        target: box.target,
+        message: `${where}${box.message}`,
+      });
+    }
+  });
+  return found;
+}
+
+/**
+ * Larger text (WCAG 1.4.4): each page `open(visit)` gives, one as it is and one with the root font
+ * size doubled, with what the doubling broke. Returns `{ problems, runs }`.
+ */
+async function textSizeProblems(open, checked, errors) {
+  const [usual, large] = [[], [TEXT_SIZE_CSS]];
+  const measured = [];
+  for (const styles of [usual, large]) {
+    await open(async (page) => {
+      for (const content of styles) await page.addStyleTag({ content });
+      measured.push(await measureText(page, checked, errors));
+    });
+  }
+  const [before, after] = measured;
+  const known = new Set(before.items.map((item) => item.key));
+  const problems = after.items
+    .filter((item) => !known.has(item.key))
+    .map((item) => ({ ...item, message: `at 200% text: ${item.message}` }));
+  for (const [key, run] of after.sizes) {
+    const size = before.sizes.get(key)?.size;
+    // What only one of the two pages shows, such as other page numbers, has nothing to double.
+    if (size === undefined || Math.abs(run.size / size - 2) < 0.02) continue;
+    problems.push({
+      section: run.section,
+      target: run.target,
+      message: `${run.where}${run.target} is ${size}px and ${run.size}px at 200% text, not doubled`,
+    });
+  }
+  problems.push(
+    ...after.offScreen.map((box) => ({ ...box, message: `at 200% text: ${box.message}` }))
+  );
+  return { problems, runs: after.runs };
+}
+
+async function checkTextSize(browser, baseUrl, checked) {
+  const errors = [];
+  const planted = await textSizeProblems(
+    async (visit) => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const page = await context.newPage();
+        await page.setContent(TEXT_SIZE_FIXTURE);
+        await page.evaluate(inPage.installDescribe);
+        await visit(page);
+      } finally {
+        await context.close();
+      }
+    },
+    () => true,
+    errors
+  );
+  const messages = planted.problems.map((problem) => problem.message).join('\n');
+  if (!messages.includes('not doubled')) errors.push('a size in pixels went unnoticed');
+  if (!messages.includes('partly off screen')) errors.push('a cut overlay went unnoticed');
+  const { problems, runs } = await textSizeProblems(
+    (visit) => withLayoutPage(browser, baseUrl, {}, visit),
+    checked,
+    errors
+  );
+  return { errors, problems, summary: `${runs} text run(s) on the page and in overlays at 200%` };
+}
+
+/** Calls `visit(page, sections)` with a light-theme gallery page in a context of its own. */
+async function withLayoutPage(browser, baseUrl, { query = '', ...options }, visit) {
   const context = await browser.newContext({
     colorScheme: 'light',
     reducedMotion: 'reduce',
     viewport: { width: 1280, height: 900 },
+    ...options,
   });
   try {
-    const page = await openGalleryPage(context, baseUrl);
-
-    const errors = [];
-    const targetProblems = [];
-    const measure = async (within, section, where) => {
-      const found = await page.evaluate(inPage.undersizedTargets, {
-        selector: TARGET_SELECTOR,
-        min: MIN_TARGET,
-        within,
-      });
-      for (const target of found.undersized) {
-        const inSection = section ?? target.section;
-        if (!checked(inSection)) continue;
-        targetProblems.push({
-          section: inSection ?? PAGE_SECTION,
-          target: target.label,
-          spaced: target.spaced,
-          message:
-            `${where}${target.label} is ${target.width}x${target.height} CSS px, under ${MIN_TARGET}x${MIN_TARGET}` +
-            (target.spaced ? '' : `, and its ${MIN_TARGET}px circle meets another target`),
-        });
-      }
-      return found.count;
-    };
-    let measured = await measure(null, null, '');
-    // The targets inside each overlay, measured while it is open (the rest of the page included
-    // for the spacing test). Their section is the trigger's.
-    const sections = (await page.evaluate(inPage.sections)).map((section) => section.id);
-    const checkedSections = sections.filter(checked);
-    await visitOverlays(page, checkedSections, OPEN_ACTIONS, errors, async (open) => {
-      measured += await measure(open.overlay.added, open.id, `${open.label} overlay: `);
-    });
-
-    const before = await page.evaluate(inPage.textLayout);
-    await page.addStyleTag({ content: TEXT_SPACING_CSS });
-    await page.evaluate(
-      // oxlint-disable-next-line no-undef -- runs inside the page
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const page = await openGalleryPage(context, baseUrl, query);
+    await visit(
+      page,
+      (await page.evaluate(inPage.sections)).map((section) => section.id)
     );
-    const after = await page.evaluate(inPage.textLayout);
-    const known = new Set([...before.clipped, ...before.overlaps].map((item) => item.key));
-    const textProblems = [...after.clipped, ...after.overlaps]
-      .filter((item) => !known.has(item.key) && checked(item.section))
-      .map((item) => ({ section: item.section, target: item.target, message: item.message }));
-
-    return {
-      'target-size': {
-        errors,
-        problems: targetProblems,
-        summary: `${measured} target(s) on the page and in overlays measured against ${MIN_TARGET}x${MIN_TARGET} CSS px`,
-      },
-      'text-spacing': {
-        errors: [],
-        problems: textProblems,
-        summary: `${after.runs} text run(s) with WCAG 1.4.12 spacing`,
-      },
-    };
   } finally {
     await context.close();
   }
+}
+
+/**
+ * Pushes every target of `page` under `min` CSS px to `problems`, also those inside each overlay,
+ * measured while it is open, with the rest of the page for the spacing test. Their section is the
+ * trigger's. With `coarse` only the height counts, and a target with `min` of room is no problem.
+ * Returns how many targets it measured.
+ */
+async function measureTargets(page, checked, errors, { min, where, problems, coarse = false }) {
+  const measure = async (within, section, label) => {
+    const found = await page.evaluate(inPage.undersizedTargets, {
+      selector: TARGET_SELECTOR,
+      min,
+      within,
+      heightOnly: coarse,
+    });
+    for (const target of found.undersized) {
+      const inSection = section ?? target.section;
+      if (!checked(inSection) || (coarse && target.spaced)) continue;
+      problems.push({
+        section: inSection ?? PAGE_SECTION,
+        target: target.label,
+        spaced: target.spaced,
+        message:
+          `${where}${label}${target.label} is ${target.width}x${target.height} CSS px, under ` +
+          (coarse ? `${min} high` : `${min}x${min}`) +
+          (target.spaced ? '' : `, and its ${min}px circle meets another target`),
+      });
+    }
+    return found.count;
+  };
+  let count = await measure(null, null, '');
+  const sections = (await page.evaluate(inPage.sections)).map((section) => section.id);
+  await visitOverlays(page, sections.filter(checked), OPEN_ACTIONS, errors, async (open) => {
+    count += await measure(open.overlay.added, open.id, `${open.label} overlay: `);
+  });
+  return count;
 }
 
 /**
@@ -1803,6 +2055,8 @@ async function checkRtl(browser, baseUrl, checked) {
     }
 
     await page.setViewportSize(REFLOW_VIEWPORT);
+    // What follows its own width, as sb-app-shell does, changes its form a frame after the resize.
+    await page.evaluate(inPage.settled);
     await skipLink(320);
     const measureReflow = async (section, where) => {
       for (const found of await page.evaluate(inPage.overflow, {
@@ -1952,7 +2206,11 @@ async function checkKeyboard(
         }
         opened += 1;
         const at = await placement();
-        const passive = PASSIVE_OVERLAY_ROLES.has(at.role) || at.activeDescendant || !at.tabbable;
+        const passive =
+          PASSIVE_OVERLAY_ROLES.has(at.role) ||
+          at.activeDescendant ||
+          at.disclosure ||
+          !at.tabbable;
         if (!at.inLayer && !(at.onTrigger && !at.modal && at.role !== 'menu' && passive)) {
           report(
             'placement',
@@ -2059,7 +2317,7 @@ async function checkKeyboard(
   }
 }
 
-/** The light theme's `--app-bg`, the reference the other themes must differ from. */
+/** The light theme's `--sb-app-bg`, the reference the other themes must differ from. */
 async function readLightBackground(browser, baseUrl) {
   const context = await browser.newContext({ colorScheme: 'light' });
   try {
@@ -2090,6 +2348,7 @@ async function checkEngine(browser, engine, baseUrl, options) {
       ...(await checkForcedColorsRendering(browser, engine, baseUrl, checked)),
       'reduced-motion': await checkReducedMotion(browser, baseUrl, checked),
       ...(await checkLayout(browser, baseUrl, checked)),
+      'text-size': await checkTextSize(browser, baseUrl, checked),
       keyboard: await checkKeyboard(browser, baseUrl, checked, keyboard, condition),
       rtl: await checkRtl(browser, baseUrl, checked),
     };

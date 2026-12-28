@@ -1,6 +1,8 @@
 // `statebloom_meta`, the library's key-value table in a store: the schema version and DDL hash
-// stamps, the table inventory (`schema-loader.ts`) and the owner stamp. The library creates it; it
-// is not part of the application's DDL.
+// stamps, the table inventory (`schema-loader.ts`), the version of the `intents` table
+// (`intent/table.ts`), the owner stamp, the records of revocations under way (`revocation.ts`) and the
+// last contact of a store with an offline limit (`offline-limit.ts`). The library creates it; it is not
+// part of the application's DDL.
 import type { PgliteEngine } from './engine.js';
 
 export const SCHEMA_VERSION_KEY = 'schema_version';
@@ -10,6 +12,8 @@ export const OWNER_KEY = 'owner_user_id';
 // A JSON array naming every table any schema version of this store defined. Absent when the store
 // held a table no known schema accounts for, so the list could not be complete.
 export const SCHEMA_TABLES_KEY = 'schema_tables';
+// The version of the library's own `intents` table, which the schema stamp does not cover.
+export const INTENTS_VERSION_KEY = 'intents_version';
 export const CREATE_META_TABLE =
   'CREATE TABLE IF NOT EXISTS statebloom_meta (key text PRIMARY KEY, value text NOT NULL);';
 

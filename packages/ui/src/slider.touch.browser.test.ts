@@ -5,8 +5,6 @@
 // being claimed as a page pan, and how large the pressable area is. The slider source is bundled by
 // Vite and served with the checked-in ui stylesheet from a loopback origin. Touch input is sent
 // through the DevTools protocol, so the touch tests run in Chromium only.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -24,6 +22,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,21 +34,26 @@ import { defineSlider } from ${JSON.stringify(sliderPath)};
 defineSlider();
 window.cancelled = 0;
 document.addEventListener('pointercancel', () => { window.cancelled += 1; }, true);
-const single = document.getElementById('single');
-single.configuration = { ariaLabel: 'Volume', max: 100, min: 0, onChange: () => {}, step: 1, value: 20 };
-document.getElementById('range').configuration = { ariaLabel: 'Price', max: 100, min: 0, step: 1, value: [20, 80] };
 window.ready = true;
 `;
 
 // The page overflows both ways, so a touch the browser treats as a pan has somewhere to scroll.
+const css = `
+body { margin: 0; }
+#page { width: 2400px; height: 2400px; padding: 80px 40px; }
+#gap { height: 80px; }
+sb-slider { width: 400px; }
+`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>slider touch fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<body style="margin:0">
-<div style="width:2400px;height:2400px;padding:80px 40px">
-<sb-slider id="single" style="width:400px"></sb-slider>
-<div style="height:80px"></div>
-<sb-slider id="range" style="width:400px"></sb-slider>
+<link rel="stylesheet" href="/fixture.css">
+<body>
+<div id="page">
+<sb-slider id="single" label="Volume" hide-label value="20"></sb-slider>
+<div id="gap"></div>
+<sb-slider id="range" label="Price" hide-label mode="range" value-lower="20" value-upper="80"></sb-slider>
 </div>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -77,31 +81,19 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
-let url: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  const code = await bundle();
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': stylesheet,
+    '/fixture.css': css,
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 interface Box {
   readonly height: number;
@@ -128,7 +120,7 @@ describe.each(engines)('sb-slider pointer target in %s', (_name, type) => {
     browser = await type.launch();
     context = await browser.newContext({ viewport: { width: 700, height: 500 } });
     page = await context.newPage();
-    await page.goto(url);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.waitForSelector('#range [data-thumb-index="1"]');
   }, scaled(60_000));
@@ -185,7 +177,7 @@ describe('sb-slider touch drag in chromium', () => {
     });
     page = await context.newPage();
     cdp = await context.newCDPSession(page);
-    await page.goto(url);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.waitForSelector('#range [data-thumb-index="1"]');
   }, scaled(60_000));

@@ -54,24 +54,28 @@
 //   - Removed together with its hosting dialog, it goes back home; removed by the app, it stays
 //     removed. Moved by the app while hosted, its new place becomes its home.
 //
-// Host coupling, the same seam OverlayElement uses: aria-labels resolve through
-// {@link resolveDefaultOverlayMessages}; locale re-render goes through the caller-invoked
-// {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
-// caller-invoked {@link defineToaster} helper, not a module-load side-effect.
+// The aria-labels come from the message catalog (`messages.ts`); registration is the caller-invoked
+// {@link defineToaster} helper, not a module-load side-effect.
 import { html, nothing } from 'lit-html';
-import { render } from '../render.js';
+import { processValue, render } from '../render.js';
 import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';
 import { subscribeToastRetractions, subscribeToasts, type ToastMessage } from './toast.js';
 import {
-  registerMountedOverlay,
-  resolveDefaultOverlayMessages,
-  unregisterMountedOverlay,
-} from './overlay-messages.js';
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+  type ToasterMessages,
+} from '../messages.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
+
+const toasterText: MessageSource<ToasterMessages> = /* @__PURE__ */ messageSource({
+  toaster: { dismiss: 'Dismiss', region: 'Notifications' },
+});
 
 /** Auto-dismiss delay for a success toast without an action or an explicit duration, when the
  * toaster's `duration` attribute does not set one. */
@@ -138,18 +142,20 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  * <sb-toaster duration="off"></sb-toaster>
  * ```
  *
- * `duration` is an HTML attribute with no property, so it is declared with an `@attr` JSDoc tag for
- * `lit-analyzer` (see `TooltipElement`). It can change at any time, for example from a user setting.
- * An explicit `duration` on a toast wins over it, and a toast that stays until dismissed ignores it.
- *
- * @attr {string} duration - How long a success toast without an action stays, in milliseconds (a positive number, default 5000), or `off` to keep it until the user dismisses it.
+ * `duration`, an attribute and a property, is how long a success toast without an action stays, in
+ * milliseconds (a positive number, default 5000), or `off` to keep it until the user dismisses it. It
+ * can change at any time, for example from a user setting. An explicit `duration` on a toast wins over it, and a toast that stays until dismissed ignores it.
  */
 export class ToasterElement extends HTMLElementBase {
   public static get observedAttributes(): readonly string[] {
     return ['duration'];
   }
 
+  private readonly instanceMessages = new InstanceMessages(toasterText, () => {
+    if (this.isConnected) this.requestRender();
+  });
   private toasts: ToastMessage[] = [];
+  #duration: number | 'off' = AUTO_DISMISS_MS;
   /** Running auto-dismiss timers, with the time each ends at (to keep the remainder while hidden). */
   private readonly timers = new Map<
     number,
@@ -188,8 +194,28 @@ export class ToasterElement extends HTMLElementBase {
    * sliding in). */
   private focusObserver: IntersectionObserver | null = null;
 
+  /** How long a success toast without an action stays, in milliseconds, or `off`. 5000 for no value
+   * or one that is neither. Not reflected. */
+  public get duration(): number | 'off' {
+    return this.#duration;
+  }
+
+  public set duration(next: number | 'off') {
+    this.#setDuration(next);
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ToasterMessages> | undefined {
+    return this.instanceMessages.override;
+  }
+
+  public set messages(messages: Partial<ToasterMessages> | undefined) {
+    this.instanceMessages.override = messages;
+  }
+
   public connectedCallback(): void {
     if (this.relocating) return;
+    upgradeProperties(this, ['duration', 'messages']);
     // Before the first toast's text, and before this element follows a modal (see the file header).
     mountAnnouncer();
     // `disconnectedCallback` clears every timer but keeps the queue, so a move by the app (disconnect
@@ -202,9 +228,7 @@ export class ToasterElement extends HTMLElementBase {
     // dismiss button uses, so both routes stay in lockstep (clear timer, remove from the render list,
     // re-render).
     this.unsubscribeRetract = subscribeToastRetractions(this.dismiss);
-    // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
-    // locale-change signal) can re-run its template.
-    registerMountedOverlay(this.requestRender);
+    this.instanceMessages.connect();
     this.unsubscribeOpenModals = subscribeOpenModals(this.followOpenModal);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
     // A `duration` changed while disconnected can have exposed another toast.
@@ -214,8 +238,20 @@ export class ToasterElement extends HTMLElementBase {
     this.followOpenModal();
   }
 
-  /** `duration` changed: the visible toasts that follow it start over with the new one. */
-  public attributeChangedCallback(): void {
+  // The field, and no accessor: before the upgrade is done, an own `duration` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#setDuration(value);
+  }
+
+  /** The visible toasts that follow `duration` start over with the new one. */
+  #setDuration(value: unknown): void {
+    const milliseconds = Number(value);
+    this.#duration =
+      value === 'off'
+        ? 'off'
+        : milliseconds > 0 && Number.isFinite(milliseconds)
+          ? milliseconds
+          : AUTO_DISMISS_MS;
     if (this.unsubscribe === null) return; // Not connected: connecting reads it.
     for (const toast of this.visibleToasts()) {
       if (toast.duration === undefined) this.resumeTimer(toast);
@@ -246,7 +282,7 @@ export class ToasterElement extends HTMLElementBase {
     this.unsubscribeRetract = null;
     this.unsubscribeOpenModals?.();
     this.unsubscribeOpenModals = null;
-    unregisterMountedOverlay(this.requestRender);
+    this.instanceMessages.disconnect();
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     for (const { handle } of this.timers.values()) {
       clearTimeout(handle);
@@ -323,15 +359,11 @@ export class ToasterElement extends HTMLElementBase {
     }
   }
 
-  /** How long a toast stays, or `null` when it has no timer. An unusable `duration` attribute (not a
-   * positive, finite number) counts as absent. */
+  /** How long a toast stays, or `null` when it has no timer. */
   private autoDismissAfter(toast: ToastMessage): number | null {
     if (staysUntilDismissed(toast)) return null;
     if (toast.duration !== undefined) return toast.duration;
-    const attribute = this.getAttribute('duration');
-    if (attribute === 'off') return null;
-    const duration = Number(attribute);
-    return duration > 0 && Number.isFinite(duration) ? duration : AUTO_DISMISS_MS;
+    return this.#duration === 'off' ? null : this.#duration;
   }
 
   /**
@@ -745,13 +777,13 @@ export class ToasterElement extends HTMLElementBase {
         } ${this.capped ? 'max-h-[calc(50%-1rem)] overflow-y-auto!' : ''}"
         role="region"
         aria-keyshortcuts="F6"
-        aria-label=${resolveDefaultOverlayMessages().notifications}
+        aria-label=${this.instanceMessages.text.region}
         @keydown=${this.handleStackKeydown}
       >
         ${repeat(
           this.visibleToasts(),
           (toast) => toast.id,
-          (toast) => this.toastTemplate(toast)
+          (toast) => processValue(this.toastTemplate(toast), undefined)
         )}
       </div>
     `;
@@ -762,8 +794,7 @@ export class ToasterElement extends HTMLElementBase {
   // `color-scheme`) and the UA font (Arial 13.33px) rather than the toast's. The dismiss glyph is
   // the toast's full text colour: dimmed to 70% it fell below 3:1 against the success toast in the
   // Catppuccin Latte theme.
-  // Both are at least 24 CSS px high (SC 2.5.8) through padding and a literal `px` floor, which does
-  // not shrink if a stylesheet rescales `--spacing`; the dismiss glyph also gets the width floor, the
+  // Both are at least `--sb-target-min` high, which does not shrink with the density; the dismiss glyph also gets the width floor, the
   // action's label clears it through its own width.
   private toastTemplate(toast: ToastMessage) {
     return html`
@@ -790,7 +821,7 @@ export class ToasterElement extends HTMLElementBase {
           ${
             toast.action
               ? html`<button
-                  class="inline-flex min-h-[24px] items-center rounded-control border-0 bg-transparent px-2 py-1 font-[inherit] text-sm font-medium underline underline-offset-2 hover:no-underline"
+                  class="inline-flex min-h-[var(--sb-target-min,24px)] items-center rounded-control border-0 bg-transparent px-2 py-1 font-[inherit] text-sm font-medium underline underline-offset-2 hover:no-underline"
                   type="button"
                   @click=${() => this.runAction(toast)}
                 >
@@ -799,8 +830,8 @@ export class ToasterElement extends HTMLElementBase {
               : nothing
           }
           <button
-            aria-label=${resolveDefaultOverlayMessages().dismiss}
-            class="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-control border-0 bg-transparent p-1 font-[inherit] text-sm text-current"
+            aria-label=${this.instanceMessages.text.dismiss}
+            class="inline-flex min-h-[var(--sb-target-min,24px)] min-w-[var(--sb-target-min,24px)] items-center justify-center rounded-control border-0 bg-transparent p-1 font-[inherit] text-sm text-current"
             type="button"
             @click=${() => this.dismiss(toast.id)}
           >

@@ -23,6 +23,19 @@ function shuffle(items, random) {
   return out;
 }
 
+/**
+ * Every item once per round, in an order shuffled for that round.
+ * @template Item
+ * @param {{ seed: number, rounds: number, items: Item[] }} plan
+ * @returns {{ item: Item, round: number }[]}
+ */
+export function shuffledRounds({ seed, rounds, items }) {
+  const random = generator(seed);
+  return Array.from({ length: rounds }, (_, index) =>
+    shuffle(items, random).map((item) => ({ item, round: index + 1 }))
+  ).flat();
+}
+
 /** Upstream takes 15 samples of an operation and adds more to a noisy one; keep that proportion. */
 export const iterationsOf = (cpuIterations, additionalRuns = 0) =>
   cpuIterations + Math.ceil((additionalRuns * cpuIterations) / 15);

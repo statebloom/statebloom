@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# SB213: an import of lit-html's `unsafeHTML`, `unsafeSVG`, `unsafeMathML` or `unsafeStatic`, from
+# `lit-html` or through the `lit/` paths. Each turns a string into markup inside a template, which
+# `render()` does not check.
+#
+# The three directive modules export nothing else of use, so any import of them is reported. From the
+# static module only `unsafeStatic`, a namespace import and `export *` are; its `html` and `literal` are
+# fine. A type-only import is not reported.
+id: unsafe-directive-import
+language: TypeScript
+severity: error
+message: >-
+  [SB213] lit-html's unsafeHTML, unsafeSVG, unsafeMathML and unsafeStatic turn a string into
+  markup that render() does not check. Write it as an html`` or svg`` template, or bind markup
+  your application wrote or sanitized with .innerHTML=${trustedHtml(value)}. See:
+  https://docs.statebloom.dev/diagnostics/#unsafe-directive-import
+utils:
+  directive-module:
+    kind: string
+    regex: '^.(?:lit-html|lit)/directives/unsafe-(?:html|svg|mathml)(?:\.js)?.$'
+  static-module:
+    kind: string
+    regex: '^.(?:lit-html/static|lit/static-html)(?:\.js)?.$'
+  from-static:
+    inside:
+      stopBy: end
+      any:
+        - kind: import_statement
+        - kind: export_statement
+      has: { field: source, matches: static-module }
+      not: { regex: '^(?:import|export)\s+type\b' }
+rule:
+  any:
+    - any:
+        - kind: import_statement
+        - kind: export_statement
+      has: { field: source, matches: directive-module }
+      not: { regex: '^(?:import|export)\s+type\b' }
+    # `await import('lit-html/directives/unsafe-html.js')`
+    - kind: call_expression
+      all:
+        - has: { field: function, kind: import }
+        - has: { field: arguments, has: { matches: directive-module } }
+    - any:
+        - kind: import_specifier
+        - kind: export_specifier
+      has: { field: name, regex: ^unsafeStatic$ }
+      matches: from-static
+    - kind: namespace_import
+      matches: from-static
+    - kind: export_statement
+      regex: '^export\s*\*'
+      has: { field: source, matches: static-module }

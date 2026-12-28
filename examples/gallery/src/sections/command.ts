@@ -1,13 +1,17 @@
 import { button } from '@statebloom/ui/button';
 import { dialog } from '@statebloom/ui/dialog';
-import {
-  defineCommand,
-  type CommandConfiguration,
-  type CommandItem,
-} from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { command, defineCommand, type CommandItem } from '@statebloom/view/overlays';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
+
+const COMMANDS: readonly CommandItem[] = [
+  { id: 'new', label: 'New project', shortcut: 'Ctrl+N', group: 'Projects' },
+  { id: 'open', label: 'Open recent', keywords: ['history'], group: 'Projects' },
+  { id: 'invite', label: 'Invite a teammate', group: 'Team' },
+  { id: 'export', label: 'Export as CSV', disabled: true, group: 'Data' },
+  { id: 'settings', label: 'Settings', shortcut: 'Ctrl+,' },
+];
 
 export const section: GallerySection = {
   id: 'command',
@@ -28,87 +32,53 @@ export const section: GallerySection = {
   render: () => {
     defineCommand(); // registers <sb-command>
     const lastRun = signal('');
-    const commands = (run: (label: string) => void): CommandItem[] => [
-      {
-        id: 'new',
-        label: 'New project',
-        shortcut: 'Ctrl+N',
-        group: 'Projects',
-        run: () => run('New project'),
-      },
-      {
-        id: 'open',
-        label: 'Open recent',
-        keywords: ['history'],
-        group: 'Projects',
-        run: () => run('Open recent'),
-      },
-      {
-        id: 'invite',
-        label: 'Invite a teammate',
-        group: 'Team',
-        run: () => run('Invite a teammate'),
-      },
-      {
-        id: 'export',
-        label: 'Export as CSV',
-        disabled: true,
-        group: 'Data',
-        run: () => run('Export as CSV'),
-      },
-      { id: 'settings', label: 'Settings', shortcut: 'Ctrl+,', run: () => run('Settings') },
-    ];
-    const inline: CommandConfiguration = {
-      emptyLabel: 'No matching commands',
-      items: commands((label) => lastRun.set(label)),
-      label: 'Commands',
-      placeholder: 'Type a command, for example “project”',
-    };
-    const empty: CommandConfiguration = {
-      emptyLabel: 'No commands yet',
-      items: [],
-      label: 'Saved commands',
-      placeholder: 'Search saved commands',
-    };
 
     function openPalette(): void {
       const handle = dialog({
-        title: 'Command palette',
-        body: html`<sb-command
-          .configuration=${
-            {
-              items: commands((label) => {
-                lastRun.set(label);
-                handle.destroy();
-              }),
-              label: 'Commands',
-              placeholder: 'Type a command',
-            } satisfies CommandConfiguration
-          }
-        ></sb-command>`,
+        heading: 'Command palette',
+        body: command({
+          items: COMMANDS,
+          label: 'Commands',
+          onItemActivate: ({ item }) => {
+            lastRun.set(item.label);
+            handle.destroy();
+          },
+          placeholder: 'Type a command',
+        }),
         onClose: () => handle.destroy(),
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Command palette in a dialog</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Command palette in a dialog</h3>
+        <div class="sb-cluster">
           ${button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: openPalette }, variant: 'outline' },
+            { attrs: { 'data-gallery-open': '' }, onClick: openPalette, variant: 'outline' },
             'Open command palette…'
           )}
         </div>
       </div>
-      <div class="gallery-grid">
-        <div class="gallery-stack">
-          <h3 class="gallery-label">Inline, with a disabled command</h3>
-          <sb-command .configuration=${inline}></sb-command>
+      <div class="sb-grid">
+        <div class="sb-stack">
+          <h3 class="sb-heading text-sm text-text-muted">Inline, with a disabled command</h3>
+          ${command({
+            emptyLabel: 'No matching commands',
+            items: COMMANDS,
+            label: 'Commands',
+            onItemActivate: ({ item }) => lastRun.set(item.label),
+            placeholder: 'Type a command, for example “project”',
+          })}
           ${readout('Last command', () => lastRun() || '(none)')}
         </div>
-        <div class="gallery-stack">
-          <h3 class="gallery-label">Empty result</h3>
-          <sb-command .configuration=${empty}></sb-command>
+        <div class="sb-stack">
+          <h3 class="sb-heading text-sm text-text-muted">Empty result</h3>
+          ${command({
+            emptyLabel: 'No commands yet',
+            items: [],
+            label: 'Saved commands',
+            placeholder: 'Search saved commands',
+          })}
         </div>
       </div>
     </div>`;

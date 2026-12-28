@@ -1,6 +1,6 @@
-import { defineRadioGroup, type RadioGroupChangeDetail } from '@statebloom/view';
+import { html, signal } from '@statebloom/view';
+import { defineRadioGroup, type RadioGroupElement } from '@statebloom/view/primitives';
 import { radioCardClass, radioGroupCardClass } from '@statebloom/ui/radio-card';
-import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -30,16 +30,15 @@ export const section: GallerySection = {
     defineRadioGroup(); // registers <sb-radio-group> and <sb-radio>
     const conflict = signal('ask');
     const whole = signal('');
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Cards with a disabled option</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Cards with a disabled option</h3>
         <sb-radio-group
           aria-label="Sync conflict"
           class=${radioGroupCardClass()}
           name="conflict"
           value="ask"
-          @change=${(event: CustomEvent<RadioGroupChangeDetail>) =>
-            conflict.set(event.detail.value)}
+          @change=${(event: Event) => conflict.set((event.currentTarget as RadioGroupElement).value)}
         >
           <sb-radio class=${radioCardClass()} value="server">Server wins</sb-radio>
           <sb-radio class=${radioCardClass()} value="ask">Ask me</sb-radio>
@@ -48,21 +47,21 @@ export const section: GallerySection = {
         </sb-radio-group>
         ${readout('Current value', () => conflict())}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Nothing selected</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Nothing selected</h3>
         <sb-radio-group
           aria-label="Delivery"
           class=${radioGroupCardClass()}
           name="delivery"
-          @change=${(event: CustomEvent<RadioGroupChangeDetail>) => whole.set(event.detail.value)}
+          @change=${(event: Event) => whole.set((event.currentTarget as RadioGroupElement).value)}
         >
           <sb-radio class=${radioCardClass()} value="standard">Standard delivery</sb-radio>
           <sb-radio class=${radioCardClass()} value="express">Express delivery</sb-radio>
         </sb-radio-group>
         ${readout('Current value', () => whole() || '(none)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled group</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
         <sb-radio-group
           aria-label="Billing cycle"
           class=${radioGroupCardClass()}

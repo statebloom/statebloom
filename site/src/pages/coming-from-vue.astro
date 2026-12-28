@@ -1,8 +1,15 @@
 ---
+import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Vue": a concise translation from Vue's Composition API onto the canonical concepts
 // defined at /concepts/. This page intentionally does not restate the depth that lives there or on
 // /content-projection/, /context/, /getting-started/; it maps and links.
+import formSource from '../../../examples/framework-interop-conformance/src/samples/ProfileForm.vue?raw';
+import hydrationSource from '../../../examples/framework-interop-conformance/src/samples/EmailField.vue?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(formSource, 'examples/framework-interop-conformance/src/samples/ProfileForm.vue', 'form');
+const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-interop-conformance/src/samples/EmailField.vue', 'hydration');
 ---
 <DocsLayout
   title="Coming from Vue"
@@ -94,7 +101,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr>
         <td><code>v-model</code></td>
-        <td><a href="/forms/"><code>field()</code> / <code>FormAssociatedElement</code></a></td>
+        <td><a href="#components"><code>&lt;sb-input&gt;</code></a>, or <a href="/forms/"><code>field()</code></a> around your own control</td>
         <td>No two-way-binding directive; a control's value is a signal you read/write explicitly.</td>
       </tr>
       <tr>
@@ -115,6 +122,57 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     </tbody>
   </table>
 
+  <h2 id="components">The components in Vue</h2>
+
+  <p>
+    The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> work in Vue as
+    any element does. Register each one once, for example with <code>defineInput()</code>, and write
+    the tag. Start with a native control of your own where the element takes one (button, input,
+    textarea, checkbox, switch, single slider). That control keeps its value, events, validation and
+    place in the form, and it works before scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>`} />
+
+  <p>
+    A part of the page that renders <code>lit-html</code> templates has a typed factory for each
+    element. A factory cannot be used in a Vue template.
+  </p>
+
+  <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
+
+  <p>In a template, bind a property with a leading dot, which sets the DOM property also before the element is defined, and listen with <code>@</code>.</p>
+
+  <CodeBlock lang="vue" code={formSample} />
+
+  <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
+
+  <p>
+    <code>defaultValue</code> is the starting value: it shows until the user changes it, and a form
+    reset returns to it. <code>value</code> is the current value: a write always replaces what is
+    shown, typing included. <code>defaultChecked</code> and <code>checked</code> do the same on a
+    checkbox or switch. In HTML the <code>value</code> and <code>checked</code> attributes set the
+    default. Tell the Vue compiler that <code>sb-*</code> tags are custom elements, with <code>compilerOptions.isCustomElement: (tag) =&gt; tag.startsWith('sb-')</code>. Without the dot, Vue writes an attribute while the element is not defined yet. The repository tests <code>.defaultValue</code> and <code>.defaultChecked</code> over renders and a form reset.
+  </p>
+
+  <h3 id="server-rendering">Pages rendered on a server</h3>
+
+  <p>
+    StateBloom renders nothing on a server. Vue hydrates the markup a server sends. Write <code>defer-hydration</code> on the tag
+    until that part of the page has hydrated: the element does nothing while the attribute is there,
+    and a control you wrote works as plain HTML. Without it, an element that upgrades first adds nodes
+    Vue does not expect.
+  </p>
+
+  <CodeBlock lang="vue" code={hydrationSample} />
+
+  <p>
+    Bind <code>null</code> to remove the attribute: Vue writes <code>false</code> as the text <code>"false"</code>. The hydration test of this repository uses React; this form has not been run with Vue’s server rendering. An element you set up through attributes alone shows nothing until it upgrades, so give
+    a server-rendered field your own control.
+  </p>
+
   <h2>What doesn't map</h2>
 
   <ul>
@@ -130,9 +188,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       shallow, and a nested value is one whole signal replaced on write. Nested fields are not tracked individually.
     </li>
     <li>
-      <strong>Named/multiple slots.</strong> Vue's <code>&lt;slot name="header"&gt;</code> has no
-      StateBloom equivalent yet: <code>inputs.content</code> is exactly one unnamed zone. Compose it
-      with <code>properties</code> entries for additional projected regions in the meantime.
+      <strong>Slots are not the default.</strong> <code>inputs.content</code> is one unnamed zone whose
+      children are taken once. For <code>&lt;slot name="header"&gt;</code>, or children that Vue changes
+      later, give the component a <a href="/shadow-root/">shadow root</a>; page styles then stop at it.
     </li>
     <li>
       <strong>Single-file-component compiler.</strong> There is no template DSL, no
@@ -196,9 +254,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </table>
 
   <p>
-    <strong>Listen for the element's event; don't pass a callback prop.</strong> StateBloom elements
-    that are meant to be used from another framework declare a kebab-case custom event alongside
-    every callback prop that crosses the boundary, and Vue subscribes to it the way it subscribes to
+    <strong>Listen for the element's event; don't pass a callback prop.</strong> The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> report through events and have no <code>on…</code> properties. An element of your own that has a callback prop should declare a kebab-case custom event beside it, and Vue subscribes to it the way it subscribes to
     any event: <code>&lt;sb-count-button @count-change="handler" /&gt;</code>. That is the path that
     works, and it is the one to reach for first. Which events an element declares is a fact you can
     look up rather than guess: they are listed in the package's <code>custom-elements.json</code>.
@@ -224,9 +280,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     on upgrade. A conditional block (<code>&#123;#if&#125;</code> / <code>v-if</code> / a React conditional)
     <em>re-creates</em> the element with fresh state when it comes back; the reconnect contract that
     preserves state applies to the same node being re-inserted, which no vdom host does on its own.
-    A changed identity key likewise replaces the element with a fresh instance. Content projection is one-time:
-    children you author between the tags are moved into the rendered region on first connect and
-    never re-captured. Nothing here ships an adapter or wrapper library; where a framework needs an
+    A changed identity key likewise replaces the element with a fresh instance. A <code>defineView</code> element that renders <code>inputs.content</code> moves your children into its template on first connect and does not look again. The elements of <code>@statebloom/ui</code> leave your children in place. Nothing here ships an adapter or wrapper library; where a framework needs an
     escape hatch, it is the three lines above.
   </p>
 

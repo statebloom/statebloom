@@ -13,11 +13,17 @@ import {
 } from '@statebloom/observe';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
-import { createPgliteIntentPersistence, intentFromRow, mapRows } from './intent/store.js';
+import { createPgliteIntentPersistence, intentFromRow } from './intent/store.js';
 import type { PgliteEngine } from './engine.js';
 import { createLeader } from './multitab/leader.js';
 import { channelMessageSchema } from './multitab/protocol.js';
-import { createChannelBus, flushAsync, waitFor } from './multitab/testing.js';
+import {
+  bootTabs,
+  createChannelBus,
+  flushAsync,
+  readyAtBoot,
+  waitFor,
+} from './multitab/testing.js';
 import type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
 import {
   traceNetwork,
@@ -51,9 +57,9 @@ function makeCore(
           delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
-      if (req.kind === 'sync' && req.syncId !== undefined) {
+      if (req.kind === 'sync' && req.requestId !== undefined) {
         await Promise.resolve();
-        emit({ kind: 'synced', syncId: req.syncId });
+        emit({ kind: 'synced', requestId: req.requestId });
       }
     },
   };
@@ -105,7 +111,7 @@ async function boot(
     set onmessage(fn) {
       onmessage = fn;
     },
-    postMessage(req) {
+    postMessage(req: StoreRequest) {
       const copy = structuredClone(req);
       received.push(copy);
       void core.handle(copy);
@@ -147,6 +153,7 @@ describe('a trace across the worker boundary', () => {
     expect(events.map(label).sort()).toEqual(['sync/ack', 'sync/send', 'worker/sync']);
     const handled = find(events, 'worker/sync');
     expect(handled.parentId).toBe(send.spanId);
+    expect([send.params, handled.params]).toEqual([{ changes: 1 }, { changes: 1 }]);
     expect(find(events, 'sync/ack').parentId).toBe(handled.spanId);
 
     const path = buffer.criticalPath(send.traceId);
@@ -170,6 +177,7 @@ describe('a trace across the worker boundary', () => {
     const handled = find(events, 'worker/subscribe');
     expect(handled.parentId).toBe(query.spanId);
     expect(find(events, 'projection/frame').parentId).toBe(handled.spanId);
+    expect(find(events, 'projection/frame').params).toEqual({ deltas: 1 });
   });
 
   it('hands the core the worker span as the request context, so its own spans nest under it', async () => {
@@ -281,8 +289,8 @@ describe('a message without a usable trace context', () => {
         ...core,
         async handle(req) {
           if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING, warm: false });
-          if (req.kind === 'sync' && req.syncId !== undefined) {
-            emit({ kind: 'synced', syncId: req.syncId, trace: 'not/a/context' });
+          if (req.kind === 'sync' && req.requestId !== undefined) {
+            emit({ kind: 'synced', requestId: req.requestId, trace: 'not/a/context' });
           }
           if (req.kind === 'subscribe') {
             emit({
@@ -522,14 +530,12 @@ describe('the write path', () => {
     const submit: IntentSubmitPort<{ title: string }> = {
       submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
     };
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
-        async insert(intent) {
-          inserted.push(intent);
+        async write(changes) {
+          for (const it of changes) if (it.op === 'insert') inserted.push(it.intent);
         },
-        async update() {},
-        async remove() {},
-        async removeByWorkspace() {},
       },
       submit,
       trace,
@@ -545,6 +551,7 @@ describe('the write path', () => {
 
     await coordinator.emit({
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -565,12 +572,10 @@ describe('the write path', () => {
     const buffer = createTraceBuffer();
     const settings: TraceSettings = { sink: buffer.sink, clock: () => now, now: () => now };
     let offline = true;
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
-        async insert() {},
-        async update() {},
-        async remove() {},
-        async removeByWorkspace() {},
+        async write() {},
       },
       submit: {
         submit: async () => {
@@ -586,6 +591,7 @@ describe('the write path', () => {
     now = 100;
     await coordinator.emit({
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -624,12 +630,10 @@ describe('the write path', () => {
   it('samples the queued intents as the intent/queued gauge, so an offline backlog reads nonzero before any submit runs (injected clock)', async () => {
     let now = 0;
     const buffer = createTraceBuffer();
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
-        async insert() {},
-        async update() {},
-        async remove() {},
-        async removeByWorkspace() {},
+        async write() {},
       },
       submit: {
         submit: async () => {
@@ -643,6 +647,7 @@ describe('the write path', () => {
     const emit = (n: number) =>
       coordinator.emit({
         id: asIntentId(`aaaaaaaa-aaaa-4aaa-8aaa-00000000000${n}`),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${n}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -700,15 +705,13 @@ describe('the write path', () => {
     const buffer = createTraceBuffer();
     const firstInsert = Promise.withResolvers<void>();
     let inserts = 0;
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
-        async insert() {
+        async write() {
           inserts += 1;
           if (inserts === 1) await firstInsert.promise;
         },
-        async update() {},
-        async remove() {},
-        async removeByWorkspace() {},
       },
       submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       trace: { sink: buffer.sink, clock: () => now, now: () => now },
@@ -717,6 +720,7 @@ describe('the write path', () => {
     const emit = (id: string) =>
       coordinator.emit({
         id: asIntentId(id),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${id}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -745,6 +749,7 @@ describe('the write path', () => {
     const emit = (id: string, trace?: string) =>
       coordinator.emit({
         id: asIntentId(id),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${id}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -772,9 +777,12 @@ describe('the write path', () => {
         return { rows: [] };
       },
     } as unknown as PgliteEngine;
-    const persistence = createPgliteIntentPersistence<{ title: string }>(engine, WS);
+    const persistence = createPgliteIntentPersistence<{ title: string }>(engine, WS, {
+      notes: 'id',
+    });
     const intent: Intent<Partial<{ title: string }>> = {
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -783,10 +791,10 @@ describe('the write path', () => {
       ts: 1,
     };
 
-    await persistence.insert(intent);
+    await persistence.write([{ op: 'insert', intent }]);
     const { coordinator, inserted } = coordinatorOver({ sink: () => {} });
     await coordinator.emit({ ...intent, trace: 'tr1/sp1' });
-    await persistence.insert(inserted[0]!);
+    await persistence.write([{ op: 'insert', intent: inserted[0]! }]);
 
     expect(queries[0]?.sql).not.toMatch(/trace/i);
     expect(queries[1]).toEqual(queries[0]);
@@ -796,6 +804,7 @@ describe('the write path', () => {
     // The column set a row had before trace contexts: no `trace` key anywhere.
     const legacyRow = {
       id: intentId,
+      entity_table: 'notes',
       entity_id: 'A',
       workspace_id: WS,
       change: { title: 'x' },
@@ -807,13 +816,9 @@ describe('the write path', () => {
       ts: 1700,
     };
 
-    const {
-      parsed: [intent, ...rest],
-    } = mapRows([legacyRow], (raw) => intentFromRow<{ title: string }>(raw));
-
-    expect(rest).toEqual([]);
-    expect(intent).toEqual({
+    expect(intentFromRow<{ title: string }>(legacyRow)).toEqual({
       id: intentId,
+      entityTable: 'notes',
       entityId: 'A',
       change: { title: 'x' },
       expectedRevision: 3,
@@ -938,25 +943,33 @@ describe('across tabs', () => {
       channel: leaderChannel,
       clientId: 'leader',
       emitToTab: () => {},
-      createCore: (emit) => ({
+      createCore: readyAtBoot((emit) => ({
         async dispose() {},
         async handle(req) {
           handled.push(req);
-          if (req.kind === 'sync' && req.syncId !== undefined) {
-            emit({ kind: 'synced', syncId: req.syncId, trace: 'tr/leaderspan' });
+          if (req.kind === 'sync' && req.requestId !== undefined) {
+            emit({ kind: 'synced', requestId: req.requestId, trace: 'tr/leaderspan' });
           }
         },
-      }),
+      })),
     });
+    await bootTabs(leader, ['follower']);
+    acks.length = 0;
 
     leader.onChannelMessage({
       type: 'req',
       clientId: 'follower',
-      req: { kind: 'sync', syncId: 'sync-1', table: 'tasks', changes: ROWS, trace: 'tr/pagespan' },
+      req: {
+        kind: 'sync',
+        requestId: 'sync-1',
+        table: 'tasks',
+        changes: ROWS,
+        trace: 'tr/pagespan',
+      },
     });
     await waitFor(() => acks.length > 0);
 
     expect(handled[0]?.trace).toBe('tr/pagespan');
-    expect(acks).toEqual([{ kind: 'synced', syncId: 'sync-1', trace: 'tr/leaderspan' }]);
+    expect(acks).toEqual([{ kind: 'synced', requestId: 'sync-1', trace: 'tr/leaderspan' }]);
   });
 });

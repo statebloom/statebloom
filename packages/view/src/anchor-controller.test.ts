@@ -210,6 +210,41 @@ describe('AnchorController', () => {
     }
   );
 
+  it.each([
+    ['none', '0px', 'border-box'],
+    ['none', '4000px', 'content-box'],
+    ['60px', '0px', 'content-box'],
+  ])(
+    'limits the width to the viewport and restores it on stop() (max-width %s, min-width %s, %s)',
+    async (maxWidth, minWidth, boxSizing) => {
+      scaffold();
+      reference.style.cssText = 'position:fixed;top:0;left:0;height:20px';
+      floating.style.cssText = `position:fixed;margin:0;padding:10px;border:1px solid;box-sizing:${boxSizing};max-width:${maxWidth};min-width:${minWidth}`;
+      floating.innerHTML =
+        '<div style="width:5000px;text-align:right"><button type="button">Last</button></div>';
+      const { maxWidth: max, minWidth: min } = floating.style;
+      const last = floating.querySelector('button')!;
+      last.focus({ preventScroll: true });
+      const controller = new AnchorController(null, {
+        floating: () => floating,
+        reference: () => reference,
+      });
+      controller.start();
+      const available = document.documentElement.clientWidth - 16;
+      await expect.poll(() => floating.offsetWidth).toBe(maxWidth === 'none' ? available : 60 + 22);
+      await expect.poll(() => floating.getBoundingClientRect().left).toBe(8);
+      // An element the controller made narrower scrolls, and shows the focused control.
+      if (maxWidth === 'none') {
+        await expect
+          .poll(() => last.getBoundingClientRect().right)
+          .toBeLessThanOrEqual(floating.getBoundingClientRect().right);
+      }
+      controller.stop();
+      expect([floating.style.maxWidth, floating.style.minWidth]).toEqual([max, min]);
+      expect(floating.style.overflowY).toBe('');
+    }
+  );
+
   it('marks every positioned surface print:hidden so it is not repeated on printed pages', async () => {
     scaffold();
     const { engine } = fakeEngine();

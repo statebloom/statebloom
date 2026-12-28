@@ -12,7 +12,9 @@ describe('a toggle moved out of its group', () => {
     group.innerHTML =
       '<zw-toggle value="bold">B</zw-toggle><zw-toggle value="italic">I</zw-toggle>';
     const groupChanges: unknown[] = [];
-    group.addEventListener('change', (e) => groupChanges.push((e as CustomEvent).detail));
+    group.addEventListener('change', (e) => {
+      if (e.target === group) groupChanges.push(group.values);
+    });
     document.body.append(group);
     const bold = group.querySelector<HTMLElement>('zw-toggle[value="bold"]')!;
 

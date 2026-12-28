@@ -5,11 +5,14 @@ import './test-setup.js';
 import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
 import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
-import { html, render } from '@statebloom/view/view';
+import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineFileInput } from './file-input.js';
+import { defineNumberInput } from './number-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from './menu.js';
@@ -29,6 +32,8 @@ beforeAll(async () => {
   sheet.addEventListener('error', reject);
   document.head.append(sheet);
   await promise;
+  defineFileInput();
+  defineNumberInput();
   defineInput();
   defineTextarea();
   defineInputOtp();
@@ -48,10 +53,10 @@ function mount(content: unknown): HTMLElement {
   return host;
 }
 
-function configured(host: HTMLElement, tag: string, configuration: object): HTMLElement {
-  const element = document.createElement(tag) as HTMLElement & { configuration: object };
+function configured(host: HTMLElement, tag: string, options: object): HTMLElement {
+  const element = document.createElement(tag);
+  Object.assign(element, options);
   host.append(element);
-  element.configuration = configuration;
   return element;
 }
 
@@ -102,7 +107,7 @@ describe('native controls take the parent font', () => {
     expectParentFont(host, 'button');
   });
 
-  it('input, with and without an addon, textarea and one-time code', () => {
+  it('input, with and without an addon, textarea, one-time code, file and number field', () => {
     const host = mount(html``);
     configured(host, 'sb-input', { label: 'Name' });
     configured(host, 'sb-input', {
@@ -111,23 +116,29 @@ describe('native controls take the parent font', () => {
     });
     configured(host, 'sb-textarea', { label: 'Note' });
     configured(host, 'sb-input-otp', { label: 'Code' });
+    configured(host, 'sb-file-input', { label: 'Files' });
+    configured(host, 'sb-number-input', { label: 'Seats' });
     expectParentFont(
       host,
       'sb-input:first-of-type input',
       'sb-input:nth-of-type(2) input',
       'textarea',
-      'sb-input-otp input'
+      'sb-input-otp input',
+      'sb-file-input input',
+      'sb-number-input input',
+      'sb-number-input button'
     );
   });
 
-  it('the date picker trigger, popup, presets and clear button', () => {
+  it('the date picker trigger, popup, presets and clear button', async () => {
     const host = mount(html``);
     configured(host, 'sb-date-picker', {
       label: 'Stay',
       mode: 'range',
-      value: { end: '2026-03-12', start: '2026-03-10' },
+      value: ['2026-03-10', '2026-03-12'],
     });
     host.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    await taskEnd();
     expectParentFont(
       host,
       '[data-dp-trigger]',
@@ -142,9 +153,9 @@ describe('native controls take the parent font', () => {
   it.each([
     { label: 'Due', textEntry: true },
     { label: 'Stay', mode: 'range', textEntry: true },
-  ])('the date picker text entry ($label)', (configuration) => {
+  ])('the date picker text entry ($label)', (options) => {
     const host = mount(html``);
-    configured(host, 'sb-date-picker', configuration);
+    configured(host, 'sb-date-picker', options);
     expectParentFont(host, '[data-dp-input]', '[data-dp-trigger]');
   });
 
@@ -159,8 +170,7 @@ describe('native controls take the parent font', () => {
         { kind: 'select', label: 'Plan', name: 'plan', options: [{ label: 'Team', value: 't' }] },
       ],
       initialValues: {},
-      onCancel: () => {},
-      onCommit: () => {},
+      commit: () => {},
       parse: () => ({ data: {}, success: true }),
       submitLabel: 'Submit',
     });
@@ -168,8 +178,8 @@ describe('native controls take the parent font', () => {
       host,
       'button[type="button"]',
       'button[type="submit"]',
-      'input[type="text"]',
-      'input[type="number"]',
+      'sb-input input',
+      'sb-number-input input',
       'textarea',
       'select'
     );
@@ -186,14 +196,13 @@ describe('native controls take the parent font', () => {
     configured(host, 'sb-command', {
       items: [{ id: 'new', label: 'New file' }],
       label: 'Commands',
-      onSelect: () => {},
     });
     expectParentFont(host, 'input[role="combobox"]', 'button[role="gridcell"]');
   });
 
   it('the overlay close button', () => {
     const host = mount(html``);
-    configured(host, 'sb-overlay', { content: html`Body`, onClose: () => {}, title: 'Details' });
+    configured(host, 'sb-overlay', { body: 'Text', heading: 'Details', open: true });
     expectParentFont(host, '[data-overlay-close]');
   });
 });

@@ -54,6 +54,8 @@ export const say = {
   selectedOption: { nvda: /^(?!.*\bnot selected\b)/, voiceover: chosen },
   separator: both(/\b(?:separator|splitter)\b/),
   slider: both(/\bslider\b/),
+  // NVDA says "spin button", VoiceOver "stepper".
+  spinbutton: both(/\b(?:spin ?button|stepper|incrementable)\b/),
   sortedAscending: both(/\b(?:sorted )?ascending\b/),
   sortedDescending: both(/\b(?:sorted )?descending\b/),
   switch: both(/\bswitch\b/),

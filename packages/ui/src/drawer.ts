@@ -18,10 +18,10 @@
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition. Not `AnimationController`: for one transform tween
-//     it would load `motion` and the root barrel into every page that imports `@statebloom/ui`.
+//     it would load `motion` into every page that imports `@statebloom/ui`.
 //     Reduced motion is honoured as `AnimationController` honours it: under
 //     `prefers-reduced-motion: reduce`, or with no `Element.animate`, nothing runs and the slide's
-//     promise is already resolved. Exit runs in `OverlayConfiguration.beforeClose`, so the dialog
+//     promise is already resolved. Exit runs in the overlay's `beforeClose`, so the dialog
 //     stays open, painted and focus-trapped until the slide ends. `AnimatePresenceController` is not
 //     used (see `playExitAnimation()`). A native close the drawer did not start (`<form
 //     method="dialog">`, script calling `dialog.close()`) skips the exit slide and calls `onClose` at
@@ -31,27 +31,22 @@
 //     drawer, not the viewport. The slide uses the default `fill: 'none'`, so its effect ends with
 //     it and nothing is written to the `<dialog>`'s style; the resting position is the untransformed
 //     one.
-//   - Tag ownership and body shape are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
+//   - Tag ownership, body and footer are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
 //     required `placement`.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`.
 //
-// Imports `/view`, not the root barrel, so the drawer's module graph does not reach `motion`
+// Imports no `@statebloom/view/animation`, so the drawer's module graph does not reach `motion`
 // (`module-graph.node.test.ts`).
 import {
   MOTION_DURATION_BASE,
   MOTION_EASE_STANDARD,
-  render,
   resolveTextDirection,
   tag as resolveTag,
   type TextDirection,
-} from '@statebloom/view/view';
-import {
-  defineOverlay,
-  type OverlayConfiguration,
-  type OverlayElement,
-} from '@statebloom/view/overlays';
-import { dialogBody, type DialogOptions } from './dialog.js';
-import { overlayFocusConfiguration } from './overlay-focus.js';
+} from '@statebloom/view';
+import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
+import type { DialogOptions } from './dialog.js';
+import { createOverlayContainers, setOverlayOptions } from './overlay-options.js';
 
 /** Edge to slide in from. See packages/ui/DESIGN.md, "drawer.ts", for why this is
  * writing-direction-relative rather than physical `left`/`right`. */
@@ -71,21 +66,15 @@ export interface DrawerOptions extends DialogOptions {
   readonly placement: DrawerPlacement;
 }
 
-/**
- * Imperative handle over an open drawer, structurally identical to `dialog.ts`'s `DialogHandle` (same
- * reasoning: not a reuse of an application's `OverlayHandle`, but compatible with such a type).
- */
+/** Imperative handle over an open drawer, identical to `dialog.ts`'s `DialogHandle`. */
 export interface DrawerHandle {
   /** Close the drawer, restore focus, cancel any in-flight enter or exit animation, and remove the
-   * element. Does not fire `onClose` of its own accord. Idempotent. Called during an exit animation
-   * it removes the node immediately rather than waiting for the slide: a caller tearing down
-   * explicitly wants the drawer gone now, and the cancelled animation's `finished` still resolves so
-   * nothing hangs. One exception: when an Escape/backdrop/close-button dismissal has already started
-   * the exit, `OverlayElement` still calls `onClose` once its `beforeClose` hook settles, even after
-   * `destroy()` (see the `beforeClose` note in `overlay-element.ts`), so keep `onClose` idempotent. */
+   * element. Does not fire `onClose`. Idempotent. Called during an exit animation it removes the node
+   * immediately rather than waiting for the slide: a caller tearing down explicitly wants the drawer
+   * gone now. */
   destroy: () => void;
-  /** Merge new options and re-render in place (does not reopen an already-open drawer, and does not
-   * replay the enter animation). */
+  /** Merge new options and show them at the end of the current task, without playing the enter
+   * animation again. */
   update: (partial: Partial<DrawerOptions>) => void;
 }
 
@@ -144,7 +133,7 @@ export function drawerEnterKeyframes(
  * construction. The drawer slides back out through the same edge it came in by, so the same RTL
  * mirroring holds without a second direction decision to keep in sync.
  *
- * It plays while `OverlayConfiguration.beforeClose` holds the `<dialog>` open and painted; without
+ * It plays while the overlay's `beforeClose` holds the `<dialog>` open and painted; without
  * that hook the surface would be `display: none` before any code here could run. Exported for the
  * same reason as its enter counterpart: the engine cannot be observed under jsdom, so the keyframe
  * decision is what unit tests can pin.
@@ -155,44 +144,6 @@ export function drawerExitKeyframes(
 ): PropertyIndexedKeyframes {
   const { offscreen, resting } = drawerSlideTransforms(placement, direction);
   return { transform: [resting, offscreen] };
-}
-
-// `OverlayConfiguration.content` is a `Node`, not a `TemplateResult`: the same idiom as `dialog.ts`'s
-// `dialogContent()`, reusing the same `dialogBody()` (a `DrawerOptions` structurally satisfies
-// `DialogOptions`, which is all `dialogBody()` reads). Rendered into one persistent `display: contents`
-// container per open drawer so `update()` diffs in place and keeps a half-typed field's node, value
-// and focus, instead of re-instantiating the template.
-function drawerContent(options: DrawerOptions, container: HTMLElement): HTMLElement {
-  render(dialogBody(options), container);
-  return container;
-}
-
-// Conditional spreads (rather than `field: options.field`) because `exactOptionalPropertyTypes`
-// distinguishes an absent optional field from one explicitly set to `undefined`, the same discipline
-// `dialog.ts`'s `toOverlayConfiguration()` uses. `placement` is always present on `DrawerOptions` (it is
-// required), so it is assigned directly, never conditionally.
-//
-// `beforeClose` is likewise always present: a drawer always opts into the exit seam, because sliding
-// in and then vanishing instantly would be a defect. It is supplied by `openDrawer()` rather than
-// derived from options, since it closes over the live element and the instance's slide state.
-function toOverlayConfiguration(
-  options: DrawerOptions,
-  beforeClose: () => Promise<void>,
-  container: HTMLElement
-): OverlayConfiguration {
-  const content = drawerContent(options, container);
-  return {
-    beforeClose,
-    content,
-    onClose: options.onClose,
-    placement: options.placement,
-    title: options.title,
-    ...(options.description === undefined ? {} : { description: options.description }),
-    ...(options.dismissable === undefined ? {} : { dismissable: options.dismissable }),
-    ...overlayFocusConfiguration(options, content),
-    ...(options.size === undefined ? {} : { size: options.size }),
-    ...(options.testId === undefined ? {} : { testId: options.testId }),
-  };
 }
 
 /** The base motion token (`--transition-duration-base`, `--ease-standard`) as Web Animations
@@ -252,7 +203,7 @@ function playEnterAnimation(
   }
 }
 
-// The exit animation, run through `OverlayConfiguration.beforeClose`, which holds the `<dialog>` open
+// The exit animation, run through the overlay's `beforeClose`, which holds the `<dialog>` open
 // (and therefore painted, since its display utilities are `[open]`-gated) until this resolves. Under
 // reduced motion or without WAAPI the promise is already resolved, so the close still happens, just
 // with no visible slide.
@@ -287,36 +238,35 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
   defineOverlay(tag);
 
   let current = options;
-  const container = document.createElement('div');
-  container.style.display = 'contents';
+  const containers = createOverlayContainers();
   const element = document.createElement(tag) as OverlayElement;
-  document.body.append(element);
-  // The slide state exists before the configuration is assigned, because the `beforeClose` hook
-  // handed to the element closes over it. `current.placement` is read at close time, so an
-  // `update({ placement })` slides out through the edge the drawer is resting against.
   const slideState: SlideState = { animation: undefined };
-  const beforeClose = (): Promise<void> =>
-    playExitAnimation(element, current.placement, slideState);
-  element.configuration = toOverlayConfiguration(current, beforeClose, container);
+  const setOptions = (): void => {
+    setOverlayOptions(element, containers, current);
+    element.placement = current.placement;
+  };
+  setOptions();
+  // Always there: sliding in and then vanishing at once would be a defect. `current.placement` is read at
+  // close time, so an `update({ placement })` slides out through the edge the drawer rests against.
+  element.beforeClose = () => playExitAnimation(element, current.placement, slideState);
+  element.addEventListener('overlay-close', (event) => {
+    // One from an overlay in the body bubbles through this one.
+    if (event.target === element) current.onClose();
+  });
+  // It opens as it enters the document.
+  element.open = true;
+  document.body.append(element);
   playEnterAnimation(element, current.placement, slideState);
 
-  let destroyed = false;
   return {
     destroy: (): void => {
-      if (destroyed) {
-        return;
-      }
-      destroyed = true;
       slideState.animation?.cancel();
-      element.dispose();
+      // An overlay that leaves the document closes and restores focus.
       element.remove();
     },
     update: (partial: Partial<DrawerOptions>): void => {
-      if (destroyed) {
-        return;
-      }
       current = { ...current, ...partial };
-      element.configuration = toOverlayConfiguration(current, beforeClose, container);
+      setOptions();
     },
   };
 }
@@ -328,7 +278,7 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
  * ```ts
  * const handle = drawer({
  *   placement: 'inline-end',
- *   title: 'Filters',
+ *   heading: 'Filters',
  *   body: filterForm(),
  *   actions: [
  *     { label: 'Reset', variant: 'outline', onSelect: reset },

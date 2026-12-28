@@ -36,8 +36,8 @@ export const HelloCounter = defineView({
 
 ## Start here
 
-- **Install:** [Getting Started](https://docs.statebloom.dev/getting-started/) renders your first
-  element from a source checkout.
+- **Install:** [Getting Started](https://docs.statebloom.dev/getting-started/) makes a small styled
+  application from a source checkout, or a minimal project to learn on.
 - **Tutorial:** [build one component](https://docs.statebloom.dev/tutorial/), then take over its code
   line by line.
 - **Components:** [ready-made, styled pieces](https://docs.statebloom.dev/components/), each with a
@@ -66,8 +66,8 @@ export const HelloCounter = defineView({
   component into a hand-written `HTMLElement` subclass that you own.
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
   your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
-- **Small, and runs without a build.** The lean entry, `@statebloom/view/view`, has a budget of
-  <!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes minified and
+- **Small, and runs without a build.** The root entry, `@statebloom/view`, has a budget of
+  <!-- generated:view-entry-budget -->19,950<!-- /generated:view-entry-budget --> bytes minified and
   gzipped, which `pnpm check:size-budget` enforces in CI, and
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
@@ -109,29 +109,40 @@ reasons for each.
 | `create-statebloom`       | Project scaffolder (`npm create statebloom`)                            |
 | `statebloom-lint-preset`  | oxlint config and ast-grep rules for StateBloom authoring patterns      |
 
+The worker store of `@statebloom/local-first` is experimental:
+[what may change](packages/local-first/README.md#the-worker-store-is-experimental).
+
 ## Accessibility features
 
 <!-- generated:accessibility-features -->
 
 This table describes what is tested in the components. An app built with them must still be tested itself. No person who uses a screen reader has reviewed them yet.
 
-| Feature                         | Status                                                                            | Checked by                               |
-| ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
-| VoiceOver with Safari           | tested                                                                            | Script driving VoiceOver                 |
-| NVDA with Firefox and Chrome    | tested with open bugs [#506](https://github.com/statebloom/statebloom/issues/506) | Script driving NVDA                      |
-| Keyboard                        | tested                                                                            | Automated, 3 browser engines; AI review  |
-| Sufficient contrast             | tested                                                                            | Automated, every theme; AI review        |
-| Dark interface                  | tested                                                                            | Automated                                |
-| Larger text                     | partly tested: zoom and spacing; no text-only 200%                                | Automated                                |
-| Narrow screens                  | tested                                                                            | Automated                                |
-| Target size                     | tested                                                                            | Automated                                |
-| Meaning without color alone     | tested                                                                            | AI review only                           |
-| Reduced motion                  | tested                                                                            | Automated, 3 browser engines             |
-| Windows high contrast           | tested                                                                            | Automated, emulated in 2 browser engines |
-| Voice Control                   | not tested                                                                        | -                                        |
-| Captions and audio descriptions | not applicable                                                                    | No media shipped                         |
+| Feature                         | Status                                                                                                              | Checked by                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| VoiceOver with Safari           | partly tested: some results are missing                                                                             | Script driving VoiceOver                 |
+| NVDA with Firefox and Chrome    | partly tested: some results are missing, with open bugs [#506](https://github.com/statebloom/statebloom/issues/506) | Script driving NVDA                      |
+| VoiceOver on iOS                | not tested                                                                                                          | -                                        |
+| TalkBack                        | not tested                                                                                                          | -                                        |
+| JAWS                            | not tested                                                                                                          | -                                        |
+| Narrator                        | not tested                                                                                                          | -                                        |
+| Keyboard                        | partly tested: some results are missing                                                                             | Automated, 3 browser engines; AI review  |
+| Sufficient contrast             | partly tested: some results are missing                                                                             | Automated, every theme; AI review        |
+| Dark interface                  | partly tested: some results are missing                                                                             | Automated                                |
+| Larger text                     | partly tested: some results are missing                                                                             | Automated                                |
+| Narrow screens                  | partly tested: some results are missing                                                                             | Automated                                |
+| Target size                     | partly tested: some results are missing                                                                             | Automated                                |
+| Meaning without color alone     | tested                                                                                                              | AI review only                           |
+| Reduced motion                  | partly tested: some results are missing                                                                             | Automated, 3 browser engines             |
+| Windows high contrast           | partly tested: some results are missing                                                                             | Automated, emulated in 2 browser engines |
+| Voice Control                   | not tested                                                                                                          | -                                        |
+| Voice Access                    | not tested                                                                                                          | -                                        |
+| Switch Control                  | not tested                                                                                                          | -                                        |
+| Switch Access                   | not tested                                                                                                          | -                                        |
+| Screen magnifiers               | not tested                                                                                                          | -                                        |
+| Captions and audio descriptions | not applicable                                                                                                      | No media shipped                         |
 
-A screen reader or review result can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](https://docs.statebloom.dev/conformance/).
+A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](https://docs.statebloom.dev/conformance/).
 
 <!-- /generated:accessibility-features -->
 
@@ -195,13 +206,13 @@ gives an element properties and children before its definition arrives and check
 upgrade keeps them. `pnpm check:framework-interop` runs the shared interop specification against eight
 host frameworks in the same three engines. `pnpm check:island` packs `@statebloom/ui` and checks in
 Chromium that the no-build island hydrates, styles and validates with only an import map.
-`pnpm check:create-statebloom-nobuild` loads the shipped no-build page in Chromium against the built
-`@statebloom/view/view` entry, checks that the counter increments and that the page never requests
-`@floating-ui/dom` or `motion`. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
-`pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
+`pnpm check:create-statebloom-nobuild` packs the scaffolder and loads the new project's no-build page in
+Chromium, Firefox and WebKit under the page policy, checks that the counter increments and that the page
+requests nothing from another origin. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
+`pnpm smoke:create-statebloom` packs the packages, scaffolds the application and the `--minimal` project from them and runs both.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
 pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
-`check:create-statebloom-nobuild` and `check:benchmark-counts` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
+`check:create-statebloom-nobuild`, `check:benchmark-counts` and `bench:interactions --smoke` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 

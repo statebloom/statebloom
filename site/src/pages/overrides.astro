@@ -1,12 +1,10 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
 
-// Overriding & Extending Styles. Hand-authored framing page, same shape as
-// api-reference.astro/theming.astro: a short intro plus links out. The override contract prose
-// (class passthrough / tailwind-merge precedence) and the data-* state contract (with the
-// Radix-equivalence note) are sourced from (not duplicated here) design_system_authoring.md §3–4 and
-// ADR-0008 via the generated /override-contract/ page (site/scripts/gen-designer-docs.mjs). The
-// shadcn→StateBloom axis translation is the one example below; no page here holds a full table.
+// Overriding & Extending Styles. Hand-authored framing page: a short intro plus links out. The class
+// option and the state hooks are in full on the generated /override-contract/ page
+// (site/scripts/gen-designer-docs.mjs). The shadcn→StateBloom axis translation is the one example
+// below; no page here holds a full table.
 ---
 <DocsLayout
   title="Overriding & Extending Styles"
@@ -97,15 +95,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
-    What the tests check: <code>override-contract.node.test.ts</code> checks the
-    <code>tailwind-merge</code> conflict resolution with the merge entry loaded and that no
-    primitive uses <code>!important</code>; <code>override-cascade.browser.test.ts</code> checks in
-    Chromium that an unlayered adopter rule beats a primitive's colour, including a state-keyed one,
-    in both stylesheet orders; and every primitive's own <code>*.a11y.test.ts</code> asserts the
-    exact <code>data-*</code> attributes it emits and when. The five-layer order
+    No component uses <code>!important</code>. The five-layer order
     <code>tokens, base, primitives, app, overrides</code> is an example for your own stylesheet;
-    <code>@statebloom/ui</code> does not ship it, and no test here checks the layer order of your
-    stylesheet.
+    <code>@statebloom/ui</code> does not ship it, and nothing checks the layer order of your stylesheet.
   </p>
 
   <h2>Translating from shadcn/cva</h2>
@@ -119,16 +111,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     in its TypeScript types.
   </p>
 
-  <h2>The full contract, generated</h2>
+  <h2>The full contract</h2>
 
   <p>
-    <a href="/override-contract/">Overriding & Extending Styles — the Override Contract</a> is the
-    complete reference: the override-contract prose verbatim from
-    the design-system authoring guide, followed by the styling-contract decision record in full (including its
-    "Rejected alternatives" — why bare-presence <code>data-*</code> beat valued
-    <code>data-selected="true"</code>, and why styling off <code>aria-*</code> directly was rejected).
-    Generated at build time (<code>site/scripts/gen-designer-docs.mjs</code>) from the actual
-    contributor docs without a manually maintained copy here.
+    The <a href="/override-contract/">Override contract</a> has when a <code>class</code> wins and every
+    kind of state hook, and links the decision behind the hooks.
   </p>
 
   <p>

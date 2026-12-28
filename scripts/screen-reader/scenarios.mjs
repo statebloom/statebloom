@@ -235,7 +235,7 @@ export const SCENARIOS = {
       lines: [['Postal mail (not available)', say.checkbox, say.disabled]],
     }),
     operation(
-      'the element takes Space on a choice',
+      'a group set up without a template takes Space on a choice',
       [focus('sb-checkbox-group [role=checkbox]|Support'), press('Space')],
       { dom: stateIs('aria-checked', 'true'), hear: [say.checked] }
     ),
@@ -657,6 +657,132 @@ export const SCENARIOS = {
       'Retry of the element keeps focus while it is pending',
       [focus('sb-error-state button|Retry'), press('Enter')],
       { dom: activeIs('Retry') }
+    ),
+  ],
+  'file-input': [
+    operation('Tab reads each field and each Remove button by name', [tour()], {
+      stops: [
+        ['Attachments', 'PDF or images, up to 3 files of 5 MB'],
+        ['Remove Report.pdf', say.button],
+        ['Photo', say.invalid, 'photo.png', 'too large'],
+        ['Contract', say.invalid, say.required, 'Add the signed contract'],
+        ['Logo', 'A PNG of up to 1 MB'],
+      ],
+    }),
+    reading('each file is read with its size and its state', [read()], {
+      lines: [
+        ['Uploaded Report.pdf'],
+        ['Uploading Plan of the second floor.pdf', say.progress],
+        ['The connection was lost'],
+      ],
+    }),
+    operation(
+      'removing a file moves to the button of the next one',
+      [focus('button|Remove Report.pdf'), press('Enter')],
+      { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
+    ),
+  ],
+  'app-shell': [
+    reading('the landmarks, the links and the current page are read', [read()], {
+      lines: [
+        ['Overview', say.link, say.currentPage],
+        ['Tasks', say.link],
+        ['Menu', say.button],
+        ['Overview', h4],
+      ],
+    }),
+    operation('Tab reaches each link, the group and the menu button', [tour()], {
+      stops: [
+        ['Overview', say.link, say.currentPage],
+        ['Tasks', say.link],
+        ['Reports', say.collapsed],
+        ['Menu', say.button, say.collapsed],
+      ],
+    }),
+    overlay(
+      'Enter on the button says that it is expanded',
+      [focus('button|Menu'), press('Enter')],
+      {
+        dom: stateIs('aria-expanded', 'true'),
+        hear: [say.expanded],
+      }
+    ),
+    overlay('Tab goes into the panel', [press('Tab')], {
+      dom: activeIs('Overview'),
+      hear: ['Overview', say.link],
+    }),
+    overlay('Escape closes it and goes back to the button', [escape()], {
+      dom: activeIs('Menu'),
+      hear: ['Menu', say.button],
+    }),
+  ],
+  'side-nav': [
+    reading('the list is read with its links, its groups and the current page', [read()], {
+      lines: [
+        ['Overview', say.link],
+        ['Reports', say.expanded],
+        ['Progress', say.link, say.currentPage],
+        ['Settings', say.collapsed],
+      ],
+    }),
+    operation('Tab reaches each link and group with its state', [tour()], {
+      stops: [
+        ['Overview', say.link],
+        ['Reports', say.expanded],
+        ['Progress', say.link, say.currentPage],
+        ['Settings', say.collapsed],
+        ['Profile', say.link, say.currentPage],
+      ],
+    }),
+    operation('Enter opens a group', [focus('summary|Settings'), press('Enter')], {
+      hear: [say.expanded],
+    }),
+  ],
+  callout: [
+    reading('the tone, the title and the text are read', [read()], {
+      lines: [
+        ['Warning'],
+        ['Your trial ends in 3 days'],
+        ['Payment needed', h4],
+        ['Update payment', say.button],
+      ],
+    }),
+    operation('Tab reaches the actions and each close button', [tour()], {
+      stops: [
+        ['Update payment', say.button],
+        ['Remind me later', say.button],
+        ['Dismiss', say.button],
+        ['Dismiss', say.button],
+      ],
+    }),
+    announcement(
+      'a callout that answers an action is heard once, with its tone',
+      [focus('button|Save'), press('Enter', LIVE)],
+      { once: 'Invitation sent', page: '/fixture.html?case=callout' }
+    ),
+    announcement(
+      'rendering it again says nothing',
+      [focus('button|Render again'), press('Enter', LIVE)],
+      { never: ['Invitation sent'], page: '/fixture.html?case=callout' }
+    ),
+  ],
+  'number-input': [
+    operation('Tab reads each field by name, with its value, and no step button', [tour()], {
+      stops: [
+        ['Seats', say.spinbutton, '4', 'From 1 to 12'],
+        ['Budget', say.spinbutton, '1,234.50'],
+        ['Weight', say.spinbutton],
+        ['Quantity', say.spinbutton, say.invalid, say.required, 'Enter how many you need'],
+      ],
+    }),
+    operation('Arrow Up says the new number', [focus('input|Seats'), press('ArrowUp')], {
+      dom: `document.activeElement.value === '5'`,
+      hear: ['5'],
+    }),
+    announcement(
+      'a text that is no number is announced when the field is left',
+      [focus('input|Seats'), type('1,5'), press('Tab', LIVE)],
+      { hear: ['Enter a number'] }
     ),
   ],
   'input-otp': [

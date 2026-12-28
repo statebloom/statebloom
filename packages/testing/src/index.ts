@@ -31,3 +31,10 @@ export type {
   RenderSnapshotView,
 } from './render-snapshot.js';
 export { settle } from './settle.js';
+export { expectStoreCore } from './store-core.js';
+export type {
+  StoreCoreEvent,
+  StoreCoreLike,
+  StoreCoreRequest,
+  StoreCoreSamples,
+} from './store-core.js';

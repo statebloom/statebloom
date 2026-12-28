@@ -25,13 +25,16 @@ export const TRACKED_ENTITIES = [TASK_A, TASK_B] as const;
  */
 export function buildDemoLog(): IntentLog<DemoTask> {
   let log = createLog<DemoTask>({
-    [TASK_A]: { value: { title: 'Write the POC', status: 'todo' }, revision: 1 },
-    [TASK_B]: { value: { title: 'Ship the demo', status: 'todo' }, revision: 1 },
+    tasks: {
+      [TASK_A]: { value: { title: 'Write the POC', status: 'todo' }, revision: 1 },
+      [TASK_B]: { value: { title: 'Ship the demo', status: 'todo' }, revision: 1 },
+    },
   });
 
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-1'),
+      entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'in-progress' },
       expectedRevision: 1,
@@ -44,6 +47,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-2'),
+      entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'in-progress' },
       expectedRevision: 1,
@@ -56,6 +60,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-3'),
+      entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -68,6 +73,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-4'),
+      entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'done' },
       expectedRevision: 1,

@@ -1,0 +1,43 @@
+# positive (invalid) and negative (valid) cases for rules/event-handler-attribute.yml.
+id: event-handler-attribute
+valid:
+  # The event binding.
+  - |
+    html`<button @click=${save}>Save</button>`;
+  # A custom element's own attributes that only start with "on".
+  - |
+    html`<my-status online=${isOnline} one=${first} only=${kind}></my-status>`;
+  # A custom element's own properties.
+  - |
+    html`<sb-empty-state .action=${template}></sb-empty-state><sb-sparkline .data=${points}></sb-sparkline>`;
+  # A property takes the function itself.
+  - |
+    html`<button .onclick=${save}>Save</button>`;
+  # Names that only contain "on".
+  - |
+    html`<p data-onclick=${id} button-on=${on} aria-controls=${id}>x</p>`;
+  # A static handler holds no value.
+  - |
+    html`<button onclick="history.back()">${label}</button>`;
+  # Text content, and a string that is no template.
+  - |
+    html`<p>Set onclick = ${name}</p>`;
+    const s = `<button onclick=${save}>`;
+invalid:
+  - |
+    html`<button onclick=${save}>Save</button>`;
+  # Quoted, inside the handler's text, in any case.
+  - |
+    html`<a OnClick="go(${id})">x</a>`;
+  # After an earlier value of the same tag.
+  - |
+    html`<img src=${url} onerror='${fallback}'>`;
+  # After a quoted attribute that holds ">".
+  - |
+    html`<p title="a > b" onpointerdown=${press}>x</p>`;
+  # On a custom element, a handler the platform has.
+  - |
+    html`<my-card onclick=${open}></my-card>`;
+  # SVG.
+  - |
+    svg`<animate onbegin=${start}></animate>`;

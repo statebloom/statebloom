@@ -1,0 +1,10 @@
+{
+  "color": {
+    "brand": {
+      "primary": {
+        "$type": "color",
+        "$value": { "colorSpace": "display-p3", "components": [0, 0.8, 0.4] }
+      }
+    }
+  }
+}

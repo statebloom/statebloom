@@ -37,7 +37,7 @@
 //     nothing older.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -380,16 +380,16 @@ function publintTarballs(tarballPaths) {
   }
 }
 
-// @statebloom/ui's `exports` map includes non-JS assets (`./tokens.css`, `./variants.css`,
-// `./styles.css`, `./themes/catppuccin.css`) alongside its JS/types. attw drives TypeScript's own
+// `exports` maps include stylesheets (`./tokens.css`) alongside JS/types. attw drives TypeScript's own
 // module resolution, which has no notion of a `.css` target, and no package.json shape makes it
-// resolve (`./tokens.json` resolves on its own via `resolveJsonModule`, so it is not in this list).
-// This is not a packaging defect: attw's CLI README documents `--exclude-entrypoints styles.css` as
-// the way to scope the check away from non-JS asset exports. With these four excluded,
-// `attw --profile esm-only` exits 0 on the real tarball.
-const ATTW_EXCLUDE_ENTRYPOINTS = {
-  '@statebloom/ui': ['tokens.css', 'variants.css', 'styles.css', 'themes/catppuccin.css'],
-};
+// resolve (`./tokens.json` resolves on its own via `resolveJsonModule`). This is not a packaging
+// defect: attw's CLI README documents `--exclude-entrypoints styles.css` as the way to scope the
+// check away from non-JS asset exports.
+function stylesheetEntrypoints({ exports = {} }) {
+  return Object.keys(exports)
+    .filter((key) => key.endsWith('.css'))
+    .map((key) => key.slice('./'.length));
+}
 
 /**
  * attw each tarball under the ESM-only profile; any wrong-types finding fails the gate. A package
@@ -398,12 +398,13 @@ const ATTW_EXCLUDE_ENTRYPOINTS = {
  */
 function attwTarballs(tarballPaths) {
   for (const name of PUBLIC_PACKAGES) {
-    if (!declaresTypes(packedManifest(tarballPaths[name]))) {
+    const manifest = packedManifest(tarballPaths[name]);
+    if (!declaresTypes(manifest)) {
       console.log(`\n[attw] ${name}: skipped, it declares no types`);
       continue;
     }
     console.log(`\n[attw] ${name} (--profile esm-only)`);
-    const excludeEntrypoints = ATTW_EXCLUDE_ENTRYPOINTS[name] ?? [];
+    const excludeEntrypoints = stylesheetEntrypoints(manifest);
     // The tarball path must come before `--exclude-entrypoints`: it is a variadic option and
     // swallows whatever follows it, including the positional tarball argument. With the tarball
     // after it, attw fails with "Specifying a directory requires the --pack option".
@@ -493,8 +494,8 @@ function verifyPayloadPolicy(tarballPaths) {
   const FORBIDDEN = [
     {
       label: 'compiled tests',
-      // create-statebloom's template/ ships its own scaffolded tests by design.
-      test: (e) => /\.(test|spec)\./.test(e) && !e.startsWith('package/template/'),
+      // create-statebloom's two templates ship their own scaffolded tests by design.
+      test: (e) => /\.(test|spec)\./.test(e) && !/^package\/template(?:-app)?\//.test(e),
     },
     {
       label: 'declaration maps (they would dangle — src/ is not shipped)',
@@ -579,10 +580,10 @@ async function closureImportSmoke(scratchRoot, tarballPaths) {
 
   const smokeSource = `import { signal } from '@statebloom/view';
 import { stepCount } from '@statebloom/local-first';
-// Proves the packed \`@statebloom/view/view\` subpath — a SEPARATE
-// package.json exports entry from the root import above — resolves both its ESM output and its
-// TypeScript declarations from the real npm-installed tarball, not just from the workspace.
-import { defineView, html, signal as viewSignal } from '@statebloom/view/view';
+// Proves a packed subpath, a SEPARATE package.json exports entry from the root import above, resolves
+// both its ESM output and its TypeScript declarations from the real npm-installed tarball, not just
+// from the workspace. Both entries hand out one signal implementation.
+import { keyedMap, signal as subpathSignal } from '@statebloom/view/signals';
 // Proves @statebloom/ui's own tarball resolves outside the workspace too, including its non-JS
 // export (./styles.css) alongside its JS.
 import { defineInput, INPUT_DEFAULT_TAG } from '@statebloom/ui';
@@ -601,10 +602,10 @@ if (runtimeValue !== 41) {
 if (typeof stepCount !== 'function') {
   throw new Error(\`@statebloom/local-first stepCount is \${typeof stepCount}, expected function\`);
 }
-if (typeof defineView !== 'function' || typeof html !== 'function' || typeof viewSignal !== 'function') {
+if (typeof keyedMap !== 'function' || subpathSignal !== signal) {
   throw new Error(
-    \`@statebloom/view/view exported {defineView: \${typeof defineView}, html: \${typeof html}, \` +
-      \`signal: \${typeof viewSignal}}, expected all three to be functions\`
+    \`@statebloom/view/signals exported {keyedMap: \${typeof keyedMap}, signal: \${typeof subpathSignal}}, \` +
+      \`expected a function and the signal of the root entry\`
   );
 }
 if (typeof defineInput !== 'function' || INPUT_DEFAULT_TAG !== 'sb-input') {
@@ -640,7 +641,7 @@ if (lintPreset?.rules?.['typescript/no-explicit-any'] !== 'warn') {
 console.log(\`[smoke] @statebloom/view signal -> \${runtimeValue}\`);
 console.log(\`[smoke] @statebloom/local-first stepCount -> \${typeof stepCount}\`);
 console.log(
-  \`[smoke] @statebloom/view/view defineView/html/signal -> \${typeof defineView}/\${typeof html}/\${typeof viewSignal}\`
+  \`[smoke] @statebloom/view/signals keyedMap/signal -> \${typeof keyedMap}/\${typeof subpathSignal}\`
 );
 console.log(
   \`[smoke] @statebloom/ui defineInput/INPUT_DEFAULT_TAG -> \${typeof defineInput}/\${INPUT_DEFAULT_TAG}\`
@@ -673,8 +674,19 @@ console.log('[smoke] statebloom-lint-preset/oxlint/preset.js -> rules');
     throw new Error('statebloom-help SB201 did not print the bare-signal-read docs link.');
   }
   const exportAnswer = runCapture(bin, ['signal'], projectDir);
-  if (!exportAnswer.includes('from @statebloom/view')) {
+  if (!exportAnswer.includes('from @statebloom/view)')) {
     throw new Error('statebloom-help signal did not resolve the signal export.');
+  }
+
+  // The installed `statebloom-theme` bin writes a theme from the files in its own tarball.
+  console.log('\n[smoke] statebloom-theme brand.json');
+  const brand = { brand: { $type: 'color', $value: '#ffd500' } };
+  await writeFile(join(projectDir, 'brand.json'), JSON.stringify(brand), 'utf8');
+  const themeBin = join(projectDir, 'node_modules', '.bin', 'statebloom-theme');
+  runInherit(themeBin, ['brand.json', '--accent', 'brand', '--out', 'brand.css'], projectDir);
+  const theme = await readFile(join(projectDir, 'brand.css'), 'utf8');
+  if (!theme.includes("[data-theme='dark-high-contrast']") || !theme.includes('@media print')) {
+    throw new Error('statebloom-theme wrote no complete theme.');
   }
   return projectDir;
 }
@@ -688,16 +700,30 @@ function listFiles(root) {
 }
 
 /**
- * Scaffold a project with the `create-statebloom` bin installed from its tarball (through the
- * `node_modules/.bin` link, as `npm create statebloom` runs it), and require the scaffold to hold
- * exactly the in-tree template's files. That proves the tarball carries the compiled CLI and every
- * template file, including the ones npm treats specially (`_gitignore`, dot-directories).
+ * Scaffold both projects with the `create-statebloom` bin installed from its tarball (through the
+ * `node_modules/.bin` link, as `npm create statebloom` runs it). The `--minimal` one must hold exactly
+ * the files of the in-tree template, and the application every file of `template-app`. That proves the
+ * tarball carries the compiled CLI and every template file, including the ones npm treats specially
+ * (`_gitignore`, dot-directories).
  */
 function scaffoldFromTarball(scratchRoot, projectDir) {
-  const target = join(scratchRoot, 'scaffolded-app');
   const bin = join(projectDir, 'node_modules', '.bin', 'create-statebloom');
-  console.log(`\n[scaffold] ${bin} ${target}`);
-  runInherit(bin, [target], projectDir);
+  const app = join(scratchRoot, 'scaffolded-app');
+  console.log(`\n[scaffold] ${bin} ${app}`);
+  runInherit(bin, [app], projectDir);
+  const appFiles = new Set(listFiles(app));
+  const absent = listFiles(join(repoRoot, 'packages/create-statebloom/template-app')).filter(
+    (file) => !appFiles.has(file) && !file.endsWith('.DS_Store')
+  );
+  if (absent.length > 0) {
+    throw new Error(
+      `the application scaffolded from the create-statebloom tarball has no ${absent.join(', ')}.`
+    );
+  }
+
+  const target = join(scratchRoot, 'scaffolded-minimal');
+  console.log(`\n[scaffold] ${bin} --minimal ${target}`);
+  runInherit(bin, ['--minimal', target], projectDir);
   const { missing, unexpected } = scaffoldDifferences(
     listFiles(join(repoRoot, 'packages/create-statebloom/template')),
     listFiles(target)

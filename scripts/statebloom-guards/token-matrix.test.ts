@@ -6,14 +6,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  colourMatrix,
-  THEME_NAMES,
-  THEMES,
-  TONE_FAMILIES,
-  TONE_SLOTS,
-  toneMatrix,
-} from '../gen-ui-tokens.mjs';
+import { THEME_NAMES, THEMES } from '../../packages/ui/theme/tokens.mjs';
+import { colourMatrix, TONE_FAMILIES, TONE_SLOTS, toneMatrix } from '../gen-ui-tokens.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = JSON.parse(readFileSync(resolve(ROOT, 'packages/ui/tokens.json'), 'utf8'));
@@ -58,7 +52,7 @@ describe('colourMatrix', () => {
   it('lists the tone slots of every tone family', () => {
     const names = new Set(matrix.map((colour: { name: string }) => colour.name));
     for (const [, family] of TONE_FAMILIES) {
-      for (const slot of TONE_SLOTS) expect(names.has(`${family}-${slot}`)).toBe(true);
+      for (const slot of TONE_SLOTS) expect(names.has(`sb-${family}-${slot}`)).toBe(true);
     }
   });
 });

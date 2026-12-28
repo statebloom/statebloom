@@ -2,7 +2,7 @@
 // aria-activedescendant / data-highlighted roving, selection, no-match row, Escape/outside close,
 // scroll-into-view, and blur reconciliation.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ComboboxElement, type ComboboxConfiguration } from './combobox.js';
+import { ComboboxElement } from './combobox.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-combobox')) {
@@ -26,11 +26,12 @@ interface Mounted {
   onChange: ReturnType<typeof vi.fn>;
 }
 
-function mount(overrides: Partial<ComboboxConfiguration> = {}): Mounted {
+function mount(overrides: Partial<ComboboxElement> = {}): Mounted {
   const el = document.createElement('sb-combobox') as ComboboxElement;
+  Object.assign(el, { label: 'Assignee', options: OPTIONS, ...overrides });
   document.body.append(el);
   const onChange = vi.fn();
-  el.configuration = { label: 'Assignee', onChange, options: OPTIONS, ...overrides };
+  el.addEventListener('change', () => onChange(el.value));
   const input = el.querySelector<HTMLInputElement>('[data-combobox-input]');
   if (!input) throw new Error('combobox input not rendered');
   return { el, input, onChange };
@@ -226,17 +227,18 @@ describe('ComboboxElement a11y', () => {
       expect(status(el).textContent?.trim()).toBe('3 results');
     });
 
-    it('speaks the no-match label for zero, and honours resultsLabel', () => {
+    it('speaks the no-match label for zero', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { el, input } = mount({ noMatchLabel: 'Nobody here' });
+      const { el, input } = mount({ emptyLabel: 'Nobody here' });
       typeText(input, 'zzz');
       vi.advanceTimersByTime(500);
       expect(status(el).textContent?.trim()).toBe('Nobody here');
     });
 
-    it('uses resultsLabel for the copy', () => {
+    it('uses the results message for the copy', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { el, input } = mount({ resultsLabel: (n) => `${n} Treffer` });
+      const { el, input } = mount();
+      el.messages = { results: (n) => `${n} Treffer` };
       typeText(input, 'gr');
       vi.advanceTimersByTime(500);
       expect(status(el).textContent?.trim()).toBe('1 Treffer');
@@ -285,13 +287,14 @@ describe('ComboboxElement a11y', () => {
       }
     });
 
-    it('has no "N more" row and no set size at or below the cap, and honours moreLabel', () => {
+    it('has no "N more" row and no set size at or below the cap, and honours its message', () => {
       const small = mount({ options: many(100) });
       key(small.input, 'ArrowDown');
       expect(moreRow(small.el)).toBeNull();
       expect(options(small.el)[0]!.hasAttribute('aria-setsize')).toBe(false);
 
-      const custom = mount({ moreLabel: (n) => `${n} weitere`, options: many(103) });
+      const custom = mount({ options: many(103) });
+      custom.el.messages = { more: (n) => `${n} weitere` };
       key(custom.input, 'ArrowDown');
       expect(moreRow(custom.el)?.textContent?.trim()).toBe('3 weitere');
     });
@@ -368,7 +371,7 @@ describe('ComboboxElement a11y', () => {
   });
 
   it('shows a no-match row when nothing matches', () => {
-    const { el, input } = mount({ noMatchLabel: 'Nobody here' });
+    const { el, input } = mount({ emptyLabel: 'Nobody here' });
     input.value = 'zzz';
     input.dispatchEvent(new Event('input'));
     expect(options(el)).toHaveLength(0);
@@ -495,7 +498,7 @@ describe('ComboboxElement a11y', () => {
       else key(input, 'Enter');
       expect(listbox(el)).not.toBeNull();
       expect(input.value).toBe('');
-      expect(el.querySelector<HTMLInputElement>('input[type="hidden"]')!.value).toBe('');
+      expect(el.value).toBe('');
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -531,10 +534,11 @@ describe('ComboboxElement a11y', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('refuses an option disabled while highlighted', () => {
+    it('refuses an option disabled while highlighted', async () => {
       const { el, input, onChange } = mount();
       key(input, 'ArrowDown');
-      el.configuration = { ...el.configuration!, options: DISABLED };
+      el.options = DISABLED;
+      await el.updateComplete;
       expect(options(el)[0]!.getAttribute('aria-disabled')).toBe('true');
       key(input, 'Enter');
       expect(onChange).not.toHaveBeenCalled();
@@ -543,45 +547,81 @@ describe('ComboboxElement a11y', () => {
     it('still displays and submits a controlled value that names a disabled option', () => {
       const { el, input } = mount({ name: 'who', options: DISABLED, value: 'ada' });
       expect(input.value).toBe('Ada Lovelace');
-      expect(el.querySelector<HTMLInputElement>('input[type="hidden"]')!.value).toBe('ada');
+      expect(el.value).toBe('ada');
     });
   });
 
-  describe('controlled value reconciliation', () => {
-    const cfg = (el: ComboboxElement): ComboboxConfiguration => {
-      if (!el.configuration) throw new Error('no configuration');
-      return el.configuration;
-    };
-
-    it('externally clearing the selection clears the label without blur or onChange', () => {
+  describe('a value written by the host', () => {
+    it('clearing it clears the label without blur or change', async () => {
       const { el, input, onChange } = mount({ value: 'ada' });
       expect(input.value).toBe('Ada Lovelace');
-      el.configuration = { ...cfg(el), value: '' };
+      el.value = '';
+      await el.updateComplete;
       expect(input.value).toBe('');
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('changing the selection updates the label; a removed/unmatched selection keeps no stale label', () => {
+    it('changing it updates the label; a removed or unmatched one keeps no stale label', async () => {
       const { el, input } = mount({ value: 'ada' });
-      el.configuration = { ...cfg(el), value: 'grace' };
-      expect(input.value).toBe('Grace Hopper');
-      el.configuration = { ...cfg(el), value: 'missing' };
+      for (const [value, label] of [
+        ['grace', 'Grace Hopper'],
+        ['missing', ''],
+        ['alan', 'Alan Turing'],
+      ] as const) {
+        el.value = value;
+        await el.updateComplete;
+        expect(input.value).toBe(label);
+      }
+      el.options = OPTIONS.filter((option) => option.value !== 'alan');
+      await el.updateComplete;
       expect(input.value).toBe('');
-      el.configuration = { ...cfg(el), value: 'alan' };
-      el.configuration = {
-        ...cfg(el),
-        value: 'alan',
-        options: OPTIONS.filter((o) => o.value !== 'alan'),
-      };
-      expect(input.value).toBe('');
+      expect(el.value).toBe('alan');
     });
 
-    it('an unrelated configuration update keeps the in-progress query', () => {
+    it('is shown once its option arrives', async () => {
+      const { el, input } = mount({ options: [], value: 'ada' });
+      expect(input.value).toBe('');
+      el.options = OPTIONS;
+      await el.updateComplete;
+      expect(input.value).toBe('Ada Lovelace');
+    });
+
+    it('leaves the text being typed alone when something else is written, or the same value', async () => {
       const { el, input } = mount({ value: 'ada' });
       input.value = 'gr';
       input.dispatchEvent(new Event('input'));
-      el.configuration = { ...cfg(el), label: 'Assignee 2', value: 'ada' };
+      el.label = 'Assignee 2';
+      el.value = 'ada';
+      await el.updateComplete;
       expect(input.value).toBe('gr');
+      expect(listbox(el)).not.toBeNull();
+    });
+  });
+
+  describe('the name of the field, its button and its list', () => {
+    const names = (el: ComboboxElement, attribute: string): Array<string | null> =>
+      ['[data-combobox-input]', '[data-combobox-toggle]', '[data-combobox-listbox]'].map((part) =>
+        el.querySelector(part)!.getAttribute(attribute)
+      );
+
+    it('comes from labelledby', () => {
+      const { el, input } = mount({ describedby: 'help', label: undefined, labelledby: 'heading' });
+      key(input, 'ArrowDown');
+      expect(names(el, 'aria-labelledby')).toEqual(['heading', 'heading', 'heading']);
+      expect(names(el, 'aria-label')).toEqual([null, null, null]);
+      expect(input.getAttribute('aria-describedby')).toBe('help');
+      expect(el.querySelector('label')).toBeNull();
+    });
+
+    it('comes from a label outside, whose click opens the list', () => {
+      document.body.innerHTML =
+        '<label for="who">Reviewer</label><sb-combobox id="who"></sb-combobox>';
+      const el = document.querySelector('sb-combobox')!;
+      el.options = OPTIONS;
+      el.focus();
+      document.querySelector('label')!.click();
+      expect(document.activeElement).toBe(el.querySelector('input'));
+      expect(names(el, 'aria-label')).toEqual(['Reviewer', 'Reviewer', 'Reviewer']);
     });
   });
 });

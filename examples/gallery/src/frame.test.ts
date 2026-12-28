@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The frame around a section: the keyboard table sits under the demo, and only for a section that
 // has keys.
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { describe, expect, it } from 'vitest';
 import { sectionFrame } from './frame.js';
 import type { GallerySection } from './section.js';

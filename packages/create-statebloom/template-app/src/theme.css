@@ -1,0 +1,11 @@
+/*
+ * Your brand's theme. app.css loads this file after the theme of @statebloom/ui, so a token set here
+ * wins and every component follows it:
+ *
+ *   :root { --sb-font-body: 'Inter', sans-serif; }
+ *
+ * A color needs a value for each mode, light and dark. This command writes them all from the file with your
+ * design tokens, in place of this one: https://docs.statebloom.dev/brand-theme/
+ *
+ *   npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+ */

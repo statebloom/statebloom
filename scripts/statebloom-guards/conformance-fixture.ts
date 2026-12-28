@@ -22,10 +22,12 @@ export const write = (root: string, file: string, text: string): void => {
 export function repository(): string {
   count += 1;
   const root = join(scratch, String(count));
-  const manifest = JSON.stringify({ exports: { './*': { default: './dist/*.js' } } });
+  const manifest = JSON.stringify({
+    exports: { '.': { default: './dist/index.js' }, './*': { default: './dist/*.js' } },
+  });
   write(root, 'packages/ui/package.json', manifest);
   write(root, 'packages/view/package.json', manifest);
-  write(root, 'packages/view/src/view.ts', "export { signal } from './signals.js';\n");
+  write(root, 'packages/view/src/index.ts', "export { signal } from './signals.js';\n");
   write(root, 'packages/view/src/signals.ts', 'export const signal = 1;\n');
   write(
     root,
@@ -61,11 +63,12 @@ export function validEntries(root: string): Entry[] {
     { ...base, check: GALLERY_CHECK, method: 'automated', run: RUN },
     ...Object.keys(REVIEW_CRITERIA).map((check) => ({ ...base, check, method: 'agent-review' })),
     ...Object.keys(CHECKS).flatMap((check) =>
-      READERS.map(({ browser, tool }) => ({
+      READERS.map(({ browser, platform, tool }) => ({
         ...base,
         browser: { name: browser, version: '1' },
         check,
         method: 'automated',
+        platform,
         run: RUN,
         tool: { name: tool, version: '1' },
       }))

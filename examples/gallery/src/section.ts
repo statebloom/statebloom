@@ -1,6 +1,6 @@
 // The shape of one gallery section. Each file in src/sections/ exports one `section` of this type;
 // README.md ("Adding a section") is the guide.
-import type { TemplateResult } from '@statebloom/view/view';
+import type { TemplateResult } from '@statebloom/view';
 
 export type GalleryGroup =
   | 'Actions'

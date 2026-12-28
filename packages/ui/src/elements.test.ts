@@ -1,19 +1,19 @@
 // What a host that only knows the DOM relies on in every element that wraps a template function:
-// a configuration set at any time takes effect, nodes survive an update and a move, and the tag's
+// an option written at any time takes effect, nodes survive an update and a move, and the tag's
 // own attributes stay the host's to change.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { type AnyElement, FIXTURES, loadStyles } from './elements.test.support.js';
+import { type AnyElement, FIXTURES, loadStyles, update } from './elements.test.support.js';
 
 const early = new Map<string, AnyElement>();
 
 beforeAll(async () => {
   await loadStyles();
-  // Created, configured and connected while their tags are unknown, as in a page whose script
+  // Created, set up and connected while their tags are unknown, as in a page whose script
   // defines the elements last.
-  for (const { configurations, tag } of FIXTURES) {
+  for (const { options, tag } of FIXTURES) {
     const element = document.createElement(tag) as unknown as AnyElement;
-    element.configuration = configurations[0];
+    Object.assign(element, options[0]);
     document.body.append(element);
     early.set(tag, element);
   }
@@ -24,30 +24,30 @@ beforeAll(async () => {
 });
 afterEach(() => document.body.replaceChildren());
 
-describe.each(FIXTURES)('<$tag>', ({ configurations, markup, root, tag }) => {
-  const [first, second] = configurations;
+describe.each(FIXTURES)('<$tag>', ({ options, markup, root, tag }) => {
+  const [first, second] = options;
   const part = (element: AnyElement): Element | null =>
     root === undefined ? element : element.querySelector(root);
   const mount = (): AnyElement => {
     const element = document.createElement(tag) as unknown as AnyElement;
-    element.configuration = first;
+    Object.assign(element, first);
     document.body.append(element);
     return element;
   };
 
-  it('applies a configuration set before the tag was defined, and later ones', () => {
+  it('applies options set before the tag was defined, and later ones', async () => {
     const element = early.get(tag)!;
     document.body.append(element);
     expect(element.outerHTML).toContain(markup[0]);
-    element.configuration = second;
+    await update(element, second);
     expect(element.outerHTML).toContain(markup[1]);
   });
 
-  it('updates its nodes in place', () => {
+  it('updates its nodes in place', async () => {
     const element = mount();
     const before = part(element);
     expect(before).not.toBeNull();
-    element.configuration = second;
+    await update(element, second);
     expect(element.outerHTML).toContain(markup[1]);
     expect(element.outerHTML).not.toContain(markup[0]);
     expect(part(element)).toBe(before);
@@ -57,18 +57,18 @@ describe.each(FIXTURES)('<$tag>', ({ configurations, markup, root, tag }) => {
     const element = mount();
     const before = part(element);
     element.remove();
-    element.configuration = second;
+    Object.assign(element, second);
     document.body.append(element);
     expect(element.outerHTML).toContain(markup[1]);
     expect(part(element)).toBe(before);
   });
 
-  it('shares the class attribute with the host', () => {
+  it('shares the class attribute with the host', async () => {
     const element = mount();
     const own = element.className;
     element.className = 'mine';
     expect(element.className.split(' ')).toEqual(['mine', ...own.split(' ')]);
-    element.configuration = second;
+    await update(element, second);
     expect(element.classList.contains('mine')).toBe(true);
   });
 

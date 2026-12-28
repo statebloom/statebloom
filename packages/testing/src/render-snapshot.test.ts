@@ -229,18 +229,6 @@ describe('renderSnapshot — normalization: comment nodes dropped', () => {
   });
 });
 
-describe('renderSnapshot — normalization: shadow roots not traversed', () => {
-  it('content inside an attached shadow root is invisible to the serializer', () => {
-    const root = document.createElement('div');
-    const shadow = root.attachShadow({ mode: 'open' });
-    const inner = document.createElement('span');
-    inner.textContent = 'hidden from render-snapshot';
-    shadow.append(inner);
-    document.body.append(root);
-    expect(renderSnapshot(root).text()).toBe('<div>');
-  });
-});
-
 describe('renderSnapshot — id stabilization (stableIds, default true)', () => {
   it('rewrites id + aria-controls to matching tokens by first-appearance order', () => {
     // "First-appearance" walks attributes in the same sorted order used for output (module header) —
@@ -452,6 +440,39 @@ describe('renderSnapshot — negative control (AC3): an UNRELATED attribute chan
     expect(diff).toContain('data-testid="card-root-v2"'); // and so is the unrelated one
     // A hand-written assertion of `expect(label.textContent).toBe('Total: 4')` alone would have
     // reported this test as green even though `data-testid` silently changed underneath it.
+  });
+});
+
+describe('renderSnapshot — shadow roots', () => {
+  // The shape of `<sb-select-trigger>` with an option chosen: the author's placeholder is in no slot
+  // and the chosen label is a text node of the shadow root.
+  it('serializes what an open shadow root shows, and follows a change of it', () => {
+    const root = el('<div><x-trigger><b>Size:</b>Choose…</x-trigger></div>');
+    document.body.append(root);
+    const host = root.firstElementChild!;
+    const shadow = host.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+    const before = document.createElement('slot');
+    const chosen = document.createTextNode('Large');
+    const fallback = document.createElement('slot');
+    fallback.innerHTML = '<i>required</i>';
+    shadow.innerHTML = '<style>b { color: red }</style>';
+    shadow.append(before, chosen, fallback);
+    before.assign(host.firstElementChild!);
+    const view = renderSnapshot(root);
+
+    expect(view.text()).toBe(
+      [
+        '<div>',
+        '  <x-trigger>',
+        '    <b>',
+        '      "Size:"',
+        '    "Large"',
+        '    <i>',
+        '      "required"',
+      ].join('\n')
+    );
+    chosen.data = 'Small';
+    expect(view.diff()).toBe('-     "Large"\n+     "Small"');
   });
 });
 

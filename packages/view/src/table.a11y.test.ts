@@ -51,6 +51,7 @@ function mount(opts: Partial<Parameters<typeof createTable<Row>>[0]> = {}): Tabl
     overscan: 2,
     rowHeight: ROW_H,
     viewportHeight: 100,
+    multiselectable: true,
     ...opts,
   });
   return current;
@@ -125,8 +126,8 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     await expect.element(headerCell(1)).toHaveAccessibleName('ID');
   });
 
-  it('takes the sort description from the options and removes it on destroy', async () => {
-    const table = mount({ sortDescription: 'Sortieren' });
+  it('takes the sort description from its messages and removes it on destroy', async () => {
+    const table = mount({ messages: { sort: 'Sortieren' } });
     await expect.element(headerCell(1)).toHaveAccessibleDescription('Sortieren');
     table.destroy();
     current = undefined;
@@ -434,7 +435,7 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
       expect(style.display).toBe('grid');
       // The declaration as written; a computed value would be the resolved track widths.
       expect(row.style.gridTemplateColumns).toBe('var(--vlist-cols, none)');
-      expect(style.overflow).toBe('hidden'); // a cell's long text never spills onto the next row
+      expect(style.overflow).toBe('clip'); // a cell's long text never spills onto the next row
       for (const cell of row.querySelectorAll<HTMLElement>('.cell')) {
         expect(getComputedStyle(cell).maxHeight).toBe('100%');
         expect(getComputedStyle(cell).minWidth).toBe('0px');
@@ -445,7 +446,10 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
 });
 
 describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinvented', () => {
-  it('keeps virtual-list’s aria-multiselectable seam', () => {
+  it('passes `multiselectable` to the virtual list', () => {
+    mount({ multiselectable: false });
+    expect(container.hasAttribute('aria-multiselectable')).toBe(false);
+    current?.destroy();
     mount();
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });

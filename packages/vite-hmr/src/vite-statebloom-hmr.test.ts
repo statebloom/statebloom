@@ -19,7 +19,7 @@ describe('injectDefineViewHmr', () => {
     expect(out).not.toBeNull();
     // Install runs before the module body (the runtime hook must be set before the defineView call).
     expect(out).toContain(
-      "import { installDefineViewHotReload as __statebloomInstallHmr, acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view';"
+      "import { installDefineViewHotReload as __statebloomInstallHmr, acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev';"
     );
     expect(out).toContain('__statebloomInstallHmr();');
     // Accept handler is appended, and it must be below the original defineView call.
@@ -128,6 +128,23 @@ describe('injectDefineViewHmr — type arguments and scope', () => {
     const out = injectDefineViewHmr(code, '/proj/src/v.ts');
     expect(out).not.toBeNull();
     expect(out).toContain('import.meta.hot.accept()'); // a top-level call is its own boundary
+  });
+
+  it.each([
+    ['a comment', '/* As in:\nconst X = defineView({});\n*/'],
+    ['a template literal', 'const sample = `\ndefineView({});\n`;'],
+  ])('does not take the text of %s for a top-level call', (_name, text) => {
+    const code = `${text}\nexport function defineX() { return defineView({ tag: 'x-y' }); }`;
+    const out = injectDefineViewHmr(code, '/proj/src/v.ts');
+    expect(out).toContain('__statebloomInstallHmr();');
+    expect(out).not.toContain('import.meta.hot.accept()');
+  });
+
+  it.each([
+    ['after another binding', `const TAG = 'x-y', X = defineView({ tag: TAG });`],
+    ['with a function type', `const X: Make<() => void> = defineView({ tag: 'x-y' });`],
+  ])('accepts a module with a top-level call %s', (_name, code) => {
+    expect(injectDefineViewHmr(code, '/proj/src/v.ts')).toContain('import.meta.hot.accept()');
   });
 
   it('does not wrap a workspace dependency outside src/', () => {

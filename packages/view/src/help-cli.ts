@@ -17,6 +17,9 @@ export interface ExportRecord {
   /** Module specifier that imports it (`@statebloom/view/forms`). */
   readonly importPath: string;
   readonly kind: string;
+  /** `core` for a name on the root entry of a package that is split into a core and advanced entries,
+   * `advanced` for its other names; absent for a package without that split. */
+  readonly level?: 'advanced' | 'core';
   readonly name: string;
   /** Declaration as printed in the API reference. */
   readonly signature: string;
@@ -29,6 +32,9 @@ export interface HelpIo {
   err(line: string): void;
   out(line: string): void;
 }
+
+/** The kinds of export that only a type import can name. */
+const TYPE_KINDS: ReadonlySet<string> = new Set(['interface', 'type']);
 
 /** How many description matches a lookup by concept prints. */
 const MAX_DESCRIBED = 5;
@@ -68,6 +74,13 @@ function printExport(record: ExportRecord, io: HelpIo): void {
   io.out(`${record.name}  (${record.kind}, from ${record.importPath})`);
   if (record.summary !== '') io.out(`  ${record.summary}`);
   for (const line of record.signature.split('\n')) io.out(`    ${line}`);
+  const keyword = TYPE_KINDS.has(record.kind) ? 'import type' : 'import';
+  io.out(`  Import: ${keyword} { ${record.name} } from '${record.importPath}';`);
+  // Whoever looks up a name has often just failed to import it from the root.
+  if (record.level === 'advanced') {
+    const root = record.importPath.split('/').slice(0, 2).join('/');
+    io.out(`  Level: advanced. ${root} itself does not export it.`);
+  } else if (record.level === 'core') io.out('  Level: core.');
   io.out(`  Docs: ${record.docs}`);
 }
 

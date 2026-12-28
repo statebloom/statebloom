@@ -150,6 +150,35 @@ describe('accessibility-claims', () => {
   });
 });
 
+describe('a claim that names a technology', () => {
+  // What a person did on a Mac says nothing about a phone or another technology.
+  const by = (root: string, tool: string, platform: string): Entry[] =>
+    human(root).map((entry) => ({
+      ...entry,
+      ...(platform === 'Android' || platform === 'iOS' ? { device: 'A phone' } : {}),
+      platform,
+      tool: { name: tool, version: '1' },
+    }));
+
+  it.each([
+    ['Tested with TalkBack.', 'TalkBack', 'Android'],
+    ['Works with Voice Control on a Mac.', 'Voice Control', 'macOS'],
+    ['The table works with screen magnifiers on Windows.', 'Magnifier', 'Windows'],
+    ['Tested with VoiceOver on iPhone.', 'VoiceOver', 'iOS'],
+  ])('"%s" needs a record of it, which a Mac record is not', (text, tool, platform) => {
+    const mac = recorded((root) => by(root, 'VoiceOver', 'macOS'));
+    expect(published('README.md', `${text}\n`, mac)).toMatchObject({
+      out: expect.stringContaining(`with ${tool} on ${platform}`),
+      status: 1,
+    });
+    const tried = recorded((root) => [
+      ...by(root, 'VoiceOver', 'macOS'),
+      ...by(root, tool, platform),
+    ]);
+    expect(published('README.md', `${text}\n`, tried)).toMatchObject({ status: 0 });
+  });
+});
+
 describe('what a claim needs', () => {
   const claim = (id: string) => {
     const found = CLAIMS.find((item) => item.id === id);

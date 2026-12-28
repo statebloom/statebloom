@@ -2,7 +2,7 @@
 // an unedited filled field shows. Real input, because a press moves focus by the engine's own rules.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { ComboboxElement, type ComboboxConfiguration } from './combobox.js';
+import { ComboboxElement, type ComboboxOption } from './combobox.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-combobox')) customElements.define('sb-combobox', ComboboxElement);
@@ -15,14 +15,14 @@ const CITIES = [
   { label: 'Madrid', value: 'mad' },
 ];
 
-function mount(extra: Partial<ComboboxConfiguration> = {}) {
+function mount(extra: Partial<ComboboxElement> = {}) {
   const el = document.createElement('sb-combobox') as ComboboxElement;
   const before = document.createElement('button');
   before.textContent = 'Before';
   // A field: WebKit leaves buttons out of the Tab order.
   const after = document.createElement('input');
+  Object.assign(el, { label: 'City', options: CITIES, ...extra });
   document.body.append(before, el, after);
-  el.configuration = { label: 'City', options: CITIES, ...extra };
   return {
     after,
     before,
@@ -155,7 +155,7 @@ describe('ComboboxElement: leaving an open list', () => {
   });
 });
 
-describe('ComboboxElement: a configuration assigned to an open list', () => {
+describe('ComboboxElement: options assigned while the list is open', () => {
   const [ams, ber, mad] = CITIES as [
     (typeof CITIES)[number],
     (typeof CITIES)[number],
@@ -165,13 +165,15 @@ describe('ComboboxElement: a configuration assigned to an open list', () => {
   const filler = Array.from({ length: 100 }, (_, i) => ({ label: `City ${i}`, value: `c${i}` }));
 
   /** Opens on a filled field, assigns `options`, and reports the highlight and what Enter commits. */
-  async function swap(options: ComboboxConfiguration['options'], typed = '') {
+  async function swap(options: readonly ComboboxOption[], typed = '') {
     const committed: string[] = [];
-    const { el, input } = mount({ onChange: (value) => committed.push(value), value: 'ber' });
+    const { el, input } = mount({ value: 'ber' });
+    el.addEventListener('change', () => committed.push(el.value));
     input.focus();
     if (typed === '') await userEvent.keyboard('{ArrowDown}');
     else await userEvent.keyboard(`{ControlOrMeta>}a{/ControlOrMeta}${typed}`);
-    el.configuration = { ...el.configuration!, options };
+    el.options = options;
+    await el.updateComplete;
     const mark = highlighted(el);
     expect(input.getAttribute('aria-activedescendant')).toBe(
       el.querySelector('[data-highlighted]')?.id ?? null
@@ -184,7 +186,7 @@ describe('ComboboxElement: a configuration assigned to an open list', () => {
     ['prepended', [aachen, ...CITIES]],
     ['reordered', [mad, ber, ams]],
   ])('keeps the highlight on its option when one is %s', async (_, options) => {
-    expect(await swap(options)).toEqual({ committed: ['ber'], mark: 'Berlin' });
+    expect(await swap(options)).toEqual({ committed: [], mark: 'Berlin' });
   });
 
   it.each([
@@ -258,15 +260,18 @@ describe('ComboboxElement: an unedited filled field', () => {
     expect(shown(el)).toHaveLength(3);
   });
 
-  it('shows the options of a replaced configuration and moves to a new value', () => {
+  it('shows new options in an open list, and closes it for a new value', async () => {
     const { el, input } = mount({ value: 'ber' });
     input.click();
-    const options = [...CITIES, { label: 'Oslo', value: 'osl' }];
-    el.configuration = { ...el.configuration!, options };
+    el.options = [...CITIES, { label: 'Oslo', value: 'osl' }];
+    await el.updateComplete;
     expect(shown(el)).toEqual(['Amsterdam', 'Berlin', 'Madrid', 'Oslo']);
     expect(highlighted(el)).toBe('Berlin');
-    el.configuration = { ...el.configuration, value: 'osl' };
-    expect(shown(el)).toHaveLength(4);
+    el.value = 'osl';
+    await el.updateComplete;
+    expect(input.value).toBe('Oslo');
+    expect(shown(el)).toEqual([]);
+    input.click();
     expect(highlighted(el)).toBe('Oslo');
   });
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Real-browser, packed-tarball proof that the no-build StateBloom island
-// (examples/statebloom-island/index.html) mounts, styles, and hydrates a real @statebloom/ui
-// element outside the pnpm workspace.
+// (examples/statebloom-island/index.html) upgrades and styles real @statebloom/ui fields written
+// in HTML, outside the pnpm workspace.
 //
 // Unlike create-statebloom-nobuild-check.mjs (which vendors only lit-html and resolves it via
 // esm.sh), this script vendors the whole dependency closure of @statebloom/ui: the packages its
@@ -315,7 +315,7 @@ function addPagePatternEntries(importMapImports, html, specifier, manifest, urlP
       const resolved = resolveConditionalExportTarget(target);
       if (!resolved) continue;
       const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-      const file = resolved.replace('*', match).replace(/^\.\//, '');
+      const file = resolved.replaceAll('*', () => match).replace(/^\.\//, '');
       importMapImports[imported] = `${urlPrefix}${file}`;
       break;
     }
@@ -417,22 +417,20 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
     `<script type="importmap">${JSON.stringify({ imports: importMapImports })}</script>`
   );
 
-  // The shipped page's <link rel="stylesheet"> points at a CDN URL for the published no-build
-  // story; this harness rewrites it to the local extracted styles.css too, so the proof does not
-  // depend on network reachability. Guarded like the import-map rewrite above: `String.replace`
-  // returns the input unchanged on a non-match, which would leave the CDN URL in place and make
-  // this script fetch it over the network, against its own offline design (and produce a
-  // misleading "styles.css likely failed to load" error if that fetch failed).
-  const stylesheetLinkPattern = /<link rel="stylesheet" href="[^"]*" \/>/;
-  if (!stylesheetLinkPattern.test(originalHtml)) {
-    throw new Error(
-      `${ISLAND_HTML_SRC} has no <link rel="stylesheet" href="..." /> tag to rewrite`
-    );
-  }
-  const rewrittenHtmlWithLocalStyles = rewrittenHtml.replace(
+  // The shipped page's stylesheet links point at CDN URLs for the published no-build story; this
+  // harness rewrites them to the local extracted files, so the proof does not depend on network
+  // reachability. Guarded like the import-map rewrite above: `String.replace` returns the input
+  // unchanged on a non-match, which would leave a CDN URL in place and make this script fetch it
+  // over the network, against its own offline design.
+  const stylesheetLinkPattern =
+    /(<link rel="stylesheet" href=")https:\/\/esm\.sh\/@statebloom\/ui@[^/"]+\/([^"]+\.css)/g;
+  const rewrittenHtmlWithLocalStyles = rewrittenHtml.replaceAll(
     stylesheetLinkPattern,
-    '<link rel="stylesheet" href="/ui-package/package/styles.css" />'
+    '$1/ui-package/package/$2'
   );
+  if (/<link rel="stylesheet" href="https?:/.test(rewrittenHtmlWithLocalStyles)) {
+    throw new Error(`${ISLAND_HTML_SRC} links a stylesheet this harness did not rewrite`);
+  }
 
   await writeFile(join(serverRoot, 'index.html'), rewrittenHtmlWithLocalStyles, 'utf8');
 
@@ -488,11 +486,11 @@ function formatDiagnostics({ pageErrors, consoleErrors, failedRequests }) {
 const INITIAL_VALUE = 'Ada Lovelace';
 
 /**
- * The full conformance proof: the page loads with zero console errors, server-rendered initial
- * state hydrates, a real resolved computed style proves styles.css shipped usable CSS (not just
- * that the class names are present in markup), the page's own unlayered CSS beats a primitive
- * utility although it loads first, and clearing the field and leaving it flips both
- * the visible border color and aria-invalid.
+ * The full conformance proof: the page loads with zero console errors, the server-rendered fields
+ * upgrade from their HTML alone, a real resolved computed style proves styles.css shipped usable CSS
+ * (not just that the class names are present in markup), the page's own unlayered CSS beats a
+ * primitive utility although it loads first, the field the server marked invalid looks and reads
+ * invalid, and the plain form validates and submits both fields.
  */
 async function runBrowserCheck(baseUrl) {
   const browser = await chromium.launch();
@@ -513,17 +511,18 @@ async function runBrowserCheck(baseUrl) {
     });
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
-    await page.waitForSelector('sb-input', { timeout: 10_000 });
-    // `<sb-input>` renders its real `<input>` into the light DOM (ADR-0008), so there is no shadow
-    // root to pierce.
-    const inputSelector = 'sb-input input';
-    await page.waitForSelector(inputSelector, { timeout: 10_000 });
+    // The classes are the element's: the first `<input>` is in the page before the module runs.
+    // `<sb-input>` styles and renders in the light DOM (ADR-0008), so there is no shadow root.
+    const nameSelector = 'sb-input input[name="full_name"]';
+    const emailSelector = 'sb-input:defined input[type="email"]';
+    await page.waitForSelector(`${nameSelector}[class]`, { timeout: 10_000 });
+    await page.waitForSelector(emailSelector, { timeout: 10_000 });
 
-    // 1. Server-rendered initial state hydrates.
-    const initialValue = await page.inputValue(inputSelector);
+    // 1. The server-rendered values are there.
+    const initialValue = await page.inputValue(nameSelector);
     if (initialValue !== INITIAL_VALUE) {
       throw new Error(
-        `initial hydration mismatch: expected ${JSON.stringify(INITIAL_VALUE)}, got ${JSON.stringify(initialValue)}`
+        `initial value mismatch: expected ${JSON.stringify(INITIAL_VALUE)}, got ${JSON.stringify(initialValue)}`
       );
     }
 
@@ -536,7 +535,7 @@ async function runBrowserCheck(baseUrl) {
     // `getComputedStyle`/`document` are real browser globals there, not undefined references in
     // this file.
     const initialBackground = await page.$eval(
-      inputSelector,
+      nameSelector,
       // oxlint-disable-next-line no-undef -- see comment above
       (el) => getComputedStyle(el).backgroundColor
     );
@@ -552,14 +551,14 @@ async function runBrowserCheck(baseUrl) {
     }
 
     // 2b. The page's own plain-CSS override wins. index.html's `<style>` (before the stylesheet
-    //    link, unlayered) colours the label `var(--accent-strong)` against the label's own
+    //    link, unlayered) colours the label `var(--sb-accent-strong)` against the label's own
     //    `text-app-fg` utility. It wins only because styles.css puts its utilities in a cascade
     //    layer; with unlayered utilities the utility's class selector would beat it. The expected
     //    colour is read off a probe element, so it is compared as a computed colour, not as text.
     const labelColours = await page.$eval('sb-input label', (label) => {
       // oxlint-disable-next-line no-undef -- see comment above
       const probe = document.createElement('span');
-      probe.style.color = 'var(--accent-strong)';
+      probe.style.color = 'var(--sb-accent-strong)';
       label.append(probe);
       const colours = {
         // oxlint-disable-next-line no-undef -- see comment above
@@ -578,69 +577,48 @@ async function runBrowserCheck(baseUrl) {
       );
     }
 
-    // 3. Clearing the field and leaving it (focusout, not blur: blur does not bubble) flips
-    //    validity, in both the DOM channel (data-invalid) and the visible style (border color).
+    // 3. `invalid` in the HTML reaches the accessibility channel and the visible border.
     const validBorderColor = await page.$eval(
-      inputSelector,
+      nameSelector,
       // oxlint-disable-next-line no-undef -- see comment above
       (el) => getComputedStyle(el).borderColor
     );
-
-    await page.click(inputSelector);
-    await page.fill(inputSelector, '');
-
-    // 3a. Before the focusout below fires, the field must not yet be marked invalid. This proves
-    //    index.html's `touched` gate is real, not just that the end state (after leaving the
-    //    field) matches regardless of when it flips. `onInput` fires on every keystroke, so a
-    //    script that recomputed `invalid` unconditionally would already show invalid here, before
-    //    the user has left the field.
-    const preBlurAriaInvalid = await page.getAttribute(inputSelector, 'aria-invalid');
-    const preBlurDataInvalid = await page.$eval(
-      inputSelector,
-      // oxlint-disable-next-line no-undef -- see comment above
-      (el) => el.closest('sb-input')?.hasAttribute('data-invalid') ?? false
-    );
-    if (preBlurDataInvalid || preBlurAriaInvalid === 'true') {
-      throw new Error(
-        `expected the field to NOT be marked invalid immediately after clearing it, before ` +
-          `focusout (data-invalid=${preBlurDataInvalid}, aria-invalid=${JSON.stringify(preBlurAriaInvalid)}) — ` +
-          `index.html's blur-gated ("touched") validation is not working as claimed`
-      );
-    }
-
-    // Tab away to move focus elsewhere, firing focusout on the input. Not
-    // `page.locator('body').click()`: the field fills nearly the whole <body> here, so a click at
-    // body's bounding-box centre lands on the input itself (the two bounding boxes are nearly
-    // identical) and never blurs anything. That is the kind of false pass the pre-focusout
-    // assertion above catches if these two steps are ever reordered.
-    await page.keyboard.press('Tab');
-
-    await page.waitForFunction(
-      (selector) =>
-        // oxlint-disable-next-line no-undef -- see comment above
-        document.querySelector(selector)?.closest('sb-input')?.hasAttribute('data-invalid'),
-      inputSelector,
-      { timeout: 10_000 }
-    );
-
     const invalidBorderColor = await page.$eval(
-      inputSelector,
+      emailSelector,
       // oxlint-disable-next-line no-undef -- see comment above
       (el) => getComputedStyle(el).borderColor
     );
     if (invalidBorderColor === validBorderColor) {
       throw new Error(
-        `expected the invalid state's border-color to differ from the valid state's ` +
-          `(${JSON.stringify(validBorderColor)}), but both were the same — the invalid:border-destructive ` +
+        `expected the invalid field's border-color to differ from the valid field's ` +
+          `(${JSON.stringify(validBorderColor)}), but both were the same — the border-destructive ` +
           `utility likely never resolved`
       );
     }
-
-    const ariaInvalid = await page.getAttribute(inputSelector, 'aria-invalid');
+    const ariaInvalid = await page.getAttribute(emailSelector, 'aria-invalid');
     if (ariaInvalid !== 'true') {
       throw new Error(
-        `expected aria-invalid="true" after clearing a required field, got ${JSON.stringify(ariaInvalid)}`
+        `expected aria-invalid="true" on the field the page marked invalid, got ${JSON.stringify(ariaInvalid)}`
       );
+    }
+
+    // 4. The plain form validates the empty required field and submits both fields once.
+    await page.fill(nameSelector, '');
+    const emptyIsValid = await page.$eval('#profile', (form) => form.checkValidity());
+    if (emptyIsValid) throw new Error('expected the empty required name to make the form invalid');
+    await page.fill(nameSelector, INITIAL_VALUE);
+    const entries = await page.$eval('#profile', (form) =>
+      // oxlint-disable-next-line no-undef -- see comment above
+      new URLSearchParams(new FormData(form)).toString()
+    );
+    const expected = new URLSearchParams({
+      email: 'ada@example',
+      full_name: INITIAL_VALUE,
+    }).toString();
+    const sorted = new URLSearchParams(entries);
+    sorted.sort();
+    if (sorted.toString() !== expected) {
+      throw new Error(`expected the form to hold ${expected}, got ${sorted.toString()}`);
     }
 
     if (pageErrors.length > 0 || consoleErrors.length > 0 || failedRequests.length > 0) {
@@ -648,9 +626,9 @@ async function runBrowserCheck(baseUrl) {
     }
 
     console.log(
-      `[browser-check] hydration OK (initial value "${initialValue}"), real styling OK ` +
+      `[browser-check] initial value "${initialValue}" OK, real styling OK ` +
         `(bg ${initialBackground}), plain-CSS override OK (label ${labelColours.label}), ` +
-        `validity toggle OK (${validBorderColor} -> ${invalidBorderColor}, aria-invalid=true)`
+        `invalid state OK (${validBorderColor} vs ${invalidBorderColor}), form entries OK`
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

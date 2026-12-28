@@ -4,21 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>StateBloom app</title>
-    <!--
-      The skip link (added by src/app.ts) is hidden until it has focus. This scaffold ships no
-      stylesheet, so this rule stands in for the `sr-only` utility the link's class names. With
-      Tailwind in the project, delete it.
-    -->
-    <style>
-      .sr-only:not(:focus) {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/app.css" />
+    <!-- Not a module: it has to run when the module below does not. -->
+    <script vite-ignore src="/load-failure.js"></script>
   </head>
   <body>
     <!--
@@ -27,6 +15,14 @@
     -->
     <main id="main-content" tabindex="-1">
       <h1>StateBloom</h1>
+
+      <noscript>
+        <p>This app needs JavaScript. Turn it on in your browser, then reload the page.</p>
+      </noscript>
+      <!-- Shown by public/load-failure.js, and removed by src/app.ts once the app has mounted. -->
+      <p id="app-failed" role="alert" hidden>
+        The app could not start. Reload the page. If that does not help, check your connection.
+      </p>
 
       <!--
         The custom elements are declared here, unregistered. `src/app.ts` (loaded as a module below)

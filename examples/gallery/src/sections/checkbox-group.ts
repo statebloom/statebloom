@@ -5,21 +5,27 @@ import {
   checkboxGroupSummaryState,
   defineCheckboxGroup,
 } from '@statebloom/ui/checkbox-group';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
+import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
-const ITEMS: readonly CheckboxGroupItem[] = [
+const CHANNELS: readonly CheckboxGroupItem[] = [
   { checked: true, label: 'Email', value: 'email' },
-  { checked: false, label: 'Text message', value: 'sms' },
-  { checked: false, label: 'Push notification', value: 'push' },
-  { checked: false, disabled: true, label: 'Postal mail (not available)', value: 'post' },
+  { label: 'Text message', value: 'sms' },
+  { label: 'Push notification', value: 'push' },
+  { disabled: true, label: 'Postal mail (not available)', value: 'post' },
+];
+const TEAMS: readonly CheckboxGroupItem[] = [
+  { label: 'Sales', value: 'sales' },
+  { label: 'Support', value: 'support' },
 ];
 
-function summary(items: readonly CheckboxGroupItem[]): string {
-  const state = checkboxGroupSummaryState(items);
-  const chosen = items.filter((item) => item.checked).map((item) => item.value);
-  return `${state}, [${chosen.join(', ')}]`;
+function summary(items: readonly CheckboxGroupItem[], value: readonly string[]): string {
+  const state = checkboxGroupSummaryState(
+    items.map((item) => ({ ...item, checked: value.includes(item.value) }))
+  );
+  return `${state}, [${value.join(', ')}]`;
 }
 
 export const section: GallerySection = {
@@ -38,70 +44,54 @@ export const section: GallerySection = {
   ],
   render: () => {
     defineCheckboxGroup(); // registers <sb-checkbox-group>
-    const items = signal<readonly CheckboxGroupItem[]>(ITEMS);
-    const handle = checkboxGroup({
-      items: ITEMS,
-      label: 'Notify me by',
-      name: 'channel',
-      onChange: (next) => items.set(next),
-    });
-    const teams = signal<readonly CheckboxGroupItem[]>([
-      { checked: true, label: 'Sales', value: 'sales' },
-      { checked: false, label: 'Support', value: 'support' },
-    ]);
+    const channels = signal<readonly string[]>(['email']);
+    const teams = signal<readonly string[]>(['sales']);
     const element = document.createElement('sb-checkbox-group');
-    element.configuration = { items: teams(), label: 'Share with' };
-    element.addEventListener('items-change', (event) => teams.set(event.detail.items));
-    const disabled = checkboxGroup({
-      disabled: true,
-      items: [
-        { checked: true, label: 'Weekly digest', value: 'digest' },
-        { checked: false, label: 'Release notes', value: 'releases' },
-      ],
-      label: 'Subscriptions (locked)',
-      onChange: () => undefined,
-    });
-    const card = checkboxGroup({
-      items: [
-        { checked: false, label: 'Research', value: 'research' },
-        { checked: true, label: 'Design', value: 'design' },
-      ],
-      label: 'Teams',
-      onChange: () => undefined,
-      selectAllLabel: 'All teams',
-      layout: 'card',
-    });
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Select all with a mixed state</h3>
-        ${handle.element} ${readout('Summary and value', () => summary(items()))}
-        <div class="gallery-row">
-          ${button(
-            {
-              on: {
-                click: () => {
-                  const next = ITEMS.map((item) => ({ ...item, checked: item.value === 'push' }));
-                  handle.update(next);
-                  items.set(next);
-                },
-              },
-              variant: 'outline',
-            },
-            'Set from code'
-          )}
+    Object.assign(element, { defaultValue: teams(), items: TEAMS, label: 'Share with' });
+    element.addEventListener('change', () => teams.set(element.value));
+    return html`<div class="sb-stack">
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Select all with a mixed state</h3>
+        ${live(() =>
+          checkboxGroup({
+            items: CHANNELS,
+            label: 'Notify me by',
+            name: 'channel',
+            onChange: (next) => channels.set(next),
+            value: channels(),
+          })
+        )}
+        ${readout('Summary and value', () => summary(CHANNELS, channels()))}
+        <div class="sb-cluster">
+          ${button({ onClick: () => channels.set(['push']), variant: 'outline' }, 'Set from code')}
         </div>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Disabled group</h3>
-        ${disabled.element}
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
+        ${checkboxGroup({
+          disabled: true,
+          items: [
+            { checked: true, label: 'Weekly digest', value: 'digest' },
+            { label: 'Release notes', value: 'releases' },
+          ],
+          label: 'Subscriptions (locked)',
+        })}
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Card layout, custom summary label</h3>
-        ${card.element}
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Card layout, custom summary label</h3>
+        ${checkboxGroup({
+          items: [
+            { label: 'Research', value: 'research' },
+            { checked: true, label: 'Design', value: 'design' },
+          ],
+          label: 'Teams',
+          layout: 'card',
+          selectAllLabel: 'All teams',
+        })}
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">As an element</h3>
-        ${element} ${readout('Value', () => summary(teams()))}
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Without a lit template</h3>
+        ${element} ${readout('Value', () => summary(TEAMS, teams()))}
       </div>
     </div>`;
   },

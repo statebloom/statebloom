@@ -25,23 +25,33 @@
 //     default, with the default prefix `sb`) and the class, which must be declared in the same
 //     file. A tag expression it cannot evaluate throws, so a new registration style fails here
 //     rather than disappearing from the manifest. Classes are listed in registration order.
-//   - `static observedAttributes` (a getter or a property whose value is an array of string
-//     literals): the attributes. A class that does not declare one inherits its same-file base's.
+//   - a class that extends `declaredElement(name)` or `declaredOptions(name, Base)`: the
+//     `declareElement({…})` call the constant `name` holds. It gives the attributes, the options as properties, the events, the `size` values and
+//     the descriptions (the comment on each entry). Its entries have to be literals; `…spread` of a
+//     constant of the package and a constant list of choices are followed. An entry it cannot read
+//     throws. The class's own members are read as below.
+//   - for any other class, `static observedAttributes` (a getter or a property whose value is an array of string
+//     literals): the attributes. A class that does not declare one inherits its same-file base's. An
+//     attribute the class only reads, `this.getAttribute('name')` or `this.hasAttribute('name')`, is one
+//     too; `role`, `tabindex`, `dir`, `class`, `id` and `aria-*` are HTML's own and are left out. An
+//     attribute read with `hasAttribute` alone is a boolean.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
-//     properties. A getter without a setter is `readonly`. A class that extends one of the
-//     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
-//     its own `configuration` gets one typed `Config`. A base class in another file is followed when
-//     that file registers an element too (`GridElement`, which `sb-table` shares).
-//   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
+//     properties. A getter without a setter is `readonly`. One of the
+//     `MESSAGE_BASES` types `messages` with a type argument.
+//   - a class that extends `formControl(Base)` is read as one that extends `Base`. Such a class, and one
+//     that extends `FormAssociatedElement`, also gets the public members of `FormControlElement` (and
+//     of that base) and the form attributes, unless its declaration lists them.
+//   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events. A call to
+//     `reportInput`, `reportChange` or `reportChoice` there declares `input`, `change` or both.
 //   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`. For a class
 //     that extends a base in another package (`ui` extending `view`'s `FormAssociatedElement`), the
-//     base's states are read from that package's sources.
+//     base's states and members are read from that package's sources.
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
 //     module-wide, because a module's styles are shared by its classes; a property read only inside
 //     a utility class name (`bg-accent`) is not seen.
-//   - `data-*` names in string and template literals of the module, and the `size` values of the
-//     element's configuration interface: the README table only. They are not in the manifest, which
-//     has no field for an attribute the element writes but never reads.
+//   - `data-*` names in string and template literals of the module, and the choices of a declared
+//     `size` option: the README table only. They are not in the manifest, which has no field for an
+//     attribute the element writes but never reads.
 // Descriptions come from the first paragraph of the member's own JSDoc; a member without one has
 // none. Slots and parts are empty on purpose (light DOM, no `part` attribute).
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -82,16 +92,20 @@ export const ELEMENT_MANIFEST_ARTIFACTS = [
 const DEFAULT_PREFIX = 'sb';
 const SUFFIX_NOTE =
   'The tag is configurable — pass a different value to the factory to override it.';
-const CONFIGURATION_NOTE =
-  "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.";
 
-/** Generic base classes, with the index of the type argument that types their `configuration`. */
-const CONFIGURATION_BASES = new Map([
-  ['ConfigurationElement', 0],
-  ['FormAssociatedElement', 0],
-  ['GridElement', 2],
-  ['TemplateElement', 0],
-]);
+/** Generic base classes with a `messages` property: the index of the type argument that types it, and
+ * its default. */
+const MESSAGE_BASES = new Map([['FormAssociatedElement', { index: 3, initial: 'FormMessages' }]]);
+const MESSAGES_NOTE = 'Overrides the built-in text for this element.';
+
+/** The mixin that adds the form members, the class that has them, and the base class made with it. */
+const FORM_MIXIN = 'formControl';
+const FORM_MEMBERS = 'FormControlElement';
+const FORM_BASE = 'FormAssociatedElement';
+/** The mixin that adds declared options to a base class of its own. */
+const OPTIONS_MIXIN = 'declaredOptions';
+/** The attributes every form control takes. */
+const FORM_ATTRIBUTES = { disabled: 'boolean', name: 'string', required: 'boolean' };
 
 // ── Source reading ───────────────────────────────────────────────────────────
 
@@ -253,22 +267,39 @@ function findRegistrations(sf) {
   return found;
 }
 
+/** The expression a class extends. */
+const heritageOf = (cls) =>
+  cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+
+/** What a class extends, as `{ expression, typeArguments }`, without the mixin around it. */
+function extendsOf(cls) {
+  const type = heritageOf(cls);
+  const call = type?.expression;
+  if (call === undefined || !ts.isCallExpression(call)) return type;
+  const mixin = call.expression.getText();
+  if (mixin !== FORM_MIXIN && mixin !== OPTIONS_MIXIN) return type;
+  const base = call.arguments[mixin === OPTIONS_MIXIN ? 1 : 0];
+  return ts.isExpressionWithTypeArguments(base) ? base : { expression: base };
+}
+
+const isFormControl = (cls) =>
+  heritageOf(cls)?.expression.getText().startsWith(`${FORM_MIXIN}(`) === true ||
+  extendsOf(cls)?.expression.getText() === FORM_BASE;
+
 /** `[derived, …bases]` of a class through the `extends` clauses that name one of `classes`. */
 function classChain(classes, cls) {
   const chain = [];
   let current = cls;
   while (current !== undefined && !chain.includes(current)) {
     chain.push(current);
-    const base = current.heritageClauses?.find(
-      (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
-    )?.types[0]?.expression;
+    const base = extendsOf(current)?.expression;
     current = base !== undefined && ts.isIdentifier(base) ? classes.get(base.text) : undefined;
   }
   return chain;
 }
 
 function superclassOf(cls) {
-  const type = cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+  const type = extendsOf(cls);
   return type === undefined ? undefined : { name: type.expression.getText(), type };
 }
 
@@ -309,6 +340,307 @@ function observedAttributesOf(sf, chain) {
   return [];
 }
 
+/** Attributes of every element, which a class reads without offering them as options. */
+const GLOBAL_ATTRIBUTE = /^(?:role|tabindex|dir|class|id|aria-.*)$/;
+
+/**
+ * The attributes of a class without a declaration: those it observes, then those it only reads from
+ * its own tag, such as one that counts on connect alone.
+ */
+function classAttributes(sf, chain) {
+  const reads = new Map();
+  const visit = (n) => {
+    if (
+      ts.isCallExpression(n) &&
+      ts.isPropertyAccessExpression(n.expression) &&
+      n.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      ['getAttribute', 'hasAttribute'].includes(n.expression.name.text)
+    ) {
+      const name = stringLiteralValue(n.arguments[0]);
+      if (name !== undefined) {
+        reads.set(name, (reads.get(name) ?? true) && n.expression.name.text === 'hasAttribute');
+      }
+    }
+    n.forEachChild(visit);
+  };
+  for (const cls of chain) visit(cls);
+  const observed = observedAttributesOf(sf, chain);
+  const readOnly = [...reads.keys()].filter(
+    (name) => !observed.includes(name) && !GLOBAL_ATTRIBUTE.test(name)
+  );
+  return [...observed, ...readOnly].map((name) => ({
+    name,
+    // HTML's own, such as an observed `aria-labelledby`, take a string however they are read.
+    type: { text: reads.get(name) === true && !GLOBAL_ATTRIBUTE.test(name) ? 'boolean' : 'string' },
+  }));
+}
+
+/** Skip `as const`, `satisfies T` and parentheses. */
+function unwrap(node) {
+  return node !== undefined &&
+    (ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isParenthesizedExpression(node))
+    ? unwrap(node.expression)
+    : node;
+}
+
+/** The value of a literal string, number or boolean, or `undefined`. */
+function literalValue(node) {
+  if (node === undefined) return undefined;
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (ts.isNumericLiteral(node)) return Number(node.text);
+  if (
+    ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(node.operand)
+  ) {
+    return -Number(node.operand.text);
+  }
+  return stringLiteralValue(node);
+}
+
+/** The top-level constants of a file, as `[name, variable declaration]`. */
+const constantsOf = (sf) =>
+  sf.statements
+    .filter((statement) => ts.isVariableStatement(statement))
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .filter((declaration) => ts.isIdentifier(declaration.name))
+    .map((declaration) => [declaration.name.text, declaration]);
+
+/** The type of a platform event an element can declare as `'native'`. */
+const NATIVE_EVENTS = { change: 'Event', click: 'PointerEvent', input: 'InputEvent' };
+
+/** The events a call to one of the shared value reporters fires (`forms/value-events.ts`). */
+const VALUE_REPORTERS = {
+  reportChange: ['change'],
+  reportChoice: ['input', 'change'],
+  reportInput: ['input'],
+};
+const VALUE_EVENTS = {
+  change: 'The value is committed.',
+  input: 'The value changes.',
+};
+
+/** The `declareElement({…})` object behind a class that extends `declaredElement(name)` or
+ * `declaredOptions(name, Base)`, or `undefined`. */
+function declarationOf(chain, constants, path) {
+  for (const cls of chain) {
+    const call = [superclassOf(cls)?.type.expression, heritageOf(cls)?.expression].find(
+      (node) =>
+        node !== undefined &&
+        ts.isCallExpression(node) &&
+        ['declaredElement', OPTIONS_MIXIN].includes(node.expression.getText())
+    );
+    if (call === undefined) continue;
+    const name = call.arguments[0]?.getText();
+    const declare = unwrap(constants.get(name)?.initializer);
+    if (
+      declare === undefined ||
+      !ts.isCallExpression(declare) ||
+      declare.expression.getText() !== 'declareElement' ||
+      !ts.isObjectLiteralExpression(declare.arguments[0])
+    ) {
+      throw new Error(
+        `gen-element-manifests: ${path}: \`${name}\` is not a constant that holds \`declareElement({ … })\`.`
+      );
+    }
+    return declare.arguments[0];
+  }
+  return undefined;
+}
+
+/** What a declaration says, in the shape `scanParsed` returns for an element. */
+function readDeclaration(object, constants, path) {
+  const fail = (what, node) => {
+    throw new Error(
+      `gen-element-manifests: ${path}: cannot read ${what} from \`${squash(node.getText()).slice(0, 80)}\`. ` +
+        'Write it as a literal, or teach scripts/gen-element-manifests.mjs the new form.'
+    );
+  };
+  /** The entries of an object literal, with those of the constants it spreads. */
+  const entriesOf = (node) => {
+    const target = unwrap(node);
+    if (target === undefined) return [];
+    if (!ts.isObjectLiteralExpression(target)) return fail('an object', target);
+    return target.properties.flatMap((entry) => {
+      if (ts.isSpreadAssignment(entry)) {
+        const spread = constants.get(entry.expression.getText())?.initializer;
+        return spread === undefined ? fail('a spread', entry) : entriesOf(spread);
+      }
+      if (!ts.isPropertyAssignment(entry)) return fail('an entry', entry);
+      const name = ts.isIdentifier(entry.name) ? entry.name.text : stringLiteralValue(entry.name);
+      return [{ name, node: entry, value: entry.initializer }];
+    });
+  };
+  const strings = (node, what) => {
+    const target = unwrap(node);
+    const list =
+      target !== undefined && ts.isIdentifier(target)
+        ? constants.get(target.text)?.initializer
+        : target;
+    return stringArray(unwrap(list)) ?? fail(what, node);
+  };
+  const top = new Map(entriesOf(object).map(({ name, value }) => [name, value]));
+  const attributes = [];
+  const members = [];
+  const quoted = (value) => (typeof value === 'string' ? `'${value}'` : String(value));
+  let sizes = [];
+
+  const addOption = ({ name, node, value }) => {
+    const description = docOf(node.getSourceFile(), node).summary;
+    const target = unwrap(value);
+    let fields = new Map();
+    let initial = literalValue(target);
+    let choices;
+    if (ts.isObjectLiteralExpression(target)) {
+      fields = new Map(entriesOf(target).map((entry) => [entry.name, unwrap(entry.value)]));
+      if (fields.has('default')) {
+        initial = literalValue(fields.get('default')) ?? fail(`the default of "${name}"`, target);
+      }
+      const type = fields.get('type');
+      if (type !== undefined && !ts.isStringLiteral(type)) {
+        choices = strings(type, `the choices of "${name}"`);
+      }
+    } else if (ts.isCallExpression(target) && target.expression.getText() === 'enumProp') {
+      choices = strings(target.arguments[0], `the choices of "${name}"`);
+      initial = literalValue(target.arguments[1]) ?? fail(`the default of "${name}"`, target);
+    } else if (initial === undefined) {
+      fail(`the option "${name}"`, target);
+    }
+    const declared = stringLiteralValue(fields.get('type'));
+    const attributeType =
+      choices?.map(quoted).join(' | ') ??
+      (declared === 'length'
+        ? 'number | string'
+        : initial === undefined
+          ? (declared ?? fail(`the type of "${name}"`, target))
+          : typeof initial);
+    if (name === 'size' && choices !== undefined) sizes = choices;
+    const pair = fields.has('pairAttributes')
+      ? strings(fields.get('pairAttributes'), `the attributes of "${name}"`)
+      : [];
+    const type = [
+      attributeType,
+      ...(fields.has('rich') ? ['ElementContent'] : []),
+      ...(pair.length > 0 ? [`readonly [${attributeType}, ${attributeType}]`] : []),
+      ...(fields.has('nullable') ? ['null'] : initial === undefined ? ['undefined'] : []),
+    ].join(' | ');
+    const shared = {
+      ...(description !== '' && { description }),
+      ...(initial !== undefined && { default: quoted(initial) }),
+    };
+    const reflects = fields.get('reflect')?.kind === ts.SyntaxKind.TrueKeyword;
+    const defaultProperty = stringLiteralValue(fields.get('defaultProperty'));
+    const names = [
+      stringLiteralValue(fields.get('attribute')) ??
+        name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+      ...pair,
+    ];
+    for (const attribute of names) {
+      attributes.push({
+        name: attribute,
+        type: { text: attributeType },
+        ...shared,
+        fieldName: defaultProperty ?? name,
+      });
+    }
+    members.push({
+      kind: 'field',
+      name,
+      type: { text: type },
+      ...shared,
+      ...(reflects && { reflects }),
+    });
+    if (defaultProperty !== undefined) {
+      members.push({
+        kind: 'field',
+        name: defaultProperty,
+        type: { text: type },
+        description: `The \`${name}\` until it is changed, and after a form reset.`,
+        ...('default' in shared && { default: shared.default }),
+      });
+    }
+  };
+
+  for (const entry of entriesOf(top.get('props'))) addOption(entry);
+  for (const { name, node, value } of entriesOf(top.get('properties'))) {
+    const initial = literalValue(value);
+    if (!ts.isAsExpression(value) && initial === undefined) fail(`the type of "${name}"`, value);
+    const description = docOf(node.getSourceFile(), node).summary;
+    members.push({
+      kind: 'field',
+      name,
+      type: { text: ts.isAsExpression(value) ? squash(value.type.getText()) : typeof initial },
+      ...(description !== '' && { description }),
+    });
+  }
+  const messages = top.get('messages');
+  if (messages !== undefined) {
+    const type = constants.get(messages.getText())?.type;
+    if (type === undefined || type.typeArguments?.length !== 1) {
+      fail('the messages, which have to be a constant typed `MessageSource<…>`,', messages);
+    }
+    members.push({
+      kind: 'field',
+      name: 'messages',
+      type: { text: `Partial<${squash(type.typeArguments[0].getText())}> | undefined` },
+      description: MESSAGES_NOTE,
+    });
+  }
+  const text = (name, attribute, description) => {
+    attributes.push({ name: attribute, type: { text: 'string' }, description, fieldName: name });
+    members.push({ kind: 'field', name, type: { text: 'string | undefined' }, description });
+  };
+  if (literalValue(top.get('rootClass')) === true) {
+    text('rootClass', 'root-class', 'Classes for the root the element renders.');
+  }
+  text('testId', 'test-id', 'The `data-testid` of the root the element renders.');
+  for (const node of unwrap(top.get('tagAttributes'))?.elements ?? []) {
+    const description = docOf(node.getSourceFile(), node).summary;
+    attributes.push({
+      name: stringLiteralValue(node) ?? fail('an attribute of the tag', node),
+      type: { text: 'string' },
+      ...(description !== '' && { description }),
+    });
+  }
+  attributes.push({
+    name: 'defer-hydration',
+    type: { text: 'boolean' },
+    description: 'Keeps the element inactive until the attribute is removed.',
+  });
+  members.push({
+    kind: 'field',
+    name: 'updateComplete',
+    type: { text: 'Promise<void>' },
+    description: 'Resolves after the pending render.',
+    readonly: true,
+  });
+
+  const events = entriesOf(top.get('events')).map(({ name, node, value }) => {
+    const description = docOf(node.getSourceFile(), node).summary;
+    if (stringLiteralValue(value) === 'native') {
+      const type = NATIVE_EVENTS[name] ?? fail(`the type of the native event "${name}"`, node);
+      return { name, type: { text: type }, description: description || 'The native event.' };
+    }
+    if (!ts.isCallExpression(value) || value.expression.getText() !== 'eventType') {
+      return fail(`the event "${name}"`, value);
+    }
+    const detail = value.typeArguments?.[0];
+    const init = new Map(entriesOf(value.arguments[0]).map((entry) => [entry.name, entry.value]));
+    const flag = (key, fallback) => `${key}: ${literalValue(init.get(key)) ?? fallback}`;
+    return {
+      name,
+      type: { text: detail ? `CustomEvent<${squash(detail.getText())}>` : 'CustomEvent' },
+      description: [flag('bubbles', true), flag('cancelable', false), flag('composed', true)].join(
+        ', '
+      ),
+    };
+  });
+  return { attributes, events, members, sizes };
+}
+
 function membersOf(chain) {
   const byName = new Map();
   for (const cls of [...chain].reverse()) {
@@ -343,7 +675,8 @@ function membersOf(chain) {
         const initial = stringLiteralValue(member.initializer);
         if (initial !== undefined) entry.default = initial;
       }
-      if (doc.summary !== '' && entry.description === undefined) entry.description = doc.summary;
+      // The accessor pair of a derived class describes the member better than its base's.
+      if (doc.summary !== '') entry.description = doc.summary;
       byName.set(name, entry);
     }
   }
@@ -353,15 +686,18 @@ function membersOf(chain) {
     if (entry.description !== undefined) member.description = entry.description;
     if (entry.default !== undefined) member.default = entry.default;
     if (!entry.setter) member.readonly = true;
-    if (entry.name === 'configuration') member.description = CONFIGURATION_NOTE;
     return member;
   });
 }
 
 function eventsOf(chain) {
   const events = new Map();
+  const reported = new Set();
   for (const cls of chain) {
     const visit = (n) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+        for (const name of VALUE_REPORTERS[n.expression.text] ?? []) reported.add(name);
+      }
       if (
         ts.isNewExpression(n) &&
         ts.isIdentifier(n.expression) &&
@@ -396,7 +732,11 @@ function eventsOf(chain) {
     };
     visit(cls);
   }
-  return [...events.values()];
+  const values = Object.entries(VALUE_EVENTS)
+    .filter(([name]) => reported.has(name))
+    .reverse()
+    .map(([name, description]) => ({ name, type: { text: NATIVE_EVENTS[name] }, description }));
+  return [...values, ...events.values()];
 }
 
 function statesOf(chain) {
@@ -431,65 +771,6 @@ function moduleLiterals(sf) {
   };
 }
 
-/** The string members of the union a type alias `name` declares, found in any source of the package. */
-function literalUnion(aliases, name, seen = new Set()) {
-  const alias = aliases.get(name);
-  if (alias === undefined || seen.has(name)) return undefined;
-  seen.add(name);
-  const values = [];
-  const collect = (type) => {
-    if (ts.isUnionTypeNode(type)) return type.types.every(collect);
-    if (ts.isParenthesizedTypeNode(type)) return collect(type.type);
-    if (ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal)) {
-      values.push(type.literal.text);
-      return true;
-    }
-    if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
-      const nested = literalUnion(aliases, type.typeName.text, seen);
-      if (nested === undefined) return false;
-      values.push(...nested);
-      return true;
-    }
-    return false;
-  };
-  return collect(alias.type) ? values : undefined;
-}
-
-/** `size` values of the configuration interface a member of type `typeName` names, if any. */
-function sizesOf(interfaces, aliases, typeName) {
-  const iface = interfaces.get(typeName);
-  if (iface === undefined) return [];
-  for (const member of iface.members) {
-    if (
-      !ts.isPropertySignatureDeclaration(member) ||
-      member.name.getText() !== 'size' ||
-      !member.type
-    ) {
-      continue;
-    }
-    const type = member.type;
-    if (ts.isTypeReferenceNode(type)) {
-      return literalUnion(aliases, type.typeName.getText()) ?? [];
-    }
-    const inline = [];
-    const collect = (t) =>
-      ts.isUnionTypeNode(t)
-        ? t.types.every(collect)
-        : ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)
-          ? (inline.push(t.literal.text), true)
-          : false;
-    return collect(type) ? inline : [];
-  }
-  // Not its own member: an `extends Base` or `extends Omit<Base, …>` clause may bring it.
-  for (const base of iface.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
-    const name = base.typeName.getText();
-    const target = name === 'Omit' ? base.typeArguments?.[0]?.getText() : name;
-    const sizes = target === undefined ? [] : sizesOf(interfaces, aliases, target);
-    if (sizes.length > 0) return sizes;
-  }
-  return [];
-}
-
 /**
  * Scan the sources of one package: `[{ path, elements: [...] }]`, modules sorted by path and
  * elements in registration order.
@@ -509,14 +790,8 @@ export function scanElements(sources, baseSources = []) {
 }
 
 function scanParsed(parsed, parsedBases) {
-  const interfaces = new Map();
-  const aliases = new Map();
-  for (const { sf } of parsed) {
-    for (const statement of sf.statements) {
-      if (ts.isInterfaceDeclaration(statement)) interfaces.set(statement.name.text, statement);
-      if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement);
-    }
-  }
+  /** Top-level constants of the package by name: the declarations, and what they are built from. */
+  const constants = new Map(parsed.flatMap(({ sf }) => constantsOf(sf)));
 
   const classesOf = (sf) =>
     sf.statements
@@ -525,15 +800,19 @@ function scanParsed(parsed, parsedBases) {
   const registering = parsed
     .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(sf) }))
     .filter(({ registrations }) => registrations.length > 0);
-  const shared = registering.flatMap(({ sf }) => classesOf(sf));
-  // Classes of another package, by name: only their custom states are read.
+  // Classes of another package, by name: their custom states and members are read.
   const external = new Map(parsedBases.flatMap(({ sf }) => classesOf(sf)));
+  const formMembers = new Map([...external, ...parsed.flatMap(({ sf }) => classesOf(sf))]).get(
+    FORM_MEMBERS
+  );
 
   const modules = [];
   const seenTags = new Map();
   for (const { path, sf, registrations } of registering) {
-    const classes = new Map([...shared, ...classesOf(sf)]);
+    const classes = new Map(classesOf(sf));
     const literals = moduleLiterals(sf);
+    // A module's own constant wins over one of the same name elsewhere.
+    const local = new Map([...constants, ...constantsOf(sf)]);
     const elements = registrations.map(({ fnName, tag, className }) => {
       if (seenTags.has(tag)) {
         throw new Error(
@@ -543,42 +822,53 @@ function scanParsed(parsed, parsedBases) {
       seenTags.set(tag, path);
       const cls = classes.get(className);
       const chain = classChain(classes, cls);
-      const members = membersOf(chain);
+      const object = declarationOf(chain, local, path);
+      const declared = object && readDeclaration(object, local, path);
       const outer = external.get(superclassOf(chain.at(-1))?.name);
-      const base = chain
-        .map((link) => superclassOf(link))
-        .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
-      const config = base?.type.typeArguments?.[CONFIGURATION_BASES.get(base.name)];
-      const own = members.find((member) => member.name === 'configuration');
-      if (config !== undefined && (own === undefined || /^Configuration\b/.test(own.type?.text))) {
-        const type = { text: squash(config.getText()) };
-        if (own !== undefined) own.type = type;
-        else {
-          members.unshift({
-            kind: 'field',
-            name: 'configuration',
-            type,
-            description: CONFIGURATION_NOTE,
-          });
-        }
+      const outerLinks = outer === undefined ? [] : [outer];
+      const isForm = formMembers !== undefined && [...chain, ...outerLinks].some(isFormControl);
+      const members = membersOf([...chain, ...outerLinks, ...(isForm ? [formMembers] : [])]).filter(
+        ({ name }) => declared?.members.every((member) => member.name !== name) ?? true
+      );
+      const attributes = declared?.attributes ?? classAttributes(sf, chain);
+      for (const [name, type] of isForm ? Object.entries(FORM_ATTRIBUTES) : []) {
+        const index = attributes.findIndex((attribute) => attribute.name === name);
+        if (index !== -1 && declared !== undefined) continue;
+        const { description } = members.find((member) => member.name === name);
+        const attribute = { name, type: { text: type }, description, fieldName: name };
+        attributes.splice(index === -1 ? attributes.length : index, 1, attribute);
       }
-      const configType = members
-        .find((member) => member.name === 'configuration')
-        ?.type?.text.match(/^[A-Za-z_]\w*/)?.[0];
+      const textBase = chain
+        .map((link) => superclassOf(link))
+        .find((type) => type !== undefined && MESSAGE_BASES.has(type.name));
+      if (textBase !== undefined && !declared?.members.some(({ name }) => name === 'messages')) {
+        const { index, initial } = MESSAGE_BASES.get(textBase.name);
+        const argument = textBase.type.typeArguments?.[index];
+        const type = {
+          text: `Partial<${argument === undefined ? initial : squash(argument.getText())}> | undefined`,
+        };
+        const inherited = members.find((member) => member.name === 'messages');
+        if (inherited === undefined) {
+          members.push({ kind: 'field', name: 'messages', type, description: MESSAGES_NOTE });
+        } else inherited.type = type;
+      }
       return {
         path,
         className,
         tagName: tag,
         defineFunction: fnName,
-        superclass: superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement',
-        attributes: observedAttributesOf(sf, chain),
-        members,
-        events: eventsOf(chain),
+        superclass:
+          object === undefined || superclassOf(cls).name === FORM_BASE
+            ? (superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement')
+            : 'DeclaredElement',
+        attributes,
+        members: declared === undefined ? members : [...declared.members, ...members],
+        events: declared?.events ?? eventsOf(chain),
         cssStates: statesOf(outer === undefined ? chain : [...chain, outer]),
         cssProperties: literals.cssProperties,
         // A tag such as `sb-data-list` is no attribute name.
         dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
-        sizes: configType === undefined ? [] : sizesOf(interfaces, aliases, configType),
+        sizes: declared?.sizes ?? [],
       };
     });
     modules.push({ path, elements });
@@ -602,7 +892,7 @@ export function buildManifest(modules) {
         tagName: element.tagName,
         description: `Default tag registered by \`${element.defineFunction}()\`. ${SUFFIX_NOTE}`,
         superclass: { name: element.superclass },
-        attributes: element.attributes.map((name) => ({ name, type: { text: 'string' } })),
+        attributes: element.attributes,
         members: element.members,
         events: element.events,
         slots: [],
@@ -625,10 +915,14 @@ export function buildWebTypes(manifest, { name, version }) {
     module.declarations.map((declaration) => {
       const element = { name: declaration.tagName, description: declaration.description };
       if (declaration.attributes.length > 0) {
-        element.attributes = declaration.attributes.map((attribute) => ({
-          name: attribute.name,
-          value: { kind: 'plain', type: attribute.type.text },
-        }));
+        element.attributes = declaration.attributes.map(
+          ({ default: initial, description, name, type }) => ({
+            name,
+            ...(description !== undefined && { description }),
+            ...(initial !== undefined && { default: initial }),
+            value: { kind: type.text === 'boolean' ? 'no-value' : 'plain', type: type.text },
+          })
+        );
       }
       const js = {};
       const properties = declaration.members.map((member) => {

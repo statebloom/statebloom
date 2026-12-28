@@ -13,6 +13,9 @@ interface NoteDraft {
 }
 
 class NoteForm extends FormAssociatedElement<{ id: string }, NoteDraft, NoteDraft> {
+  public override configure(configuration: { id: string }): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
   protected createDraft(): NoteDraft {
     return { note: '', tags: new Set(['a']) };
@@ -55,6 +58,9 @@ defineElement('zz-restore-secret-note-form', SecretNoteForm);
 /** A form over the same draft whose commit value is the note text alone, a string, and one whose
  * commit value is a bigint, so the submit path is exercised with primitive commit values. */
 class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, string> {
+  public override configure(configuration: { id: string }): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
   protected createDraft(): NoteDraft {
     return { note: '', tags: new Set(['a']) };
@@ -80,6 +86,9 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
 defineElement('zz-restore-note-text-form', NoteTextForm);
 
 class NoteCountForm extends FormAssociatedElement<{ id: string }, NoteDraft, bigint> {
+  public override configure(configuration: { id: string }): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
   protected createDraft(): NoteDraft {
     return { note: '', tags: new Set(['a']) };
@@ -144,7 +153,8 @@ function recordFormValues(): (readonly [FormValue, FormValue | undefined])[] {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        // Without the mark that says whose state it is.
+        calls.push([value, typeof state === 'string' ? state.split('\u001f').at(-1) : state]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -162,7 +172,7 @@ describe('formStateRestoreCallback', () => {
   it('FormAssociatedElement applies a restored draft and isDirty follows', () => {
     const el = document.createElement('zz-restore-note-form') as NoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     expect(el.isDirty).toBe(false);
     const saved = JSON.stringify({ note: 'typed', tags: ['x'] });
     el.formStateRestoreCallback(saved, 'restore');
@@ -176,7 +186,7 @@ describe('formStateRestoreCallback', () => {
     const el = document.createElement('zz-restore-note-form') as NoteForm;
     document.body.append(el);
     el.formStateRestoreCallback(JSON.stringify({ note: 'early' }), 'restore');
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     expect(el.draftNote).toBe('early');
     expect(el.isDirty).toBe(true);
   });
@@ -184,7 +194,7 @@ describe('formStateRestoreCallback', () => {
   it('FormAssociatedElement ignores state that is not a serialised draft', () => {
     const el = document.createElement('zz-restore-note-form') as NoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.formStateRestoreCallback('not json', 'restore');
     el.formStateRestoreCallback(null, 'restore');
     el.formStateRestoreCallback(new FormData(), 'restore');
@@ -217,6 +227,9 @@ interface TaskDraft {
 
 /** A draft with one member of each kind `restoresMember` decides on, using the default hook. */
 class TaskForm extends FormAssociatedElement<Partial<TaskDraft>, TaskDraft, TaskDraft> {
+  public override configure(configuration: Partial<TaskDraft>): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
   protected createDraft(configuration: Partial<TaskDraft>): TaskDraft {
     return {
@@ -263,7 +276,7 @@ function mountTask<Form extends TaskForm = TaskForm>(
 ): Form {
   const el = document.createElement(tag) as Form;
   document.body.append(el);
-  el.configuration = configuration;
+  el.configure(configuration);
   return el;
 }
 
@@ -326,7 +339,7 @@ describe('which members of a restored state reach the draft', () => {
     const el = document.createElement('zz-restore-task-form') as TaskForm;
     el.formStateRestoreCallback('{"name":5,"extra":1,"due":"2026-01-02"}', 'restore');
     document.body.append(el);
-    el.configuration = {};
+    el.configure({});
     expect(el.currentDraft.name).toBe('a');
     expect(Object.hasOwn(el.currentDraft, 'extra')).toBe(false);
     expect(el.currentDraft.due).toBe('2026-01-02');
@@ -359,7 +372,7 @@ describe('setFormValue restorable state', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-note-form') as NoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     const saved = JSON.stringify({ note: '', tags: ['a'] });
     expect(calls.at(-1)).toEqual([saved, saved]);
   });
@@ -368,7 +381,7 @@ describe('setFormValue restorable state', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-counting-note-form') as CountingNoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.serializations = 0;
 
     el.edit('typed');
@@ -382,7 +395,7 @@ describe('setFormValue restorable state', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-unrestored-note-form') as UnrestoredNoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.edit('typed');
 
     expect(calls.at(-1)).toEqual([JSON.stringify({ note: 'typed', tags: ['a'] }), null]);
@@ -390,13 +403,18 @@ describe('setFormValue restorable state', () => {
 
     el.formStateRestoreCallback(JSON.stringify({ note: 'restored' }), 'restore');
     expect(el.draftNote).toBe('typed');
+
+    const early = document.createElement('zz-restore-unrestored-note-form') as UnrestoredNoteForm;
+    early.formStateRestoreCallback(JSON.stringify({ note: 'restored' }), 'restore');
+    early.configure({ id: '1' });
+    expect(early.draftNote).toBe('');
   });
 
   it('FormAssociatedElement passes restorableState as state while the submission value is kept', async () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-secret-note-form') as SecretNoteForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.edit('hunter2');
     expect(calls.at(-1)).toEqual([JSON.stringify({ note: 'hunter2', tags: ['a'] }), null]);
 
@@ -414,12 +432,12 @@ describe('handleSubmit with a primitive commit value', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-note-text-form') as NoteTextForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.edit('say "hi"');
 
     submitOwnForm(el);
 
-    expect(el.serializedFormValue).toBe('say "hi"');
+    expect(el.value).toBe('say "hi"');
     expect(calls.at(-1)?.[0]).toBe('say "hi"');
   });
 
@@ -427,7 +445,7 @@ describe('handleSubmit with a primitive commit value', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-note-count-form') as NoteCountForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.edit('four');
 
     submitOwnForm(el);
@@ -439,7 +457,7 @@ describe('handleSubmit with a primitive commit value', () => {
     const calls = recordFormValues();
     const el = document.createElement('zz-restore-note-text-form') as NoteTextForm;
     document.body.append(el);
-    el.configuration = { id: '1' };
+    el.configure({ id: '1' });
     el.edit('typed');
 
     submitOwnForm(el);
@@ -449,7 +467,7 @@ describe('handleSubmit with a primitive commit value', () => {
     expect(state).toBe(JSON.stringify({ note: 'typed', tags: ['a'] }));
     const restored = document.createElement('zz-restore-note-text-form') as NoteTextForm;
     document.body.append(restored);
-    restored.configuration = { id: '2' };
+    restored.configure({ id: '2' });
     restored.formStateRestoreCallback(state as string, 'restore');
     expect(restored.draftNote).toBe('typed');
   });

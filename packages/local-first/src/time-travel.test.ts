@@ -21,10 +21,11 @@ interface Task {
 const A = asEntityId('A');
 
 function buildLog(): IntentLog<Task> {
-  let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
+  let log = createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
 
   log = createIntent(log, {
     id: asIntentId('i1'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'in-progress' },
     expectedRevision: 1,
@@ -42,6 +43,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i2'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'blocked' },
     expectedRevision: 1,
@@ -57,6 +59,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i3'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'in-review' },
     expectedRevision: 1,
@@ -72,6 +75,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i4'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'done' },
     expectedRevision: 1,
@@ -115,7 +119,7 @@ describe('logAtStep', () => {
   });
 });
 
-describe('project(logAtStep(log, k), entityId) — time travel over the intent log', () => {
+describe('project(logAtStep(log, k), entityTable, entityId) — time travel over the intent log', () => {
   it('reconstructs the correct projected value at every step from 0 through the full length', () => {
     const log = buildLog();
     const total = stepCount(log);
@@ -123,7 +127,7 @@ describe('project(logAtStep(log, k), entityId) — time travel over the intent l
 
     const observed: Array<{ optimistic: boolean; status: string } | undefined> = [];
     for (let step = 0; step <= total; step++) {
-      const projected = project(logAtStep(log, step), A);
+      const projected = project(logAtStep(log, step), 'tasks', A);
       observed.push(
         projected === undefined
           ? undefined
@@ -140,14 +144,14 @@ describe('project(logAtStep(log, k), entityId) — time travel over the intent l
     ]);
 
     // Stepping is non-destructive and repeatable: re-running an earlier step gives the same answer.
-    expect(project(logAtStep(log, 2), A)?.value.status).toBe('blocked');
+    expect(project(logAtStep(log, 2), 'tasks', A)?.value.status).toBe('blocked');
   });
 
   it('returns undefined for an entity that is wholly unknown at a given step', () => {
     const log = buildLog();
     const unknown = asEntityId('does-not-exist');
-    expect(project(logAtStep(log, 0), unknown)).toBeUndefined();
-    expect(project(logAtStep(log, 4), unknown)).toBeUndefined();
+    expect(project(logAtStep(log, 0), 'tasks', unknown)).toBeUndefined();
+    expect(project(logAtStep(log, 4), 'tasks', unknown)).toBeUndefined();
   });
 });
 
@@ -155,7 +159,9 @@ describe('projectionAtStep — logAtStep + project composed in one call', () => 
   it('matches calling logAtStep then project separately, at every step', () => {
     const log = buildLog();
     for (let step = 0; step <= stepCount(log); step++) {
-      expect(projectionAtStep(log, A, step)).toEqual(project(logAtStep(log, step), A));
+      expect(projectionAtStep(log, 'tasks', A, step)).toEqual(
+        project(logAtStep(log, step), 'tasks', A)
+      );
     }
   });
 });

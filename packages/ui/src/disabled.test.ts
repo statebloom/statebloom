@@ -3,6 +3,8 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineCheckbox } from './checkbox.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineFileInput } from './file-input.js';
+import { defineNumberInput } from './number-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
@@ -11,6 +13,8 @@ import { defineTextarea } from './textarea.js';
 beforeAll(() => {
   defineCheckbox();
   defineDeclarativeForm();
+  defineFileInput();
+  defineNumberInput();
   defineInput();
   defineInputOtp();
   defineSwitch();
@@ -21,32 +25,37 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Control = HTMLElement & { configuration: object; disabled: boolean };
+type Control = HTMLElement & {
+  disabled: boolean;
+  readonly updateComplete?: Promise<void>;
+};
 
 const toggle = { checked: true, label: 'Sync', name: 'field' };
-const text = { label: 'Note', name: 'field', value: '123' };
+const text = { defaultValue: '123', label: 'Note', name: 'field' };
 const cases = [
   ['sb-checkbox', toggle],
   ['sb-switch', toggle],
   ['sb-input', text],
   ['sb-textarea', text],
   ['sb-input-otp', text],
+  ['sb-number-input', { label: 'Count', name: 'field', value: 5 }],
+  [
+    'sb-file-input',
+    { files: [new File(['a'], 'a.txt')], label: 'Files', multiple: true, name: 'field' },
+  ],
   [
     'sb-declarative-form',
     {
-      cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Name', name: 'name' }],
       initialValues: { name: 'Ada' },
-      onCancel: () => {},
-      onCommit: () => {},
+      commit: () => {},
       parse: (data: unknown) => ({ data, success: true }),
       submitLabel: 'Save',
-      title: 'Edit',
     },
   ],
 ] as const;
 
-describe.each(cases)('<%s> disabled', (tag, configuration) => {
+describe.each(cases)('<%s> disabled', (tag, options) => {
   function mount() {
     const form = document.createElement('form');
     const fieldset = document.createElement('fieldset');
@@ -55,9 +64,10 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     fieldset.append(el);
     form.append(fieldset);
     document.body.append(form);
-    el.configuration = configuration;
+    Object.assign(el, options);
 
-    const expectState = (disabled: boolean): void => {
+    const expectState = async (disabled: boolean): Promise<void> => {
+      await el.updateComplete;
       const controls = [...el.querySelectorAll('button, input, textarea')];
       expect(controls.length).toBeGreaterThan(0);
       expect(controls.map((control) => control.matches(':disabled'))).toEqual(
@@ -68,70 +78,64 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     return { el, expectState, fieldset };
   }
 
-  it('is the same through the property and the attribute', () => {
+  it('is the same through the property and the attribute', async () => {
     const { el, expectState } = mount();
-    expectState(false);
+    await expectState(false);
 
     el.disabled = true;
     expect(el.hasAttribute('disabled')).toBe(true);
-    expectState(true);
-    el.configuration = { ...configuration }; // a render with the property set
-    expectState(true);
+    await expectState(true);
+    Object.assign(el, options); // a render with the property set
+    await expectState(true);
 
     el.disabled = false;
     expect(el.hasAttribute('disabled')).toBe(false);
-    expectState(false);
+    await expectState(false);
     el.disabled = true;
-    expectState(true);
+    await expectState(true);
 
     el.removeAttribute('disabled');
     expect(el.disabled).toBe(false);
-    expectState(false);
+    await expectState(false);
     el.setAttribute('disabled', '');
     expect(el.disabled).toBe(true);
-    expectState(true);
+    await expectState(true);
   });
 
-  it('stays disabled in a disabled fieldset, whatever its own attribute says', () => {
+  it('stays disabled in a disabled fieldset, whatever its own attribute says', async () => {
     const { el, expectState, fieldset } = mount();
     fieldset.disabled = true;
     expect(el.disabled).toBe(false);
-    expectState(true);
+    await expectState(true);
 
     el.disabled = true;
     el.disabled = false;
-    expectState(true);
+    await expectState(true);
     el.setAttribute('disabled', '');
     el.removeAttribute('disabled');
-    expectState(true);
-    el.configuration = { ...configuration };
-    expectState(true);
+    await expectState(true);
+    Object.assign(el, options);
+    await expectState(true);
 
     fieldset.disabled = false;
-    expectState(false);
+    await expectState(false);
   });
 
   it.each([false, true])(
     'follows the property after markup with `disabled`, in a disabled fieldset: %s',
-    (inDisabledFieldset) => {
+    async (inDisabledFieldset) => {
       document.body.innerHTML = `<form><fieldset><${tag} name="field" disabled></${tag}></fieldset></form>`;
       const fieldset = document.querySelector('fieldset')!;
       fieldset.disabled = inDisabledFieldset;
       const el = document.querySelector(tag) as unknown as Control;
-      el.configuration = configuration;
+      Object.assign(el, options);
 
       el.disabled = false;
+      await el.updateComplete;
       const controls = [...el.querySelectorAll('button, input, textarea')];
       expect(controls.map((control) => control.matches(':disabled'))).toEqual(
         controls.map(() => inDisabledFieldset)
       );
     }
   );
-
-  it('leaves the property alone for `configuration.disabled`', () => {
-    const { el } = mount();
-    el.configuration = { ...configuration, disabled: true };
-    expect(el.disabled).toBe(false);
-    expect(el.hasAttribute('disabled')).toBe(false);
-  });
 });

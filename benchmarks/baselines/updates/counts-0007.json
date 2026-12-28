@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 7,
+  "previous": "61b70afa371b3e46fb75b7d063f8f27bcc1aef9ecd180a26bfe50b93ff8a4972",
+  "sha256": "b452f731e38891b5a658bdbb8a353dfd48165015dd72dad2af5870f1c71535f4",
+  "date": "2026-12-28",
+  "version": "0.1.0",
+  "reason": "render() asks lit-html for the places of the values: the first render of a template makes three more nodes, and later renders none (#573)"
+}

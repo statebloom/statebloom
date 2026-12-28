@@ -1,11 +1,11 @@
 {
-  "bytes": 14470,
+  "bytes": 16427,
   "operations": {
     "create": {
       "dom": {
         "calls": {
-          "create": 5001,
-          "insert": 5000,
+          "create": 5004,
+          "insert": 5002,
           "remove": 0,
           "attribute": 1003,
           "text": 1,
@@ -148,8 +148,8 @@
     "createMany": {
       "dom": {
         "calls": {
-          "create": 50001,
-          "insert": 50000,
+          "create": 50004,
+          "insert": 50002,
           "remove": 0,
           "attribute": 10003,
           "text": 1,
@@ -215,6 +215,262 @@
         "effects": 1,
         "flushes": 1,
         "templates": 1
+      }
+    },
+    "tableScrollByRow": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 1,
+          "remove": 0,
+          "attribute": 7,
+          "text": 20,
+          "listener": 0
+        },
+        "changes": {
+          "added": 1,
+          "removed": 1,
+          "attributes": 5,
+          "text": 20
+        }
+      },
+      "cells": 20,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 1,
+        "effects": 1,
+        "flushes": 1,
+        "templates": 0
+      }
+    },
+    "tableScrollByPage": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 20,
+          "remove": 0,
+          "attribute": 140,
+          "text": 400,
+          "listener": 0
+        },
+        "changes": {
+          "added": 20,
+          "removed": 20,
+          "attributes": 100,
+          "text": 400
+        }
+      },
+      "cells": 400,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 20,
+        "effects": 20,
+        "flushes": 1,
+        "templates": 0
+      }
+    },
+    "wideTableScrollByRow": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 1,
+          "remove": 0,
+          "attribute": 7,
+          "text": 11,
+          "listener": 0
+        },
+        "changes": {
+          "added": 1,
+          "removed": 1,
+          "attributes": 5,
+          "text": 11
+        }
+      },
+      "cells": 11,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 1,
+        "effects": 1,
+        "flushes": 1,
+        "templates": 0
+      }
+    },
+    "wideTableScrollByColumn": {
+      "dom": {
+        "calls": {
+          "create": 148,
+          "insert": 148,
+          "remove": 111,
+          "attribute": 333,
+          "text": 0,
+          "listener": 0
+        },
+        "changes": {
+          "added": 111,
+          "removed": 111,
+          "attributes": 148,
+          "text": 0
+        }
+      },
+      "cells": 407,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 0,
+        "effects": 37,
+        "flushes": 1,
+        "templates": 0
+      }
+    },
+    "tableMoveCursorDown": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 0,
+          "remove": 0,
+          "attribute": 19,
+          "text": 1,
+          "listener": 0
+        },
+        "changes": {
+          "added": 1,
+          "removed": 1,
+          "attributes": 21,
+          "text": 0
+        }
+      },
+      "cells": 40,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 41,
+        "effects": 37,
+        "flushes": 2,
+        "templates": 0
+      }
+    },
+    "formTypeCharacter": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 0,
+          "remove": 6,
+          "attribute": 4,
+          "text": 0,
+          "listener": 0
+        },
+        "changes": {
+          "added": 0,
+          "removed": 6,
+          "attributes": 4,
+          "text": 0
+        }
+      },
+      "cells": 0,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 1,
+        "field": 1,
+        "dialog": 0
+      },
+      "signals": {
+        "computeds": 0,
+        "effects": 0,
+        "flushes": 3,
+        "templates": 0
+      }
+    },
+    "dialogOpen": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 0,
+          "remove": 0,
+          "attribute": 1,
+          "text": 0,
+          "listener": 0
+        },
+        "changes": {
+          "added": 0,
+          "removed": 0,
+          "attributes": 3,
+          "text": 0
+        }
+      },
+      "cells": 0,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 1
+      },
+      "signals": {
+        "computeds": 0,
+        "effects": 0,
+        "flushes": 2,
+        "templates": 0
+      }
+    },
+    "dialogClose": {
+      "dom": {
+        "calls": {
+          "create": 0,
+          "insert": 0,
+          "remove": 0,
+          "attribute": 1,
+          "text": 0,
+          "listener": 0
+        },
+        "changes": {
+          "added": 0,
+          "removed": 0,
+          "attributes": 3,
+          "text": 0
+        }
+      },
+      "cells": 0,
+      "renders": {
+        "page": 0,
+        "table": 0,
+        "form": 0,
+        "field": 0,
+        "dialog": 1
+      },
+      "signals": {
+        "computeds": 0,
+        "effects": 0,
+        "flushes": 4,
+        "templates": 0
       }
     }
   }

@@ -1,242 +1,262 @@
 import './test-setup.js';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SwitchElement, type SwitchConfiguration } from './switch.js';
+import axe from 'axe-core';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { provideMessages } from '@statebloom/view/messages';
+import { render } from '@statebloom/view';
+import { markupOf, renderInto, taskEnd } from './declared.test.support.js';
+import { loadStyles } from './elements.test.support.js';
+import { defineSwitch, switchControl, SwitchElement } from './switch.js';
 
-beforeAll(() => {
-  if (!customElements.get('sb-switch')) {
-    customElements.define('sb-switch', SwitchElement);
-  }
+let warnings: string[];
+
+beforeAll(async () => {
+  await loadStyles();
+  defineSwitch();
 });
-
+beforeEach(() => {
+  warnings = [];
+  vi.spyOn(console, 'warn').mockImplementation((message: string) => void warnings.push(message));
+});
 afterEach(() => {
+  provideMessages(undefined);
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
 
-interface Mounted {
-  control: HTMLElement;
-  el: SwitchElement;
-  onChange: ReturnType<typeof vi.fn>;
+function mount(markup: string) {
+  document.body.innerHTML = markup;
+  const el = document.querySelector('sb-switch')!;
+  const heard: string[] = [];
+  for (const type of ['input', 'change']) {
+    document.body.addEventListener(
+      type,
+      (event) => {
+        heard.push(`${event.type} ${(event.target as SwitchElement).checked}`);
+      },
+      { signal: teardown.signal }
+    );
+  }
+  return { control: el.querySelector<HTMLElement>('[role="switch"]')!, el, heard };
 }
+let teardown: AbortController;
+beforeEach(() => {
+  teardown = new AbortController();
+});
+afterEach(() => teardown.abort());
 
-function mount(
-  overrides: Partial<SwitchConfiguration> = {},
-  parent: HTMLElement = document.body
-): Mounted {
-  const el = document.createElement('sb-switch') as SwitchElement;
-  parent.append(el);
-  const onChange = vi.fn();
-  el.configuration = { checked: false, label: 'Wi-Fi', onChange, ...overrides };
-  const control = el.querySelector<HTMLElement>('[role="switch"]');
-  if (!control) throw new Error('switch control not rendered');
-  return { control, el, onChange };
-}
+const entries = (): Array<[string, FormDataEntryValue]> => [
+  ...new FormData(document.querySelector('form')!),
+];
 
-const key = (target: HTMLElement, k: string, opts: Partial<KeyboardEventInit> = {}): void =>
-  void target.dispatchEvent(
-    new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: k, ...opts })
+describe('<sb-switch>, attribute form', () => {
+  it('renders a switch with its label and state from HTML alone, and submits', () => {
+    const { control, el } = mount(
+      '<form><sb-switch name="x" label="Alerts" checked></sb-switch></form>'
+    );
+    expect(page.getByRole('switch', { exact: true, name: 'Alerts' }).elements()).toEqual([control]);
+    expect(control).toHaveAttribute('aria-checked', 'true');
+    expect(control).toHaveAttribute('data-state', 'on');
+    expect(el.getAttribute('name')).toBe('x');
+    expect(entries()).toEqual([['x', 'on']]);
+  });
+
+  it.each([' ', '{Enter}'])(
+    'toggles once on the key "%s" and fires input, then change',
+    async (key) => {
+      const { control, el, heard } = mount(
+        '<form><sb-switch name="x" label="Wi-Fi"></sb-switch></form>'
+      );
+      el.focus();
+      expect(document.activeElement).toBe(control);
+      await userEvent.keyboard(key);
+      expect(el.checked).toBe(true);
+      expect(heard).toEqual(['input true', 'change true']);
+      await userEvent.keyboard(key);
+      expect(heard.slice(2)).toEqual(['input false', 'change false']);
+      expect(control).toHaveAttribute('aria-checked', 'false');
+      expect(control).toHaveAttribute('data-state', 'off');
+    }
   );
 
-describe('SwitchElement a11y', () => {
-  it('renders role=switch with aria-checked/data-state reflecting the initial off state', () => {
-    const { control } = mount({ checked: false });
-    expect(control).toHaveAttribute('role', 'switch');
-    expect(control).toHaveAttribute('aria-checked', 'false');
-    expect(control).toHaveAttribute('data-state', 'off');
+  it('toggles on a click, with the form value already right for the listener', async () => {
+    const { control } = mount('<form><sb-switch name="x" label="Wi-Fi"></sb-switch></form>');
+    const submitted: unknown[] = [];
+    document.querySelector('form')!.addEventListener('change', () => submitted.push(entries()));
+    await userEvent.click(control);
+    expect(submitted).toEqual([[['x', 'on']]]);
   });
 
-  it('renders aria-checked=true/data-state=on when initially checked', () => {
-    const { control } = mount({ checked: true });
+  it('a held key does not toggle again, and another key is left alone', () => {
+    const { control, el } = mount('<sb-switch label="Wi-Fi"></sb-switch>');
+    const press = (key: string, repeat: boolean): boolean =>
+      control.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, repeat })
+      );
+    expect(press('Enter', false)).toBe(false);
+    expect(press('Enter', true)).toBe(false);
+    expect(el.checked).toBe(true);
+    expect(press('Tab', true)).toBe(true);
+  });
+
+  it('writing `checked` shows and submits at once and fires nothing', async () => {
+    const { control, el, heard } = mount(
+      '<form><sb-switch name="x" label="Wi-Fi"></sb-switch></form>'
+    );
+    el.checked = true;
+    expect(entries()).toEqual([['x', 'on']]);
+    el.value = 'yes';
+    expect(entries()).toEqual([['x', 'yes']]);
+    await el.updateComplete;
     expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveAttribute('data-state', 'on');
+    expect(heard).toEqual([]);
   });
 
-  it('toggles on Space keydown, firing onChange with the new boolean', () => {
-    const { control, onChange } = mount({ checked: false });
-    key(control, ' ');
-    expect(onChange).toHaveBeenLastCalledWith(true);
-    expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveAttribute('data-state', 'on');
-
-    key(control, ' ');
-    expect(onChange).toHaveBeenLastCalledWith(false);
-    expect(control).toHaveAttribute('aria-checked', 'false');
-    expect(control).toHaveAttribute('data-state', 'off');
-  });
-
-  it('toggles on Enter keydown, firing onChange with the new boolean', () => {
-    const { control, onChange } = mount({ checked: false });
-    key(control, 'Enter');
-    expect(onChange).toHaveBeenLastCalledWith(true);
-    expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveAttribute('data-state', 'on');
-  });
-
-  it('toggles on click, firing onChange with the new boolean', () => {
-    const { control, onChange } = mount({ checked: false });
-    control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onChange).toHaveBeenLastCalledWith(true);
-    expect(control).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('blocks keyboard and click toggling when disabled, and reflects it natively + via data-disabled', () => {
-    const { control, onChange } = mount({ checked: false, disabled: true });
+  it('is off limits while disabled, by itself and by a fieldset', async () => {
+    const { control, el, heard } = mount(
+      '<form><fieldset><sb-switch name="x" label="Wi-Fi" checked disabled></sb-switch></fieldset></form>'
+    );
+    const fieldset = document.querySelector('fieldset')!;
     expect(control).toHaveAttribute('data-disabled');
-    expect((control as HTMLButtonElement).disabled).toBe(true);
-
-    key(control, ' ');
-    key(control, 'Enter');
-    control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onChange).not.toHaveBeenCalled();
-    expect(control).toHaveAttribute('aria-checked', 'false');
-    expect(control).toHaveAttribute('data-state', 'off');
+    expect(control.matches(':disabled')).toBe(true);
+    el.click();
+    expect(entries()).toEqual([]);
+    el.disabled = false;
+    fieldset.disabled = true;
+    await el.updateComplete;
+    expect(control.matches(':disabled')).toBe(true);
+    expect(heard).toEqual([]);
+    fieldset.disabled = false;
+    await el.updateComplete;
+    await userEvent.click(control);
+    expect(heard).toEqual(['input false', 'change false']);
   });
 
-  it('exposes a visible focus ring via focus-visible: utilities', () => {
-    const { control } = mount();
-    expect(control.className).toContain('focus-visible:ring');
-    expect(control.className).toContain('ring-focus-ring');
+  it('hides its label from sight only', () => {
+    const { control, el } = mount('<sb-switch label="Dark mode" hide-label></sb-switch>');
+    expect(el.querySelector('label')!.className).toContain('sr-only');
+    expect(page.getByRole('switch', { name: 'Dark mode' }).elements()).toEqual([control]);
   });
 
-  it('renders a self-owned label associated to the switch id via for + aria-labelledby', () => {
-    const { control, el } = mount({ label: 'Wi-Fi' });
-    const label = el.querySelector('label');
-    expect(label).not.toBeNull();
-    expect(label?.textContent?.trim()).toBe('Wi-Fi');
-    expect(label?.getAttribute('for')).toBe(control.id);
-    expect(label?.id).not.toBe('');
-    expect(control).toHaveAttribute('aria-labelledby', label!.id);
+  it('takes its name from outside: `labelledby`, or a label whose click reaches it', async () => {
+    mount('<b id="n">Night</b><sb-switch labelledby="n"></sb-switch>');
+    expect(page.getByRole('switch', { exact: true, name: 'Night' }).elements()).toHaveLength(1);
+    const { control, el, heard } = mount(
+      '<label for="s">Alerts</label><sb-switch id="s"></sb-switch>'
+    );
+    expect(page.getByRole('switch', { exact: true, name: 'Alerts' }).elements()).toEqual([control]);
+    await userEvent.click(document.querySelector('label')!);
+    expect(el.checked).toBe(true);
+    expect(heard).toEqual(['input true', 'change true']);
+    expect(document.activeElement).toBe(control);
+    await taskEnd();
+    expect(warnings).toEqual([]);
   });
 
-  it('visually hides the label (sr-only) when hideLabel is set, while keeping the association', () => {
-    const { control, el } = mount({ hideLabel: true, label: 'Wi-Fi' });
-    const label = el.querySelector('label');
-    expect(label?.className).toContain('sr-only');
-    expect(control).toHaveAttribute('aria-labelledby', label!.id);
+  it('restores `defaultChecked` on a form reset', async () => {
+    const { control, el } = mount(
+      '<form><sb-switch name="x" label="Wi-Fi" checked></sb-switch></form>'
+    );
+    await userEvent.click(control);
+    expect(entries()).toEqual([]);
+    document.querySelector('form')!.reset();
+    expect(entries()).toEqual([['x', 'on']]);
+    el.defaultChecked = false;
+    expect(el.checked).toBe(false);
   });
 
-  describe('form association', () => {
-    it('contributes the default "on" value when checked, and null when unchecked', () => {
-      const form = document.createElement('form');
-      document.body.append(form);
-      const { el } = mount({ checked: false, name: 'wifi' }, form);
-      // jsdom's `attachInternals()` does not implement `setFormValue`/`setValidity`/`reportValidity`
-      // (see form-associated-element.ts's `FallbackFormInternalsPort`), so a form-associated custom
-      // element's value never reaches jsdom's own `FormData` construction. The base class exposes
-      // `serializedFormValue` so tests can assert form-value semantics deterministically despite that
-      // jsdom gap; production browsers wire the value through `ElementInternals.setFormValue` and the
-      // host's `name` attribute into a real `FormData`.
-      expect(el.serializedFormValue).toBeNull();
-      expect(new FormData(form).get('wifi')).toBeNull();
-
-      const control = el.querySelector<HTMLElement>('[role="switch"]');
-      if (!control) throw new Error('switch control not rendered');
-      control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      expect(el.serializedFormValue).toBe('on');
-    });
-
-    it('contributes a caller-supplied value instead of the "on" default', () => {
-      const { el } = mount({ checked: true, name: 'wifi', value: 'enabled' });
-      expect(el.serializedFormValue).toBe('enabled');
-    });
-
-    it('honors formResetCallback (base-provided): resets the draft back to the initial checked state', () => {
-      const { control, el } = mount({ checked: true });
-      key(control, ' ');
-      expect(control).toHaveAttribute('aria-checked', 'false');
-
-      el.formResetCallback();
-      expect(control).toHaveAttribute('aria-checked', 'true');
-      expect(control).toHaveAttribute('data-state', 'on');
-      expect(el.serializedFormValue).toBe('on');
-    });
-
-    it('blocks toggling in a disabled fieldset', () => {
-      const fieldset = document.createElement('fieldset');
-      document.body.append(fieldset);
-      const { control, onChange } = mount({ checked: false }, fieldset);
-      fieldset.disabled = true;
-      expect(control).toHaveAttribute('data-disabled');
-      key(control, ' ');
-      expect(onChange).not.toHaveBeenCalled();
-
-      fieldset.disabled = false;
-      key(control, ' ');
-      expect(onChange).toHaveBeenLastCalledWith(true);
-    });
+  it('describes itself by `describedby` and by its error', () => {
+    const { control, el } = mount(
+      '<i id="d">Help</i><sb-switch label="A" describedby="d" invalid error-message="Turn it on."></sb-switch>'
+    );
+    expect(control).toHaveAccessibleDescription('Help Turn it on.');
+    expect(el).toHaveAttribute('data-invalid');
+    expect(el.querySelector('[role="alert"]')!.textContent!.trim()).toBe('Turn it on.');
   });
 });
 
-describe('SwitchElement — key repeat', () => {
-  it('a repeated keydown does not toggle again', () => {
-    for (const k of [' ', 'Enter']) {
-      const { control, onChange } = mount({ checked: false });
-      const first = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: k });
-      control.dispatchEvent(first);
-      expect(first.defaultPrevented).toBe(true);
-      expect(onChange).toHaveBeenCalledTimes(1);
-      for (let i = 0; i < 4; i++) {
-        const again = new KeyboardEvent('keydown', {
-          bubbles: true,
-          cancelable: true,
-          key: k,
-          repeat: true,
-        });
-        control.dispatchEvent(again);
-        expect(again.defaultPrevented).toBe(true);
-      }
-      expect(onChange).toHaveBeenCalledTimes(1);
-      expect(control).toHaveAttribute('aria-checked', 'true');
-      key(control, k);
-      expect(onChange).toHaveBeenCalledTimes(2);
-    }
+describe('switchControl()', () => {
+  it('gives the same element as attributes and properties', () => {
+    const { el } = mount(
+      '<sb-switch label="A" name="n" value="v" checked required root-class="mine" test-id="t"></sb-switch>'
+    );
+    const options = {
+      defaultChecked: true,
+      label: 'A',
+      name: 'n',
+      required: true,
+      testId: 't',
+      value: 'v',
+    };
+    const fromProperties = Object.assign(document.createElement('sb-switch'), options, {
+      rootClass: 'mine',
+    });
+    document.body.append(fromProperties);
+    const fromFactory = renderInto(switchControl({ ...options, class: 'mine' })).querySelector(
+      'sb-switch'
+    )!;
+    const markup = (element: Element): string =>
+      markupOf(element).replaceAll(/sb-switch-\d+/g, 'id');
+    expect(markup(fromProperties)).toBe(markup(el));
+    expect(markup(fromFactory)).toBe(markup(el));
   });
 
-  it('a repeated unrelated key is not default-prevented', () => {
-    const { control } = mount({ checked: false });
-    for (const k of ['Tab', 'ArrowDown', 'a']) {
-      const down = new KeyboardEvent('keydown', {
-        bubbles: true,
-        cancelable: true,
-        key: k,
-        repeat: true,
-      });
-      control.dispatchEvent(down);
-      expect(down.defaultPrevented).toBe(false);
-    }
+  it('reports the state, and undoes a change the host did not accept', async () => {
+    const onChange = vi.fn();
+    const host = renderInto(switchControl({ checked: false, label: 'A', onChange }));
+    const el = host.querySelector('sb-switch')!;
+    await userEvent.click(el.querySelector('button')!);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true, expect.any(Event));
+    render(switchControl({ checked: false, label: 'A', onChange }), host);
+    expect(el.checked).toBe(false);
   });
 });
 
-// Same state-shaped-primitive contract as `checkbox.ts`: see that file's counterpart suite and
-// `configurationIdentity()`'s override here for the reasoning.
-describe('SwitchElement — caller-pushed state', () => {
-  it('re-setting .configuration with a different `checked` re-renders the new state', () => {
-    const { control, el } = mount({ checked: false });
-    expect(control).toHaveAttribute('aria-checked', 'false');
+describe('<sb-switch>, authored form', () => {
+  const authored = '<label>Alerts <input type="checkbox" name="x" checked></label>';
 
-    el.configuration = { checked: true, label: 'Notifications' };
-
-    expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveAttribute('data-state', 'on');
+  it('gives a native checkbox the role and look of a switch, and leaves the form to it', async () => {
+    const { control, el, heard } = mount(`<form><sb-switch>${authored}</sb-switch></form>`);
+    expect(page.getByRole('switch', { exact: true, name: 'Alerts' }).elements()).toEqual([control]);
+    expect(control).toBeChecked();
+    const { height, width } = control.getBoundingClientRect();
+    expect([width, height]).toEqual([44, 24]);
+    expect(getComputedStyle(control, '::before').width).toBe('20px');
+    const on = getComputedStyle(control).backgroundColor;
+    expect(entries()).toEqual([['x', 'on']]);
+    await userEvent.click(control);
+    expect(el.checked).toBe(false);
+    expect(heard).toHaveLength(2);
+    await expect.poll(() => getComputedStyle(control).backgroundColor).not.toBe(on);
+    expect(entries()).toEqual([]);
+    const { violations } = await axe.run(el, { rules: { region: { enabled: false } } });
+    expect(violations).toEqual([]);
   });
 
-  it('re-setting .configuration with a different `value` refreshes the submitted form value', () => {
-    const { el } = mount({ checked: true, value: 'yes' });
-    expect(el.serializedFormValue).toBe('yes');
-
-    el.configuration = { checked: true, label: 'Notifications', value: 'enabled' };
-
-    expect(el.serializedFormValue).toBe('enabled');
+  it('shows an error under it, and reports a role it cannot work with', async () => {
+    const { el } = mount(
+      '<sb-switch invalid error-message="Turn it on."><input type="checkbox" role="checkbox" aria-label="A"></sb-switch>'
+    );
+    const control = el.querySelector('input')!;
+    expect(control).toHaveAccessibleDescription('Turn it on.');
+    expect(control).toHaveAttribute('aria-invalid', 'true');
+    expect(el).toHaveAttribute('data-invalid');
+    await taskEnd();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('[SB406] <sb-switch> needs role="switch"');
   });
 });
 
-describe('SwitchElement — configuration-disabled form value', () => {
-  it('a checked disabled switch contributes null and recovers on re-enable ', () => {
-    const { el } = mount({ checked: true, disabled: true, name: 'wifi' });
-    expect(el.serializedFormValue).toBeNull();
-    el.configuration = { checked: true, disabled: false, label: 'Wi-Fi', name: 'wifi' };
-    expect(el.serializedFormValue).toBe('on');
-    el.configuration = { checked: true, disabled: true, label: 'Wi-Fi', name: 'wifi' };
-    expect(el.serializedFormValue).toBeNull();
-  });
+it('a locale change reaches the validity message', async () => {
+  const setValidity = vi.spyOn(ElementInternals.prototype, 'setValidity');
+  const { el } = mount('<form><sb-switch name="x" label="Terms" required></sb-switch></form>');
+  expect(document.querySelector('form')!.checkValidity()).toBe(false);
+  expect(setValidity.mock.lastCall![1]).toBe('Terms is not valid.');
+  provideMessages(() => ({
+    form: { invalid: (field) => `${field} fehlt.`, saveFailed: '', validationSummary: '' },
+  }));
+  await el.updateComplete;
+  expect(setValidity.mock.lastCall![1]).toBe('Terms fehlt.');
+  el.messages = { invalid: () => 'Please accept.' };
+  expect(setValidity.mock.lastCall![1]).toBe('Please accept.');
 });

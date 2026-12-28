@@ -1,7 +1,18 @@
 // Orchestrates one tab's worker: runs leader election, acts as a follower while waiting, and
 // promotes (leader/follower switch) when it acquires the lock. The cross-tab channel name needs the
-// dataDir, which only arrives with `boot`; so when given an `openChannel` factory the runtime starts
+// dataDir, which `boot` or the registry gives; so when given an `openChannel` factory the runtime starts
 // lazily on the first boot. Unit tests inject a ready `channel` + `dataDir` (eager path).
+//
+// The registry (`store-registry.ts`) gives a store in browser storage a random id, and its directory a
+// name when the boot request has none. A tab reads the entry when it is asked to boot, and again when
+// it gets the election lock, before it creates a core: a missing entry or another id means that the
+// store was wiped while this tab was not looking. It then ends as if it had heard of the wipe, and
+// opens nothing. A tab whose `takeOver` boot is still unanswered goes on with a new entry, since its
+// user chose to replace whatever is there. An entry marked `wiping` belongs to a wipe that is running
+// or was cut short: a boot has it finished (`marked-store.ts`) before it asks for a store of its own,
+// and a tab that finds the mark once it has the lock finishes it too. When the registry cannot
+// be read or written, the tab opens nothing and reports a `StoreRegistryError`: without it, the tab
+// cannot tell whether its store was wiped.
 //
 // A tab closes on its own `dispose` request (`StoreHandle.destroy()`) or on `dispose()`, which do
 // the same: a leader takes no further request, runs the ones it took and disposes of its core, whose
@@ -12,17 +23,36 @@
 // A tab ends when its user is refused (as a follower, or as a leader whose own boot the core
 // refused) or when the store is wiped: it gives up the election lock, so it never leads this
 // dataDir again, closes its channel, and from then on answers only what a handle waits on: `ping`
-// with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState` and `emit` with
-// `closed` (the store is gone for this tab), and a `sync` with a failed ack. A `wipe` gets the
-// failure of the wipe that ended the tab first, if it failed: the data may still be there.
-import type { StoreEvent, StoreRequest } from '../protocol.js';
-import type { StoreCore } from '../protocol.js';
-import type { ChannelLike, LockManagerLike } from './protocol.js';
-import { channelMessageSchema, channelName, clientLockName } from './protocol.js';
+// with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict`,
+// `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
+// `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
+// there.
+import { isBrowserStorage } from '../data-dir.js';
+import type {
+  StoreCore,
+  StoreEvent,
+  StoreRequest,
+  TabBootRequest,
+  TabRequest,
+} from '../protocol.js';
+import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
+import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
+import { claimMarkedStore, removeMarkedStore } from './marked-store.js';
+import { channelName, clientLockName } from './names.js';
+import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
+import { channelMessageSchema } from './protocol.js';
 import { electLeader, type Election } from './election.js';
 import { createLeader, type Leader } from './leader.js';
 import { createFollower, type Follower } from './follower.js';
-import { wipeFailedEvent } from '../store-owner.js';
+import { WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
+
+type StoreBoot = Extract<StoreRequest, { kind: 'boot' }>;
+
+/** The registry's entry of the store a tab booted, and the `ownerKey` of that tab's user. */
+interface BootedStore {
+  readonly entry: StoreEntry;
+  readonly ownerKey: string;
+}
 
 const STORE_CLOSED = 'the local store is closed in this tab';
 
@@ -49,10 +79,12 @@ export interface MultiTabRuntimeOptions {
   locks?: LockManagerLike;
   /**
    * Opens the channel the tabs of one `dataDir` talk over: `(name) => new BroadcastChannel(name)`.
-   * Called once, at the first `boot`. Without it a tab that does not lead waits, unanswered, until
-   * it does.
+   * Called once, for the first `boot`, when the `dataDir` is known. Without it a tab that does not
+   * lead waits, unanswered, until it does.
    */
   openChannel?: (name: string) => ChannelLike;
+  /** For tests: the registry of stores. Default: an IndexedDB database of the origin. */
+  registry?: StoreRegistry;
 }
 
 /** One tab's side of a store that several tabs share; see {@link createMultiTabRuntime}. */
@@ -64,7 +96,7 @@ export interface MultiTabRuntime {
    */
   dispose(): Promise<void>;
   /** Handle one request the tab posted. Pass it every message the worker receives, in order. */
-  handleTabRequest(req: StoreRequest): void;
+  handleTabRequest(req: TabRequest): void;
 }
 
 /**
@@ -76,22 +108,24 @@ export interface MultiTabRuntime {
  */
 export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRuntime {
   const clientId = deps.clientId ?? crypto.randomUUID();
-  const { emitToTab, createCore } = deps;
+  const { emitToTab, createCore, registry = storeRegistry } = deps;
 
   let leader: Leader | null = null;
   let follower: Follower | null = null;
   let election: Election | null = null;
   let activeChannel: ChannelLike | undefined;
-  // The `boot` this tab issued, kept whole rather than just its `dataDir`: promoting a follower to
-  // leader has to drive a real boot into the fresh core, and that boot must carry the same workspace
-  // the tab booted for, because the coordinator scopes its rehydrate and its eviction to it.
-  // Reconstructing the request from the resolved dataDir alone would have to invent one.
-  let bootRequest: Extract<StoreRequest, { kind: 'boot' }> | null = null;
   const buffer: StoreRequest[] = [];
   let started = false;
   let disposing: Promise<void> | undefined;
   let ended = false;
   let wipeFailure: string | undefined;
+  let dataDir = deps.dataDir ?? 'memory://';
+  let bootRequest: StoreBoot | undefined;
+  let store: BootedStore | undefined; // none for a store without an entry, such as one in memory
+  // Set while the tab holds the election lock and looks its store up again.
+  let checking: Promise<void> | undefined;
+  // A `wiping` that arrived meanwhile: the look at the registry may have been just before the mark.
+  let toldWhileChecking: ChannelMessage | undefined;
 
   const end = (failure?: string): void => {
     ended = true;
@@ -102,6 +136,39 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
     prior?.dispose();
     election?.release();
     activeChannel?.close();
+    for (const req of buffer.splice(0)) answerClosed(req);
+  };
+
+  /** End because the store cannot be opened: `error` is the registry's or a removal's. */
+  const fail = (error: Error): void => {
+    if (disposing) return;
+    console.error('[multitab] the store was not opened:', error);
+    if (error instanceof StoreRegistryError) {
+      if (follower?.pendingWipe()) emitToTab(wipeFailedEvent(error.message));
+      emitToTab(registryErrorEvent());
+    } else emitToTab(wipeFailedEvent(error.message));
+    end(error.message);
+  };
+
+  /** End because the store was wiped, as a follower does on the leader's message. */
+  const endWiped = (failure?: string): void => {
+    if (follower) {
+      const outcome = failure === undefined ? {} : { failure };
+      follower.onChannelMessage({ type: 'wiped', clientId: '', removesDataDir: true, ...outcome });
+      return;
+    }
+    emitToTab(WIPED_ERROR_EVENT);
+    end(failure);
+  };
+
+  /** The entry of the store `boot` asks for, once no wipe of that store is left to finish. */
+  const openEntry = async (boot: TabBootRequest): Promise<BootedStore> => {
+    const { locks, openChannel } = deps;
+    for (;;) {
+      const opened = await registry.open(boot);
+      if (opened.entry.state === 'open') return opened;
+      await claimMarkedStore(opened.entry, { locks, openChannel, registry }).finish();
+    }
   };
 
   const becomeLeader = (): void => {
@@ -116,37 +183,102 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       createCore,
       locks,
       onEnd: end,
+      store: store && {
+        entry: {
+          ...store.entry,
+          ownerKey: store.ownerKey,
+          workspaceId: bootRequest?.workspaceId ?? store.entry.workspaceId,
+        },
+        isOwned: store.entry.ownerKey === store.ownerKey,
+        registry,
+      },
     });
     emitToTab({ kind: 'role', isLeader: true });
     for (const req of buffer.splice(0)) leader.handleTabRequest(req);
     if (prior) {
       // This tab acted as a follower first (its boot was captured, not forwarded). Syncs it
       // forwarded to the old leader and has not seen acked never will be: fail them. Then drive a
-      // real (warm) boot into the fresh core, re-issue our own active subscriptions, and hand it the
-      // requests no leader handled, so a save made during the handoff is not lost. A wipe no
-      // leader reported done runs last; the follower held nothing else for replay once it was sent.
+      // real (warm) boot into the fresh core, give it the credentials of our own page, re-issue our
+      // own active subscriptions, and hand it the requests no leader handled, so a save made during
+      // the handoff is not lost. With credentials it then sends what waits: the core's boot had none,
+      // and the page does not know that writes were left to it. A wipe no
+      // leader reported done runs last, if the boot finds the store to be this tab's user's; the
+      // follower held nothing else for replay once it was sent.
       prior.releaseLiveness(); // a leader is never probed: it holds the election lock instead
       prior.failInFlightSyncs();
-      if (prior.needsBoot() && bootRequest) leader.handleTabRequest(bootRequest);
+      const boot = prior.bootRequest();
+      if (boot) leader.handleTabRequest(boot);
+      const credentials = prior.credentials();
+      if (credentials) leader.handleTabRequest(credentials);
       for (const req of prior.activeSubscriptions()) leader.handleTabRequest(req);
       for (const req of prior.heldRequests()) leader.handleTabRequest(req);
+      if (credentials) leader.handleTabRequest({ kind: 'flush' });
       const wipe = prior.pendingWipe();
       if (wipe) leader.handleTabRequest(wipe);
     }
   };
 
-  const start = (dataDir: string, channel: ChannelLike | undefined): void => {
-    if (started) return;
+  const takesOver = (): boolean => (follower?.bootRequest() ?? bootRequest)?.takeOver === true;
+
+  /** Whether the store this tab booted is still there, or a takeover may replace it. */
+  const confirmStore = async (booted: BootedStore): Promise<boolean> => {
+    const found = await registry.read(booted.entry.dataDir);
+    if (found?.state === 'wiping') await removeMarkedStore(found, registry);
+    else if (found?.storeId === booted.entry.storeId) {
+      store = { ...booted, entry: found };
+      return true;
+    }
+    if (bootRequest === undefined || !takesOver()) return false;
+    store = await registry.open(bootRequest);
+    return true;
+  };
+
+  // The lock is held from here on, also while the registry is read.
+  const elected = (): void => {
+    if (store === undefined) {
+      becomeLeader();
+      return;
+    }
+    checking = confirmStore(store)
+      .then(
+        (isThere) => {
+          if (disposing) return;
+          if (!isThere) {
+            endWiped();
+            return;
+          }
+          becomeLeader();
+          if (toldWhileChecking) leader?.onChannelMessage(toldWhileChecking);
+        },
+        (error: Error) => {
+          if (disposing) return;
+          if (error instanceof StoreRegistryError || takesOver()) fail(error);
+          else endWiped(error.message);
+        }
+      )
+      .finally(() => {
+        checking = undefined;
+      });
+  };
+
+  const start = (channel: ChannelLike | undefined): void => {
     started = true;
     activeChannel = channel;
-    election = electLeader(dataDir, deps.locks, becomeLeader);
+    election = electLeader(dataDir, deps.locks, elected);
     if (!leader && channel) {
       // Election did not resolve synchronously: relay as a follower until we (maybe) acquire it.
       const liveness = deps.locks && {
         lockName: clientLockName(dataDir, clientId),
         locks: deps.locks,
       };
-      follower = createFollower({ clientId, channel, emitToTab, liveness, onEnd: end });
+      follower = createFollower({
+        clientId,
+        channel,
+        emitToTab,
+        liveness,
+        onEnd: end,
+        storeId: store?.entry.storeId,
+      });
       emitToTab({ kind: 'role', isLeader: false });
       for (const req of buffer.splice(0)) follower.handleTabRequest(req);
     }
@@ -160,15 +292,17 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
           return;
         }
         if (leader) leader.onChannelMessage(parsed.data);
-        else follower?.onChannelMessage(parsed.data);
+        // With the lock held no other leader is left to hear from: the registry says the rest.
+        else if (!checking) follower?.onChannelMessage(parsed.data);
+        else if (parsed.data.type === 'wiping') toldWhileChecking = parsed.data;
       };
     }
   };
 
   // Every request a handle awaits is answered: `closed` settles a dispose or wipe and rejects the
-  // reads (`inspect`, a `query`'s subscribe, a `syncState()`'s subscribe) and the emits still
-  // waiting; a sync gets a failed ack.
-  const answerClosed = (req: StoreRequest): void => {
+  // reads (`inspect`, a `query`'s subscribe, a `syncState()`'s subscribe), the emits and the evictions
+  // still waiting; a sync gets a failed ack.
+  const answerClosed = (req: TabRequest): void => {
     if (req.kind === 'wipe' && wipeFailure !== undefined) emitToTab(wipeFailedEvent(wipeFailure));
     if (
       req.kind === 'dispose' ||
@@ -176,15 +310,20 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       req.kind === 'inspect' ||
       req.kind === 'subscribe' ||
       req.kind === 'subscribeSyncState' ||
-      req.kind === 'emit'
+      req.kind === 'emit' ||
+      req.kind === 'evict' ||
+      req.kind === 'evict-project' ||
+      req.kind === 'confirmAccess'
     ) {
       emitToTab({ kind: 'closed' });
-    } else if (req.kind === 'sync' && req.syncId !== undefined) {
-      emitToTab({ kind: 'synced', syncId: req.syncId, error: STORE_CLOSED });
+    } else if (req.kind === 'sync' && req.requestId !== undefined) {
+      emitToTab({ kind: 'synced', requestId: req.requestId, error: STORE_CLOSED });
     }
   };
 
   const shutDown = async (): Promise<void> => {
+    // The next tab must not get the lock while this one may still be removing the directory.
+    if (checking) await checking;
     if (leader) await leader.dispose();
     else if (follower) follower.dispose();
     else if (!ended) emitToTab({ kind: 'closed' }); // no boot yet, or still waiting for the lock
@@ -200,9 +339,31 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
     return promise;
   };
 
-  // Eager path: a channel is injected up front (unit tests). Otherwise we start lazily on the first
-  // `boot`, because the lock + channel names need the dataDir, which only arrives with that request.
-  if (deps.channel) start(deps.dataDir ?? 'memory://', deps.channel);
+  // The first `boot` names the store. What arrives while its entry is read waits behind it.
+  const open = (req: TabBootRequest): void => {
+    started = true;
+    const position = buffer.length;
+    const begin = (): void => {
+      if (disposing) return;
+      bootRequest = { ...req, dataDir };
+      buffer.splice(position, 0, bootRequest);
+      start(deps.openChannel?.(channelName(dataDir)));
+    };
+    if (req.dataDir !== undefined && !isBrowserStorage(req.dataDir)) {
+      dataDir = req.dataDir;
+      begin();
+      return;
+    }
+    openEntry(req).then((opened) => {
+      store = opened;
+      dataDir = req.dataDir ?? opened.entry.dataDir;
+      begin();
+    }, fail);
+  };
+
+  // Eager path: a channel is injected up front (unit tests), without a registry entry. Otherwise we
+  // start lazily on the first `boot`, because the lock + channel names need the dataDir.
+  if (deps.channel) start(deps.channel);
 
   return {
     handleTabRequest(req) {
@@ -231,14 +392,15 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
         void dispose();
         return;
       }
-      if (req.kind === 'boot') {
-        // Recorded before `start`, which can synchronously win the lock and promote this tab.
-        bootRequest = req;
-        if (!started) start(req.dataDir, deps.openChannel?.(channelName(req.dataDir)));
+      if (req.kind === 'boot' && !started) {
+        open(req);
+        return;
       }
-      if (leader) leader.handleTabRequest(req);
-      else if (follower) follower.handleTabRequest(req);
-      else buffer.push(req); // pre-decision (no channel, lock still pending)
+      const routed: StoreRequest =
+        req.kind === 'boot' ? { ...req, dataDir: req.dataDir ?? dataDir } : req;
+      if (leader) leader.handleTabRequest(routed);
+      else if (follower) follower.handleTabRequest(routed);
+      else buffer.push(routed); // pre-decision: no channel, lock or registry entry still pending
     },
     dispose,
   };

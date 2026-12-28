@@ -1,9 +1,12 @@
 // Which exports of a component module count as module-scope state. The dev server's reaction (a full
 // reload) is covered against real Vite in vite-hmr-boundary.test.ts.
+import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { exportedState } from './exported-state.js';
 
 const VIEW = `const X = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
+const stateOf = (code: string): string[] =>
+  exportedState(parseSync('module.js', `${code}\n${VIEW}`).program);
 
 describe('exportedState', () => {
   it.each([
@@ -24,7 +27,7 @@ describe('exportedState', () => {
     ],
     ['a class with static state', 'export class A { static all = new Set(); }', ['A']],
   ])('names %s', (_what, code, names) => {
-    expect(exportedState(`${code}\n${VIEW}`)).toEqual(names);
+    expect(stateOf(code)).toEqual(names);
   });
 
   it.each([
@@ -42,6 +45,6 @@ describe('exportedState', () => {
     ['a re-export', `export { count } from './count'; export * from './more';`],
     ['private state', 'const count = signal(0);'],
   ])('ignores %s', (_what, code) => {
-    expect(exportedState(`${code}\n${VIEW}`)).toEqual([]);
+    expect(stateOf(code)).toEqual([]);
   });
 });

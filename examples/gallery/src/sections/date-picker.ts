@@ -1,61 +1,47 @@
-import {
-  defineDatePicker,
-  type DatePickerConfiguration,
-  type DateRange,
-} from '@statebloom/ui/date-picker';
-import { effect, html, signal, type TemplateResult } from '@statebloom/view/view';
+import { datePicker, type DateRange, defineDatePicker } from '@statebloom/ui/date-picker';
+import { html, ref, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
 const MIN = '2026-01-01';
 const MAX = '2026-12-31';
 
-/**
- * An `<sb-date-picker>` whose configuration follows signals. The element renders its own trigger
- * button, so the overlay marker the browser check looks for goes onto it after each render.
- */
-function picker(build: () => DatePickerConfiguration): HTMLElement {
-  const element = document.createElement('sb-date-picker');
-  effect(() => {
-    element.configuration = build();
-    element.querySelector('[data-dp-trigger]')?.setAttribute('data-gallery-open', '');
-  });
-  return element;
-}
+type Options = Parameters<typeof datePicker>[0];
 
-function single(
-  title: string,
-  configuration: Partial<DatePickerConfiguration> & { label: string }
-): TemplateResult {
+// The element renders its own trigger button, so the overlay marker the browser check looks for goes
+// onto it once it is there.
+const markTrigger = (demo?: Element): void => {
+  queueMicrotask(() =>
+    demo?.querySelector('[data-dp-trigger]')?.setAttribute('data-gallery-open', '')
+  );
+};
+
+function single(title: string, options: Options): TemplateResult {
   const value = signal('');
-  return html`<div class="gallery-stack gallery-narrow">
-    <h3 class="gallery-label">${title}</h3>
-    ${picker(() => ({
-      ...configuration,
-      mode: undefined,
-      onChange: (next: string) => value.set(next),
-      value: value(),
-    }))}
+  return html`<div class="sb-stack w-full max-w-sm" ${ref(markTrigger)}>
+    <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+    ${live(() =>
+      datePicker({ ...options, onChange: (next) => value.set(next as string), value: value() })
+    )}
     ${live(() => html`<p>Selected: ${value() === '' ? 'none' : value()}</p>`)}
   </div>`;
 }
 
-function range(
-  title: string,
-  configuration: { label: string; max?: string; min?: string; textEntry?: boolean }
-): TemplateResult {
-  const value = signal<DateRange | null>(null);
-  return html`<div class="gallery-stack gallery-narrow">
-    <h3 class="gallery-label">${title}</h3>
-    ${picker(() => ({
-      ...configuration,
-      mode: 'range',
-      onChange: (next: DateRange | null) => value.set(next),
-      value: value(),
-    }))}
+function range(title: string, options: Options): TemplateResult {
+  const value = signal<DateRange>(['', '']);
+  return html`<div class="sb-stack w-full max-w-sm" ${ref(markTrigger)}>
+    <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+    ${live(() =>
+      datePicker({
+        ...options,
+        mode: 'range',
+        onChange: (next) => value.set(next as DateRange),
+        value: value(),
+      })
+    )}
     ${live(() => {
-      const current = value();
-      return html`<p>Selected: ${current ? `${current.start} to ${current.end}` : 'none'}</p>`;
+      const [start, end] = value();
+      return html`<p>Selected: ${start === '' ? 'none' : `${start} to ${end}`}</p>`;
     })}
   </div>`;
 }
@@ -96,7 +82,7 @@ export const section: GallerySection = {
   ],
   render: () => {
     defineDatePicker(); // registers <sb-date-picker>
-    return html`<div class="gallery-grid">
+    return html`<div class="sb-grid">
       ${single('Single date', { label: 'Start date' })}
       ${single('Single date, 2026 only', { label: 'Delivery date', min: MIN, max: MAX })}
       ${single('Single date with typed entry', {

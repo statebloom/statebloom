@@ -232,7 +232,7 @@ function staticSegmentSource(seg: string): string {
 export function compilePath(path: string, end: boolean): { paramNames: string[]; regex: RegExp } {
   const paramNames: string[] = [];
   let source = '^';
-  const segments = path.replace(/^\/+/, '').replace(/\/+$/, '').split('/').filter(Boolean);
+  const segments = path.split('/').filter(Boolean);
   for (const seg of segments) {
     if (seg === '*') {
       paramNames.push('*');

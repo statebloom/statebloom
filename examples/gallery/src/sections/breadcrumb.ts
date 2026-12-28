@@ -1,5 +1,5 @@
 import { breadcrumb, defineBreadcrumb } from '@statebloom/ui/breadcrumb';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const SHORT = [
@@ -31,24 +31,24 @@ export const section: GallerySection = {
   ],
   render: () => {
     defineBreadcrumb(); // registers <sb-breadcrumb>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Short trail</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Short trail</h3>
         ${breadcrumb({ items: SHORT, label: 'Project location' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Long trail in a narrow container</h3>
-        <div class="gallery-narrow">${breadcrumb({ items: LONG, label: 'Document location' })}</div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Long trail in a narrow container</h3>
+        <div class="w-full max-w-sm">
+          ${breadcrumb({ items: LONG, label: 'Document location' })}
+        </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Single item</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Single item</h3>
         ${breadcrumb({ items: [{ href: '#breadcrumb', label: 'Dashboard' }], label: 'Page location' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
-        <sb-breadcrumb
-          .configuration=${{ items: SHORT, label: 'Project location, element' }}
-        ></sb-breadcrumb>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <sb-breadcrumb label="Project location, element" .items=${SHORT}></sb-breadcrumb>
       </div>
     </div>`;
   },

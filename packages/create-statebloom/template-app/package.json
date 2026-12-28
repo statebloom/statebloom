@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "description": "StateBloom app scaffold: what the files of the task application import. create-statebloom lays it over ../template/package.json, which has the scripts and the other tools.",
+  "comments": {
+    "axe-core": "With @testing-library/dom and @testing-library/user-event: the kit of the *.a11y.test.ts files. user-event sends real keyboard and focus event sequences; axe-core scans the rendered markup."
+  },
+  "dependencies": {
+    "@statebloom/core": "^0.1.0",
+    "@statebloom/local-first": "^0.1.0",
+    "@statebloom/router": "^0.1.0",
+    "@statebloom/ui": "^0.1.0",
+    "@statebloom/view": "^0.1.0"
+  },
+  "devDependencies": {
+    "@statebloom/testing": "^0.1.0",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/user-event": "^14.6.7",
+    "axe-core": "^4.13.0",
+    "vitest": "^5.0.5"
+  }
+}

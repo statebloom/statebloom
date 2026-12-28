@@ -8,7 +8,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { renderSnapshot } from '@statebloom/testing';
-import { AccordionElement, defineAccordion, type AccordionChangeDetail } from './accordion.js';
+import { AccordionElement, defineAccordion } from './accordion.js';
 import type { CompoundHostElement } from './compound-host-element.js';
 
 beforeAll(() => {
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 interface Mounted {
-  changes: AccordionChangeDetail[];
+  changes: Array<{ value: string; values: readonly string[] }>;
   el: AccordionElement;
   items: CompoundHostElement[];
   panels: CompoundHostElement[];
@@ -68,9 +68,9 @@ function mount(options: MountOptions = {}): Mounted {
     el.append(item);
   }
 
-  const changes: AccordionChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<AccordionChangeDetail>).detail);
+  const changes: Array<{ value: string; values: readonly string[] }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value, values: el.values });
   });
 
   // Root connects (and provides context) before its children in tree order — append the whole subtree.
@@ -87,6 +87,30 @@ const key = (target: HTMLElement, k: string, init: KeyboardEventInit = {}): Keyb
   target.dispatchEvent(event);
   return event;
 };
+
+describe('Accordion — `disabled` property of the Root and a trigger', () => {
+  it('the Root disables every trigger and enables them again', () => {
+    const { el, triggers } = mount();
+    el.disabled = true;
+    triggers[0]!.click();
+    expect(el.value).toBe('');
+    el.disabled = false;
+    triggers[0]!.click();
+    expect(el.value).toBe('a');
+  });
+
+  it('a trigger disables itself and enables again', () => {
+    const { el, triggers } = mount();
+    const trigger = triggers[0] as CompoundHostElement & { disabled: boolean };
+    trigger.disabled = true;
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    trigger.click();
+    expect(el.value).toBe('');
+    trigger.disabled = false;
+    trigger.click();
+    expect(el.value).toBe('a');
+  });
+});
 
 describe('Accordion — parts + context wiring', () => {
   it('wires role/aria on trigger + panel, paired by id', () => {
@@ -179,13 +203,13 @@ describe('Accordion — type="single"', () => {
     triggers[0]!.click();
     expect(el.value).toBe('');
     expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
-    expect(changes).toEqual([{ type: 'single', value: null, values: [] }]);
+    expect(changes).toEqual([{ value: '', values: [] }]);
   });
 
   it('emits change with the newly opened value', () => {
     const { triggers, changes } = mount();
     triggers[2]!.click();
-    expect(changes).toEqual([{ type: 'single', value: 'c', values: ['c'] }]);
+    expect(changes).toEqual([{ value: 'c', values: ['c'] }]);
   });
 });
 
@@ -213,8 +237,8 @@ describe('Accordion — type="multiple"', () => {
     triggers[0]!.click();
     triggers[1]!.click();
     expect(changes).toEqual([
-      { type: 'multiple', value: 'a', values: ['a'] },
-      { type: 'multiple', value: 'b', values: ['a', 'b'] },
+      { value: 'a', values: ['a'] },
+      { value: 'a', values: ['a', 'b'] },
     ]);
   });
 });
@@ -225,7 +249,7 @@ describe('Accordion — Enter/Space toggles the trigger itself', () => {
     triggers[0]!.focus();
     key(triggers[0]!, 'Enter');
     expect(el.value).toBe('a');
-    expect(changes).toEqual([{ type: 'single', value: 'a', values: ['a'] }]);
+    expect(changes).toEqual([{ value: 'a', values: ['a'] }]);
   });
 
   it('Space toggles', () => {
@@ -555,7 +579,7 @@ describe('Accordion — find-in-page (hidden="until-found")', () => {
 
     expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
     expect(panels[1]!.getAttribute('hidden')).toBeNull();
-    expect(changes).toEqual([{ type: 'single', value: 'b', values: ['b'] }]);
+    expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
   });
 
   it('type="single": revealing a collapsed panel via beforematch collapses the previously-expanded sibling', () => {
@@ -583,7 +607,7 @@ describe('Accordion — find-in-page (hidden="until-found")', () => {
     } finally {
       history.replaceState(history.state, '', url);
     }
-    expect(changes).toEqual([{ type: 'single', value: 'b', values: ['b'] }]);
+    expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
     expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
     expect(target.checkVisibility()).toBe(true);
     expect(panels[1]!.hasAttribute('hidden')).toBe(false);

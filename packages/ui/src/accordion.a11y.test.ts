@@ -4,7 +4,11 @@
 // look. The module is styling only (see `accordion.ts`'s file header);
 // `packages/view/src/accordion.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineAccordion, type AccordionElement, type CompoundHostElement } from '@statebloom/view';
+import {
+  defineAccordion,
+  type AccordionElement,
+  type CompoundHostElement,
+} from '@statebloom/view/primitives';
 import {
   accordionClass,
   accordionHeadingClass,

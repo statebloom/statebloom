@@ -202,8 +202,8 @@ class cannot be replaced and re-running the module creates a new one:
 
 A scoped registry would let two libraries use one tag name with no coordination, which is stronger
 isolation than a prefix. It was accepted as an opt-in tier for primitives that need shadow DOM and for
-pages that must run several versions side by side. No package ships it, and no StateBloom element
-creates a shadow root today.
+pages that must run several versions side by side. No package ships it. The one StateBloom element with
+a shadow root, `<sb-select-trigger>` (ADR-0017, profile 4), has no element of its own in it.
 
 The route named on 2026-07-01 was open-wc's `ScopedElementsMixin` over the
 `@webcomponents/scoped-custom-element-registry` polyfill. The platform has moved since. As checked on

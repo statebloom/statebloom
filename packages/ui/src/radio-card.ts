@@ -16,8 +16,10 @@
 //   - No `h-*`. The Root grid has at most two columns and one below about `26rem`, without a
 //     container query (a container query never matches its own container).
 //   - There is no `--color-accent` token, so never `border-accent`; use
-//     `border-[color:var(--accent-strong)]`.
+//     `border-[color:var(--sb-accent-strong)]`.
 import { cn } from './cn.js';
+import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
+import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 /** Options for `radioGroupCard()`. */
 export interface RadioGroupCardOptions {
@@ -67,7 +69,7 @@ export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string
  */
 export function radioCardClass(options: RadioCardOptions = {}): string {
   return cn(
-    'inline-flex w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg transition-colors duration-fast ease-standard focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]',
+    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--sb-accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--sb-accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]`,
     options.class
   );
 }

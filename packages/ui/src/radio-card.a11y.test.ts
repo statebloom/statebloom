@@ -5,7 +5,11 @@
 // `radio-card.ts`'s file header); `packages/view/src/radio-group.a11y.test.ts` covers the primitive
 // itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineRadioGroup, RadioGroupElement, type CompoundHostElement } from '@statebloom/view';
+import {
+  defineRadioGroup,
+  RadioGroupElement,
+  type CompoundHostElement,
+} from '@statebloom/view/primitives';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
 
 beforeAll(() => {

@@ -14,16 +14,14 @@ describe('re-insertion', () => {
     el.setAttribute('type', 'single');
     el.setAttribute('value', 'left');
     el.innerHTML = '<zz-toggle value="left">L</zz-toggle><zz-toggle value="right">R</zz-toggle>';
-    const changes: Array<string | null> = [];
-    el.addEventListener('change', (e) =>
-      changes.push((e as CustomEvent<{ value: string | null }>).detail.value)
-    );
+    const changes: string[] = [];
+    el.addEventListener('change', (e) => changes.push((e.target as ToggleGroupElement).value));
     document.body.append(el);
     const left = el.querySelector<HTMLElement>('zz-toggle[value="left"]')!;
     expect(left.getAttribute('aria-pressed')).toBe('true'); // first connect honours it
     left.click();
     expect(el.value).toBe('');
-    expect(changes).toEqual([null]);
+    expect(changes).toEqual(['']);
 
     const other = document.createElement('div');
     document.body.append(other);
@@ -31,7 +29,7 @@ describe('re-insertion', () => {
 
     expect(el.value).toBe('');
     expect(left.getAttribute('aria-pressed')).toBe('false');
-    expect(changes).toEqual([null]);
+    expect(changes).toEqual(['']);
   });
 
   it('a later setAttribute still wins', () => {

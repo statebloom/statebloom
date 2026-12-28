@@ -5,8 +5,6 @@
 // from, instead of falling to <body>. The Enter key, the removal of the focused button and the
 // re-render on the next frame are the engine's own here, not simulated. The source is bundled by
 // Vite and served from a loopback origin with a small fixture page.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -15,11 +13,12 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The entry is written to a temporary directory, where a bare `@statebloom/view` does not resolve.
-const viewPath = resolve(here, '../node_modules/@statebloom/view/dist/view.js');
+const viewPath = resolve(here, '../node_modules/@statebloom/view/dist/index.js');
 
 // The application re-renders on the next animation frame, as a signals renderer does, so the
 // notice leaves the list after the click handler has returned.
@@ -73,37 +72,26 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 let browser: Browser | undefined;
 let page: Page;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
   browser = await chromium.launch();
 }, scaled(60_000));
 
 afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 beforeEach(async () => {
   await page?.close().catch(() => undefined);
   page = await browser!.newPage();
-  const { port } = server.address() as AddressInfo;
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(server.url);
   await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
 }, scaled(30_000));
 

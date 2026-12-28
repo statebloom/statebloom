@@ -8,7 +8,7 @@
 import '@statebloom/ui/styles.css';
 import '@statebloom/ui/themes/catppuccin.css';
 import './gallery.css';
-import { html, render } from '@statebloom/view/view';
+import { html, render } from '@statebloom/view';
 import { GALLERY_GROUPS, orderSections, sectionModules } from './catalog.js';
 import { registerGalleryIcons } from './icons.js';
 import { DEMO_CLASS, sectionFrame } from './frame.js';

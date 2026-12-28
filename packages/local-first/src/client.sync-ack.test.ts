@@ -75,8 +75,8 @@ function track(promise: Promise<void>): Settlement {
 
 // The id the client stamped on its `index`-th sync. A sync posted without one can never be acked,
 // which the assertions on how applyChanges settles then report.
-function syncIdOf(fake: FakeWorker, index: number): string {
-  return fake.syncs[index]?.syncId ?? '(no syncId)';
+function requestIdOf(fake: FakeWorker, index: number): string {
+  return fake.syncs[index]?.requestId ?? '(no requestId)';
 }
 
 describe('store handle applyChanges acknowledgement', () => {
@@ -92,11 +92,11 @@ describe('store handle applyChanges acknowledgement', () => {
     expect(fake.syncs.map((s) => s.table)).toEqual(['tasks', 'projects']);
     expect([tasks.state, projects.state]).toEqual(['pending', 'pending']);
 
-    fake.emit({ kind: 'synced', syncId: syncIdOf(fake, 1) });
+    fake.emit({ kind: 'synced', requestId: requestIdOf(fake, 1) });
     await flushAsync();
     expect([tasks.state, projects.state]).toEqual(['pending', 'resolved']);
 
-    fake.emit({ kind: 'synced', syncId: syncIdOf(fake, 0) });
+    fake.emit({ kind: 'synced', requestId: requestIdOf(fake, 0) });
     await flushAsync();
     expect(tasks.state).toBe('resolved');
     await store.destroy();
@@ -108,7 +108,11 @@ describe('store handle applyChanges acknowledgement', () => {
 
     const applying = store.applyChanges('tasks', ROWS);
     await flushAsync();
-    fake.emit({ kind: 'synced', syncId: syncIdOf(fake, 0), error: 'unknown sync table: tasks' });
+    fake.emit({
+      kind: 'synced',
+      requestId: requestIdOf(fake, 0),
+      error: 'unknown sync table: tasks',
+    });
 
     await expect(applying).rejects.toThrow('unknown sync table: tasks');
     await store.destroy();
@@ -119,7 +123,7 @@ describe('store handle applyChanges acknowledgement', () => {
     // acked before `closed`; one it never acks must not leave its caller waiting forever.
     const fake = makeWorker({
       onDispose: (f) => {
-        f.emit({ kind: 'synced', syncId: syncIdOf(f, 0) });
+        f.emit({ kind: 'synced', requestId: requestIdOf(f, 0) });
         f.emit({ kind: 'closed' });
       },
     });

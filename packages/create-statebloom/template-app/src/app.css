@@ -1,0 +1,59 @@
+/*
+ * The styles of the page. The components bring their own from @statebloom/ui/styles.css, which also
+ * has the layout classes (`sb-page`, `sb-stack`, `sb-cluster`, `sb-grid`) and the `--sb-` tokens.
+ * Colors come from the tokens, so everything here follows the theme.
+ */
+@import '@statebloom/ui/styles.css';
+@import './theme.css';
+@import './task-table.css';
+
+html {
+  background: var(--sb-app-bg);
+  color: var(--sb-app-fg);
+}
+
+body {
+  margin: 0;
+  font-family: var(--sb-font-body);
+  line-height: 1.5;
+}
+
+/* The skip link moves focus here. The whole page needs no frame to show it. */
+main:focus {
+  outline: none;
+}
+
+.app-header {
+  border-block-end: 1px solid var(--sb-border);
+  background: var(--sb-surface);
+}
+
+.app-header > .sb-page {
+  justify-content: space-between;
+  padding-block: 0.75rem;
+}
+
+.app-header a {
+  padding-block: 0.5rem;
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+
+.app-header a:not([aria-current], :hover) {
+  text-decoration: none;
+}
+
+.app-header a[aria-current] {
+  font-weight: 600;
+}
+
+:is(.app-header a, h1):focus-visible {
+  outline: 2px solid var(--sb-focus-ring);
+  outline-offset: 2px;
+}
+
+.theme-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

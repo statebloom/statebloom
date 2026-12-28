@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { breadcrumb } from './breadcrumb.js';
 import { between, tab } from './tab.test.support.js';
 
@@ -16,10 +16,11 @@ function mount(onClick: () => void): HTMLAnchorElement {
   render(
     breadcrumb({
       items: [
-        { href: '#home', label: 'Home', onClick },
+        { href: '#home', label: 'Home' },
         { href: '#projects', label: 'Projects' },
         { href: '#report', label: 'Report' },
       ],
+      onItemActivate: onClick,
     }),
     host
   );

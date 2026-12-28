@@ -1,0 +1,105 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// Translating built-in text: the message catalog of packages/view/src/messages.ts and
+// packages/ui/src/messages.ts. The samples are docgen-example regions of
+// examples/devtools-demo/src/docs/translation.ts (site/scripts/lib/doc-examples.mjs), read at build
+// time; translation.test.ts beside it checks what this page says they do.
+import samplesSource from '../../../examples/devtools-demo/src/docs/translation.ts?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+
+const SAMPLES = 'examples/devtools-demo/src/docs/translation.ts';
+const translationSample = exampleFromText(samplesSource, SAMPLES, 'translation');
+const loadedSample = exampleFromText(samplesSource, SAMPLES, 'loaded');
+const instanceSample = exampleFromText(samplesSource, SAMPLES, 'instance');
+---
+<DocsLayout
+  title="Translating built-in text"
+  description="Translate the text StateBloom's elements show and announce: one typed message catalog, a language that mounted elements follow, and messages for a single element."
+>
+  <h1>Translating built-in text</h1>
+
+  <p>
+    Most text on a page is yours. Some comes from the elements: the name of a dialog's close button,
+    "No matches" in a combobox, "Row 3 of 120" for a screen reader. It is English until you translate
+    it. No translations ship with the packages, and an application in English has nothing to do.
+  </p>
+
+  <h2 id="writing">Writing a translation</h2>
+
+  <p>
+    <code>MessageCatalog</code> from <code>@statebloom/view/messages</code> lists every text, grouped by
+    element. Type your translation with it, and <code>tsc</code> reports a message that is missing or has
+    the wrong parameters, also after an update of StateBloom added one. Name the groups you need with
+    <code>Pick</code>.
+  </p>
+  <CodeBlock lang="ts" code={translationSample} />
+  <p>
+    If you use <code>@statebloom/ui</code>, take the type from <code>@statebloom/ui/messages</code>. It
+    has the groups of both packages. The repository has <a
+      href={publicSourceUrl('packages/ui/src/messages.de.test.support.ts')}
+    >a complete German translation</a> as an example; it is checked with every build and is not
+    published. The <a href="/api/view/messages/">API reference</a> says where each message is used.
+  </p>
+  <p>
+    A message with a number or a name in it is a function, so your language decides the order of the
+    words and the plural. For a language with more than two plural forms, use
+    <code>Intl.PluralRules</code> inside the function. Dates arrive already formatted.
+  </p>
+
+  <h2 id="language">Changing the language</h2>
+
+  <p>
+    <code>messageLocale</code> is a <a href="/glossary/#signal">signal</a>. Set it when the user picks a
+    language: every mounted element shows the new text at once, the errors of a form included. Until you
+    set it, <code>provideMessages()</code> receives the page's <code>&lt;html lang&gt;</code>. Set that
+    attribute as well when the language changes, since screen readers choose the pronunciation by it.
+    With an i18n library, set <code>messageLocale</code> from its own change event.
+  </p>
+  <p>
+    <code>&lt;sb-date-picker&gt;</code> also formats its dates in <code>messageLocale</code>, unless it has a
+    <code>locale</code> of its own.
+  </p>
+  <p>
+    The function you pass to <code>provideMessages()</code> may read signals, so a translation can load
+    when it is needed. The elements are in English until it arrives:
+  </p>
+  <CodeBlock lang="ts" code={loadedSample} />
+
+  <h2 id="one-element">Text for one element</h2>
+
+  <p>
+    Every element with built-in text has a <code>messages</code> property. It wins over the translation,
+    message by message, for that element only:
+  </p>
+  <CodeBlock lang="ts" code={instanceSample} />
+  <p>
+    Some elements also have an option for one text, such as <code>label</code> on the pagination or
+    <code>empty-label</code> on the combobox. It wins over both. The functions that render a template,
+    such as <code>pagination()</code> and <code>rejectNotice()</code>, and <code>dialog()</code> and
+    <code>drawer()</code> take <code>messages</code> as an option. A template that calls one follows the
+    language when it renders in a view or an <code>effect</code>.
+  </p>
+
+  <h2 id="missing">Finding what is missing</h2>
+
+  <p>
+    In development, a page whose <code>&lt;html lang&gt;</code> is not English gets one warning when an
+    element uses an English text: <a href="/diagnostics/#untranslated-text">SB407</a>. It names the first
+    message it finds.
+  </p>
+  <p>
+    A browser's own validation messages, such as the one for an empty <code>&lt;sb-input required&gt;</code>,
+    are in the language of the browser and not part of the catalog.
+  </p>
+
+  <h2 id="own-elements">Text in your own elements</h2>
+
+  <p>
+    A component of your application takes its text from your i18n library. A design system that builds on
+    <code>declareElement()</code> can use the catalog: add a group to the <code>MessageCatalog</code>
+    interface with <code>declare module '@statebloom/view/messages'</code>, and pass the English to
+    <code>messageSource()</code>, which gives the <code>messages</code> of the declaration.
+  </p>
+</DocsLayout>

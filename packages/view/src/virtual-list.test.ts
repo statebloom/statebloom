@@ -487,6 +487,21 @@ describe('VirtualList — rowAttrs seam', () => {
     expect(row?.getAttribute('data-task-id')).toBe('t9');
   });
 
+  it('refuses an attribute that would run as script', () => {
+    container = document.createElement('div');
+    document.body.append(container);
+    const list = createVirtualList<Row>({
+      container,
+      rowHeight: ROW_H,
+      columns,
+      viewportHeight: 100,
+      overscan: 2,
+      rowAttrs: (row) => ({ onclick: row.title }),
+    });
+    expect(() => list.apply(reset(0, mkRows(0, 1), 1))).toThrow('[SB209]');
+    expect(container.querySelector('[onclick]')).toBeNull();
+  });
+
   it('does not set extra attributes when rowAttrs is omitted', () => {
     const list = mount();
     list.apply(reset(0, mkRows(0, 3), 3));

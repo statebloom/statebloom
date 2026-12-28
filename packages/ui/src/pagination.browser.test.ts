@@ -5,8 +5,6 @@
 // so only a real engine shows where focus lands after a page change. The template source is bundled
 // by Vite and served from a loopback origin with a small fixture page; each fixture re-renders on
 // `onPageChange` the way an application would.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,11 +21,12 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const paginationPath = resolve(here, 'pagination.ts');
-const viewPath = resolve(here, '../../view/dist/view.js');
+const viewPath = resolve(here, '../../view/dist/index.js');
 
 const entry = `
 import { pagination } from ${JSON.stringify(paginationPath)};
@@ -41,7 +40,7 @@ for (const [id, state] of Object.entries(fixtures)) {
     render(
       pagination({
         ...state,
-        onPageChange: (page) => {
+        onPageChange: ({ page }) => {
           changes.push([id, page]);
           state.page = page;
           paint();
@@ -55,8 +54,11 @@ window.ready = true;
 `;
 
 // A wide body keeps the numbered range, not the compact "Page N of M" text, visible.
+const css = `body { width: 900px; }`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><title>pagination fixture</title>
-<body style="width: 900px">
+<link rel="stylesheet" href="/fixture.css">
+<body>
 <div id="few"></div><div id="middle"></div>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -84,26 +86,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/fixture.css': css });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('pagination focus in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -114,8 +104,7 @@ describe.each(engines)('pagination focus in %s', (_name, type) => {
     browser = await type.launch();
     context = await browser.newContext();
     page = await context.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   }, scaled(60_000));
 

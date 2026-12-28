@@ -1,6 +1,6 @@
 // The frame around one section: heading, summary, import specifier, an empty demo host and, when the
 // section declares keys, the keyboard table under the demo. main.ts renders the demo into the host.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import { html, nothing, type TemplateResult } from '@statebloom/view';
 import { keysTable } from './keys-table.js';
 import type { GallerySection } from './section.js';
 

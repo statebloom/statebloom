@@ -1,12 +1,7 @@
 // Loaded before the benchmark implementation in the count gate's development build: turns on the
 // render profiler and hands the page the signal runtime's and the profiler's own counters.
-import {
-  getPropagationStats,
-  getRenderStats,
-  installDefineViewProfiler,
-  resetPropagationStats,
-  resetRenderStats,
-} from '@statebloom/view';
+import { getRenderStats, installDefineViewProfiler, resetRenderStats } from '@statebloom/view/dev';
+import { getPropagationStats, resetPropagationStats } from '@statebloom/view/signals';
 
 installDefineViewProfiler();
 

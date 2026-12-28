@@ -26,8 +26,8 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     element, when it first connects, and returns the element's
     <a href="/glossary/#signal">signals</a> and handlers; <code>host</code> is the element.
     <code>template(state, inputs)</code> runs on every render and returns what the element shows,
-    rendered into the element itself (its <a href="/glossary/#light-dom">light DOM</a>), with no
-    shadow root. Note the order: <code>state</code> takes the inputs first, <code>template</code>
+    rendered into the element itself (its <a href="/glossary/#light-dom">light DOM</a>), unless you
+    give it a <a href="/shadow-root/">shadow root</a>. Note the order: <code>state</code> takes the inputs first, <code>template</code>
     takes the state first.
   </p>
 
@@ -58,7 +58,7 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
         </td>
         <td>
           Yes: a present boolean attribute is <code>true</code>, a number goes through
-          <code>Number()</code>
+          <code>Number()</code>, and an empty number counts as absent
         </td>
       </tr>
       <tr>
@@ -127,6 +127,12 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     never sets the property (<a href="/coming-from-react/#interop">Coming from React</a>).
   </p>
 
+  <p>
+    A component that holds a value for a <code>&lt;form&gt;</code> declares it with
+    <code>formAssociated</code> and fires <code>input</code> and <code>change</code> through it:
+    <a href="/forms/#own-field">A field of your own</a>.
+  </p>
+
   <h2 id="content">Children written between the tags</h2>
 
   <p>
@@ -145,19 +151,21 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
       The original nodes keep their listeners, ids and ARIA attributes; no copies are made.
     </li>
     <li>
-      Children added or replaced later are not picked up. For content that changes, use a
-      <code>Renderable</code> property instead.
+      Children added, moved or removed later are not picked up, and a framework that removes one can fail.
+      Development reports it (<a href="/diagnostics/#captured-children-changed">SB313</a>). For content
+      that changes, use a <code>Renderable</code> property, or give the component a
+      <a href="/shadow-root/">shadow root</a>, whose slots follow the children.
     </li>
     <li>
       There is one region. A component that needs a header and a footer takes one of them as
-      <code>content</code> and the other as a property.
+      <code>content</code> and the other as a property, or has a shadow root with named slots.
     </li>
     <li>
       A template that never places <code>content</code> does not show the children.
     </li>
     <li>
-      <code>&lt;slot&gt;</code> does nothing here: slots work only in a shadow root, and these
-      components have none. <a href="/content-projection/">Content &amp; Slots</a> explains why and
+      <code>&lt;slot&gt;</code> does nothing here: slots work only in a
+      <a href="/shadow-root/">shadow root</a>. <a href="/content-projection/">Content &amp; Slots</a> explains why and
       which way of composing fits which case.
     </li>
   </ul>

@@ -3,8 +3,6 @@
 // `<sb-combobox>` under touch input, in a real engine with a touch screen: Browser Mode cannot tap.
 // A tap moves focus through the compatibility mouse events it sends, which only a real engine does.
 // The combobox source is bundled by Vite and served with the ui stylesheet from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -13,6 +11,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,18 +20,21 @@ const stylesheet = readFileSync(resolve(here, '../../../ui/styles.css'), 'utf8')
 const entry = `
 import { defineCombobox } from ${JSON.stringify(resolve(here, 'combobox.ts'))};
 defineCombobox();
-document.getElementById('combo').configuration = {
+Object.assign(document.getElementById('combo'), {
   label: 'City',
   options: ['Amsterdam', 'Berlin', 'Madrid'].map((label) => ({ label, value: label })),
   value: 'Berlin',
-};
+});
 document.body.dataset.ready = 'true';
 `;
+
+const css = `#field { width: 200px; }`;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>combobox touch fixture</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/styles.css">
-<div style="width:200px"><sb-combobox id="combo"></sb-combobox></div>
+<link rel="stylesheet" href="/fixture.css">
+<div id="field"><sb-combobox id="combo"></sb-combobox></div>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -53,27 +55,18 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
+let server: PolicyPage;
 let browser: Browser | undefined;
 let page: Page;
 
 beforeAll(async () => {
   const code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': stylesheet,
+    '/fixture.css': css,
   });
-  const listening = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', listening.resolve);
-  await listening.promise;
   browser = await chromium.launch();
   const context = await browser.newContext({
     hasTouch: true,
@@ -81,13 +74,13 @@ beforeAll(async () => {
     viewport: { width: 400, height: 700 },
   });
   page = await context.newPage();
-  await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  await page.goto(server.url);
   await page.waitForFunction(() => document.body.dataset.ready === 'true');
 }, scaled(60_000));
 
 afterAll(async () => {
   await browser?.close().catch(() => undefined);
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 const state = (): Promise<{ expanded: string | null; focused: boolean }> =>

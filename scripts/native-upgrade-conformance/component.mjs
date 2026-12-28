@@ -13,7 +13,7 @@
 // It also exports the two halves of a compound family, RadioGroup, registered separately so the
 // page can define the part's tag before the Root's (scenario 10).
 import { RadioElement, RadioGroupElement } from '/runtime-dist/radio-group.js';
-import { defineView, html } from '/runtime-dist/view.js';
+import { defineView, html } from '/runtime-dist/index.js';
 
 export const FIXTURE_TAG = 'sb-upgrade-fixture';
 

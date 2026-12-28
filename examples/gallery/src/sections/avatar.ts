@@ -1,5 +1,5 @@
-import { defineAvatar, type AvatarConfiguration } from '@statebloom/ui/avatar';
-import { html } from '@statebloom/view/view';
+import { type AvatarSize, defineAvatar } from '@statebloom/ui/avatar';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 // A silhouette drawn in theme tokens, so the demo follows the theme. An inline SVG would need no
@@ -8,14 +8,14 @@ import type { GallerySection } from '../section.js';
 // computed style when the section renders. `?theme=` fixes the theme at load, so they stay current.
 function silhouetteSrc(): string {
   const style = getComputedStyle(document.documentElement);
-  const background = style.getPropertyValue('--accent-soft').trim();
-  const figure = style.getPropertyValue('--accent-soft-text').trim();
+  const background = style.getPropertyValue('--sb-accent-soft').trim();
+  const figure = style.getPropertyValue('--sb-accent-soft-text').trim();
   return `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${background}"/><circle cx="24" cy="19" r="8" fill="${figure}"/><path d="M8 48a16 16 0 0 1 32 0z" fill="${figure}"/></svg>`
   )}`;
 }
 
-const SIZES: ReadonlyArray<[AvatarConfiguration['size'], string]> = [
+const SIZES: ReadonlyArray<[AvatarSize, string]> = [
   ['sm', 'Small'],
   ['md', 'Medium'],
   ['lg', 'Large'],
@@ -30,44 +30,46 @@ export const section: GallerySection = {
   render: () => {
     defineAvatar(); // registers <sb-avatar>
     const src = silhouetteSrc();
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Image</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Image</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar, a generic silhouette`, size, src }}
+                alt="${label} avatar, a generic silhouette"
+                size=${size}
+                src=${src}
               ></sb-avatar>`
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Initials fallback</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Initials fallback</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar of Daniel Reyes`, initials: 'DR', size }}
+                alt="${label} avatar of Daniel Reyes"
+                initials="DR"
+                size=${size}
               ></sb-avatar>`
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Icon fallback</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Icon fallback</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
-              html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar of a guest`, size }}
-              ></sb-avatar>`
+              html`<sb-avatar alt="${label} avatar of a guest" size=${size}></sb-avatar>`
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Decorative, beside a visible name</h3>
-        <div class="gallery-row">
-          <sb-avatar .configuration=${{ initials: 'PN' }}></sb-avatar>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Decorative, beside a visible name</h3>
+        <div class="sb-cluster">
+          <sb-avatar initials="PN"></sb-avatar>
           <span>Priya Nair</span>
         </div>
       </div>

@@ -17,7 +17,13 @@
 // Both are expressed as one discriminated `IntentLogSource`; the panel renders per `fidelity`. Each
 // store type has exactly one adapter below, and both are covered by tests.
 import type { EntityId } from '@statebloom/core';
-import type { InspectedIntent, IntentLog, LocalStore, StoreHandle } from '@statebloom/local-first';
+import {
+  rowKey,
+  type InspectedIntent,
+  type IntentLog,
+  type LocalStore,
+  type StoreHandle,
+} from '@statebloom/local-first';
 import { createInspectionStore } from './createInspectionStore.js';
 import type { StoreSource } from './store-source.js';
 
@@ -50,26 +56,23 @@ export type IntentLogSource<V extends object = object> =
   | FullIntentLogSource<V>
   | RedactedIntentLogSource;
 
+/** An entity of a log. Two tables may hold the same id. */
+export interface LogEntity {
+  readonly entityId: EntityId;
+  readonly entityTable: string;
+}
+
 /**
- * The entity ids referenced by `log`, in stable first-seen order (base rows first, then any entity
+ * The entities referenced by `log`, in stable first-seen order (base rows first, then any entity
  * that only appears in an intent). The panel projects each of these at the current step. Pure.
  */
-export function entityIdsInLog<V extends object>(log: IntentLog<V>): readonly EntityId[] {
-  const seen = new Set<EntityId>();
-  const ordered: EntityId[] = [];
-  for (const id of log.base.keys()) {
-    if (!seen.has(id)) {
-      seen.add(id);
-      ordered.push(id);
-    }
+export function entitiesInLog<V extends object>(log: IntentLog<V>): ReadonlyArray<LogEntity> {
+  const entities = new Map<string, LogEntity>();
+  for (const { entityId, entityTable } of [...log.base.values(), ...log.intents]) {
+    const key = rowKey(entityTable, entityId);
+    if (!entities.has(key)) entities.set(key, { entityId, entityTable });
   }
-  for (const intent of log.intents) {
-    if (!seen.has(intent.entityId)) {
-      seen.add(intent.entityId);
-      ordered.push(intent.entityId);
-    }
-  }
-  return ordered;
+  return [...entities.values()];
 }
 
 /**

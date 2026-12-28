@@ -98,14 +98,15 @@ same padding and type size per step with a taller starting height.
 
 ## 2. The CSS substrate (what everything sits on)
 
-The system uses **Tailwind v4**, logical properties, and a light-DOM (no Shadow DOM, no `::part`) model: the same
+The system uses **Tailwind v4**, logical properties, and a light-DOM model (no `::part`, and no shadow root but the one in
+`<sb-select-trigger>`): the same
 open, consumer-styles-everything substrate as shadcn/Radix. The system commits to these modern-CSS foundations so
 the generic layer is portable and the styled layer is overridable without specificity wars:
 
 1. **Token↔utility bridge via `@theme` (Tailwind v4).** Every §1 token is declared in an `@theme` block so the
    **token name is the utility name**: `--color-success-soft` → `bg-success-soft`/`text-success-soft`,
    `--spacing` → `p-2`, `--text-lg` → `text-lg`. This is the concrete mechanism that makes the naming spine real in CSS. The arbitrary
-   form `bg-[color:var(--accent-strong)]` resolves to the same property and remains valid.
+   form `bg-[color:var(--sb-accent-strong)]` resolves to the same property and remains valid.
 2. **OKLCH color tokens.** Tokens are authored in OKLCH (Tailwind v4's default color space) for perceptual
    uniformity and clean dark-mode / theme derivation.
 3. **Explicit cascade layers.** One ordered `@layer` declaration governs precedence so consumer overrides always
@@ -135,28 +136,82 @@ times the surface area.
 
 ## 3. One call-form (stateless primitives)
 
+A page writes HTML. A stateful component is a tag, around the author's own native control where it has
+one:
+
+```html
+<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>
+```
+
+A lit template writes a typed function, and a framework writes the tag.
+
 Stateless visual primitives are **lit-html template functions**, options-first, content-last. Identical shape
 for every one, emitting `@theme`-bridged utilities:
 
 ```ts
-button({ variant: 'primary', size: 'sm', on: { click: save } }, 'Save plan');
+button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
 badge({ tone: 'info' }, '3 pending');
-button({ variant: 'primary', tone: 'destructive', on: { click: del } }, 'Delete project'); // generic layer HAS destructive
+button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project');
 card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`);
 ```
 
-Template functions (not custom elements) for the stateless case because they tree-shake cleanly, carry no
-registration lifecycle, and move into the StateBloom styled-layer package unchanged. A primitive that
-is genuinely stateful (e.g. `input`, on the `FormAssociatedElement` / ElementInternals base) is an
-element only. Elements register via ADR-0006's guarded/prefixed path, never a bare
-`customElements.define`.
+A primitive that is stateful (e.g. `input`) is an element, and its function writes the tag.
 
 Every template function also ships an element that renders it, in the same module, so that a page or
-framework without lit templates can use the component (`<sb-button>` for `button()`). Extend
-`TemplateElement`, or `ConfigurationElement` when the content is arbitrary children, from
-`packages/ui/src/configuration-element.ts`, and call the template function; write no markup in the
-element. `packages/ui/DESIGN.md`, "configuration-element.ts", has the rules for children, callbacks and
-events. In a lit template, keep using the function: it has no registration and no extra node.
+framework without lit templates can use the component (`<sb-button>` for `button()`). The element calls
+the template function and writes no markup of its own. In a lit template, keep using the function: it
+has no registration and no extra node.
+
+<!-- site:omit -->
+
+> **Contributors only.** How an element is declared and registered.
+
+Template functions (not custom elements) for the stateless case because they tree-shake cleanly and carry no
+registration lifecycle. A primitive that is genuinely stateful is a form control through `formControl()`.
+Elements register via ADR-0006's guarded/prefixed path, never a bare `customElements.define`.
+
+### An element is one declaration
+
+A new element is declared with `declareElement()` from `@statebloom/view/element`
+([ADR-0041](../adrs/0041-component-contract.md)). The declaration is the source of its attributes,
+properties, option types, factory and manifest entry:
+
+```ts
+import { declaredElement, declareElement, elementFactory } from '@statebloom/view/element';
+
+export const meterDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The visible name. */
+    label: { type: 'string' },
+    size: { type: ['sm', 'md'], default: 'md' },
+    /** How full it is. The attribute sets `defaultValue`. */
+    value: { default: 0, defaultProperty: 'defaultValue' },
+  },
+  events: { change: 'native' },
+  formValue: 'value',
+  required: ['label'],
+  rootClass: true,
+});
+
+export class MeterElement extends /* @__PURE__ */ declaredElement(meterDeclaration) {
+  protected override template(): TemplateResult {
+    return html`<p class=${cn('text-sm', this.rootClass)}>${this.label}: ${this.value}</p>`;
+  }
+}
+
+export const meter = /* @__PURE__ */ elementFactory(MeterElement, 'meter');
+```
+
+- An option is a `props` entry as in `defineView` when it has an attribute, and a `properties` entry when
+  it does not. `type` declares one without a default. The comment on it is its description in the
+  manifest, so write it for the reader of an editor popup.
+- The manifest is read from the source text: write literals, a constant list of choices, or a spread of
+  a shared constant. `check:generated` fails when the manifests are behind.
+- `control` names the native control an author may write inside the tag; `decorate()` returns what the
+  element adds to it. `packages/ui/src/switch.ts` is the complete example.
 
 ### Adoption is a deletion
 
@@ -164,14 +219,16 @@ Adopting a primitive should remove code. A surface that hand-rolls its button st
 
 ```ts
 // before — local class constants, tokens hand-inlined as arbitrary values
-const BTN_PRIMARY = `${BTN_BASE} bg-[color:var(--accent-strong)] text-[color:var(--accent-contrast)] hover:bg-[color:var(--accent-strong-hover)] ${BTN_SM}`;
+const BTN_PRIMARY = `${BTN_BASE} bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)] ${BTN_SM}`;
 html`<button class=${BTN_PRIMARY} @click=${save}>Save</button>`;
 
 // after — the constants are gone; the primitive owns the tokens, utilities are @theme-bridged
-html`${button({ variant: 'primary', size: 'sm', on: { click: save } }, 'Save')}`;
+html`${button({ variant: 'primary', size: 'sm', onClick: save }, 'Save')}`;
 ```
 
 Net change per site: **the constants go, the tokens-in-template coupling goes, one legible call remains.**
+
+<!-- /site:omit -->
 
 ### The override contract (the escape hatch)
 
@@ -179,7 +236,7 @@ Every stateless primitive (and the stateful `input`) takes a **`class` passthrou
 one sanctioned way to bend a primitive at a call site. It is a genuine contract, not just a string
 append:
 
-- The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; the host loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
+- The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; your app loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
   consumer utility **deterministically beats** the primitive's own default: `button({ class: 'px-8' })`
   drops the built-in `px-4`, rather than emitting both and leaving the winner to fragile generated-CSS
   source order. Non-conflicting extras are simply appended.
@@ -192,28 +249,32 @@ append:
   `data-[state=checked]:bg-…` default (specificity 0-2-0) still beats a plain consumer class (0-1-0)
   while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). An
   application may also declare its own order, such as `@layer tokens, base, primitives, app, overrides`
-  (`overrides` last, §2 tenet 3); a scaffolded project declares no layers of its own.
+  (`overrides` last); a scaffolded project declares no layers of its own.
 - The island stylesheet's override path is plain CSS. Its utilities sit in `@layer
   statebloom.components`, so any unlayered adopter rule on a hook the primitive renders (its element
   name, a `data-*` attribute, a `:state()`, or the adopter's own class passed through `class`) wins,
-  whatever its specificity and whatever the load order. `packages/ui/README.md`, "Overriding the island
+  whatever its specificity and whatever the load order. The `@statebloom/ui` README, "Overriding the island
   with plain CSS", lists the hooks.
+- Need more than an override? Fork the primitive: copy its small template function. That is the last
+  resort.
+
+This `class` passthrough bends one primitive at one call site. To recolor the whole theme instead, see
+[A theme from your brand](https://docs.statebloom.dev/brand-theme/).
+
+<!-- site:omit -->
+
+> **Contributors only.** What holds the contract.
+
 - It is an _instance_ escape hatch. It is **out of scope** for the design-token guardrail
   (`pnpm run check:design-tokens`), which flags only shared `BTN_*/CARD_*/BADGE_*` token-constant
   hardcoding (the anti-pattern §3 replaces) and raw palette colours (`bg-red-500`: banned, even inside an
   override). Standard, arbitrary (`bg-[color:var(--token)]`), and semantic utilities passed as `class` are
   fine.
-- Need more than an override? Fork the primitive: copy its small template function. That is the last
-  resort.
 
 Enforced by `packages/ui/src/override-contract.node.test.ts` (conflict resolution with the merge entry
 loaded, no `!important`), `packages/ui/src/override-cascade.browser.test.ts` (an unlayered adopter rule
 beats the island stylesheet in both load orders), `pnpm run check:design-tokens` (guardrail scope) and
 each primitive's `*.a11y.test.ts`. No test in this repository checks a consumer's own `@layer` order.
-
-This `class` passthrough bends one primitive at one call site. To recolor the whole theme instead
-(which tokens a `@statebloom/ui` adopter overrides, or how to add a registered theme inside this app),
-see the custom-theme authoring recipe.
 
 ### Form ergonomics: error summary & field arrays
 
@@ -298,7 +359,7 @@ to the first control of the new last row, provided `onAdd` appended one. To loca
 button, pass `removeText` (its visible text, "Remove" by default) together with a `removeLabel` that
 contains it, so speech input can target the button by what it shows.
 
-Both primitives are exported from the `@statebloom/view/forms` barrel.
+Both primitives are exported from `@statebloom/view/forms`.
 
 ### Input hint & browser-assistance metadata
 
@@ -329,11 +390,13 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 ---
 
+<!-- /site:omit -->
+
 ## 4. One state idiom
 
 A headless primitive **never ships a hardcoded selected/open/disabled look.** It exposes state on the node that
 has it: a `data-*` attribute on a plain node, or a custom state (`:state()`) when a custom element exposes its
-own state ([ADR-0008](../adrs/0008-headless-state-exposure-styling-contract.md) §6). The consumer styles
+own state ([the decision behind these hooks](../adrs/0008-headless-state-exposure-styling-contract.md)). The consumer styles
 either with variants over `@theme` utilities. The `data-*` idiom:
 
 ```ts
@@ -351,9 +414,20 @@ html`<div
 The state a screen reader consumes (`role`, `aria-selected`) and the state CSS consumes (`data-*`) are emitted
 **together** by the primitive, so they can't drift: neither says "selected" without the other.
 
+### The hooks
+
+- A yes-or-no state is a bare attribute that is there or not: `data-selected`, `data-cursor`,
+  `data-disabled`, `data-loading`. Style `[data-selected]`. No attribute has the value `"false"`.
+- A state with exclusive values is one `data-state`, such as `open` or `closed` on a menu trigger.
+- Validity is `data-invalid`. Do not style `aria-invalid`: some controls tell screen readers without
+  writing that attribute.
+- A custom element shows its own state as a custom state, such as `sb-toggle:state(on)`,
+  `sb-accordion-item:state(open)` or `sb-select-item:state(selected)`. Writing an attribute cannot set one.
+- The READMEs of `@statebloom/ui` and `@statebloom/view` have a table of the hooks of each component.
+
 ### Reference recipe: `tabClass`
 
-`sb-tabs` (`ui/tabs.ts`) is the same shape: a headless `role="tablist"`/`role="tab"` strip that ships
+`sb-tabs` is the same shape: a headless `role="tablist"`/`role="tab"` strip that ships
 **no default look at all**: every consumer supplies its own tab styling, keyed off the `data-selected`/
 `aria-selected` pair the primitive emits together. Without a documented reference, each consumer would
 reinvent a near-identical but subtly different tab strip. This recipe is the canonical, token-only starting
@@ -382,12 +456,11 @@ html`<div role="tablist" class=${trackClass}>
 </div>`;
 ```
 
-Uses only `@theme`-bridged tokens (`bg-surface-muted`/`bg-surface`/`shadow-raised`/`text-text-muted`, the last
-citing the actual bridged utility name for the `--color-text-muted` token (not the shorthand "muted" wording)
-plus the `data-[selected]:`/`aria-selected` idiom above) no new tokens, no primitive-owned styling. A selected
-tab reads as a raised, surface-colored chip (`shadow-raised`, the `raised` elevation tier); an inactive tab is
-plain muted text that brightens on hover; the same low-emphasis-vs-emphasis language `button.ts`'s `ghost`/
-`ghost`-adjacent variants use elsewhere in this design system.
+Uses only `@theme`-bridged tokens (`bg-surface-muted`, `bg-surface`, `shadow-raised`, `text-text-muted`) and the
+`data-[selected]:`/`aria-selected` idiom above: no new tokens and no styling the primitive owns. A selected
+tab reads as a raised, surface-colored chip; an inactive tab is plain muted text that brightens on hover.
+
+<!-- site:omit -->
 
 ---
 
@@ -418,6 +491,8 @@ consumer-facing version of this guidance, and packages/view/DESIGN.md (`overlays
 for the full design rationale, including how the toast's own announcement avoids
 double-speaking a paired durable surface.
 
+<!-- /site:omit -->
+
 ---
 
 ## 5. One reactive-authoring path (ADR-0006)
@@ -433,20 +508,18 @@ export const defineMemberPicker = (tag = 'app-member-picker') =>
     tag,
     state: () => ({ query: signal(''), open: signal(false) }),
     template: ({ query, open }) => html`
-      <sb-input
-        .configuration=${{
-          label: 'Filter members',
-          hideLabel: true,
-          placeholder: 'Filter members…',
-          onInput: (v: string) => query.set(v),
-        }}
-      ></sb-input>
+      ${input({
+        hideLabel: true,
+        label: 'Filter members',
+        onInput: (text) => query.set(text),
+        placeholder: 'Filter members…',
+      })}
       ${open() ? renderResults(query()) : nothing}
     `,
   });
 ```
 
-**Eject path**: the explicit `element + mount* + el.configuration` split for a surface that needs auditing.
+**Eject path**: the explicit `element + mount* + el.options` split for a surface that needs auditing.
 Same `signal`/`html`/`render`/`effect` primitives, so a view authored low-ceremony can be rewritten as the
 audited split with **no paradigm switch**. Floating behavior stays on-grammar: `tooltip`, `menu`,
 `combobox` all anchor through one `AnchorController` (single `@floating-ui/dom` import site), and CSS
@@ -469,7 +542,7 @@ honest-cost table, every sample extracted from a typechecked, unit-tested exampl
 Every primitive that floats over the page (popover, tooltip, menu, combobox) anchors its floating
 element through **one owned controller**, `AnchorController` (`packages/view/src/anchor-controller.ts`),
 which is the **single import site** for `@floating-ui/dom` in the whole codebase. No primitive imports
-floating-ui directly: the type surface (`Placement`) is re-exported from `@statebloom/view` too. When CSS
+floating-ui directly: the type surface (`Placement`) is exported from `@statebloom/view/anchor` too. When CSS
 Anchor Positioning ships across the browser matrix, the swap happens inside that one file and no
 primitive changes. The alternatives are worse: an owned mini-engine is months of edge cases
 for no differentiation, and anchor-positioning-first means broken popovers for Firefox users of a
@@ -524,7 +597,7 @@ controller**, `AnimationController` (`packages/view/src/animation-controller.ts`
 **single import site** for **Motion One** (the framework-agnostic `motion` package) in the whole
 codebase: the same discipline §5b's `AnchorController` applies to `@floating-ui/dom`. No primitive or
 view imports `motion` directly; the Motion One type surface it
-needs (`DOMKeyframesDefinition`, `AnimationOptions`) is re-exported from `@statebloom/view` too. Swap the
+needs (`DOMKeyframesDefinition`, `AnimationOptions`) is exported from `@statebloom/view/animation` too. Swap the
 engine (WAAPI directly, a different library) inside that one file and no consumer changes.
 
 `AnimationController` is a `ReactiveController` (ADR-0006): attach it to a host and `hostDisconnected`
@@ -567,7 +640,7 @@ its `::view-transition` overlay takes every click on the page, and the named ele
 hit-testable, so input during the morph is lost. This is the same reorientation honesty as the
 rest of §9: nothing here is drop-in.
 
-### Animating an overlay's exit: `OverlayConfiguration.beforeClose`
+### Animating an overlay's exit: `beforeClose`
 
 Anything built on `OverlayElement` (which is **every modal in the app**; dialog, alertDialog, drawer,
 command palette, conflict overlay, task detail) needs a dedicated hook for an exit animation, and the reason
@@ -575,12 +648,12 @@ is worth knowing before you reach for `AnimatePresenceController` on a modal. `d
 attribute, and the surface's display utilities are deliberately `[open]`-gated to avoid a specificity fight
 with the UA's `dialog { display: none }` rule, so the instant the dialog closes it is `display: none`. Every
 dismissal path (Escape, backdrop, close button) would run that synchronously, before `overlay-close`
-dispatches and before `onClose()` fires, leaving **no paint window** in which an exit animation could be seen.
+fires, leaving **no paint window** in which an exit animation could be seen.
 
-The seam is **`OverlayConfiguration.beforeClose?: () => Promise<void> | void`**: an optional async hook
-`handleClose()` awaits before closing. Three properties to preserve if you touch it:
+The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-overlay>`: an optional async
+hook it awaits before a close by the user. Three properties to preserve if you touch it:
 
-- **Opt-in, and the no-hook path stays fully synchronous.** The branch in `handleClose()` is explicit
+- **Opt-in, and the no-hook path stays fully synchronous.** The branch in `#handleClose()` is explicit
   rather than an unconditional `await`, so an overlay that sets no hook closes on the same tick as the
   dismissal. Making the method unconditionally `async` would inject a microtask between the dismissal and
   `dialog.close()` for every dependent in the app. Both `overlay-element.a11y.test.ts` and
@@ -595,14 +668,14 @@ The seam is **`OverlayConfiguration.beforeClose?: () => Promise<void> | void`**:
 
 **The one exception to the one-engine rule: `drawer()` slides with native WAAPI.** Its enter and exit are
 each a single `transform` tween, run with `Element.animate()` in `packages/ui/src/drawer.ts`'s `slide()`,
-bypassing `AnimationController`. The controller is exported only from `@statebloom/view`'s root barrel
-and imports `motion`, so a page without a bundler (an import map, a CDN) that imported `@statebloom/ui`
-fetched the whole `motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
+bypassing `AnimationController`. The controller (`@statebloom/view/animation`) imports `motion`, so a
+page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
+`motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
 it is timed by the same motion tokens (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD`, exported from
-`@statebloom/view/view`), and it honours reduced motion the same way, running nothing and resolving at
+`@statebloom/view`), and it honours reduced motion the same way, running nothing and resolving at
 once under `prefers-reduced-motion: reduce` or where `Element.animate` is missing. No `@statebloom/ui`
 module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
-or makes the case for reaching the controller through a narrower entry.
+or makes the case for loading `motion`.
 
 Note that `drawer()` runs its exit through its own `slide()` rather than
 `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half. `exit()` removes
@@ -631,7 +704,7 @@ A **compound** primitive is one the consumer builds from several coordinated sub
 a content popover, a set of items) that must share state and coordinate keyboard/focus/positioning
 across their boundaries (Select, RadioGroup, ToggleGroup, Accordion). Dialog and Tabs are not compound-parts
 primitives. These do **not** use
-the one-`configuration`-setter shape of §5b's `combobox`; they use **native compound parts** (the full
+the one-element shape of §5b's `combobox`, which takes its options as a property; they use **native compound parts** (the full
 decision, rationale, and rejected alternatives (slots-only and `asChild`) are in
 [ADR-0010](../adrs/0010-compound-parts.md)). The reference implementation is the headless **Select**
 (`packages/view/src/overlays/select.ts`); the other compounds copy its shape.
@@ -639,7 +712,8 @@ decision, rationale, and rejected alternatives (slots-only and `asChild`) are in
 **The authored shape** (tags are prefix-neutral; `sb` is the default prefix):
 
 ```html
-<sb-select value="b">
+<label for="letter">Letter</label>
+<sb-select id="letter" value="b">
   <sb-select-trigger>Choose…</sb-select-trigger>
   <sb-select-content>
     <sb-select-item value="a">Alpha</sb-select-item>
@@ -714,7 +788,7 @@ returns no target instead of looping. `RadioElement`/`ToggleElement`/`AccordionT
 disabled part to `tabindex="-1"` and out of arrow navigation, and additionally emit `aria-disabled`
 (the discoverable-but-inert style APG's _Developing a Keyboard Interface_ practice describes; the Tabs
 pattern says nothing about disabled tabs); `sb-tabs` relies on the native `disabled` attribute.
-`TabsConfiguration.orientation` (`'horizontal'` default / `'vertical'`) selects the arrow-key pair, and
+`<sb-tabs>`'s `orientation` (`'horizontal'` default / `'vertical'`) selects the arrow-key pair, and
 `tabs.ts`'s `#onKeydown` holds the single orientation → key-name mapping, which inverts horizontal
 Left/Right in a right-to-left document (§5j).
 
@@ -739,9 +813,9 @@ The app-side binding for each primitive lives in exactly one place, and that mod
 single import point for it, so a bare `import '../ui/tabs'` registers the element: for example, a
 `ui/<name>.ts` module for each `@statebloom/ui` primitive and a `register<Name>.ts` module for each
 `@statebloom/view` overlay.
-Note the consequence for the tag-map: because the app owns the tag choice, a `@customElement <tag>`
-annotation for `lit-analyzer` belongs on an app-side interface in that shim, never on the
-deliberately tag-agnostic element class in the package.
+Note the consequence for the tag map: because the app owns the tag choice, an app that registers
+another tag declares it on `HTMLElementTagNameMap` in that shim. The package declares the default tag
+only.
 
 **A `@statebloom/ui` primitive that composes an already-registered `@statebloom/view` element must take
 an explicit `tag`, never guess one.** `dialog()` (`packages/ui/src/dialog.ts`) is the worked
@@ -995,39 +1069,35 @@ line-height to 1.5×, paragraph spacing to 2×, letter-spacing to 0.12em, and wo
 StateBloom sizes several controls with a Tailwind height utility around `text-sm`/`text-xs` content;
 the policy for which utility to use is:
 
-- **A fixed `h-*` is correct when the sized element cannot wrap.** A native `<input>`/`<select>`
-  never wraps its own value; overflow scrolls horizontally inside the control, the platform's
-  ordinary single-line text-field behavior and no WCAG clipping failure. `form-associated-element.ts`'s
-  `formClasses.input`/`.select`, `input.ts`'s `inputBase`, and `combobox.ts`'s `inputBase` all keep a
-  fixed `h-10` for exactly this reason (see each file's own comment at the class string).
-- **A `min-h-*` floor is correct when the sized element is a real text-flow container that CAN
-  wrap**: a `<button>`, `<span>`, or `<div>` whose child is plain text.
-  `date-picker.ts`'s trigger `triggerBase` is the example: under the four SC 1.4.12 overrides at
-  narrow widths, the range trigger's "Jun 20, 2026 – Jun 26, 2026" label wraps to a second line, and a
-  fixed `h-10` would cut it off (`scrollHeight: 40` vs. `clientHeight: 38` in the conformance suite
-  below). `min-h-10` keeps the same 40px height in the common single-line case while letting the
-  button grow instead of clipping.
-- **A target-size floor and a text-spacing floor are not in tension: convert `h-*` to
-  `min-h-*`/`w-*` to `min-w-*` together.** `min-*` still guarantees the same pixel floor a target-size
-  requirement needs (it never shrinks below it), while additionally allowing growth if wider
-  letter-/word-spacing ever needs more room. `date-picker.ts`'s day-cell `dayBase` (`h-8 w-8` → `min-h-8
-  min-w-8`) is the worked example: the cell IS text-bearing (a day number), so it isn't the
-  decorative/icon-only exemption below, but converting it to a floor costs nothing and forward-guards
-  the 24px target-size floor at the same time.
+- **The height of a control is a minimum.** A button, a field and a select trigger of one `size` have
+  the minimum height `--sb-control-sm`, `-md` or `-lg` (32, 40 and 48px), and never less than
+  `--sb-target-min`. The class is `CONTROL_MIN_BLOCK_CLASS` in `packages/ui/src/control-size.ts`; use it
+  for a new control instead of an `h-*` step. The block padding stays below what the minimum leaves
+  over, so it does not set the height of a single line.
+- **A native `<input>` needs the minimum too.** Its value never wraps, but at compact density a line of
+  16px type is as high as the field, and a fixed height would cut it.
+- **A native `<select>` is the exception and has a fixed `h-*`**: WebKit draws it at its own height
+  whatever the minimum is. Its padding leaves room for the line at both densities.
+- **A text-flow container that can wrap** (a `<button>`, `<span>` or `<div>` with plain text) grows with
+  its text. `date-picker.ts`'s trigger is the example: under the four SC 1.4.12 overrides at narrow
+  widths, the range trigger's "Jun 20, 2026 – Jun 26, 2026" label wraps to a second line.
+- **A target-size floor and a text-spacing floor are not in tension.** `min-*` guarantees the pixels a
+  target-size requirement needs and still allows growth. `date-picker.ts`'s day cell is a table cell,
+  where CSS treats `height` and `width` as minimums already.
 - **Purely decorative or icon-only fixed dimensions are out of scope, and should say so at the call
   site.** A dimension sized around a single icon glyph or a lone non-whitespace character (no run of
   characters that could ever wrap) has nothing for a text-spacing override to act on: `date-picker.ts`'s
   month-nav chevrons (`navButtonBase`, icon-only) and `overlay-element.ts`'s dialog close button
-  (`h-8 w-8`, a bare "✕" glyph, the target-size floor) are both documented this way at their
+  (`h-8 w-8`, a bare "✕" glyph) are both documented this way at their
   definitions rather than converted.
 
 **Browser check**: `pnpm check:gallery`'s text-spacing pass injects the four overrides with
 `page.addStyleTag` on the whole gallery page at 1280 by 900 CSS px and compares every text run with
 the same page before the overrides. It fails on text that a `hidden` or `clip` overflow now cuts
-off, or that now overlaps another element's text. A cell of a virtual list or table keeps one line in
-a row of fixed height and ends it in an ellipsis, so text cut at the end of such a cell is not
-reported; text cut above or below, or by an ellipsis anywhere else, is. It runs at one viewport width, and does not
-re-measure target size under the overrides.
+off, or that now overlaps another element's text. A cell of a virtual list or table keeps its
+text on one line and ends it in an ellipsis, so text cut at the end of such a cell is not
+reported; text cut above or below, or by an ellipsis anywhere else, is. It runs at one viewport width, at the
+default and at compact density, and does not re-measure target size under the overrides.
 
 ### Deliberate truncation: `line-clamp-*` / `truncate`
 
@@ -1100,10 +1170,12 @@ already discouraged by WCAG. Do not reach for it to buy a marker.
 rather than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
 the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--vlist-cols` tracks, and
 column alignment requires both, each row is its own grid, so only a content-independent track aligns
-columns across rows, and only `overflow: hidden` keeps a row inside the fixed `rowHeight` box the
+columns across rows, and only `overflow: hidden` keeps a row inside the `rowHeight` box the
 `translateY` positioning assumes. Under the 1.4.12 overrides that clips **horizontally** (wider glyph
-advance than the track) and **vertically** (`line-height: 1.5` outgrowing the fixed row). The
-alternatives listed below either break column alignment or leave the vertical half untouched. Two
+advance than the track). It also clips **vertically** when `rowHeight` is a number of pixels, because
+`line-height: 1.5` outgrows the row; `rowHeight: 'calc(1lh + 0.75rem)'` follows the line and does not. With
+`rowHeight: 'auto'` text wraps, the rows grow, and neither half applies. The
+alternatives listed below for the horizontal half break column alignment or cost too much. Two
 consequences for authors:
 
 - **Mark the container.** The clipped nodes are the pooled `.cell`s the primitive owns
@@ -1373,8 +1445,8 @@ host whose catalog registers a glyph as a bare fragment gets it unmirrored, and 
 
 A form-associated primitive (`InputElement`, `TextareaElement`) can nest inside a form-associated
 **composer** (`DeclarativeFormElement`, or any `FormAssociatedElement` subclass with its own `draft`).
-Both sides derive from `FormAssociatedElement`, so both have an `ElementInternals`, a draft, a validity
-map, and a render loop. Left unspecified, they fight. This section is the nesting contract.
+Both sides have an `ElementInternals`, a value and a render loop, and the composer a draft and a validity
+map as well. Left unspecified, they fight. This section is the nesting contract.
 
 ### Rule 1: the composer lives in `@statebloom/ui`, never the reverse
 
@@ -1394,20 +1466,15 @@ A schema-driven form is a _composer of primitives_, the same category as `dialog
   `@statebloom/ui/forms`, and its `kind: 'input'` / `kind: 'textarea'` branches render `InputElement` /
   `TextareaElement` under Rules 2–4.
 - **Do NOT resolve this with an injected renderer.** Every `configure*`/`set*` seam in
-  `@statebloom/view` injects application **policy** (`configureDefaultFormMessages`,
-  `configureDefaultOverlayMessages`, `configureTagPrefix`) or **observability**
-  (`setMountHostProfilerHook`, `setDefineViewInstrumentationHook`, `setDefineViewHotReloadHook`,
-  `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
+  `@statebloom/view` injects application **policy** (`provideMessages`, `configureTagPrefix`) or
+  **observability** (`setMountHostProfilerHook`, `setDefineViewInstrumentationHook`,
+  `setDefineViewHotReloadHook`, `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
   category that routes a `@statebloom/ui` element into `@statebloom/view` at runtime; the dependency
   edge the layering rule forbids, merely deferred to call time, and invisible to the module graph that
   is supposed to enforce it.
-- **The composer takes the nested tags.** It cannot render literal `sb-input`/`sb-textarea` tags. The
-  Custom Elements spec forbids one constructor under two tag names and `defineElement` fails loud on
-  it, so a host that has already bound `InputElement`/`TextareaElement` to non-default tags would throw
-  at boot. `defineDeclarativeForm(tag, options)` therefore takes `inputTag`/`textareaTag`, exactly as
-  `dialog()` takes `options.tag`. The composer
-  creates the nested elements with `document.createElement` and hands lit the node, since a dynamic tag
-  NAME is not expressible in a lit template without `lit-html/directives/static.js`.
+- **The composer renders the primitives through their factories** (`input()`, `textarea()`). A factory
+  registers its element on the first call, or uses the tag the host has bound the class to, so the
+  composer names no tag. The Custom Elements spec forbids one constructor under two tag names.
 
 If a shared _convention_ (not an element) is needed by both layers, it moves **down** into
 `@statebloom/view` (the `visuallyHiddenClass` precedent) never injected upward.
@@ -1415,45 +1482,18 @@ If a shared _convention_ (not an element) is needed by both layers, it moves **d
 ### Rule 2: the composer owns the draft; the primitive is a controlled renderer
 
 The nested primitive does **not** participate in the outer form on its own behalf. The composer keeps
-its single authoritative `draft`, and the primitive receives value + state as configuration and
+its single authoritative `draft`, and the primitive receives value + state as options and
 reports edits back through `onInput`. Concretely, the composer passes `invalid`, `value`, `disabled`,
 and the presentational metadata; the primitive never becomes a second source of truth.
 
-The base class requires this ownership model. `FormAssociatedElement.configurationIdentity()` defaults to `undefined` ("always the same entity") so after the first assignment every `.configuration =` **keeps** the
-existing draft. That default is deliberate and documented as load-bearing for _content-shaped_
-primitives, naming `input`/`textarea` explicitly: a caller re-rendering for an unrelated reason must
-not clobber the user's in-progress typing. The consequence for nesting is that a nested primitive's
-draft is **not** re-derivable from a pushed configuration, so the composer cannot use configuration as
-a write channel for value. Two obligations follow:
-
-- **Every draft replacement must be propagated explicitly.** There are three paths: a reset, a
-  re-baseline that changes a field, and a restored form state (`formStateRestoreCallback`). Each one
-  replaces the composer's draft without touching the primitive's. `DeclarativeFormElement` marks its
-  nested primitives for a rebuild from the new draft on all three: `resetDraft()`, the re-baseline in
-  `configurationChanged`, and `restoreDraft` (only when the restored state yields a draft; an ignored
-  state marks nothing). Without the restore mark the inputs show stale text while the form submits
-  the restored values. The reset case in detail:
-- **Reset must be propagated explicitly.** `FormAssociatedElement.resetDraft()` (and
-  `formResetCallback`) rebuilds only the composer's own draft. A nested primitive holds a stale value
-  until the composer calls the primitive's public `resetDraft()` too: an uncontrolled configuration
-  re-pushed with the freshly reset value keeps the primitive's draft, so there is no implicit path.
-  `DeclarativeFormElement` keeps an instance map of its mounted nested primitives, and its
-  `resetDraft()` iterates it.
-- **Do not "fix" this by overriding `configurationIdentity` on the primitive.** That would restore
-  configuration-as-write-channel at the cost of discarding typed input on every unrelated re-render;
-  the exact regression the default exists to prevent, and one a caller would hit immediately if it
-  pushes a refreshed `DeclarativeFormConfiguration` onto an open, half-filled form on every store tick.
-  - **`controlled: true` is not a loophole.** `InputElement` overrides `configurationIdentity()`, but
-    only to honour an explicit `controlled: true` on the configuration; every configuration that omits
-    the flag still returns the base's `undefined` sentinel, so the default above holds. `controlled` is
-    for a caller whose value has an external source of truth (a URL-derived search box). A composer
-    must **not** use it to make configuration a write channel for a nested primitive's value; the
-    every-tick re-push is precisely the traffic that would then clobber a half-filled form.
-    `DeclarativeFormElement` does not use it; explicit reset propagation is the supported path.
-    The inner native `<input name="…">` remains a light-DOM descendant of the composer's `<form>`, so it
-    is still matched by the base's `querySelectorAll('[name]')` reconciliation pass
-    (`form-associated-element.ts`) exactly as a hand-rolled `<input>` is. That is what makes the
-    controlled-renderer model work at all, and it is why `name` must keep reaching the inner control.
+- **Pass `value`, never `defaultValue`.** A factory writes `value` on every render, so every replacement
+  of the draft (a reset, a new record, a restored form state) reaches the field with the next render, and
+  the edit that comes back through `onInput` is what the next render writes.
+- **Key the fields by name.** A field that takes the element of another one takes its focus and its
+  latched secret with it. `DeclarativeFormElement` uses `keyedRepeat`.
+- **`name` goes on the primitive's tag.** The base finds a control by `[name]` and, for a primitive,
+  writes the error's id and the invalid state to its `describedby` and `invalid` options. A raw control
+  gets `aria-describedby` and `aria-invalid`.
 
 ### Rule 3: one announcer, and the composer owns `aria-describedby`
 
@@ -1466,30 +1506,16 @@ The composer's per-field error slot wins; the primitive's does not render.
   primitive therefore introduces a second announcer and is prohibited.** Pass `invalid` only: it
   drives `aria-invalid`, the `data-invalid` styling seam, and the border treatment, which is the whole
   visual/assistive signal the primitive legitimately owns.
-- The composer's `fieldErrorId` merge policy stays authoritative. Note the ordering hazard it
-  creates: the base writes `aria-invalid`/`aria-describedby` imperatively on the matched control and
-  _then_ the caller re-renders (`handleSubmit` → `applyValidationIssues` → `requestRender`;
-  `onFocusOut` → `refreshTouchedValidation` → `requestRender`). A nested primitive that re-renders
-  those same attributes from its own configuration will **wipe** the imperatively-written values. So a
-  primitive used as a controlled renderer must either be given the same `aria-describedby` the base
-  would write, or the base's write must be the only writer. Whichever is chosen, it must be chosen;
-  the failure mode is silent and only shows up in assistive tech.
-- **The nested primitive's own validation sweep.** The nested primitive is itself a
-  `FormAssociatedElement`, so its inherited `clearValidation()` sweeps `[aria-invalid="true"]`
-  **inside its own host**: which is the very native control the composer's base is managing, and it
-  runs on the primitive's `updateDraft()`, i.e. BEFORE the `onInput` callback reaches the composer. It
-  therefore strips the `aria-invalid="true"` marker the composer's base keys its describedby walk-back
-  off, stranding a `declarative-form-<seq>-<field>-error` token pointing at a slot the same re-render
-  removes: a dangling idref, visible only in assistive tech. `DeclarativeFormElement.updateDraft()`
-  overrides to restore that marker for every still-invalid field before delegating to `super`, handing
-  the base the DOM state it wrote and expects to find. **Any composer nesting a form-associated
-  primitive inherits this hazard**: it is a property of two `FormAssociatedElement`s sharing one native
-  control, including other pairs of elements.
+- The composer's `fieldErrorId` merge policy stays authoritative. The base edits single ids in the
+  description of a control, before the caller re-renders (`handleSubmit` → `applyValidationIssues` →
+  `requestRender`). So a composer's template must not bind `aria-describedby` on a raw control or
+  `describedby` on a primitive: the binding would **wipe** those ids. The failure is silent and only
+  shows up in assistive tech.
 
 ### Rule 4: `id` is internal; `testId` and `name` are the contract
 
-`InputElement` refuses a caller-chosen `id` by design (`packages/ui/src/input.ts`): a
-pinned caller id becomes a duplicate-id defect the moment the same configuration renders twice.
+The id of the field inside `InputElement` is generated (`packages/ui/src/input.ts`): one the caller
+chose would be a duplicate as soon as the same form is on the page twice.
 A composer must therefore not depend on the control's id. `DeclarativeFormElement`'s
 `declarative-form-control-{seq}-{name}` control id of a select or number field
 (`declarative-form-element.ts`) is _not_ part of any external contract and may change; its
@@ -1515,13 +1541,18 @@ that do not use the textarea primitive follow the same rules when they move onto
 
 ## 5l. Density exemption: when a primitive may sit out the density axis
 
-**Decision: the `switch` is exempt from the density axis. It renders at `comfortable` dimensions under
-`:root[data-density='compact']` too. It is the only exempt primitive, and the criterion below is
-written so that exemption stays rare and checkable.**
+**Decision: density is `--spacing`. `tokens.css` sets it to `0.2rem` where `data-density="compact"` is,
+on `<html>` or on any element. The `switch` is exempt: it has the same size at both densities. It is the
+only exempt primitive, and the criterion below is written so that exemption stays rare and checkable.**
+
+`tokens.css` never sets `--spacing` on `:root`: the file is imported without a layer, so it would replace
+the `@theme` value of an application with Tailwind and resize all of it. The heights of controls
+(`--sb-control-*`) are steps of `--spacing` and are declared again on `[data-density]`, because a `var()`
+in a custom property is resolved where the property is declared.
 
 ### The problem this settles
 
-The density axis re-points one token (`--spacing`: `0.25rem` → `0.2rem`). Tailwind v4 emits every
+Compact density re-points one token (`--spacing`: `0.25rem` → `0.2rem`). Tailwind v4 emits every
 spacing-derived utility as `calc(var(--spacing) * N)`, so the whole UI rescales 0.8× from one
 declaration: that is the axis's entire elegance. Controls sized at or near 24px carry floors so they
 do not fall through WCAG 2.2 SC 2.5.8 at compact.
@@ -1559,13 +1590,15 @@ would admit any control someone thinks looks better big.
 **It is expected to admit very few primitives; the switch is the only one.** The controls that come closest
 and are deliberately _not_ exempt:
 
-- `button` at `md` (`px-4 py-2 text-sm`): measured 36px comfortable, **32.78px** compact. Nowhere
-  near the floor. Fails criterion 1; the block floor it already carries is belt-and-braces.
+- `button` at `md`: 40px at the default, 32px compact. Nowhere near the floor. Fails criterion 1.
 - the `h-7 w-7` icon-only shells: 22.4px at compact, so these genuinely do reach the floor. But a
   square shell stays coherent when both of its axes are floored at the same constant, so it fails
   criterion 2 and `TARGET_SIZE_MIN_CLASS` is a complete answer. This is the discriminator: reaching
   a floor is necessary, needing _every_ dimension floored is what makes it an exemption.
-- `input` (`h-10`, 40px → 32px) and `table` cells: pure padding/height rescale. The axis working.
+- `input` (40px → 32px): the axis working. The rows of a `table` keep the `rowHeight` the application
+  gives them.
+- a breadcrumb link (24px), a slider's thumb and a resizable's strip and step buttons (24px): they sit on
+  the floor and keep their shape there, so they fail criterion 2.
 - `checkbox`'s indicator box (`h-5 w-5`, 20px → 16px); under 24px at _both_ densities, so this is a
   target-size question at either density: the
   registered pointer target is the surrounding `checkbox-card` `<label>`
@@ -1617,18 +1650,30 @@ Two consequences worth stating, because they are choices and not accidents:
 
 ### How it is enforced
 
-"Exempt" has exactly one observable meaning (the control renders identically at both densities), so
-that is what a check has to assert, over the whole rendered geometry rather than a chosen dimension:
+"Exempt" has exactly one observable meaning (the control renders identically at both densities), and
+`packages/ui/src/density.browser.test.ts` measures it in three engines: the switch keeps its height in a
+compact subtree and on a compact page, while every other control there gets smaller, so the test cannot
+pass because the attribute stopped working.
 
-- **Not gated in this repository.** No browser check loads the compact density, so nothing compares
-  the switch across densities, and there is no screenshot baseline for it. A density check would
-  need a positive control (the `<label>` gutter, which must still differ), because every other
-  assertion in it would be an equality across two page loads and would pass vacuously if
-  `?density=compact` silently stopped applying. At the default density, `pnpm check:gallery`'s
-  target-size pass measures the switch track against the 24 CSS px floor.
 - **The floor stays too.** `min-h-[24px]` is inert under the exemption and is deliberately kept:
   the exemption is the _mechanism_, the floor is the _guarantee_, and they fail independently.
   Removing the re-pin as tidy-up must not be able to silently reintroduce a 19.19px pointer target.
+
+### Targets, and a coarse pointer
+
+`--sb-target-min` is the smallest target: 24px, and 44px where any pointer is coarse
+(`any-pointer: coarse`). These are the sizes in success criteria 2.5.8 (AA) and 2.5.5 (AAA). It does not follow the density. A new
+control takes it through `packages/ui/src/target-size.ts`, and the control itself grows. The library's own
+rule for a coarse pointer is a height of 44px, or 44px of room. The exceptions:
+
+- **Grid rows**, with their headers and cells: the application sets `rowHeight`.
+- **Breadcrumb links**: text in a line that wraps, 24px high.
+
+The row of a small box is what grows: a checkbox and a switch keep their size, and their label is 44px
+high (`TARGET_ROW_CLASS`), and a slider keeps its thumb while the band around the track that takes a
+press grows. A day of the date picker grows in height only, because seven columns of 44px do not fit a
+phone. `pnpm check:gallery` measures all of it: `target-size` at both densities, `touch-target` with a
+coarse pointer at 390 and 320px. `scripts/gallery-check-exceptions.json` lists the exceptions.
 
 **Reversing this.** The exemption is one class (`DENSITY_EXEMPT_CLASS`); nothing else in the primitive
 depends on it. If a future density model gives the switch real headroom (a second compact tier that
@@ -1695,7 +1740,7 @@ layer only. For example, an application that treats color as attention rather th
 - **Keeps `destructive` reserved for genuinely destructive _actions_** (delete, revoke). It identifies
   what an action does without grading a status. That is the industry meaning.
 - **`emptyState`/`errorState` copy states a fact and an action, never assigns fault**:
-  `errorState({ title: "Couldn't load members", action: { label: 'Retry', onActivate: retry } })` gives the context and next step
+  `errorState({ message: "Couldn't load members", actionLabel: 'Retry' })` gives the context and next step
   missing from "Failed to load."
 - **Enforces its policy in its own code**: a copy scan and a review checklist gate copy and tone usage
   in the application; the generic core carries none of this.
@@ -1755,22 +1800,20 @@ card(
       <!-- neutral/info, not a verdict -->
     </header>
 
-    <sb-combobox
-      .configuration=${{ label: 'Add a member', options: candidates(), placeholder: 'Add a member…', onChange: addMember }}
-    ></sb-combobox>
-
+    ${combobox({ label: 'Add a member', options: candidates(), placeholder: 'Add a member…', onChange: addMember })}
     ${
       loading()
         ? spinner({ size: 'sm' })
         : error()
           ? errorState({
-              title: "Couldn't load members",
-              action: { label: 'Retry', onActivate: retry },
+              message: "Couldn't load members",
+              actionLabel: 'Retry',
+              onActionActivate: retry,
             })
           : members().length === 0
             ? emptyState({
-                title: 'No members yet',
-                action: button({ on: { click: invite } }, 'Invite'),
+                heading: 'No members yet',
+                action: button({ onClick: invite }, 'Invite'),
               })
             : html`<ul class="@container">
                 ${members().map(
@@ -1780,7 +1823,7 @@ card(
                       class="px-2 py-1 data-[selected]:bg-accent-soft"
                     >
                       ${m.name}
-                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', on: { click: () => remove(m) } }, 'Remove')}
+                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', onClick: () => remove(m) }, 'Remove')}
                     </li>`
                 )}
               </ul>`
@@ -1805,7 +1848,7 @@ Keep a new primitive small:
    tone in the generic layer.
 3. **State as `data-*`, or `:state()` for a custom element's own state** (§4) if any, never a hardcoded look, never a bespoke class.
 4. **`@theme` utilities** (§2): use the bridged utility (`bg-accent-contrast`) in place of the arbitrary
-   `bg-[color:var(--accent-contrast)]`. The published layer still has some arbitrary `[color:var(--…)]`
+   `bg-[color:var(--sb-accent-contrast)]`. The published layer still has some arbitrary `[color:var(--…)]`
    uses and no check fails on them yet; do not add more. Responsive via `@container`.
 5. **One test** `<name>.a11y.test.ts` (ARIA state _and_ real focus) + **one gallery entry** + passes axe.
 6. **Born under the state contract** (ADR-0008); element form (if needed) registers via ADR-0006's guarded path.
@@ -1821,26 +1864,26 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 
 ### What changes
 
-| React                           | StateBloom                                                          | Note                                                                                                                                                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `lit-analyzer`                                                                                                                                                                                                                                  |
-| `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                                                   |
-| `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                                                  |
-| `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                                                  |
-| props                           | options object + `data-*` state                                     | inputs crossing an element boundary use the `el.configuration` setter                                                                                                                                                                                                                                   |
-| `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **typed props vs. events** is a ratified decision (callback-props for APIs, `CustomEvent` only at boundary seams, with a typed-augmentation recipe) see [the authoring contract](./statebloom_runtime_authoring_contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
-| `key` on lists                  | lit `repeat(items, keyFn, tpl)`                                     | use `repeat` for keyed lists, not `.map`, to avoid DOM churn                                                                                                                                                                                                                                            |
+| React                           | StateBloom                                                          | Note                                                                                                                                                                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-templates`                                                                                                                                                                                                     |
+| `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
+| `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
+| `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
+| props                           | options object + `data-*` state                                     | an element takes attributes and properties of its own                                                                                                                                                                                                                              |
+| `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **callbacks vs. events** is a ratified decision (events on elements, callbacks in factories, with a typed-augmentation recipe) see [the authoring contract](./statebloom_runtime_authoring_contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
+| `key` on lists                  | lit `repeat(items, keyFn, tpl)`                                     | use `repeat` for keyed lists, not `.map`, to avoid DOM churn                                                                                                                                                                                                                       |
 
-If you only read one thing before deciding whether "props → `el.configuration`" or "no paradigm switch"
+If you only read one thing before deciding whether "props → `el.options`" or "no paradigm switch"
 are real, read [`one_spectrum_tutorial.md`](./one_spectrum_tutorial.md): the same filterable member
 picker component, moved through `defineView` → `defineView` + a controller → the ejected element +
-`mount*` + `configuration` split, with every code sample extracted from a tested example package.
+`mount*` + options split, with every code sample extracted from a tested example package.
 
 ### The honest limits: and what addresses each
 
 - **TS safety inside markup** is weaker than TSX. _Mitigation:_ most authoring is **typed factory calls** (safe
-  as written) + **`lit-analyzer`/`ts-lit-plugin`** checking raw templates (`pnpm check:lit-analyzer`
-  in this repository).
+  as written) + **`statebloom-templates`** (`statebloom-lint-preset`), which checks raw templates with
+  `tsc` (`pnpm check:templates` in this repository).
 - **Motion** is not Framer Motion's API. _Mitigation:_ **Motion One** (framework-agnostic springs/gestures) +
   WAAPI behind an `AnimationController`, with an `AnimatePresence`-equivalent for enter/exit; the honest
   map of what maps and what doesn't is

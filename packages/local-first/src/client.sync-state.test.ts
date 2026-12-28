@@ -20,17 +20,10 @@ interface Note {
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const SCHEMA = {
-  sql: `CREATE TABLE intents (
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
+  title text
 );
 `,
   version: 1,
@@ -45,6 +38,7 @@ const RETRY: ServerResult<Note> = { type: 'retry', retryAfterMs: 1000 };
 
 const note = (id: string) => ({
   id,
+  entityTable: 'notes',
   entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
   change: { title: 'typed' },
   expectedRevision: 1,
@@ -82,12 +76,12 @@ function harness() {
   const storeCore =
     (engine: PgliteEngine) =>
     (emit: (event: StoreEvent) => void): StoreCore => {
-      let coordinator: WritePathCoordinator<Note> | undefined;
+      let coordinator: WritePathCoordinator<Note, string> | undefined;
       let feed: SyncStateFeed | undefined;
       return {
         async handle(req) {
           if (req.kind === 'boot') {
-            coordinator = await bootCoordinator<Note>({
+            coordinator = await bootCoordinator<Note, string>({
               engine,
               schema: SCHEMA,
               retryAttemptCap: 2,
@@ -124,7 +118,7 @@ function harness() {
             feed.handle(req);
           } else if (req.kind === 'wipe') {
             feed.close();
-            await wipeStore({ coordinator, engine, schema: SCHEMA, workspaceId: WS });
+            await wipeStore({ coordinator, engine, schema: SCHEMA });
             emit({ kind: 'closed' });
           } else if (req.kind === 'dispose') {
             feed.close();
@@ -174,7 +168,7 @@ async function tabs() {
         emitToTab: (e) => worker.onmessage?.({ data: e }),
         locks,
       });
-      const store = await createStore({
+      const store = await createStore<string>({
         dataDir: 'memory://notes',
         schedule,
         userId: 'user-a',
@@ -195,7 +189,7 @@ interface Watched {
 }
 
 /** Subscribes to `store`'s sync state and keeps every state delivered. */
-function watch(store: StoreHandle): Watched {
+function watch(store: StoreHandle<string>): Watched {
   const states: Array<SyncState<Note>> = [];
   const off = store.subscribeSyncState<Note>((state) => states.push(state));
   return { latest: () => summary(states.at(-1)), off, states };
@@ -212,7 +206,7 @@ const listed = (pending: number, rejects: string[] = [], retrying: string[] = []
  * discarded, through `actor`'s handle, and checks each step in what `seen` receives. `due` runs the
  * coordinator's delayed re-flush, which sends a write without any request from a tab.
  */
-async function rejectRetryDiscard(actor: StoreHandle, seen: Watched, t: Server) {
+async function rejectRetryDiscard(actor: StoreHandle<string>, seen: Watched, t: Server) {
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
 
   await actor.emit(note(W1));

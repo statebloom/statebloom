@@ -12,6 +12,15 @@ const codeOf = (anchor: string): string => {
   if (entry === undefined) throw new Error(`diagnostics.astro: no registry entry for #${anchor}`);
   return entry.code;
 };
+const selectionColumn = `<sb-table caption="Tasks" row-height="2.25rem" multiselectable selection-column></sb-table>
+
+table.rowLabel = (task) => task.title;`;
+const relativeRows = `<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>`;
+const growingRows = `import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { defineTable } from '@statebloom/view/table';
+
+enableGrowingRows();
+defineTable();`;
 const helpCommand = `npx --no statebloom-help SB201      # a diagnostic code
 npx --no statebloom-help signal      # an export: kind, signature, import path, docs link`;
 const stateRead = `// Wrong: runs once, so the value is captured and never updates.
@@ -43,6 +52,7 @@ const undeclaredEvent = `defineView({
 });`;
 const rowId = `createVirtualList({
   // ...
+  multiselectable: true,
   rowId: (row) => row.id, // selection and edits follow the row, not its rank
   onSelectionChange: (selection) => {},
 });`;
@@ -96,7 +106,7 @@ html\`<div role="dialog" aria-modal="true">…</div>\`;
 
 // Right: the library dialog handles them.
 import { dialog } from '@statebloom/ui';
-const handle = dialog({ title: 'Rename project', body, actions });`;
+const handle = dialog({ heading: 'Rename project', body, actions, onClose });`;
 
 const storeAnyCast = `// Wrong: every field read after this is unchecked.
 const todo = store.project(id) as any;
@@ -118,16 +128,22 @@ effect(() => count.set(count() + 1));
 
 // Right: read the snapshot without subscribing.
 effect(() => count.set(count.peek() + 1));`;
+const framesWrong = `// Wrong: one render per message, many for each picture on the screen.
+socket.onmessage = (event) => price.set(Number(event.data));
+
+// Right: the newest value, once per frame.
+const frames = createFrameWriter();
+socket.onmessage = (event) => frames.set(price, Number(event.data));`;
 const mountCompose = `// Wrong: a mount function with its own lifecycle and no MountHost, or a MountHost that does nothing.
 export function mountPicker(container: HTMLElement) {
   const host = new MountHost(() => {});
   ...
 }
 
-// Right: the element's class owns its MountHost; the function creates it, configures it and places it.
+// Right: the element's class owns its MountHost; the function creates it, sets its options and places it.
 export function mountPicker(container: HTMLElement, config: PickerConfig): Dispose {
   const el = document.createElement('app-picker') as PickerElement;
-  el.configuration = config;
+  Object.assign(el, config);
   container.append(el);
   return () => el.remove();
 }`;
@@ -195,8 +211,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <CodeBlock lang="bash" code={helpCommand} />
   <p>
     For a code it prints the title, the rewrite and the link to its section here. For an export it
-    prints the kind, the signature, the import path and the link to its API reference entry, read from
-    the generated API docs. An unknown name exits non-zero and suggests close matches;
+    prints the kind, the signature, the import statement and the link to its API reference entry, read
+    from the generated API docs. For <code>@statebloom/view</code> it also says whether the export is core,
+    on the root entry, or advanced, on an entry of its own subject. An unknown name exits non-zero and suggests close matches;
     <code>statebloom-help --list</code> prints every code.
   </p>
   <p>
@@ -334,7 +351,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     the lifecycle belongs to a <code>MountHost</code>, which coalesces re-renders and connects and
     disconnects symmetrically. The lint rule <code>mount-host-compose</code> (error) checks only a file
     that imports <code>MountHost</code> or <code>ReactiveController</code> from
-    <code>@statebloom/view</code>; a file without either import is not checked. In such a file it reports an
+    <code>@statebloom/view/controllers</code>; a file without either import is not checked. In such a file it reports an
     exported <a href="/glossary/#mount-star"><code>mount*</code></a> function whose body never mentions <code>MountHost</code>. A function
     that only creates a custom element with <code>document.createElement()</code>, configures it and
     appends it, with no <code>effect()</code> of its own, is not reported: the element's class owns
@@ -493,7 +510,103 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     <strong>Fix:</strong> find where the URL comes from, and link to one with another scheme. For an
     action, such as <code>javascript:void(0)</code> with a click handler, use a
-    <code>&lt;button&gt;</code>. See <a href="/security/#not-escaped">the security model</a>.
+    <code>&lt;button&gt;</code>. See <a href="/security/#data-urls">the security model</a>.
+  </p>
+
+  <h3 id="script-binding-refused"><span id="SB209"></span>Script binding refused <code class="diag-code">{codeOf('script-binding-refused')}</code></h3>
+
+  <p>
+    <code>render()</code> got a value that would run as script: a <code>javascript:</code> or
+    <code>vbscript:</code> URL in a link, form target or frame, any value of an <code>on*</code>
+    attribute, any value of <code>srcdoc</code>, <code>.innerHTML</code>, <code>.outerHTML</code>
+    or the text of a <code>&lt;script&gt;</code>, or any value in the address of a
+    <code>&lt;script&gt;</code>. The message names the element and the attribute. It
+    does not print the value, which can hold private data. Development builds throw before the value is
+    written. Production builds write something that does nothing instead.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind an event with <code>@click={'${handler}'}</code>, not
+    <code>onclick</code>. Check a link from data with <code>safeUrl()</code>. Render markup as an
+    <code>html</code> template. If your application wrote or sanitized the value, wrap it in
+    <code>trustedHtml()</code> or <code>trustedUrl()</code>. See
+    <a href="/security/#refused">the security model</a>.
+  </p>
+
+  <h3 id="event-handler-attribute"><span id="SB210"></span>Value in an <code>on*</code> attribute <code class="diag-code">{codeOf('event-handler-attribute')}</code></h3>
+
+  <p>
+    The browser runs the text of an <code>onclick</code> or another <code>on*</code> attribute as code,
+    so <code>render()</code> refuses every value there (SB209), a function included. The lint rule
+    <code>event-handler-attribute</code> (error) reports one before the code runs. It reads the
+    template text, and matches the names of events that browsers have handlers for. A custom
+    element's own <code>online</code> or <code>one</code> attribute is not reported.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind the function to the event, <code>@click={'${handler}'}</code>. Nothing
+    allows a value in an <code>on*</code> attribute.
+  </p>
+
+  <h3 id="unmarked-markup-binding"><span id="SB211"></span>Markup bound without <code>trustedHtml()</code> <code class="diag-code">{codeOf('unmarked-markup-binding')}</code></h3>
+
+  <p>
+    A value in <code>srcdoc</code>, <code>.innerHTML</code>, <code>.outerHTML</code> or the text of a
+    <code>&lt;script&gt;</code> is read as markup or code, and <code>render()</code> refuses it
+    (SB209). The lint rule <code>unmarked-markup-binding</code> (error) reports a binding whose value
+    is not a call of <code>trustedHtml()</code>. <code>nothing</code> and <code>''</code> pass. The
+    rule has no types, so it also reports a <code>TrustedHTML</code> from your own policy, or a marked
+    value kept in a variable.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind text between tags, or render markup as an <code>html</code> template.
+    For markup your application wrote or sanitized, call <code>trustedHtml()</code> in the binding.
+    It takes a <code>TrustedHTML</code> too. To keep a line this rule or the next flags, put
+    <code>// ast-grep-ignore</code> inside the <code>{'${}'}</code>, on the line above the value.
+  </p>
+
+  <h3 id="unmarked-script-address"><span id="SB212"></span>Script address bound without <code>trustedUrl()</code> <code class="diag-code">{codeOf('unmarked-script-address')}</code></h3>
+
+  <p>
+    The address of a <code>&lt;script&gt;</code> decides which code runs, so <code>render()</code>
+    refuses any bound one (SB209), relative addresses included. The lint rule
+    <code>unmarked-script-address</code> (error) reports a value in <code>src</code>,
+    <code>href</code> or <code>xlink:href</code> of a <code>&lt;script&gt;</code> that is not a call of
+    <code>trustedUrl()</code>. It does not see a tag whose name is bound, or a script made with
+    <code>document.createElement</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the address in the template, or wrap one your application wrote in
+    <code>trustedUrl()</code>.
+  </p>
+
+  <h3 id="unsafe-directive-import"><span id="SB213"></span>Import of an unsafe lit-html directive <code class="diag-code">{codeOf('unsafe-directive-import')}</code></h3>
+
+  <p>
+    lit-html's <code>unsafeHTML</code>, <code>unsafeSVG</code>, <code>unsafeMathML</code> and
+    <code>unsafeStatic</code> turn a string into markup, and <code>render()</code> does not check it.
+    The lint rule <code>unsafe-directive-import</code> (error) reports their import, from
+    <code>lit-html</code> or <code>lit</code>. <code>html</code> and <code>literal</code> from the
+    static module pass.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the markup as an <code>html</code> or <code>svg</code> template. For
+    markup your application wrote or sanitized, bind it with
+    <code>.innerHTML={'${trustedHtml(value)}'}</code>. If you keep the directive, put
+    <code>// ast-grep-ignore: unsafe-directive-import</code> above the import and say what makes the
+    string safe.
+  </p>
+
+  <h3 id="renders-between-frames"><span id="SB214"></span>Many renders between two frames <code class="diag-code">{codeOf('renders-between-frames')}</code></h3>
+
+  <p>
+    A view updated its DOM more than 20 times before the next frame, outside an input event, so all
+    but the last update were never seen. It is usually data from a socket, a timer or a stream,
+    written one value at a time. Development builds warn once per view.
+  </p>
+  <CodeBlock lang="ts" code={framesWrong} />
+  <p>
+    <strong>Fix:</strong> write such data with <code>createFrameWriter()</code> from
+    <code>@statebloom/view/async</code>, or put writes that are one change in <code>batch()</code>.
+    <a href="/signals/#once-per-frame">Data that arrives on its own</a> compares the two.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>
@@ -519,7 +632,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     An attribute-backed prop converts its attribute with the declaration's <code>parse</code> (or the
     built-in conversion for its default's type) and checks the result with <code>validate</code>. A
-    value either step rejects is a defect in the markup. In development and test builds the element
+    value either step rejects is a defect in the markup. A published element such as
+    <code>&lt;sb-button&gt;</code> uses its default, and development builds log this diagnostic with the
+    values it accepts. An element made with <code>defineView</code> is stricter: in development and test builds it
     throws a <code>DefineViewInvalidAttributeError</code> naming the tag, attribute and value. In
     production it logs this diagnostic and falls back to the prop's declared default.
   </p>
@@ -588,6 +703,79 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     digits, underscores and dashes.
   </p>
 
+  <h3 id="missing-required-option"><span id="SB309"></span>Required option not set <code class="diag-code">{codeOf('missing-required-option')}</code></h3>
+
+  <p>
+    A published element renders nothing until its required options are set, such as the
+    <code>label</code> of an <code>&lt;sb-button&gt;</code> without a button inside it. Development
+    builds name the missing options once per element, after the task that added it, so a framework may
+    set properties one at a time.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the options as attributes, or set them as properties in the task that
+    adds the element.
+  </p>
+
+  <h3 id="unusable-children"><span id="SB310"></span>Children the element cannot use <code class="diag-code">{codeOf('unusable-children')}</code></h3>
+
+  <p>
+    <code>&lt;sb-button&gt;Save&lt;/sb-button&gt;</code> is not a button: the element styles a native
+    control you write inside it, or renders one from its attributes. It leaves other children in place as
+    plain content. Development builds warn once per element and print both correct forms.
+  </p>
+  <p>
+    <strong>Fix:</strong> write
+    <code>&lt;sb-button&gt;&lt;button type="button"&gt;Save&lt;/button&gt;&lt;/sb-button&gt;</code> or
+    <code>&lt;sb-button label="Save"&gt;&lt;/sb-button&gt;</code>.
+  </p>
+
+  <h3 id="option-of-authored-control"><span id="SB311"></span>Option of the control written on the tag <code class="diag-code">{codeOf('option-of-authored-control')}</code></h3>
+
+  <p>
+    The native control you write inside an element owns its name, value, type and state. The same option
+    on the tag has no effect, and development builds name it once per element.
+  </p>
+  <p>
+    <strong>Fix:</strong> move the attribute to the control:
+    <code>&lt;sb-button&gt;&lt;button type="submit" disabled&gt;Save&lt;/button&gt;&lt;/sb-button&gt;</code>.
+  </p>
+
+  <h3 id="form-associated-option"><span id="SB312"></span>formAssociated option not usable <code class="diag-code">{codeOf('form-associated-option')}</code></h3>
+
+  <p>
+    <code>defineView</code> throws in development when it cannot use its <code>formAssociated</code>
+    option: it is not made with <code>formValue()</code>, its default is neither text nor a number and has
+    no <code>parse</code> and <code>stringify</code>, or the definition also declares something the
+    option adds. Those are an input named <code>value</code>, <code>defaultValue</code>,
+    <code>name</code>, <code>disabled</code> or <code>required</code>, a prop with one of these
+    attributes, and the events <code>input</code> and <code>change</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> write <code>formAssociated: formValue({'{'} default: '' {'}'})</code> with
+    <code>formValue</code> from <code>@statebloom/view/forms</code>, and use <code>host.field</code> in
+    place of the input or event the message names. See
+    <a href="/forms/#own-field">A field of your own</a>.
+  </p>
+
+  <h3 id="captured-children-changed"><span id="SB313"></span>Children changed after the element took them <code class="diag-code">{codeOf('captured-children-changed')}</code></h3>
+
+  <p>
+    A <code>defineView</code> element in the light DOM moves the children between its tags into its
+    template when it first connects. A framework or a script that adds, moves or removes one later still
+    looks for them where it put them. <code>removeChild</code> and <code>insertBefore</code> then throw
+    <code>NotFoundError</code>, a node appended to the element lands after its template, and a change that
+    does reach the right place is undone when the template shows the children again. Development builds
+    report the first such change of each component. They do not report attributes, text inside a child, or
+    what the template itself renders.
+  </p>
+  <p>
+    <strong>Fix:</strong> give the component <code>shadow: shadowRoot()</code>, with
+    <code>shadowRoot</code> from <code>@statebloom/view/shadow</code>. The children then stay in place, and
+    a slot shows them (<a href="/shadow-root/">Shadow root and slots</a>). Or take the content that changes
+    as a <code>properties</code> entry of type <code>Renderable</code>
+    (<a href="/content-projection/#not-reactive">Content &amp; Slots</a>).
+  </p>
+
   <h2 id="widgets">Widgets</h2>
 
   <h3 id="virtual-list-row-identity"><span id="SB401"></span>Virtual list without a row identity <code class="diag-code">{codeOf('virtual-list-row-identity')}</code></h3>
@@ -651,17 +839,112 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     the next sibling.
   </p>
 
-  <h3 id="unnamed-separator"><span id="SB405"></span>Resizable separator without a name <code class="diag-code">{codeOf('unnamed-separator')}</code></h3>
+  <h3 id="unnamed-control"><span id="SB405"></span>Control without a name <code class="diag-code">{codeOf('unnamed-control')}</code></h3>
 
   <p>
-    The handle of an <code>&lt;sb-resizable&gt;</code> is a focusable separator. With no
-    <code>aria-label</code> or <code>aria-labelledby</code> on the element or the handle, a screen
-    reader announces a value with no name. Development builds warn once per such element.
+    A button, field, slider, grid, menu, dialog or another control of
+    <code>@statebloom/ui</code> and <code>@statebloom/view</code> has no accessible name, so a screen
+    reader announces only its role or its value. A name can come from the element's
+    <code>label</code>, a <code>&lt;label&gt;</code> around it or pointing at it with
+    <code>for</code>, <code>aria-label</code>, <code>aria-labelledby</code> that resolves to text,
+    <code>ElementInternals</code>, or, for a button and the like, its text, an image's
+    <code>alt</code> or an icon's <code>&lt;title&gt;</code>. A <code>title</code> attribute counts,
+    since the browser reads it; a placeholder and the text of a combobox do not name it.
   </p>
   <p>
-    <strong>Fix:</strong> set <code>aria-label</code> or <code>aria-labelledby</code> on
-    <code>&lt;sb-resizable&gt;</code>. The handle follows later changes, such as a locale switch.
+    Development builds warn once per element, after the task in which it arrived, so a name added in
+    that task or by a framework's effect counts. A hidden or <code>inert</code> element, or one with
+    <code>defer-hydration</code>, is looked at when it is shown. Production builds contain none of
+    the check.
   </p>
+  <p>
+    <strong>Fix:</strong> do what the message says for that element, such as
+    <code>label</code> on <code>&lt;sb-slider&gt;</code>, <code>caption</code> on
+    <code>&lt;sb-table&gt;</code> or text for screen readers inside an icon-only button.
+  </p>
+
+  <h3 id="control-role-conflict"><span id="SB406"></span>Authored control with another role <code class="diag-code">{codeOf('control-role-conflict')}</code></h3>
+
+  <p>
+    An element that needs a role on the native control inside it, such as <code>&lt;sb-switch&gt;</code>
+    on a checkbox, does not overwrite the one you wrote. The control then has your role and not the
+    element's. Development builds warn once per element.
+  </p>
+  <p>
+    <strong>Fix:</strong> remove the <code>role</code> attribute from the control.
+  </p>
+
+  <h3 id="untranslated-text"><span id="SB407"></span>Built-in text in English <code class="diag-code">{codeOf('untranslated-text')}</code></h3>
+
+  <p>
+    The page's <code>&lt;html lang&gt;</code> names a language other than English, and an element used one
+    of its English texts. A screen reader reads it with the pronunciation of the page's language.
+    Development builds warn once per page and name the first message, for example
+    <code>combobox.empty</code>, so there may be more.
+  </p>
+  <p>
+    <strong>Fix:</strong> register a translation with <code>provideMessages()</code>, or set the
+    <code>messages</code> property of the element. <a href="/translation/">Translating built-in text</a>
+    shows both. If the page is in English after all, correct its <code>lang</code>.
+  </p>
+
+  <h3 id="too-many-cells"><span id="SB408"></span>Too many rendered cells <code class="diag-code">{codeOf('too-many-cells')}</code></h3>
+
+  <p>
+    A list or table has more than 4,000 cells rendered at once, which makes scrolling and updates slow.
+    Development builds warn once per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> first give the grid a height. Without one, every row is in view and renders.
+    With a height, only the rows in view and a few around them render.
+  </p>
+  <p>
+    If it has a height, look at the columns. Only those in view render when the columns together are wider
+    than the grid. Every column renders in a grid without a width of its own, which is as wide as its
+    columns, and in one whose columns have no width and share that of the grid. Give the grid a width, and
+    the columns one with <code>gridTemplateColumns</code>. Every column also renders with
+    <code>rowHeight: 'auto'</code>: show fewer columns there, or use one height for all rows.
+  </p>
+
+  <h3 id="selection-column-setup"><span id="SB409"></span>Incomplete selection column <code class="diag-code">{codeOf('selection-column-setup')}</code></h3>
+
+  <p>
+    A list or table has <code>selectionColumn</code>, and either <code>multiselectable</code> or
+    <code>rowLabel</code> is missing. Without <code>multiselectable</code> the grid shows no checkboxes.
+    Without <code>rowLabel</code>, or when it returns no text, a checkbox is named by the number of its
+    row, which tells a screen reader user nothing about the row. Development builds warn once per grid.
+  </p>
+  <p><strong>Fix:</strong> set both. <code>rowLabel</code> returns what the user calls a row:</p>
+  <CodeBlock lang="html" code={selectionColumn} />
+
+  <h3 id="row-height-length"><span id="SB410"></span>Row height that cannot be measured <code class="diag-code">{codeOf('row-height-length')}</code></h3>
+
+  <p>
+    The <code>rowHeight</code> of a list or table is text and no CSS length above zero: the unit is
+    misspelled (<code>2.25rm</code>), or it is a percentage, a keyword such as <code>min-content</code>, or a
+    length that comes to nothing. The rows are then <code>calc(1lh + 0.75rem)</code> high. Development
+    builds warn once per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> write a number of pixels, or a length with a unit and no percentage. One line of
+    the grid's text and some room follows the reader's font size and spacing:
+  </p>
+  <CodeBlock lang="html" code={relativeRows} />
+
+  <h3 id="row-growth-setup"><span id="SB411"></span>Rows that cannot grow <code class="diag-code">{codeOf('row-growth-setup')}</code></h3>
+
+  <p>
+    A list or table has <code>rowHeight: 'auto'</code>, which makes each row as high as its text, and one
+    of three things is in the way: the page has not called <code>enableGrowingRows()</code>, there is no
+    <code>rowId</code>, or the result has more than 1,000,000 rows. The rows are then
+    <code>calc(1lh + 0.75rem)</code> high, and long text ends in an ellipsis. Development builds warn once
+    per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> call the function before the first such grid is created, and give the grid a
+    <code>rowId</code>. For a longer result set another row height, or let the user filter it first.
+  </p>
+  <CodeBlock lang="ts" code={growingRows} />
 
   <h2 id="store-data">Store data</h2>
 

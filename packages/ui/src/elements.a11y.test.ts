@@ -17,10 +17,10 @@ const withRole = (role: Role, name: string): Element[] =>
   page.getByRole(role, { exact: true, name }).elements();
 
 describe('accessibility of the elements', () => {
-  it.each(FIXTURES)('<$tag> has no axe violation', async ({ configurations, tag }) => {
-    const element = mountElement(tag, configurations[0] as never);
-    // The two whose content is the page's.
-    if (tag === 'sb-badge' || tag === 'sb-card') element.append('3');
+  it.each(FIXTURES)('<$tag> has no axe violation', async ({ options, tag }) => {
+    const element = mountElement(tag, options[0] as never);
+    // Those whose content is the page's.
+    if (['sb-app-shell', 'sb-badge', 'sb-card', 'sb-side-nav'].includes(tag)) element.append('3');
     // Page-level rules do not apply to a fragment.
     const { violations } = await axe.run(element, {
       rules: { region: { enabled: false } },
@@ -29,16 +29,24 @@ describe('accessibility of the elements', () => {
   });
 
   it.each<[Role, string, () => Element]>([
-    ['button', 'Close', () => mountElement('sb-button', { ariaLabel: 'Close', content: '×' })],
-    ['img', '3 unread', () => mountElement('sb-badge', { ariaLabel: '3 unread' })],
+    ['img', '3 unread', () => mountElement('sb-badge', { label: '3 unread' })],
     ['navigation', 'Trail', () => mountElement('sb-breadcrumb', { items: [], label: 'Trail' })],
     [
       'navigation',
       'Results',
       () => mountElement('sb-pagination', { label: 'Results', page: 1, pageCount: 2 }),
     ],
-    ['group', 'Teams', () => mountElement('sb-checkbox-group', { items: [], label: 'Teams' })],
-    ['heading', 'No crews', () => mountElement('sb-empty-state', { title: 'No crews' })],
+    [
+      'heading',
+      'Offline',
+      () => mountElement('sb-callout', { heading: 'Offline', headingLevel: 3 }),
+    ],
+    [
+      'button',
+      'Dismiss',
+      () => mountElement('sb-callout', { dismissible: true, heading: 'Saved' }),
+    ],
+    ['heading', 'No crews', () => mountElement('sb-empty-state', { heading: 'No crews' })],
     ['progressbar', 'Upload', () => mountElement('sb-progress', { label: 'Upload' })],
     [
       'img',

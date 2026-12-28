@@ -141,8 +141,24 @@ export function defineElement(
     registeredTagByCtor.set(ctor, name);
     return;
   }
-  if (existing === ctor) return; // idempotent: same ctor, nothing to do
+  if (existing === ctor) {
+    registeredTagByCtor.set(ctor, name); // it may have been defined without this function
+    return;
+  }
   (opts?.onCollision ?? defaultOnCollision)(name, existing);
+}
+
+/** The tag `ctor` is registered under. Registers it as `tag(localName)` when it has none, so a
+ * factory can be called without a `defineX()` first. */
+export function registeredTag(
+  ctor: CustomElementConstructor,
+  localName: string
+): `${string}-${string}` {
+  const existing = registeredTagByCtor.get(ctor);
+  if (existing !== undefined) return existing as `${string}-${string}`;
+  const name = tag(localName);
+  defineElement(name, ctor);
+  return name;
 }
 
 /** The tag prefix used by {@link tag} until {@link configureTagPrefix} is called (ADR-0006 §2). */

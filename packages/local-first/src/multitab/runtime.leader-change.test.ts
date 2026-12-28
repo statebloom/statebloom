@@ -2,7 +2,7 @@
 // one leader, in the order it was made, a closing leader takes nothing more, `destroy()` on the
 // leader closes its core, and a tab that left stays gone.
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type WorkerLike } from '../client.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { bootCoordinator } from '../intent/bindings.js';
@@ -12,7 +12,7 @@ import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { createLeader } from './leader.js';
 import type { ChannelLike, ChannelMessage } from './protocol.js';
 import { createMultiTabRuntime, type MultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
+import { bootTabs, createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const NOTE = '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c';
@@ -31,6 +31,7 @@ const emitOf = (id: string, title = id): StoreRequest => ({
   kind: 'emit',
   spec: {
     id,
+    entityTable: 'notes',
     entityId: NOTE,
     change: { title },
     expectedRevision: 1,
@@ -48,7 +49,9 @@ const recordingCore =
       handled.push(req);
       if (req.kind === 'boot') emit(READY);
       else if (req.kind === 'emit') emit({ kind: 'emitted', intentId: req.spec.id });
-      else if (req.kind === 'inspect') {
+      else if ('requestId' in req && req.requestId !== undefined) {
+        emit({ kind: 'answered', requestId: req.requestId });
+      } else if (req.kind === 'inspect') {
         emit({
           kind: 'inspection',
           snapshot: { conflicts: [], intents: [], subscriptions: [], traces: [] },
@@ -164,17 +167,10 @@ describe('an emit sent while the leader changes', () => {
   });
 
   const SCHEMA = {
-    sql: `CREATE TABLE intents (
+    entities: { notes: 'id' },
+    sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
+  title text
 );`,
     version: 1,
   };
@@ -186,11 +182,11 @@ describe('an emit sent while the leader changes', () => {
     const coreOf =
       (name: string) =>
       (emit: (event: StoreEvent) => void): StoreCore => {
-        let coordinator: WritePathCoordinator<{ title: string }> | undefined;
+        let coordinator: WritePathCoordinator<{ title: string }, string> | undefined;
         return {
           async handle(req) {
             if (req.kind === 'boot') {
-              coordinator = await bootCoordinator<{ title: string }>({
+              coordinator = await bootCoordinator<{ title: string }, string>({
                 engine: shared,
                 schema: SCHEMA,
                 submit: {
@@ -311,7 +307,12 @@ describe('requests sent while no leader is listening', () => {
       await settle();
 
       expect(nextLeader.isLeader()).toBe(true);
-      expect(nextLeader.handled.filter((r) => r.kind !== 'boot')).toEqual(held);
+      // The flush is in the sync's lane, which waits for the user's.
+      const isFlush = (r: StoreRequest): boolean => r.kind === 'flush';
+      expect(nextLeader.handled.filter((r) => r.kind !== 'boot')).toEqual([
+        ...held.filter((r) => !isFlush(r)),
+        ...held.filter(isFlush),
+      ]);
       expect(served(a)).toEqual(['dispose']);
       expect(b.events.filter((e) => e.kind === 'inspection')).toHaveLength(1);
     }
@@ -343,6 +344,103 @@ describe('requests sent while no leader is listening', () => {
   });
 });
 
+describe('a revocation a follower tab asks for', () => {
+  const PROJECT = asProjectId('0b7e2c4d-1a3f-4e5b-8c6d-9e0f1a2b3c4d');
+
+  /** A leads, with a core that rejects every eviction; B follows, through its store handle. */
+  async function failingLeader() {
+    const tabs = browser();
+    const failed: StoreRequest[] = [];
+    const a = tabs.open('tab-a', (emit) => {
+      const core = recordingCore([])(emit);
+      return {
+        dispose: () => core.dispose(),
+        async handle(req) {
+          if (req.kind === 'evict' || req.kind === 'evict-project') {
+            failed.push(req);
+            throw new Error('QuotaExceededError');
+          }
+          await core.handle(req);
+        },
+      };
+    });
+    await boot(a);
+    const b = tabs.open('tab-b');
+    const store = await createStore({ ...storeOptions, worker: b.worker });
+    return { a, b, failed, store };
+  }
+
+  it('rejects when the leader failed it, and is done by the next leader', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { a, b, failed, store } = await failingLeader();
+    const notDeleted = { failure: 'not-deleted', name: 'EvictError' };
+    // Asked again, each takes the place of the one that failed.
+    for (let i = 0; i < 3; i++) {
+      await expect(store.evictProject(PROJECT)).rejects.toMatchObject(notDeleted);
+      await expect(store.evict(WS, 'revoked')).rejects.toMatchObject(notDeleted);
+    }
+    expect(failed).toHaveLength(6);
+
+    await a.runtime.dispose();
+    await waitFor(() => served(b).length === 2);
+    await settle();
+    expect(served(b)).toEqual(['evict-project', 'evict']);
+    errors.mockRestore();
+  });
+
+  it('is not repeated by the next leader once it was asked again and done', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { a, b, store } = await failingLeader();
+    await expect(store.evictProject(PROJECT)).rejects.toThrow();
+    await a.runtime.dispose();
+    await waitFor(() => b.isLeader());
+    await store.evictProject(PROJECT);
+    await settle();
+    expect(served(b)).toEqual(['evict-project', 'evict-project']);
+    errors.mockRestore();
+  });
+
+  it('waits for the next leader when the leader goes silent', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    await boot(a);
+    const b = tabs.open('tab-b');
+    const store = await createStore({ ...storeOptions, worker: b.worker });
+    a.channel.close();
+    let isDone = false;
+    const evicted = store.evictProject(PROJECT).then(() => (isDone = true));
+    await settle();
+    expect(isDone).toBe(false);
+    await a.runtime.dispose();
+    await evicted;
+    expect(served(b)).toEqual(['evict-project']);
+  });
+
+  it('is answered to the tab that asked, when two tabs use the same request id', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    const leading = await createStore({ ...storeOptions, worker: a.worker });
+    const b = tabs.open('tab-b');
+    const following = await createStore({ ...storeOptions, worker: b.worker });
+    await Promise.all([leading.evictProject(PROJECT), following.evictProject(PROJECT)]);
+    for (const { events } of [a, b]) {
+      expect(events.filter((e) => e.kind === 'answered')).toEqual([
+        { kind: 'answered', requestId: 'req-1' },
+      ]);
+    }
+  });
+
+  it('a teardown resolves without reaching the leader, which would skip it', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    await boot(a);
+    const store = await createStore({ ...storeOptions, worker: tabs.open('tab-b').worker });
+    await store.evict(WS);
+    await settle();
+    expect(served(a)).toEqual([]);
+  });
+});
+
 describe('a tab that closed', () => {
   it('stays gone when its application unsubscribes after destroy()', async () => {
     const tabs = browser();
@@ -365,7 +463,7 @@ describe('a tab that closed', () => {
 });
 
 describe('createLeader and requests it must not take', () => {
-  function leader() {
+  async function bootedLeader() {
     const handled: StoreRequest[] = [];
     const posted: ChannelMessage[] = [];
     const channel: ChannelLike = {
@@ -380,11 +478,14 @@ describe('createLeader and requests it must not take', () => {
       emitToTab: () => {},
       epoch: 7,
     });
+    await bootTabs(lead, ['tab-b']);
+    handled.length = 0;
+    posted.length = 0;
     return { handled, lead, posted };
   }
 
   it('a request from a tab that said gone neither runs nor attaches it again', async () => {
-    const { handled, lead } = leader();
+    const { handled, lead } = await bootedLeader();
     lead.onChannelMessage({ clientId: 'tab-b', type: 'hello' });
     lead.onChannelMessage({ clientId: 'tab-b', type: 'gone' });
     lead.onChannelMessage({ clientId: 'tab-b', req: { kind: 'flush' }, type: 'req' });
@@ -394,8 +495,7 @@ describe('createLeader and requests it must not take', () => {
   });
 
   it('a request sent to an earlier leader does not run, and its tab hears of this leader', async () => {
-    const { handled, lead, posted } = leader();
-    posted.length = 0;
+    const { handled, lead, posted } = await bootedLeader();
     lead.onChannelMessage({ clientId: 'tab-b', req: { kind: 'flush' }, to: 6, type: 'req' });
     lead.onChannelMessage({ clientId: 'tab-b', req: REVOKE, reqId: 'r-1', to: 7, type: 'req' });
     await settle();

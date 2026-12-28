@@ -38,6 +38,11 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
   <CodeBlock lang="ts" code={viteSample} />
 
   <p>
+    <code>contentSecurityPolicy()</code> comes from a file of the scaffold. Leave it out
+    of an app that sets its <a href="/security/#policy">policy</a> elsewhere.
+  </p>
+
+  <p>
     When you edit a component's template, handlers, controllers or <code>state</code>, the dev server
     swaps the new code into the elements already on the page and keeps their state. A change to the
     names in <code>props</code> or <code>properties</code> reloads the page instead, because a live

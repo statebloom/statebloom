@@ -1,0 +1,14 @@
+{
+  "color": {
+    "$type": "color",
+    "brand": {
+      "primary": { "$value": "#7c4dcc" }
+    }
+  },
+  "font": {
+    "body": { "$type": "fontFamily", "$value": ["Georgia", "serif"] }
+  },
+  "radius": {
+    "control": { "$type": "dimension", "$value": { "value": 4, "unit": "px" } }
+  }
+}

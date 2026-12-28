@@ -118,6 +118,7 @@ import {
   expectTabWalk,
   expectFocusContained,
   focusedStop,
+  expectStoreCore,
 } from '@statebloom/testing';
 ```
 
@@ -150,12 +151,23 @@ import {
   and returns `{ text(), diff({ context? }) }`; `diff()` returns `''` when nothing changed since the
   last capture and advances the baseline, so `expect(view.diff()).toBe('')` proves "nothing else
   changed". Normalisations: attributes sorted by name; `class` tokens sorted; `style` excluded;
-  whitespace collapsed; comment nodes dropped; shadow roots not traversed; generated ids (and IDREF
+  whitespace collapsed; comment nodes dropped; an open shadow root shown in place of its host's
+  children, as the user sees it; generated ids (and IDREF
   attributes) rewritten to stable `«idN»` tokens (`stableIds: false` keeps literals); live form state
   (`checked`, `selected`, `open`, `value`) is read from the property and shown as a pseudo-attribute.
 - **`tabWalk(page, options?)`, `expectTabWalk(page, options?)`, `expectFocusContained(page,
   selector, options?)`, `focusedStop(page)`**: keyboard checks for a page in a real browser. See
   "Keyboard checks in a real browser" below.
+- **`expectStoreCore(createCore, samples)`**: for an application that writes its own `StoreCore` for
+  `@statebloom/local-first`. It asks the core what a page asks, one request at a time, and once for a write
+  during a sync. It throws an `Error` that lists every rule of `StoreCore.handle` the core breaks: an answer that is missing or does
+  not name its request, an open subscription that is not told of a write or a synced batch, a `delta` that
+  does not name the write its window contains, a query that does not see a batch reported as synced, rows
+  left after a revoked workspace. `samples` holds a user, a
+  workspace, a projection, a write and a synced batch of your schema. For a core with an offline limit it also
+  holds `passOfflineLimit`, which moves the clock past the limit; the check then covers a locked store. The README of
+  `@statebloom/local-first` has an example, in "A core of your own". The default core, `createStoreCore`,
+  needs no such test.
 
 ## Keyboard checks in a real browser
 
@@ -351,9 +363,9 @@ The package's `bin` runs one ladder over an app and stops at the first rung that
 | Rung        | Runs                                                                                                     | Fails on                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `typecheck` | `tsc --noEmit`                                                                                           | any type error                                                                             |
-| `template`  | `lit-analyzer src`                                                                                       | an unknown tag, attribute, property or event, or an incompatible binding in a template     |
+| `template`  | `statebloom-templates` from `statebloom-lint-preset`                                                     | an unknown tag, attribute, property or event, or a value of the wrong type in a template   |
 | `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules   | an error-severity finding (warnings are printed as notes)                                  |
-| `boot`      | `index.html`'s module scripts loaded into happy-dom (or jsdom) under Vitest with the app's Vite config   | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element |
+| `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element |
 | `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                      | an axe violation or a failing test                                                         |
 | `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe | the same console problems, a page error, an axe violation including colour contrast        |
 

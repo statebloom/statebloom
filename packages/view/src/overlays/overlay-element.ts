@@ -1,11 +1,17 @@
-// The headless modal-overlay shell: a plain `HTMLElement` + lit-html over a native `<dialog>` opened
-// with `showModal()`. Focus trap (`showModal` plus a trap that moves focus on every Tab), initial focus
-// and focus restore with a fallback, Escape/backdrop close (gated by `dismissable`), `role="dialog"` +
+// The headless modal-overlay shell, `<sb-overlay>`: a native `<dialog>` opened with `showModal()`. Focus
+// trap (`showModal` plus a trap that moves focus on every Tab), initial focus and focus restore with a
+// fallback, Escape/backdrop close (unless `persistent`), `role="dialog"` +
 // `aria-labelledby`/`aria-describedby`. Rationale for each rule below is in packages/view/DESIGN.md.
 //
-// Host coupling, the same seams as `form-associated-element.ts`: the close-button label resolves
-// through {@link resolveDefaultOverlayMessages}; locale re-render goes through the caller-invoked
-// {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
+// `open` (ADR-0041 §6):
+//   - The dialog opens at the first render in which `open` is set, `heading` and `body` are there and the
+//     element is connected. Taken out of the document it closes, and put back it opens again.
+//   - Clearing `open` from code closes the dialog in the same call and restores focus, with no
+//     `beforeClose` and no event; so does removing the element.
+//   - When the user closes it, `beforeClose` runs first and `open` stays true until that settles. Then the
+//     dialog closes, `open` is cleared, `overlay-close` fires and focus is restored, in that order.
+//
+// The close button's label comes from the message catalog (`messages.ts`); registration is the
 // caller-invoked {@link defineOverlay} helper.
 //
 // Small-viewport containment:
@@ -19,47 +25,47 @@
 //     is required, or the region overflows the cap instead of scrolling.
 //   - When the header leaves the region less than `MIN_REGION_HEIGHT`, `data-overlay-stacked` makes
 //     the dialog the one scroller and the header scrolls with the body.
-//   - The content region has `tabindex="0"` so it is keyboard-scrollable. It is one of the stops the
-//     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
-//     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
-//     says that name and leaves out the dialog's role and message (#453).
-//   - The close button keeps a fixed `h-8 w-8` (32×32 px) hit area, above the WCAG 2.2 SC 2.5.8
-//     24×24 minimum. Do not loosen it to `min-h`/`min-w`.
+//   - `footer` is outside the content region, so it stays in view under the scrolling content. With
+//     `data-overlay-stacked` it follows the content in the one scroller.
+//   - The content region is wider than its content by the room of a focus ring, taken back with a
+//     negative margin, or its `overflow` would cut the ring of a control at its edge (#535).
+//   - While the content region scrolls, or the stacked dialog around it does, the region is a Tab
+//     stop (`scroll-stop.ts`), so it is keyboard-scrollable. It is one of the stops the focus trap
+//     moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) and the initial focus
+//     only where nothing else takes it. It is an unnamed group: when focus lands inside a named one,
+//     VoiceOver says that name and leaves out the dialog's role and message (#453).
+//   - The close button is `h-8 w-8` (32×32 px), and never under `--sb-target-min` (44px with a coarse
+//     pointer).
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
 //     `dialog { display: none; }` and keeps a closed dialog laid out and hit-testable.
 //
 // Exit-animation seam. Because of the `[open]` gating, `close()` hides the surface at once, so an
-// exit animation goes through {@link OverlayConfiguration.beforeClose}: an optional, opaque async
+// exit animation goes through `beforeClose`: an optional, opaque async
 // hook `handleClose()` awaits before closing (`drawer()` in `@statebloom/ui` owns its keyframes).
 // `handleClose`/`finishClose` keep an explicit no-hook branch so overlays that do not opt in close on
 // the same synchronous tick as the dismissal.
 //
 // Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` from the
-// moment focus is inside it until it closes by any route (`finishClose`, a native close, `dispose()`,
+// moment focus is inside it until it closes by any route (`finishClose`, a native close, `open` cleared,
 // removal while open). The toast stack and the announcer's live regions follow the topmost entry,
 // since everything outside it is inert. The non-modal fallback (no `showModal`) records nothing.
-import { html, nothing } from 'lit-html';
-// The optional `role` binding below uses `ifDefined`, not `?? nothing` (the idiom used for the
-// `aria-describedby` binding beside it), because `role`'s value type is a closed union: lit-analyzer's
-// `no-incompatible-type-binding` rule type-checks an attribute binding against the DOM's `AriaRole`
-// union and rejects `Symbol(nothing)` there, while it understands `ifDefined` as "the attribute is
-// omitted when the value is undefined". Runtime behavior is identical: `ifDefined` returns `nothing`
-// for `undefined`, which removes the attribute.
+import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
-// The package's own batching `render()` wrapper, not lit-html's raw export; the same `render` exported
-// via the `@statebloom/view` barrel.
-import { render } from '../render.js';
+import { cx } from '../cx.js';
+import { declaredElement } from '../declared-element.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
-import { upgradeProperties } from '../upgrade-properties.js';
-import { HTMLElementBase } from '../html-element-base.js';
+import { eventType } from '../define-view.js';
+import { declareElement, type ElementContent } from '../element-declaration.js';
+import { watchScrollStop } from '../scroll-stop.js';
+import type { Dispose } from '../signals.js';
 import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
-import {
-  registerMountedOverlay,
-  resolveDefaultOverlayMessages,
-  unregisterMountedOverlay,
-} from './overlay-messages.js';
+import { messageSource, type MessageSource, type OverlayMessages } from '../messages.js';
+
+const overlayText: MessageSource<OverlayMessages> = /* @__PURE__ */ messageSource({
+  overlay: { close: 'Close dialog' },
+});
 
 /** Width presets for the modal surface: the naming spine's `sm`/`md`/`lg` scale with the same
  * meaning as every other `size`, plus one larger step, `xl`, for a dialog or drawer that holds a
@@ -83,123 +89,80 @@ export type OverlaySize = 'sm' | 'md' | 'lg' | 'xl';
  */
 export type OverlayPlacement = 'block-end' | 'center' | 'inline-end' | 'inline-start';
 
-export interface OverlayConfiguration {
-  /**
-   * Optional async seam run before the dialog closes. When this field is absent the entire close path
-   * (`dialog.close()`, the `overlay-close` event, `onClose()`, focus restore) executes on the same
-   * synchronous tick as the dismissal that triggered it, with no `await` anywhere in between. Only a
-   * caller that supplies a hook reaches the deferred branch.
-   *
-   * Why it exists: `dialog.close()` drops the `open` attribute, and the surface's display utilities
-   * are `[open]`-gated (see this module's header for the UA-specificity reason), so the instant it
-   * runs the surface is `display: none`. Closing synchronously leaves no paint window in which an
-   * overlay could animate its exit (the `AnimatePresence`-equivalent contract in
-   * design_system_authoring.md §5c: "exit completes, then the node leaves"). Awaiting the hook holds
-   * the dialog open, painted, and focus-trapped for the hook's whole duration, then closes it in the
-   * usual order.
-   *
-   * Opaque by design: this element knows nothing about animation; it awaits a promise the caller
-   * supplies. That keeps the layering intact: `@statebloom/ui`'s `drawer()` plays its exit keyframes
-   * through `AnimationController` (the single Motion One import site) from its own layer, so no
-   * animation engine is pushed down into `@statebloom/view`'s overlay shell, and no overlay that does
-   * not ask for motion acquires any.
-   *
-   * A rejection is swallowed and the close proceeds: a failed exit animation must never strand an
-   * overlay open. The hook is invoked at most once per close: the dialog stays interactive while it
-   * runs, so a second Escape/backdrop/close-button during that window is ignored rather than starting
-   * a second exit. One edge is not policed: a caller that calls {@link dispose} (e.g. an
-   * `openOverlay` handle's `destroy()`) during a pending hook still gets its `onClose` fired when the
-   * hook settles, because `dispose()`'s "tear down without firing onClose" contract does not cover an
-   * in-flight hook; callers' teardown is idempotent, so the extra call is inert.
-   *
-   * Skipped for a close that does not pass through the element: a `<form method="dialog">`
-   * submission or outside script calling `dialog.close()` has already hidden the surface, so the
-   * element completes the close at once without the hook. A browser-forced Escape (a `cancel` event
-   * that is not cancelable) still runs the hook, because it arrives while the dialog is open. A
-   * native close that lands while the hook is pending completes when the hook settles, once.
-   */
-  beforeClose?: () => Promise<void> | void;
-  /** Content placed inside the dialog body. The overlay never renders a framework island into this node. */
-  content: Node;
-  /** Optional subtitle rendered under the title and wired as the dialog's `aria-describedby`. */
-  description?: string;
-  /**
-   * When false, backdrop clicks do not close the overlay and Escape is prevented while the browser
-   * allows it. Default true.
-   *
-   * Browsers let a page veto Escape on a modal `<dialog>` only once per user activation: after
-   * repeated Escape presses they fire `cancel` as non-cancelable and close the dialog themselves.
-   * The overlay treats that browser-forced close as a close: it releases the scroll lock, dispatches
-   * `overlay-close`, calls {@link OverlayConfiguration.onClose} and restores focus, and does not
-   * re-open.
-   */
-  dismissable?: boolean;
-  /**
-   * Where focus goes when the dialog closes (or is removed while open) and the element that was
-   * focused before it opened is no longer in the document or cannot take focus: a "Delete"
-   * confirmation opened from the row it deletes, an invoker that re-rendered. Called at that moment,
-   * so it can return an element that exists only after the change. When it is absent, returns
-   * nothing, or the element it returns cannot take focus, focus goes to the page's main landmark
-   * (the first `<main>` or `[role="main"]`, given `tabindex="-1"` until it loses focus when it has no
-   * `tabindex`), without scrolling. A page with no main landmark leaves focus on `<body>`.
-   */
-  fallbackFocus?: () => HTMLElement | null | undefined;
-  /**
-   * The element inside `content` that receives focus when the dialog opens, for example the safe
-   * action of an alert dialog whose first button is the destructive one. Without it, focus goes to
-   * an element in `content` with the `autofocus` attribute, else to the first Tab stop in `content`,
-   * else to the close button. An `initialFocus` that cannot take focus falls through to the same
-   * order.
-   *
-   * A text field whose `value` was set gets the focus two frames after the dialog opened, so that
-   * VoiceOver reads the dialog first. In Safari its caret is then at the start of the value. To choose
-   * the caret or a selection, set it before the dialog opens.
-   */
-  initialFocus?: HTMLElement;
-  /**
-   * Called once after the dialog closes by any route: the header button, Escape (including a
-   * browser-forced close of a `dismissable: false` overlay), the backdrop, or a native close the
-   * element did not start (a `<form method="dialog">` submission, script calling `dialog.close()`).
-   * Not called by {@link OverlayElement.dispose} or by removing the element while open.
-   *
-   * Caller convention (nothing does this automatically). `finishClose` only closes the inner `<dialog>`; it never
-   * removes `this` (the overlay host element) from the DOM. Every caller must call the
-   * open-function's returned handle's `destroy()` from inside this callback (e.g.
-   * `onClose: () => { handle.destroy(); ... }`), or the `<sb-overlay>` element and its live
-   * `registerMountedOverlay` locale subscription outlive the visual dismissal, invisibly, because the
-   * dialog itself looks closed. `dialog()` and `drawer()` in `@statebloom/ui` follow this pattern.
-   *
-   * The node is not auto-removed here because `OverlayElement` supports reopening the same instance
-   * after a natural (non-`destroy()`) close: reassigning `configuration` on an element whose dialog
-   * is not open re-triggers `openDialog()` (see the `closing` reset in {@link handleClose} and
-   * `overlay-element.a11y.test.ts`'s "closes again through the hook after the same instance is
-   * reopened" test). Auto-removing the node in `finishClose` would detach it from `document.body`,
-   * and `dialog.showModal()` on a disconnected element throws `InvalidStateError` in real browsers,
-   * turning a reopen into a crash instead of a leak.
-   */
-  onClose: () => void;
-  /** Placement of the modal surface. Omit for the centered surface; see {@link OverlayPlacement} for
-   * the full contract. */
-  placement?: OverlayPlacement;
-  /**
-   * Explicit ARIA role for the modal surface. A native `<dialog>` opened with `showModal()` already
-   * exposes the implicit `dialog` role, so when this field is absent no `role` attribute is rendered
-   * at all; consumers that never set it get unchanged output.
-   *
-   * Pass `'alertdialog'` for a message that interrupts the user's workflow and requires a response
-   * (WAI-ARIA APG). That pattern also expects an accessible description, so pair it with
-   * {@link OverlayConfiguration.description}; `@statebloom/ui`'s `alertDialog()` enforces that pairing
-   * at the type level. `'dialog'` is accepted for callers that prefer the role stated explicitly; it
-   * renders the same semantics the native element already implies.
-   */
-  role?: 'alertdialog' | 'dialog';
-  /** Width preset. Default `md`. */
-  size?: OverlaySize;
-  /** Optional `data-testid` placed on the `<dialog>` for E2E/contract selection. */
-  testId?: string;
-  /** Accessible title; wired as the dialog's `aria-labelledby`. */
-  title: string;
-}
+/** What `<sb-overlay>` takes. */
+export const overlayDeclaration = /* @__PURE__ */ declareElement({
+  names: 'dialog',
+  props: {
+    /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it;
+     * clearing it from code closes the dialog at once, without `overlay-close`. */
+    open: { default: false, reflect: true },
+    /** The visible title, and the dialog's accessible name. */
+    heading: { type: 'string' },
+    /** A subtitle under the heading, and the dialog's accessible description. */
+    description: { type: 'string' },
+    /**
+     * Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in.
+     * `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.
+     */
+    placement: {
+      type: ['center', 'inline-start', 'inline-end', 'block-end'],
+      default: 'center',
+    },
+    /** Width of the surface, or the greatest height of one at `block-end`. */
+    size: { type: ['sm', 'md', 'lg', 'xl'], default: 'md' },
+    /** A message that interrupts the user and needs an answer: `role="alertdialog"`. Give it a
+     * `description` too, which that role expects. */
+    alert: false,
+    /**
+     * Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A
+     * browser lets a page refuse Escape once per user activation; after repeated presses it closes the
+     * dialog itself, which counts as a close by the user.
+     */
+    persistent: false,
+  },
+  properties: {
+    /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
+    body: undefined as ElementContent | Node | undefined,
+    /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too
+     * low for both. */
+    footer: undefined as ElementContent | Node | undefined,
+    /**
+     * The element in `body` that takes focus when the dialog opens, for example the safe action of an
+     * alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body`
+     * if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole,
+     * to the first one in `footer`, else to the close button; so does focus that this element cannot
+     * take. The dialog then opens at its top. Where the close button is hidden, the content takes the
+     * focus.
+     *
+     * A text field with a value gets the focus two frames after the dialog opened, so that VoiceOver reads
+     * the dialog first. In Safari its caret is then at the start of the value. To choose the caret or a
+     * selection, set it before the dialog opens.
+     */
+    initialFocus: undefined as HTMLElement | undefined,
+    /**
+     * Where focus goes when the dialog has closed and the element that had it before is gone or cannot
+     * take it, such as the row a dialog deleted. Called at that moment, so it can return an element that
+     * exists only after the change. Without it, or without a result that takes focus, focus goes to the
+     * page's `<main>` landmark, without scrolling.
+     */
+    fallbackFocus: undefined as (() => HTMLElement | null | undefined) | undefined,
+    /**
+     * Runs before the dialog closes for the user, for an exit animation: closing hides the surface at
+     * once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too.
+     * Without this function the whole close is synchronous. It is called once per close, and not for a
+     * dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`.
+     */
+    beforeClose: undefined as (() => Promise<void> | void) | undefined,
+  },
+  events: {
+    /** The user closed the dialog, in any way there is. `open` is already false. */
+    'overlay-close': eventType(),
+  },
+  messages: overlayText,
+  required: ['heading', 'body'],
+  // On the `<dialog>`.
+  rootClass: true,
+});
 
 // Per-instance ids via a module-level sequence. Shared constant ids would be duplicated as soon as two
 // overlays coexist in the document (e.g. an `openConfirmDialog` raised from inside an open form
@@ -230,11 +193,39 @@ function restoresCaret(target: HTMLElement): boolean {
 /** Whether `target` controls a list that shows a selected row, as the field of `sb-command` does and a
  * closed select does not. */
 function controlsSelectedRow(target: HTMLElement): boolean {
-  const list = document.getElementById(target.getAttribute('aria-controls') ?? '');
+  const id = target.getAttribute('aria-controls');
+  // Firefox warns about a lookup of the empty string.
+  const list = id ? document.getElementById(id) : null;
   return list?.querySelector('[aria-selected="true"]')?.checkVisibility() ?? false;
 }
 
-// The last-resort focus restore target (see `OverlayConfiguration.fallbackFocus`): the page's main
+/** Whether all of `target` shows in every box between it and `dialog` that cuts off what overflows it,
+ * as they are scrolled now, so that focusing it scrolls nothing. */
+function isInView(target: Element, dialog: Element): boolean {
+  const box = target.getBoundingClientRect();
+  for (let parent = target.parentElement; parent !== null; parent = parent.parentElement) {
+    const overflows =
+      parent.scrollHeight > parent.clientHeight || parent.scrollWidth > parent.clientWidth;
+    if (overflows && getComputedStyle(parent).overflow !== 'visible') {
+      const outer = parent.getBoundingClientRect();
+      const top = outer.top + parent.clientTop;
+      const left = outer.left + parent.clientLeft;
+      // A pixel of rounding between the two boxes scrolls nothing.
+      if (
+        box.top < top - 1 ||
+        box.bottom > top + parent.clientHeight + 1 ||
+        box.left < left - 1 ||
+        box.right > left + parent.clientWidth + 1
+      ) {
+        return false;
+      }
+    }
+    if (parent === dialog) break;
+  }
+  return true;
+}
+
+// The last-resort focus restore target (see `fallbackFocus`): the page's main
 // landmark. A `<main>` is not focusable by default.
 function focusMainLandmark(): void {
   const main = document.querySelector<HTMLElement>('main, [role="main"]');
@@ -288,7 +279,7 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 };
 
 // The drawer (slide-in) placements. The centered class string in `template()` below is separate;
-// these alternates are selected only when `config.placement` is one of the three edge values.
+// these alternates are selected only when `placement` is one of the three edge values.
 //
 // `start-0`/`end-0` are Tailwind's logical inset utilities (`inset-inline-start`/`inset-inline-end`:
 // 0), so an `inline-start`/`inline-end` drawer mirrors under `dir="rtl"` for free at rest; only the
@@ -303,8 +294,12 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 // the margin (`m-0`) and the inset opposite its edge (`end-auto`, `start-auto`, `top-auto`), or it
 // lands centred or on the opposite edge; the `block-end` sheet also drops the UA `max-width`
 // (`max-w-none`) so it spans the viewport.
-const DRAWER_SURFACE_BASE =
-  'fixed m-0 overflow-hidden data-[overlay-stacked]:overflow-auto border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+// The padding, border and scroll behavior of every placement. `scroll-p-*` keeps the ring of a control
+// that focus scrolls to inside the scroller, on the content region and on a stacked dialog.
+const SURFACE_BASE =
+  'overflow-hidden data-[overlay-stacked]:overflow-auto data-[overlay-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-[var(--sb-overlay-padding,calc(var(--spacing,0.25rem)*6))] backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+
+const DRAWER_SURFACE_BASE = `fixed m-0 ${SURFACE_BASE}`;
 
 // Rounded only on the edge that is not flush with the viewport; the flush edge stays square.
 // `rounded-e-*`/`rounded-s-*` are logical (they mirror alongside the drawer's own `start-0`/`end-0`);
@@ -350,7 +345,7 @@ const appliedHeightCaps = new WeakMap<HTMLDialogElement, string>();
  * Writes nothing when the cap is already in place. */
 function applyOverlayHeightCap(
   dialog: HTMLDialogElement,
-  size: OverlaySize | undefined,
+  size: OverlaySize,
   placement: OverlayPlacement
 ): void {
   const viewportCap = `calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
@@ -360,7 +355,7 @@ function applyOverlayHeightCap(
       cap = viewportCap;
       break;
     case 'block-end':
-      cap = `min(${BLOCK_END_HEIGHT_REM[size ?? 'md']}, ${viewportCap})`;
+      cap = `min(${BLOCK_END_HEIGHT_REM[size]}, ${viewportCap})`;
       break;
     case 'inline-start':
     case 'inline-end':
@@ -375,17 +370,40 @@ function applyOverlayHeightCap(
 /** The least height, in px, the content region keeps under a header that does not scroll. */
 const MIN_REGION_HEIGHT = 96;
 
-/** Sets `data-overlay-stacked` on `dialog` and its content region when the header leaves the region
- * less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the cap's,
- * which does not depend on the current layout, so the two layouts cannot alternate. */
+/** The height `element` takes in the dialog's column: its box and margins. */
+function outerHeight(element: Element): number {
+  const style = getComputedStyle(element);
+  return (
+    element.getBoundingClientRect().height +
+    Number.parseFloat(style.marginTop) +
+    Number.parseFloat(style.marginBottom)
+  );
+}
+
+/** The footer of `dialog`, when it has one. */
+function footerOf(dialog: HTMLDialogElement): HTMLElement | null {
+  return dialog.querySelector(':scope > [data-overlay-footer]');
+}
+
+/** Whether all of the content shows, so that nothing of it is left to read below the fold. */
+function isAllShown(dialog: HTMLDialogElement, region: Element): boolean {
+  const scroller = dialog.hasAttribute('data-overlay-stacked') ? dialog : region;
+  // A pixel of rounding scrolls nothing.
+  return scroller.scrollHeight <= scroller.clientHeight + 1;
+}
+
+/** Sets `data-overlay-stacked` on `dialog` and its content region when the header and footer leave the
+ * region less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the
+ * cap's, which does not depend on the current layout, so the two layouts cannot alternate. */
 function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
   const style = getComputedStyle(dialog);
+  const footer = footerOf(dialog);
   const room =
     Number.parseFloat(style.maxHeight) -
     Number.parseFloat(style.paddingTop) -
     Number.parseFloat(style.paddingBottom) -
-    header.getBoundingClientRect().height -
-    Number.parseFloat(getComputedStyle(header).marginBottom);
+    outerHeight(header) -
+    (footer ? outerHeight(footer) : 0);
   const stacked = room < MIN_REGION_HEIGHT;
   if (dialog.hasAttribute('data-overlay-stacked') === stacked) return;
   dialog.toggleAttribute('data-overlay-stacked', stacked);
@@ -396,184 +414,181 @@ function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: El
 }
 
 /**
- * Headless modal overlay: plain `HTMLElement` + lit-html over a native `<dialog>` opened with
- * `showModal()`. Owns focus trap (native to `showModal`) + focus restore, Escape/backdrop close (gated
- * by `dismissable`), `role="dialog"` + `aria-labelledby`. No framework island is rendered inside.
+ * `<sb-overlay>`: a modal dialog, or a drawer at an edge.
+ *
+ * ```ts
+ * overlay.body = form;
+ * overlay.open = true;
+ * overlay.addEventListener('overlay-close', discardDraft);
+ * ```
+ *
+ * It owns the focus trap, focus restore, Escape, the backdrop, the scroll lock of the page and the
+ * accessible name. `dialog()` and `drawer()` in `@statebloom/ui` create one and remove it.
  */
-export class OverlayElement extends HTMLElementBase {
-  private config: OverlayConfiguration | null = null;
+export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDeclaration) {
+  /** The dialog this element opened, until it is closed. */
+  #shown: HTMLDialogElement | null = null;
   /** The element focused when the dialog opened, held until focus is restored; `null` when no
    * restore is pending. */
-  private previousFocus: HTMLElement | null = null;
-  /** Set only on the `beforeClose` opt-in path; see {@link handleClose}. Never read or written when
-   * no hook is configured, so the no-opt-in close path does not touch it. */
-  private closing = false;
+  #previousFocus: HTMLElement | null = null;
+  /** The close by the user that waits for `beforeClose`. Another way to close the dialog drops it. */
+  #exit: object | null = null;
   /** Per-instance ARIA wiring ids; see the `overlaySeq` note above for why these are not constants. */
-  private readonly titleId = `sb-overlay-title-${(overlaySeq += 1)}`;
-  private readonly descriptionId = `sb-overlay-description-${overlaySeq}`;
-  /** Whether this instance currently holds one count of the page scroll lock. */
-  private holdsScrollLock = false;
+  readonly #titleId = `sb-overlay-title-${(overlaySeq += 1)}`;
+  readonly #descriptionId = `sb-overlay-description-${overlaySeq}`;
   /**
    * Counts this element's own `dialog.close()` calls whose `close` event has not arrived yet; each
-   * event consumes one, so {@link handleNativeClose} ignores it. The browser fires that event in a
+   * event consumes one, so {@link #handleNativeClose} ignores it. The browser fires that event in a
    * later task, so a close, re-open and close before either event arrives leaves two pending. Not
    * reset on open: the earlier events are still queued.
    */
-  private pendingOwnCloseEvents = 0;
-  /** The dialog this element opened with `showModal()` and recorded with {@link addOpenModal}, until
-   * it closes. */
-  private openModal: HTMLDialogElement | null = null;
-  /** Re-runs {@link fitOverlayHeader} when the dialog or its header changes size. */
-  private headerObserver: ResizeObserver | null = null;
+  #pendingOwnCloseEvents = 0;
+  /** The dialog recorded with {@link addOpenModal}, until it closes. */
+  #openModal: HTMLDialogElement | null = null;
+  /** Re-runs {@link fitOverlayHeader} when the dialog, its header or its footer changes size. */
+  #headerObserver: ResizeObserver | null = null;
+  /** Ends the watch that makes the content region a Tab stop while it scrolls. */
+  #stopScrollWatch: Dispose | null = null;
 
-  /** A configuration was set while the element was out of the document, where a dialog cannot open. */
-  private openOnConnect = false;
-
-  public set configuration(value: OverlayConfiguration) {
-    this.config = value;
-    if (!this.isConnected) {
-      this.openOnConnect = true;
-      return;
-    }
-    this.requestRender();
-    this.openDialog();
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#hideAndRestoreFocus();
   }
 
-  public connectedCallback(): void {
-    // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
-    // locale-change signal) can re-run its template.
-    registerMountedOverlay(this.requestRender);
-    upgradeProperties(this, ['configuration']);
-    this.requestRender();
-    if (this.openOnConnect) {
-      this.openOnConnect = false;
-      this.openDialog();
-    }
+  protected override optionChanged(name: string): void {
+    if (name === 'open' && !this.open) this.#hideAndRestoreFocus();
   }
 
-  public disconnectedCallback(): void {
-    unregisterMountedOverlay(this.requestRender);
-    // Removed while open: release what the open dialog held and return focus, as a close does.
-    // A close releases the scroll lock before `onClose`, so a caller's `destroy()` there restores
-    // nothing here and the close restores focus after `onClose` returns.
-    const wasOpen = this.holdsScrollLock;
-    this.releaseOpenModal();
-    this.releasePageScroll();
-    if (wasOpen) this.restoreFocus();
+  // The height cap is written right after the commit, in the same task, so the dialog is never
+  // painted without it.
+  protected override updated(): void {
+    const dialog = this.querySelector('dialog');
+    // A required option was cleared, and the dialog is gone.
+    if (this.#shown !== null && this.#shown !== dialog) this.#hideAndRestoreFocus();
+    if (dialog === null) return;
+    applyOverlayHeightCap(dialog, this.size, this.placement);
+    if (this.open && this.#shown === null && !dialog.open) this.#show(dialog);
+    // One rendered now or since the dialog opened. Observing one again does nothing.
+    const footer = footerOf(dialog);
+    if (footer) this.#headerObserver?.observe(footer);
   }
 
-  /**
-   * Programmatic teardown for `openOverlay`: close the dialog and restore focus to the invoker
-   * (or the fallback, see {@link OverlayConfiguration.fallbackFocus}), without firing `onClose` (the
-   * caller is already tearing down). Safe to call repeatedly.
-   */
-  public dispose(): void {
-    this.closeOwnDialog();
-    this.releaseOpenModal();
-    this.releasePageScroll();
-    this.restoreFocus();
+  /** Close for a reason that is not the user's: nobody is told. Does nothing while closed; a close by
+   * the user has let go of the dialog before it tells anyone, and restores focus itself. */
+  #hideAndRestoreFocus(): void {
+    if (this.#shown === null) return;
+    this.#hide();
+    this.#restoreFocus();
+  }
+
+  /** Close the dialog, and release the toast stack, the live regions and the scroll lock it held. */
+  #hide(): void {
+    this.#exit = null;
+    this.#closeOwnDialog();
+    this.#releaseOpenModal();
+    if (this.#shown === null) return;
+    this.#shown = null;
+    releaseScrollLock();
+    this.#headerObserver?.disconnect();
+    this.#headerObserver = null;
+    this.#stopScrollWatch?.();
+    this.#stopScrollWatch = null;
   }
 
   /** Returns focus once per open: to the element focused before the dialog opened when it is still
-   * in the document and takes focus, else to {@link OverlayConfiguration.fallbackFocus}, else to the
-   * main landmark. */
-  private restoreFocus(): void {
-    const previous = this.previousFocus;
+   * in the document and takes focus, else to `fallbackFocus`, else to the main landmark. */
+  #restoreFocus(): void {
+    const previous = this.#previousFocus;
     if (previous === null) return;
-    this.previousFocus = null;
+    this.#previousFocus = null;
     if (previous.isConnected && focusTook(previous)) return;
-    const fallback = this.config?.fallbackFocus?.();
+    const fallback = this.fallbackFocus?.();
     if (fallback && focusTook(fallback)) return;
     focusMainLandmark();
   }
 
   /** Close the inner dialog on the element's own behalf, marking the `close` event it fires as
    * expected. The attribute fallback fires no event, so it sets no mark. */
-  private closeOwnDialog(): void {
-    const dialog = this.querySelector('dialog');
+  #closeOwnDialog(): void {
+    const dialog = this.#shown;
     if (!dialog?.open) return;
     if (typeof dialog.close === 'function') {
-      this.pendingOwnCloseEvents++;
+      this.#pendingOwnCloseEvents++;
       dialog.close();
     } else {
       dialog.removeAttribute('open');
     }
   }
 
-  private releasePageScroll(): void {
-    if (!this.holdsScrollLock) return;
-    this.holdsScrollLock = false;
-    releaseScrollLock();
-    this.headerObserver?.disconnect();
-    this.headerObserver = null;
-  }
-
   /** Drops this element's dialog from the open modal dialogs, which sends the toast stack and live
    * regions it hosted to the next modal down or back home, synchronously. Idempotent. */
-  private releaseOpenModal(): void {
-    const dialog = this.openModal;
+  #releaseOpenModal(): void {
+    const dialog = this.#openModal;
     if (dialog === null) return;
-    this.openModal = null;
+    this.#openModal = null;
     removeOpenModal(dialog);
   }
 
-  private get dismissable(): boolean {
-    return this.config?.dismissable ?? true;
-  }
-
-  // The height cap is written right after the commit, in the same task, so the dialog is never
-  // painted without it.
-  private readonly requestRender = (): void => {
-    const config = this.config;
-    if (!config) {
-      return;
-    }
-    render(this.template(config), this);
-    const dialog = this.querySelector('dialog');
-    if (dialog) {
-      applyOverlayHeightCap(dialog, config.size, config.placement ?? 'center');
-    }
-  };
-
-  private openDialog(): void {
-    const dialog = this.querySelector('dialog');
-    if (!dialog || dialog.open) {
-      return;
-    }
-    this.previousFocus = (document.activeElement as HTMLElement | null) ?? document.body;
+  #show(dialog: HTMLDialogElement): void {
+    this.#previousFocus = (document.activeElement as HTMLElement | null) ?? document.body;
     const modal = typeof dialog.showModal === 'function';
     if (modal) {
       dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
-    if (!this.holdsScrollLock) {
-      this.holdsScrollLock = true;
-      acquireScrollLock();
-    }
+    this.#shown = dialog;
+    acquireScrollLock();
     const contentRegion = this.querySelector<HTMLElement>('[data-overlay-content]');
     const header = dialog.querySelector(':scope > header');
-    if (header && contentRegion) this.watchHeader(dialog, header, contentRegion);
+    if (header && contentRegion) this.#watchHeader(dialog, header, contentRegion);
+    if (contentRegion) {
+      // Stacked, the dialog is the scroller and the region's arrow keys scroll it. An empty region
+      // is no stop either way.
+      this.#stopScrollWatch = watchScrollStop(contentRegion, () =>
+        contentRegion.hasAttribute('data-overlay-stacked') && contentRegion.textContent?.trim()
+          ? dialog
+          : contentRegion
+      );
+    }
     // Initial focus: the first of these that takes it, so focus always lands inside the dialog. An
     // `[autofocus]` element was already focused by `showModal()`; it is focused again rather than
     // overridden, which also covers the non-modal fallback.
+    const autofocus = dialog.querySelector<HTMLElement>('[autofocus]');
+    // Without a target of the caller's the dialog opens at its top, also when it was scrolled before.
+    // Not otherwise: `showModal()` has scrolled to the `[autofocus]` element, and focusing it again
+    // does not.
+    if (!this.initialFocus && !autofocus) {
+      dialog.scrollTop = 0;
+      if (contentRegion) contentRegion.scrollTop = 0;
+    }
+    // In a long text the first Tab stop of the body is at its end, which would open the dialog there
+    // (#665). The footer is in view however long the text is, so its action takes the focus only when
+    // all of the text shows: nobody accepts by pressing Enter at once what they could not read.
+    const first = contentRegion && firstTabbable(contentRegion);
+    const footer = footerOf(dialog);
+    const action =
+      footer && contentRegion && isAllShown(dialog, contentRegion) ? firstTabbable(footer) : null;
     const targets = [
-      this.config?.initialFocus,
-      dialog.querySelector<HTMLElement>('[autofocus]'),
-      contentRegion && firstTabbable(contentRegion),
+      this.initialFocus,
+      autofocus,
+      first ? (isInView(first, dialog) ? first : null) : action,
       this.querySelector<HTMLElement>('[data-overlay-close]'),
+      // A page can hide the close button. Content that scrolls then takes focus at its top, where the
+      // arrow keys scroll it.
+      contentRegion,
     ];
     for (const target of targets) {
       if (!target) continue;
       if (modal && (restoresCaret(target) || controlsSelectedRow(target)) && isTabbable(target)) {
-        this.focusOnceLaidOut(dialog, target);
+        this.#focusOnceLaidOut(dialog, target);
         break;
       }
       if (focusTook(target)) break;
     }
     // Recorded after focus is placed: the toast stack and live regions that move in never hold it.
     if (modal) {
-      this.openModal = dialog;
+      this.#openModal = dialog;
       addOpenModal(dialog);
     }
   }
@@ -594,7 +609,7 @@ export class OverlayElement extends HTMLElementBase {
    *     the dialog itself is often lost, and VoiceOver stays on the control that opened it.
    * So the dialog is opened again in place for the focus.
    */
-  private focusOnceLaidOut(dialog: HTMLDialogElement, target: HTMLElement): void {
+  #focusOnceLaidOut(dialog: HTMLDialogElement, target: HTMLElement): void {
     (document.activeElement as HTMLElement | null)?.blur();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -602,7 +617,7 @@ export class OverlayElement extends HTMLElementBase {
         if (restoresCaret(target)) {
           const { autofocus } = target;
           target.autofocus = true;
-          this.closeOwnDialog();
+          this.#closeOwnDialog();
           dialog.showModal();
           target.autofocus = autofocus;
         }
@@ -613,48 +628,42 @@ export class OverlayElement extends HTMLElementBase {
 
   // Fitted once at open, before focus is placed, so the focused control is scrolled into view in the
   // layout it will be seen in.
-  private watchHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
+  #watchHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
     fitOverlayHeader(dialog, header, region);
     if (typeof ResizeObserver === 'undefined') return;
-    this.headerObserver?.disconnect();
-    this.headerObserver = new ResizeObserver(() => {
+    this.#headerObserver?.disconnect();
+    this.#headerObserver = new ResizeObserver(() => {
       if (dialog.open) fitOverlayHeader(dialog, header, region);
     });
-    this.headerObserver.observe(dialog);
-    this.headerObserver.observe(header);
+    this.#headerObserver.observe(dialog);
+    this.#headerObserver.observe(header);
   }
 
-  // The dismissal entry point (Escape via `handleCancel`, backdrop via `handleBackdropClick`, the
+  // The dismissal entry point (Escape via `#handleCancel`, backdrop via `#handleBackdropClick`, the
   // header close button's `@click`). The branch is explicit rather than an unconditional
-  // `await config.beforeClose?.()`: making this method `async` would put a microtask tick between the
+  // `await this.beforeClose?.()`: making this method `async` would put a microtask tick between the
   // dismissal and `dialog.close()` for every overlay, including those that never asked for a hook.
-  // With the branch, a caller that sets no hook runs `finishClose` on the same synchronous tick
+  // With the branch, an overlay without a hook runs `#finishClose` on the same synchronous tick
   // (pinned by the "SAME synchronous tick" test in `overlay-element.a11y.test.ts`), and only an
   // opt-in caller defers.
-  private readonly handleClose = (): void => {
-    const config = this.config;
-    if (!config) {
-      return;
-    }
-    const beforeClose = config.beforeClose;
+  readonly #handleClose = (): void => {
+    const { beforeClose } = this;
     if (beforeClose === undefined) {
-      this.finishClose(config);
+      this.#finishClose();
       return;
     }
     // The dialog stays `[open]` (and therefore interactive) for the hook's duration, so guard against
     // a second dismissal arriving mid-exit, a window the synchronous path does not have.
-    if (this.closing) {
-      return;
-    }
-    this.closing = true;
-    void this.runBeforeClose(beforeClose).then(() => {
-      this.finishClose(config);
+    if (this.#exit !== null) return;
+    const exit = (this.#exit = {});
+    void this.#runBeforeClose(beforeClose).then(() => {
+      if (this.#exit === exit) this.#finishClose();
     });
   };
 
   /** Await the caller's hook, swallowing any failure: a broken exit animation must not leave an
-   * overlay stranded open. Separate from {@link handleClose} so that method stays synchronous. */
-  private async runBeforeClose(beforeClose: () => Promise<void> | void): Promise<void> {
+   * overlay stranded open. Separate from {@link #handleClose} so that method stays synchronous. */
+  async #runBeforeClose(beforeClose: () => Promise<void> | void): Promise<void> {
     try {
       await beforeClose();
     } catch {
@@ -662,16 +671,16 @@ export class OverlayElement extends HTMLElementBase {
     }
   }
 
-  // Do not replace `dialog.close()` in `finishClose` with `dialog.requestClose()`.
+  // Do not replace `dialog.close()` in `#closeOwnDialog` with `dialog.requestClose()`.
   // `dialog.close()` closes unconditionally and fires only `close`. `dialog.requestClose()` instead
   // fires the same cancelable `cancel` event Escape triggers, synchronously, before closing; a
   // listener calling `event.preventDefault()` during that dispatch vetoes the close (observed in
   // Chromium via Playwright).
   //
-  // `finishClose` is reached only after the close decision is final: `handleClose` has either had no
+  // `#finishClose` is reached only after the close decision is final: `#handleClose` has either had no
   // hook to await or has awaited `beforeClose` to completion. `requestClose()` here would fire another
-  // `cancel` event through `handleCancel` (wired to this dialog's `@cancel`), which unconditionally
-  // `preventDefault()`s and then, if `dismissable`, calls `handleClose()` again: a re-entrant close
+  // `cancel` event through `#handleCancel` (wired to this dialog's `@cancel`), which unconditionally
+  // `preventDefault()`s and then, unless `persistent`, calls `#handleClose()` again: a re-entrant close
   // cycle for every dismissal.
   //
   // Using `requestClose()` as the sole close entry point instead does not work either: its veto is a
@@ -682,57 +691,41 @@ export class OverlayElement extends HTMLElementBase {
   //
   // The one thing `requestClose()` adds over `close()`, a "was this close request
   // user/browser-initiated" signal via the vetoable `cancel` event, is not needed: every close path
-  // (Escape via the dialog's native `cancel`, backdrop click, the header close button, a caller's
-  // `dispose()`, and a native close observed through `handleNativeClose`) is an explicit, named JS
+  // (Escape via the dialog's native `cancel`, backdrop click, the header close button, `open`
+  // cleared from code, and a native close observed through `#handleNativeClose`) is an explicit, named JS
   // entry point in this file.
-  /** The close itself: close the dialog, release the toast stack and live regions it hosted, announce
-   * it, hand control back to the caller, restore focus, in that order. Also clears `closing`
-   * (a no-op on the no-hook path, which never sets it) so a caller that reopens this same instance
-   * later (`configuration`'s setter re-triggers `openDialog()` when the dialog is not open) can close
-   * it again through the hook path; without this reset, `handleClose`'s mid-exit guard above would
-   * see a stale `true` from the previous close and ignore every subsequent dismissal. */
-  private finishClose(config: OverlayConfiguration): void {
-    this.closing = false;
-    this.closeOwnDialog();
-    this.releaseOpenModal();
-    this.releasePageScroll();
-    this.dispatchEvent(new CustomEvent('overlay-close', { bubbles: true, composed: true }));
-    config.onClose();
-    this.restoreFocus();
+  /** The end of a close by the user: close the dialog, clear `open`, announce it, and restore focus
+   * last, so that `fallbackFocus` finds what the listener put there. A listener may remove the element. */
+  #finishClose(): void {
+    this.#hide();
+    this.open = false;
+    this.emit('overlay-close');
+    this.#restoreFocus();
   }
 
   // Native `cancel` fires on Escape. Always preventDefault so the dialog's own close path is used;
-  // only propagate to `handleClose` when the overlay is dismissable. A non-cancelable `cancel` is the
+  // only propagate to `#handleClose` when the overlay is not `persistent`. A non-cancelable `cancel` is the
   // browser announcing that it will close the dialog regardless (it allows one veto per user
-  // activation), so it is a real close request even for a `dismissable: false` overlay.
-  private readonly handleCancel = (event: Event): void => {
+  // activation), so it is a real close request even for a `persistent` overlay.
+  readonly #handleCancel = (event: Event): void => {
     event.preventDefault();
-    if (this.dismissable || !event.cancelable) {
-      this.handleClose();
-    }
+    if (!this.persistent || !event.cancelable) this.#handleClose();
   };
 
   // The dialog's native `close` event. The element's own `dialog.close()` calls mark their event as
   // expected; any other close (`<form method="dialog">`, outside script, a browser-forced close the
   // cancel path did not already handle) completes here without `beforeClose`, since the surface is
-  // already hidden. Ignored when the dialog is open again and once the element is disconnected
-  // (removal while open never fires `onClose`). While a `beforeClose` hook is pending, its
-  // `finishClose` completes the close once; only the hosted toast stack and live regions leave the
-  // hidden dialog now.
-  private readonly handleNativeClose = (): void => {
-    if (this.pendingOwnCloseEvents > 0) {
-      this.pendingOwnCloseEvents--;
+  // already hidden. Ignored when the dialog is open again and once the element has let go of it. While a
+  // `beforeClose` hook is pending, its `#finishClose` completes the close once; only the hosted toast
+  // stack and live regions leave the hidden dialog now.
+  readonly #handleNativeClose = (): void => {
+    if (this.#pendingOwnCloseEvents > 0) {
+      this.#pendingOwnCloseEvents--;
       return;
     }
-    const config = this.config;
-    if (!config || !this.isConnected || this.querySelector('dialog')?.open) {
-      return;
-    }
-    this.releaseOpenModal();
-    if (this.closing) {
-      return;
-    }
-    this.finishClose(config);
+    if (this.#shown === null || this.#shown.open) return;
+    this.#releaseOpenModal();
+    if (this.#exit === null) this.#finishClose();
   };
 
   // `event.target === dialog` is true both for a genuine `::backdrop` click and for a click landing on
@@ -746,15 +739,15 @@ export class OverlayElement extends HTMLElementBase {
   // conservative choice, since accidental dismissal is what this guards against.
   // A press-inside-then-drag-outside gesture (a text-selection drag: pointerdown on the surface,
   // release on the backdrop) retargets its click to the dialog with outside coordinates, so the
-  // coordinate test alone would read it as a backdrop click. `handleBackdropPointerDown` records
+  // coordinate test alone would read it as a backdrop click. `#handleBackdropPointerDown` records
   // whether the press began inside the surface (a child, or the dialog's own padding); the click
   // consumes the flag and does not dismiss when it was set. A click with no preceding pointerdown
   // (programmatic/keyboard activation) keeps the coordinate-only behaviour.
   // A consumer's own panel element that is a plain HTMLElement, not an `OverlayElement`,
   // needs its own copy of this logic; there is no shared export (the public surface is frozen).
-  private pressStartedInside = false;
+  #pressStartedInside = false;
 
-  private isOutsideSurface(dialog: HTMLElement, event: MouseEvent): boolean {
+  #isOutsideSurface(dialog: HTMLElement, event: MouseEvent): boolean {
     if (event.target !== dialog) {
       return false;
     }
@@ -767,20 +760,20 @@ export class OverlayElement extends HTMLElementBase {
     );
   }
 
-  private readonly handleBackdropPointerDown = (event: MouseEvent): void => {
+  readonly #handleBackdropPointerDown = (event: MouseEvent): void => {
     const dialog = this.querySelector('dialog');
-    this.pressStartedInside = dialog !== null && !this.isOutsideSurface(dialog, event);
+    this.#pressStartedInside = dialog !== null && !this.#isOutsideSurface(dialog, event);
   };
 
-  private readonly handleBackdropClick = (event: MouseEvent): void => {
-    const pressStartedInside = this.pressStartedInside;
-    this.pressStartedInside = false;
-    if (!this.dismissable || pressStartedInside) {
+  readonly #handleBackdropClick = (event: MouseEvent): void => {
+    const pressStartedInside = this.#pressStartedInside;
+    this.#pressStartedInside = false;
+    if (this.persistent || pressStartedInside) {
       return;
     }
     const dialog = this.querySelector('dialog');
-    if (dialog && this.isOutsideSurface(dialog, event)) {
-      this.handleClose();
+    if (dialog && this.#isOutsideSurface(dialog, event)) {
+      this.#handleClose();
     }
   };
 
@@ -797,7 +790,7 @@ export class OverlayElement extends HTMLElementBase {
   // to the browser. A press an inner trap already claimed (`defaultPrevented`, such as a date
   // picker's calendar inside the dialog) is left alone. Controls inside a shadow root are not in
   // the list; nothing in StateBloom renders into one.
-  private readonly handleKeydown = (event: KeyboardEvent): void => {
+  readonly #handleKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.defaultPrevented) {
       return;
     }
@@ -809,64 +802,73 @@ export class OverlayElement extends HTMLElementBase {
     nextTabStop(tabOrder(dialog, event.shiftKey), document.activeElement, event.shiftKey)?.focus();
   };
 
-  private template(config: OverlayConfiguration) {
-    const size = SIZE_CLASS[config.size ?? 'md'];
-    const placement = config.placement ?? 'center';
-    // The true branch is the centered surface every caller gets when `placement` is unset; the false
+  protected override template(): TemplateResult {
+    const size = SIZE_CLASS[this.size];
+    const {
+      placement,
+      testId,
+    }: { readonly placement: OverlayPlacement; readonly testId?: string | undefined } = this;
+    // The true branch is the centered surface, which is the default; the false
     // branch is reached only for the three edge values. Its width leaves a 1rem gutter on each side:
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
     const surfaceClass =
       placement === 'center'
-        ? `m-auto w-[calc(100%-2rem)] ${size} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+        ? `m-auto w-[calc(100%-2rem)] ${size} rounded-surface ${SURFACE_BASE}`
         : drawerSurfaceClass(placement, size);
     return html`
       <dialog
-        aria-describedby=${config.description ? this.descriptionId : nothing}
-        aria-labelledby=${this.titleId}
-        class=${surfaceClass}
-        data-testid=${config.testId ?? 'overlay'}
-        role=${ifDefined(config.role)}
-        @cancel=${this.handleCancel}
-        @close=${this.handleNativeClose}
-        @click=${this.handleBackdropClick}
-        @pointerdown=${this.handleBackdropPointerDown}
-        @keydown=${this.handleKeydown}
+        aria-describedby=${this.description ? this.#descriptionId : nothing}
+        aria-labelledby=${this.#titleId}
+        class=${cx(surfaceClass, this.rootClass)}
+        data-testid=${testId ?? 'overlay'}
+        role=${ifDefined(this.alert ? 'alertdialog' : undefined)}
+        @cancel=${this.#handleCancel}
+        @close=${this.#handleNativeClose}
+        @click=${this.#handleBackdropClick}
+        @pointerdown=${this.#handleBackdropPointerDown}
+        @keydown=${this.#handleKeydown}
       >
         <header class="mb-4 flex shrink-0 items-start justify-between gap-4">
           <div class="min-w-0 space-y-1 wrap-anywhere">
-            <h2 class="text-xl font-semibold text-[color:var(--app-fg)]" id=${this.titleId}>
-              ${config.title}
+            <h2
+              class="text-xl font-semibold text-[color:var(--sb-app-fg)] last:m-0"
+              id=${this.#titleId}
+            >
+              ${this.heading}
             </h2>
             ${
-              config.description
+              this.description
                 ? html`<p
-                    class="text-sm text-[color:var(--text-muted)]"
+                    class="m-0 text-sm text-[color:var(--sb-text-muted)]"
                     data-overlay-description
-                    id=${this.descriptionId}
+                    id=${this.#descriptionId}
                   >
-                    ${config.description}
+                    ${this.description}
                   </p>`
                 : nothing
             }
           </div>
           <button
-            aria-label=${resolveDefaultOverlayMessages().closeDialog}
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--text-muted)] hover:bg-[color:var(--surface-muted)] hover:text-[color:var(--app-fg)]"
+            aria-label=${this.text.close}
+            class="flex h-8 min-h-[var(--sb-target-min,24px)] w-8 min-w-[var(--sb-target-min,24px)] shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-sm text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
             data-overlay-close
             type="button"
-            @click=${this.handleClose}
+            @click=${this.#handleClose}
           >
             ✕
           </button>
         </header>
         <div
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
+          class="-m-[calc(var(--sb-focus-ring-width,2px)+2px)] min-h-0 flex-1 overflow-y-auto overscroll-contain p-[calc(var(--sb-focus-ring-width,2px)+2px)] scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
           data-overlay-content
-          role="group"
-          tabindex="0"
         >
-          ${config.content}
+          ${this.body}
         </div>
+        ${
+          this.footer === undefined
+            ? nothing
+            : html`<div class="mt-4 shrink-0" data-overlay-footer>${this.footer}</div>`
+        }
       </dialog>
     `;
   }
@@ -887,6 +889,9 @@ export function defineOverlay(tag: `${string}-${string}` = resolveTag('overlay')
 
 // The default-prefix tag (see `accordion.ts`).
 declare global {
+  interface HTMLElementEventMap {
+    'overlay-close': CustomEvent<null>;
+  }
   interface HTMLElementTagNameMap {
     'sb-overlay': OverlayElement;
   }

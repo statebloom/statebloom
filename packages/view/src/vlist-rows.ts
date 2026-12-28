@@ -4,20 +4,27 @@
 import { html, nothing } from 'lit-html';
 import { type ChildPart, Directive, directive } from 'lit-html/directive.js';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
+import { TOO_MANY_CELLS } from './diagnostic-registry.js';
+import { emitDiagnostic } from './diagnostics.js';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 // The package's own batching `render()` wrapper, not lit-html's raw export, so each row's per-row
 // render effect gets the same auto-batched `@event=` handlers every consumer does.
-import { render } from './render.js';
+import { processValue, render } from './render.js';
+import { repeat } from './repeat.js';
+import { setCheckedAttribute } from './script-sinks.js';
 import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
+import { followColumns, rowColumns } from './vlist-columns.js';
 import { cancelEdit, commitEdit, endEdit } from './vlist-editing.js';
 import { isSelectionEmpty, selectionHas } from './vlist-identity.js';
-import { computeRenderRange, type VisibleRange } from './vlist-layout.js';
-import { styleProperties } from './style-properties.js';
+import { computeRenderRange, offsetAt, type RowModel, type VisibleRange } from './vlist-layout.js';
+import { styleProperties, type StyleProperties } from './style-properties.js';
 import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
+import { columnOf } from './vlist-shown.js';
 import {
   cellDomId,
   emitWindow,
+  gridTag,
   isRendered,
   rowAt,
   syncCursorReference,
@@ -46,7 +53,8 @@ function editorTemplate<Row>(
   c: Column<Row>,
   row: Row,
   rank: number,
-  colIndex: number
+  colIndex: number,
+  style: StyleProperties
 ) {
   const editor = c.edit;
   if (!editor) return nothing;
@@ -80,7 +88,7 @@ function editorTemplate<Row>(
   return html`<span
     role="gridcell"
     class="cell ${c.key} editing"
-    ${styleProperties(CELL_STYLE)}
+    ${styleProperties(style)}
     aria-readonly="false"
     aria-colindex=${colIndex + 1}
     ><select
@@ -121,28 +129,45 @@ function cellContent(value: unknown): unknown {
     : value;
 }
 
-function rowTemplate<Row>(s: VListState<Row>, row: Row, rank: number, editingKey: string | null) {
-  return html`${s.columns.map((c, colIndex) => {
-    if (editingKey === c.key && c.edit) {
-      return editorTemplate(s, c, row, rank, colIndex);
-    }
-    // Editable cells advertise `aria-readonly="false"`; read-only cells omit the attribute.
-    return html`<span
-      role="gridcell"
-      class="cell ${c.key}"
-      ${styleProperties(CELL_STYLE)}
-      aria-readonly=${ifDefined(c.edit ? 'false' : undefined)}
-      aria-colindex=${colIndex + 1}
-      >${cellContent(c.cell(row))}</span
-    >`;
-  })}`;
+/** The cells of a row in `columns`, which are places in `VListState.columns`. */
+function rowTemplate<Row>(
+  s: VListState<Row>,
+  row: Row,
+  rank: number,
+  editingKey: string | null,
+  columns: readonly number[],
+  styles: readonly StyleProperties[] | null
+) {
+  const cells = columns.map((colIndex) => {
+    const c = s.columns[colIndex]!;
+    const style = styles?.[colIndex] ?? CELL_STYLE;
+    return processValue(
+      editingKey === c.key && c.edit
+        ? editorTemplate(s, c, row, rank, colIndex, style)
+        : // Editable cells advertise `aria-readonly="false"`; read-only cells omit the attribute.
+          html`<span
+            role="gridcell"
+            class="cell ${c.key}"
+            ${styleProperties(style)}
+            aria-readonly=${ifDefined(c.edit ? 'false' : undefined)}
+            aria-colindex=${colIndex + 1}
+            >${cellContent(c.cell(row))}</span
+          >`,
+      undefined
+    );
+  });
+  // By column, so that a cell that stays while others come and go keeps its element and its focus.
+  return html`${repeat(
+    columns,
+    (colIndex) => colIndex,
+    (_, i) => cells[i]
+  )}`;
 }
 
 /**
  * Give the cell at `colIndex` the active cell's id and `data-active-cell`, and take both off every
- * other cell of `host` (all of them when `colIndex` is -1). The cells are the host's element
- * children, in column order. The template binds neither attribute, so writing them here never
- * fights lit-html, and a hidden host sheds them as it sheds its row id.
+ * other cell of `host` (all of them when `colIndex` is -1). The template binds neither attribute, so
+ * writing them here never fights lit-html, and a hidden host sheds them as it sheds its row id.
  */
 function markActiveCell<Row>(
   s: VListState<Row>,
@@ -150,11 +175,9 @@ function markActiveCell<Row>(
   rank: number,
   colIndex: number
 ): void {
-  const cells = host.children;
-  for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i] as HTMLElement;
-    if (i === colIndex) {
-      cell.id = cellDomId(s, rank, i);
+  for (const cell of host.children) {
+    if (columnOf(cell) === colIndex) {
+      cell.id = cellDomId(s, rank, colIndex);
       cell.toggleAttribute('data-active-cell', true);
     } else if (cell.hasAttribute('data-active-cell')) {
       cell.removeAttribute('id');
@@ -163,15 +186,35 @@ function markActiveCell<Row>(
   }
 }
 
+/** Give `host` the height of row `rank`, or let it have that of its content. Outside the row effect: a host
+ * needs either once. */
+function sizeHost<Row>(s: VListState<Row>, host: HTMLElement, rank: number): void {
+  if (s.growth) s.growth.addHost(host);
+  else host.style.height = `${s.layout.heightOf(rank)}px`;
+}
+
+/** The transform that puts a host at the place of row `rank`. */
+const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
+  `translateY(${s.layout.offsetOf(rank) - s.scroll.shift}px)`;
+
+/** Give every host the size and place the present layout has for its row. */
+export function placeHosts<Row>(s: VListState<Row>): void {
+  for (const { host, pos } of s.pool) {
+    const rank = pos.peek();
+    if (!s.growth) sizeHost(s, host, Math.max(0, rank));
+    if (rank >= 0) host.style.transform = placeOf(s, rank);
+  }
+}
+
 function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
-  const { options, rowHeight } = s;
+  const { options } = s;
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
   host.style.position = 'absolute';
-  host.style.left = '0';
+  host.style.insetInlineStart = '0';
   host.style.width = '100%';
-  host.style.height = `${rowHeight}px`;
-  layoutGridRow(host);
+  sizeHost(s, host, 0);
+  layoutGridRow(host, s.columns);
   s.layer.append(host);
   const entry: PoolEntry<Row> = { host, data: signal<Row | null>(null), pos: signal(-1) };
   // This row's views of the list-wide cursor, selection and editing state. The row effect
@@ -227,7 +270,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
         return;
       }
       host.style.display = 'grid'; // the layout `layoutGridRow` gave it
-      host.style.transform = `translateY(${pos * rowHeight}px)`;
+      host.style.transform = placeOf(s, pos);
       host.id = s.rowDomId(pos);
       // A name `nameRow` gave this host at another rank.
       const label = host.getAttribute('aria-labelledby');
@@ -257,7 +300,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
         const nextKeys: string[] = [];
         for (const [key, value] of Object.entries(attrs)) {
           if (value === undefined) continue;
-          host.setAttribute(key, value);
+          setCheckedAttribute(host, key, value);
           nextKeys.push(key);
         }
         appliedRowAttrKeys = nextKeys;
@@ -274,8 +317,17 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
       host.toggleAttribute('data-selected', selected);
       host.toggleAttribute('data-cursor', cursor);
       const editing = editingKey();
-      render(rowTemplate(s, row, pos, editing), host);
-      markActiveCell(s, host, pos, activeCell());
+      const active = activeCell();
+      const view = s.columnView();
+      const columns = rowColumns(
+        view,
+        active,
+        editing === null ? -1 : s.columns.findIndex((c) => c.key === editing),
+        s.entered?.parentElement === host ? columnOf(s.entered) : -1
+      );
+      render(rowTemplate(s, row, pos, editing, columns, view.styles), host);
+      s.selectionColumn?.updateRow(host, row, pos, selected);
+      markActiveCell(s, host, pos, active);
       // When this row just entered edit mode, move focus to its <select> editor (keyboard
       // activation). Guarded so subsequent re-renders during an edit don't steal focus back.
       if (editing !== null) {
@@ -287,14 +339,19 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
   return entry;
 }
 
-function syncCount<Row>(s: VListState<Row>): void {
-  s.spacer.style.height = `${s.count * s.rowHeight}px`;
+export function syncCount<Row>(s: VListState<Row>): void {
+  s.scroll.resize(s.layout.offsetOf(s.count));
   s.container.setAttribute('aria-rowcount', String(s.count + 1));
 }
 
 /** Re-render the window after a delta: the row count, then the rows (see {@link renderRows}). */
 export function renderWindow<Row>(s: VListState<Row>): void {
   syncCount(s);
+  const place = s.restoresScroll;
+  if (place !== null && s.count > 0) {
+    s.restoresScroll = null;
+    s.scroll.to(offsetAt(s.layout, place));
+  }
   renderRows(s);
 }
 
@@ -311,11 +368,12 @@ export function followViewport<Row>(s: VListState<Row>): void {
 function renderRange<Row>(s: VListState<Row>): VisibleRange {
   return computeRenderRange(
     { start: s.windowStart, end: s.windowStart + s.rows.length },
-    s.container.scrollTop,
+    s.scroll.now(),
     viewportHeight(s),
     s.headerHeight,
-    s.rowHeight,
-    s.overscan
+    s.layout,
+    s.overscan,
+    s.keptRows
   );
 }
 
@@ -337,6 +395,46 @@ function enteredRowLeaves<Row>(s: VListState<Row>, { start, end }: VisibleRange)
   const { rowId } = s.options;
   if (rowId) return rowId(before) !== rowId(after);
   return s.rows.includes(before) || s.pool.some((e) => e.data.peek() === after);
+}
+
+/** A grid with more cells than this rendered is reported in development. */
+const CELL_LIMIT = 4000;
+
+// By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
+const reportedCells = new WeakSet<HTMLElement>();
+
+function reportCellCount<Row>(s: VListState<Row>): void {
+  // Without a width, as in a hidden grid, it is not known which columns are in view.
+  if (s.container.clientWidth === 0) return;
+  const rows = s.pool.filter((entry) => entry.pos.peek() >= 0).length;
+  const columns = s.columnView.peek().indexes.length;
+  const cells = rows * columns;
+  if (cells <= CELL_LIMIT || reportedCells.has(s.container)) return;
+  reportedCells.add(s.container);
+  const tag = gridTag(s.container);
+  emitDiagnostic({
+    code: TOO_MANY_CELLS.code,
+    message:
+      `${tag.includes('-') ? 'The grid of ' : ''}<${tag}> renders ${cells} cells (${rows} rows of ` +
+      `${columns} columns), more than ${CELL_LIMIT}, which makes it slow. Fix: give the grid a ` +
+      'height, or every row is in view and renders. If it has one, give the columns a width and the ' +
+      'grid a width of its own, or every column is in view and renders; rows that grow render every ' +
+      `column, so show fewer. See: ${TOO_MANY_CELLS.url}.`,
+    nodeName: tag,
+    severity: 'warn',
+  });
+}
+
+// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// with no `process` at all the page takes the development posture.
+export let cellCountReport: typeof reportCellCount | undefined;
+try {
+  if (process.env.NODE_ENV !== 'production') cellCountReport = reportCellCount;
+} catch (error) {
+  if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
+    throw error;
+  }
+  cellCountReport = reportCellCount;
 }
 
 /**
@@ -368,7 +466,7 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
  * does not run. A range never holds more contiguous ranks than the pool has hosts, so no two of
  * them share one.
  */
-function renderRows<Row>(s: VListState<Row>): void {
+export function renderRows<Row>(s: VListState<Row>): void {
   let range = renderRange(s);
   if (enteredRowLeaves(s, range)) {
     // Before any host changes, so the control's own blur and change handlers still see its row. They
@@ -377,7 +475,8 @@ function renderRows<Row>(s: VListState<Row>): void {
     range = renderRange(s);
   }
   const { start, end } = range;
-  if (s.pool.length < end - start) {
+  const grows = s.pool.length < end - start;
+  if (grows) {
     // A spare host takes another row, so a running slide could land on it.
     finishReorderAnimations(s);
     growPool(s, end - start, range);
@@ -388,8 +487,9 @@ function renderRows<Row>(s: VListState<Row>): void {
   // `pos` and `data` are two separate signal writes per entry; un-batched, a moved row's effect
   // would flush twice, once with its new position and stale data and again with the new data, a
   // torn intermediate render. batch() coalesces every entry's writes below into a single flush, so
-  // each row renders once, already at its new position with its new data.
+  // each row renders once, already at its new position with its new data and columns.
   batch(() => {
+    followColumns(s);
     for (let rank = start; rank < end; rank++) {
       const slot = rank % size;
       const entry = s.pool[slot];
@@ -405,6 +505,7 @@ function renderRows<Row>(s: VListState<Row>): void {
       entry.data.set(null);
     });
   });
+  if (grows) cellCountReport?.(s);
   // Reading order follows rank (a screen reader's browse mode walks the DOM, not the transforms).
   // Hosts that kept their rank are already in order relative to each other, so only a host that
   // changed rank is moved: right after the host of the rank before it.
@@ -427,6 +528,7 @@ function renderRows<Row>(s: VListState<Row>): void {
   const edit = s.editing.peek();
   if (edit !== null && !isRendered(s, edit.rank)) endEdit(s);
   syncCursorReference(s);
+  s.growth?.rendered();
 }
 
 /**
@@ -442,7 +544,8 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
 /**
  * After `renderWindow` committed a re-rank, slide each moved row's host from the slot its row held in
  * `prevRows` to the slot it holds now: a FLIP on the live hosts with the Web Animations API.
- * A patch never moves the window, so `prevRows[i]` held rank `windowStart + i`.
+ * A patch never moves the window, so `prevRows[i]` held rank `windowStart + i`. `prevLayout` and
+ * `prevShift` say where that rank was drawn.
  *
  * Not `document.startViewTransition`: while a view transition runs, its `::view-transition`
  * overlay takes every click on the page, and named rows are not hit-testable while they take part
@@ -453,6 +556,8 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
 export function slideReorderedRows<Row>(
   s: VListState<Row>,
   prevRows: ReadonlyArray<Row | null>,
+  prevLayout: RowModel,
+  prevShift: number,
   rowId: (row: Row) => string
 ): void {
   if (typeof s.layer.animate !== 'function') return;
@@ -469,8 +574,8 @@ export function slideReorderedRows<Row>(
     s.reorderAnimations.push(
       host.animate(
         [
-          { transform: `translateY(${from * s.rowHeight}px)` },
-          { transform: `translateY(${to * s.rowHeight}px)` },
+          { transform: `translateY(${prevLayout.offsetOf(from) - prevShift}px)` },
+          { transform: placeOf(s, to) },
         ],
         SLIDE_TIMING
       )

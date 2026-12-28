@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { defineSyncStatus, syncStatus } from '@statebloom/ui/sync-status';
-import { html, signal, type Signal } from '@statebloom/view/view';
+import { html, signal, type Signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
@@ -26,19 +26,19 @@ export const section: GallerySection = {
     };
     const pressed = (label: string, on: () => boolean, click: () => void): HTMLElement =>
       live(() =>
-        button({ attrs: { 'aria-pressed': on() }, on: { click }, variant: 'outline' }, label)
+        button({ attrs: { 'aria-pressed': on() }, onClick: click, variant: 'outline' }, label)
       );
-    return html`<div class="gallery-stack">
+    return html`<div class="sb-stack">
       ${live(() =>
         syncStatus({
-          online: !offline(),
+          offline: offline(),
           pending: pending(),
           retrying: retrying(),
           unanswered: unanswered(),
         })
       )}
-      <div class="gallery-row">
-        ${button({ on: { click: () => pending.set(pending() + 1) }, variant: 'outline' }, 'Make a change')}
+      <div class="sb-cluster">
+        ${button({ onClick: () => pending.set(pending() + 1), variant: 'outline' }, 'Make a change')}
         ${pressed(
           'Offline',
           () => offline(),
@@ -56,29 +56,25 @@ export const section: GallerySection = {
         )}
         ${button(
           {
-            on: {
-              click: () => {
-                pending.set(0);
-                retrying.set(0);
-                unanswered.set(0);
-              },
+            onClick: () => {
+              pending.set(0);
+              retrying.set(0);
+              unanswered.set(0);
             },
             variant: 'ghost',
           },
           'Server saves all'
         )}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         ${live(
           () =>
             html`<sb-sync-status
-              .configuration=${{
-                online: !offline(),
-                pending: pending(),
-                retrying: retrying(),
-                unanswered: unanswered(),
-              }}
+              ?offline=${offline()}
+              pending=${pending()}
+              retrying=${retrying()}
+              unanswered=${unanswered()}
             ></sb-sync-status>`
         )}
       </div>

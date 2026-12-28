@@ -1,5 +1,5 @@
 // Stage 3 of the "one spectrum" tutorial: the eject. Rewritten as the explicit element + `mount*` +
-// configuration split (the shape `ToasterElement.ts` + `mountToaster.ts` use), for a surface whose
+// options split (the shape `ToasterElement.ts` + `mountToaster.ts` use), for a surface whose
 // input (which members to show, what selecting one means) needs to cross an audited boundary
 // instead of staying internal state.
 //
@@ -20,15 +20,8 @@
 // composes the headless `MountHost` (the same `ReactiveControllerHost` every owned `mount*`
 // controller in the app uses) purely to satisfy the controller's lifecycle hooks; painting stays
 // driven by this element's own `effect`, like `defineView`'s internal render effect.
-import {
-  effect,
-  html,
-  MountHost,
-  render,
-  RovingTabindexController,
-  signal,
-  type Dispose,
-} from '@statebloom/view';
+import { effect, html, render, signal, type Dispose } from '@statebloom/view';
+import { MountHost, RovingTabindexController } from '@statebloom/view/controllers';
 import { filterMembers, type Member } from './member-data';
 
 export const MEMBER_PICKER_STAGE3_TAG = 'app-member-picker';
@@ -38,7 +31,7 @@ let pickerCount = 0;
 
 /**
  * The audited input this ejected element takes: which members to show, and what a selection means.
- * Crossing this handshake (`el.configuration = {...}`) is the one new concept stage 3 introduces:
+ * Crossing this handshake (`el.options = {...}`) is the one new concept stage 3 introduces:
  * `defineView`'s internal-state path (stages 1-2) never needed an input channel at all.
  */
 export interface MemberPickerConfig {
@@ -54,8 +47,8 @@ export class MemberPickerElement extends HTMLElement {
   private dispose: Dispose | undefined;
   private readonly host = new MountHost(() => {});
 
-  /** The configuration setter (the audited input handshake). */
-  set configuration(config: MemberPickerConfig) {
+  /** The options setter (the audited input handshake). */
+  set options(config: MemberPickerConfig) {
     this.config = config;
     this.requestRender();
   }
@@ -67,7 +60,7 @@ export class MemberPickerElement extends HTMLElement {
     // ordering note below).
     this.host.connect();
     // The same effect→render wiring as `defineView`'s internal render effect: reads `this.query()`
-    // (subscribing) and repaints whenever it or `configuration` changes. Runs synchronously here,
+    // (subscribing) and repaints whenever it or `options` changes. Runs synchronously here,
     // so real light-DOM children exist by the time the controller below reads them.
     this.dispose = effect(() => this.requestRender());
     // The same controller and the same container/items accessors as stage 2; only the host it
@@ -144,7 +137,7 @@ if (!customElements.get(MEMBER_PICKER_STAGE3_TAG)) {
 // The mount* façade.
 export function mountMemberPicker(container: HTMLElement, config: MemberPickerConfig): Dispose {
   const el = document.createElement(MEMBER_PICKER_STAGE3_TAG) as MemberPickerElement;
-  el.configuration = config;
+  el.options = config;
   container.append(el);
   return () => {
     el.remove();

@@ -2,8 +2,9 @@ import './test-setup.js';
 // Alt, Ctrl and Meta chords on navigation keys belong to the browser and the system (Alt+Left and
 // Cmd+Left are history back). Synthetic events: a real chord would navigate the test page.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineDatePicker, type DatePickerElement } from './date-picker.js';
-import { defineSlider, type SliderElement } from './slider.js';
+import { defineDatePicker } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { defineSlider } from './slider.js';
 import { defineTabs, type TabsElement } from './tabs.js';
 
 beforeAll(() => {
@@ -24,39 +25,31 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}): Keyb
 
 function mountTabs(orientation: 'horizontal' | 'vertical'): HTMLElement {
   const el = document.createElement('sb-tabs') as TabsElement;
+  Object.assign(el, {
+    orientation,
+    tabs: ['a', 'b'].map((value) => ({ content: value, value })),
+    value: 'a',
+  });
   document.body.append(el);
-  let selected = 'a';
-  const configure = (): void => {
-    el.configuration = {
-      onChange: (value) => {
-        selected = value;
-        configure();
-      },
-      orientation,
-      selected,
-      tabs: ['a', 'b'].map((value) => ({ content: value, value })),
-    };
-  };
-  configure();
   return el.querySelector('button')!;
 }
 
 function mountSlider(value: number | readonly [number, number]): HTMLElement {
-  const el = document.createElement('sb-slider') as SliderElement;
+  const mode = typeof value === 'number' ? 'single' : 'range';
+  const el = Object.assign(document.createElement('sb-slider'), { label: 'Level', mode, value });
   document.body.append(el);
-  const shared = { max: 100, min: 0, onChange: () => {}, step: 10 };
-  el.configuration =
-    typeof value === 'number'
-      ? { ...shared, value }
-      : { ...shared, label: 'Range', lowerLabel: 'From', upperLabel: 'To', value };
   return el.querySelector<HTMLElement>('[role="slider"]')!;
 }
 
-function mountCalendar(): HTMLElement {
-  const el = document.createElement('sb-date-picker') as DatePickerElement;
+async function mountCalendar(): Promise<HTMLElement> {
+  const el = Object.assign(document.createElement('sb-date-picker'), {
+    label: 'Due',
+    locale: 'en-US',
+    value: '2026-06-17',
+  });
   document.body.append(el);
-  el.configuration = { label: 'Due', locale: 'en-US', onChange: () => {}, value: '2026-06-17' };
   el.querySelector<HTMLElement>('[data-dp-trigger]')!.click();
+  await el.updateComplete;
   return el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')!;
 }
 
@@ -73,7 +66,7 @@ const SLIDER_KEYS = [
 
 const WIDGETS: ReadonlyArray<{
   readonly keys: readonly string[];
-  readonly mount: () => HTMLElement;
+  readonly mount: () => HTMLElement | Promise<HTMLElement>;
   readonly name: string;
 }> = [
   {
@@ -98,8 +91,8 @@ const CHORDS: ReadonlyArray<KeyboardEventInit> = [
 ];
 
 describe.each(WIDGETS)('$name', ({ keys, mount }) => {
-  it.each(keys)('handles %s alone and leaves its Alt, Ctrl and Meta chords alone', (key) => {
-    const target = mount();
+  it.each(keys)('handles %s alone and leaves its Alt, Ctrl and Meta chords alone', async (key) => {
+    const target = await mount();
     target.focus();
     const before = document.body.innerHTML;
     for (const chord of CHORDS) {
@@ -118,15 +111,17 @@ describe('date picker calendar paging', () => {
   it.each([
     ['PageUp', '2025-06-17'],
     ['PageDown', '2027-06-17'],
-  ])('keeps Ctrl+%s as a year step', (key, expected) => {
-    expect(press(mountCalendar(), key, { ctrlKey: true }).defaultPrevented).toBe(true);
+  ])('keeps Ctrl+%s as a year step', async (key, expected) => {
+    expect(press(await mountCalendar(), key, { ctrlKey: true }).defaultPrevented).toBe(true);
+    await taskEnd();
     expect(focusedDate()).toBe(expected);
   });
 
   it.each([{ altKey: true }, { metaKey: true }, { altKey: true, ctrlKey: true }])(
     'leaves PageUp with %o alone',
-    (chord) => {
-      expect(press(mountCalendar(), 'PageUp', chord).defaultPrevented).toBe(false);
+    async (chord) => {
+      expect(press(await mountCalendar(), 'PageUp', chord).defaultPrevented).toBe(false);
+      await taskEnd();
       expect(focusedDate()).toBe('2026-06-17');
     }
   );

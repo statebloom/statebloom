@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { errorState } from './errorState.js';
 
 afterEach(() => document.body.replaceChildren());
@@ -14,8 +14,9 @@ describe('error state with real input', () => {
     render(
       errorState({
         message: 'Could not load.',
-        action: { label: 'Retry', onActivate: retry },
-        secondaryAction: { label: 'Go back', onActivate: back },
+        actionLabel: 'Retry',
+        secondaryActionLabel: 'Go back',
+        onActionActivate: ({ action }) => (action === 'primary' ? retry() : back()),
       }),
       document.body
     );

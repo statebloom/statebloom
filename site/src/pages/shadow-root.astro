@@ -1,0 +1,296 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// Shadow root and slots: the `shadow` option of defineView, for authors of components. The callout and
+// the field are docgen-example regions of examples/devtools-demo/src/docs/ (site/scripts/lib/
+// doc-examples.mjs), read at build time; packages/ui/src/shadow-view.test.ts and
+// form-control.conformance.test.ts run them. The rest is pinned in packages/view/src/shadow.test.ts and
+// shadow.browser.test.ts, and in live-children.test.ts of examples/framework-interop-conformance.
+// The decisions and their reasons are in ADR-0017, profile 4.
+import calloutSource from '../../../examples/devtools-demo/src/docs/shadow-view.ts?raw';
+import fieldSource from '../../../examples/devtools-demo/src/docs/shadow-field.ts?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+
+const CALLOUT = 'examples/devtools-demo/src/docs/shadow-view.ts';
+const FIELD = 'examples/devtools-demo/src/docs/shadow-field.ts';
+const callout = exampleFromText(calloutSource, CALLOUT, 'callout');
+const field = exampleFromText(fieldSource, FIELD, 'field');
+---
+<DocsLayout
+  title="Shadow root and slots"
+  description="Give a defineView component a shadow root: children that a framework can change at any time, named slots, styles of its own, form fields, labels and ARIA references."
+>
+  <h1>Shadow root and slots</h1>
+
+  <p>
+    A <code>defineView</code> component renders into its
+    <a href="/glossary/#light-dom">light DOM</a> and takes the children between its tags once. With the
+    <code>shadow</code> option it renders into a shadow root instead. The children then stay where the
+    page put them, and a <code>&lt;slot&gt;</code> in the template shows them.
+  </p>
+
+  <p>Use it for a component of your application when one of these is true:</p>
+
+  <ul>
+    <li>
+      A framework or a script adds, moves or removes children after the component is on the page.
+    </li>
+    <li>The component has more than one place for children.</li>
+    <li>The styles of the page must not reach into the component, or its own must not leave it.</li>
+  </ul>
+
+  <p>
+    Stay with the light DOM otherwise. Page styles, utility classes, labels, ids and forms work there
+    without the steps below. The components of <code>@statebloom/ui</code> do not use the option.
+  </p>
+
+  <h2 id="slots">A component with slots</h2>
+
+  <CodeBlock lang="ts" code={callout} />
+
+  <CodeBlock lang="html" code={`<docs-notice>
+  <h3 slot="heading">Storage is almost full</h3>
+  <p>Delete old files to make room.</p>
+</docs-notice>`} />
+
+  <ul>
+    <li>
+      <code>slot="heading"</code> on a child picks the slot with that name. A child without the attribute
+      goes to the slot without a name. A child whose slot is not in the template does not show.
+    </li>
+    <li>What is written inside a <code>&lt;slot&gt;</code> shows while the slot has no children.</li>
+    <li>
+      <code>${'{'}content{'}'}</code> in the template is the slot without a name, so a template written for
+      the light DOM keeps working when you add the option.
+    </li>
+    <li>
+      <code>state()</code> can run before the parser or the framework has added the children. To act on
+      them, listen for <code>slotchange</code> on the slot.
+    </li>
+    <li>
+      Write text children inside an element such as <code>&lt;p&gt;</code>. Firefox drops the touch events
+      of a tap on text that is directly in a slot.
+    </li>
+  </ul>
+
+  <p>
+    The option takes what <code>shadowRoot()</code> returns and not <code>true</code>, so that a page
+    without such a component does not load its code. The root is open: tests, dev tools and accessibility
+    checkers can look inside, and page scripts can too, so it does not protect anything.
+  </p>
+
+  <h2 id="styles">Styles</h2>
+
+  <p>
+    Pass <code>styles</code> as text, as a <code>CSSStyleSheet</code>, or as a list of both. They become
+    constructed stylesheets, which a page with <code>style-src 'self'</code> and Trusted Types allows. Do
+    not put a <code>&lt;style&gt;</code> element or a <code>style</code> attribute in the template: that
+    policy blocks both. <code>@import</code> does nothing in a constructed stylesheet.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>What</th>
+        <th>Does it reach the template?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Design tokens, such as <code>var(--sb-border)</code>, and the theme</td>
+        <td>Yes. Custom properties inherit, and so do <code>color</code> and the font.</td>
+      </tr>
+      <tr>
+        <td>Rules and utility classes of the page</td>
+        <td>No. Pass the stylesheet to <code>styles</code>.</td>
+      </tr>
+      <tr>
+        <td>Rules of the page for the children</td>
+        <td>Yes. The children are still in the page, and win over <code>::slotted()</code>.</td>
+      </tr>
+      <tr>
+        <td>Forced colors</td>
+        <td>
+          The browser replaces colors inside too. Rules of the page for that mode do not reach in, so
+          write your own <code>@media (forced-colors: active)</code> block.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>For utility classes, give the component the stylesheet the page loads. With Vite:</p>
+
+  <CodeBlock lang="ts" code={`import sheet from '@statebloom/ui/styles.css?inline';
+
+shadow: shadowRoot({ styles: [sheet, own] }),`} />
+
+  <p>
+    An application with Tailwind passes its own CSS entry in the same way. Components with the same text
+    share one parsed sheet. Keep the stylesheet on the page as well: the color tokens come from
+    <code>:root</code>, and <code>@property</code> and <code>@font-face</code> rules only count there. The
+    sheet repeats the fixed scale, such as <code>--spacing</code>, for <code>:host</code>. If your page
+    changes one of those tokens, change it in a <code>:host</code> rule of the component too.
+  </p>
+
+  <p>The page can style the component from outside in three ways:</p>
+
+  <ul>
+    <li>the tag itself, which wins over the rules for <code>:host</code>;</li>
+    <li>
+      a part the template names with <code>part="body"</code>, as
+      <code>docs-notice::part(body)</code>;
+    </li>
+    <li>
+      a state from <code>cssStates</code>, as <code>docs-notice:state(closed)</code>. Inside, the same
+      state is <code>:host(:state(closed))</code>.
+    </li>
+  </ul>
+
+  <h2 id="forms">A field</h2>
+
+  <p>
+    With <code>formAssociated</code> (<a href="/forms/#own-field">A field of your own</a>) the element is
+    the form control. It submits, resets and validates, a <code>&lt;label&gt;</code> focuses it, and the
+    browser shows its message at the control inside. Give the control its name from
+    <code>field.label()?.text</code>.
+  </p>
+
+  <CodeBlock lang="ts" code={field} />
+
+  <p>
+    The form sees the element and nothing inside it. So <kbd>Enter</kbd> in a text field and a
+    <code>&lt;button type="submit"&gt;</code> in the template submit nothing. Call
+    <code>host.form?.requestSubmit()</code>, as above, or put the button in a slot.
+  </p>
+
+  <h2 id="focus">Focus</h2>
+
+  <p>
+    <code>focus()</code> on a field focuses its control. For any other component, pass
+    <code>shadowRoot({'{'} delegatesFocus: true {'}'})</code>: <code>focus()</code> and a click beside the
+    controls then focus the first control inside. It is off by default, because such a click also takes
+    the focus away from where the user had it. <code>document.activeElement</code> is the component
+    while the focus is inside; <code>el.shadowRoot.activeElement</code> is the control.
+  </p>
+
+  <h2 id="aria">Labels and ARIA references</h2>
+
+  <p>
+    An id is only known inside its own tree. The element properties of ARIA can point out of a shadow root
+    and not into one. They work in all three engines since April 2025, so check the browsers you support.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>From</th>
+        <th>To</th>
+        <th><code>for</code>, <code>aria-labelledby="id"</code> and the like</th>
+        <th>Element properties, such as <code>ariaLabelledByElements</code></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Template</td>
+        <td>Template</td>
+        <td>Works</td>
+        <td>Works</td>
+      </tr>
+      <tr>
+        <td>Child</td>
+        <td>Child, or anything on the page</td>
+        <td>Works, whatever slot they are in</td>
+        <td>Works</td>
+      </tr>
+      <tr>
+        <td>Template</td>
+        <td>Page</td>
+        <td>Does nothing</td>
+        <td>Works</td>
+      </tr>
+      <tr>
+        <td>Page</td>
+        <td>Template</td>
+        <td>Does nothing</td>
+        <td>Does nothing</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>So:</p>
+
+  <ul>
+    <li>
+      Take a name or a description as text, in a prop or from <code>field.label()</code>, and write it in
+      the template.
+    </li>
+    <li>
+      Or let the author write both ends as children: a <code>&lt;label&gt;</code> and its
+      <code>&lt;input&gt;</code> in two slots stay connected.
+    </li>
+    <li>
+      Let the page refer to the component and not to what is inside. Give the element its role with
+      <code>host.ariaDefaults.set('role', 'region')</code>, and <code>aria-controls</code> or
+      <code>aria-describedby</code> can point at its id.
+    </li>
+  </ul>
+
+  <h2 id="limits">What to know</h2>
+
+  <ul>
+    <li>
+      <strong>StateBloom components in the template.</strong> They have no utility classes there without
+      the stylesheet, and several of them look for the focus in the document, which stops at the
+      component. Put them in a slot, as children.
+    </li>
+    <li>
+      <strong>Server markup.</strong> StateBloom does not render on a server. You can send a
+      <code>&lt;template shadowrootmode="open"&gt;</code> with the element by hand to show something
+      before scripts load. The component empties that root and renders its own template. React hydrates
+      the children without a difference, because the component does not touch them.
+    </li>
+    <li>
+      <strong>Events.</strong> Events from <code>host.emit()</code> start at the element and reach the page
+      as always. Native events that stay inside a shadow root, such as <code>change</code>, do not.
+    </li>
+    <li>
+      <strong>Tools.</strong> <code>statebloom-verify</code>, <code>statebloom-templates</code>, the
+      inspector and <code>renderSnapshot</code> cover these components. A hot update brings a new
+      template and new styles; adding or removing the option reloads the page.
+      <code>installUnregisteredElementCheck()</code> does not look into shadow roots;
+      <code>statebloom-verify</code> does. In a test, query <code>el.shadowRoot</code>.
+    </li>
+  </ul>
+
+  <p>
+    A light DOM component whose children are changed reports it in development:
+    <a href="/diagnostics/#captured-children-changed">SB313</a>.
+    <a href="/content-projection/">Content &amp; Slots</a> compares all the ways to pass content.
+  </p>
+
+  <p>
+    <a href={publicSourceUrl(CALLOUT)}><code>shadow-view.ts</code></a> and
+    <a href={publicSourceUrl(FIELD)}><code>shadow-field.ts</code></a> hold the code above. The tests of
+    this repository run both in Chromium, Firefox and WebKit.
+  </p>
+
+  <style>
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.95rem;
+    }
+    th,
+    td {
+      border: 1px solid var(--docs-border);
+      padding: 0.5rem 0.7rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: color-mix(in srgb, var(--docs-fg) 5%, transparent);
+    }
+  </style>
+</DocsLayout>

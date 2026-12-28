@@ -1,24 +1,24 @@
 import { definePagination, pagination } from '@statebloom/ui/pagination';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
 function paged(initial: number, pageCount: number, label: string): HTMLElement {
   const page = signal(initial);
   return live(() =>
-    pagination({ label, onPageChange: (next) => page.set(next), page: page(), pageCount })
+    pagination({
+      label,
+      onPageChange: (detail) => page.set(detail.page),
+      page: page(),
+      pageCount,
+    })
   );
 }
 
-/** `<sb-pagination>` in a host that owns the page and listens for `page-change`. */
+/** `<sb-pagination>`, which goes to the chosen page itself. */
 function pagedElement(initial: number, pageCount: number, label: string): HTMLElement {
   const element = document.createElement('sb-pagination');
-  const show = (page: number): void => {
-    element.configuration = { label, page, pageCount };
-  };
-  element.addEventListener('page-change', (event) => show(event.detail.page));
-  show(initial);
-  return element;
+  return Object.assign(element, { label, page: initial, pageCount });
 }
 
 export const section: GallerySection = {
@@ -37,29 +37,29 @@ export const section: GallerySection = {
   ],
   render: () => {
     definePagination(); // registers <sb-pagination>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">First page of 12</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">First page of 12</h3>
         ${paged(1, 12, 'Pagination, first page')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Middle page of 12</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Middle page of 12</h3>
         ${paged(6, 12, 'Pagination, middle page')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Last page of 12</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Last page of 12</h3>
         ${paged(12, 12, 'Pagination, last page')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Few pages</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Few pages</h3>
         ${paged(2, 4, 'Pagination, few pages')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Narrow container</h3>
-        <div class="gallery-narrow">${paged(3, 12, 'Pagination, narrow')}</div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Narrow container</h3>
+        <div class="w-full max-w-sm">${paged(3, 12, 'Pagination, narrow')}</div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         ${pagedElement(6, 12, 'Pagination, element')}
       </div>
     </div>`;

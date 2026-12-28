@@ -10,7 +10,7 @@
 //     packages/ui/variants.css; without that import these strings compile to nothing.
 //   - Structure / focus: `<sb-toggle>` is the one interactive element and is the segment itself;
 //     `focus-visible:` applies to it directly.
-//   - Palette: `tabs.ts`'s track/pill pair (`--surface-muted` track, `--surface` pill), not
+//   - Palette: `tabs.ts`'s track/pill pair (`--sb-surface-muted` track, `--sb-surface` pill), not
 //     `radio-card.ts`'s colours.
 //   - Selected: `state-on:font-semibold` always, plus `forced-colors:state-on:border-2` and
 //     `[border-color:Highlight]` under forced colors.
@@ -20,6 +20,8 @@
 //     `whitespace-nowrap`, so nothing overflows at 320px.
 //   - No `border-accent`: no `--color-accent` token exists.
 import { cn } from './cn.js';
+import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
+import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 /** Options for `segmentedControl()`. */
 export interface SegmentedControlOptions {
@@ -68,7 +70,7 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  */
 export function segmentedItemClass(options: SegmentedItemOptions = {}): string {
   return cn(
-    'inline-flex cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--sb-radius-md)-4px)] px-3 py-1.5 text-sm text-app-fg transition-colors duration-fast ease-standard focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-on:bg-surface state-on:font-semibold state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-on:border-2 forced-colors:state-on:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through',
+    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--sb-radius-md)-4px)] px-3 py-1.5 text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-on:bg-surface state-on:font-semibold state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-on:border-2 forced-colors:state-on:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through`,
     options.class
   );
 }

@@ -35,7 +35,7 @@ export const GLOSSARY = [
     id: 'content-projection',
     term: 'content projection',
     definition:
-      "The children an author writes between an element's tags, available to its template as `inputs.content`. The nodes are captured once when the element first connects and moved into the template without cloning; later changes to the children are not observed.",
+      "The children an author writes between an element's tags, available to its template as `inputs.content`. The nodes are captured once when the element first connects and moved into the template without cloning; later changes to the children are not observed. In a component with a shadow root the children stay in place and a `<slot>` shows them.",
     see: { title: 'Content & Slots', path: '/content-projection/#not-reactive' },
   },
   {
@@ -91,7 +91,7 @@ export const GLOSSARY = [
     id: 'light-dom',
     term: 'light DOM',
     definition:
-      "Rendering into the element itself, with no shadow root. The page's CSS, `querySelector` and the accessibility tree all see the rendered markup, and a native `<slot>` does nothing there. `defineView` components always render this way.",
+      "Rendering into the element itself, with no shadow root. The page's CSS, `querySelector` and the accessibility tree all see the rendered markup, and a native `<slot>` does nothing there. `defineView` components render this way unless they have the `shadow` option.",
     see: { title: 'Content & Slots: where is my `<slot>`?', path: '/content-projection/#light-dom' },
   },
   {
@@ -105,14 +105,14 @@ export const GLOSSARY = [
     id: 'mount-star',
     term: '`mount*`',
     definition:
-      'Functions shaped `mount*(container, …) => Dispose` that put a hand-written element into a container and return a function that removes it. They belong to the eject path, where an element takes its inputs through one typed configuration; `@statebloom/view` exports none, and new components use `defineView`.',
+      'Functions shaped `mount*(container, …) => Dispose` that put a hand-written element into a container and return a function that removes it. They belong to the eject path, where an element takes its inputs through one typed options object; `@statebloom/view` exports none, and new components use `defineView`.',
     see: { title: 'Tutorial: Stage 2 to Stage 3, the eject', path: '/tutorial/#stage-2--stage-3-the-eject' },
   },
   {
     id: 'ownership-profile',
     term: 'ownership profile',
     definition:
-      'One of four answers to which side writes a given DOM region: a self-rendering view, a content-projecting view, behavior attached to markup you own, or an encapsulated shadow-DOM element. `defineView` covers the first two; the others are hand-authored.',
+      'One of four answers to which side writes a given DOM region: a self-rendering view, a content-projecting view, behavior attached to markup you own, or an encapsulated shadow-DOM element. `defineView` covers the first two, and the last with its `shadow` option.',
     see: { title: 'Content & Slots: choosing an ownership profile', path: '/content-projection/#ownership-profiles' },
   },
   {

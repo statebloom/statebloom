@@ -167,6 +167,7 @@ export class RenderProfilerController implements ReactiveController {
   constructor(host: NamedHost, options?: RenderProfilerOptions) {
     this.#now = options?.now ?? (() => performance.now());
     this.#ownsLabel = host.name === undefined;
+    // not-ui-text: a row of the profiler
     this.#label = host.name ?? `unnamed-host-${(syntheticHostCounter += 1)}`;
   }
 

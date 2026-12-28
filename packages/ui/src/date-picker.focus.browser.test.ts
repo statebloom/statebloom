@@ -12,8 +12,6 @@
 // dialog's text in every engine, and in Safari the month and Clear buttons, since macOS WebKit does
 // not focus a clicked button. The cases reproduce that with the heading, and with `main.focus()` for
 // a button, because Playwright's WebKit on Linux focuses a clicked button as Chromium does.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -31,12 +29,13 @@ import {
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pickerPath = resolve(here, 'date-picker.ts');
 // The entry file lives in a temp directory, which has no `node_modules`, so the icon registry comes
-// in by path (the same built module the date-picker's own `@statebloom/view/view` import resolves to).
+// in by path (the same built module the date-picker's own `@statebloom/view` import resolves to).
 const viewPath = resolve(here, '../../view/dist/index.js');
 
 // A range picker, so the dialog holds month buttons, the day grid, four presets and Clear: seven
@@ -50,13 +49,12 @@ registerIcons({
   Calendar: html\`<rect x="3" y="4" width="18" height="18" rx="2" />\`,
 });
 defineDatePicker();
-document.getElementById('picker').configuration = { label: 'Report period', mode: 'range' };
 window.ready = true;
 `;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>date-picker focus fixture</title>
 <button id="before">Before</button>
-<sb-date-picker id="picker"></sb-date-picker>
+<sb-date-picker id="picker" label="Report period" mode="range"></sb-date-picker>
 <button id="after">After</button>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -87,26 +85,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['firefox', firefox],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(req.url === '/in-main' ? fixtureInMain : fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/in-main': fixtureInMain });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 // Where focus is: `dialog:<name>` for a control inside the popup, else the focused element's id.
 const where = (page: Page): Promise<string> =>
@@ -143,8 +129,7 @@ describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
   // A fresh page with the calendar opened from the keyboard: focus is on the grid's day.
   beforeEach(async () => {
     page = await context!.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.focus('#picker [data-dp-trigger]');
     await page.keyboard.press('Enter');
@@ -233,8 +218,7 @@ describe.each([...engines, ['webkit', webkit] as const])(
     // A fresh page with the calendar opened by a click on its trigger.
     beforeEach(async () => {
       page = await context!.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/in-main`);
+      await page.goto(`${server.url}in-main`);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
       await page.click('#picker [data-dp-trigger]');
       await page.waitForSelector('[data-dp-dialog]');
@@ -294,21 +278,17 @@ describe.each([...engines, ['webkit', webkit] as const])(
     // A fresh page with an invalid range picker, its calendar opened from the keyboard.
     beforeEach(async () => {
       page = await context!.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(server.url);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
       await page.evaluate(() => {
-        const picker = document.getElementById('picker') as HTMLElement & {
-          configuration: unknown;
-        };
-        picker.configuration = {
+        Object.assign(document.getElementById('picker')!, {
           errorMessage: 'Pick a later period.',
           invalid: true,
           label: 'Report period',
           locale: 'en-US',
           mode: 'range',
-          value: { end: '2026-06-24', start: '2026-06-20' },
-        };
+          value: ['2026-06-20', '2026-06-24'],
+        });
       });
       await page.focus('#picker [data-dp-trigger]');
       await page.keyboard.press('Enter');
@@ -338,5 +318,57 @@ describe.each([...engines, ['webkit', webkit] as const])(
         .analyze();
       expect(violations.map((violation) => violation.id)).toEqual([]);
     });
+  }
+);
+
+describe.each([...engines, ['webkit', webkit] as const])(
+  'sb-date-picker typed entry, left with the mouse, in %s',
+  (_name, type) => {
+    let browser: Browser | undefined;
+
+    beforeAll(async () => {
+      browser = await type.launch();
+    }, scaled(60_000));
+
+    afterAll(async () => {
+      await browser?.close().catch(() => undefined);
+    }, scaled(30_000));
+
+    it.each(['single', 'range'])(
+      'a button below gets its click, and the message comes after it (%s)',
+      async (mode) => {
+        const page = await browser!.newPage();
+        await page.goto(server.url);
+        await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+        await page.evaluate((kind) => {
+          Object.assign(document.getElementById('picker')!, { mode: kind, textEntry: true });
+          document.getElementById('after')!.addEventListener('click', (event) => {
+            (event.currentTarget as HTMLElement).textContent = 'Clicked';
+          });
+        }, mode);
+        await page.locator('[data-dp-input]').first().click();
+        await page.keyboard.type('nonsense');
+        const after = page.locator('#after');
+        const box = (await after.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        // The form knows at once.
+        await expect
+          .poll(() =>
+            page.$eval(
+              '#picker',
+              (el) => (el as HTMLElement & { validity: ValidityState }).validity.valid
+            )
+          )
+          .toBe(false);
+        expect(await page.locator('[data-dp-error]').count()).toBe(0);
+        expect((await after.boundingBox())!.y).toBe(box.y);
+        await page.mouse.up();
+        await page.waitForSelector('[data-dp-error]');
+        expect(await after.textContent()).toBe('Clicked');
+        expect((await after.boundingBox())!.y).toBeGreaterThan(box.y);
+        await page.close();
+      }
+    );
   }
 );

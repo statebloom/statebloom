@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { item } from './item.js';
 
 beforeAll(async () => {
@@ -26,7 +26,7 @@ describe('item title', () => {
     await page.viewport(320, 600);
     const host = document.createElement('div');
     document.body.append(host);
-    render(item({ title }), host);
+    render(item({ heading: title }), host);
     const line = host.querySelector('p')!;
     expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
     expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(320);

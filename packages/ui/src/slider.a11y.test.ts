@@ -1,17 +1,11 @@
 import './test-setup.js';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
-import {
-  SliderElement,
-  type RangeSliderConfiguration,
-  type SingleSliderConfiguration,
-} from './slider.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from '@statebloom/view';
+import { renderInto, taskEnd } from './declared.test.support.js';
+import { defineSlider, slider, type SliderElement } from './slider.js';
 
-beforeAll(() => {
-  if (!customElements.get('sb-slider')) {
-    customElements.define('sb-slider', SliderElement);
-  }
-});
+beforeAll(() => defineSlider());
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -20,29 +14,34 @@ afterEach(() => {
 
 interface Mounted {
   el: SliderElement;
-  onChange: ReturnType<typeof vi.fn>;
+  onInput: ReturnType<typeof vi.fn>;
   thumb: HTMLElement;
   track: HTMLElement;
 }
 
-// `mount()` takes `Partial<SingleSliderConfiguration>`, not `Partial<SliderConfiguration>`:
-// `SliderConfiguration` is a discriminated union, and a `Partial` over the whole union types `value`
-// as `number | readonly [number, number]`, which is assignable to neither union member on its own.
-// Every call site here passes a single-thumb (`value: number`) override; range-mode config lives in
-// `mountRange`.
-function mount(overrides: Partial<SingleSliderConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-slider') as SliderElement;
+function create(options: Partial<SliderElement>) {
+  const el = Object.assign(document.createElement('sb-slider'), { max: 100, min: 0, step: 10 });
+  Object.assign(el, options);
+  const onInput = vi.fn();
+  el.addEventListener('input', () => onInput(el.value));
   document.body.append(el);
-  const onChange = vi.fn();
-  el.configuration = { max: 100, min: 0, onChange, step: 10, value: 40, ...overrides };
-  const thumb = el.querySelector<HTMLElement>('[data-slider-thumb]');
-  const track = el.querySelector<HTMLElement>('[data-slider-track]');
-  if (!thumb || !track) throw new Error('slider thumb/track not rendered');
-  return { el, onChange, thumb, track };
+  return { el, onInput, track: el.querySelector<HTMLElement>('[data-slider-track]')! };
 }
 
-const key = (target: HTMLElement, k: string, opts: Partial<KeyboardEventInit> = {}): void =>
-  void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k, ...opts }));
+function mount(options: Partial<SliderElement> = {}): Mounted {
+  const { el, onInput, track } = create({ value: 40, ...options });
+  return { el, onInput, thumb: el.querySelector<HTMLElement>('[data-slider-thumb]')!, track };
+}
+
+/** Press a key, and wait for the render it causes. */
+const key = (
+  target: HTMLElement,
+  k: string,
+  opts: Partial<KeyboardEventInit> = {}
+): Promise<void> => {
+  target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k, ...opts }));
+  return taskEnd();
+};
 
 /** jsdom performs no layout, so `getBoundingClientRect()` is all-zero by default. Stub it so
  * pointer-position math (clientX to value) has a real width/left to compute against. */
@@ -71,80 +70,72 @@ describe('SliderElement a11y', () => {
     expect(thumb).toHaveAttribute('tabindex', '0');
   });
 
-  it('increments by step on ArrowRight/ArrowUp and decrements on ArrowLeft/ArrowDown', () => {
-    const { thumb, onChange } = mount({ step: 10, value: 40 });
-    key(thumb, 'ArrowRight');
-    expect(onChange).toHaveBeenLastCalledWith(50);
-    key(thumb, 'ArrowUp');
-    expect(onChange).toHaveBeenLastCalledWith(60);
-    key(thumb, 'ArrowLeft');
-    expect(onChange).toHaveBeenLastCalledWith(50);
-    key(thumb, 'ArrowDown');
-    expect(onChange).toHaveBeenLastCalledWith(40);
+  it('increments by step on ArrowRight/ArrowUp and decrements on ArrowLeft/ArrowDown', async () => {
+    const { thumb, onInput } = mount({ step: 10, value: 40 });
+    await key(thumb, 'ArrowRight');
+    expect(onInput).toHaveBeenLastCalledWith(50);
+    await key(thumb, 'ArrowUp');
+    expect(onInput).toHaveBeenLastCalledWith(60);
+    await key(thumb, 'ArrowLeft');
+    expect(onInput).toHaveBeenLastCalledWith(50);
+    await key(thumb, 'ArrowDown');
+    expect(onInput).toHaveBeenLastCalledWith(40);
   });
 
-  it('jumps to min/max on Home/End', () => {
-    const { thumb, onChange } = mount({ max: 100, min: 0, value: 40 });
-    key(thumb, 'End');
-    expect(onChange).toHaveBeenLastCalledWith(100);
-    key(thumb, 'Home');
-    expect(onChange).toHaveBeenLastCalledWith(0);
+  it('jumps to min/max on Home/End', async () => {
+    const { thumb, onInput } = mount({ max: 100, min: 0, value: 40 });
+    await key(thumb, 'End');
+    expect(onInput).toHaveBeenLastCalledWith(100);
+    await key(thumb, 'Home');
+    expect(onInput).toHaveBeenLastCalledWith(0);
   });
 
-  it('uses largeStep (default step*10) on PageUp/PageDown and Shift+Arrow', () => {
-    const { thumb, onChange } = mount({ step: 1, value: 40 });
-    key(thumb, 'PageUp');
-    expect(onChange).toHaveBeenLastCalledWith(50);
-    key(thumb, 'PageDown');
-    expect(onChange).toHaveBeenLastCalledWith(40);
-    key(thumb, 'ArrowRight', { shiftKey: true });
-    expect(onChange).toHaveBeenLastCalledWith(50);
+  it('uses largeStep (default step*10) on PageUp/PageDown and Shift+Arrow', async () => {
+    const { thumb, onInput } = mount({ step: 1, value: 40 });
+    await key(thumb, 'PageUp');
+    expect(onInput).toHaveBeenLastCalledWith(50);
+    await key(thumb, 'PageDown');
+    expect(onInput).toHaveBeenLastCalledWith(40);
+    await key(thumb, 'ArrowRight', { shiftKey: true });
+    expect(onInput).toHaveBeenLastCalledWith(50);
   });
 
-  it('honors a configured largeStep override', () => {
-    const { thumb, onChange } = mount({ largeStep: 25, step: 1, value: 40 });
-    key(thumb, 'PageUp');
-    expect(onChange).toHaveBeenLastCalledWith(65);
+  it('honors a configured largeStep override', async () => {
+    const { thumb, onInput } = mount({ largeStep: 25, step: 1, value: 40 });
+    await key(thumb, 'PageUp');
+    expect(onInput).toHaveBeenLastCalledWith(65);
   });
 
-  it('clamps at min and max — never calls onChange past the bounds', () => {
-    const { thumb, onChange } = mount({ max: 100, min: 0, step: 10, value: 100 });
-    key(thumb, 'ArrowRight');
-    expect(onChange).not.toHaveBeenCalled();
+  it('clamps at min and max — never calls onInput past the bounds', async () => {
+    const { thumb, onInput } = mount({ max: 100, min: 0, step: 10, value: 100 });
+    await key(thumb, 'ArrowRight');
+    expect(onInput).not.toHaveBeenCalled();
     expect(thumb).toHaveAttribute('aria-valuenow', '100');
 
-    const { thumb: thumb2, onChange: onChange2 } = mount({ max: 100, min: 0, step: 10, value: 0 });
-    key(thumb2, 'ArrowLeft');
-    expect(onChange2).not.toHaveBeenCalled();
+    const { thumb: thumb2, onInput: onInput2 } = mount({ max: 100, min: 0, step: 10, value: 0 });
+    await key(thumb2, 'ArrowLeft');
+    expect(onInput2).not.toHaveBeenCalled();
     expect(thumb2).toHaveAttribute('aria-valuenow', '0');
   });
 
-  it('jumps the value to the clicked track position on pointerdown', () => {
-    const { track, onChange } = mount({ max: 100, min: 0, step: 10, value: 0 });
+  it('jumps the value to the clicked track position on pointerdown', async () => {
+    const { track, onInput } = mount({ max: 100, min: 0, step: 10, value: 0 });
     stubTrackRect(track, 0, 200);
-    track.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, clientX: 150, pointerId: 1 })
-    );
+    await down(track, 150);
     // 150/200 = 75%, so 75, rounded to the nearest step (10): 80
-    expect(onChange).toHaveBeenCalledWith(80);
+    expect(onInput).toHaveBeenCalledWith(80);
   });
 
-  it('sets data-dragging during a pointer drag and clears it on pointerup', () => {
+  it('sets data-dragging during a pointer drag and clears it on pointerup', async () => {
     const { track } = mount({ max: 100, min: 0, step: 1, value: 0 });
     stubTrackRect(track, 0, 100);
-    track.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, clientX: 10, pointerId: 1 })
-    );
+    await down(track, 10);
     expect(track.querySelector('[data-slider-thumb]')).toHaveAttribute('data-dragging');
 
-    track.dispatchEvent(
-      new PointerEvent('pointermove', { bubbles: true, clientX: 60, pointerId: 1 })
-    );
+    await moveTo(track, 60);
     expect(track.querySelector('[data-slider-thumb]')).toHaveAttribute('aria-valuenow', '60');
 
-    track.dispatchEvent(
-      new PointerEvent('pointerup', { bubbles: true, clientX: 60, pointerId: 1 })
-    );
+    await up(track, 60);
     expect(track.querySelector('[data-slider-thumb]')).not.toHaveAttribute('data-dragging');
   });
 
@@ -160,30 +151,23 @@ describe('SliderElement a11y', () => {
     expect(cls).not.toContain('forced-color-adjust');
   });
 
-  it('blocks keyboard and pointer interaction when disabled, and reflects aria-disabled/data-disabled', () => {
-    const { thumb, track, onChange } = mount({ disabled: true, value: 40 });
+  it('blocks keyboard and pointer interaction when disabled, and reflects aria-disabled/data-disabled', async () => {
+    const { thumb, track, onInput } = mount({ disabled: true, value: 40 });
     expect(thumb).toHaveAttribute('aria-disabled', 'true');
     expect(thumb).toHaveAttribute('data-disabled');
     expect(track).toHaveAttribute('data-disabled');
     expect(thumb).toHaveAttribute('tabindex', '-1');
 
     stubTrackRect(track, 0, 100);
-    key(thumb, 'ArrowRight');
-    track.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, clientX: 90, pointerId: 1 })
-    );
-    expect(onChange).not.toHaveBeenCalled();
+    await key(thumb, 'ArrowRight');
+    await down(track, 90);
+    expect(onInput).not.toHaveBeenCalled();
     expect(thumb).toHaveAttribute('aria-valuenow', '40');
   });
 
-  it('passes aria-label / aria-labelledby through to the thumb', () => {
-    const { thumb } = mount({ ariaLabelledby: 'external-label-id', value: 40 });
-    expect(thumb).toHaveAttribute('aria-labelledby', 'external-label-id');
-    expect(thumb).not.toHaveAttribute('aria-label');
-
-    document.body.replaceChildren();
-    const { thumb: thumb2 } = mount({ ariaLabel: 'Volume', value: 40 });
-    expect(thumb2).toHaveAttribute('aria-label', 'Volume');
+  it('is described by `describedby`', () => {
+    const { thumb } = mount({ describedby: 'help', label: 'Volume' });
+    expect(thumb).toHaveAttribute('aria-describedby', 'help');
   });
 
   it('renders a self-owned label associated to the thumb id when `label` is provided', () => {
@@ -201,47 +185,25 @@ describe('SliderElement a11y', () => {
     expect(thumb).toHaveAttribute('aria-labelledby', label!.id);
   });
 
-  // The id is the seam an external label uses; it reaches the thumb through
-  // `aria-labelledby`/`ariaLabelledby`, not through `for` (see above).
-  it('applies a caller-supplied id to the thumb so an external label can reference it', () => {
-    const { thumb } = mount({ id: 'task-edit-progress', value: 40 });
-    expect(thumb.id).toBe('task-edit-progress');
-  });
-
-  // Guard: a plain single-thumb config must render exactly one `role="slider"` thumb. A change to
-  // the discriminated union must not make a `value: number` config render range-mode markup (or
-  // vice versa).
-  it('a single-thumb `{ value: number }` config renders exactly one role=slider thumb', () => {
+  it('one value renders exactly one role=slider thumb', () => {
     const { el, thumb } = mount({ value: 40 });
-    const thumbs = el.querySelectorAll('[role="slider"]');
-    expect(thumbs).toHaveLength(1);
-    expect(thumbs[0]).toBe(thumb);
-    expect(el.querySelectorAll('[data-slider-thumb]')).toHaveLength(1);
+    expect([...el.querySelectorAll('[role="slider"], [data-slider-thumb]')]).toEqual([thumb]);
     expect(thumb).toHaveAttribute('aria-valuenow', '40');
   });
 });
 
-// Two-thumb range mode. `mountRange` mirrors `mount()` above but supplies a `[lower, upper]`
-// tuple `value`, which is the element's runtime mode discriminant (`Array.isArray(config.value)`).
 interface MountedRange {
   el: SliderElement;
   lower: HTMLElement;
-  onChange: ReturnType<typeof vi.fn>;
+  onInput: ReturnType<typeof vi.fn>;
   track: HTMLElement;
   upper: HTMLElement;
 }
 
-function mountRange(overrides: Partial<RangeSliderConfiguration> = {}): MountedRange {
-  const el = document.createElement('sb-slider') as SliderElement;
-  document.body.append(el);
-  const onChange = vi.fn();
-  el.configuration = { max: 100, min: 0, onChange, step: 10, value: [20, 60], ...overrides };
-  const thumbs = el.querySelectorAll<HTMLElement>('[data-slider-thumb]');
-  const track = el.querySelector<HTMLElement>('[data-slider-track]');
-  const lower = thumbs[0];
-  const upper = thumbs[1];
-  if (!lower || !upper || !track) throw new Error('range slider thumbs/track not rendered');
-  return { el, lower, onChange, track, upper };
+function mountRange(options: Partial<SliderElement> = {}): MountedRange {
+  const { el, onInput, track } = create({ mode: 'range', value: [20, 60], ...options });
+  const [lower, upper] = el.querySelectorAll<HTMLElement>('[data-slider-thumb]');
+  return { el, lower: lower!, onInput, track, upper: upper! };
 }
 
 describe('SliderElement range mode', () => {
@@ -266,45 +228,45 @@ describe('SliderElement range mode', () => {
     expect(lower.id).not.toBe(upper.id);
   });
 
-  it('clamps the lower thumb at the upper thumb value on ArrowRight — no crossover', () => {
-    const { lower, onChange } = mountRange({ max: 100, min: 0, step: 10, value: [50, 60] });
-    key(lower, 'ArrowRight');
-    expect(onChange).toHaveBeenLastCalledWith([60, 60]);
-    onChange.mockClear();
-    // Already pinned at the upper thumb's value — must not exceed it, and must not fire onChange.
-    key(lower, 'ArrowRight');
-    expect(onChange).not.toHaveBeenCalled();
+  it('clamps the lower thumb at the upper thumb value on ArrowRight — no crossover', async () => {
+    const { lower, onInput } = mountRange({ max: 100, min: 0, step: 10, value: [50, 60] });
+    await key(lower, 'ArrowRight');
+    expect(onInput).toHaveBeenLastCalledWith([60, 60]);
+    onInput.mockClear();
+    // Already pinned at the upper thumb's value — must not exceed it, and must not fire onInput.
+    await key(lower, 'ArrowRight');
+    expect(onInput).not.toHaveBeenCalled();
     expect(lower).toHaveAttribute('aria-valuenow', '60');
   });
 
-  it('clamps the upper thumb at the lower thumb value on ArrowLeft — no crossover', () => {
-    const { upper, onChange } = mountRange({ max: 100, min: 0, step: 10, value: [40, 50] });
-    key(upper, 'ArrowLeft');
-    expect(onChange).toHaveBeenLastCalledWith([40, 40]);
-    onChange.mockClear();
-    // Already pinned at the lower thumb's value — must not go below it, and must not fire onChange.
-    key(upper, 'ArrowLeft');
-    expect(onChange).not.toHaveBeenCalled();
+  it('clamps the upper thumb at the lower thumb value on ArrowLeft — no crossover', async () => {
+    const { upper, onInput } = mountRange({ max: 100, min: 0, step: 10, value: [40, 50] });
+    await key(upper, 'ArrowLeft');
+    expect(onInput).toHaveBeenLastCalledWith([40, 40]);
+    onInput.mockClear();
+    // Already pinned at the lower thumb's value — must not go below it, and must not fire onInput.
+    await key(upper, 'ArrowLeft');
+    expect(onInput).not.toHaveBeenCalled();
     expect(upper).toHaveAttribute('aria-valuenow', '40');
   });
 
-  it('supports the full keyboard model (largeStep/Home/End) independently on each thumb', () => {
-    const { lower, upper, onChange } = mountRange({ max: 100, min: 0, step: 1, value: [20, 60] });
-    key(lower, 'Home');
-    expect(onChange).toHaveBeenLastCalledWith([0, 60]);
-    key(upper, 'End');
-    expect(onChange).toHaveBeenLastCalledWith([0, 100]);
-    key(upper, 'PageDown');
-    expect(onChange).toHaveBeenLastCalledWith([0, 90]);
+  it('supports the full keyboard model (largeStep/Home/End) independently on each thumb', async () => {
+    const { lower, upper, onInput } = mountRange({ max: 100, min: 0, step: 1, value: [20, 60] });
+    await key(lower, 'Home');
+    expect(onInput).toHaveBeenLastCalledWith([0, 60]);
+    await key(upper, 'End');
+    expect(onInput).toHaveBeenLastCalledWith([0, 100]);
+    await key(upper, 'PageDown');
+    expect(onInput).toHaveBeenLastCalledWith([0, 90]);
   });
 
-  it('calls onChange with a correctly-ordered [lower, upper] tuple, never crossed', () => {
-    const { lower, upper, onChange } = mountRange({ max: 100, min: 0, step: 5, value: [20, 80] });
-    key(lower, 'ArrowRight');
-    expect(onChange).toHaveBeenLastCalledWith([25, 80]);
-    key(upper, 'ArrowLeft');
-    expect(onChange).toHaveBeenLastCalledWith([25, 75]);
-    for (const call of onChange.mock.calls) {
+  it('calls onInput with a correctly-ordered [lower, upper] tuple, never crossed', async () => {
+    const { lower, upper, onInput } = mountRange({ max: 100, min: 0, step: 5, value: [20, 80] });
+    await key(lower, 'ArrowRight');
+    expect(onInput).toHaveBeenLastCalledWith([25, 80]);
+    await key(upper, 'ArrowLeft');
+    expect(onInput).toHaveBeenLastCalledWith([25, 75]);
+    for (const call of onInput.mock.calls) {
       const [tuple] = call as [[number, number]];
       expect(tuple[0]).toBeLessThanOrEqual(tuple[1]);
     }
@@ -319,17 +281,15 @@ describe('SliderElement range mode', () => {
     expect(fill.style.width).toBe('40%');
   });
 
-  it('pointerdown on the track moves the NEAREST thumb', () => {
-    const { track, onChange } = mountRange({ max: 100, min: 0, step: 10, value: [20, 80] });
+  it('pointerdown on the track moves the NEAREST thumb', async () => {
+    const { track, onInput } = mountRange({ max: 100, min: 0, step: 10, value: [20, 80] });
     stubTrackRect(track, 0, 100);
     // clientX 5 gives raw value 10, nearer to the lower thumb (20) than the upper (80).
-    track.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, clientX: 5, pointerId: 1 })
-    );
-    expect(onChange).toHaveBeenLastCalledWith([10, 80]);
+    await down(track, 5);
+    expect(onInput).toHaveBeenLastCalledWith([10, 80]);
 
     document.body.replaceChildren();
-    const { track: track2, onChange: onChange2 } = mountRange({
+    const { track: track2, onInput: onInput2 } = mountRange({
       max: 100,
       min: 0,
       step: 10,
@@ -337,19 +297,17 @@ describe('SliderElement range mode', () => {
     });
     stubTrackRect(track2, 0, 100);
     // clientX 90 gives raw value 90, nearer to the upper thumb (80) than the lower (20).
-    track2.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, clientX: 90, pointerId: 1 })
-    );
-    expect(onChange2).toHaveBeenLastCalledWith([20, 90]);
+    await down(track2, 90);
+    expect(onInput2).toHaveBeenLastCalledWith([20, 90]);
   });
 
-  it('blocks keyboard interaction on both thumbs when disabled', () => {
-    const { lower, upper, onChange } = mountRange({ disabled: true, value: [20, 60] });
+  it('blocks keyboard interaction on both thumbs when disabled', async () => {
+    const { lower, upper, onInput } = mountRange({ disabled: true, value: [20, 60] });
     expect(lower).toHaveAttribute('tabindex', '-1');
     expect(upper).toHaveAttribute('tabindex', '-1');
-    key(lower, 'ArrowRight');
-    key(upper, 'ArrowLeft');
-    expect(onChange).not.toHaveBeenCalled();
+    await key(lower, 'ArrowRight');
+    await key(upper, 'ArrowLeft');
+    expect(onInput).not.toHaveBeenCalled();
   });
 });
 
@@ -370,10 +328,6 @@ function accessibleName(thumb: HTMLElement): string {
 
 describe('SliderElement range thumb names and value text', () => {
   it('names the two thumbs apart, after the slider name, whichever way the slider is named', () => {
-    const byLabel = mountRange({ ariaLabel: 'Price' });
-    expect(accessibleName(byLabel.lower)).toBe('Price Minimum');
-    expect(accessibleName(byLabel.upper)).toBe('Price Maximum');
-
     const byOwnLabel = mountRange({ label: 'Price' });
     expect(accessibleName(byOwnLabel.lower)).toBe('Price Minimum');
     expect(accessibleName(byOwnLabel.upper)).toBe('Price Maximum');
@@ -382,7 +336,7 @@ describe('SliderElement range thumb names and value text', () => {
     external.id = 'price-heading';
     external.textContent = 'Price';
     document.body.append(external);
-    const byExternal = mountRange({ ariaLabelledby: 'price-heading' });
+    const byExternal = mountRange({ labelledby: 'price-heading' });
     expect(accessibleName(byExternal.lower)).toBe('Price Minimum');
     expect(accessibleName(byExternal.upper)).toBe('Price Maximum');
 
@@ -391,7 +345,7 @@ describe('SliderElement range thumb names and value text', () => {
 
   it('uses the caller supplied thumb copy', () => {
     const { lower, upper } = mountRange({
-      ariaLabel: 'Prix',
+      label: 'Prix',
       lowerLabel: 'minimum',
       upperLabel: 'maximum',
     });
@@ -399,14 +353,14 @@ describe('SliderElement range thumb names and value text', () => {
     expect(accessibleName(upper)).toBe('Prix maximum');
   });
 
-  it('computes aria-valuetext per thumb from its value and index', () => {
+  it('computes aria-valuetext per thumb from its value and index', async () => {
     const valueText = vi.fn(
       (value: number, index: 0 | 1) => `${index === 0 ? 'from' : 'to'} $${value}`
     );
     const { lower, upper } = mountRange({ value: [20, 60], valueText });
     expect(lower).toHaveAttribute('aria-valuetext', 'from $20');
     expect(upper).toHaveAttribute('aria-valuetext', 'to $60');
-    key(lower, 'ArrowRight');
+    await key(lower, 'ArrowRight');
     expect(lower).toHaveAttribute('aria-valuetext', 'from $30');
     expect(upper).toHaveAttribute('aria-valuetext', 'to $60');
   });
@@ -419,7 +373,7 @@ describe('SliderElement range thumb names and value text', () => {
 
   it('keeps a single slider valueText as a string and also takes a function', () => {
     expect(mount({ valueText: 'Forty' }).thumb).toHaveAttribute('aria-valuetext', 'Forty');
-    expect(mount({ value: 40, valueText: (v) => `${v}%` }).thumb).toHaveAttribute(
+    expect(mount({ value: 40, valueText: (v: number) => `${v}%` }).thumb).toHaveAttribute(
       'aria-valuetext',
       '40%'
     );
@@ -475,104 +429,103 @@ describe('SliderElement marks/ticks', () => {
   });
 });
 
-const down = (track: HTMLElement, clientX: number): void =>
-  void track.dispatchEvent(
-    new PointerEvent('pointerdown', { bubbles: true, clientX, pointerId: 1 })
-  );
-const moveTo = (track: HTMLElement, clientX: number): void =>
-  void track.dispatchEvent(
-    new PointerEvent('pointermove', { bubbles: true, clientX, pointerId: 1 })
-  );
-const up = (track: HTMLElement): void =>
-  void track.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+const pointer =
+  (type: string) =>
+  (track: HTMLElement, clientX = 0): Promise<void> => {
+    track.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, pointerId: 1 }));
+    return taskEnd();
+  };
+const down = pointer('pointerdown');
+const moveTo = pointer('pointermove');
+const up = pointer('pointerup');
 
 describe('SliderElement pointer quantization', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('dir');
   });
 
-  it('snaps relative to min so min/max and odd grid values are reachable (LTR)', () => {
-    const { thumb, track, onChange } = mount({ max: 9, min: 1, step: 2, value: 5 });
+  it('snaps relative to min so min/max and odd grid values are reachable (LTR)', async () => {
+    const { thumb, track, onInput } = mount({ max: 9, min: 1, step: 2, value: 5 });
     stubTrackRect(track, 0, 80);
-    down(track, 0);
-    expect(onChange).toHaveBeenLastCalledWith(1);
+    await down(track, 0);
+    expect(onInput).toHaveBeenLastCalledWith(1);
     expect(thumb).toHaveAttribute('aria-valuenow', '1');
-    moveTo(track, 40); // raw 5
+    await moveTo(track, 40); // raw 5
     expect(thumb).toHaveAttribute('aria-valuenow', '5');
-    moveTo(track, 50); // raw 6.0: nearest grid values 5 / 7, a tie rounds up to 7
+    await moveTo(track, 50); // raw 6.0: nearest grid values 5 / 7, a tie rounds up to 7
     expect(thumb).toHaveAttribute('aria-valuenow', '7');
-    moveTo(track, 80);
-    expect(onChange).toHaveBeenLastCalledWith(9);
+    await moveTo(track, 80);
+    expect(onInput).toHaveBeenLastCalledWith(9);
     expect(thumb).toHaveAttribute('aria-valuenow', '9');
-    up(track);
+    await up(track);
     // Keyboard agrees with the pointer grid.
-    key(thumb, 'ArrowLeft');
+    await key(thumb, 'ArrowLeft');
     expect(thumb).toHaveAttribute('aria-valuenow', '7');
   });
 
-  it('min-relative snapping mirrors under RTL', () => {
+  it('min-relative snapping mirrors under RTL', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { thumb, track, onChange } = mount({ max: 9, min: 1, step: 2, value: 5 });
+    const { thumb, track, onInput } = mount({ max: 9, min: 1, step: 2, value: 5 });
     stubTrackRect(track, 0, 80);
-    down(track, 80); // under RTL the inline-start edge is the right edge, so this is min
-    expect(onChange).toHaveBeenLastCalledWith(1);
+    await down(track, 80); // under RTL the inline-start edge is the right edge, so this is min
+    expect(onInput).toHaveBeenLastCalledWith(1);
     expect(thumb).toHaveAttribute('aria-valuenow', '1');
-    moveTo(track, 0);
-    expect(onChange).toHaveBeenLastCalledWith(9);
+    await moveTo(track, 0);
+    expect(onInput).toHaveBeenLastCalledWith(9);
     expect(thumb).toHaveAttribute('aria-valuenow', '9');
   });
 
-  it('range sliders use the same min-relative grid', () => {
-    const { lower, upper, track, onChange } = mountRange({
+  it('range sliders use the same min-relative grid', async () => {
+    const { lower, upper, track, onInput } = mountRange({
       max: 9,
       min: 1,
       step: 2,
       value: [3, 7],
     });
     stubTrackRect(track, 0, 80);
-    down(track, 0);
-    expect(onChange).toHaveBeenLastCalledWith([1, 7]);
+    await down(track, 0);
+    expect(onInput).toHaveBeenLastCalledWith([1, 7]);
     expect(lower).toHaveAttribute('aria-valuenow', '1');
-    up(track);
-    down(track, 80);
-    expect(onChange).toHaveBeenLastCalledWith([1, 9]);
+    await up(track);
+    await down(track, 80);
+    expect(onInput).toHaveBeenLastCalledWith([1, 9]);
     expect(upper).toHaveAttribute('aria-valuenow', '9');
   });
 
-  it('decimal steps emit canonical values in callbacks and ARIA', () => {
-    const { thumb, track, onChange } = mount({ max: 1, min: 0, step: 0.1, value: 0 });
+  it('decimal steps emit canonical values in callbacks and ARIA', async () => {
+    const { thumb, track, onInput } = mount({ max: 1, min: 0, step: 0.1, value: 0 });
     stubTrackRect(track, 0, 100);
-    down(track, 30);
-    expect(onChange).toHaveBeenLastCalledWith(0.3);
+    await down(track, 30);
+    expect(onInput).toHaveBeenLastCalledWith(0.3);
     expect(thumb).toHaveAttribute('aria-valuenow', '0.3');
-    moveTo(track, 70);
-    expect(onChange).toHaveBeenLastCalledWith(0.7);
+    await moveTo(track, 70);
+    expect(onInput).toHaveBeenLastCalledWith(0.7);
     expect(thumb).toHaveAttribute('aria-valuenow', '0.7');
-    moveTo(track, 100);
-    expect(onChange).toHaveBeenLastCalledWith(1);
+    await moveTo(track, 100);
+    expect(onInput).toHaveBeenLastCalledWith(1);
   });
 
-  it('keeps configured precision (fine steps, decimal min)', () => {
-    const { thumb, track, onChange } = mount({ max: 1, min: 0.005, step: 0.01, value: 0.505 });
+  it('keeps configured precision (fine steps, decimal min)', async () => {
+    const { thumb, track, onInput } = mount({ max: 1, min: 0.005, step: 0.01, value: 0.505 });
     stubTrackRect(track, 0, 1000);
-    down(track, 300);
+    await down(track, 300);
     // raw ≈ 0.3 snaps to the grid 0.005 + n*0.01 at 0.305 (precision of 3 decimals preserved).
-    expect(onChange).toHaveBeenLastCalledWith(0.305);
+    expect(onInput).toHaveBeenLastCalledWith(0.305);
     expect(thumb).toHaveAttribute('aria-valuenow', '0.305');
   });
 
-  it('range decimal steps emit canonical tuples', () => {
-    const { track, onChange } = mountRange({ max: 1, min: 0, step: 0.1, value: [0, 1] });
+  it('range decimal steps emit canonical tuples', async () => {
+    const { track, onInput } = mountRange({ max: 1, min: 0, step: 0.1, value: [0, 1] });
     stubTrackRect(track, 0, 100);
-    down(track, 30);
-    expect(onChange).toHaveBeenLastCalledWith([0.3, 1]);
+    await down(track, 30);
+    expect(onInput).toHaveBeenLastCalledWith([0.3, 1]);
   });
 
-  it('disabled sliders ignore pointer input', () => {
-    const { track, onChange } = mount({ disabled: true, max: 9, min: 1, step: 2, value: 5 });
+  it('disabled sliders ignore pointer input', async () => {
+    const { track, onInput } = mount({ disabled: true, max: 9, min: 1, step: 2, value: 5 });
     stubTrackRect(track, 0, 80);
-    down(track, 0);
-    expect(onChange).not.toHaveBeenCalled();
+    await down(track, 0);
+    expect(onInput).not.toHaveBeenCalled();
   });
 });
 
@@ -584,110 +537,110 @@ describe('SliderElement coincident range thumbs', () => {
   const aria = (...thumbs: HTMLElement[]): (string | null)[] =>
     thumbs.map((t) => t.getAttribute('aria-valuenow'));
 
-  it('click and drag toward higher values moves the upper thumb off [0,0]', () => {
-    const { lower, upper, track, onChange } = mountRange({
+  it('click and drag toward higher values moves the upper thumb off [0,0]', async () => {
+    const { lower, upper, track, onInput } = mountRange({
       max: 100,
       min: 0,
       step: 1,
       value: [0, 0],
     });
     stubTrackRect(track, 0, 100);
-    down(track, 80);
-    expect(onChange).toHaveBeenLastCalledWith([0, 80]);
+    await down(track, 80);
+    expect(onInput).toHaveBeenLastCalledWith([0, 80]);
     expect(aria(lower, upper)).toEqual(['0', '80']);
-    moveTo(track, 90);
-    expect(onChange).toHaveBeenLastCalledWith([0, 90]);
+    await moveTo(track, 90);
+    expect(onInput).toHaveBeenLastCalledWith([0, 90]);
     expect(aria(lower, upper)).toEqual(['0', '90']);
-    up(track);
+    await up(track);
   });
 
-  it('a collapsed midpoint pair expands upward or downward from a click', () => {
+  it('a collapsed midpoint pair expands upward or downward from a click', async () => {
     const a = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(a.track, 0, 100);
-    down(a.track, 70);
-    expect(a.onChange).toHaveBeenLastCalledWith([50, 70]);
+    await down(a.track, 70);
+    expect(a.onInput).toHaveBeenLastCalledWith([50, 70]);
     document.body.replaceChildren();
     const b = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(b.track, 0, 100);
-    down(b.track, 30);
-    expect(b.onChange).toHaveBeenLastCalledWith([30, 50]);
+    await down(b.track, 30);
+    expect(b.onInput).toHaveBeenLastCalledWith([30, 50]);
     expect(aria(b.lower, b.upper)).toEqual(['30', '50']);
   });
 
-  it('a gesture beginning exactly on the overlapping thumbs expands either way', () => {
+  it('a gesture beginning exactly on the overlapping thumbs expands either way', async () => {
     const a = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(a.track, 0, 100);
-    down(a.track, 50);
-    expect(a.onChange).not.toHaveBeenCalled();
-    moveTo(a.track, 50);
-    expect(a.onChange).not.toHaveBeenCalled();
-    moveTo(a.track, 60);
-    expect(a.onChange).toHaveBeenLastCalledWith([50, 60]);
-    moveTo(a.track, 75);
-    expect(a.onChange).toHaveBeenLastCalledWith([50, 75]);
-    moveTo(a.track, 40); // upper thumb cannot cross below lower
-    expect(a.onChange).toHaveBeenLastCalledWith([50, 50]);
-    up(a.track);
+    await down(a.track, 50);
+    expect(a.onInput).not.toHaveBeenCalled();
+    await moveTo(a.track, 50);
+    expect(a.onInput).not.toHaveBeenCalled();
+    await moveTo(a.track, 60);
+    expect(a.onInput).toHaveBeenLastCalledWith([50, 60]);
+    await moveTo(a.track, 75);
+    expect(a.onInput).toHaveBeenLastCalledWith([50, 75]);
+    await moveTo(a.track, 40); // upper thumb cannot cross below lower
+    expect(a.onInput).toHaveBeenLastCalledWith([50, 50]);
+    await up(a.track);
 
     document.body.replaceChildren();
     const b = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(b.track, 0, 100);
-    down(b.track, 50);
-    moveTo(b.track, 35);
-    expect(b.onChange).toHaveBeenLastCalledWith([35, 50]);
+    await down(b.track, 50);
+    await moveTo(b.track, 35);
+    expect(b.onInput).toHaveBeenLastCalledWith([35, 50]);
     expect(aria(b.lower, b.upper)).toEqual(['35', '50']);
-    up(b.track);
+    await up(b.track);
   });
 
-  it('RTL mirrors the geometry but keeps value-space semantics', () => {
+  it('RTL mirrors the geometry but keeps value-space semantics', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const a = mountRange({ max: 100, min: 0, step: 1, value: [0, 0] });
     stubTrackRect(a.track, 0, 100);
-    down(a.track, 20); // 20px from the right edge: value 80
-    expect(a.onChange).toHaveBeenLastCalledWith([0, 80]);
+    await down(a.track, 20); // 20px from the right edge: value 80
+    expect(a.onInput).toHaveBeenLastCalledWith([0, 80]);
     expect(aria(a.lower, a.upper)).toEqual(['0', '80']);
-    up(a.track);
+    await up(a.track);
 
     document.body.replaceChildren();
     const b = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(b.track, 0, 100);
-    down(b.track, 50);
-    moveTo(b.track, 40); // physically left = higher value under RTL
-    expect(b.onChange).toHaveBeenLastCalledWith([50, 60]);
-    moveTo(b.track, 70); // lower value: upper thumb collapses back; lower is not dragged
-    expect(b.onChange).toHaveBeenLastCalledWith([50, 50]);
-    up(b.track);
+    await down(b.track, 50);
+    await moveTo(b.track, 40); // physically left = higher value under RTL
+    expect(b.onInput).toHaveBeenLastCalledWith([50, 60]);
+    await moveTo(b.track, 70); // lower value: upper thumb collapses back; lower is not dragged
+    expect(b.onInput).toHaveBeenLastCalledWith([50, 50]);
+    await up(b.track);
 
     document.body.replaceChildren();
     const c = mountRange({ max: 100, min: 0, step: 1, value: [50, 50] });
     stubTrackRect(c.track, 0, 100);
-    down(c.track, 50);
-    moveTo(c.track, 60); // physically right = lower value under RTL
-    expect(c.onChange).toHaveBeenLastCalledWith([40, 50]);
+    await down(c.track, 50);
+    await moveTo(c.track, 60); // physically right = lower value under RTL
+    expect(c.onInput).toHaveBeenLastCalledWith([40, 50]);
   });
 
-  it('non-coincident selection, no-crossover, keyboard and disabled still hold', () => {
-    const { lower, upper, track, onChange } = mountRange({
+  it('non-coincident selection, no-crossover, keyboard and disabled still hold', async () => {
+    const { lower, upper, track, onInput } = mountRange({
       max: 100,
       min: 0,
       step: 10,
       value: [20, 80],
     });
     stubTrackRect(track, 0, 100);
-    down(track, 90);
-    expect(onChange).toHaveBeenLastCalledWith([20, 90]);
-    moveTo(track, 0); // dragged upper thumb stops at the lower thumb
-    expect(onChange).toHaveBeenLastCalledWith([20, 20]);
-    up(track);
-    key(upper, 'ArrowRight');
-    expect(onChange).toHaveBeenLastCalledWith([20, 30]);
+    await down(track, 90);
+    expect(onInput).toHaveBeenLastCalledWith([20, 90]);
+    await moveTo(track, 0); // dragged upper thumb stops at the lower thumb
+    expect(onInput).toHaveBeenLastCalledWith([20, 20]);
+    await up(track);
+    await key(upper, 'ArrowRight');
+    expect(onInput).toHaveBeenLastCalledWith([20, 30]);
     expect(aria(lower, upper)).toEqual(['20', '30']);
 
     document.body.replaceChildren();
     const d = mountRange({ disabled: true, value: [0, 0] });
     stubTrackRect(d.track, 0, 100);
-    down(d.track, 80);
-    expect(d.onChange).not.toHaveBeenCalled();
+    await down(d.track, 80);
+    expect(d.onInput).not.toHaveBeenCalled();
   });
 });
 
@@ -696,23 +649,134 @@ describe('SliderElement coincident range thumbs', () => {
 // track's own instead of both landing on the element.
 describe('SliderElement class override', () => {
   it('a conflicting consumer class replaces the track default, single and range', () => {
-    for (const { track } of [mount({ class: 'h-3' }), mountRange({ class: 'h-3' })]) {
+    for (const { track } of [mount({ rootClass: 'h-3' }), mountRange({ rootClass: 'h-3' })]) {
       expect(track.classList.contains('h-3')).toBe(true);
       expect(track.classList.contains('h-2')).toBe(false);
     }
   });
 });
 
-describe('SliderElement — external label (#399)', () => {
-  it('is named through ariaLabelledby; a `<label for>` cannot label the thumb', async () => {
-    const label = document.createElement('label');
-    label.id = 'volume-label';
-    label.htmlFor = 'volume-thumb';
-    label.textContent = 'Volume';
-    document.body.append(label);
-    mount({ ariaLabelledby: 'volume-label', id: 'volume-thumb' });
+describe('SliderElement named from outside (#399)', () => {
+  it('by the element `labelledby` names, or by a `<label for>` the tag, whose click focuses it', () => {
+    document.body.innerHTML = `<span id="v">Volume</span><sb-slider labelledby="v"></sb-slider>
+      <label for="s">Speed</label><sb-slider id="s"></sb-slider>
+      <label for="r">Price</label><sb-slider id="r" mode="range"></sb-slider>`;
+    for (const name of ['Volume', 'Speed', 'Price Minimum', 'Price Maximum']) {
+      expect(page.getByRole('slider', { exact: true, name }).elements()).toHaveLength(1);
+    }
+    document.querySelector('label')!.click();
+    expect(document.activeElement?.closest('sb-slider')?.id).toBe('s');
+  });
+});
 
-    expect(label.control).toBeNull();
-    await expect.element(page.getByRole('slider', { name: 'Volume' })).toBeInTheDocument();
+describe('from HTML alone', () => {
+  const entries = () => [...new FormData(document.querySelector('form')!)];
+
+  it('attributes give one value or a range, its default and its limits', async () => {
+    document.body.innerHTML = `<form>
+      <sb-slider label="Volume" name="v" value="40" step="5" large-step="20"></sb-slider>
+      <sb-slider label="Price" name="p" mode="range" value-lower="20" value-upper="500"></sb-slider>
+      <sb-slider label="All" name="a" mode="range" min="10" max="30"></sb-slider>
+      <sb-slider label="Low" name="l" min="7"></sb-slider>
+    </form>`;
+    const [volume, price, all, low] = document.querySelectorAll('sb-slider');
+    expect([volume!.value, price!.value, all!.value, low!.value]).toEqual([
+      40,
+      [20, 100],
+      [10, 30],
+      7,
+    ]);
+    expect(entries()).toEqual([
+      ['v', '40'],
+      ['p-lower', '20'],
+      ['p-upper', '100'],
+      ['a-lower', '10'],
+      ['a-upper', '30'],
+      ['l', '7'],
+    ]);
+    volume!.focus();
+    await userEvent.keyboard('{PageUp}{ArrowUp}');
+    expect(volume!.value).toBe(65);
+    document.querySelector('form')!.reset();
+    expect(volume!.value).toBe(40);
+  });
+
+  it('styles a range input the author wrote and says `valueText` for it', async () => {
+    document.body.innerHTML = `<form><sb-slider describedby="d">
+      <label>Volume <input type="range" name="v" value="40" step="10"></label>
+    </sb-slider><p id="d">In percent.</p></form>`;
+    const el = document.querySelector('sb-slider')!;
+    const input = document.querySelector('input')!;
+    expect(page.getByRole('slider', { exact: true, name: 'Volume' }).element()).toBe(input);
+    expect(input.getAttribute('aria-describedby')).toBe('d');
+    expect(input.classList).toContain('h-6');
+    el.valueText = (value) => `${value} percent`;
+    await el.updateComplete;
+    expect(input.getAttribute('aria-valuetext')).toBe('40 percent');
+    const heard: unknown[] = [];
+    el.addEventListener('change', (event) => heard.push(event.target, el.value));
+    input.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(heard).toEqual([input, 50]);
+    await expect.poll(() => input.getAttribute('aria-valuetext')).toBe('50 percent');
+    expect(entries()).toEqual([['v', '50']]);
+    el.value = 500;
+    expect([input.value, el.value]).toEqual(['100', 100]);
+  });
+});
+
+describe('slider()', () => {
+  it('reports every move to onInput and the end of one to onChange', async () => {
+    const onChange = vi.fn();
+    const onInput = vi.fn();
+    const host = renderInto(slider({ label: 'Level', onChange, onInput, value: 40 }));
+    const track = host.querySelector<HTMLElement>('[data-slider-track]')!;
+    stubTrackRect(track, 0, 100);
+    await down(track, 50);
+    await moveTo(track, 60);
+    expect(onInput.mock.calls.map(([value]) => value)).toEqual([50, 60]);
+    expect(onChange).not.toHaveBeenCalled();
+    await up(track, 60);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(60, expect.any(Event));
+  });
+
+  it('writes `value` on every render, which undoes a move the host refused', async () => {
+    const template = () => slider({ label: 'Level', mode: 'range', value: [20, 60] });
+    const host = renderInto(template());
+    const el = host.querySelector('sb-slider')!;
+    await key(el.querySelector<HTMLElement>('[role="slider"]')!, 'ArrowRight');
+    expect(el.value).toEqual([21, 60]);
+    render(template(), host);
+    expect(el.value).toEqual([20, 60]);
+  });
+});
+
+// WebKit paints no `box-shadow` on a native range, so a ring would leave it without any indicator.
+describe('the focus indicator of an authored range input', () => {
+  const sheet = document.createElement('link');
+
+  beforeAll(async () => {
+    sheet.rel = 'stylesheet';
+    sheet.href = new URL('../styles.css', import.meta.url).href;
+    const loaded = new Promise((resolve) => sheet.addEventListener('load', resolve));
+    document.head.append(sheet);
+    await loaded;
+  });
+
+  afterAll(() => sheet.remove());
+
+  it('is an outline', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<sb-slider><label>Volume <input type="range"></label></sb-slider>';
+    document.body.append(root);
+    await taskEnd();
+    const input = root.querySelector('input')!;
+    // A key press first: the focus that follows is then shown as the keyboard's.
+    await userEvent.keyboard('{Shift}');
+    input.focus();
+    expect(input.matches(':focus-visible')).toBe(true);
+    const { outlineStyle, outlineWidth } = getComputedStyle(input);
+    expect(outlineStyle).toBe('solid');
+    expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0);
   });
 });

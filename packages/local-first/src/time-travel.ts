@@ -1,5 +1,5 @@
 // Time-travel over the append-only intent log. `project()` (./intent/machine.ts) is a pure function
-// of `(log, entityId)`: it holds no hidden state of its own and reconciles whatever
+// of `(log, entityTable, entityId)`: it holds no hidden state of its own and reconciles whatever
 // `log.base`/`log.intents` it is handed. Reconstructing "what did entity X look like after the Nth
 // mutation" therefore needs no snapshots, no replay engine, and no new reconciliation rule: truncate
 // `intents` to its first `N` entries and hand the result to the existing `project`. This module is
@@ -22,8 +22,8 @@ export function stepCount<V extends object>(log: IntentLog<V>): number {
  * so an out-of-range value (e.g. a stale slider position after the log grows or shrinks) degrades to
  * the nearest valid step instead of throwing. Pure: `log` itself is never mutated.
  *
- * Feed the result into `project(logAtStep(log, step), entityId)` to get that entity's reconciled
- * value as of step `step`; this composition is the whole time-travel mechanism.
+ * Feed the result into `project(logAtStep(log, step), entityTable, entityId)` to get that entity's
+ * reconciled value as of step `step`; this composition is the whole time-travel mechanism.
  */
 export function logAtStep<V extends object>(log: IntentLog<V>, step: number): IntentLog<V> {
   const clamped = Math.min(Math.max(step, 0), log.intents.length);
@@ -35,13 +35,14 @@ export function logAtStep<V extends object>(log: IntentLog<V>, step: number): In
   };
 }
 
-/** Convenience: `project(logAtStep(log, step), entityId)` in one call, for call sites that only
- *  need a single entity's projection at a single step (a panel projecting several entities at once
+/** Convenience: `project(logAtStep(log, step), entityTable, entityId)` in one call, for call sites that
+ *  only need a single entity's projection at a single step (a panel projecting several entities at once
  *  should call `logAtStep` once and `project` per entity instead, to avoid re-slicing per entity). */
 export function projectionAtStep<V extends object>(
   log: IntentLog<V>,
+  entityTable: string,
   entityId: EntityId,
   step: number
 ): ProjectedEntity<V> | undefined {
-  return project(logAtStep(log, step), entityId);
+  return project(logAtStep(log, step), entityTable, entityId);
 }

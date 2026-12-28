@@ -7,21 +7,21 @@
 // `announce` speaks the text through the shared `announce()` regions. It is off by default: an empty
 // state that is part of the page as it loads is read in place.
 import {
+  declaredElement,
+  declareElement,
+  type ElementContent,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
   ref,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
-import {
-  contentOption,
-  contentTemplate,
-  type ElementContent,
-  TemplateElement,
-} from './configuration-element.js';
 
 /** Size axis of `emptyState()`: two steps of the naming spine's `sm`/`md`/`lg` scale, with the same
  * meaning as everywhere else (`lg` is the bigger box). There is no `md` step because there is no
@@ -33,31 +33,53 @@ export type EmptyStateSize = 'lg' | 'sm';
  * that follows its own outline; `1` is excluded because an empty state is never the page title. */
 export type EmptyStateHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
+/** What `<sb-empty-state>` takes: its attributes, its properties and the shared options of
+ * `emptyState()`. */
+export const emptyStateDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The title, as a heading. An attribute takes text; the property also takes a template or a
+     * DOM element. */
+    heading: { type: 'string', rich: true },
+    /** A sentence under the title. The property also takes a template or a DOM element. */
+    description: { type: 'string', rich: true },
+    /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the
+     * page's outline; an empty state is never the page title. */
+    headingLevel: {
+      default: 3,
+      validate: (level: number) => [2, 3, 4, 5, 6].includes(level),
+    },
+    /** `lg` (icon, heading and body) or `sm` (one compact line). */
+    size: { type: ['lg', 'sm'], default: 'lg' },
+    /**
+     * Announce the title and description to screen readers, politely, when the empty state appears
+     * and when a render changes their text. Set it when it answers something the user did, such as a filter
+     * or a search that matches nothing. The action is not announced.
+     */
+    announce: false,
+  },
+  properties: {
+    /** A rendered icon, such as `icon('Users', { size: 'lg' })`, shown dimmed above the title. */
+    icon: undefined as ElementContent | undefined,
+    /** A trailing control, such as a `<button>`. */
+    action: undefined as ElementContent | undefined,
+  },
+  required: ['heading'],
+  rootClass: true,
+});
+
 /** Options for `emptyState()`. */
-export interface EmptyStateOptions {
-  /** An optional trailing control, e.g. `button({...}, 'Clear filters')`. */
-  readonly action?: TemplateResult;
-  /**
-   * Announce the title and description to screen readers, politely, when the empty state appears and
-   * when a render changes their text. Pass `true` when it answers something the user did, such as a
-   * filter or a search that matches nothing. Default `false`. The action is not announced.
-   */
-  readonly announce?: boolean;
+export interface EmptyStateOptions extends Omit<
+  FactoryOptions<typeof emptyStateDeclaration>,
+  'headingLevel'
+> {
   /**
    * Escape-hatch extra classes, merged last through `cn`; once `@statebloom/ui/merge` is loaded, a
    * conflicting utility beats the primitive's own (§9).
    */
-  readonly class?: string;
-  readonly description?: string | TemplateResult;
+  readonly class?: string | undefined;
   /** Heading rank of the title, default `3`. See {@link EmptyStateHeadingLevel}. */
-  readonly headingLevel?: EmptyStateHeadingLevel;
-  /** A rendered icon, e.g. `icon('Users', { size: 'lg' })`, shown dimmed above the title. */
-  readonly icon?: TemplateResult;
-  /** `lg` (icon + heading + body, default) or `sm` (one compact line). */
-  readonly size?: EmptyStateSize;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
-  readonly title: string | TemplateResult;
+  readonly headingLevel?: EmptyStateHeadingLevel | undefined;
 }
 
 const emptyStateBase =
@@ -69,14 +91,14 @@ const emptyStateSizes: Record<EmptyStateSize, string> = {
 };
 
 const titleClasses: Record<EmptyStateSize, string> = {
-  lg: 'text-lg font-semibold text-app-fg mb-2',
+  lg: 'mt-0 mb-2 text-lg font-semibold text-app-fg',
   // Upright, in the muted (not soft) text tone: easier to scan than italic soft text, and
   // consistent with `lg`'s upright title.
-  sm: 'text-sm text-text-muted',
+  sm: 'm-0 text-sm font-normal text-text-muted',
 };
 
 /** Compose the resolved class string for an empty state (exported for callers and tests). */
-export function emptyStateClass(options: EmptyStateOptions): string {
+export function emptyStateClass(options: Pick<EmptyStateOptions, 'class' | 'size'> = {}): string {
   const { size = 'lg', class: extra } = options;
   return cn(emptyStateBase, emptyStateSizes[size], extra);
 }
@@ -89,7 +111,7 @@ const ANNOUNCED_PARTS = ':scope > :not(div)';
 function emptyStateHeading(
   level: EmptyStateHeadingLevel,
   className: string,
-  title: string | TemplateResult
+  title: ElementContent
 ): TemplateResult {
   switch (level) {
     case 2:
@@ -111,27 +133,27 @@ function emptyStateHeading(
  * ```ts
  * emptyState({
  *   icon: icon('Users', { size: 'lg' }),
- *   title: i18n.t('members.empty.title'),
+ *   heading: i18n.t('members.empty.title'),
  *   description: i18n.t('members.empty.body'),
  *   testId: 'member.empty',
  * });
- * emptyState({ size: 'sm', title: i18n.t('crews.empty'), testId: 'crews.empty' });
+ * emptyState({ size: 'sm', heading: i18n.t('crews.empty'), testId: 'crews.empty' });
  * emptyState({
  *   announce: true, // the user filtered the list down to nothing
- *   title: i18n.t('members.noMatch'),
- *   action: button({ on: { click: clearFilters } }, i18n.t('filters.clear')),
+ *   heading: i18n.t('members.noMatch'),
+ *   action: button({ onClick: clearFilters }, i18n.t('filters.clear')),
  * });
  * ```
  */
 export function emptyState(options: EmptyStateOptions): TemplateResult {
-  const { icon, title, description, action, testId, size = 'lg', headingLevel = 3 } = options;
+  const { heading, testId, icon, description, action, size = 'lg', headingLevel = 3 } = options;
   return html`<div
     class=${emptyStateClass(options)}
     data-testid=${testId ?? nothing}
     ${ref(options.announce ? announcesContent(ANNOUNCED_PARTS) : undefined)}
   >
     ${icon ? html`<div class="mb-4 opacity-40">${icon}</div>` : nothing}
-    ${emptyStateHeading(headingLevel, titleClasses[size], title)}
+    ${emptyStateHeading(headingLevel, titleClasses[size], heading)}
     ${
       // The container keeps `text-center` (the title and action want it), but a description
       // sentence, unlike a title or a button label, can run long (e.g. `capacity.empty.body`,
@@ -143,40 +165,27 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
       // and `sm` call sites pass descriptions too, so there is no size for which an unbounded
       // center-set description is the desired result.
       description
-        ? html`<p class="text-sm text-text-muted max-w-[60ch] text-start">${description}</p>`
+        ? html`<p class="m-0 text-sm text-text-muted max-w-[60ch] text-start">${description}</p>`
         : nothing
     }
     ${action ? html`<div class="mt-4">${action}</div>` : nothing}
   </div>`;
 }
 
-/** Configuration for `<sb-empty-state>`: the options of {@link emptyState}, whose regions can also be
- * DOM elements. */
-export interface EmptyStateConfiguration extends Omit<
-  EmptyStateOptions,
-  'action' | 'description' | 'icon' | 'title'
-> {
-  /** An optional trailing control, e.g. a `<button>` or an `<sb-button>`. */
-  readonly action?: ElementContent;
-  /** A sentence under the title. */
-  readonly description?: ElementContent;
-  /** An icon, shown dimmed above the title. */
-  readonly icon?: ElementContent;
-  /** The text of the heading. */
-  readonly title: ElementContent;
-}
-
-/** `<sb-empty-state>`: {@link emptyState} as an element. With `announce: true` it speaks the title and
- * description when it appears and when a new configuration changes them. */
-export class EmptyStateElement extends TemplateElement<EmptyStateConfiguration> {
-  protected template(configuration: EmptyStateConfiguration): TemplateResult {
-    const { action, description, icon, title, ...options } = configuration;
+/** `<sb-empty-state>`: {@link emptyState} as an element. With `announce` it speaks the title and
+ * description when it appears and when they change. */
+export class EmptyStateElement extends /* @__PURE__ */ declaredElement(emptyStateDeclaration) {
+  protected override template(): TemplateResult {
     return emptyState({
-      ...options,
-      ...(action ? { action: contentTemplate(action) } : {}),
-      ...(description ? { description: contentOption(description) } : {}),
-      ...(icon ? { icon: contentTemplate(icon) } : {}),
-      title: contentOption(title),
+      action: this.action,
+      announce: this.announce,
+      class: this.rootClass,
+      description: this.description,
+      heading: this.heading!,
+      headingLevel: this.headingLevel as EmptyStateHeadingLevel,
+      icon: this.icon,
+      size: this.size,
+      testId: this.testId,
     });
   }
 }

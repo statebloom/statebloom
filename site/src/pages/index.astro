@@ -91,11 +91,12 @@ const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.h
       <strong>More than a renderer.</strong> The same repository ships
       <a href="/components/">styled components</a>, a
       <a href="/local-first-sync/">local store that syncs to your server</a>, a router, devtools and
-      testing helpers.
+      testing helpers. The worker store is experimental:
+      <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
     </li>
     <li>
-      <strong>Small, and runs without a build.</strong> The lean entry,
-      <code>@statebloom/view/view</code>, has a budget of {budget} bytes minified and gzipped, which
+      <strong>Small, and runs without a build.</strong> The root entry,
+      <code>@statebloom/view</code>, has a budget of {budget} bytes minified and gzipped, which
       CI enforces, and <a href={NO_BUILD}><code>no-build.html</code></a> runs the counter with no
       bundler.
     </li>

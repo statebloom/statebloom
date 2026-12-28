@@ -2,17 +2,9 @@
 // pages (site/src/pages/composition.astro, site/src/pages/controllers.astro), each a
 // `docgen-example` region (site/scripts/lib/doc-examples.mjs) the page prints as is.
 // composition.test.ts checks what the pages say each one does.
-import {
-  ContextProvider,
-  consume,
-  createContext,
-  defineView,
-  effect,
-  html,
-  signal,
-  type ReactiveController,
-  type ReactiveControllerHost,
-} from '@statebloom/view';
+import { defineView, effect, html, signal } from '@statebloom/view';
+import { ContextProvider, consume, createContext } from '@statebloom/view/context';
+import type { ReactiveController, ReactiveControllerHost } from '@statebloom/view/controllers';
 
 // docgen-example:start context
 type Density = 'compact' | 'comfortable';

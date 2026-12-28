@@ -58,12 +58,12 @@ describe('menuItemClass', () => {
     expect(cls).toContain('data-[submenu]:after:border-current');
   });
 
-  it('replaces the user agent button face and keeps the 24px block floor', () => {
+  it('replaces the user agent button face and keeps the target floor', () => {
     const cls = menuItemClass();
     expect(cls).toContain('bg-transparent');
     expect(cls).toContain('border-0');
     expect(cls).toContain('font-[family-name:inherit]');
-    expect(cls).toContain('min-h-[24px]');
+    expect(cls).toContain('min-h-[var(--sb-target-min,24px)]');
   });
 });
 

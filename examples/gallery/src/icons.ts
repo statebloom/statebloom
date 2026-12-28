@@ -1,10 +1,10 @@
-import { registerIcons, svg } from '@statebloom/view/view';
+import { registerIcons, svg } from '@statebloom/view';
 
 /**
  * The gallery's icon catalog: a few simple glyphs on the 24 by 24 grid that `icon()` draws with
- * `currentColor`. `@statebloom/ui` ships no icons; it names them (`User`, `Calendar`, `ArrowLeft`,
- * `ArrowRight`), and the page supplies the shapes. A section that shows an icon calls
- * `icon('Download', { size: 'sm' })` from `@statebloom/view/view` with one of these names.
+ * `currentColor`. `@statebloom/ui` ships no icon catalog; the page's `User`, `Calendar`, `ArrowLeft`
+ * and `ArrowRight` take the place of the elements' own glyphs. A section that shows an icon calls
+ * `icon('Download', { size: 'sm' })` from `@statebloom/view` with one of these names.
  *
  * `ArrowLeft` and `ArrowRight` are directional, so the date picker's month buttons mirror under
  * right-to-left.

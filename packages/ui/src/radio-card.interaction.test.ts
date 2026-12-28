@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineRadioGroup } from '@statebloom/view';
+import { defineRadioGroup } from '@statebloom/view/primitives';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
 import { between, tab } from './tab.test.support.js';
 

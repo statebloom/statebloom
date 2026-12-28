@@ -1,5 +1,5 @@
 // The interaction-triggered lazy-loading demo: a `defineView` host with a "Load" button that
-// dynamically imports and registers `heavy-panel.ts` through `@statebloom/view`'s
+// dynamically imports and registers `heavy-panel.ts` through `@statebloom/view/async`'s
 // `createLazyComponent`, rendering its pending/error/success states accessibly and moving focus to
 // the newly available region once it exists.
 // The docgen-example:start/:end pair below is extracted verbatim into the generated API
@@ -8,16 +8,8 @@
 // published example cannot drift from the `createLazyComponent` contract. Do not remove or rename
 // the markers without updating the site's EXAMPLE_SOURCES registry.
 // docgen-example:start createLazyComponent
-import {
-  createLazyComponent,
-  createRef,
-  defineView,
-  html,
-  nothing,
-  ref,
-  signal,
-  type LazyComponent,
-} from '@statebloom/view';
+import { createRef, defineView, html, nothing, ref, signal } from '@statebloom/view';
+import { createLazyComponent, type LazyComponent } from '@statebloom/view/async';
 
 /**
  * The demo's own loader: a dynamic `import()` of the code-split chunk, then the imported module's own

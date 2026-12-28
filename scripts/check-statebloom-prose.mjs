@@ -52,6 +52,7 @@ const REFS_BASELINE_REL = 'scripts/statebloom-doc-refs-baseline.json';
 const EXTRA_REFERENCE_DOCS = [
   'packages/create-statebloom/template/README.md',
   'packages/create-statebloom/template/AGENTS.md',
+  'packages/create-statebloom/template-app/README.md',
 ];
 // A violating file with more em-dash lines than this lists the first ones and counts the rest.
 const MAX_DASH_LINES_LISTED = 30;

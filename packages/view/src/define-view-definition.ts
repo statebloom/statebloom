@@ -174,12 +174,7 @@ function resolvePropMaps<P extends ViewProps>(props: P | undefined): PropMaps<P>
     const attrName = declaration?.attribute ?? camelToKebab(key);
     const existingKey = attrToKey.get(attrName);
     if (existingKey !== undefined && existingKey !== key) {
-      throw new Error(
-        `[SB304] defineView: props "${String(existingKey)}" and "${String(key)}" both resolve to the ` +
-          `attribute name "${attrName}" (one of them customized via a declared \`attribute\` name). ` +
-          `Attribute names must be unique within a single defineView call. ` +
-          'See: https://docs.statebloom.dev/diagnostics/#duplicate-attribute-name.'
-      );
+      throw duplicateAttributeError('defineView', existingKey, key, attrName);
     }
     attrToKey.set(attrName, key);
     keyToAttr.set(key, attrName);
@@ -203,6 +198,30 @@ function resolvePropMaps<P extends ViewProps>(props: P | undefined): PropMaps<P>
   };
 }
 
+/** Two `props` of one `owner` call (`defineView`, `declareElement`) with one attribute name. */
+export function duplicateAttributeError(
+  owner: string,
+  first: string,
+  second: string,
+  attrName: string
+): Error {
+  return new Error(
+    `[SB304] ${owner}: props "${first}" and "${second}" both resolve to the ` +
+      `attribute name "${attrName}" (one of them customized via a declared \`attribute\` name). ` +
+      `Attribute names must be unique within a single ${owner} call. ` +
+      'See: https://docs.statebloom.dev/diagnostics/#duplicate-attribute-name.'
+  );
+}
+
+/** One name in both `props` and `properties` of one `owner` call. */
+export function twoChannelsError(owner: string, key: string): Error {
+  return new Error(
+    `[SB305] ${owner}: "${key}" is declared in both props and properties. A name may belong to only ` +
+      `one channel — props (reflected attribute) or properties (rich, property-only). ` +
+      'See: https://docs.statebloom.dev/diagnostics/#input-in-two-channels.'
+  );
+}
+
 /** Reject a name declared in both input channels, and the reserved `content` input name. */
 function assertInputChannels(
   propEntries: readonly [string, ViewPropEntry][],
@@ -214,11 +233,7 @@ function assertInputChannels(
   const propKeySet = new Set(propEntries.map(([key]) => key));
   for (const [key] of propertyEntries) {
     if (propKeySet.has(key)) {
-      throw new Error(
-        `[SB305] defineView: "${key}" is declared in both props and properties. A name may belong to only ` +
-          `one channel — props (reflected attribute) or properties (rich, property-only). ` +
-          'See: https://docs.statebloom.dev/diagnostics/#input-in-two-channels.'
-      );
+      throw twoChannelsError('defineView', key);
     }
   }
   // "content" is reserved on the `inputs` object every `state()`/`template()` receives: it always

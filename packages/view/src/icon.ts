@@ -65,7 +65,7 @@ export interface IconOptions {
 }
 
 /**
- * Resolve the class string for an icon. `stroke-icon` sets `stroke-width: var(--icon-stroke)` from
+ * Resolve the class string for an icon. `stroke-icon` sets `stroke-width: var(--sb-icon-stroke)` from
  * `@statebloom/ui`'s tokens; without that stylesheet it has no rule and the `<svg>`'s own
  * `stroke-width="2"` applies.
  */
@@ -102,7 +102,7 @@ interface RegisteredIcon {
 
 // Module-level source of truth for the registered catalog (mirrors `currentTagPrefix` in
 // define-element.ts). Catalog entries must be authored with this package's own `svg` tag (the
-// SVG-namespaced sibling of `html`, re-exported from the root barrel) so lit-html builds their nodes
+// SVG-namespaced sibling of `html`, exported from the root entry) so lit-html builds their nodes
 // in the SVG namespace when interpolated into `icon()`'s wrapper below.
 const iconCatalog = new Map<string, RegisteredIcon>();
 
@@ -138,13 +138,14 @@ function isIconDefinition(entry: IconCatalogEntry): entry is IconDefinition {
  */
 export function registerIcons(catalog: Readonly<Record<string, IconCatalogEntry>>): void {
   for (const [name, entry] of Object.entries(catalog)) {
-    iconCatalog.set(
-      name,
-      isIconDefinition(entry)
-        ? { directional: entry.directional === true, fragment: entry.fragment }
-        : { directional: false, fragment: entry }
-    );
+    iconCatalog.set(name, registered(entry));
   }
+}
+
+function registered(entry: IconCatalogEntry): RegisteredIcon {
+  return isIconDefinition(entry)
+    ? { directional: entry.directional === true, fragment: entry.fragment }
+    : { directional: false, fragment: entry };
 }
 
 /**
@@ -163,8 +164,6 @@ export function registerIcons(catalog: Readonly<Record<string, IconCatalogEntry>
  * renders a blank fallback in production — see the module header.
  */
 export function icon(name: string, options: IconOptions = {}): TemplateResult {
-  const { ariaLabel } = options;
-  const labelled = ariaLabel !== undefined && ariaLabel !== '';
   const entry = iconCatalog.get(name);
   if (entry === undefined) {
     if (!isProductionEnvironment()) {
@@ -185,6 +184,25 @@ export function icon(name: string, options: IconOptions = {}): TemplateResult {
       });
     }
   }
+  return iconSvg(entry, options);
+}
+
+/**
+ * {@link icon} for an element that has a glyph of its own: the host's catalog entry for `name`, or
+ * `fallback` where the catalog has none when the element draws. Both are sized, hidden or labelled
+ * and mirrored alike.
+ */
+export function iconWithFallback(
+  name: string,
+  fallback: IconCatalogEntry,
+  options: IconOptions = {}
+): TemplateResult {
+  return iconSvg(iconCatalog.get(name) ?? registered(fallback), options);
+}
+
+function iconSvg(entry: RegisteredIcon | undefined, options: IconOptions): TemplateResult {
+  const { ariaLabel } = options;
+  const labelled = ariaLabel !== undefined && ariaLabel !== '';
   const directional = entry?.directional === true;
   // A bare-fragment entry gets no hook attribute (`nothing`) and its fragment is interpolated
   // unwrapped. A directional one is wrapped in the RTL mirror: `scale: -1 1` about the viewBox

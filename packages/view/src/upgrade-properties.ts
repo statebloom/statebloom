@@ -29,7 +29,7 @@ export function takeOwnProperty(host: HTMLElement, name: string): unknown {
  *
  * ```ts
  * connectedCallback(): void {
- *   upgradeProperties(this, ['configuration']);
+ *   upgradeProperties(this, ['messages']);
  * }
  * ```
  */

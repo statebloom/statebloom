@@ -24,7 +24,7 @@
             {
               "name": "collapsible",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -36,7 +36,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             }
           ],
@@ -59,6 +59,14 @@
             },
             {
               "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether every item is disabled: mirrors the `disabled` boolean attribute."
+            },
+            {
+              "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
@@ -76,11 +84,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<AccordionChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -101,7 +116,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -170,11 +185,20 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether this trigger is disabled: mirrors its own `disabled` boolean attribute. An item or a Root that is disabled disables it without setting this."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -252,23 +276,325 @@
           "tagName": "sb-combobox",
           "description": "Default tag registered by `defineCombobox()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "HTMLElementBase"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible `<label>` of the field, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "hide-label",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+              "default": "false",
+              "fieldName": "hideLabel"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the field.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the form submits the chosen option's `value` under.",
+              "default": "''",
+              "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the chosen option, or `''` for none. The attribute sets `defaultValue`, which a form reset restores. Writing the property chooses that option and drops the text being typed.",
+              "default": "''",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The form needs a choice here. Shows a ` *` after the label.",
+              "default": "false",
+              "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "placeholder"
+            },
+            {
+              "name": "empty-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown and spoken when nothing matches the query. Default: the `empty` message.",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "label",
               "type": {
-                "text": "ComboboxConfiguration | null"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "The visible `<label>` of the field, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "hideLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the field."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the form submits the chosen option's `value` under.",
+              "default": "''",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the chosen option, or `''` for none. The attribute sets `defaultValue`, which a form reset restores. Writing the property chooses that option and drops the text being typed.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The form needs a choice here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown and spoken when nothing matches the query. Default: the `empty` message."
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "readonly ComboboxOption[] | undefined"
+              },
+              "description": "The options, in display order. Assign a new array to change them."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ComboboxMessages & ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
             }
           ],
-          "events": [],
+          "events": [
+            {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The native event."
+            },
+            {
+              "name": "change",
+              "type": {
+                "text": "Event"
+              },
+              "description": "The native event."
+            }
+          ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-control-md"
+            },
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],
@@ -293,52 +619,168 @@
           "tagName": "sb-command",
           "description": "Default tag registered by `defineCommand()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "HTMLElementBase"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accessible name of the field and of the results.",
+              "fieldName": "label"
+            },
+            {
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "placeholder"
+            },
+            {
+              "name": "empty-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown when the query matches nothing. Default: the `empty` message.",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "label",
               "type": {
-                "text": "CommandConfiguration | null"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "Accessible name of the field and of the results."
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown when the query matches nothing. Default: the `empty` message."
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "ReadonlyArray<CommandItem> | undefined"
+              },
+              "description": "The rows, in display order."
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "CommandFilter | undefined"
+              },
+              "description": "The match function, in place of a case-insensitive search in `label` and `keywords`. It must be pure: its result is reused while the query, `items` and the function stay the same."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<CommandMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
-          "events": [],
+          "events": [
+            {
+              "name": "query-change",
+              "type": {
+                "text": "CustomEvent<CommandQueryChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "item-activate",
+              "type": {
+                "text": "CustomEvent<CommandItemActivateDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--border"
+              "name": "--sb-border"
             },
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             },
             {
-              "name": "--border-control"
+              "name": "--sb-control-md"
             },
             {
-              "name": "--surface"
+              "name": "--sb-target-min"
             },
             {
-              "name": "--app-fg"
+              "name": "--sb-border-control"
             },
             {
-              "name": "--focus-ring"
+              "name": "--sb-surface"
             },
             {
-              "name": "--text-soft"
+              "name": "--sb-app-fg"
             },
             {
-              "name": "--text-muted"
+              "name": "--sb-focus-ring"
             },
             {
-              "name": "--accent-soft"
+              "name": "--sb-text-soft"
             },
             {
-              "name": "--accent-soft-text"
+              "name": "--sb-text-muted"
+            },
+            {
+              "name": "--sb-accent-soft"
+            },
+            {
+              "name": "--sb-accent-soft-text"
             }
           ],
           "cssStates": []
@@ -367,8 +809,24 @@
           "superclass": {
             "name": "HTMLElementBase"
           },
-          "attributes": [],
-          "members": [],
+          "attributes": [
+            {
+              "name": "placement",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "Placement"
+              },
+              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -399,8 +857,24 @@
           "superclass": {
             "name": "HTMLElementBase"
           },
-          "attributes": [],
-          "members": [],
+          "attributes": [
+            {
+              "name": "placement",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "Placement"
+              },
+              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -461,17 +935,229 @@
           "tagName": "sb-overlay",
           "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "HTMLElementBase"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "default": "false",
+              "fieldName": "open"
+            },
+            {
+              "name": "heading",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible title, and the dialog's accessible name.",
+              "fieldName": "heading"
+            },
+            {
+              "name": "description",
+              "type": {
+                "text": "string"
+              },
+              "description": "A subtitle under the heading, and the dialog's accessible description.",
+              "fieldName": "description"
+            },
+            {
+              "name": "placement",
+              "type": {
+                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
+              },
+              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "default": "'center'",
+              "fieldName": "placement"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg' | 'xl'"
+              },
+              "description": "Width of the surface, or the greatest height of one at `block-end`.",
+              "default": "'md'",
+              "fieldName": "size"
+            },
+            {
+              "name": "alert",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
+              "default": "false",
+              "fieldName": "alert"
+            },
+            {
+              "name": "persistent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
+              "default": "false",
+              "fieldName": "persistent"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "open",
               "type": {
-                "text": "OverlayConfiguration"
+                "text": "boolean"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "heading",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible title, and the dialog's accessible name."
+            },
+            {
+              "kind": "field",
+              "name": "description",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "A subtitle under the heading, and the dialog's accessible description."
+            },
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
+              },
+              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "default": "'center'"
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg' | 'xl'"
+              },
+              "description": "Width of the surface, or the greatest height of one at `block-end`.",
+              "default": "'md'"
+            },
+            {
+              "kind": "field",
+              "name": "alert",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "persistent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "body",
+              "type": {
+                "text": "ElementContent | Node | undefined"
+              },
+              "description": "What the dialog shows under the heading: text, a template or a DOM node you keep updating."
+            },
+            {
+              "kind": "field",
+              "name": "footer",
+              "type": {
+                "text": "ElementContent | Node | undefined"
+              },
+              "description": "What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both."
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "HTMLElement | undefined"
+              },
+              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
+            },
+            {
+              "kind": "field",
+              "name": "fallbackFocus",
+              "type": {
+                "text": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              "description": "Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling."
+            },
+            {
+              "kind": "field",
+              "name": "beforeClose",
+              "type": {
+                "text": "(() => Promise<void> | void) | undefined"
+              },
+              "description": "Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<OverlayMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
           "events": [
@@ -487,19 +1173,31 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--border"
+              "name": "--sb-focus-ring-width"
             },
             {
-              "name": "--surface"
+              "name": "--sb-border"
             },
             {
-              "name": "--app-fg"
+              "name": "--sb-surface"
             },
             {
-              "name": "--text-muted"
+              "name": "--sb-overlay-padding"
             },
             {
-              "name": "--surface-muted"
+              "name": "--spacing"
+            },
+            {
+              "name": "--sb-app-fg"
+            },
+            {
+              "name": "--sb-text-muted"
+            },
+            {
+              "name": "--sb-target-min"
+            },
+            {
+              "name": "--sb-surface-muted"
             }
           ],
           "cssStates": []
@@ -528,7 +1226,14 @@
           "superclass": {
             "name": "HTMLElementBase"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "align",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -536,7 +1241,7 @@
               "type": {
                 "text": "'center' | 'end' | 'start'"
               },
-              "description": "Where, relative to the trigger, the content is aligned."
+              "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected."
             }
           ],
           "events": [],
@@ -585,24 +1290,122 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
-              }
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'select-multiple' | 'select-one'"
+              },
+              "description": "The kind of native `<select>` this is.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
               },
-              "description": "Controlled single value (empty string ⇒ nothing selected). In multiple mode use `values`."
+              "description": "The selected value (empty string ⇒ nothing selected). In multiple mode use `values`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too."
             },
             {
               "kind": "field",
@@ -610,7 +1413,7 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled selection set: the multiple-mode analog of `value`."
+              "description": "The selection set: the multiple-mode analog of `value`."
             },
             {
               "kind": "field",
@@ -631,11 +1434,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<SelectChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -710,7 +1520,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             }
           ],
@@ -721,6 +1531,14 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether this option is disabled: mirrors the `disabled` boolean attribute."
             }
           ],
           "events": [],
@@ -789,11 +1607,32 @@
               }
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number | 'off'"
+              },
+              "description": "How long a success toast without an action stays, in milliseconds, or `off`. 5000 for no value or one that is neither. Not reflected."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ToasterMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],
@@ -820,7 +1659,14 @@
           "superclass": {
             "name": "HTMLElementBase"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "placement",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -828,7 +1674,7 @@
               "type": {
                 "text": "Placement"
               },
-              "description": "The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above."
+              "description": "The preferred side of the trigger. `top` for no value or one that is no placement. A write moves an open popup. Not reflected."
             }
           ],
           "events": [],
@@ -871,18 +1717,113 @@
             {
               "name": "disabled",
               "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "name",
+              "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
               },
-              "description": "Controlled selected value (empty string ⇒ nothing selected)."
+              "description": "The selected value (empty string ⇒ nothing selected). Writing it leaves `defaultValue` alone."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too."
             },
             {
               "kind": "field",
@@ -896,11 +1837,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<RadioGroupChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -927,7 +1875,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             }
           ],
@@ -938,6 +1886,14 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether this radio is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this."
             }
           ],
           "events": [],
@@ -1043,6 +1999,30 @@
           "members": [
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ResizableMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "decreaseLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the generated decrease button; the built-in text without one. Not reflected."
+            },
+            {
+              "kind": "field",
+              "name": "increaseLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the generated increase button; the built-in text without one. Not reflected."
+            },
+            {
+              "kind": "field",
               "name": "orientation",
               "type": {
                 "text": "ResizableOrientation"
@@ -1084,16 +2064,27 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ResizableChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": [
             {
               "name": "collapsed"
@@ -1125,45 +2116,326 @@
           "tagName": "sb-table",
           "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "GridElement"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "caption",
+              "type": {
+                "text": "string"
+              },
+              "description": "The accessible name of the grid.",
+              "fieldName": "caption"
+            },
+            {
+              "name": "row-height",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
+              "fieldName": "rowHeight"
+            },
+            {
+              "name": "viewport-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself.",
+              "fieldName": "viewportHeight"
+            },
+            {
+              "name": "overscan",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8.",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false",
+              "fieldName": "multiselectable"
+            },
+            {
+              "name": "selection-column",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false",
+              "fieldName": "selectionColumn"
+            },
+            {
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given.",
+              "fieldName": "count"
+            },
+            {
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0",
+              "fieldName": "start"
+            },
+            {
+              "name": "global-filter",
+              "type": {
+                "text": "string"
+              },
+              "description": "The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`.",
+              "default": "''",
+              "fieldName": "globalFilter"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "caption",
               "type": {
-                "text": "TableConfiguration<Row>"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "The accessible name of the grid."
+            },
+            {
+              "kind": "field",
+              "name": "rowHeight",
+              "type": {
+                "text": "number | string | undefined"
+              },
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`."
+            },
+            {
+              "kind": "field",
+              "name": "viewportHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+            },
+            {
+              "kind": "field",
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "selectionColumn",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given."
+            },
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "globalFilter",
+              "type": {
+                "text": "string"
+              },
+              "description": "The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "ReadonlyArray<TableColumn<never>> | undefined"
+              },
+              "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "readonly unknown[] | undefined"
+              },
+              "description": "The rows, in order: all of them, or a window of a larger result with `start` and `count`. `null` holds the place of a row that is not loaded. Pass a new array to change them; the same array again is taken as unchanged."
+            },
+            {
+              "kind": "field",
+              "name": "rowId",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next."
+            },
+            {
+              "kind": "field",
+              "name": "rowLabel",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column."
+            },
+            {
+              "kind": "field",
+              "name": "rowAttrs",
+              "type": {
+                "text": "((row: never) => Record<string, string | undefined>) | undefined"
+              },
+              "description": "Attributes for a row, such as `data-task-id`."
+            },
+            {
+              "kind": "field",
+              "name": "rowTestId",
+              "type": {
+                "text": "((row: never) => string | undefined) | undefined"
+              },
+              "description": "The `data-testid` of a row."
+            },
+            {
+              "kind": "field",
+              "name": "selection",
+              "type": {
+                "text": "VirtualListSelection | undefined"
+              },
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+            },
+            {
+              "kind": "field",
+              "name": "keymap",
+              "type": {
+                "text": "GridKeymap | undefined"
+              },
+              "description": "Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when the cursor moves."
+            },
+            {
+              "kind": "field",
+              "name": "gridTemplateColumns",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The widths of the columns, as `grid-template-columns`, without the selection column. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width."
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "((rank: number, count: number) => string) | undefined"
+              },
+              "description": "What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default: the `row` message."
+            },
+            {
+              "kind": "field",
+              "name": "sort",
+              "type": {
+                "text": "TableSortState | null | undefined"
+              },
+              "description": "The sort the headers show, or `null` for none. It follows the user; the element does not sort `rows`."
+            },
+            {
+              "kind": "field",
+              "name": "filters",
+              "type": {
+                "text": "TableColumnFilters | undefined"
+              },
+              "description": "The values each column is filtered by. They mark the headers of the `filterable` columns; the element does not filter `rows`."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<GridMessages & TableMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
           "events": [
             {
-              "name": "sort-change",
-              "type": {
-                "text": "CustomEvent<SortChangeDetail>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
               "name": "row-activate",
               "type": {
-                "text": "CustomEvent<RowActivateDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
-              "name": "edit-commit",
-              "type": {
-                "text": "CustomEvent<EditCommitDetail<Row>>"
+                "text": "CustomEvent<RowActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
               "name": "cursor-change",
               "type": {
-                "text": "CustomEvent<CursorChangeDetail<Row>>"
+                "text": "CustomEvent<CursorChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -1175,16 +2447,16 @@
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "selection-change",
+              "name": "row-preview",
               "type": {
-                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+                "text": "CustomEvent<RowPreviewDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "row-preview",
+              "name": "sort-change",
               "type": {
-                "text": "CustomEvent<RowPreviewDetail<Row>>"
+                "text": "CustomEvent<SortChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }
@@ -1234,7 +2506,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -1263,6 +2535,14 @@
             },
             {
               "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute."
+            },
+            {
+              "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
@@ -1280,11 +2560,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ToggleGroupChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1305,7 +2592,7 @@
             {
               "name": "pressed",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -1317,7 +2604,7 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             }
           ],
@@ -1332,6 +2619,14 @@
             },
             {
               "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this."
+            },
+            {
+              "kind": "field",
               "name": "pressed",
               "type": {
                 "text": "boolean"
@@ -1341,11 +2636,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ToggleChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1389,38 +2691,292 @@
           "tagName": "sb-virtual-list",
           "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "GridElement"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The accessible name of the grid.",
+              "fieldName": "label"
+            },
+            {
+              "name": "row-height",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
+              "fieldName": "rowHeight"
+            },
+            {
+              "name": "viewport-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself.",
+              "fieldName": "viewportHeight"
+            },
+            {
+              "name": "overscan",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8.",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false",
+              "fieldName": "multiselectable"
+            },
+            {
+              "name": "selection-column",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false",
+              "fieldName": "selectionColumn"
+            },
+            {
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given.",
+              "fieldName": "count"
+            },
+            {
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0",
+              "fieldName": "start"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "label",
               "type": {
-                "text": "VirtualListConfiguration<Row>"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "The accessible name of the grid."
+            },
+            {
+              "kind": "field",
+              "name": "rowHeight",
+              "type": {
+                "text": "number | string | undefined"
+              },
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`."
+            },
+            {
+              "kind": "field",
+              "name": "viewportHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+            },
+            {
+              "kind": "field",
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "selectionColumn",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given."
+            },
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "ReadonlyArray<Column<never>> | undefined"
+              },
+              "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "readonly unknown[] | undefined"
+              },
+              "description": "The rows, in order: all of them, or a window of a larger result with `start` and `count`. `null` holds the place of a row that is not loaded. Pass a new array to change them; the same array again is taken as unchanged."
+            },
+            {
+              "kind": "field",
+              "name": "rowId",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next."
+            },
+            {
+              "kind": "field",
+              "name": "rowLabel",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column."
+            },
+            {
+              "kind": "field",
+              "name": "rowAttrs",
+              "type": {
+                "text": "((row: never) => Record<string, string | undefined>) | undefined"
+              },
+              "description": "Attributes for a row, such as `data-task-id`."
+            },
+            {
+              "kind": "field",
+              "name": "rowTestId",
+              "type": {
+                "text": "((row: never) => string | undefined) | undefined"
+              },
+              "description": "The `data-testid` of a row."
+            },
+            {
+              "kind": "field",
+              "name": "selection",
+              "type": {
+                "text": "VirtualListSelection | undefined"
+              },
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+            },
+            {
+              "kind": "field",
+              "name": "keymap",
+              "type": {
+                "text": "GridKeymap | undefined"
+              },
+              "description": "Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when the cursor moves."
+            },
+            {
+              "kind": "field",
+              "name": "gridTemplateColumns",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The widths of the columns, as `grid-template-columns`, without the selection column. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width."
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "((rank: number, count: number) => string) | undefined"
+              },
+              "description": "What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default: the `row` message."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<GridMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
           "events": [
             {
               "name": "row-activate",
               "type": {
-                "text": "CustomEvent<RowActivateDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
-              "name": "edit-commit",
-              "type": {
-                "text": "CustomEvent<EditCommitDetail<Row>>"
+                "text": "CustomEvent<RowActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
               "name": "cursor-change",
               "type": {
-                "text": "CustomEvent<CursorChangeDetail<Row>>"
+                "text": "CustomEvent<CursorChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -1432,16 +2988,9 @@
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "selection-change",
-              "type": {
-                "text": "CustomEvent<SelectionChangeDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
               "name": "row-preview",
               "type": {
-                "text": "CustomEvent<RowPreviewDetail<Row>>"
+                "text": "CustomEvent<RowPreviewDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }

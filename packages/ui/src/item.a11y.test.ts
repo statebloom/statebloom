@@ -21,14 +21,14 @@ afterEach(() => {
 
 describe('item — semantics', () => {
   it('renders a plain container div with no role/tabindex (stays out of the a11y tree)', () => {
-    const el = mount(item({ title: html`<h3>Engineering</h3>` }));
+    const el = mount(item({ heading: html`<h3>Engineering</h3>` }));
     expect(el.tagName).toBe('DIV');
     expect(el.hasAttribute('role')).toBe(false);
     expect(el.hasAttribute('tabindex')).toBe(false);
   });
 
   it('exposes the caller-supplied title (including its heading level) to the a11y tree', () => {
-    const el = mount(item({ title: html`<h3>Engineering</h3>` }));
+    const el = mount(item({ heading: html`<h3>Engineering</h3>` }));
     const heading = el.querySelector('h3');
     expect(heading).not.toBeNull();
     expect(heading?.textContent).toBe('Engineering');
@@ -37,7 +37,7 @@ describe('item — semantics', () => {
   it('exposes an optional description alongside the title', () => {
     const el = mount(
       item({
-        title: html`<h3>Engineering</h3>`,
+        heading: html`<h3>Engineering</h3>`,
         description: html`<p>Builds the platform.</p>`,
       })
     );
@@ -45,7 +45,7 @@ describe('item — semantics', () => {
   });
 
   it('omits description/media/actions wrappers when absent', () => {
-    const el = mount(item({ title: html`<h3>Engineering</h3>` }));
+    const el = mount(item({ heading: html`<h3>Engineering</h3>` }));
     expect(el.querySelector('p')).toBeNull();
     expect(el.querySelector('svg')).toBeNull();
     // The root's sole child is the row div (the `@container` query's descendant; see the row-shape
@@ -56,7 +56,10 @@ describe('item — semantics', () => {
 
   it('renders an optional media slot, wrapped in the shared icon box', () => {
     const el = mount(
-      item({ title: html`<h3>Engineering</h3>`, media: html`<svg data-testid="stub-icon"></svg>` })
+      item({
+        heading: html`<h3>Engineering</h3>`,
+        media: html`<svg data-testid="stub-icon"></svg>`,
+      })
     );
     expect(el.querySelector('[data-testid="stub-icon"]')).not.toBeNull();
   });
@@ -64,7 +67,7 @@ describe('item — semantics', () => {
   it('renders an optional trailing actions slot', () => {
     const el = mount(
       item({
-        title: html`<h3>Engineering</h3>`,
+        heading: html`<h3>Engineering</h3>`,
         actions: html`<button data-testid="edit">Edit</button>`,
       })
     );
@@ -73,9 +76,11 @@ describe('item — semantics', () => {
 
   it('applies data-testid passthrough, and omits it when absent', () => {
     expect(
-      mount(item({ title: html`<h3>x</h3>`, testId: 'discipline.row' })).getAttribute('data-testid')
+      mount(item({ heading: html`<h3>x</h3>`, testId: 'discipline.row' })).getAttribute(
+        'data-testid'
+      )
     ).toBe('discipline.row');
-    expect(mount(item({ title: html`<h3>x</h3>` })).hasAttribute('data-testid')).toBe(false);
+    expect(mount(item({ heading: html`<h3>x</h3>` })).hasAttribute('data-testid')).toBe(false);
   });
 });
 
@@ -86,16 +91,16 @@ describe('itemClass — override contract', () => {
     // affected by a query against itself (in Chromium, a `flex-direction` container-query variant
     // on the same element that declares `@container` never applies), so the row shape lives on a
     // descendant (see the "row shape" describe block below) and is not part of this string.
-    const cls = itemClass({ title: html`<h3>x</h3>` });
+    const cls = itemClass({});
     expect(cls).toContain('@container');
   });
 
   it('appends escape-hatch class last', () => {
-    expect(itemClass({ title: html`<h3>x</h3>`, class: 'p-4' }).endsWith('p-4')).toBe(true);
+    expect(itemClass({ class: 'p-4' }).endsWith('p-4')).toBe(true);
   });
 
   it('lets a conflicting consumer utility deterministically win on the root box', () => {
-    const el = mount(item({ title: html`<h3>x</h3>`, class: 'opacity-50' }));
+    const el = mount(item({ heading: html`<h3>x</h3>`, class: 'opacity-50' }));
     expect(el.className).toContain('opacity-50');
     expect(el.className).toContain('@container');
   });
@@ -104,7 +109,7 @@ describe('itemClass — override contract', () => {
     // The row's `justify-between`/flex-direction container-query variants are owned by the
     // primitive, as pagination.ts's `@sb-sm:` `<li>` classes are: both sit on descendants of
     // the caller-facing root, so tailwind-merge on the top-level `class` passthrough never sees them.
-    const el = mount(item({ title: html`<h3>x</h3>`, class: 'justify-start' }));
+    const el = mount(item({ heading: html`<h3>x</h3>`, class: 'justify-start' }));
     // The root box has no `justify-between` (it lives on the row), so `justify-start` is simply
     // appended there rather than winning a tailwind-merge conflict.
     expect(el.className).not.toContain('justify-between');
@@ -116,12 +121,12 @@ describe('itemClass — override contract', () => {
 
 describe('item — row shape responds to its own container, not the viewport', () => {
   it('establishes container-type on its own root via the `@container` utility', () => {
-    const el = mount(item({ title: html`<h3>x</h3>` }));
+    const el = mount(item({ heading: html`<h3>x</h3>` }));
     expect(el.className).toContain('@container');
   });
 
   it("the row div (root's sole child) carries the flex-direction container-query variants, not `md:`", () => {
-    const el = mount(item({ title: html`<h3>x</h3>` }));
+    const el = mount(item({ heading: html`<h3>x</h3>` }));
     const row = el.firstElementChild;
     expect(row).not.toBeNull();
     expect(row?.className).toContain('flex-col');
@@ -132,7 +137,7 @@ describe('item — row shape responds to its own container, not the viewport', (
 
   it('the actions block responds to the same container via `@sb-lg:justify-end`, not `md:`', () => {
     const el = mount(
-      item({ title: html`<h3>x</h3>`, actions: html`<button data-testid="edit">Edit</button>` })
+      item({ heading: html`<h3>x</h3>`, actions: html`<button data-testid="edit">Edit</button>` })
     );
     const actionsWrapper = el.querySelector('[data-testid="edit"]')?.parentElement;
     expect(actionsWrapper?.className).toContain('@sb-lg:justify-end');
@@ -144,7 +149,7 @@ describe('item — no fixed height on text-bearing nodes (SC 1.4.12)', () => {
   it('never emits a fixed h-* utility anywhere in its rendered subtree', () => {
     const el = mount(
       item({
-        title: html`<h3>Engineering</h3>`,
+        heading: html`<h3>Engineering</h3>`,
         description: html`<p>Builds the platform.</p>`,
         media: html`<svg></svg>`,
         actions: html`<button>Edit</button>`,
@@ -161,7 +166,7 @@ describe('item — no fixed height on text-bearing nodes (SC 1.4.12)', () => {
 // `title`/`description` take `string | TemplateResult`, like `emptyState`.
 describe('item — string title and description', () => {
   it('renders string content in its default non-heading elements', () => {
-    const el = mount(item({ description: 'Builds the product', title: 'Engineering' }));
+    const el = mount(item({ description: 'Builds the product', heading: 'Engineering' }));
     const paragraphs = [...el.querySelectorAll('p')].map((p) => p.textContent);
     expect(paragraphs).toEqual(['Engineering', 'Builds the product']);
     expect(el.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();

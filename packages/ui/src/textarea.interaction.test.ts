@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineTextarea, type TextareaElement } from './textarea.js';
+import { defineTextarea } from './textarea.js';
 import { between, tab } from './tab.test.support.js';
 
 beforeAll(() => defineTextarea());
@@ -12,8 +12,9 @@ describe('textarea with real input', () => {
   it('a label click focuses it, Enter starts a new line and the form gets the text', async () => {
     const onInput = vi.fn();
     const form = document.createElement('form');
-    const element = document.createElement('sb-textarea') as TextareaElement;
-    element.configuration = { label: 'Notes', name: 'notes', onInput };
+    const element = document.createElement('sb-textarea');
+    Object.assign(element, { label: 'Notes', name: 'notes' });
+    element.addEventListener('input', () => onInput(element.value));
     form.append(element);
     document.body.append(form);
     const control = element.querySelector('textarea')!;
@@ -26,8 +27,8 @@ describe('textarea with real input', () => {
   });
 
   it('Tab and Shift+Tab move to the next and previous field', async () => {
-    const element = document.createElement('sb-textarea') as TextareaElement;
-    element.configuration = { label: 'Notes', name: 'notes' };
+    const element = document.createElement('sb-textarea');
+    Object.assign(element, { label: 'Notes', name: 'notes' });
     document.body.append(element);
     const control = element.querySelector('textarea')!;
     const { after, before } = between(element);

@@ -56,6 +56,18 @@ describe('theme.js, right-to-left switch', () => {
   );
 });
 
+describe('theme.js, density switch', () => {
+  it('sets data-density for ?density=compact, beside the theme', () => {
+    const { dataset } = run('?theme=dark&density=compact');
+    expect(dataset.density).toBe('compact');
+    expect(dataset.theme).toBe('dark');
+  });
+
+  it.each(['', '?density=', '?density=cozy'])('leaves the density alone for %j', (search) => {
+    expect(run(search).dataset.density).toBeUndefined();
+  });
+});
+
 describe('theme.js, single-section view', () => {
   it('marks <html> for ?section=<id>, beside the theme', () => {
     const { dataset } = run('?theme=dark&section=tabs');

@@ -3,33 +3,30 @@
 // assertions keep the file a test vitest executes.
 import { describe, expect, it } from 'vitest';
 import type { ProjectionDelta as BoundariesProjectionDelta } from '@statebloom/boundaries';
-import * as root from './index.js';
-import type { DeltaSink, ProjectionDelta } from './index.js';
+import { MountHost } from './controllers.js';
+import { DefineViewFlushLoopError, MountHostFlushLoopError } from './index.js';
+import type { DeltaSink, ProjectionDelta } from './virtual-list-entry.js';
 import type * as overlays from './overlays/index.js';
-import * as view from './view.js';
+import type * as primitives from './primitives.js';
 
 type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 describe('flush-loop error classes', () => {
-  it('root and /view export both error classes the runtime throws', () => {
-    for (const entry of [root, view] as const) {
-      expect(entry.DefineViewFlushLoopError.prototype).toBeInstanceOf(Error);
-      expect(entry.MountHostFlushLoopError.prototype).toBeInstanceOf(Error);
-    }
-    expect(root.MountHostFlushLoopError).toBe(view.MountHostFlushLoopError);
-    expect(root.DefineViewFlushLoopError).toBe(view.DefineViewFlushLoopError);
+  it('the root exports both error classes the runtime throws', () => {
+    expect(DefineViewFlushLoopError.prototype).toBeInstanceOf(Error);
+    expect(MountHostFlushLoopError.prototype).toBeInstanceOf(Error);
   });
 
   it('a MountHost flush loop throws the exported class', () => {
-    const host = new root.MountHost(() => {});
+    const host = new MountHost(() => {});
     host.addController({ hostUpdated: () => host.requestUpdate() });
-    expect(() => host.connect()).toThrow(root.MountHostFlushLoopError);
+    expect(() => host.connect()).toThrow(MountHostFlushLoopError);
   });
 });
 
 describe('ProjectionDelta re-export', () => {
-  it('the root names the same delta type DeltaSink.apply takes', () => {
+  it('/virtual-list names the same delta type DeltaSink.apply takes', () => {
     const same: Equals<ProjectionDelta<string>, BoundariesProjectionDelta<string>> = true;
     const applied: Equals<
       Parameters<DeltaSink<string>['apply']>[0],
@@ -41,10 +38,13 @@ describe('ProjectionDelta re-export', () => {
 
 describe('HTMLElementTagNameMap', () => {
   it('the default-prefix tags resolve to their element classes', () => {
-    const accordion: Equals<HTMLElementTagNameMap['sb-accordion'], root.AccordionElement> = true;
-    const radio: Equals<HTMLElementTagNameMap['sb-radio-group'], root.RadioGroupElement> = true;
-    const toggle: Equals<HTMLElementTagNameMap['sb-toggle'], root.ToggleElement> = true;
-    const resizable: Equals<HTMLElementTagNameMap['sb-resizable'], root.ResizableElement> = true;
+    const accordion: Equals<HTMLElementTagNameMap['sb-accordion'], primitives.AccordionElement> =
+      true;
+    const radio: Equals<HTMLElementTagNameMap['sb-radio-group'], primitives.RadioGroupElement> =
+      true;
+    const toggle: Equals<HTMLElementTagNameMap['sb-toggle'], primitives.ToggleElement> = true;
+    const resizable: Equals<HTMLElementTagNameMap['sb-resizable'], primitives.ResizableElement> =
+      true;
     const select: Equals<HTMLElementTagNameMap['sb-select-item'], overlays.SelectItemElement> =
       true;
     const overlay: Equals<HTMLElementTagNameMap['sb-overlay'], overlays.OverlayElement> = true;

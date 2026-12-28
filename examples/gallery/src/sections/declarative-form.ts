@@ -1,6 +1,6 @@
-import { defineDeclarativeForm, type DeclarativeFormConfiguration } from '@statebloom/ui/forms';
+import { declarativeForm, defineDeclarativeForm } from '@statebloom/ui/forms';
 import type { FormSchemaIssue, FormSchemaResult } from '@statebloom/view/forms';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -38,7 +38,7 @@ export const section: GallerySection = {
   group: 'Forms',
   module: '@statebloom/ui/forms',
   summary:
-    'A form element built from a list of fields and a parse function: it validates on submit and hands the parsed value to onCommit.',
+    'A form element built from a list of fields and a parse function: it validates on submit and hands the parsed value to commit.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous field.' },
     {
@@ -47,10 +47,9 @@ export const section: GallerySection = {
     },
   ],
   render: () => {
-    defineDeclarativeForm(); // registers <sb-declarative-form>, <sb-input> and <sb-textarea>
+    defineDeclarativeForm(); // registers <sb-declarative-form>
     const result = signal('Not submitted yet.');
-    const configuration: DeclarativeFormConfiguration<Contact> = {
-      cancelLabel: 'Cancel',
+    const form = declarativeForm({
       fields: [
         { kind: 'input', label: 'Full name', name: 'name', autocomplete: 'name' },
         {
@@ -76,19 +75,15 @@ export const section: GallerySection = {
       ],
       hideCancel: true,
       initialValues: { email: '', message: '', name: '', topic: '' },
-      onCancel: () => undefined,
-      onCommit: (value) => {
+      commit: (value) => {
         result.set(JSON.stringify(value));
       },
       parse,
       submitLabel: 'Send message',
-    };
-    return html`<div class="gallery-stack gallery-narrow">
-      <h3 class="gallery-label">Four fields, errors on submit</h3>
-      <sb-declarative-form
-        .configuration=${configuration as DeclarativeFormConfiguration}
-      ></sb-declarative-form>
-      ${readout('Submitted', () => result())}
+    });
+    return html`<div class="sb-stack w-full max-w-sm">
+      <h3 class="sb-heading text-sm text-text-muted">Four fields, errors on submit</h3>
+      ${form} ${readout('Submitted', () => result())}
     </div>`;
   },
 };

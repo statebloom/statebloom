@@ -1,6 +1,7 @@
 // The schema-driven declarative form element. A concrete {@link FormAssociatedElement} whose entire
-// shape (fields, labels, parse, commit) is supplied through its `DeclarativeFormConfiguration`, so it
-// carries no domain knowledge: a pure fields/parse/onCommit contract.
+// shape (fields, labels, parse, commit) is supplied through its declared options, so it carries no domain
+// knowledge: a pure fields/parse/commit contract. The options come from `declaredOptions()`, because the
+// element has a base class of its own (ADR-0041 §6).
 //
 // Why this file lives in `@statebloom/ui` and not `@statebloom/view`
 // (`guides/design_system_authoring.md` §5k Rule 1): this element is a composer of
@@ -30,26 +31,52 @@
 // variants. `40rem` equals Tailwind's `sm:` viewport threshold (640px), measured against the form's
 // own box instead of the viewport.
 import {
+  eventType,
   defineElement,
   html,
   ifDefined,
-  live,
+  keyedRepeat,
   nothing,
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
+import {
+  declaredOptions,
+  declareElement,
+  elementFactory,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   FormAssociatedElement,
   formClasses,
+  formMessageSource,
   type FormSchemaIssue,
   type FormSchemaResult,
+  type FormSubmission,
 } from '@statebloom/view/forms';
+import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
 import { fieldLabel, requiredMarker } from '../field-label.js';
-import { defineInput, InputElement, type InputConfiguration } from '../input.js';
+import { input, type InputElement } from '../input.js';
+import type { DeclarativeFormMessages, NumberInputMessages } from '../messages.js';
+import { numberInput, type NumberInputElement } from '../number-input.js';
+import { readPlainNumber } from '../number-text.js';
 import { isSecretAutocomplete } from '../secret-autocomplete.js';
-import { defineTextarea, TextareaElement, type TextareaConfiguration } from '../textarea.js';
+import { textarea, type TextareaElement } from '../textarea.js';
+
+const declarativeFormText: MessageSource<DeclarativeFormMessages & FormMessages> =
+  /* @__PURE__ */ messageSource(
+    {
+      declarativeForm: {
+        cancel: 'Cancel',
+        chooseOption: 'Choose an option.',
+        enterNumber: 'Enter a number.',
+        required: 'required',
+      },
+    },
+    formMessageSource
+  );
 
 type DraftValue = boolean | string | string[];
 type DeclarativeDraft = Record<string, DraftValue>;
@@ -60,16 +87,13 @@ function sameDraftValue(a: DraftValue | undefined, b: DraftValue | undefined): b
     : a === b;
 }
 
-/** The two `@statebloom/ui` primitives this composer nests (§5k Rules 2–4). Kept as one named union so
- * the nested-control cache and the reset propagation below both speak about exactly this set. */
-type NestedControl = InputElement | TextareaElement;
-
 interface AutofillFieldBase extends FieldBase {
   /**
    * WCAG 2.2 SC 1.3.5 Identify Input Purpose. Forwarded verbatim to the rendered control's
    * `autocomplete`, so browsers and password managers can offer a stored value and platforms can
    * offer an emailed one-time code for one-tap fill; see {@link AutocompleteToken}. A field whose
-   * token marks a password, one-time code or payment card is submitted but never restored.
+   * token marks a password, one-time code or payment card is submitted but never restored, and turns
+   * `autocomplete="off"` on for the whole form.
    */
   autocomplete?: AutocompleteToken;
 }
@@ -104,7 +128,7 @@ export type DeclarativeField =
       kind: 'checkboxes';
       options: readonly { label: string; value: string }[];
       /** The word a `required` group's accessible name ends with, since a group has no required state
-       * of its own to expose. Default `'required'`; pass a translated word for a non-English form. */
+       * of its own to expose. Default: the `required` message. */
       requiredLabel?: string;
     })
   | (AutofillFieldBase & {
@@ -128,6 +152,9 @@ export type DeclarativeField =
       type?: 'email' | 'text' | 'url';
     })
   | (AutofillFieldBase & {
+      /** How the number is written: the options of `Intl.NumberFormat`. The draft holds the number as
+       * plain text (`1234.5`) whatever they say. Give a year `{ useGrouping: false }`. */
+      formatOptions?: Intl.NumberFormatOptions;
       kind: 'number';
       min?: number;
       placeholder?: string;
@@ -149,52 +176,81 @@ export type DeclarativeField =
       rows?: number;
     });
 
-/** The `Configuration` type {@link DeclarativeFormElement} is generic over: every field's declarative
- * shape, initial values, submit/cancel copy, and the `parse`/`onCommit`/`onCancel` callbacks that give
- * the otherwise domain-free element its actual behavior. */
-export interface DeclarativeFormConfiguration<CommitValue = unknown> {
-  cancelLabel: string;
-  content?: TemplateResult;
-  disabled?: boolean;
-  fields: readonly DeclarativeField[];
-  hideCancel?: boolean;
-  initialValues: DeclarativeDraft;
-  onCancel: () => void;
-  onCommit: (value: CommitValue) => Promise<void> | void;
-  /**
-   * Called when `onCommit` throws or rejects, with exactly what it threw, so the failure can
-   * be logged or reported; the draft is kept either way. With no callback, or when it returns
-   * nothing, the form shows its generic "Changes were not saved" message.
-   *
-   * Return issues in the `parse` shape to tell the user what went wrong instead, typically from a
-   * server rejection (a 409/422): `{ path: ['title'], message: 'Another task already uses this
-   * title.' }` marks the Title field invalid and shows that text with it; `{ path: [], message }`
-   * shows the text above the fields. The messages are shown verbatim, so phrase them calmly, for the
-   * person filling in the form: say what happened and what they can do, never blame them. An error
-   * that is a bug rather than a rejection may be rethrown here: the form still shows the generic
-   * message, and the error surfaces as an unhandled rejection.
-   */
-  onCommitError?: (error: unknown) => readonly FormSchemaIssue[] | void;
-  onDraftChange?: (draft: Readonly<DeclarativeDraft>) => void;
-  /** Validates the draft on submit (and on blur and edit for a live field). The person filling in
-   * the form reads each issue's `message`: under its field (`path[0]`), or above the fields for an
-   * empty path. An empty `message` shows the generic text; `configureDefaultFormMessages` translates
-   * or replaces both. */
-  parse: (draft: DeclarativeDraft) => FormSchemaResult<CommitValue>;
-  submitLabel: string;
-  /** Optional label shown on the submit button while a commit is in flight; falls back to
-   * `submitLabel` when not provided. The `:state(loading)` custom state on the host is
-   * available for spinner styling regardless of whether this is set. */
-  submittingLabel?: string;
-  testIds?: {
-    cancel?: string;
-    submit?: string;
-  };
-}
+/** The options `<sb-declarative-form>` and `declarativeForm()` take. */
+export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
+  props: {
+    /** The text of the submit button. */
+    submitLabel: { type: 'string' },
+    /** Shown on the submit button while a commit is in flight, in place of `submitLabel`. The element is
+     * `:state(loading)` meanwhile. */
+    submittingLabel: { type: 'string' },
+    /** The text of the cancel button. Default: the `cancel` message, "Cancel". */
+    cancelLabel: { type: 'string' },
+    /** Leaves the cancel button out. */
+    hideCancel: false,
+    /** The name the form around the element submits the values under, as JSON. */
+    name: { default: '', reflect: true },
+    disabled: { default: false, reflect: true },
+    /** The fields take no edits, and their values are still submitted. The element is
+     * `:state(readonly)` meanwhile. */
+    readOnly: { default: false, attribute: 'readonly' },
+  },
+  properties: {
+    /** The fields, in order. Each has a `name` of its own; writing one that is empty or used twice
+     * throws. */
+    fields: undefined as readonly DeclarativeField[] | undefined,
+    /** The value of each field at the start, by name. Other `initialValues` later become what a reset
+     * restores, and the fields the user has not edited take them. */
+    initialValues: undefined as Readonly<DeclarativeDraft> | undefined,
+    /** Validates the values on submit (and on blur and edit for a live field), and returns the value to
+     * commit. The person filling in the form reads each issue's `message`: under its field (`path[0]`),
+     * or above the fields for an empty path. An empty `message` shows the generic text; the `invalid`
+     * message translates or replaces both. */
+    parse: undefined as ((draft: DeclarativeDraft) => FormSchemaResult<unknown>) | undefined,
+    /** Saves the parsed value. The form is busy until the returned promise settles. */
+    commit: undefined as DeclarativeFormCommit | undefined,
+    /**
+     * Called when `commit` throws or rejects, with exactly what it threw, so the failure can
+     * be logged or reported; the draft is kept either way. Without it, or when it returns
+     * nothing, the form shows its generic "Changes were not saved" message.
+     *
+     * Return issues in the `parse` shape to tell the user what went wrong instead, typically from a
+     * server rejection (a 409/422): `{ path: ['title'], message: 'Another task already uses this
+     * title.' }` marks the Title field invalid and shows that text with it; `{ path: [], message }`
+     * shows the text above the fields. The messages are shown verbatim, so phrase them calmly, for the
+     * person filling in the form: say what happened and what they can do, never blame them. An error
+     * that is a bug rather than a rejection may be rethrown here: the form still shows the generic
+     * message, and the error surfaces as an unhandled rejection.
+     */
+    commitError: undefined as ((error: unknown) => readonly FormSchemaIssue[] | void) | undefined,
+    /** Content above the fields. */
+    body: undefined as TemplateResult | undefined,
+    /** The `data-testid` of the two buttons. */
+    testIds: undefined as
+      | { readonly cancel?: string | undefined; readonly submit?: string | undefined }
+      | undefined,
+  },
+  events: {
+    /** The user edited a field, or a reset or the browser replaced the values. */
+    'draft-change': eventType<Readonly<DeclarativeDraft>>(),
+    /** The user pressed Cancel. */
+    'form-cancel': eventType(),
+  },
+  required: ['submitLabel', 'fields', 'initialValues', 'parse', 'commit'],
+  messages: declarativeFormText,
+});
 
-/** The field-name contract, checked when a configuration is assigned so no render can fail on it.
+/** Saves what `parse` returned. A method type, so a function that takes the parsed type fits. */
+type DeclarativeFormCommit = {
+  commit(value: unknown): Promise<void> | void;
+}['commit'];
+
+/** The options as the form uses them, where the required ones are set. */
+type FormOptions = FactoryOptions<typeof declarativeFormDeclaration>;
+
+/** The field-name contract, checked when `fields` is written so no render can fail on it.
  * A name is a non-empty string without a lone surrogate (`encodeURIComponent`, which builds the
- * control and error-slot ids, throws a `URIError` on one) and is unique within the configuration
+ * control and error-slot ids, throws a `URIError` on one) and is unique within the form
  * (the draft, the nested-control cache and the ids are all keyed by it). Any other name is
  * accepted: ids percent-encode it into one token. */
 function assertFieldNames(fields: readonly DeclarativeField[]): void {
@@ -221,6 +277,9 @@ function assertFieldNames(fields: readonly DeclarativeField[]): void {
   }
 }
 
+const isNumberInput = (element: HTMLElement): element is NumberInputElement =>
+  'formatOptions' in element;
+
 /** Whether one of a select's options holds the value `draft` has for it. */
 function holdsOption(
   field: Extract<DeclarativeField, { kind: 'select' }>,
@@ -229,105 +288,111 @@ function holdsOption(
   return field.options.some((option) => option.value === draft[field.name]);
 }
 
-function inputValue(event: Event): string {
-  return (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
-}
-
-// The tags this composer renders its nested `input`/`textarea` primitives under.
-//
-// These are configurable, not literal `sb-input`/`sb-textarea`, because of a hard constraint: the
-// Custom Elements spec forbids binding one constructor to two tag names, and `defineElement`
-// (`packages/view/src/define-element.ts`) enforces that by failing loud in dev/test when it sees the
-// same constructor registered under a second tag. A host that has already bound `InputElement` and
-// `TextareaElement` to its own tags (an application that registers them under its own prefix)
-// would otherwise either throw at boot (whichever registration ran second) or render a tag that is
-// never defined. `dialog()` takes `options.tag` and documents "a host that has already bound
-// `OverlayElement` to its own tag must pass that tag" (`packages/ui/src/dialog.ts`) for the same
-// reason; {@link DeclarativeFormOptions} is that rule here.
-//
-// Module-level (not per-configuration) because the tag choice is a registration-time fact about the
-// application (one composer registration per app), like `configureTagPrefix`'s module-wide
-// source of truth. Threading it through `DeclarativeFormConfiguration` would force every call site
-// to repeat it. The nested tags resolve through the prefix at call time; only an explicit
-// `options.*Tag` (the host-already-bound case above) is remembered.
-let explicitInputTag: `${string}-${string}` | undefined;
-let explicitTextareaTag: `${string}-${string}` | undefined;
-const nestedInputTag = (): `${string}-${string}` => explicitInputTag ?? resolveTag('input');
-const nestedTextareaTag = (): `${string}-${string}` =>
-  explicitTextareaTag ?? resolveTag('textarea');
-
-/** Registration-time options for {@link defineDeclarativeForm}: the tags its nested `@statebloom/ui`
- * primitives are registered and rendered under. See the note above {@link nestedInputTag} for why a
- * host that has already bound these constructors to its own tags must pass them here. */
-export interface DeclarativeFormOptions {
-  readonly inputTag?: `${string}-${string}`;
-  readonly textareaTag?: `${string}-${string}`;
-}
-
-/** A concrete {@link FormAssociatedElement} whose entire shape (fields, labels, parse, commit) comes
- * from its {@link DeclarativeFormConfiguration}, so the element itself carries no domain knowledge.
- * Not self-registering (see file header); register it via {@link defineDeclarativeForm}.
+/**
+ * `<sb-declarative-form>`: a form from a list of fields, with a draft the user edits and a commit.
  *
- * Assigning a configuration throws an `Error` naming the field when a field `name` is empty,
- * contains a lone surrogate or is used by more than one field; the element keeps the previous
- * configuration. The ids it renders embed a per-instance number: read an error slot's id from
+ * ```ts
+ * const form = document.querySelector('sb-declarative-form');
+ * Object.assign(form, { fields, initialValues, parse, commit: save, submitLabel: 'Save' });
+ * form.addEventListener('form-cancel', close);
+ * ```
+ *
+ * The whole shape (fields, labels, `parse`, `commit`) comes from its options, so the element carries no
+ * domain knowledge. The ids it renders embed a per-instance number: read an error slot's id from
  * `fieldErrorId(field)` rather than hard-coding it.
  *
- * One mounted element may be reused for another record: pushing a configuration whose
- * `initialValues` differ (structurally) from the last ones makes them the new baseline that
- * `isDirty` measures against and `resetDraft()` restores. Fields the user has not edited take the
- * new values at once; edited fields keep the user's text and keep the form dirty. Call
- * `resetDraft()` after the push when edits must not carry over to the new record. Re-pushing equal
- * `initialValues` (a refreshed catalog on an open form) changes neither the draft nor the baseline. */
-export class DeclarativeFormElement extends FormAssociatedElement<
-  DeclarativeFormConfiguration,
-  DeclarativeDraft,
-  unknown
-> {
-  /**
-   * The nested `input`/`textarea` primitive rendered for each delegated field, keyed by
-   * `<tag>:<field name>`.
-   *
-   * Why an instance cache rather than a `ref()` directive (§5k Rule 2's "reset must be propagated
-   * explicitly"). Two problems have to be solved at once, and one answer solves both:
-   *
-   *  1. The rendered tag is dynamic (see {@link nestedInputTag}), and lit-html cannot interpolate a
-   *     tag name into a template without `lit-html/directives/static.js`, which this package
-   *     does not depend on (`@statebloom/view` curates the directive surface, and
-   *     `static` is not in it). Creating the element with `document.createElement(tag)` and handing
-   *     the NODE to lit as a child value sidesteps that entirely; lit's `ChildPart` accepts a `Node`
-   *     and, because the identical node is returned on every render, re-commits nothing.
-   *  2. `resetDraft()` does not propagate implicitly. `FormAssociatedElement.configurationIdentity()`
-   *     defaults to `undefined` ("always the same entity"), so re-pushing a configuration whose
-   *     `value` is the freshly reset draft keeps the nested primitive's existing draft (by design,
-   *     so an unrelated re-render cannot clobber in-progress typing). The composer must therefore
-   *     rebuild each nested primitive's draft itself (`resetDraft()`, {@link #configureNested}). That
-   *     needs a live handle on every mounted instance, which this map already is: no second
-   *     mechanism, and no stale-ref bookkeeping (a `ref()` callback fires with `undefined` on
-   *     disconnect and would need its own reconciliation).
-   *
-   * Bounded by the number of distinct `<tag>:<name>` pairs this instance has ever rendered, so a
-   * field that disappears from the configuration leaves one detached element behind until the whole
-   * composer is discarded. It is not pruned, because a field re-appearing (e.g. a login form's
-   * email <-> verify step swap) should get its element back rather than a fresh, empty one.
-   */
-  readonly #nestedControls = new Map<string, NestedControl>();
-  readonly #nestedConfigurations = new WeakMap<
-    NestedControl,
-    readonly (readonly [string, unknown])[]
-  >();
+ * One mounted element may be reused for another record: `initialValues` that differ (structurally) from
+ * the last ones become the new baseline that `isDirty` measures against and `resetDraft()` restores.
+ * Fields the user has not edited take the new values at once; edited fields keep the user's text and
+ * keep the form dirty. Call `resetDraft()` afterwards when edits must not carry over to the new record.
+ * Equal `initialValues` (a refreshed catalog on an open form) change neither the draft nor the baseline.
+ */
+export class DeclarativeFormElement
+  extends /* @__PURE__ */ declaredOptions(
+    declarativeFormDeclaration,
+    FormAssociatedElement<
+      FormOptions,
+      DeclarativeDraft,
+      unknown,
+      DeclarativeFormMessages & FormMessages
+    >
+  )
+{
+  protected override get messageSource(): MessageSource<DeclarativeFormMessages & FormMessages> {
+    return declarativeFormText;
+  }
   /** The `initialValues` the current baseline was built from. A clone, so a host that mutates
    * its object in place and pushes it again still registers as a change. */
   #initialValues: DeclarativeDraft | undefined;
-  /** Nested controls whose own draft must be rebuilt from this form's draft on their next render: a
-   * reset, or a re-baseline that changed their field's value (see {@link #configureNested}). */
-  readonly #resyncControls = new Set<NestedControl>();
+  /** Whether the draft is being replaced from code, which `draft-change` does not report. */
+  #writing = false;
+  /** Every name a secret field has had, for the life of the element: the draft keeps the value of a
+   * field that left `fields`. Declared only, because `checkOption` runs during construction. */
+  declare private secretNames: Set<string> | undefined;
+  /** Values taken from a stored state, to drop if their field turns out to be a secret. */
+  readonly #storedValues = new Map<string, DraftValue>();
 
-  /** Rejects an invalid field name (see {@link assertFieldNames}) before any state changes, so a
-   * rejected configuration leaves the previous one in place. */
-  public override set configuration(value: DeclarativeFormConfiguration) {
-    assertFieldNames(value.fields);
-    super.configuration = value;
+  /** Secrets are noted at each write, because two writes in one task render once. */
+  protected override checkOption(name: string, value: unknown): void {
+    if (name !== 'fields' || value === undefined) {
+      return;
+    }
+    const fields = value as readonly DeclarativeField[];
+    assertFieldNames(fields);
+    for (const field of fields) {
+      if ('autocomplete' in field && isSecretAutocomplete(field.autocomplete)) {
+        (this.secretNames ??= new Set()).add(field.name);
+      }
+    }
+  }
+
+  protected override optionsChanged(): void {
+    const first = this.configurationOrNull === null;
+    const {
+      body,
+      cancelLabel,
+      commit,
+      commitError,
+      fields,
+      hideCancel,
+      initialValues,
+      parse,
+      submitLabel,
+      submittingLabel,
+      testId,
+      testIds,
+    } = this;
+    this.#writing = true;
+    this.configure({
+      body,
+      cancelLabel,
+      commit: commit!,
+      commitError,
+      fields: fields!,
+      hideCancel,
+      initialValues: initialValues!,
+      parse: parse!,
+      submitLabel: submitLabel!,
+      submittingLabel,
+      testId,
+      testIds,
+    });
+    this.#writing = false;
+    // The browser had restored values before there were fields to show them.
+    if (first && this.isDirty) this.draftChanged(this.draft);
+  }
+
+  // The value is made of the options, so those written in this task count.
+  protected override readControl<T>(which: 'current' | 'default', fallback: T): T {
+    this.flushOptions();
+    return super.readControl(which, fallback);
+  }
+
+  protected override writeControl(which: 'current' | 'default', value: unknown): void {
+    this.flushOptions();
+    this.#writing = true;
+    super.writeControl(which, value);
+    this.#writing = false;
   }
 
   /**
@@ -337,6 +402,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * `sb-textarea` is reached through the native control it renders.
    */
   public override focus(options?: FocusOptions): void {
+    this.flushOptions();
     const control = this.querySelector<HTMLElement>(
       'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
     );
@@ -347,25 +413,22 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     control.focus(options);
   }
 
-  protected override cancel(configuration: DeclarativeFormConfiguration): void {
-    configuration.onCancel();
+  protected override cancel(): void {
+    this.emit('form-cancel');
   }
 
-  protected commitValue(
-    value: unknown,
-    configuration: DeclarativeFormConfiguration
-  ): Promise<void> | void {
-    return configuration.onCommit(value);
+  protected commitValue(value: unknown, { commit }: FormOptions): Promise<void> | void {
+    return commit(value);
   }
 
   protected override commitFailed(
     error: unknown,
-    configuration: DeclarativeFormConfiguration
+    { commitError }: FormOptions
   ): readonly FormSchemaIssue[] | void {
-    return configuration.onCommitError?.(error);
+    return commitError?.(error);
   }
 
-  protected createDraft(configuration: DeclarativeFormConfiguration): DeclarativeDraft {
+  protected createDraft(configuration: FormOptions): DeclarativeDraft {
     return structuredClone(configuration.initialValues);
   }
 
@@ -375,63 +438,57 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     );
   }
 
-  /**
-   * §5k Rule 2: propagate the reset into every nested primitive, because nothing else does.
-   *
-   * The base rebuilds only this element's draft and re-renders; the re-render re-pushes each nested
-   * primitive's configuration, but an unflagged (uncontrolled) configuration deliberately keeps the
-   * primitive's existing draft, so without this the user's typed text would survive a form reset.
-   * Each primitive is marked before `super`, so the re-render rebuilds its draft from this form's
-   * reset draft (see {@link #configureNested}). Rebuilding from this form's draft, rather than calling
-   * the primitive's own `resetDraft()`, matters after a re-baseline: the primitive's own
-   * baseline is still the value of the record it was first configured with. A primitive not rendered
-   * by this pass keeps its mark and is rebuilt when it is next rendered.
-   *
-   * `formResetCallback()` (the outer-native-form reset path) and `handleReset` (this form's own
-   * `reset` event) both funnel through here, so one override covers both.
-   */
   public override resetDraft(): void {
-    for (const control of this.#nestedControls.values()) {
-      this.#resyncControls.add(control);
-    }
     this.#clearPartialNumbers();
     super.resetDraft();
   }
 
-  /** The declared number fields' inputs holding text that is not a number yet (`1e`, `-`). Their `value` is `''`, and
-   * so is the draft's, so neither shows that text is there. */
-  #partialNumbers(): HTMLInputElement[] {
+  /** The declared number fields holding text that is not a number (`1e`, `-`). Their `value` is `null`, and
+   * the draft's is `''`, so neither shows that text is there. */
+  #partialNumbers(): NumberInputElement[] {
     // Nothing is rendered, and no configuration readable, before the first configuration.
     if (this.#initialValues === undefined) {
       return [];
     }
-    return this.currentConfiguration.fields.flatMap((field) => {
-      if (field.kind !== 'number') {
-        return [];
-      }
-      const input = this.querySelector<HTMLInputElement>(
-        `[id="${this.fieldControlId(field.name)}"]`
-      );
-      return input?.validity.badInput === true ? [input] : [];
-    });
+    const declared = new Set(
+      this.currentConfiguration.fields
+        .filter((field) => field.kind === 'number')
+        .map(({ name }) => name)
+    );
+    return [...this.querySelectorAll<HTMLElement>('form [name]')].filter(
+      (field): field is NumberInputElement =>
+        isNumberInput(field) && field.validity.badInput && declared.has(field.name)
+    );
   }
 
-  /** Empty the partial number inputs before the draft is replaced: a render would leave one alone
+  /** Empty the partial number fields before the draft is replaced: a render would leave one alone
    * whose new value is `''` too. */
   #clearPartialNumbers(): void {
-    for (const input of this.#partialNumbers()) {
-      input.value = '';
+    for (const field of this.#partialNumbers()) {
+      field.formResetCallback();
     }
   }
 
+  #numberMessages: Partial<NumberInputMessages> | undefined;
+
+  /** The text of the number fields: they say the same of a text that is no number as a submit does. */
+  get #numberText(): Partial<NumberInputMessages> {
+    const { enterNumber } = this.text;
+    // The same object while the text is the same, so that a render writes nothing.
+    if (this.#numberMessages?.notANumber?.('') !== enterNumber) {
+      this.#numberMessages = { notANumber: () => enterNumber };
+    }
+    return this.#numberMessages!;
+  }
+
   /**
-   * Re-baseline when the pushed `initialValues` differ from the last ones (see the class doc). The
-   * base keeps the draft and its pristine baseline for every configuration after the first
-   * (`configurationIdentity()` is `undefined`), which is right for a catalog refresh but would leave a
+   * Re-baseline when the written `initialValues` differ from the last ones (see the class doc). The
+   * base keeps the draft and its pristine baseline for every configuration after the first,
+   * which is right for a catalog refresh but would leave a
    * form reused for another record resetting to, and comparing against, the first record. Fields
    * still equal to the old baseline take the new value; edited fields are kept.
    */
-  protected override configurationChanged(configuration: DeclarativeFormConfiguration): void {
+  protected override configurationChanged(configuration: FormOptions): void {
     const previous = this.#initialValues;
     const next = configuration.initialValues;
     this.#initialValues = structuredClone(next);
@@ -441,80 +498,71 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       return;
     }
     const names = new Set([...Object.keys(previous), ...Object.keys(next)]);
-    if ([...names].every((name) => sameDraftValue(previous[name], next[name]))) {
-      return;
-    }
-    const draft = this.draft;
-    const merged: DeclarativeDraft = structuredClone(next);
-    for (const [name, value] of Object.entries(draft)) {
-      if (!sameDraftValue(value, previous[name])) {
-        merged[name] = value;
-      }
-    }
-    for (const name of names) {
-      if (sameDraftValue(draft[name], merged[name])) {
-        continue;
-      }
-      for (const tag of [nestedInputTag(), nestedTextareaTag()]) {
-        const control = this.#nestedControls.get(`${tag}:${name}`);
-        if (control !== undefined) {
-          this.#resyncControls.add(control);
+    if (![...names].every((name) => sameDraftValue(previous[name], next[name]))) {
+      const merged: DeclarativeDraft = structuredClone(next);
+      for (const [name, value] of Object.entries(this.draft)) {
+        if (!sameDraftValue(value, previous[name])) {
+          merged[name] = value;
         }
       }
+      this.rebaseDraft(next, merged);
     }
-    this.rebaseDraft(next, merged);
+    this.#dropStoredSecrets(next);
   }
 
-  /**
-   * Repair one consequence of nesting that §5k Rule 3 does not name, because it is
-   * imperative-vs-imperative rather than the render-vs-imperative hazard the rule describes.
-   *
-   * `InputElement`/`TextareaElement` are themselves `FormAssociatedElement`s, so each one inherits a
-   * `clearValidation()` that sweeps `this.querySelectorAll('[aria-invalid="true"]')`, and `this` is
-   * the primitive's own host, whose light-DOM child is the same native control this form's base is
-   * managing. The primitive's `#handleInput` calls its own `updateDraft()` (hence that sweep) before
-   * it invokes the `onInput` callback that reaches this class, so by the time `super.updateDraft`
-   * runs its own cleanup pass the `aria-invalid="true"` marker it keys that pass off has already
-   * been stripped by the nested element. The base would then skip the control, and the
-   * `declarative-form-<seq>-<field>-error` token it wrote would survive, pointing at an inline slot the
-   * same re-render removes: a dangling `aria-describedby` idref, visible only in assistive tech.
-   *
-   * Restoring the marker for every field this form still considers invalid hands `super` the DOM
-   * state it wrote and expects to find, so its own merge policy walks the tokens back itself. This
-   * does not re-implement that policy here (`fieldErrorId`'s doc is clear that the base owns it); it
-   * only repairs the precondition the nested element broke.
-   */
-  protected override updateDraft(patch: Partial<DeclarativeDraft>): void {
-    for (const control of this.querySelectorAll<HTMLElement>('[name]')) {
-      const name = control.getAttribute('name');
-      if (name !== null && this.isFieldInvalid(name)) {
-        control.setAttribute('aria-invalid', 'true');
+  /** A field that is first marked as a secret after a stored state filled it goes back to its initial
+   * value. A value the user or the page has changed since is theirs, and stays. */
+  #dropStoredSecrets(initialValues: DeclarativeDraft): void {
+    let draft: DeclarativeDraft | undefined;
+    for (const [name, stored] of this.#storedValues) {
+      if (!this.secretNames?.has(name)) {
+        continue;
+      }
+      this.#storedValues.delete(name);
+      if (!sameDraftValue(this.draft[name], stored)) {
+        continue;
+      }
+      draft ??= { ...this.draft };
+      if (Object.hasOwn(initialValues, name)) {
+        draft[name] = structuredClone(initialValues[name]!);
+      } else {
+        delete draft[name];
       }
     }
-    super.updateDraft(patch);
+    if (draft !== undefined) {
+      this.setDraft(draft);
+    }
   }
 
   /** Fields that validate live (blur-then-live). Email inputs opt in automatically (it is the field
    * where "did I mistype my address?" feedback before submit matters most), and any `input` field
-   * can opt in/out explicitly via `liveValidate`. Other kinds stay submit-only. */
+   * can opt in/out explicitly via `liveValidate`. Other kinds stay submit-only, and so does every
+   * field of a read-only form, which the user cannot correct. */
   protected override liveValidatedFields(): readonly string[] {
+    if (this.readOnly) {
+      return [];
+    }
     return this.currentConfiguration.fields
       .filter((field) => field.kind === 'input' && (field.liveValidate ?? field.type === 'email'))
       .map((field) => field.name);
   }
 
-  /** The configuration's `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
+  /** The `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
    * issue for each number field holding text that is not a number (`parse` sees `''` there, and could
-   * accept it as an empty optional field) and for each required select showing no choice. */
+   * accept it as an empty optional field) and for each required select showing no choice. A read-only
+   * form leaves out these two checks of its own controls, as HTML does for a read-only control. */
   protected parseDraft(draft: DeclarativeDraft): FormSchemaResult<unknown> {
     const parsed = this.currentConfiguration.parse(this.#shownDraft(draft));
+    if (this.readOnly) {
+      return parsed;
+    }
     const issues = this.#partialNumbers().map(({ name }) => ({
-      message: 'Enter a number.',
+      message: this.text.enterNumber,
       path: [name],
     }));
     for (const field of this.currentConfiguration.fields) {
       if (field.kind === 'select' && field.required === true && !holdsOption(field, draft)) {
-        issues.push({ message: 'Choose an option.', path: [field.name] });
+        issues.push({ message: this.text.chooseOption, path: [field.name] });
       }
     }
     if (issues.length === 0) {
@@ -543,14 +591,21 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     return super.serializeFormValue(this.#shownDraft(draft));
   }
 
-  /** The names of the fields whose value is a secret. */
-  #secretFields(): string[] {
-    return this.currentConfiguration.fields
-      .filter((field) => 'autocomplete' in field && isSecretAutocomplete(field.autocomplete))
-      .map((field) => field.name);
+  /** The browser writes a submission value to its session files, so a form that has or had a secret field
+   * passes one only while another form submits it. */
+  protected override formSubmission(): FormSubmission {
+    const submission = super.formSubmission();
+    return this.secretNames === undefined || (this.name !== '' && this.form !== null)
+      ? submission
+      : { ...submission, value: null };
   }
 
-  /** The draft without its secret fields: they are submitted, but never handed to the browser as
+  /** The element came into a form, or left one. */
+  public formAssociatedCallback(): void {
+    this.syncSubmission();
+  }
+
+  /** The draft without its secret fields, past ones included: they are submitted, but never handed to the browser as
    * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
    * a select's value that no option holds, which the submission value leaves out. With neither, this
    * is the submission value already serialised; otherwise the draft is serialised once more. */
@@ -558,17 +613,17 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     draft: DeclarativeDraft,
     formValue: string | null
   ): string | null {
-    const secrets = this.#secretFields();
-    if (secrets.length === 0) {
+    const secrets = this.secretNames;
+    if (secrets === undefined) {
       return this.#shownDraft(draft) === draft ? formValue : super.serializeFormValue(draft);
     }
     return super.serializeFormValue(
-      Object.fromEntries(Object.entries(draft).filter(([name]) => !secrets.includes(name)))
+      Object.fromEntries(Object.entries(draft).filter(([name]) => !secrets.has(name)))
     );
   }
 
   /** A field takes a restored value its kind can hold, also when `initialValues` leaves it out. A
-   * secret field keeps its current value even when the state carries one (stored by an older version).
+   * name that is or was a secret field's keeps its current value even when the state carries one.
    * A draft member that is not a declared field follows the base rule. */
   protected override restoresMember(
     name: string,
@@ -576,7 +631,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     draft: DeclarativeDraft
   ): boolean {
     const field = this.currentConfiguration.fields.find((candidate) => candidate.name === name);
-    if (this.#secretFields().includes(name)) return false;
+    if (this.secretNames?.has(name)) return false;
     switch (field?.kind) {
       case undefined:
         return super.restoresMember(name, value, draft);
@@ -589,53 +644,71 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     }
   }
 
-  /**
-   * §5k Rule 2: a restore that yields a draft is the third draft replacement, after `resetDraft()` and
-   * a re-baseline, so every nested primitive is marked for a rebuild from the restored draft before the
-   * base applies it; the primitive keeps its own stale text otherwise. `restoreDraft` is the single
-   * funnel for both restore timings (before the first configuration no primitive exists yet, so the
-   * marks are empty and the primitives are created from the restored draft), and ordinary typing never
-   * reaches it. An ignored state (`null`) marks nothing. A secret field is rebuilt from its unchanged
-   * current value, so the resync neither restores nor clears it. */
   protected override restoreDraft(
     draft: DeclarativeDraft,
     state: string | null
   ): DeclarativeDraft | null {
-    const restored = super.restoreDraft(draft, state);
+    const restored = this.#mergeState(draft, state);
     if (restored !== null) {
-      for (const control of this.#nestedControls.values()) {
-        this.#resyncControls.add(control);
+      for (const [name, value] of Object.entries(restored)) {
+        if (!sameDraftValue(value, draft[name])) this.#storedValues.set(name, value);
       }
-      this.#clearPartialNumbers();
     }
     return restored;
   }
 
-  protected override draftChanged(draft: DeclarativeDraft): void {
-    this.currentConfiguration.onDraftChange?.(draft);
+  /** A write of `value` or `defaultValue` reads its text like a stored state, but is the page's. */
+  protected override draftWithValue(
+    draft: DeclarativeDraft,
+    value: unknown
+  ): DeclarativeDraft | null {
+    return this.#mergeState(draft, value as string);
   }
 
-  /** Whether the nested native controls currently carry the in-flight marks (see
-   * {@link #syncNestedBusy}). */
-  #nestedBusy = false;
+  #mergeState(draft: DeclarativeDraft, state: string | null): DeclarativeDraft | null {
+    const merged = super.restoreDraft(draft, state);
+    if (merged !== null) this.#clearPartialNumbers();
+    return merged;
+  }
+
+  protected override draftChanged(draft: DeclarativeDraft): void {
+    if (!this.#writing) this.emit('draft-change', draft);
+  }
+
+  /** Whether the nested native controls currently carry the lock marks (see {@link #syncNestedLock}). */
+  #nestedLocked = false;
+
+  /** Whether the fields take no input: the form is `readonly`, or a submit is in flight. */
+  get #locked(): boolean {
+    return this.submitting || this.readOnly;
+  }
 
   /**
-   * While a submit is in flight the form takes no input, but its controls are not natively disabled:
-   * disabling the focused control would drop focus to `<body>`, so a keyboard user who pressed Enter
+   * A `readonly` form, and one with a submit in flight, takes no input. Its controls are not natively
+   * disabled, which would leave their values out of the submission, and
+   * disabling the focused control would also drop focus to `<body>`, so a keyboard user who pressed Enter
    * in a field or on Submit would be sent back to the top of the page, and still be there when a
-   * failed save asks them to fix something. Like `button({ loading })`, each control instead gets
-   * `aria-disabled="true"` and is guarded: a text control is `readonly`, a checkbox click and a
-   * select change are undone, Cancel does nothing, and a second submit is refused by `handleSubmit`.
-   * `disabled` (the configuration's, or a disabled ancestor `<fieldset>`) still disables natively.
+   * failed save asks them to fix something. Each control is instead guarded: a text or number control
+   * is `readonly`, and a checkbox click and a select change are undone. A checkbox and a select have no
+   * `readonly` in HTML, so they say it with `aria-readonly`. While in flight each control also gets
+   * `aria-disabled="true"`, like `button({ loading })`, Cancel does nothing, and a second submit is
+   * refused by `handleSubmit`.
+   * `disabled` (the element's own, or a disabled ancestor `<fieldset>`) still disables natively.
    *
-   * The nested `input`/`textarea` primitives get no configuration for this, so their native control
-   * is marked here, after the render that created it; the primitives bind neither attribute, so
-   * their own renders leave the marks alone.
+   * The nested `input`/`numberInput`/`textarea` primitives have no option for this, so their native control is marked
+   * here, after the render that created it; the primitives bind neither attribute, so their own renders
+   * leave the marks alone.
    */
   protected override requestRender(): void {
     super.requestRender();
+    // Reflected, as HTML reflects it: the browser leaves a form element with the attribute out of
+    // constraint validation. Not before the first configuration, when an upgrade may not have read the
+    // attribute yet.
+    if (this.configurationOrNull !== null && this.hasAttribute('readonly') !== this.readOnly) {
+      this.toggleAttribute('readonly', this.readOnly);
+    }
     this.#syncSelects();
-    this.#syncNestedBusy();
+    this.#syncNestedLock();
     this.#syncHints();
   }
 
@@ -676,9 +749,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
 
   /**
    * Add each hinted field's hint to its control's `aria-describedby`, and take it away when the hint
-   * goes. Like the error token the base writes, this edits single tokens on the rendered control
-   * (see Rule 3 above {@link fieldTemplate}). A template binding, or the nested primitive's own
-   * `hint`, rewrites the whole attribute when a hint appears or goes, which drops the error token.
+   * goes. Like the error token the base writes, this edits single tokens on the rendered control: a
+   * template binding rewrites the whole attribute when a hint appears or goes, which drops the error
+   * token.
    */
   #syncHints(): void {
     const controls = this.querySelectorAll<HTMLElement>('form [name]');
@@ -698,33 +771,43 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     for (const control of controls) {
       const name = control.getAttribute('name')!;
       const hintId = this.#fieldHintId(name);
-      const tokens = (control.getAttribute('aria-describedby') ?? '').split(/\s+/u).filter(Boolean);
+      const field =
+        'describedby' in control
+          ? (control as InputElement | NumberInputElement | TextareaElement)
+          : null;
+      const described =
+        field === null ? control.getAttribute('aria-describedby') : field.describedby;
+      const tokens = (described ?? '').split(/\s+/u).filter(Boolean);
       const wanted = hinted.has(name);
       if (tokens.includes(hintId) === wanted) {
         continue;
       }
-      const next = wanted ? [...tokens, hintId] : tokens.filter((token) => token !== hintId);
-      if (next.length === 0) {
+      const next = (wanted ? [...tokens, hintId] : tokens.filter((token) => token !== hintId)).join(
+        ' '
+      );
+      if (field !== null) {
+        field.describedby = next || undefined;
+      } else if (next === '') {
         control.removeAttribute('aria-describedby');
       } else {
-        control.setAttribute('aria-describedby', next.join(' '));
+        control.setAttribute('aria-describedby', next);
       }
     }
   }
 
-  #syncNestedBusy(): void {
-    const busy = this.submitting;
-    if (!busy && !this.#nestedBusy) {
+  #syncNestedLock(): void {
+    const locked = this.#locked;
+    if (!locked && !this.#nestedLocked) {
       return;
     }
-    this.#nestedBusy = busy;
-    for (const control of this.#nestedControls.values()) {
+    this.#nestedLocked = locked;
+    for (const control of this.querySelectorAll('form [name]')) {
       const native = control.querySelector('input, textarea');
       if (native === null) {
-        continue;
+        continue; // a native control itself
       }
-      native.toggleAttribute('readonly', busy);
-      if (busy) {
+      native.toggleAttribute('readonly', locked);
+      if (this.submitting) {
         native.setAttribute('aria-disabled', 'true');
       } else {
         native.removeAttribute('aria-disabled');
@@ -732,9 +815,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     }
   }
 
-  /** Undo a checkbox toggle while a submit is in flight (see {@link requestRender}). */
-  readonly #guardBusyClick = (event: Event): void => {
-    if (this.submitting) {
+  /** Undo a checkbox toggle while the form is locked (see {@link requestRender}). */
+  readonly #guardLockedClick = (event: Event): void => {
+    if (this.#locked) {
       event.preventDefault();
     }
   };
@@ -746,17 +829,24 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   };
 
   protected template() {
-    const disabled = this.isDisabled() || (this.currentConfiguration.disabled ?? false);
+    const disabled = this.isDisabled();
     const busy = this.submitting ? 'true' : undefined;
     return html`
       <form
+        autocomplete=${this.secretNames === undefined ? nothing : 'off'}
         class="space-y-4 @container"
+        data-testid=${this.currentConfiguration.testId ?? nothing}
         novalidate
         @reset=${this.handleReset}
         @submit=${this.handleSubmit}
       >
-        ${this.currentConfiguration.content ?? nothing} ${this.validationSummary()}
-        ${this.currentConfiguration.fields.map((field) => this.fieldTemplate(field, disabled))}
+        ${this.currentConfiguration.body ?? nothing} ${this.validationSummary()}
+        ${keyedRepeat(
+          this.currentConfiguration.fields,
+          // Its own element per field: a field for a secret stays one as long as it lives.
+          (field) => `${field.kind}:${field.name}`,
+          (field) => this.fieldTemplate(field, disabled)
+        )}
         <div class="flex flex-col gap-2 pt-4 @sb-md:flex-row @sb-md:justify-end">
           ${
             this.currentConfiguration.hideCancel
@@ -770,7 +860,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
                     type="button"
                     @click=${this.#cancelUnlessBusy}
                   >
-                    ${this.currentConfiguration.cancelLabel}
+                    ${this.currentConfiguration.cancelLabel ?? this.text.cancel}
                   </button>
                 `
           }
@@ -814,7 +904,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       return nothing;
     }
     return html`<p
-      class="text-xs text-text-muted"
+      class="text-xs text-text-muted last:my-0"
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.hint`}
       id=${this.#fieldHintId(field.name)}
     >
@@ -841,7 +931,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * the control.
    *
    * §5k Rule 3 (one announcer) makes this the sole error-text renderer for the delegated
-   * `input`/`textarea` kinds too: `errorMessage` is not passed into the nested primitive, which would
+   * `input`/`number`/`textarea` kinds too: `errorMessage` is not passed into the nested primitive, which would
    * render a second `<p role="alert">` (`input.ts`'s error slot) for the same failure. The nested
    * primitive is given `invalid` only.
    */
@@ -851,7 +941,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       return nothing;
     }
     return html`<p
-      class=${formClasses.invalidText}
+      class=${`${formClasses.invalidText} last:my-0`}
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.error`}
       id=${this.fieldErrorId(field.name)}
     >
@@ -859,102 +949,31 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     </p>`;
   }
 
-  /**
-   * Whether `configuration` differs from the last one pushed onto `control`. Callers assign it only
-   * then, and this records it as the new baseline. Every composer render rebuilds each field's configuration, and every assignment makes the
-   * primitive re-render; unchanged fields would otherwise re-render on every keystroke in any field.
-   * Function-valued members (`onInput`) are fresh closures per render but capture only the field name
-   * (part of the control's identity), so they are excluded from the comparison.
-   */
-  #nestedConfigurationChanged(
-    control: NestedControl,
-    configuration: InputConfiguration | TextareaConfiguration
-  ): boolean {
-    const previous = this.#nestedConfigurations.get(control);
-    const entries = Object.entries(configuration).filter(([, v]) => typeof v !== 'function');
-    if (
-      previous !== undefined &&
-      previous.length === entries.length &&
-      entries.every(([k, v], i) => previous[i]![0] === k && Object.is(previous[i]![1], v))
-    ) {
-      return false;
-    }
-    this.#nestedConfigurations.set(control, entries);
-    return true;
-  }
-
-  /**
-   * Push `configuration` onto `control` when it changed, or unconditionally when `control`
-   * is marked for a rebuild (a reset, or a re-baseline). The rebuild goes through the
-   * primitive's documented `controlled` transitions: uncontrolled -> controlled rebuilds its draft
-   * (and its own baseline) from `value`, and the immediate flip back rebuilds once more from the same
-   * final configuration, leaving the primitive uncontrolled with the composer's value. The native
-   * control is re-rendered in place, so focus stays where it was.
-   */
-  #configureNested<C extends InputConfiguration | TextareaConfiguration>(
-    control: NestedControl & { configuration: C },
-    configuration: C
-  ): void {
-    const changed = this.#nestedConfigurationChanged(control, configuration);
-    const resync = this.#resyncControls.delete(control);
-    if (resync) {
-      control.configuration = { ...configuration, controlled: true };
-    }
-    if (changed || resync) {
-      control.configuration = configuration;
-    }
-  }
-
-  /**
-   * The live nested-primitive instance for `field`, created on first use. See {@link #nestedControls}
-   * for why the element is created imperatively and handed to lit as a node rather than authored as a
-   * tag inside the template.
-   */
-  #nestedControl(tag: `${string}-${string}`, field: string): NestedControl {
-    const key = `${tag}:${field}`;
-    const existing = this.#nestedControls.get(key);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const created = document.createElement(tag) as NestedControl;
-    this.#nestedControls.set(key, created);
-    return created;
-  }
-
-  // §5k Rules 2–4: how the two delegated kinds (`input`, `textarea`) are wired, since the failure
+  // §5k Rules 2–4: how the three delegated kinds (`input`, `number`, `textarea`) are wired, since the failure
   // modes here are silent and only show up in assistive tech:
   //
-  //   Rule 2 (draft ownership). This composer keeps the single authoritative draft; the primitive is
-  //     a controlled renderer. It receives `value`/`invalid`/`disabled`/`name`/`testId` as
-  //     configuration and reports edits back through `onInput`. It is not given `controlled: true`:
-  //     that flag exists for a caller whose value has an external source of truth, and using it here
-  //     would make every store-tick re-push clobber a half-filled form (the regression
-  //     `configurationIdentity()`'s `undefined` default exists to prevent). Reset is propagated
-  //     explicitly instead; see `resetDraft()` above.
-  //   Rule 3 (one announcer). Neither `errorMessage` nor `hint` is passed. That matters twice over:
-  //     it keeps `fieldErrorTemplate` the only error text (no second `role="alert"`), and it makes
-  //     the primitive's `aria-describedby` binding resolve to lit's `nothing` on every render; an
-  //     attribute part whose committed value never changes from its initial `nothing` sentinel never
-  //     touches the attribute at all. That is what lets the base's imperative
-  //     `aria-invalid`/`aria-describedby` writes (`applyValidityFromIssues`, which runs before the
-  //     re-render) survive instead of being wiped, and the describedby-merge tests pin it.
-  //   Rule 4 (id is internal). `InputElement`/`TextareaElement` refuse a caller-chosen id by design,
-  //     so no `<label for=...>` wrapper is rendered around them here; the primitive renders its own
-  //     self-contained `<label>`/control pair from `label`. `name` and `data-testid` are the stable
-  //     external hooks and are forwarded verbatim, landing on the inner native control. That inner
-  //     `<input name="…">`/`<textarea name="…">` stays a light-DOM descendant of this form, so the
-  //     base's `querySelectorAll('[name]')` reconciliation pass finds it.
+  //   Rule 2 (draft ownership). This composer keeps the single authoritative draft, and the primitive is
+  //     a controlled renderer: `value` is written on every render, so a reset, a restore and a new record
+  //     reach it like any other change of the draft, and an edit comes back through `onInput`.
+  //   Rule 3 (one announcer). Neither `errorMessage` nor `hint` is passed, which keeps
+  //     `fieldErrorTemplate` the only error text (no second `role="alert"`). The base finds the primitive
+  //     by its `name` and gives it the id of the error through its `describedby` option, and
+  //     {@link #syncHints} adds the hint's. No render passes that option, which would drop those ids.
+  //   Rule 4 (id is internal). The primitives refuse a caller-chosen id by design, so no
+  //     `<label for=...>` wrapper is rendered around them here; each renders its own self-contained
+  //     `<label>`/control pair from `label`. `name` is on the primitive's tag, and `data-testid` on the
+  //     native control inside.
   //
-  // The `checkbox`/`checkboxes`/`select`/`number` branches render raw markup: there is no
+  // The `checkbox`/`checkboxes`/`select` branches render raw markup: there is no
   // `@statebloom/ui` primitive in this catalog with a matching contract for them.
   //
-  // The select/number branches carry `formClasses.userInvalid` (`user-invalid:border-…`)
+  // The select branch carries `formClasses.userInvalid` (`user-invalid:border-…`)
   // unconditionally: `aria-invalid` below is computed from `invalid` (`isFieldInvalid`, the a11y
   // channel), while the border paint follows the browser's own `:user-invalid` match. That is sound
   // because `applyValidityFromIssues` (`form-associated-element.ts`) mirrors the same
   // `validationIssuesByField` entry onto each control's native `setCustomValidity`: the two channels
   // (`invalid` here, native constraint validity there) are driven by one map, so they cannot
-  // disagree, and `:user-invalid` is not a second, independently computed source of truth. The two
+  // disagree, and `:user-invalid` is not a second, independently computed source of truth. The
   // delegated kinds do not use this: the primitives own their invalid border treatment, driven by the
   // `invalid` flag they are handed, which is read from that same map. `formClasses.invalid` is still
   // used by custom form elements.
@@ -964,23 +983,28 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   // while `aria-invalid` says otherwise. `aria-required` is not allowed on a `group`, and on each
   // checkbox it would claim that every option is required, so a `checkboxes` group says it in its name.
   private fieldTemplate(field: DeclarativeField, disabled: boolean) {
-    // In flight: marked and guarded, never natively disabled (see `requestRender`).
+    // Locked: marked and guarded, never natively disabled (see `requestRender`).
     const busy = this.submitting ? 'true' : undefined;
+    const readOnly = this.readOnly ? 'true' : undefined;
     const invalid = this.isFieldInvalid(field.name);
     const value = this.draft[field.name];
     const required = field.required === true ? 'true' : undefined;
     if (field.kind === 'checkbox') {
       return html`
-        <label class="flex items-center gap-2 ${formClasses.label}">
+        <label
+          class="flex items-center gap-2 any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)] ${formClasses.label}"
+        >
           <input
+            class="m-0"
             aria-disabled=${ifDefined(busy)}
+            aria-readonly=${ifDefined(readOnly)}
             aria-required=${ifDefined(required)}
             .checked=${value === true}
             data-testid=${field.testId ?? nothing}
             ?disabled=${disabled}
             name=${field.name}
             type="checkbox"
-            @click=${this.#guardBusyClick}
+            @click=${this.#guardLockedClick}
             @change=${(event: Event) =>
               this.updateDraft({
                 [field.name]: (event.currentTarget as HTMLInputElement).checked,
@@ -994,30 +1018,34 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     if (field.kind === 'checkboxes') {
       const selected = Array.isArray(value) ? value : [];
       return html`
-        <fieldset class="space-y-2" ?disabled=${disabled}>
-          <legend class=${formClasses.label}>
+        <fieldset class="mx-0 space-y-2 border-0 p-0" ?disabled=${disabled}>
+          <legend class=${`${formClasses.label} p-0`}>
             ${field.label}${requiredMarker(field.required)}${
               field.required === true
                 ? html`<span class=${visuallyHiddenClass()}>
-                    ${field.requiredLabel ?? 'required'}</span
+                    ${field.requiredLabel ?? this.text.required}</span
                   >`
                 : nothing
             }
           </legend>
           <div
-            class="grid grid-cols-2 gap-2 rounded border border-[color:var(--border)] bg-[color:var(--surface-muted)] p-3"
+            class="grid grid-cols-2 gap-2 rounded border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)] p-3"
           >
             ${field.options.map(
               (option) => html`
-                <label class="flex items-center gap-2 text-sm font-mono">
+                <label
+                  class="flex items-center gap-2 text-sm font-mono any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]"
+                >
                   <input
+                    class="m-0"
                     aria-disabled=${ifDefined(busy)}
+                    aria-readonly=${ifDefined(readOnly)}
                     .checked=${selected.includes(option.value)}
                     data-testid=${field.testId ?? nothing}
                     name=${field.name}
                     type="checkbox"
                     value=${option.value}
-                    @click=${this.#guardBusyClick}
+                    @click=${this.#guardLockedClick}
                     @change=${() =>
                       this.updateDraft({
                         [field.name]: selected.includes(option.value)
@@ -1035,52 +1063,48 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       `;
     }
 
-    if (field.kind === 'input') {
-      const control = this.#nestedControl(nestedInputTag(), field.name) as InputElement;
-      // Conditional spreads rather than `autocomplete: field.autocomplete`: `exactOptionalPropertyTypes`
-      // (enabled in this repository's tsconfig) rejects assigning an explicit `undefined` to an optional property, and the
-      // primitive's own `ifDefined`/omission behavior is what a missing key is supposed to select.
-      const configuration: InputConfiguration = {
+    if (field.kind === 'input' || field.kind === 'number' || field.kind === 'textarea') {
+      const shared = {
+        autocomplete: field.autocomplete,
         disabled,
         invalid,
         label: field.label,
         name: field.name,
-        onInput: (next: string) => this.updateDraft({ [field.name]: next }),
-        type: field.type ?? 'text',
-        value: typeof value === 'string' ? value : '',
-        ...(field.autocomplete === undefined ? {} : { autocomplete: field.autocomplete }),
-        ...(field.inputmode === undefined ? {} : { inputMode: field.inputmode }),
-        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
-        ...(field.placeholder === undefined ? {} : { placeholder: field.placeholder }),
-        ...(field.required === undefined ? {} : { required: field.required }),
-        ...(field.testId === undefined ? {} : { testId: field.testId }),
+        placeholder: field.placeholder,
+        required: field.required,
+        testId: field.testId,
       };
-      this.#configureNested(control, configuration);
-      return html`<div class="space-y-2">
-        ${control}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
-      </div>`;
-    }
-
-    if (field.kind === 'textarea') {
-      const control = this.#nestedControl(nestedTextareaTag(), field.name) as TextareaElement;
-      const configuration: TextareaConfiguration = {
-        disabled,
-        invalid,
-        label: field.label,
-        name: field.name,
+      if (field.kind === 'number') {
+        return html`<div class="space-y-2">
+          ${numberInput({
+            ...shared,
+            formatOptions: field.formatOptions,
+            messages: this.#numberText,
+            min: field.min,
+            onInput: (next) =>
+              this.updateDraft({ [field.name]: next === null ? '' : String(next) }),
+            step: field.step,
+            value: typeof value === 'string' ? readPlainNumber(value) : null,
+          })}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
+        </div>`;
+      }
+      const text = {
+        ...shared,
         onInput: (next: string) => this.updateDraft({ [field.name]: next }),
-        ...(field.autocomplete === undefined ? {} : { autocomplete: field.autocomplete }),
-        // Default to `rows="3"`; the primitive would otherwise fall through to the browser default
-        // of 2.
-        rows: field.rows ?? 3,
         value: typeof value === 'string' ? value : '',
-        ...(field.placeholder === undefined ? {} : { placeholder: field.placeholder }),
-        ...(field.required === undefined ? {} : { required: field.required }),
-        ...(field.testId === undefined ? {} : { testId: field.testId }),
       };
-      this.#configureNested(control, configuration);
       return html`<div class="space-y-2">
-        ${control}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
+        ${
+          field.kind === 'input'
+            ? input({
+                ...text,
+                inputMode: field.inputmode,
+                maxLength: field.maxLength,
+                type: field.type,
+              })
+            : // The browser default is 2 rows.
+              textarea({ ...text, rows: field.rows ?? 3 })
+        }${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
       </div>`;
     }
 
@@ -1091,108 +1115,82 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       label: field.label,
       required: field.required,
     });
-    if (field.kind === 'select') {
-      return html`
-        <div class="space-y-2">
-          ${label}
-          <select
-            aria-disabled=${ifDefined(busy)}
-            aria-invalid=${invalid ? 'true' : 'false'}
-            aria-required=${ifDefined(required)}
-            autocomplete=${ifDefined(field.autocomplete)}
-            class=${`${formClasses.select} ${formClasses.userInvalid}`}
-            data-testid=${field.testId ?? nothing}
-            ?disabled=${disabled}
-            id=${id}
-            name=${field.name}
-            .value=${typeof value === 'string' ? value : ''}
-            @change=${(event: Event) => {
-              const select = event.currentTarget as HTMLSelectElement;
-              if (this.submitting) {
-                // A select has no `readonly`: put back the value the in-flight submit is saving.
-                select.value = typeof value === 'string' ? value : '';
-                return;
-              }
-              this.updateDraft({ [field.name]: select.value });
-            }}
-          >
-            ${field.options.map(
-              (option) => html`
-                <option
-                  ?disabled=${option.disabled ?? false}
-                  ?selected=${option.value === (typeof value === 'string' ? value : '')}
-                  value=${option.value}
-                >
-                  ${option.label}
-                </option>
-              `
-            )}
-          </select>
-          ${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
-        </div>
-      `;
-    }
-    // `kind: 'number'`: the only remaining raw `<input>` branch. `inputmode`/`maxlength` apply only
-    // to `kind: 'input'`, which returns above, so they are not bound here.
-    // `live`: the input reports `''` for partial text such as `1e`, and writing that `''` back would
-    // erase it. Comparing with the input's own value writes only a draft changed from outside it.
     return html`
       <div class="space-y-2">
         ${label}
-        <input
+        <select
           aria-disabled=${ifDefined(busy)}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-readonly=${ifDefined(readOnly)}
           aria-required=${ifDefined(required)}
           autocomplete=${ifDefined(field.autocomplete)}
-          class=${`${formClasses.input} ${formClasses.userInvalid}`}
+          class=${`${formClasses.select} ${formClasses.userInvalid}`}
           data-testid=${field.testId ?? nothing}
           ?disabled=${disabled}
           id=${id}
-          min=${ifDefined(field.min)}
           name=${field.name}
-          placeholder=${field.placeholder ?? ''}
-          ?readonly=${this.submitting}
-          step=${ifDefined(field.step)}
-          type="number"
-          .value=${live(typeof value === 'string' ? value : '')}
-          @input=${(event: Event) => this.updateDraft({ [field.name]: inputValue(event) })}
-        />
+          .value=${typeof value === 'string' ? value : ''}
+          @change=${(event: Event) => {
+            const select = event.currentTarget as HTMLSelectElement;
+            if (this.#locked) {
+              // A select has no `readonly`: put back the value the form holds.
+              select.value = typeof value === 'string' ? value : '';
+              return;
+            }
+            this.updateDraft({ [field.name]: select.value });
+          }}
+        >
+          ${field.options.map(
+            (option) => html`
+              <option
+                ?disabled=${option.disabled ?? false}
+                ?selected=${option.value === (typeof value === 'string' ? value : '')}
+                value=${option.value}
+              >
+                ${option.label}
+              </option>
+            `
+          )}
+        </select>
         ${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
       </div>
     `;
   }
 }
 
+/**
+ * `<sb-declarative-form>` for a lit template:
+ *
+ * ```ts
+ * declarativeForm({
+ *   fields, initialValues, parse,
+ *   commit: (task) => save(task),
+ *   onFormCancel: () => close(),
+ *   submitLabel: 'Save',
+ * });
+ * ```
+ */
+export const declarativeForm = /* @__PURE__ */ elementFactory(
+  DeclarativeFormElement,
+  'declarative-form'
+);
+
 /** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 §2). Pass an
  * explicit tag to {@link defineDeclarativeForm} to register under another. */
 export const DECLARATIVE_FORM_DEFAULT_TAG = 'sb-declarative-form';
 
 /**
- * Register {@link DeclarativeFormElement} under `tag` (default {@link DECLARATIVE_FORM_DEFAULT_TAG}),
- * together with the nested `input`/`textarea` primitives it composes.
+ * Register {@link DeclarativeFormElement} under `tag` (default {@link DECLARATIVE_FORM_DEFAULT_TAG}).
+ * The `<sb-input>`, `<sb-number-input>` and `<sb-textarea>` it renders register themselves when it first renders one, or keep
+ * the tag they have.
  *
  * Registration is caller-invoked rather than a module-load side effect, so the module stays
  * tree-shakeable; mirrors `defineInput()`. Guarded and idempotent via
  * `defineElement`, so calling it more than once no-ops after the first.
- *
- * Registration-on-compose mirrors `dialog()`'s `defineOverlay(tag)`: a consumer that only ever
- * calls this function gets working nested primitives without separately remembering to register
- * them. **A host that has already bound `InputElement`/`TextareaElement` to its own tags must pass
- * those tags** via `options`; see the note above `nestedInputTag` for why the spec leaves no
- * alternative.
  */
 export function defineDeclarativeForm(
-  tag: `${string}-${string}` = resolveTag('declarative-form'),
-  options: DeclarativeFormOptions = {}
+  tag: `${string}-${string}` = resolveTag('declarative-form')
 ): void {
-  if (options.inputTag !== undefined) {
-    explicitInputTag = options.inputTag;
-  }
-  if (options.textareaTag !== undefined) {
-    explicitTextareaTag = options.textareaTag;
-  }
-  defineInput(nestedInputTag());
-  defineTextarea(nestedTextareaTag());
   defineElement(tag, DeclarativeFormElement);
 }
 

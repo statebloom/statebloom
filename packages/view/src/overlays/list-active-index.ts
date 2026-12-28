@@ -2,8 +2,7 @@
 // pieces of logic those lists share live here; everything else (ARIA pattern, open/close state,
 // grouping, shortcut display, filtering) differs per list and stays in each one.
 //
-// A small helper with no external imports, not a UI primitive (no element, no `configuration`
-// surface); `combobox.ts`, `command-element.ts` and `select.ts` use it. It is not internal:
+// A small helper with no external imports, not a UI primitive (no element, no options); `combobox.ts`, `command-element.ts` and `select.ts` use it. It is not internal:
 // `@statebloom/view/overlays` exports both functions, so treat their signatures as published API.
 
 /** How long the match count of the combobox and the command palette waits after the last keystroke

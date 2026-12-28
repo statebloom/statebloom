@@ -8,11 +8,7 @@
 // Kept in its own file, separate from the per-control `*.a11y.test.ts` suites.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  defineRadioGroup,
-  type RadioGroupChangeDetail,
-  type RadioGroupElement,
-} from './radio-group.js';
+import { defineRadioGroup, type RadioGroupElement } from './radio-group.js';
 import { defineToggleGroup, type ToggleGroupElement } from './toggle-group.js';
 
 beforeAll(() => {
@@ -35,7 +31,7 @@ const key = (target: HTMLElement, k: string): void =>
   void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k }));
 
 function mountRadioGroup(): {
-  changes: RadioGroupChangeDetail[];
+  changes: Array<{ value: string }>;
   radios: HTMLElement[];
 } {
   const el = document.createElement('sb-radio-group') as RadioGroupElement;
@@ -46,9 +42,9 @@ function mountRadioGroup(): {
     radio.textContent = option.label;
     el.append(radio);
   }
-  const changes: RadioGroupChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<RadioGroupChangeDetail>).detail);
+  const changes: Array<{ value: string }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value });
   });
   document.body.append(el);
   return { changes, radios: Array.from(el.querySelectorAll<HTMLElement>('[role="radio"]')) };

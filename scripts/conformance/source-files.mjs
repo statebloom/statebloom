@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path';
 import { COMPONENT_MAP } from '../../site/scripts/lib/component-pages.mjs';
 import { normaliseSource } from './normalise-source.mjs';
 
-const RUNTIME_ENTRY = 'packages/view/src/view.ts';
+const RUNTIME_ENTRY = 'packages/view/src/index.ts';
 const RUNTIME_NAMES = ['computed', 'defineElement', 'defineView', 'effect', 'render', 'signal'];
 
 /**
@@ -85,7 +85,7 @@ export function createSourceIndex(root) {
     const entries = manifest(name);
     const entry =
       entries[subpath === undefined ? '.' : `./${subpath}`]?.default ??
-      entries['./*']?.default.replace('*', subpath);
+      entries['./*']?.default.replaceAll('*', () => subpath);
     if (typeof entry !== 'string' || !entry.endsWith('.js')) return null;
     return join('packages', name, entry.replace('./dist/', 'src/').replace(/\.js$/, '.ts'));
   };

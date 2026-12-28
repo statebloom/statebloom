@@ -168,9 +168,9 @@ export function proseOf(path, text) {
   // Front matter: Markdown `---` block, Astro component script fence `---`.
   out = out.replace(/^---\n[\s\S]*?\n---(?=\n|$)/, blank);
   if (path.endsWith('.astro')) {
-    out = maskMatches(out, /<script\b[\s\S]*?<\/script>/g);
-    out = maskMatches(out, /<style\b[\s\S]*?<\/style>/g);
-    out = maskMatches(out, /<pre\b[\s\S]*?<\/pre>/g);
+    out = maskMatches(out, /<script\b[\s\S]*?<\/script(?:[\s/][^>]*)?>/gi);
+    out = maskMatches(out, /<style\b[\s\S]*?<\/style(?:[\s/][^>]*)?>/gi);
+    out = maskMatches(out, /<pre\b[\s\S]*?<\/pre(?:[\s/][^>]*)?>/gi);
     out = maskCodeBlocks(out);
   } else {
     // Fenced code blocks, line by line (an unclosed fence runs to the end of the file).
@@ -297,6 +297,10 @@ export function corpusOf(root) {
       add(`packages/${name}/${file}`, join(root, 'packages', name, file));
     }
   }
+
+  // The hand-written part of each component page (site/scripts/gen-component-pages.mjs).
+  const usage = join(root, 'site/usage');
+  for (const name of listDir(usage).toSorted()) add(`site/usage/${name}`, join(usage, name));
 
   const pages = join(root, 'site/src/pages');
   if (existsSync(pages)) {

@@ -1,6 +1,6 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TabsElement, type TabsConfiguration, type TabSpec } from './tabs.js';
+import { TabsElement, type TabSpec } from './tabs.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-tabs')) {
@@ -24,11 +24,21 @@ interface Mounted {
   onChange: ReturnType<typeof vi.fn>;
 }
 
-function mount(overrides: Partial<TabsConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-tabs') as TabsElement;
-  document.body.append(el);
+/** `el`, set up before it enters `parent`, reporting each `change` to `onChange`. */
+function setUp(
+  parent: Element,
+  options: Partial<Pick<TabsElement, 'orientation' | 'tabs' | 'value'>> = {}
+): Omit<Mounted, 'buttons'> {
+  const el = document.createElement('sb-tabs');
   const onChange = vi.fn();
-  el.configuration = { onChange, selected: 'one', tabs: BASE_TABS, ...overrides };
+  Object.assign(el, { tabs: BASE_TABS, value: 'one', ...options });
+  el.addEventListener('change', () => onChange(el.value));
+  parent.append(el);
+  return { el, onChange };
+}
+
+function mount(options: Parameters<typeof setUp>[1] = {}): Mounted {
+  const { el, onChange } = setUp(document.body, options);
   const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   if (buttons.length === 0) throw new Error('sb-tabs buttons not rendered');
   return { buttons, el, onChange };
@@ -47,7 +57,7 @@ const byValue = (buttons: HTMLButtonElement[], value: string): HTMLButtonElement
 
 describe('TabsElement a11y', () => {
   it('renders role="tablist" containing role="tab" buttons with correct aria-selected/aria-controls/tabindex', () => {
-    const { el, buttons } = mount({ selected: 'two' });
+    const { el, buttons } = mount({ value: 'two' });
     const tablist = el.querySelector('[role="tablist"]');
     expect(tablist).not.toBeNull();
     expect(buttons).toHaveLength(3);
@@ -74,7 +84,7 @@ describe('TabsElement a11y', () => {
   // primitive's keys at all in this orientation (AC 1). See the "unrelated arrow keys" tests below
   // for the flip side of this assertion.
   it('ArrowRight moves to the next tab (horizontal, default orientation) and wraps past the last tab to the first', () => {
-    const { buttons, onChange } = mount({ selected: 'one' });
+    const { buttons, onChange } = mount({ value: 'one' });
     key(byValue(buttons, 'two'), 'ArrowRight');
     expect(onChange).toHaveBeenLastCalledWith('three');
     key(byValue(buttons, 'three'), 'ArrowRight');
@@ -82,7 +92,7 @@ describe('TabsElement a11y', () => {
   });
 
   it('ArrowLeft moves to the previous tab (horizontal, default orientation) and wraps past the first tab to the last', () => {
-    const { buttons, onChange } = mount({ selected: 'two' });
+    const { buttons, onChange } = mount({ value: 'two' });
     key(byValue(buttons, 'two'), 'ArrowLeft');
     expect(onChange).toHaveBeenLastCalledWith('one');
     key(byValue(buttons, 'one'), 'ArrowLeft');
@@ -93,7 +103,7 @@ describe('TabsElement a11y', () => {
   // untouched (no selection change and no preventDefault, so the browser's own default, e.g. page
   // scroll, still runs).
   it('does not intercept ArrowUp/ArrowDown in horizontal (default) orientation', () => {
-    const { buttons, onChange } = mount({ selected: 'two' });
+    const { buttons, onChange } = mount({ value: 'two' });
     const two = byValue(buttons, 'two');
     const downEvent = new KeyboardEvent('keydown', {
       bubbles: true,
@@ -116,7 +126,7 @@ describe('TabsElement a11y', () => {
 
   // AC 1 flip side: in vertical orientation, Down/Up navigate and Left/Right are untouched.
   it('vertical orientation: ArrowDown/ArrowUp navigate (with wrap) and ArrowLeft/ArrowRight are not intercepted', () => {
-    const { buttons, onChange } = mount({ orientation: 'vertical', selected: 'two' });
+    const { buttons, onChange } = mount({ orientation: 'vertical', value: 'two' });
     key(byValue(buttons, 'two'), 'ArrowDown');
     expect(onChange).toHaveBeenLastCalledWith('three');
     key(byValue(buttons, 'three'), 'ArrowDown');
@@ -149,11 +159,11 @@ describe('TabsElement a11y', () => {
   // AC 2: aria-orientation is emitted for vertical (a real requirement per APG) but omitted for the
   // implicit-default horizontal orientation (avoids redundant/noisy markup).
   it('emits aria-orientation="vertical" only for vertical orientation; omits it for horizontal (implicit default)', () => {
-    const horizontal = mount({ selected: 'one' });
+    const horizontal = mount({ value: 'one' });
     expect(horizontal.el.querySelector('[role="tablist"]')).not.toHaveAttribute('aria-orientation');
 
     document.body.replaceChildren();
-    const vertical = mount({ orientation: 'vertical', selected: 'one' });
+    const vertical = mount({ orientation: 'vertical', value: 'one' });
     expect(vertical.el.querySelector('[role="tablist"]')).toHaveAttribute(
       'aria-orientation',
       'vertical'
@@ -161,25 +171,25 @@ describe('TabsElement a11y', () => {
   });
 
   it('Home jumps to the first tab and End jumps to the last tab, from any tab', () => {
-    const { buttons, onChange } = mount({ selected: 'two' });
+    const { buttons, onChange } = mount({ value: 'two' });
     key(byValue(buttons, 'two'), 'End');
     expect(onChange).toHaveBeenLastCalledWith('three');
     key(byValue(buttons, 'two'), 'Home');
     expect(onChange).toHaveBeenLastCalledWith('one');
   });
 
-  it('Enter/Space (re-)selects the focused tab and fires onChange even when already active', () => {
-    const { buttons, onChange } = mount({ selected: 'two' });
-    const two = byValue(buttons, 'two');
-    key(two, 'Enter');
-    expect(onChange).toHaveBeenLastCalledWith('two');
-    key(two, ' ');
-    expect(onChange).toHaveBeenCalledTimes(2);
-    expect(onChange).toHaveBeenLastCalledWith('two');
+  it('Enter and Space select the focused tab, and report nothing when it is selected', () => {
+    const { buttons, onChange } = mount({ value: 'two' });
+    key(byValue(buttons, 'two'), 'Enter');
+    key(byValue(buttons, 'two'), ' ');
+    expect(onChange).not.toHaveBeenCalled();
+    key(byValue(buttons, 'three'), 'Enter');
+    key(byValue(buttons, 'one'), ' ');
+    expect(onChange.mock.calls).toEqual([['three'], ['one']]);
   });
 
   it('preventDefault is called for handled navigation keys', () => {
-    const { buttons } = mount({ selected: 'one' });
+    const { buttons } = mount({ value: 'one' });
     const event = new KeyboardEvent('keydown', {
       bubbles: true,
       cancelable: true,
@@ -190,13 +200,36 @@ describe('TabsElement a11y', () => {
   });
 
   it('moves DOM focus to the newly-active tab after a keyboard selection change', () => {
-    const { buttons } = mount({ selected: 'one' });
+    const { buttons } = mount({ value: 'one' });
     key(byValue(buttons, 'one'), 'ArrowRight');
     expect(document.activeElement).toBe(byValue(buttons, 'two'));
   });
 
-  it("fires onChange with the clicked tab's value", () => {
-    const { buttons, onChange } = mount({ selected: 'one' });
+  it('fires input, then change, from the tag once its value is the clicked one', () => {
+    const { buttons, el } = mount({ value: 'one' });
+    const heard: string[] = [];
+    for (const type of ['input', 'change']) {
+      el.addEventListener(type, (event) => {
+        heard.push(`${event.type} ${(event.target as TabsElement).value}`);
+      });
+    }
+    byValue(buttons, 'three').click();
+    expect(heard).toEqual(['input three', 'change three']);
+  });
+
+  it('takes its default from the value attribute, also written as HTML', async () => {
+    document.body.innerHTML = '<sb-tabs value="two" label="Sections"></sb-tabs>';
+    const el = document.body.querySelector('sb-tabs')!;
+    el.tabs = BASE_TABS;
+    await el.updateComplete;
+    expect(el.value).toBe('two');
+    expect(el.defaultValue).toBe('two');
+    expect(el.querySelector('[role="tablist"]')).toHaveAttribute('aria-label', 'Sections');
+    expect(el.querySelector('[aria-selected="true"]')!.textContent.trim()).toBe('Two');
+  });
+
+  it("fires change with the clicked tab's value", () => {
+    const { buttons, onChange } = mount({ value: 'one' });
     byValue(buttons, 'three').click();
     expect(onChange).toHaveBeenCalledWith('three');
   });
@@ -207,7 +240,7 @@ describe('TabsElement a11y', () => {
       { content: 'Two', disabled: true, value: 'two' },
       { content: 'Three', value: 'three' },
     ];
-    const { buttons, onChange } = mount({ selected: 'one', tabs });
+    const { buttons, onChange } = mount({ value: 'one', tabs });
     const two = byValue(buttons, 'two');
     // Click: native `disabled` blocks the click from ever reaching the handler.
     two.click();
@@ -222,7 +255,7 @@ describe('TabsElement a11y', () => {
       { content: 'Two', disabled: true, value: 'two' },
       { content: 'Three', value: 'three' },
     ];
-    const { buttons, onChange } = mount({ selected: 'one', tabs });
+    const { buttons, onChange } = mount({ value: 'one', tabs });
     const one = byValue(buttons, 'one');
     one.focus();
     key(one, 'ArrowRight');
@@ -244,7 +277,7 @@ describe('TabsElement a11y', () => {
       { content: 'Three', disabled: true, value: 'three' },
       { content: 'Four', value: 'four' },
     ];
-    const { buttons, onChange } = mount({ selected: 'one', tabs });
+    const { buttons, onChange } = mount({ value: 'one', tabs });
     key(byValue(buttons, 'one'), 'ArrowRight');
     expect(onChange).toHaveBeenLastCalledWith('four');
     // Wraps from the last enabled tab back to the first enabled tab, skipping the disabled pair.
@@ -260,7 +293,7 @@ describe('TabsElement a11y', () => {
       { content: 'Three', value: 'three' },
       { content: 'Four', disabled: true, value: 'four' },
     ];
-    const { buttons, onChange } = mount({ selected: 'two', tabs });
+    const { buttons, onChange } = mount({ value: 'three', tabs });
     key(byValue(buttons, 'three'), 'Home');
     expect(onChange).toHaveBeenLastCalledWith('two');
     key(byValue(buttons, 'two'), 'End');
@@ -278,7 +311,7 @@ describe('TabsElement a11y', () => {
     // All tabs disabled: no tab is natively focusable/clickable by a real user, but each button's own
     // keydown handler must still tolerate being reached (e.g. through programmatic focus) without
     // looping forever searching for a nonexistent enabled tab.
-    const { buttons, onChange } = mount({ selected: 'one', tabs });
+    const { buttons, onChange } = mount({ value: 'one', tabs });
     const one = byValue(buttons, 'one');
     for (const k of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
       expect(() => key(one, k)).not.toThrow();
@@ -294,13 +327,12 @@ describe('TabsElement a11y', () => {
       { content: 'Two', value: 'two' },
       { content: 'Three', disabled: true, value: 'three' },
     ];
-    const { buttons, onChange } = mount({ selected: 'two', tabs });
+    const { buttons, onChange } = mount({ value: 'two', tabs });
     const two = byValue(buttons, 'two');
     expect(() => key(two, 'ArrowRight')).not.toThrow();
-    expect(onChange).toHaveBeenLastCalledWith('two');
-    onChange.mockClear();
     expect(() => key(two, 'ArrowLeft')).not.toThrow();
-    expect(onChange).toHaveBeenLastCalledWith('two');
+    expect(two).toHaveAttribute('aria-selected', 'true');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('mirrors selected/disabled state via data-selected/data-disabled bare-presence attributes', () => {
@@ -309,7 +341,7 @@ describe('TabsElement a11y', () => {
       { content: 'Two', disabled: true, value: 'two' },
       { content: 'Three', value: 'three' },
     ];
-    const { buttons } = mount({ selected: 'one', tabs });
+    const { buttons } = mount({ value: 'one', tabs });
     const one = byValue(buttons, 'one');
     const two = byValue(buttons, 'two');
     const three = byValue(buttons, 'three');
@@ -324,7 +356,7 @@ describe('TabsElement a11y', () => {
     expect(three).not.toHaveAttribute('data-disabled');
   });
 
-  it('renders nothing before configuration is set', () => {
+  it('renders nothing before tabs are set', () => {
     const el = document.createElement('sb-tabs');
     document.body.append(el);
     expect(el.querySelector('[role="tablist"]')).toBeNull();
@@ -338,20 +370,21 @@ describe('TabsElement a11y', () => {
       { content: 'C', value: 'c' },
     ];
 
-    it('exactly one enabled tab is Tab-reachable when selected is disabled or missing', () => {
-      const m = mount({ selected: 'a', tabs: withDisabledSelected });
+    it('exactly one enabled tab is Tab-reachable when the value is disabled or missing', async () => {
+      const m = mount({ value: 'a', tabs: withDisabledSelected });
       expect(tabIndexes(m.buttons)).toEqual([-1, 0, -1]);
-      const missing = mount({ selected: 'missing', tabs: BASE_TABS });
+      const missing = mount({ value: 'missing', tabs: BASE_TABS });
       expect(tabIndexes(missing.buttons)).toEqual([0, -1, -1]);
-      // Removed dynamically while the controlled value stays.
-      const { el } = mount({ selected: 'two', tabs: BASE_TABS });
-      el.configuration = { selected: 'two', tabs: BASE_TABS.filter((t) => t.value !== 'two') };
+      // Removed dynamically while the value stays.
+      const { el } = mount({ value: 'two', tabs: BASE_TABS });
+      el.tabs = BASE_TABS.filter((t) => t.value !== 'two');
+      await el.updateComplete;
       const after = Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
       expect(tabIndexes(after)).toEqual([0, -1]);
     });
 
     it('keyboard: fallback tab is the entry; arrows/Home/End reach and select enabled tabs only', () => {
-      const { buttons, onChange } = mount({ selected: 'a', tabs: withDisabledSelected });
+      const { buttons, onChange } = mount({ value: 'a', tabs: withDisabledSelected });
       const entry = byValue(buttons, 'b');
       expect(entry.tabIndex).toBe(0);
       entry.focus(); // what Tab does when it lands on the sole tab stop
@@ -366,8 +399,8 @@ describe('TabsElement a11y', () => {
       expect(onChange).toHaveBeenLastCalledWith('c');
     });
 
-    it('fallback never selects or emits onChange; all-disabled stays inert', () => {
-      const { buttons, onChange } = mount({ selected: 'a', tabs: withDisabledSelected });
+    it('fallback never selects or fires change; all-disabled stays inert', () => {
+      const { buttons, onChange } = mount({ value: 'a', tabs: withDisabledSelected });
       expect(buttons.map((b) => b.getAttribute('aria-selected'))).toEqual([
         'true',
         'false',
@@ -375,7 +408,7 @@ describe('TabsElement a11y', () => {
       ]);
       expect(onChange).not.toHaveBeenCalled();
       const inert = mount({
-        selected: 'a',
+        value: 'a',
         tabs: withDisabledSelected.map((t) => ({ ...t, disabled: true })),
       });
       expect(tabIndexes(inert.buttons)).toEqual([-1, -1, -1]);

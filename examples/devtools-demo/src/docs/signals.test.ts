@@ -5,6 +5,7 @@ import {
   batchedWrites,
   derived,
   FilterPanel,
+  pricesOncePerFrame,
   readAndWrite,
   ticker,
   writesRunEffectsInOrder,
@@ -31,6 +32,18 @@ describe('the Signals page samples', () => {
     const seen: number[] = [];
     const stop = batchedWrites((value) => seen.push(value));
     expect(seen).toEqual([3, 30]);
+    stop();
+  });
+
+  it('runs it once per frame for messages written through a frame writer', async () => {
+    const seen: number[] = [];
+    const source = new EventTarget();
+    const { stop, trades } = pricesOncePerFrame((value) => seen.push(value), source);
+    for (const data of [3, 4, 5]) source.dispatchEvent(new MessageEvent('message', { data }));
+    expect(seen).toEqual([0]);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(seen).toEqual([0, 5]);
+    expect(trades()).toBe(3);
     stop();
   });
 

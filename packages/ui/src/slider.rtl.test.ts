@@ -1,11 +1,6 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import {
-  SliderElement,
-  type RangeSliderConfiguration,
-  type SingleSliderConfiguration,
-} from './slider.js';
+import { defineSlider, type SliderElement } from './slider.js';
 
 // The slider's three-part direction-sensitive system, asserted as a unit:
 //   1. the inline inset that positions the range/thumbs/marks (`inset-inline-start`, which mirrors
@@ -17,11 +12,7 @@ import {
 // (`ArrowUp`/`ArrowDown`, `PageUp`/`PageDown`, `Home`/`End`): a suite that only asserted the
 // inversion would also pass if every axis had been inverted.
 
-beforeAll(() => {
-  if (!customElements.get('sb-slider-rtl')) {
-    customElements.define('sb-slider-rtl', SliderElement);
-  }
-});
+beforeAll(() => defineSlider());
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -36,28 +27,32 @@ interface Mounted {
   track: HTMLElement;
 }
 
-function mount(overrides: Partial<SingleSliderConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-slider-rtl') as SliderElement;
+function mount(overrides: Partial<SliderElement> = {}): Mounted {
+  const el = document.createElement('sb-slider') as SliderElement;
   document.body.append(el);
   const onChange = vi.fn();
-  el.configuration = { max: 100, min: 0, onChange, step: 10, value: 40, ...overrides };
+  Object.assign(el, { max: 100, min: 0, step: 10, value: 40, ...overrides });
+  el.focus(); // does the pending render
+  el.addEventListener('input', () => onChange(el.value));
   const thumb = el.querySelector<HTMLElement>('[data-slider-thumb]');
   const track = el.querySelector<HTMLElement>('[data-slider-track]');
   if (!thumb || !track) throw new Error('slider thumb/track not rendered');
   return { el, onChange, thumb, track };
 }
 
-function mountRange(overrides: Partial<RangeSliderConfiguration> = {}): {
+function mountRange(overrides: Partial<SliderElement> = {}): {
   el: SliderElement;
   lower: HTMLElement;
   onChange: ReturnType<typeof vi.fn>;
   track: HTMLElement;
   upper: HTMLElement;
 } {
-  const el = document.createElement('sb-slider-rtl') as SliderElement;
+  const el = document.createElement('sb-slider') as SliderElement;
   document.body.append(el);
   const onChange = vi.fn();
-  el.configuration = { max: 100, min: 0, onChange, step: 10, value: [20, 80], ...overrides };
+  Object.assign(el, { max: 100, min: 0, step: 10, mode: 'range', value: [20, 80], ...overrides });
+  el.focus(); // does the pending render
+  el.addEventListener('input', () => onChange(el.value));
   const thumbs = el.querySelectorAll<HTMLElement>('[data-slider-thumb]');
   const track = el.querySelector<HTMLElement>('[data-slider-track]');
   const [lower, upper] = [thumbs[0], thumbs[1]];
@@ -124,10 +119,12 @@ describe('slider horizontal arrow keys under dir=rtl', () => {
     const island = document.createElement('div');
     island.setAttribute('dir', 'ltr');
     document.body.append(island);
-    const el = document.createElement('sb-slider-rtl') as SliderElement;
+    const el = document.createElement('sb-slider') as SliderElement;
     island.append(el);
     const onChange = vi.fn();
-    el.configuration = { max: 100, min: 0, onChange, step: 10, value: 40 };
+    Object.assign(el, { max: 100, min: 0, step: 10, value: 40 });
+    el.focus(); // does the pending render
+    el.addEventListener('input', () => onChange(el.value));
     const thumb = el.querySelector<HTMLElement>('[data-slider-thumb]')!;
     key(thumb, 'ArrowRight');
     expect(onChange).toHaveBeenCalledWith(50);
@@ -300,11 +297,12 @@ describe('slider geometry uses a LOGICAL inline inset', () => {
   });
 
   it('emits the SAME markup in both directions — the inline inset does the mirroring, not JS', () => {
-    const { el: ltr } = mount({ id: 'fixed-slider-id', value: 40 });
-    const ltrHtml = ltr.innerHTML;
+    const { el: ltr } = mount({ value: 40 });
+    const markup = (el: Element): string => el.innerHTML.replaceAll(/sb-slider-\d+/g, 'id');
+    const ltrHtml = markup(ltr);
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el: rtl } = mount({ id: 'fixed-slider-id', value: 40 });
-    expect(rtl.innerHTML).toBe(ltrHtml);
+    const { el: rtl } = mount({ value: 40 });
+    expect(markup(rtl)).toBe(ltrHtml);
   });
 });
 
@@ -324,19 +322,9 @@ describe('slider keyboard decimal steps', () => {
 
 describe('range slider hover pointermove', () => {
   it('does no layout read while no drag is active', () => {
-    const el = document.createElement('sb-slider-rtl') as SliderElement;
-    document.body.append(el);
-    el.configuration = {
-      max: 100,
-      min: 0,
-      onChange: () => {},
-      step: 1,
-      value: [20, 80],
-    } as unknown as RangeSliderConfiguration;
-    const track = el.querySelector<HTMLElement>('[data-slider-track]')!;
+    const { track } = mountRange();
     const rect = vi.spyOn(track, 'getBoundingClientRect');
     track.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10 }));
     expect(rect).not.toHaveBeenCalled();
-    el.remove();
   });
 });

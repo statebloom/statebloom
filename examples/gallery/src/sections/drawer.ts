@@ -1,7 +1,7 @@
 import { button } from '@statebloom/ui/button';
 import { drawer, type DrawerPlacement } from '@statebloom/ui/drawer';
-import { defineInput } from '@statebloom/ui/input';
-import { html, signal } from '@statebloom/view/view';
+import { input } from '@statebloom/ui/input';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
@@ -27,25 +27,22 @@ export const section: GallerySection = {
     { keys: 'Escape', action: 'Close the drawer and return focus to the button that opened it.' },
   ],
   render: () => {
-    defineInput(); // registers <sb-input>
     const applied = signal('No filter applied.');
 
     function open(placement: DrawerPlacement): void {
       let draft = '';
       const handle = drawer({
         placement,
-        title: 'Filter tasks',
+        heading: 'Filter tasks',
         description: 'Show only tasks whose title contains the text.',
-        body: html`<sb-input
-          .configuration=${{
-            autocomplete: 'off',
-            label: 'Title contains',
-            name: `drawer-filter-${placement}`,
-            onInput: (value: string) => {
-              draft = value;
-            },
-          }}
-        ></sb-input>`,
+        body: input({
+          autocomplete: 'off',
+          label: 'Title contains',
+          name: `drawer-filter-${placement}`,
+          onInput: (value) => {
+            draft = value;
+          },
+        }),
         actions: [
           { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
           {
@@ -60,13 +57,10 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-cluster">
         ${PLACEMENTS.map(([placement, label]) =>
-          button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: () => open(placement) } },
-            label
-          )
+          button({ attrs: { 'data-gallery-open': '' }, onClick: () => open(placement) }, label)
         )}
       </div>
       ${live(() => html`<p>${applied()}</p>`)}

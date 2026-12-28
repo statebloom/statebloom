@@ -16,7 +16,7 @@ describe('nested layers with real input', () => {
   it('Escape closes the open list or menu first, then the dialog', async () => {
     const onClose = vi.fn();
     const handle = dialog({
-      title: 'Move task',
+      heading: 'Move task',
       onClose: () => {
         onClose();
         handle.destroy();
@@ -57,7 +57,7 @@ describe('nested layers with real input', () => {
     const item = document.querySelector<HTMLButtonElement>('[data-menu-item]')!;
     item.addEventListener('click', () => {
       const handle = dialog({
-        title: 'Rename',
+        heading: 'Rename',
         message: 'New name',
         onClose: () => handle.destroy(),
       });
@@ -75,7 +75,7 @@ describe('nested layers with real input', () => {
   it('Tab and Shift+Tab wrap inside a dialog and never reach the page', async () => {
     document.body.innerHTML = '<button type="button">behind</button>';
     const handle = dialog({
-      title: 'Move task',
+      heading: 'Move task',
       onClose: () => handle.destroy(),
       body: html`<input aria-label="Name" /><button type="button">Apply</button>`,
     });

@@ -7,9 +7,6 @@
 // stamps them into README.md, so they are never typed by hand. This test fails when either output
 // changes; rerun it with `-u` to capture the new text, then regenerate the README with
 // `node scripts/check-statebloom-generated.mjs --write`.
-//
-// The wrong binding is written through a cast so `lit-analyzer-check` (which scans this file) stays
-// quiet, as in signal-stringify-check.test.ts.
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, freshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';

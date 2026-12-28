@@ -14,30 +14,50 @@
 //   - Layout only: no border, background, padding or tone (those are `card()`'s). No tone axis, so
 //     no `TONE_FORCED_COLORS_CLASS`.
 //   - The root is a `<div>`, never an `<li>`; a caller in a list adds its own `<li>`.
-//   - `title`/`description` take `string | TemplateResult`; there is no heading-level option.
+//   - `heading`/`description` take text, a template or a DOM element; there is no heading-level
+//     option.
 //   - No `h-*` on a text-bearing node (SC 1.4.12).
 //   - No arbitrary `data-*` passthrough: only `class` and `testId`. A caller needing more wraps
 //     `item()` in a plain div.
+import {
+  declaredElement,
+  declareElement,
+  type ElementContent,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   html,
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
-import {
-  contentOption,
-  contentTemplate,
-  type ElementContent,
-  TemplateElement,
-} from './configuration-element.js';
+
+/** What `<sb-item>` takes: its attributes, its properties and the shared options of `item()`. */
+export const itemDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The row's primary line: text renders as a non-heading title line. Through the property, pass
+     * a heading element or template when the page outline needs one. */
+    heading: { type: 'string', rich: true },
+    /** Secondary content under the title: text renders as a muted paragraph. The property also
+     * takes a template or a DOM element. */
+    description: { type: 'string', rich: true },
+  },
+  properties: {
+    /** A leading icon or avatar, shown in a muted box. */
+    media: undefined as ElementContent | undefined,
+    /** Trailing content, such as a badge and an edit button. Laid out `justify-end` once the item's
+     * own container (not the viewport) clears 48rem. */
+    actions: undefined as ElementContent | undefined,
+  },
+  required: ['heading'],
+  rootClass: true,
+});
 
 /** Options for `item()`. */
-export interface ItemOptions {
-  /** Trailing content, e.g. a badge + an edit button. Laid out `justify-end` once item's own
-   * container (not the viewport) clears 48rem. */
-  readonly actions?: TemplateResult;
+export interface ItemOptions extends FactoryOptions<typeof itemDeclaration> {
   /**
    * Escape-hatch extra classes: **the override contract** (§2/§9). Merged last through `cn`. Once
    * `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically beats the
@@ -45,17 +65,7 @@ export interface ItemOptions {
    * surface wrapper) adds its own padding/hover-background, e.g. `item({ class: 'p-4
    * hover:bg-surface-muted transition-colors', ... })`.
    */
-  readonly class?: string;
-  /** Secondary content under the title: a string (rendered as a muted paragraph) or the caller's own
-   * markup, e.g. a description `<p>` or a metadata row. */
-  readonly description?: string | TemplateResult;
-  /** A leading icon/avatar. Wrapped in the shared icon box
-   * (`p-2 bg-surface-muted rounded-surface shrink-0`). */
-  readonly media?: TemplateResult;
-  readonly testId?: string;
-  /** The row's primary line: a string (rendered as a non-heading title line), or a `TemplateResult`
-   * when the caller needs a heading at the level its outline requires. */
-  readonly title: string | TemplateResult;
+  readonly class?: string | undefined;
 }
 
 // `@container` (Tailwind v4) sets `container-type: inline-size` on item's own root. See the file
@@ -69,15 +79,15 @@ const itemLeadingClass = 'flex items-start gap-4 min-w-0';
 const itemMediaClass = 'p-2 bg-surface-muted rounded-surface shrink-0';
 const itemTextStackClass = 'min-w-0';
 const itemActionsClass = 'flex items-center justify-between @sb-lg:justify-end gap-6 shrink-0';
-const itemTitleClass = 'font-semibold text-app-fg break-words';
-const itemDescriptionClass = 'text-sm text-text-muted';
+const itemTitleClass = 'm-0 font-semibold text-app-fg break-words';
+const itemDescriptionClass = 'm-0 text-sm text-text-muted';
 
 /**
  * Compose the resolved class string for item's own root box (exported for callers and tests). This
  * is the container-establishing box only (`@container` plus the caller's override). The row's
  * flex shape lives on a separate queryable descendant (see the file header).
  */
-export function itemClass(options: ItemOptions): string {
+export function itemClass(options: Pick<ItemOptions, 'class'> = {}): string {
   const { class: extra } = options;
   // `extra` last so `cn` resolves conflicts for the consumer once `@statebloom/ui/merge`
   // is loaded (override contract, §2/§9).
@@ -90,20 +100,20 @@ export function itemClass(options: ItemOptions): string {
  * ```ts
  * item({
  *   media: icon('Contact', { size: 'md', class: 'text-text-muted' }),
- *   title: html`<h3 class="font-semibold text-app-fg break-words">${discipline.name}</h3>`,
+ *   heading: html`<h3 class="font-semibold text-app-fg break-words">${discipline.name}</h3>`,
  *   description: html`<p class="text-sm text-text-muted line-clamp-1">${discipline.description}</p>`,
  *   actions: html`${badge}${editButton}`,
  * });
  * ```
  */
 export function item(options: ItemOptions): TemplateResult {
-  const { media, title, description, actions, testId } = options;
+  const { heading, testId, media, description, actions } = options;
   return html`<div class=${itemClass(options)} data-testid=${testId ?? nothing}>
     <div class=${itemRowClass}>
       <div class=${itemLeadingClass}>
         ${media ? html`<div class=${itemMediaClass}>${media}</div>` : nothing}
         <div class=${itemTextStackClass}>
-          ${typeof title === 'string' ? html`<p class=${itemTitleClass}>${title}</p>` : title}
+          ${typeof heading === 'string' ? html`<p class=${itemTitleClass}>${heading}</p>` : heading}
           ${
             typeof description === 'string'
               ? html`<p class=${itemDescriptionClass}>${description}</p>`
@@ -116,33 +126,16 @@ export function item(options: ItemOptions): TemplateResult {
   </div>`;
 }
 
-/** Configuration for `<sb-item>`: the options of {@link item}, whose regions can also be DOM
- * elements. */
-export interface ItemConfiguration extends Omit<
-  ItemOptions,
-  'actions' | 'description' | 'media' | 'title'
-> {
-  /** Trailing content, e.g. an edit button. */
-  readonly actions?: ElementContent;
-  /** Secondary content under the title; a string renders as a muted paragraph. */
-  readonly description?: ElementContent;
-  /** A leading icon or avatar, shown in a muted box. */
-  readonly media?: ElementContent;
-  /** The row's primary line; a string renders as a non-heading title line. Pass a heading element
-   * when the page outline needs one. */
-  readonly title: ElementContent;
-}
-
 /** `<sb-item>`: {@link item} as an element. */
-export class ItemElement extends TemplateElement<ItemConfiguration> {
-  protected template(configuration: ItemConfiguration): TemplateResult {
-    const { actions, description, media, title, ...options } = configuration;
+export class ItemElement extends /* @__PURE__ */ declaredElement(itemDeclaration) {
+  protected override template(): TemplateResult {
     return item({
-      ...options,
-      ...(actions ? { actions: contentTemplate(actions) } : {}),
-      ...(description ? { description: contentOption(description) } : {}),
-      ...(media ? { media: contentTemplate(media) } : {}),
-      title: contentOption(title),
+      actions: this.actions,
+      class: this.rootClass,
+      description: this.description,
+      heading: this.heading!,
+      media: this.media,
+      testId: this.testId,
     });
   }
 }

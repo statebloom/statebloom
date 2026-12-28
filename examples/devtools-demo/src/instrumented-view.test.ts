@@ -4,7 +4,7 @@ import {
   getInspectableComponents,
   installDefineViewProfiler,
   resetInspectables,
-} from '@statebloom/view';
+} from '@statebloom/view/dev';
 import { INSTRUMENTED_VIEW_TAG } from './instrumented-view.js';
 
 afterEach(() => {

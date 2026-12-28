@@ -22,7 +22,9 @@
 // section, names one that has an element, or gives no reason or approval; when an alias names no
 // section or an element COMPONENT_MAP does not list for it, or is not needed; and when a shipped element,
 // or an event it declares, is missing from the component cases, or the cases name one that is not
-// shipped. That the cases run and pass is `pnpm check:framework-interop`.
+// shipped. That the cases run and pass is `pnpm check:framework-interop`. An element that declares no
+// event needs no trigger here; `check:component-contract` holds the declared events to what the source
+// fires, so it cannot pass by leaving one out.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

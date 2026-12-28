@@ -3,7 +3,7 @@ id: hand-built-overlay
 valid:
   # The library overlay.
   - |
-    dialog({ title: 'Rename', body: html`<p>Name</p>`, actions: [] });
+    dialog({ heading: 'Rename', body: html`<p>Name</p>`, actions: [] });
   # StateBloom's own elements.
   - |
     html`<sb-popover><button slot="trigger">Open</button><p>Body</p></sb-popover>`;

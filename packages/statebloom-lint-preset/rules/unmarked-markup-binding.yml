@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# SB211: a value the browser parses as markup or code, without `trustedHtml()`: `srcdoc`, `.srcdoc`,
+# `.innerHTML`, `.outerHTML`, and the text of a `<script>` (between its tags, or `.text`,
+# `.textContent`, `.innerText`). `render()` refuses each at run time (SB209).
+#
+# A value passes when it is a call of `trustedHtml()`, `nothing`, `noChange`, `undefined`, `null`, `''`, or
+# a ternary of those. ast-grep has no types, so a `TrustedHTML` from your own policy, or a
+# `trustedHtml()` result kept in a variable, is reported: call `trustedHtml()` in the binding, which
+# takes a `TrustedHTML` too.
+#
+# ast-grep does not parse the markup, so the rule matches the template text before a value. Only the
+# first value of an attribute or of a script's text is checked.
+id: unmarked-markup-binding
+language: TypeScript
+severity: error
+message: >-
+  [SB211] The browser reads this value as markup or code, and render() refuses it. Bind text
+  between tags, or wrap markup your application wrote or sanitized:
+  .innerHTML=${trustedHtml(value)}. See:
+  https://docs.statebloom.dev/diagnostics/#unmarked-markup-binding
+utils:
+  # Every kind of expression: ast-grep needs the kinds a rule can match.
+  expression:
+    any:
+      - kind: 'array'
+      - kind: 'arrow_function'
+      - kind: 'as_expression'
+      - kind: 'assignment_expression'
+      - kind: 'augmented_assignment_expression'
+      - kind: 'await_expression'
+      - kind: 'binary_expression'
+      - kind: 'call_expression'
+      - kind: 'class'
+      - kind: 'false'
+      - kind: 'function_expression'
+      - kind: 'identifier'
+      - kind: 'instantiation_expression'
+      - kind: 'member_expression'
+      - kind: 'new_expression'
+      - kind: 'non_null_expression'
+      - kind: 'null'
+      - kind: 'number'
+      - kind: 'object'
+      - kind: 'parenthesized_expression'
+      - kind: 'regex'
+      - kind: 'satisfies_expression'
+      - kind: 'sequence_expression'
+      - kind: 'string'
+      - kind: 'subscript_expression'
+      - kind: 'template_string'
+      - kind: 'ternary_expression'
+      - kind: 'this'
+      - kind: 'true'
+      - kind: 'type_assertion'
+      - kind: 'unary_expression'
+      - kind: 'undefined'
+      - kind: 'update_expression'
+      - kind: 'yield_expression'
+  # What the runtime writes without the check: a marked value, no value, or a choice of those.
+  allowed:
+    any:
+      - kind: call_expression
+        has: { field: function, regex: '(?:^|\.)trustedHtml$' }
+      - kind: identifier
+        regex: ^(?:nothing|noChange)$
+      - kind: undefined
+      - kind: 'null'
+      - kind: string
+        regex: '^(?:''''|"")$'
+      - kind: parenthesized_expression
+        has: { matches: allowed }
+      - kind: ternary_expression
+        all:
+          - has: { field: consequence, matches: allowed }
+          - has: { field: alternative, matches: allowed }
+rule:
+  all:
+    # The expression of a ${...}, so that the finding is on the value's own line.
+    - matches: expression
+    - nthChild: { position: 1, ofRule: { not: { kind: comment } } }
+    - inside:
+        kind: template_substitution
+        follows:
+          all:
+            - kind: string_fragment
+            - any:
+                # An attribute or property that takes markup.
+                - regex: '(?:<[A-Za-z](?:[^<>"'']|"[^"]*"|''[^'']*'')*|^(?:[^<>"'']*["''])?(?:[^<>"'']|"[^"]*"|''[^'']*'')*)\s(?:\.(?:innerHTML|outerHTML|srcdoc)|(?i:srcdoc))\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+                # The text of a script.
+                - regex: '(?i:<script)(?:\s(?:[^<>"'']|"[^"]*"|''[^'']*'')*)?>(?:[^<]|<[^/])*$'
+                - regex: '(?i:<script)(?:\s(?:[^<>"'']|"[^"]*"|''[^'']*'')*)?\s\.(?:text|textContent|innerText)\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+                # The tag opened before an earlier value.
+                - all:
+                    - regex: '^(?:[^<>"'']*["''])?(?:[^<>"'']|"[^"]*"|''[^'']*'')*\s\.(?:text|textContent|innerText)\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+                    - follows:
+                        kind: string_fragment
+                        regex: '(?i:<script)(?:\s[^<>]*)?$'
+                        stopBy: { kind: string_fragment, regex: '[<>]' }
+            - inside:
+                kind: template_string
+                inside:
+                  kind: call_expression
+                  has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
+    - not: { matches: allowed }

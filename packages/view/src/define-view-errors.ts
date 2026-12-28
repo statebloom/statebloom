@@ -1,6 +1,6 @@
 // The two error classes `defineView` elements throw (`define-view.ts` re-exports both; they live
 // here so the element and attribute modules can construct them without an import cycle), plus
-// `MountHost`'s loop-guard error (here so the lean `/view` entry can export it without pulling
+// `MountHost`'s loop-guard error (here so the root entry can export it without pulling
 // `MountHost` into its module graph).
 
 import { DEFINE_VIEW_FLUSH_LOOP, MOUNT_HOST_FLUSH_LOOP } from './diagnostic-registry.js';

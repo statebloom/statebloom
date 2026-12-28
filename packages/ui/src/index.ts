@@ -9,8 +9,8 @@
 // `class` passthrough, which wins on conflict through `cn` once `@statebloom/ui/merge` is loaded.
 //
 // No application-domain coupling crosses this boundary: no i18n, no copy policy, no
-// signals/experiment/notice domain types. Icon-using primitives (`avatar`, `date-picker`) consume
-// `@statebloom/view`'s generic icon mechanism; the consumer registers its own catalog.
+// signals/experiment/notice domain types. Icon-using primitives (`avatar`, `date-picker`) draw from
+// `@statebloom/view`'s icon catalog where the consumer registered one, else glyphs of their own.
 
 // Class-merge helper: `cx` (the runtime's join), plus tailwind-merge once `@statebloom/ui/merge` is loaded.
 export { cn, type ClassValue } from './cn.js';
@@ -20,13 +20,22 @@ export { composeDescribedBy } from './aria.js';
 
 // Content/display primitives (function factories → `TemplateResult`), each with an element that
 // renders it (`defineBadge()` → `<sb-badge>`) for a page or framework that has no lit-html.
-export type { ElementContent } from './configuration-element.js';
+export type { ElementContent } from '@statebloom/view/element';
+// The text of this package's elements in the message catalog of `@statebloom/view/messages`.
+export type * from './messages.js';
+// The text of the components of `@statebloom/view` and `@statebloom/ui`, by group.
+export type { MessageCatalog } from './messages.js';
 export * from './badge.js';
+// The frame of an application: `sb-app-shell` lays out the author's `<header>`, `<nav>` and `<main>`, and
+// `sb-side-nav` styles the author's list of links.
+export * from './app-shell.js';
+export * from './side-nav.js';
 // Breadcrumb navigation: an ordered `<nav>`/`<ol>` trail with `aria-current="page"` on the last
 // (non-link) crumb. See packages/ui/DESIGN.md, "breadcrumb.ts", for the current-crumb-as-text, separator, RTL,
 // and target-size reasoning.
 export * from './breadcrumb.js';
 export * from './button.js';
+export * from './callout.js';
 export * from './card.js';
 // Key/value definition-list primitive: a semantic `<dl>` with `<dt>`/`<dd>` pairs as direct siblings
 // (no wrapping `<div>`, to avoid a `display: contents` requirement; see `data-list.ts`'s file
@@ -48,13 +57,9 @@ export * from './skeleton.js';
 export * from './sparkline.js';
 export * from './spinner.js';
 
-// Interactive primitives (owned custom elements + their configuration/option types).
+// Interactive primitives (owned custom elements + their option types).
 export * from './avatar.js';
 export * from './checkbox.js';
-// Grouped-summary Checkbox Group: `checkboxGroup()` composes `checkbox.js` (a "select all" summary +
-// N item checkboxes), owning the parent/child checked-state derivation
-// (all/none/some -> checked/unchecked/indeterminate) and the toggle-all commit. Ownership argument:
-// packages/ui/DESIGN.md; tag-ownership note: `checkbox-group.ts`'s header.
 export * from './checkbox-group.js';
 // `radioCardClass()`/`radioGroupCardClass()`: pure class-string functions that compose
 // `@statebloom/view`'s headless `radio-group.js` into a card-styled visual variant without any
@@ -94,23 +99,26 @@ export type { AutocompleteToken } from './autocomplete.js';
 // `dialog()` / `alertDialog()`: the generic imperative modal factories, composing
 // `@statebloom/view`'s headless `OverlayElement` (focus trap, Escape, backdrop hit-test) and adding
 // only the role distinction plus the message/body/actions body shape. See packages/ui/DESIGN.md, "dialog.ts",
-// for the i18n-boundary and `dismissable` arguments.
+// for the i18n-boundary and `persistent` arguments.
 export * from './dialog.js';
 // `drawer()`: the Drawer/Sheet slide-in panel primitive, composing the same `OverlayElement`
-// `dialog()` does, plus a `placement` axis on `OverlayConfiguration` and a direction-aware enter
+// `dialog()` does, with its `placement` and a direction-aware enter
 // and exit slide through native `Element.animate`. See `drawer.ts`'s file header for the
 // anchor-naming, one-primitive-vs-two, sizing, and motion decisions.
 export * from './drawer.js';
 // `input.js` also exports `InputAddon` and the `prefixAddon`/`suffixAddon` fields on
-// `InputConfiguration` (prefix/suffix icon/text/action composition); see `input.ts`'s file header
+// `InputOptions` (prefix/suffix icon/text/action composition); see `input.ts`'s file header
 // for the design rationale.
 export * from './input.js';
 export * from './slider.js';
 export * from './switch.js';
 export * from './tabs.js';
-// Multiline sibling of `input.js`: a separate element/config type, not a `multiline` flag on
-// `InputConfiguration` (see `textarea.ts`'s file header for why).
+// Multiline sibling of `input.js`: a separate element and options type, not a `multiline` flag on
+// `InputOptions` (see `textarea.ts`'s file header for why).
 export * from './textarea.js';
+export * from './file-input.js';
+// A number in the user's locale: a text field with `role="spinbutton"` and two buttons.
+export * from './number-input.js';
 // The multi-box one-time-code input: one real `<input>` (label, autocomplete="one-time-code",
 // inputmode=numeric) plus `aria-hidden` presentational boxes, never N separate real inputs. See
 // packages/ui/DESIGN.md, "input-otp.ts", for the autofill/screen-reader/auto-advance argument against N

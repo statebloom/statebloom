@@ -6,7 +6,7 @@
 // assertions, no @testing-library).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CompoundHostElement } from './compound-host-element.js';
-import { defineRadioGroup, RadioGroupElement, type RadioGroupChangeDetail } from './radio-group.js';
+import { defineRadioGroup, RadioGroupElement } from './radio-group.js';
 
 beforeAll(() => {
   // Idempotent + guarded (defineElement) — registers sb-radio-group / sb-radio.
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 interface Mounted {
-  changes: RadioGroupChangeDetail[];
+  changes: Array<{ value: string }>;
   el: RadioGroupElement;
   radios: CompoundHostElement[];
 }
@@ -51,9 +51,9 @@ function mount(options: MountOptions = {}): Mounted {
     el.append(radio);
   }
 
-  const changes: RadioGroupChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<RadioGroupChangeDetail>).detail);
+  const changes: Array<{ value: string }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value });
   });
 
   // Root connects (and provides context) before its children in tree order — append the whole subtree.
@@ -65,6 +65,17 @@ function mount(options: MountOptions = {}): Mounted {
 
 const key = (target: HTMLElement, k: string): void =>
   void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k }));
+
+/** Enable or disable the `<fieldset>` around `el`, and put it into one first if it is in none. */
+function setFieldsetDisabled(el: HTMLElement, disabled: boolean): void {
+  let fieldset = el.closest('fieldset');
+  if (fieldset === null) {
+    fieldset = document.createElement('fieldset');
+    el.replaceWith(fieldset);
+    fieldset.append(el);
+  }
+  fieldset.disabled = disabled;
+}
 
 describe('RadioGroup — parts + context wiring', () => {
   it('the Root provides context so radios pick up role + aria-checked', () => {
@@ -83,6 +94,20 @@ describe('RadioGroup — parts + context wiring', () => {
     orphan.textContent = 'Orphan';
     document.body.append(orphan);
     expect(orphan.getAttribute('role')).toBeNull();
+  });
+});
+
+describe('RadioGroup — `disabled` property of a radio', () => {
+  it('disables the radio and enables it again, as the attribute does', () => {
+    const { el, radios } = mount();
+    const radio = radios[1] as CompoundHostElement & { disabled: boolean };
+    radio.disabled = true;
+    expect(radio.getAttribute('aria-disabled')).toBe('true');
+    radio.click();
+    expect(el.value).toBe('');
+    radio.disabled = false;
+    radio.click();
+    expect(el.value).toBe('b');
   });
 });
 
@@ -559,9 +584,9 @@ describe('RadioGroup — native form lifecycle', () => {
       radio.textContent = option.label;
       el.append(radio);
     }
-    const changes: RadioGroupChangeDetail[] = [];
-    el.addEventListener('change', (event) => {
-      changes.push((event as CustomEvent<RadioGroupChangeDetail>).detail);
+    const changes: Array<{ value: string }> = [];
+    el.addEventListener('change', () => {
+      changes.push({ value: el.value });
     });
     document.body.append(el);
     const radios = Array.from(el.querySelectorAll<CompoundHostElement>('[role="radio"]'));
@@ -618,7 +643,7 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('a form-disabled group (ancestor fieldset) refuses pointer, Space and arrow changes and is exposed as disabled', () => {
     const { changes, el, radios } = mountRecorded({ name: 'choice', value: 'a' });
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
 
     radios[1]!.click();
     key(radios[0]!, ' ');
@@ -638,8 +663,8 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('enabling the fieldset restores pointer and keyboard operation with one tab stop', () => {
     const { changes, el, radios } = mountRecorded({ name: 'choice', value: 'a' });
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
 
     expect(radios.map((radio) => radio.getAttribute('aria-disabled'))).toEqual([
       'false',
@@ -655,8 +680,8 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('enabling the fieldset never overrides an explicit root `disabled` attribute', () => {
     const { changes, el, radios } = mountRecorded({ disabled: true, value: 'a' });
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
 
     radios[1]!.click();
     key(radios[0]!, 'ArrowDown');
@@ -708,7 +733,7 @@ describe('RadioGroup — only an enabled radio’s value is submitted', () => {
 
     el.value = 'later';
 
-    expect(calls.at(-1)).toEqual([null, 'later']);
+    expect(calls.at(-1)).toEqual([null, 'sb-radio-group \u001flater']);
   });
 });
 

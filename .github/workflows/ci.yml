@@ -140,14 +140,17 @@ jobs:
       - run: pnpm run fmt:check
       - run: pnpm run lint
       - run: pnpm run check:baseline-expiries
+      - run: pnpm run check:baseline-usage
       - run: pnpm run check:audit
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
       - run: pnpm run check:component-elements
+      - run: pnpm run check:component-contract
       - run: pnpm run check:layout-animations
-      - run: pnpm run check:lit-analyzer
+      - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
+      - run: pnpm run check:built-in-text
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
@@ -267,32 +270,40 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs five real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs seven real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
+    #   - check:element-conformance loads one plain HTML page that sets up every element of
+    #     @statebloom/view and @statebloom/ui in the three engines, and checks each one's role, name
+    #     and form value and that no development check reports anything.
     #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
     #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
     #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
     #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
-    #   - check:create-statebloom-nobuild loads the shipped no-build page (an import map, no build
-    #     step) in Chromium against the built `@statebloom/view/view` entry and its workspace
-    #     dependencies, checks the counter renders and increments, and checks the request graph
-    #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
+    #   - check:create-statebloom-nobuild packs create-statebloom, scaffolds a project and loads its
+    #     no-build page (no build step, one vendored bundle of `@statebloom/view`) in the three
+    #     engines under the page policy. It checks that the counter renders and increments, that the
+    #     page asks nothing of another origin, and that the vendored file matches the build.
     #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
     #     and compares its DOM calls, document changes, signal recomputations, template evaluations
     #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
     #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
     #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
+    #   - bench:interactions --smoke plays five interactions with real components and the default store
+    #     in Chromium (benchmarks/README.md, "Interactions") and checks what the page shows before and
+    #     after each input. It prints and records no time. Remedy: fix the interaction it names, or,
+    #     when the page now shows something else on purpose, the expected text in
+    #     benchmarks/interactions/driver.mjs.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in
-    # stageServerRoot in scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
-    # to add to WORKSPACE_IMPORTS in scripts/create-statebloom-nobuild-check.mjs; island follows the
+    # stageServerRoot in scripts/check-native-upgrade-conformance.mjs; for the no-build page, scripts/lib/vendor-view.mjs
+    # builds the vendored file; island follows the
     # package manifests, so declare the dependency in the package that imports it, and interop is
     # bundled, so its build names it.
     name: Runtime checks in real browsers
@@ -310,10 +321,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:native-upgrade
+      - run: pnpm run check:element-conformance
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
       - run: pnpm run check:benchmark-counts
+      - run: pnpm run bench:interactions --smoke
 
   changes:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when
@@ -450,7 +463,7 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
       - run: pnpm run smoke:create-statebloom
 
@@ -594,4 +607,7 @@ jobs:
       # type-check needs @statebloom/testing's build output, which the other jobs get from earlier
       # steps. Build the whole workspace first.
       - run: pnpm run build
+      # The previewed page runs in every engine in the `smoke` job.
       - run: pnpm run smoke:create-statebloom
+        env:
+          STATEBLOOM_ENGINES: chromium

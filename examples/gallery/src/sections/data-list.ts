@@ -1,6 +1,6 @@
 import { badge } from '@statebloom/ui/badge';
 import { dataList, defineDataList } from '@statebloom/ui/data-list';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const ITEMS = [
@@ -20,18 +20,18 @@ export const section: GallerySection = {
     'A key/value definition list with one or more values per term; it uses two columns once its container is wide enough.',
   render: () => {
     defineDataList(); // registers <sb-data-list>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Wide container</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Wide container</h3>
         ${dataList({ items: ITEMS })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Narrow container</h3>
-        <div class="gallery-narrow">${dataList({ items: ITEMS.slice(0, 3) })}</div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Narrow container</h3>
+        <div class="w-full max-w-sm">${dataList({ items: ITEMS.slice(0, 3) })}</div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
-        <sb-data-list .configuration=${{ items: ITEMS }}></sb-data-list>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <sb-data-list .items=${ITEMS}></sb-data-list>
       </div>
     </div>`;
   },

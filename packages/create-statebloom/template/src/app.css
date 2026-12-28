@@ -1,0 +1,13 @@
+/*
+ * The skip link (added by src/app.ts) is hidden until it has focus. This scaffold ships no
+ * stylesheet library, so this rule stands in for the `sr-only` utility the link's class names. With
+ * Tailwind in the project, delete it.
+ */
+.sr-only:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

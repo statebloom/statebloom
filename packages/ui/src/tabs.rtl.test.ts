@@ -1,7 +1,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { TabsElement, type TabsConfiguration, type TabSpec } from './tabs.js';
+import { TabsElement, type TabSpec } from './tabs.js';
 
 // RTL keyboard mapping for tabs. A horizontal tablist's ArrowLeft/ArrowRight is the one
 // direction-sensitive mapping: in a right-to-left context ArrowLeft moves to the next tab and
@@ -31,11 +31,21 @@ interface Mounted {
   onChange: ReturnType<typeof vi.fn>;
 }
 
-function mount(overrides: Partial<TabsConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-tabs') as TabsElement;
-  document.body.append(el);
+/** `el`, set up before it enters `parent`, reporting each `change` to `onChange`. */
+function setUp(
+  parent: Element,
+  options: Partial<Pick<TabsElement, 'orientation' | 'tabs' | 'value'>> = {}
+): Omit<Mounted, 'buttons'> {
+  const el = document.createElement('sb-tabs');
   const onChange = vi.fn();
-  el.configuration = { onChange, selected: 'one', tabs: BASE_TABS, ...overrides };
+  Object.assign(el, { tabs: BASE_TABS, value: 'one', ...options });
+  el.addEventListener('change', () => onChange(el.value));
+  parent.append(el);
+  return { el, onChange };
+}
+
+function mount(options: Parameters<typeof setUp>[1] = {}): Mounted {
+  const { el, onChange } = setUp(document.body, options);
   const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   if (buttons.length === 0) throw new Error('sb-tabs buttons not rendered');
   return { buttons, el, onChange };
@@ -83,10 +93,7 @@ describe('tabs horizontal arrow keys in a right-to-left document', () => {
     const island = document.createElement('div');
     island.setAttribute('dir', 'ltr');
     document.body.append(island);
-    const el = document.createElement('sb-tabs') as TabsElement;
-    island.append(el);
-    const onChange = vi.fn();
-    el.configuration = { onChange, selected: 'one', tabs: BASE_TABS };
+    const { el, onChange } = setUp(island);
     const first = el.querySelector<HTMLButtonElement>('[role="tab"]')!;
     press(first, 'ArrowRight');
     expect(onChange).toHaveBeenCalledWith('two');

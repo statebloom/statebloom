@@ -6,14 +6,15 @@
 // reflects each optimistic state, then reconciles on the confirm→sync handoff.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asEntityId, asIntentId } from '@statebloom/core';
+import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
-  createSyncBackSink,
   SchemaDowngradeError,
   StoreOwnerError,
   type BootReport,
   type MutationResponse,
   type MutationSender,
+  type RowChange,
+  type StoreHandle,
 } from '@statebloom/local-first';
 import { openEngine, type PgliteEngine } from '@statebloom/local-first/internal';
 import {
@@ -21,9 +22,13 @@ import {
   createBookmarkIntent,
   renameBookmarkIntent,
   unrestoredNotice,
+  type BookmarkRow,
+  type ConflictRow,
 } from './bookmark-app';
-import { createReferenceConsumer, type ReferenceConsumer } from './bookmark-host';
+import type { BookmarksParams } from './bookmark-store';
 import { createFakeBookmarkServer, type FakeBookmarkServer } from './fake-server';
+import { openBookmarks } from './in-process';
+import type { ReferenceTable } from './schema';
 
 const WS = '11111111-1111-1111-1111-111111111111';
 const FOLDER = '22222222-2222-2222-2222-222222222222';
@@ -32,15 +37,42 @@ const B2 = '44444444-4444-4444-4444-444444444444';
 const B3 = '55555555-5555-5555-5555-555555555555';
 const USER = 'user-1';
 
-let consumer: ReferenceConsumer | undefined;
+type Bookmarks = StoreHandle<ReferenceTable>;
+
+let consumer: Bookmarks | undefined;
 let engine: PgliteEngine | undefined;
 
 afterEach(async () => {
-  await consumer?.close();
+  await consumer?.destroy();
   consumer = undefined;
   await engine?.close();
   engine = undefined;
 });
+
+/** The folder's window, read once. */
+function shown(app: Bookmarks): Promise<{ readonly rows: ReadonlyArray<BookmarkRow> }> {
+  return app
+    .source<BookmarksParams, BookmarkRow>('bookmarks')
+    .query({ folderId: FOLDER, limit: 100, start: 0, workspaceId: WS });
+}
+
+const conflictsOf = async (app: Bookmarks): Promise<ReadonlyArray<ConflictRow>> =>
+  (await app.source<object, ConflictRow>('conflicts').query({})).rows;
+
+/** The writes in the store's log. */
+const intentsOf = async (app: Bookmarks) => (await app.inspect()).intents;
+
+/** Sends the queued writes and waits until the server has answered each. */
+async function flushed(app: Bookmarks): Promise<void> {
+  app.flush();
+  await vi.waitFor(async () => expect((await app.syncState()).pending).toBe(0));
+}
+
+const deliver = (app: Bookmarks, ...rows: Record<string, unknown>[]): Promise<void> =>
+  app.applyChanges(
+    'bookmarks',
+    rows.map((row): RowChange => ({ op: 'upsert', row }))
+  );
 
 /**
  * One data directory that each boot opens again, as a reload does: an in-memory engine whose
@@ -51,9 +83,9 @@ async function dataDir(): Promise<PgliteEngine> {
   return { ...engine, close: async () => {} };
 }
 
-async function boot(): Promise<{ app: ReferenceConsumer; server: FakeBookmarkServer }> {
+async function boot(): Promise<{ app: Bookmarks; server: FakeBookmarkServer }> {
   const server = createFakeBookmarkServer();
-  const app = await createReferenceConsumer({ userId: USER, workspaceId: WS, send: server.send });
+  const app = await openBookmarks({ userId: USER, workspaceId: WS, send: server.send });
   consumer = app;
   return { app, server };
 }
@@ -72,11 +104,8 @@ function bookmarkRow(id: string, revision: number, title: string): Record<string
 }
 
 /** Create + flush + deliver an authoritative bookmark, leaving it synced at revision 1, no overlay. */
-async function seedSyncedBookmark(
-  app: ReferenceConsumer,
-  server: FakeBookmarkServer
-): Promise<void> {
-  await app.coordinator.emit(
+async function seedSyncedBookmark(app: Bookmarks, server: FakeBookmarkServer): Promise<void> {
+  await app.emit(
     createBookmarkIntent({
       id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
       bookmarkId: asEntityId(B1),
@@ -88,27 +117,25 @@ async function seedSyncedBookmark(
       ts: 1,
     })
   );
-  await app.coordinator.flush();
+  await flushed(app);
   const head = server.head(B1);
   expect(head?.rev).toBe(1);
-  await app.deliverBookmarks([
-    {
-      id: B1,
-      workspace_id: WS,
-      folder_id: FOLDER,
-      title: 'Kernel docs',
-      url: 'https://example.test/docs',
-      sort_order: 0,
-      revision: 1,
-    },
-  ]);
+  await deliver(app, {
+    id: B1,
+    workspace_id: WS,
+    folder_id: FOLDER,
+    title: 'Kernel docs',
+    url: 'https://example.test/docs',
+    sort_order: 0,
+    revision: 1,
+  });
 }
 
 describe('reference consumer: bookmarks through the kernel public API', () => {
   it('an optimistic create surfaces in the overlay projection before the server confirms', async () => {
     const { app, server } = await boot();
 
-    await app.coordinator.emit(
+    await app.emit(
       createBookmarkIntent({
         id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
         bookmarkId: asEntityId(B1),
@@ -123,14 +150,9 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
 
     // The overlay projection shows the not-yet-synced create as a synthesized optimistic row —
     // no base row exists yet, so this is the insert-overlay branch.
-    const before = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const before = await shown(app);
     expect(before.rows).toHaveLength(1);
     expect(before.rows[0]).toMatchObject({ id: B1, title: 'Kernel docs', optimistic: true });
-
-    // The coordinator's in-memory projection agrees.
-    const projected = app.coordinator.project(asEntityId(B1));
-    expect(projected?.optimistic).toBe(true);
-    expect(projected?.value.title).toBe('Kernel docs');
 
     // Server never saw it until flush.
     expect(server.head(B1)).toBeUndefined();
@@ -140,18 +162,18 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     const { app, server } = await boot();
     await seedSyncedBookmark(app, server);
 
-    const after = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const after = await shown(app);
     expect(after.rows).toHaveLength(1);
     expect(after.rows[0]).toMatchObject({ id: B1, title: 'Kernel docs', optimistic: false });
     // The confirmed create intent was garbage-collected once base caught up (invariant I5).
-    expect(app.coordinator.snapshot().intents).toHaveLength(0);
+    expect(await intentsOf(app)).toHaveLength(0);
   });
 
   it('an optimistic rename overlays the projected title until it syncs', async () => {
     const { app, server } = await boot();
     await seedSyncedBookmark(app, server);
 
-    await app.coordinator.emit(
+    await app.emit(
       renameBookmarkIntent({
         id: asIntentId('bbbbbbbb-0000-0000-0000-000000000002'),
         bookmarkId: asEntityId(B1),
@@ -161,26 +183,16 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
       })
     );
 
-    const overlaid = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const overlaid = await shown(app);
     expect(overlaid.rows[0]).toMatchObject({ title: 'Kernel guide', optimistic: true });
 
-    await app.coordinator.flush();
+    await flushed(app);
     expect(server.head(B1)?.rev).toBe(2);
-    await app.deliverBookmarks([
-      {
-        id: B1,
-        workspace_id: WS,
-        folder_id: FOLDER,
-        title: 'Kernel guide',
-        url: 'https://example.test/docs',
-        sort_order: 0,
-        revision: 2,
-      },
-    ]);
+    await deliver(app, bookmarkRow(B1, 2, 'Kernel guide'));
 
-    const settled = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const settled = await shown(app);
     expect(settled.rows[0]).toMatchObject({ title: 'Kernel guide', optimistic: false });
-    expect(app.coordinator.snapshot().intents).toHaveLength(0);
+    expect(await intentsOf(app)).toHaveLength(0);
   });
 
   it('a stale rename surfaces a conflict instead of clobbering, and resolves cleanly', async () => {
@@ -188,7 +200,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     await seedSyncedBookmark(app, server);
 
     // A first edit advances the server (and the synced base) to revision 2.
-    await app.coordinator.emit(
+    await app.emit(
       renameBookmarkIntent({
         id: asIntentId('bbbbbbbb-0000-0000-0000-000000000002'),
         bookmarkId: asEntityId(B1),
@@ -197,21 +209,19 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         ts: 2,
       })
     );
-    await app.coordinator.flush();
-    await app.deliverBookmarks([
-      {
-        id: B1,
-        workspace_id: WS,
-        folder_id: FOLDER,
-        title: 'Renamed by peer',
-        url: 'https://example.test/docs',
-        sort_order: 0,
-        revision: 2,
-      },
-    ]);
+    await flushed(app);
+    await deliver(app, {
+      id: B1,
+      workspace_id: WS,
+      folder_id: FOLDER,
+      title: 'Renamed by peer',
+      url: 'https://example.test/docs',
+      sort_order: 0,
+      revision: 2,
+    });
 
     // A second edit computed against the now-stale revision 1 must not be silently applied (I4).
-    await app.coordinator.emit(
+    await app.emit(
       renameBookmarkIntent({
         id: asIntentId('cccccccc-0000-0000-0000-000000000003'),
         bookmarkId: asEntityId(B1),
@@ -220,23 +230,21 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         ts: 3,
       })
     );
-    await app.coordinator.flush();
+    await flushed(app);
 
-    expect(app.coordinator.hasConflict()).toBe(true);
-    const conflicts = app.coordinator.listConflicts();
-    expect(conflicts).toHaveLength(1);
-    const conflict = conflicts[0];
+    const [conflict, ...others] = await conflictsOf(app);
     if (conflict === undefined) throw new Error('expected a surfaced conflict');
-    expect(conflict.serverRevision).toBe(2);
-    expect((conflict.serverValue as { title?: string }).title).toBe('Renamed by peer');
+    expect(others).toEqual([]);
+    expect(conflict).toMatchObject({ serverRevision: 2, serverTitle: 'Renamed by peer' });
 
     // The overlay shows the authoritative value, never the clobbering edit.
-    const projected = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const projected = await shown(app);
     expect(projected.rows[0]).toMatchObject({ title: 'Renamed by peer', optimistic: false });
 
     // Resolving the conflict clears it and GCs the rejected intent.
-    await app.coordinator.resolveConflict(conflict.intentId);
-    expect(app.coordinator.hasConflict()).toBe(false);
+    app.resolveConflict(conflict.intentId);
+    expect(await conflictsOf(app)).toEqual([]);
+    expect(await intentsOf(app)).toEqual([]);
   });
 });
 
@@ -284,30 +292,39 @@ describe('reference consumer: a write whose response was lost', () => {
     return net;
   }
 
+  /** Flushes into a response that is lost, and waits until the write is queued again. */
+  async function loseResponse(app: Bookmarks, net: ReturnType<typeof flakyNetwork>): Promise<void> {
+    net.loseNext = true;
+    app.flush();
+    await vi.waitFor(async () => {
+      expect(net.loseNext).toBe(false);
+      expect((await intentsOf(app)).map((it) => it.status)).toEqual(['queued']);
+    });
+  }
+
   it('the next edit of the field queues behind it: the server sees it replayed, then the edit at the revision it produced', async () => {
     const server = createFakeBookmarkServer();
     const net = flakyNetwork(server);
-    const app = await createReferenceConsumer({ userId: USER, workspaceId: WS, send: net.send });
+    const app = await openBookmarks({ userId: USER, workspaceId: WS, send: net.send });
     consumer = app;
     await seedSyncedBookmark(app, server);
     net.sent.length = 0;
 
-    await app.coordinator.emit(rename(FIRST, 'First', 2));
-    net.loseNext = true;
-    await app.coordinator.flush();
+    await app.emit(rename(FIRST, 'First', 2));
+    await loseResponse(app, net);
     expect(server.head(B1)?.record.title).toBe('First'); // applied; the client never heard
 
-    await app.coordinator.emit(rename(SECOND, 'Second', 3));
-    await app.coordinator.flush();
+    await app.emit(rename(SECOND, 'Second', 3));
+    await flushed(app);
 
     expect(net.sent).toEqual([
       { intent: FIRST, expected: 1 },
       { intent: FIRST, expected: 1 },
       { intent: SECOND, expected: 2 },
     ]);
-    expect(app.coordinator.hasConflict()).toBe(false);
+    expect(await conflictsOf(app)).toEqual([]);
     expect(server.head(B1)).toMatchObject({ rev: 3, record: { title: 'Second' } });
-    const projected = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const projected = await shown(app);
     expect(projected.rows[0]).toMatchObject({ title: 'Second', optimistic: true });
   });
 
@@ -316,41 +333,40 @@ describe('reference consumer: a write whose response was lost', () => {
     const store: PgliteEngine = { ...engine, close: async () => {} };
     const server = createFakeBookmarkServer();
     const net = flakyNetwork(server);
-    const first = await createReferenceConsumer({
+    const first = await openBookmarks({
       engine: store,
       userId: USER,
       workspaceId: WS,
       send: net.send,
     });
     await seedSyncedBookmark(first, server);
-    await first.coordinator.emit(rename(FIRST, 'First', 2));
-    net.loseNext = true;
-    await first.coordinator.flush();
+    await first.emit(rename(FIRST, 'First', 2));
+    await loseResponse(first, net);
     net.sent.length = 0;
 
     // Reload while offline: the boot's own flush fails, and the edit is made after it.
     net.offline = true;
-    const app = await createReferenceConsumer({
+    const app = await openBookmarks({
       engine: store,
       userId: USER,
       workspaceId: WS,
       send: net.send,
     });
-    await vi.waitFor(() => {
+    await vi.waitFor(async () => {
       expect(net.refused).toBe(1);
-      expect(app.coordinator.snapshot().intents.map((it) => it.status)).toEqual(['queued']);
+      expect((await intentsOf(app)).map((it) => it.status)).toEqual(['queued']);
     });
-    await app.coordinator.emit(rename(SECOND, 'Second', 3));
-    expect(app.coordinator.snapshot().intents.map((it) => it.status)).toEqual(['queued', 'queued']);
+    await app.emit(rename(SECOND, 'Second', 3));
+    expect((await intentsOf(app)).map((it) => it.status)).toEqual(['queued', 'queued']);
 
     net.offline = false;
-    await app.coordinator.flush();
+    await flushed(app);
 
     expect(net.sent).toEqual([
       { intent: FIRST, expected: 1 },
       { intent: SECOND, expected: 2 },
     ]);
-    expect(app.coordinator.hasConflict()).toBe(false);
+    expect(await conflictsOf(app)).toEqual([]);
     expect(server.head(B1)).toMatchObject({ rev: 3, record: { title: 'Second' } });
   });
 });
@@ -367,9 +383,9 @@ describe('reference consumer: an acknowledged create the feed deletes before del
     const store: PgliteEngine = { ...engine, close: async () => {} };
     const server = createFakeBookmarkServer();
     const boot = () =>
-      createReferenceConsumer({ engine: store, send: server.send, userId: USER, workspaceId: WS });
+      openBookmarks({ engine: store, send: server.send, userId: USER, workspaceId: WS });
     const app = await boot();
-    await app.coordinator.emit(
+    await app.emit(
       createBookmarkIntent({
         id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
         bookmarkId: asEntityId(B1),
@@ -381,22 +397,17 @@ describe('reference consumer: an acknowledged create the feed deletes before del
         ts: 1,
       })
     );
-    await app.coordinator.flush();
-    expect(app.coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed']);
-    const query = { workspaceId: WS, folderId: FOLDER };
-    expect((await app.queryBookmarks(query)).rows).toMatchObject([{ id: B1, optimistic: true }]);
+    await flushed(app);
+    expect((await intentsOf(app)).map((it) => it.status)).toEqual(['confirmed']);
+    expect((await shown(app)).rows).toMatchObject([{ id: B1, optimistic: true }]);
 
-    // The feed's hard delete of the row, through the public sync-back sink.
-    const feed = createSyncBackSink({ applyChanges: async () => {} }, app.coordinator, {
-      overlayTable: 'bookmarks',
-    });
-    await feed.applyChanges('bookmarks', [{ op: 'delete', key: { id: B1 } }]);
+    await app.applyChanges('bookmarks', [{ op: 'delete', key: { id: B1 } }]);
 
-    expect((await app.queryBookmarks(query)).rows).toEqual([]);
-    expect(app.coordinator.snapshot().intents).toEqual([]);
+    expect((await shown(app)).rows).toEqual([]);
+    expect(await intentsOf(app)).toEqual([]);
     const reloaded = await boot();
-    expect(reloaded.coordinator.snapshot().intents).toEqual([]);
-    expect((await reloaded.queryBookmarks(query)).rows).toEqual([]);
+    expect(await intentsOf(reloaded)).toEqual([]);
+    expect((await shown(reloaded)).rows).toEqual([]);
   });
 });
 
@@ -412,9 +423,9 @@ describe('reference consumer: an acknowledged create a completed snapshot omits'
     const store: PgliteEngine = { ...engine, close: async () => {} };
     const server = createFakeBookmarkServer();
     const boot = () =>
-      createReferenceConsumer({ engine: store, send: server.send, userId: USER, workspaceId: WS });
+      openBookmarks({ engine: store, send: server.send, userId: USER, workspaceId: WS });
     const app = await boot();
-    await app.coordinator.emit(
+    await app.emit(
       createBookmarkIntent({
         id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
         bookmarkId: asEntityId(B1),
@@ -426,19 +437,18 @@ describe('reference consumer: an acknowledged create a completed snapshot omits'
         ts: 1,
       })
     );
-    await app.coordinator.flush();
-    const query = { workspaceId: WS, folderId: FOLDER };
-    const shownIds = async (consumer: ReferenceConsumer) =>
-      (await consumer.queryBookmarks(query)).rows.map((row) => row.id).sort();
+    await flushed(app);
+    const shownIds = async (from: Bookmarks) =>
+      (await shown(from)).rows.map((row) => row.id).sort();
 
     // docgen-example:start snapshot-end
     // The snapshot spans two batches; the first does not settle whether the row is in it.
-    await app.deliverBookmarkChanges([
+    await app.applyChanges('bookmarks', [
       { op: 'reset' },
       { op: 'upsert', row: bookmarkRow(B2, 1, 'Second') },
     ]);
     expect(await shownIds(app)).toEqual([B1, B2]);
-    await app.deliverBookmarkChanges([
+    await app.applyChanges('bookmarks', [
       { op: 'upsert', row: bookmarkRow(B3, 1, 'Third') },
       { op: 'snapshot-end' },
     ]);
@@ -446,9 +456,9 @@ describe('reference consumer: an acknowledged create a completed snapshot omits'
     // B1 was created here and confirmed, but the completed snapshot did not deliver it.
     expect(await shownIds(app)).toEqual([B2, B3]);
     // docgen-example:end snapshot-end
-    expect(app.coordinator.snapshot().intents).toEqual([]);
+    expect(await intentsOf(app)).toEqual([]);
     const reloaded = await boot();
-    expect(reloaded.coordinator.snapshot().intents).toEqual([]);
+    expect(await intentsOf(reloaded)).toEqual([]);
     expect(await shownIds(reloaded)).toEqual([B2, B3]);
   });
 });
@@ -457,35 +467,32 @@ describe('reference consumer: the synced table follows the feed', () => {
   it('a row delivered late at an older revision does not regress the table', async () => {
     const { app, server } = await boot();
     await seedSyncedBookmark(app, server);
-    await app.deliverBookmarks([bookmarkRow(B1, 2, 'Kernel guide')]);
+    await deliver(app, bookmarkRow(B1, 2, 'Kernel guide'));
 
     // A replay of revision 1, as a feed that resumes from an older cursor delivers it.
-    await app.deliverBookmarks([bookmarkRow(B1, 1, 'Kernel docs')]);
+    await deliver(app, bookmarkRow(B1, 1, 'Kernel docs'));
 
-    const rows = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const rows = await shown(app);
     expect(rows.rows).toEqual([
       expect.objectContaining({ id: B1, title: 'Kernel guide', optimistic: false }),
     ]);
-    expect(app.coordinator.snapshot().base.get(asEntityId(B1))?.revision).toBe(2);
   });
 
   it('a server delete removes the row, and a reset leaves only the rows of the new snapshot', async () => {
     const { app, server } = await boot();
     await seedSyncedBookmark(app, server);
-    await app.deliverBookmarks([bookmarkRow(B2, 1, 'Second')]);
+    await deliver(app, bookmarkRow(B2, 1, 'Second'));
 
-    await app.deliverBookmarkChanges([{ op: 'delete', key: { id: B1 } }]);
-    const afterDelete = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    await app.applyChanges('bookmarks', [{ op: 'delete', key: { id: B1 } }]);
+    const afterDelete = await shown(app);
     expect(afterDelete.rows.map((row) => row.id)).toEqual([B2]);
-    expect(app.coordinator.project(asEntityId(B1))).toBeUndefined();
 
-    await app.deliverBookmarkChanges([
+    await app.applyChanges('bookmarks', [
       { op: 'reset' },
       { op: 'upsert', row: bookmarkRow(B3, 1, 'Third') },
     ]);
-    const afterReset = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    const afterReset = await shown(app);
     expect(afterReset.rows.map((row) => row.id)).toEqual([B3]);
-    expect([...app.coordinator.snapshot().base.keys()]).toEqual([B3]);
   });
 });
 
@@ -507,34 +514,34 @@ describe('reference consumer: unsent writes survive a reload', () => {
    */
   async function reloadAndSend(store: PgliteEngine): Promise<void> {
     const server = createFakeBookmarkServer();
-    const app = await createReferenceConsumer({
+    const app = await openBookmarks({
       engine: store,
       send: server.send,
       userId: USER,
       workspaceId: WS,
     });
-    const shown = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
-    expect(shown.rows).toEqual([
+    const restored = await shown(app);
+    expect(restored.rows).toEqual([
       expect.objectContaining({ id: B1, title: 'Made offline', optimistic: true }),
     ]);
 
-    await app.coordinator.flush();
-    await vi.waitFor(() =>
-      expect(app.coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed'])
+    await flushed(app);
+    await vi.waitFor(async () =>
+      expect((await intentsOf(app)).map((it) => it.status)).toEqual(['confirmed'])
     );
     expect(server.received()).toEqual([createIntent.id]);
 
-    await app.deliverBookmarks([bookmarkRow(B1, 1, 'Made offline')]);
-    const synced = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
+    await deliver(app, bookmarkRow(B1, 1, 'Made offline'));
+    const synced = await shown(app);
     expect(synced.rows).toEqual([
       expect.objectContaining({ id: B1, title: 'Made offline', optimistic: false }),
     ]);
-    expect(app.coordinator.snapshot().intents).toEqual([]);
+    expect(await intentsOf(app)).toEqual([]);
   }
 
   it('a write made offline is sent once after the app is rebuilt on the same store', async () => {
     const store = await dataDir();
-    const offline = await createReferenceConsumer({
+    const offline = await openBookmarks({
       engine: store,
       send: async () => {
         throw new Error('offline');
@@ -542,21 +549,21 @@ describe('reference consumer: unsent writes survive a reload', () => {
       userId: USER,
       workspaceId: WS,
     });
-    await offline.coordinator.emit(createIntent);
+    await offline.emit(createIntent);
 
     await reloadAndSend(store);
   });
 
   it('a write in flight when the app died is sent again once after the reload', async () => {
     const store = await dataDir();
-    const dying = await createReferenceConsumer({
+    const dying = await openBookmarks({
       engine: store,
       send: () => new Promise(() => {}),
       userId: USER,
       workspaceId: WS,
     });
-    await dying.coordinator.emit(createIntent);
-    void dying.coordinator.flush();
+    await dying.emit(createIntent);
+    dying.flush();
     await vi.waitFor(async () => {
       const persisted = await store.query<{ status: string }>('SELECT status FROM intents');
       expect(persisted.rows).toEqual([{ status: 'pending' }]);
@@ -582,8 +589,8 @@ describe('reference consumer: one store per user', () => {
     const store = await dataDir();
     const server = createFakeBookmarkServer();
     const boot = (userId: string) =>
-      createReferenceConsumer({ engine: store, send: server.send, userId, workspaceId: WS });
-    await (await boot(USER)).coordinator.emit(createIntent);
+      openBookmarks({ engine: store, send: server.send, userId, workspaceId: WS });
+    await (await boot(USER)).emit(createIntent);
 
     const error: unknown = await boot('user-2').catch((e) => e);
     expect(error).toBeInstanceOf(StoreOwnerError);
@@ -592,27 +599,28 @@ describe('reference consumer: one store per user', () => {
     expect(server.head(B1)).toBeUndefined(); // the refused boot sent nothing
 
     const again = await boot(USER);
-    expect(again.coordinator.snapshot().intents.map((it) => it.id)).toEqual([createIntent.id]);
+    consumer = again;
+    expect((await intentsOf(again)).map((it) => it.id)).toEqual([createIntent.id]);
   });
 
   it("B, refused, takes the store over: it boots empty and A's unsent write is never sent", async () => {
     const store = await dataDir();
     const server = createFakeBookmarkServer();
     const boot = (userId: string, takeOver?: true) =>
-      createReferenceConsumer({
+      openBookmarks({
         engine: store,
         send: server.send,
         userId,
         workspaceId: WS,
         ...(takeOver === undefined ? {} : { takeOver }),
       });
-    await (await boot(USER)).coordinator.emit(createIntent);
+    await (await boot(USER)).emit(createIntent);
 
     await expect(boot('user-2')).rejects.toBeInstanceOf(StoreOwnerError);
     const taken = await boot('user-2', true);
-    expect(taken.coordinator.snapshot().intents).toEqual([]);
-    expect((await taken.queryBookmarks({ workspaceId: WS, folderId: FOLDER })).rows).toEqual([]);
-    await taken.coordinator.flush();
+    expect(await intentsOf(taken)).toEqual([]);
+    expect((await shown(taken)).rows).toEqual([]);
+    await flushed(taken);
     expect(server.head(B1)).toBeUndefined();
     // A, coming back, is refused: the store is B's, and A's write is gone, never sent.
     await expect(boot(USER)).rejects.toBeInstanceOf(StoreOwnerError);
@@ -623,26 +631,24 @@ describe('reference consumer: one store per user', () => {
     const store = await dataDir();
     const server = createFakeBookmarkServer();
     const boot = (userId: string) =>
-      createReferenceConsumer({ engine: store, send: server.send, userId, workspaceId: WS });
+      openBookmarks({ engine: store, send: server.send, userId, workspaceId: WS });
     const first = await boot(USER);
-    await first.coordinator.emit(createIntent);
-    await first.deliverBookmarks([
-      {
-        id: B1,
-        workspace_id: WS,
-        folder_id: FOLDER,
-        title: 't',
-        url: 'u',
-        sort_order: 0,
-        revision: 1,
-      },
-    ]);
+    await first.emit(createIntent);
+    await deliver(first, {
+      id: B1,
+      workspace_id: WS,
+      folder_id: FOLDER,
+      title: 't',
+      url: 'u',
+      sort_order: 0,
+      revision: 1,
+    });
 
     await first.wipe();
 
     const next = await boot('user-2');
-    expect(next.coordinator.snapshot().intents).toEqual([]);
-    expect((await next.queryBookmarks({ workspaceId: WS, folderId: FOLDER })).rows).toEqual([]);
+    expect(await intentsOf(next)).toEqual([]);
+    expect((await shown(next)).rows).toEqual([]);
     expect(server.head(B1)).toBeUndefined();
   });
 
@@ -651,14 +657,14 @@ describe('reference consumer: one store per user', () => {
     const server = createFakeBookmarkServer();
     const reports: BootReport[] = [];
     const boot = () =>
-      createReferenceConsumer({
+      openBookmarks({
         engine: store,
         onBootReport: (report) => reports.push(report),
         send: server.send,
         userId: USER,
         workspaceId: WS,
       });
-    await (await boot()).coordinator.emit(createIntent);
+    await (await boot()).emit(createIntent);
     expect(reports.map(unrestoredNotice)).toEqual([undefined]);
     // What a later release leaves behind: the same store stamped with its higher schema version.
     await store.exec("UPDATE statebloom_meta SET value = '2' WHERE key = 'schema_version';");
@@ -702,9 +708,12 @@ describe('reference consumer: leaving a workspace', () => {
   function connection() {
     const server = createFakeBookmarkServer();
     const sent: unknown[] = [];
-    const link = { online: false };
+    const link = { online: false, refused: 0 };
     const send: MutationSender = async (request) => {
-      if (!link.online) throw new TypeError('Failed to fetch');
+      if (!link.online) {
+        link.refused += 1;
+        throw new TypeError('Failed to fetch');
+      }
       sent.push(request.body['intent_id']);
       return server.send(request);
     };
@@ -714,14 +723,17 @@ describe('reference consumer: leaving a workspace', () => {
   it('a teardown keeps the unsent write, and the next boot of the workspace sends it', async () => {
     const store = await dataDir();
     const { link, send, server, sent } = connection();
-    const boot = () =>
-      createReferenceConsumer({ engine: store, send, userId: USER, workspaceId: WS });
+    const boot = () => openBookmarks({ engine: store, send, userId: USER, workspaceId: WS });
     const first = await boot();
-    await first.coordinator.emit(createIntent);
-    await first.coordinator.flush(); // offline: stays queued
+    await first.emit(createIntent);
+    first.flush();
+    await vi.waitFor(async () => {
+      expect(link.refused).toBeGreaterThan(0);
+      expect((await intentsOf(first)).map((it) => it.status)).toEqual(['queued']); // offline
+    });
 
-    await first.evict('teardown');
-    expect(first.coordinator.snapshot().intents).toEqual([]);
+    await first.evict(asWorkspaceId(WS), 'teardown');
+    expect(await intentsOf(first)).toEqual([]);
 
     link.online = true;
     await boot(); // its boot flush sends the rehydrated write
@@ -732,29 +744,26 @@ describe('reference consumer: leaving a workspace', () => {
   it('a revoked eviction deletes the unsent write and the bookmarks; the next boot sends nothing', async () => {
     const store = await dataDir();
     const { link, send, server } = connection();
-    const boot = () =>
-      createReferenceConsumer({ engine: store, send, userId: USER, workspaceId: WS });
+    const boot = () => openBookmarks({ engine: store, send, userId: USER, workspaceId: WS });
     const first = await boot();
-    await first.coordinator.emit(createIntent);
-    await first.deliverBookmarks([
-      {
-        id: '44444444-4444-4444-4444-444444444444',
-        workspace_id: WS,
-        folder_id: FOLDER,
-        title: 'synced',
-        url: 'u',
-        sort_order: 1,
-        revision: 1,
-      },
-    ]);
+    await first.emit(createIntent);
+    await deliver(first, {
+      id: '44444444-4444-4444-4444-444444444444',
+      workspace_id: WS,
+      folder_id: FOLDER,
+      title: 'synced',
+      url: 'u',
+      sort_order: 1,
+      revision: 1,
+    });
 
-    await first.evict('revoked');
+    await first.evict(asWorkspaceId(WS), 'revoked');
 
     link.online = true;
     const next = await boot();
-    await next.coordinator.flush();
-    expect(next.coordinator.snapshot().intents).toEqual([]);
-    expect((await next.queryBookmarks({ workspaceId: WS, folderId: FOLDER })).rows).toEqual([]);
+    await flushed(next);
+    expect(await intentsOf(next)).toEqual([]);
+    expect((await shown(next)).rows).toEqual([]);
     expect(server.head(B1)).toBeUndefined();
   });
 
@@ -768,31 +777,29 @@ describe('reference consumer: leaving a workspace', () => {
       await answer.promise;
       return response;
     };
-    const first = await createReferenceConsumer({
+    const first = await openBookmarks({
       engine: store,
       send: parked,
       userId: USER,
       workspaceId: WS,
     });
-    await first.coordinator.emit(createIntent);
-    const flushing = first.coordinator.flush();
+    await first.emit(createIntent);
+    first.flush();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
-    await first.evict('teardown');
+    await first.evict(asWorkspaceId(WS), 'teardown');
     answer.resolve();
-    await flushing;
-    await first.coordinator.flush();
-    expect(sent).toHaveLength(1); // the released coordinator sends nothing more
+    first.flush();
+    await first.syncState();
+    expect(sent).toHaveLength(1); // the released store sends nothing more
 
-    const next = await createReferenceConsumer({
+    const next = await openBookmarks({
       engine: store,
       send,
       userId: USER,
       workspaceId: WS,
     });
-    await vi.waitFor(() =>
-      expect(next.coordinator.snapshot().intents[0]?.status).toBe('confirmed')
-    );
+    await vi.waitFor(async () => expect((await intentsOf(next))[0]?.status).toBe('confirmed'));
     expect(sent).toEqual([createIntent.id, createIntent.id]); // the boot resends it once
     expect(server.head(B1)?.rev).toBe(1); // and the server applied it once
   });

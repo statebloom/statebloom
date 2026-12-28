@@ -1,112 +1,173 @@
-// `<sb-table>`: `createTable` as an element. The rows, selection, callbacks and lifecycle are
-// `GridElement`'s (see virtual-list-element.ts); this adds the table's own: sortable headers, the caption,
-// the shared column template and the reflected filters. As `createTable` does, it never sorts or
-// filters: the host answers `sort-change` with the rows in the new order.
+// `<sb-table>`: `createTable` as an element. The rows, selection, events and lifecycle are those of
+// `<sb-virtual-list>` (see grid-view.ts); this adds the table's own: sortable headers, the caption and the
+// reflected filters. As `createTable` does, it never sorts or filters: the host answers `sort-change` with
+// the rows in the new order.
+import type { TemplateResult } from 'lit-html';
+import { declaredElement, emitDeclared } from './declared-element.js';
+import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
+import { eventType } from './define-view.js';
+import { declareElement } from './element-declaration.js';
+import { elementFactory } from './element-factory.js';
+import {
+  gridEvents,
+  type GridFactoryOptions,
+  gridProperties,
+  gridProps,
+  GridView,
+} from './grid-view.js';
 import {
   createTable,
   type SortDirection,
   type TableColumn,
+  type TableColumnFilters,
   type TableHandle,
-  type TableOptions,
   type TableSortState,
+  tableText,
 } from './table.js';
-import { type GridConfiguration, GridElement } from './virtual-list-element.js';
-import type { VirtualListOptions } from './virtual-list.js';
+import type { VirtualList } from './virtual-list.js';
 
-/** Configuration for `<sb-table>`. */
-export interface TableConfiguration<Row>
-  extends
-    GridConfiguration<Row>,
-    Pick<
-      TableOptions<Row>,
-      'filters' | 'globalFilter' | 'gridTemplateColumns' | 'onSort' | 'sort' | 'sortDescription'
-    > {
-  /** The accessible name of the grid. */
-  readonly caption: string;
-  /** The columns. Rendered cells run again when this is a new array, so keep it across renders when
-   * nothing in it changed. */
-  readonly columns: ReadonlyArray<TableColumn<Row>>;
-}
-
-/** Detail of `sort-change`: the arguments of `onSort`. */
+/** Detail of `sort-change`. */
 export interface SortChangeDetail {
   readonly columnKey: string;
   readonly direction: SortDirection | 'none';
 }
 
+/** What `<sb-table>` takes. */
+export const tableDeclaration = /* @__PURE__ */ declareElement({
+  props: {
+    /** The accessible name of the grid. */
+    caption: { type: 'string' },
+    ...gridProps,
+    /** The search term the rows are filtered by. It marks the headers of the `searchable` columns; the
+     * element does not filter `rows`. */
+    globalFilter: '',
+  },
+  properties: {
+    /** The columns. Rendered cells run again when this is a new array, so keep it across renders when
+     * nothing in it changed. */
+    columns: undefined as ReadonlyArray<TableColumn<never>> | undefined,
+    ...gridProperties,
+    /** The sort the headers show, or `null` for none. It follows the user; the element does not sort
+     * `rows`. */
+    sort: undefined as TableSortState | null | undefined,
+    /** The values each column is filtered by. They mark the headers of the `filterable` columns; the
+     * element does not filter `rows`. */
+    filters: undefined as TableColumnFilters | undefined,
+  },
+  events: {
+    ...gridEvents,
+    /** The user activated a header, which shows the new direction. Answer with the rows in that order. */
+    'sort-change': eventType<SortChangeDetail>(),
+  },
+  messages: tableText,
+  names: '[role="grid"]',
+  required: ['caption', 'rowHeight', 'columns', 'rows', 'rowId'],
+});
+
 /**
- * `<sb-table>`: {@link createTable} as an element, for a page or framework that has no lit-html. Give the
- * tag a height, then set `configuration`; set a new one whenever the rows, columns, sort, filters or
- * selection change. Activating a header calls `onSort` and dispatches `sort-change`, and the header
- * shows the new direction; the host then sets the sorted rows (`applyTableQuery` sorts and filters rows
- * in memory). `sort` is applied when it differs from the previous configuration's.
+ * `<sb-table>`: a table of any length that renders only the rows in view, with sortable headers. Give the
+ * tag a height, a `caption` and a `row-height`, and set `columns`, `rows` and `rowId`. Write the rows in
+ * the new order when `sort-change` fires (`applyTableQuery` sorts and filters rows in memory).
  */
-export class TableElement<Row = unknown> extends GridElement<
-  Row,
-  TableColumn<Row>,
-  TableConfiguration<Row>,
-  TableHandle<Row>
-> {
-  /** The sort the headers show: the user's last, or the last one the host set. */
-  #sort: TableSortState | null = null;
+export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement(tableDeclaration) {
+  declare columns: ReadonlyArray<TableColumn<Row>> | undefined;
+  declare rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
+  declare rowId: ((row: Row) => string) | undefined;
+  declare rowLabel: ((row: Row) => string) | undefined;
+  declare rows: ReadonlyArray<Row | null> | undefined;
+  declare rowTestId: ((row: Row) => string | undefined) | undefined;
+  #grid: GridView<Row, TableColumn<Row>, TableHandle<Row>> | undefined;
 
-  protected override shape(configuration: TableConfiguration<Row>): unknown[] {
-    return [
-      ...super.shape(configuration),
-      configuration.sortDescription,
-      configuration.columns.map(({ filterable, searchable, sortable }) => [
-        filterable,
-        searchable,
-        sortable,
-      ]),
-    ];
+  public override connectedCallback(): void {
+    setDefaultDisplay(this, 'flex');
+    this.style.flexDirection = 'column';
+    super.connectedCallback();
+    this.#grid?.restoreScroll();
   }
 
-  protected create(
-    options: VirtualListOptions<Row> & { readonly columns: ReadonlyArray<TableColumn<Row>> },
-    { caption, sortDescription }: TableConfiguration<Row>
-  ): TableHandle<Row> {
-    return createTable<Row>({
-      ...options,
-      caption,
-      onSort: (columnKey, direction) => {
-        this.#sort = direction === 'none' ? null : { columnKey, direction };
-        this.configuration?.onSort?.(columnKey, direction);
-        this.dispatchEvent(
-          new CustomEvent<SortChangeDetail>('sort-change', {
-            bubbles: true,
-            composed: true,
-            detail: { columnKey, direction },
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#grid?.disconnected();
+  }
+
+  /** Move the cursor to the row at `rank` and scroll it into view, as the arrow keys do. */
+  public selectIndex(rank: number): void {
+    this.#list?.selectIndex(rank);
+  }
+
+  /** Open the editor of the cursor row: of column `columnKey`, else of the active or first editable
+   * cell. */
+  public beginEdit(columnKey?: string): void {
+    this.#list?.beginEdit(columnKey);
+  }
+
+  /** Close the open row preview, when the host dismissed what it showed for it. */
+  public closePreview(): void {
+    this.#list?.closePreview();
+  }
+
+  protected override get focusTarget(): HTMLElement | null {
+    return this.#grid?.container ?? null;
+  }
+
+  /** The list with every written option in it. */
+  get #list(): VirtualList<Row> | undefined {
+    this.flushUpdate();
+    return this.#grid?.parts?.list;
+  }
+
+  protected override template(): HTMLElement {
+    this.#grid ??= new GridView<Row, TableColumn<Row>, TableHandle<Row>>({
+      create: (options) =>
+        createTable<Row>(
+          // Not a copy, which would read the live `messages` once.
+          Object.assign(options, {
+            caption: this.caption ?? '',
+            onSort: (columnKey: string, direction: SortDirection | 'none') => {
+              this.sort = direction === 'none' ? null : { columnKey, direction };
+              this.emit('sort-change', { columnKey, direction });
+            },
           })
-        );
-      },
-      ...(sortDescription !== undefined && { sortDescription }),
+        ),
+      emit: (name, detail) => emitDeclared(this, tableDeclaration, name, detail),
+      rowText: (position, count) => this.text.row(position, count),
+      select: (selection) => (this.selection = selection),
+      shape: (columns) => [
+        this.messages?.sort,
+        columns.map(({ filterable, searchable, sortable }) => [filterable, searchable, sortable]),
+      ],
     });
+    return this.#grid.container;
   }
 
-  protected gridLabel(configuration: TableConfiguration<Row>): string {
-    return configuration.caption;
+  protected override updated(): void {
+    this.#grid?.update(this, this.caption ?? '');
+    const table = this.#grid?.parts;
+    if (!table) return;
+    table.setSort(this.sort ?? null);
+    table.setFilters(this.filters ?? {});
+    table.setGlobalFilter(this.globalFilter);
   }
+}
 
-  protected override updateParts(
-    table: TableHandle<Row>,
-    container: HTMLElement,
-    next: TableConfiguration<Row>,
-    before: TableConfiguration<Row> | null
-  ): void {
-    const { filters = {}, globalFilter = '', gridTemplateColumns, sort } = next;
-    if (before === null) this.#sort = sort ?? null;
-    else if (sort !== undefined && JSON.stringify(sort) !== JSON.stringify(before.sort)) {
-      this.#sort = sort;
-    }
-    table.setSort(this.#sort);
-    table.setFilters(filters);
-    table.setGlobalFilter(globalFilter);
-    // What `createTable`'s `gridTemplateColumns` writes, kept current.
-    if (gridTemplateColumns === undefined) container.style.removeProperty('--vlist-cols');
-    else container.style.setProperty('--vlist-cols', gridTemplateColumns);
-  }
+/** The options of {@link table}. */
+export type TableFactoryOptions<Row> = GridFactoryOptions<
+  typeof tableDeclaration,
+  Row,
+  TableColumn<Row>
+>;
+const create = /* @__PURE__ */ elementFactory(TableElement, 'table');
+
+/**
+ * `<sb-table>` for a lit template:
+ *
+ * ```ts
+ * table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 'calc(1lh + 0.75rem)', rowId: (task) => task.id, rows: tasks() });
+ * ```
+ */
+export function table<Row>(options: TableFactoryOptions<Row>): TemplateResult {
+  return create(options as Parameters<typeof create>[0]);
 }
 
 /** StateBloom's default tag for the table (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
@@ -121,7 +182,7 @@ export function defineTable(tag: `${string}-${string}` = resolveTag('table')): v
   defineElement(tag, TableElement);
 }
 
-// The default-prefix tag and the table's own event (see `virtual-list-element.ts` for the others).
+// The default-prefix tag and the table's own event (see `grid-view.ts` for the others).
 declare global {
   interface HTMLElementEventMap {
     'sort-change': CustomEvent<SortChangeDetail>;

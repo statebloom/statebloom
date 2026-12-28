@@ -2,7 +2,7 @@
 // An earlier `vh`-then-`dvh` pair wrote twice; it also never worked as a fallback, because both
 // values contain `env()` and so are valid at parse time whichever unit the engine knows.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { OverlayElement, type OverlayConfiguration } from './overlay-element.js';
+import { OverlayElement } from './overlay-element.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-overlay')) {
@@ -32,7 +32,7 @@ const SAFE_AREA_TERMS = [
   'env(safe-area-inset-bottom, 0px)',
 ] as const;
 
-function mount(overrides: Partial<OverlayConfiguration> = {}): {
+function mount(overrides: Partial<OverlayElement> = {}): {
   dialog: HTMLDialogElement;
   element: OverlayElement;
   writes: string[];
@@ -51,13 +51,8 @@ function mount(overrides: Partial<OverlayConfiguration> = {}): {
     original.call(this, name, value);
   });
   const element = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(element, { body: 'Text', heading: 'Cap', open: true, ...overrides });
   document.body.append(element);
-  element.configuration = {
-    content: document.createElement('div'),
-    onClose: vi.fn(),
-    title: 'Cap',
-    ...overrides,
-  };
   return {
     dialog: element.querySelector('dialog')!,
     element,
@@ -82,15 +77,17 @@ describe('OverlayElement height cap', () => {
     for (const term of SAFE_AREA_TERMS) expect(writes[0]).toContain(term);
   });
 
-  it('writes nothing again when it renders again with the cap already in place', () => {
+  it('writes nothing again when it renders again with the cap already in place', async () => {
     const { element, writes } = mount();
-    element.configuration = { ...element.configuration!, title: 'Renamed' };
+    element.heading = 'Renamed';
+    await element.updateComplete;
     expect(writes).toHaveLength(1);
   });
 
-  it('writes again when the placement changes the cap', () => {
+  it('writes again when the placement changes the cap', async () => {
     const { element, writes } = mount();
-    element.configuration = { ...element.configuration!, placement: 'block-end', size: 'lg' };
+    Object.assign(element, { placement: 'block-end', size: 'lg' });
+    await element.updateComplete;
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatch(/^min\(42rem, /);
   });

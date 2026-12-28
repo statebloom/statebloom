@@ -24,7 +24,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readTimingBaseline } from '../../benchmarks/baselines.mjs';
+import { readResultsBaseline } from '../../benchmarks/baselines.mjs';
 import { summarize } from '../../benchmarks/harness/summary.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { stampRegions } from '../lib/statebloom-generated.mjs';
@@ -112,7 +112,7 @@ function main(argv) {
       ['root']
     )
   );
-  const baseline = readTimingBaseline(root);
+  const baseline = readResultsBaseline(root, 'timing');
   const values = baseline === null ? null : publishedValues(baseline.results);
   const files = [
     ...FILES.filter((rel) => existsSync(join(root, rel))),

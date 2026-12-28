@@ -1,4 +1,5 @@
 ---
+import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Solid": a concise translation from SolidJS onto the canonical concepts defined at
 // /concepts/. Solid is architecturally the closest sibling (no vdom, fine-grained push-pull
@@ -11,6 +12,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // 1.x name a 1.x reader still carries, rather than dropping either. Sourced to
 // https://v2.solidjs.com/migration/from-solid-1 and
 // https://www.solidjs.com/blog/solid-2-0-the-long-hold/.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/solid.tsx?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'hydration');
 ---
 <DocsLayout
   title="Coming from Solid"
@@ -108,10 +114,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr>
         <td>a controlled <code>&lt;input value={'{'}n(){'}'} onInput={'{'}…{'}'} /&gt;</code></td>
-        <td><a href="/forms/"><code>field()</code> / <code>FormAssociatedElement</code></a></td>
-        <td>Both are "value is a signal you write explicitly" already: <code>field()</code> adds
-          the label/aria wiring; <code>FormAssociatedElement</code> adds native form
-          participation and Zod-shaped draft validation on top.</td>
+        <td><a href="#components"><code>&lt;sb-input&gt;</code></a>, or <a href="/forms/"><code>field()</code></a> around your own control</td>
+        <td>Both are "value is a signal you write explicitly" already. The value controls are native
+          form controls; <code>sb-declarative-form</code> adds draft validation.</td>
       </tr>
       <tr>
         <td><code>createResource(fetcher)</code> <em>(Solid 1.x)</em> / an async-returning
@@ -146,6 +151,57 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
     </tbody>
   </table>
+
+  <h2 id="components">The components in Solid</h2>
+
+  <p>
+    The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> work in Solid as
+    any element does. Register each one once, for example with <code>defineInput()</code>, and write
+    the tag. Start with a native control of your own where the element takes one (button, input,
+    textarea, checkbox, switch, single slider). That control keeps its value, events, validation and
+    place in the form, and it works before scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>`} />
+
+  <p>
+    A part of the page that renders <code>lit-html</code> templates has a typed factory for each
+    element. A factory cannot be used in a Solid template.
+  </p>
+
+  <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
+
+  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>. TypeScript needs the tags declared in Solid’s <code>JSX</code> namespace, as <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> does.</p>
+
+  <CodeBlock lang="tsx" code={formSample} />
+
+  <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
+
+  <p>
+    <code>defaultValue</code> is the starting value: it shows until the user changes it, and a form
+    reset returns to it. <code>value</code> is the current value: a write always replaces what is
+    shown, typing included. <code>defaultChecked</code> and <code>checked</code> do the same on a
+    checkbox or switch. In HTML the <code>value</code> and <code>checked</code> attributes set the
+    default. With Solid, <code>defaultValue</code> and <code>defaultChecked</code> need <code>prop:</code>.
+  </p>
+
+  <h3 id="server-rendering">Pages rendered on a server</h3>
+
+  <p>
+    StateBloom renders nothing on a server. SolidStart hydrates the markup it rendered on the server. Write <code>defer-hydration</code> on the tag
+    until that part of the page has hydrated: the element does nothing while the attribute is there,
+    and a control you wrote works as plain HTML. Without it, an element that upgrades first adds nodes
+    Solid does not expect.
+  </p>
+
+  <CodeBlock lang="tsx" code={hydrationSample} />
+
+  <p>
+    Write <code>attr:</code>, or Solid sets a property named <code>deferHydration</code>. The hydration test of this repository uses React; this form has not been run with SolidStart. An element you set up through attributes alone shows nothing until it upgrades, so give
+    a server-rendered field your own control.
+  </p>
 
   <h2>What doesn't map</h2>
 
@@ -210,16 +266,15 @@ import DocsLayout from '../layouts/DocsLayout.astro';
         <td>Solid</td>
         <td>1.9.20</td>
         <td>Ordinary props for data; Solid writes any prop on a hyphenated tag as a DOM property;
-          <code>prop:onCountChange=&#123;handler&#125;</code> for an <code>on*</code>-named callback
-          prop</td>
+          <code>prop:initialValues=&#123;values&#125;</code> for a name of several words, which Solid
+          lowercases without the prefix, and <code>prop:onCountChange=&#123;handler&#125;</code> for an
+          <code>on*</code>-named callback prop</td>
       </tr>
     </tbody>
   </table>
 
   <p>
-    <strong>Listen for the element's event; don't pass a callback prop.</strong> StateBloom elements
-    that are meant to be used from another framework declare a kebab-case custom event alongside
-    every callback prop that crosses the boundary. In Solid, subscribe with the <code>on:</code>
+    <strong>Listen for the element's event; don't pass a callback prop.</strong> The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> report through events and have no <code>on…</code> properties. An element of your own that has a callback prop should declare a kebab-case custom event beside it. In Solid, subscribe with the <code>on:</code>
     namespace, which takes the name verbatim:
     <code>&lt;sb-count-button on:count-change=&#123;handler&#125; /&gt;</code>. Which events an
     element declares is a fact you can look up rather than guess: they are listed in the package's
@@ -242,15 +297,12 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <p>
     <strong>Limits covered by assertions.</strong> Solid is friendlier than
     the vdom hosts before the element's tag is defined: it writes through the property channel, so
-    a rich object becomes an own property StateBloom replays on upgrade instead of being stringified.
+    a rich object becomes an own property StateBloom replays on upgrade instead of being stringified, under the lowercased name unless you write <code>prop:</code>.
     A <code>&lt;Show&gt;</code> that hides the element and shows it again <em>re-creates</em> it with
     fresh state; a keyed <code>&lt;Show keyed&gt;</code> whose value changes also creates a fresh
     instance. Solid never re-runs a component function, so "a host rerender" means an <a href="/glossary/#effect">effect</a> re-running
-    over the host state the element depends on: the matrix bounds exactly that. Content projection
-    is one-time: children you author between the tags are moved into the rendered region on first
-    connect and never re-captured. What was measured is Solid's runtime through
-    <code>solid-js/h</code>, which compiled JSX calls into; the JSX compiler itself is not part of the
-    suite. Nothing here ships an adapter or wrapper library.
+    over the host state the element depends on: the matrix bounds exactly that. A <code>defineView</code> element that renders <code>inputs.content</code> moves your children into its template on first connect and does not look again. The elements of <code>@statebloom/ui</code> leave your children in place. What was measured is Solid's runtime through
+    <code>solid-js/h</code>, which compiled JSX calls into; the JSX compiler itself is not part of that suite; the samples above are compiled with it. Nothing here ships an adapter or wrapper library.
   </p>
 
   <style>

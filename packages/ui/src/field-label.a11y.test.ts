@@ -1,38 +1,37 @@
 // The visible required marker rendered by the shared `fieldLabel()` template into `sb-input`,
-// `sb-textarea` and `sb-input-otp`, and the same markup `field()` renders in `@statebloom/view/forms`.
+// `sb-textarea`, `sb-input-otp`, `sb-file-input` and `sb-number-input`, and the same markup `field()` renders in `@statebloom/view/forms`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { InputElement } from './input.js';
-import { InputOtpElement } from './input-otp.js';
-import { TextareaElement } from './textarea.js';
+import { defineFileInput } from './file-input.js';
+import { defineInput } from './input.js';
+import { defineInputOtp } from './input-otp.js';
+import { defineNumberInput } from './number-input.js';
+import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
-  const tags: ReadonlyArray<readonly [string, CustomElementConstructor]> = [
-    ['sb-input', InputElement],
-    ['sb-input-otp', InputOtpElement],
-    ['sb-textarea', TextareaElement],
-  ];
-  for (const [tag, ctor] of tags) {
-    if (!customElements.get(tag)) customElements.define(tag, ctor);
-  }
+  defineFileInput();
+  defineInput();
+  defineInputOtp();
+  defineNumberInput();
+  defineTextarea();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Host = HTMLElement & { configuration: { label: string; required?: boolean } };
-
 const control = {
+  'sb-file-input': 'input',
   'sb-input': 'input',
   'sb-input-otp': 'input',
+  'sb-number-input': 'input',
   'sb-textarea': 'textarea',
 } as const;
 
-function mount(tag: keyof typeof control, required: boolean | undefined): Host {
-  const el = document.createElement(tag) as Host;
+function mount(tag: keyof typeof control, required: boolean | undefined): HTMLElement {
+  const el = document.createElement(tag);
+  Object.assign(el, { label: 'Email', ...(required === undefined ? {} : { required }) });
   document.body.append(el);
-  el.configuration = { label: 'Email', ...(required === undefined ? {} : { required }) };
   return el;
 }
 
@@ -44,8 +43,10 @@ describe.each(Object.keys(control) as Array<keyof typeof control>)('%s required 
     expect(marker.getAttribute('aria-hidden')).toBe('true');
     expect(marker.textContent).toBe(' *');
     expect(label.textContent).toBe('Email *');
-    // The control still carries the native attribute that assistive tech announces.
-    expect(el.querySelector(control[tag])!.hasAttribute('required')).toBe(true);
+    // The control still says it to assistive tech, natively where the browser validates it.
+    expect(el.querySelector(control[tag])!.matches('[required], [aria-required="true"]')).toBe(
+      true
+    );
     expect(label.getAttribute('for')).toBe(el.querySelector(control[tag])!.id);
   });
 
@@ -55,11 +56,12 @@ describe.each(Object.keys(control) as Array<keyof typeof control>)('%s required 
     expect(el.querySelector('label')!.textContent).toBe('Email');
   });
 
-  it('adds and removes the marker when required changes', () => {
+  it('adds and removes the marker when required changes', async () => {
     const el = mount(tag, false);
-    el.configuration = { label: 'Email', required: true };
-    expect(el.querySelector('[data-required-marker]')).not.toBeNull();
-    el.configuration = { label: 'Email', required: false };
-    expect(el.querySelector('[data-required-marker]')).toBeNull();
+    const marker = () => el.querySelector('[data-required-marker]');
+    Object.assign(el, { label: 'Email', required: true });
+    await expect.poll(marker).not.toBeNull();
+    Object.assign(el, { label: 'Email', required: false });
+    await expect.poll(marker).toBeNull();
   });
 });

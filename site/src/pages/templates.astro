@@ -53,16 +53,16 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   <p>
     On an element in a template, bind a listener with <code>@event</code>. The primitives of
     <code>@statebloom/ui</code> that are functions, such as <code>button(options, label)</code>,
-    take listeners in an <code>on</code> option instead: <code>button({'{'} on: {'{'} click: save {'}'} {'}'}, 'Save')</code>.
+    take listeners as options named <code>on</code> plus the event: <code>button({'{'} onClick: save {'}'}, 'Save')</code>.
     Both use the DOM's own event names, <code>click</code>, <code>dblclick</code>,
-    <code>keydown</code>, never React's <code>onDoubleClick</code>, and both hand the listener the
-    DOM event, typed: <code>on.keydown</code> receives a <code>KeyboardEvent</code>.
-    <code>button</code> has no <code>onClick</code> option.
+    <code>keydown</code> (so <code>onDblclick</code>, never React's <code>onDoubleClick</code>), and
+    both hand the listener the DOM event, typed: <code>onKeydown</code> receives a
+    <code>KeyboardEvent</code>.
   </p>
 
   <p>
     A few options look like events and are not: <code>input</code>'s <code>onInput</code> and
-    <code>checkbox</code>'s <code>onChange</code> receive the new value directly, so you do not
+    <code>checkbox</code>'s <code>onChange</code> receive the new value first, so you do not
     read <code>.value</code> yourself. Raw DOM events always go through <code>on</code>.
   </p>
 

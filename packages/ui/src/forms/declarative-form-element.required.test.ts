@@ -8,6 +8,7 @@ import {
   type DeclarativeField,
   type DeclarativeFormElement,
 } from './declarative-form-element.js';
+import { configure } from './declarative-form.test.support.js';
 
 beforeAll(() => defineDeclarativeForm());
 afterEach(() => document.body.replaceChildren());
@@ -19,15 +20,15 @@ const options = [
 
 function mount(field: DeclarativeField): DeclarativeFormElement {
   const element = document.createElement('sb-declarative-form') as DeclarativeFormElement;
-  element.configuration = {
+  configure(element, {
     cancelLabel: 'Cancel',
     fields: [field],
     initialValues: {},
-    onCancel: vi.fn(),
-    onCommit: vi.fn(),
+    onFormCancel: vi.fn(),
+    commit: vi.fn(),
     parse: (draft) => ({ data: draft, success: true }),
     submitLabel: 'Save',
-  };
+  });
   document.body.append(element);
   return element;
 }
@@ -45,15 +46,21 @@ describe('DeclarativeFormElement required fields', () => {
     { kind: 'textarea', label: 'Topic', name: 'topic' },
   ];
 
-  it.each(single)('$kind shows the marker and exposes the state on its control', (field) => {
+  it.each(single)('$kind shows the marker and exposes the state on its control', async (field) => {
     const element = mount({ ...field, required: true });
     expect(markers(element)).toHaveLength(1);
     expect(markers(element)[0]).toHaveAttribute('aria-hidden', 'true');
     expect(markers(element)[0]!.closest('label')).toBeVisible();
-    const exposed = element.querySelectorAll('[required], [aria-required="true"]');
-    expect([...exposed].map((control) => control.getAttribute('name'))).toEqual(['topic']);
+    // Only the control: the `<sb-input>` around it has the option of the same name.
+    const exposed = element.querySelectorAll(
+      ':is(input, select, textarea):is([required], [aria-required="true"])'
+    );
+    expect(exposed).toHaveLength(1);
+    expect(exposed[0]!.closest('[name]')).toHaveAttribute('name', 'topic');
     // The accessible name is the label alone, so the state is not read out twice.
-    expect(page.getByLabelText('Topic', { exact: false }).element()).toBe(exposed[0]);
+    await expect
+      .element(page.elementLocator(exposed[0] as HTMLElement))
+      .toHaveAccessibleName('Topic');
   });
 
   it('checkboxes: the group name carries the state, since a group takes no aria-required', () => {

@@ -2,36 +2,20 @@
 // `project` does, so a `{body}` still in flight (or confirmed but not yet synced) keeps showing
 // while a later `{color}` is queued. Each confirmed intent lets go on its own once the base row's
 // revision reaches its `server_revision`. The two engines are held to the same answer by
-// `findEquivalenceMismatches`. The `intents` DDL is the client schema's, kept local: the
-// kernel is app-agnostic and must not import application code.
+// `findEquivalenceMismatches`.
 
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
+import { rowKey } from '../id-key.js';
 import { createIntent, createLog, project, submit, type IntentLog } from '../intent/machine.js';
 import { loadIntents } from '../intent/store.js';
+import { ensureIntentsTable } from '../intent/table.js';
 import { findEquivalenceMismatches } from './equivalence.js';
-import {
-  type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
-  optimisticEntity,
-} from './entity-overlay.js';
+import { type EntityOverlayDescriptor, optimisticEntity } from './entity-overlay.js';
 import type { ProjectionQuery } from './source.js';
-
-const INTENTS_DDL = `CREATE TABLE intents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL CHECK (status IN ('queued', 'pending', 'confirmed', 'rejected', 'superseded', 'abandoned')),
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);`;
 
 const NOTES_DDL = `CREATE TABLE notes (
   id uuid PRIMARY KEY,
@@ -50,13 +34,8 @@ const iid = (n: number): string => `${`${n}`.padStart(8, '0')}-2222-4222-8222-22
 const noteOverlay: EntityOverlayDescriptor<never> = {
   baseTable: 'notes',
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
-  createAuditLabel: 'note.create',
   passthroughTypes: {} as Record<never, never>,
 };
-
-interface OverlayTestDB {
-  intents: OverlayIntentsTable;
-}
 
 interface Note {
   body: string | null;
@@ -198,7 +177,7 @@ const SCENARIOS: ReadonlyArray<Scenario> = [
 
 async function fresh(): Promise<PgliteEngine> {
   const engine = await openEngine({ dataDir: 'memory://' });
-  await engine.exec(INTENTS_DDL);
+  await ensureIntentsTable(engine);
   await engine.exec(NOTES_DDL);
   return engine;
 }
@@ -216,9 +195,9 @@ async function seed(engine: PgliteEngine, index: number, scenario: Scenario): Pr
   for (const [j, it] of scenario.intents.entries()) {
     const change = it.create === true ? { workspace_id: WS, ...it.change } : it.change;
     await engine.exec(
-      `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status,
+      `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status,
          server_revision, ts, workspace_id)
-       VALUES ('${iid(entity * 100 + j)}', '${nid(entity)}', '${JSON.stringify(change)}',
+       VALUES ('${iid(entity * 100 + j)}', 'notes', '${nid(entity)}', '${JSON.stringify(change)}',
          ${it.create === true ? 0 : 1}, '${it.create === true ? 'note.create' : 'note.edit'}',
          '${it.status}', ${it.serverRevision ?? 'NULL'}, ${j + 1}, '${WS}');`
     );
@@ -226,7 +205,7 @@ async function seed(engine: PgliteEngine, index: number, scenario: Scenario): Pr
 }
 
 async function overlaidRow(engine: PgliteEngine, entity: number): Promise<NoteRow | undefined> {
-  const qb = createQueryBuilder<OverlayTestDB>();
+  const qb = createQueryBuilder<object>();
   const sub = optimisticEntity(qb, noteOverlay, ['body', 'color']).$castTo<NoteRow>();
   const compiled = qb
     .selectFrom(sub.as('t'))
@@ -242,6 +221,7 @@ function logOf(index: number, scenario: Scenario): IntentLog<Note> {
   const entityId = asEntityId(nid(index + 1));
   const intents: Array<Intent<Partial<Note>>> = scenario.intents.map((it, j) => ({
     id: asIntentId(iid((index + 1) * 100 + j)),
+    entityTable: 'notes',
     entityId,
     change: it.change,
     expectedRevision: it.create === true ? 0 : 1,
@@ -255,8 +235,10 @@ function logOf(index: number, scenario: Scenario): IntentLog<Note> {
       ? []
       : [
           [
-            entityId,
+            rowKey('notes', entityId),
             {
+              entityId,
+              entityTable: 'notes',
               value: { body: scenario.base.body, color: scenario.base.color },
               revision: scenario.base.revision,
             },
@@ -328,7 +310,11 @@ describe('layered overlay', () => {
     };
     const shape: ProjectionQuery<number, Record<string, unknown>> = {
       query: async (index) => {
-        const projected = project(logOf(index, SCENARIOS[index]!), asEntityId(nid(index + 1)));
+        const projected = project(
+          logOf(index, SCENARIOS[index]!),
+          'notes',
+          asEntityId(nid(index + 1))
+        );
         return resultOf(
           projected === undefined
             ? []
@@ -402,8 +388,8 @@ describe('overlay of a change that is not an object', () => {
       await engine.exec(
         `INSERT INTO notes (id, workspace_id, body, color, revision)
          VALUES ('${nid(1)}', '${WS}', 'Old', 'gray', 1);
-         INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(1)}', '${nid(1)}', '${change}', 1, 'note.edit', 'pending', 1, '${WS}');`
+         INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(1)}', 'notes', '${nid(1)}', '${change}', 1, 'note.edit', 'pending', 1, '${WS}');`
       );
       expect(await overlaidRow(engine, 1)).toMatchObject({
         body: 'Old',
@@ -411,8 +397,8 @@ describe('overlay of a change that is not an object', () => {
         optimistic: true,
       });
       await engine.exec(
-        `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(2)}', '${nid(1)}', '{"color": "red"}', 1, 'note.edit', 'queued', 2, '${WS}');`
+        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(2)}', 'notes', '${nid(1)}', '{"color": "red"}', 1, 'note.edit', 'queued', 2, '${WS}');`
       );
       expect(await overlaidRow(engine, 1)).toMatchObject({
         body: 'Old',
@@ -443,10 +429,10 @@ describe('overlay null and non-text columns', () => {
        VALUES ('${nid(99)}', '${WS}', 'Old', 3, 1);`
     );
     await engine.exec(
-      `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-       VALUES ('${iid(99)}', '${nid(99)}', '{"priority": 5}', 1, 'note.edit', 'pending', 1, '${WS}');`
+      `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+       VALUES ('${iid(99)}', 'notes', '${nid(99)}', '{"priority": 5}', 1, 'note.edit', 'pending', 1, '${WS}');`
     );
-    const qb = createQueryBuilder<OverlayTestDB>();
+    const qb = createQueryBuilder<object>();
     const compiled = qb
       .selectFrom(optimisticEntity(qb, noteOverlay, ['body', 'priority']).as('t'))
       .selectAll()
@@ -510,12 +496,13 @@ describe('differential: create detection and equal-ts order', () => {
   function machineLog(entity: number, c: Case): IntentLog<Note> {
     const entityId = asEntityId(nid(entity));
     let log = createLog<Note>(
-      c.base === undefined ? {} : { [entityId]: { value: c.base, revision: 1 } }
+      c.base === undefined ? {} : { notes: { [entityId]: { value: c.base, revision: 1 } } }
     );
     for (const it of c.intents) {
       const id = asIntentId(iid(entity * 100 + it.n));
       log = createIntent(log, {
         id,
+        entityTable: 'notes',
         entityId,
         change: it.change,
         expectedRevision: it.expectedRevision,
@@ -536,8 +523,8 @@ describe('differential: create detection and equal-ts order', () => {
     }
     for (const it of log.intents) {
       await engine.exec(
-        `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${it.id}', '${it.entityId}',
+        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${it.id}', 'notes', '${it.entityId}',
            '${JSON.stringify({ workspace_id: WS, ...it.change })}', ${it.expectedRevision},
            '${it.auditLabel}', '${it.status}', ${it.ts}, '${WS}');`
       );
@@ -549,7 +536,7 @@ describe('differential: create detection and equal-ts order', () => {
   }
 
   function machineRow(entity: number, log: IntentLog<Note>) {
-    const projected = project(log, asEntityId(nid(entity)));
+    const projected = project(log, 'notes', asEntityId(nid(entity)));
     return projected === undefined
       ? undefined
       : {
@@ -594,17 +581,18 @@ describe('differential: create detection and equal-ts order', () => {
     const engine = await fresh();
     for (const r of rows) {
       await engine.exec(
-        `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(entity * 100 + r.n)}', '${nid(entity)}', '${JSON.stringify(r.change)}',
+        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(entity * 100 + r.n)}', 'notes', '${nid(entity)}', '${JSON.stringify(r.change)}',
            ${r.rev}, '${r.label}', 'queued', 5, '${WS}');`
       );
     }
     const intents = await loadIntents<Note & { workspace_id: string }>(engine, WS as never);
     const projected = project(
       { base: new Map(), intents, conflicts: [], rejects: [] },
+      'notes',
       asEntityId(nid(entity))
     );
-    const qb = createQueryBuilder<OverlayTestDB>();
+    const qb = createQueryBuilder<object>();
     const compiled = qb
       .selectFrom(optimisticEntity(qb, noteOverlay, ['body', 'color']).as('t'))
       .where('t.id', '=', nid(entity))
@@ -671,8 +659,8 @@ describe('differential: create detection and equal-ts order', () => {
       const intents = s.rows.map((row, k) => {
         const body = `${row.label}@${row.rev}#${k}`;
         const change = row.rev === 0 ? { workspace_id: WS, body, color: `color#${k}` } : { body };
-        return `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-          VALUES ('${iid(entity * 10 + row.n)}', '${nid(entity)}', '${JSON.stringify(change)}',
+        return `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+          VALUES ('${iid(entity * 10 + row.n)}', 'notes', '${nid(entity)}', '${JSON.stringify(change)}',
             ${row.rev}, '${row.label}', 'queued', 5, '${WS}');`;
       });
       return [...base, ...intents];
@@ -680,7 +668,7 @@ describe('differential: create detection and equal-ts order', () => {
     const engine = await fresh();
     await engine.exec(statements.join('\n'));
 
-    const qb = createQueryBuilder<OverlayTestDB>();
+    const qb = createQueryBuilder<object>();
     const compiled = qb
       .selectFrom(optimisticEntity(qb, noteOverlay, ['body', 'color']).$castTo<NoteRow>().as('t'))
       .select(['t.id as id', 't.body as body', 't.color as color', 't.optimistic as optimistic'])
@@ -691,18 +679,20 @@ describe('differential: create detection and equal-ts order', () => {
     await engine.close();
 
     const log: IntentLog<Note & { workspace_id: string }> = {
-      base: new Map(
-        scenarios.flatMap((s, index) =>
-          s.withBase
-            ? [
-                [
-                  asEntityId(nid(1000 + index)),
-                  { value: { ...BASE, workspace_id: WS }, revision: 1 },
-                ] as const,
-              ]
-            : []
-        )
-      ),
+      base: createLog({
+        notes: Object.fromEntries(
+          scenarios.flatMap((s, index) =>
+            s.withBase
+              ? [
+                  [
+                    nid(1000 + index),
+                    { value: { ...BASE, workspace_id: WS }, revision: 1 },
+                  ] as const,
+                ]
+              : []
+          )
+        ),
+      }).base,
       intents,
       conflicts: [],
       rejects: [],
@@ -714,7 +704,7 @@ describe('differential: create detection and equal-ts order', () => {
         row === undefined
           ? undefined
           : { body: row.body, color: row.color, optimistic: row.optimistic };
-      const projected = project(log, asEntityId(id));
+      const projected = project(log, 'notes', asEntityId(id));
       const machine =
         projected === undefined
           ? undefined

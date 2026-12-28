@@ -12,7 +12,8 @@ The page reads `?theme=<id>` and sets `data-theme` on `<html>` before the first 
 `system`, which follows the operating system. `?dir=rtl` sets `dir="rtl"` on `<html>` beside the theme
 (`?theme=dark&dir=rtl`), so the page and the overlays it opens read right to left and the mirrored
 arrow keys can be tried; any other value leaves the page left to right. The docs page has a switch
-for it next to the theme switcher. `?section=<id>` shows one section's demo and nothing else (no
+for it next to the theme switcher. `?density=compact` sets
+`data-density` on `<html>`. `?section=<id>` shows one section's demo and nothing else (no
 header, contents list, heading or keyboard table), which is how the docs site's component pages
 (`/components/<id>/`) embed it; an unknown id shows the whole page.
 
@@ -65,7 +66,7 @@ section, until you do; the sidebar entry follows from the section itself.
 ### The type
 
 ```ts
-import type { TemplateResult } from '@statebloom/view/view';
+import type { TemplateResult } from '@statebloom/view';
 
 export type GalleryGroup =
   | 'Actions'
@@ -103,7 +104,7 @@ export interface GallerySection {
 - `module` is the specifier a reader copies, starting with `@statebloom/`. A primitive from
   `@statebloom/view` uses its entry point, for example `@statebloom/view/overlays`.
 - `render()` is called once, after the page frame is in the document. It returns one
-  `TemplateResult`. It may create signals (`signal` from `@statebloom/view/view`) and close over them
+  `TemplateResult`. It may create signals (`signal` from `@statebloom/view`) and close over them
   for interactive state; the template re-renders through bindings as usual.
 
 - `keys` is the keyboard table of the primitive: see "Keys" below.
@@ -140,7 +141,7 @@ keys: [
 
 ```ts
 import { badge } from '@statebloom/ui/badge';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 export const section: GallerySection = {
@@ -150,15 +151,15 @@ export const section: GallerySection = {
   module: '@statebloom/ui/badge',
   summary: 'A short status label in five tones.',
   render: () =>
-    html`<div class="gallery-stack">
-      <h3 class="gallery-label">Tones</h3>
-      <div class="gallery-row">${badge({ tone: 'success' }, 'Active')} …</div>
+    html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+      <div class="sb-cluster">${badge({ tone: 'success' }, 'Active')} …</div>
     </div>`,
 };
 ```
 
 Import from the primitive's subpath (`@statebloom/ui/badge`), not the package root, and import
-`html` and the other template helpers from `@statebloom/view/view`. Imports use the `.js` suffix
+`html` and the other template helpers from `@statebloom/view`. Imports use the `.js` suffix
 for local files (`../section.js`).
 
 Such a primitive also has an element (`<sb-badge>`). End the demo with a group headed "As an element"
@@ -168,15 +169,16 @@ that shows it, defined as described below.
 
 `src/sections/input.ts` is the complete example. Element primitives (the "element" kind in
 `packages/ui/README.md`) are inert until registered. Call the module's `define*()` with no
-argument as the first statement of `render()`, then use the default tag and set `.configuration`
-as a property binding:
+argument as the first statement of `render()`, then use the default tag with its attributes and
+properties, or its factory:
 
 ```ts
-import { defineSwitch, type SwitchConfiguration } from '@statebloom/ui/switch';
+import { defineSwitch, switchControl } from '@statebloom/ui/switch';
 
 render: () => {
   defineSwitch(); // registers <sb-switch>
-  return html`<sb-switch .configuration=${configuration}></sb-switch>`;
+  return html`<sb-switch label="Off"></sb-switch>
+    ${switchControl({ label: 'Alerts', checked: on(), onChange: (next) => on.set(next) })}`;
 },
 ```
 
@@ -197,7 +199,8 @@ Why there:
 
 - The primitive's real options: each variant, size and tone it has, and each state it supports
   (disabled, invalid, loading, checked, selected, empty, error…). Group them under small headings
-  (`<h3 class="gallery-label">Sizes</h3>`). Use `<h3>` only: the section heading is the `<h2>`.
+  (`<h3 class="sb-heading text-sm text-text-muted">Sizes</h3>`). Use `<h3>` only: the section heading
+  is the `<h2>`.
 - Realistic, neutral content: "Save", "Full name", "Research", "ada@example.com". No lorem ipsum, no
   product or brand names.
 - Nothing from the network: no remote images, fonts, scripts or `fetch`. An avatar demo uses its
@@ -205,8 +208,8 @@ Why there:
 
 ### Accessible names
 
-Every interactive control has an accessible name: visible text, a `label` in the configuration of an
-element primitive, or `ariaLabel` (or the primitive's equivalent option) for an icon-only button.
+Every interactive control has an accessible name: visible text or the `label` of the primitive, which
+is also the name of an icon-only button.
 A demo field never omits its label to save space; use the primitive's `hideLabel` option if it has
 one. Element ids must be unique on the page: let the primitives generate theirs, and if you need an
 id of your own, prefix it with the section id (`switch-notifications`).
@@ -220,7 +223,7 @@ trigger's section and on every element the overlay added (wherever it is in the 
 presses Escape and expects it to close. For a button template, pass it through `attrs`:
 
 ```ts
-button({ attrs: { 'data-gallery-open': '' }, on: { click: () => open() } }, 'Delete project…');
+button({ attrs: { 'data-gallery-open': '' }, onClick: () => open() }, 'Delete project…');
 ```
 
 For markup you write yourself, put the attribute on the trigger element:
@@ -261,34 +264,35 @@ rule and silently does nothing. Do not add `style` attributes either: the page w
   classes the package already emits.
 - For a class function primitive (`radioCardClass`, `segmentedItemClass`…), apply the returned
   string to your own markup: `<label class=${radioCardClass()}>`.
-- To arrange a demo, use the layout helpers in `src/gallery.css`:
+- To arrange a demo, use the package's layout classes (`@statebloom/ui` README, "Layout and text")
+  and these:
 
-| Class                | Use                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `gallery-stack`      | A column with a 1rem gap: the groups of a demo, or a `gallery-label` above its row.                                      |
-| `gallery-row`        | A wrapping row of controls with a 0.75rem gap, centred vertically.                                                       |
-| `gallery-grid`       | Equal cells at least 16rem wide, as many per line as fit; one per line on a narrow screen.                               |
-| `gallery-narrow`     | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
-| `gallery-label`      | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
-| `gallery-vlist`      | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
-| `gallery-menu-check` | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
+| Class                                | Use                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `sb-stack`                           | The groups of a demo, or a group label above its row.                                                                    |
+| `sb-cluster`                         | A wrapping row of controls.                                                                                              |
+| `sb-grid`                            | Equal cells, as many per line as fit.                                                                                    |
+| `w-full max-w-sm`                    | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
+| `sb-heading text-sm text-text-muted` | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
+| `gallery-vlist`                      | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
+| `gallery-menu-check`                 | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
 
-They combine: `<div class="gallery-stack gallery-narrow">`. If a demo needs a layout these do not
+They combine: `<div class="sb-stack w-full max-w-sm">`. If a demo needs a layout these do not
 cover, add a `gallery-*` class to `src/gallery.css` and to this table; colour it only from the
-tokens (`var(--app-fg)`, `var(--border)`, `var(--surface)`…) so it follows every theme.
+tokens (`var(--sb-app-fg)`, `var(--sb-border)`, `var(--sb-surface)`…) so it follows every theme.
 
 ### Icons
 
 `@statebloom/ui` names its icons by string and ships none. The gallery supplies a small catalog in
 `src/icons.ts` (`Download`, `Plus`, `User`, `Calendar`, `ArrowLeft`, `ArrowRight`), registered once
 by `src/main.ts` before any section renders. A section uses one with `icon` from
-`@statebloom/view/view`, as a child of the primitive that takes content:
+`@statebloom/view`, as a child of the primitive that takes content:
 
 ```ts
-import { icon } from '@statebloom/view/view';
+import { icon } from '@statebloom/view';
 
 button({}, icon('Download', { size: 'sm' }), 'Export'); // beside a visible label: decorative
-button({ ariaLabel: 'Add item' }, icon('Plus', { size: 'sm' })); // alone: the button carries the name
+button({ label: 'Add item' }, icon('Plus', { size: 'sm' })); // alone: the button carries the name
 ```
 
 To add a glyph, draw it on a 24 by 24 grid with `currentColor` strokes and add it to
@@ -304,9 +308,8 @@ template, so create the widget in the callback of `mountInto(className, create)`
 (it runs in a microtask, once the container is attached) and put the returned element in the
 template. `src/sections/virtual-list.ts` is the example. Give the grid the class `gallery-vlist`: it
 sets the size and the focus, cursor and selection styles. It sizes the grid to the header and six
-rows of 36px, so create it with `rowHeight: 36`, `viewportHeight: 216` and `overscan: 0`; a row cut
-by the container's edge would still be laid out over the text below it, and the browser check's
-text-spacing pass reports that as an overlap.
+rows of `calc(1lh + 0.75rem)`, so create it with that `rowHeight`, and with `overscan: 0` to render few
+rows that nobody sees.
 
 ### Checking one section
 
@@ -331,6 +334,7 @@ WebKit on macOS (`--browser webkit`), because Playwright's Linux WebKit is not t
 uses. It fails when a theme does not apply, a section file does not
 render or shows the error state, the page logs an error or requests another origin, the page scrolls
 horizontally at 320 CSS px, a demo is wider than its frame or an open overlay leaves the screen there,
+text is cut off, overlaps or does not grow when the root font size is doubled,
 a state such as "selected" cannot be seen in forced colors, the highlighted row, the edge of a field
 or the line of a separator has less than 3:1 contrast, axe finds a WCAG 2.0, 2.1 or 2.2 A/AA violation
 on the page or inside an overlay opened by a `data-gallery-open` trigger, or such an overlay does not

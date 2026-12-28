@@ -9,7 +9,7 @@
 // `process.env.NODE_ENV !== 'production'` branches, so a production bundle drops them and the
 // capture machinery (`capture` below). The one caller that runs in production is the
 // `define-view-attributes.ts` malformed-attribute fallback, so `emitDiagnostic` itself stays in the
-// production `./view` bundle on that path alone.
+// production root bundle on that path alone.
 
 export type DiagnosticSeverity = 'error' | 'warn';
 

@@ -10,14 +10,19 @@
 //   - No tone axis, no `aria-live`, no interactive controls of its own.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). The UA margins of `<dl>`/`<dd>` are reset to `m-0`.
 import {
+  declaredElement,
+  declareElement,
+  type ElementContent,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
-import { contentOption, type ElementContent, TemplateElement } from './configuration-element.js';
 
 /** One term/value pair in a `dataList()`. */
 export interface DataListItem {
@@ -30,24 +35,31 @@ export interface DataListItem {
   /**
    * One or more values for this term, each rendered as its own `<dd>` immediately following the shared
    * `<dt>`, the textbook multi-value `<dl>` case (e.g. more than one phone number). Plain strings are
-   * the common case; a `TemplateResult` is accepted for a value that needs richer content (e.g. a link
-   * or a badge).
+   * the common case; a template or a DOM element is accepted for a value that needs richer content
+   * (e.g. a link or a badge).
    */
-  readonly values: readonly (TemplateResult | string)[];
+  readonly values: readonly ElementContent[];
 }
 
+/** What `<sb-data-list>` takes: its property and the shared options of `dataList()`. */
+export const dataListDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  properties: {
+    /** The ordered term/value pairs. An empty array renders a valid, empty `<dl>`. */
+    items: undefined as readonly DataListItem[] | undefined,
+  },
+  required: ['items'],
+  rootClass: true,
+});
+
 /** Options for `dataList()`. */
-export interface DataListOptions {
+export interface DataListOptions extends FactoryOptions<typeof dataListDeclaration> {
   /**
    * Escape-hatch extra classes: the override contract (§2/§9). Merged last through `cn` onto the
    * `<dl>`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
    * wins.
    */
-  readonly class?: string;
-  /** The ordered term/value pairs. An empty array renders a valid, empty `<dl>`. */
-  readonly items: readonly DataListItem[];
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly class?: string | undefined;
 }
 
 // `@container` (Tailwind v4) sets `container-type: inline-size` on a wrapper `<div>`, so the
@@ -97,28 +109,10 @@ export function dataList(options: DataListOptions): TemplateResult {
   </div>`;
 }
 
-/** One term and its values in `<sb-data-list>`: {@link DataListItem} whose values can also be DOM
- * elements. */
-export interface DataListElementItem extends Omit<DataListItem, 'values'> {
-  readonly values: readonly ElementContent[];
-}
-
-/** Configuration for `<sb-data-list>`. */
-export interface DataListConfiguration extends Omit<DataListOptions, 'items'> {
-  /** The ordered term/value pairs. An empty array renders a valid, empty `<dl>`. */
-  readonly items: readonly DataListElementItem[];
-}
-
 /** `<sb-data-list>`: {@link dataList} as an element. */
-export class DataListElement extends TemplateElement<DataListConfiguration> {
-  protected template(configuration: DataListConfiguration): TemplateResult {
-    return dataList({
-      ...configuration,
-      items: configuration.items.map(({ term, values }) => ({
-        term,
-        values: values.map(contentOption),
-      })),
-    });
+export class DataListElement extends /* @__PURE__ */ declaredElement(dataListDeclaration) {
+  protected override template(): TemplateResult {
+    return dataList({ class: this.rootClass, items: this.items!, testId: this.testId });
   }
 }
 

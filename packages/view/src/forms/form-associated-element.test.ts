@@ -18,6 +18,9 @@ class DirtyProbeFormElement extends FormAssociatedElement<
   DirtyProbeDraft,
   DirtyProbeDraft
 > {
+  public override configure(configuration: DirtyProbeConfiguration): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
 
   protected createDraft(configuration: DirtyProbeConfiguration): DirtyProbeDraft {
@@ -57,7 +60,7 @@ defineElement('sb-dirty-probe-form', DirtyProbeFormElement);
 function renderDirtyProbe(): DirtyProbeFormElement {
   const element = document.createElement('sb-dirty-probe-form') as DirtyProbeFormElement;
   document.body.append(element);
-  element.configuration = { initialName: 'Ada' };
+  element.configure({ initialName: 'Ada' });
   return element;
 }
 
@@ -144,6 +147,9 @@ describe('FormAssociatedElement — isDirty / :state(dirty)', () => {
 type ValueDraft = Record<string, unknown>;
 
 class ValueProbeFormElement extends FormAssociatedElement<ValueDraft, ValueDraft, ValueDraft> {
+  public override configure(configuration: ValueDraft): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {}
 
   protected createDraft(configuration: ValueDraft): ValueDraft {
@@ -172,7 +178,7 @@ defineElement('sb-value-probe-form', ValueProbeFormElement);
 function renderValueProbe(configuration: ValueDraft): ValueProbeFormElement {
   const element = document.createElement('sb-value-probe-form') as ValueProbeFormElement;
   document.body.append(element);
-  element.configuration = configuration;
+  element.configure(configuration);
   return element;
 }
 
@@ -209,7 +215,7 @@ describe('FormAssociatedElement — isDirty for structured-clone drafts', () => 
       element = renderValueProbe({ quota: 5n });
     }).not.toThrow();
     expect(element!.isDirty).toBe(false);
-    expect(element!.serializedFormValue).toBe('{"quota":"5"}');
+    expect(element!.value).toBe('{"quota":"5"}');
 
     element!.testUpdateDraft({ quota: 6n });
 
@@ -257,7 +263,7 @@ describe('FormAssociatedElement — isDirty for structured-clone drafts', () => 
   });
 });
 
-// `resetDraft()` and a configuration rebuild replace the draft, so they must call the same
+// The first `configure()` and `resetDraft()` replace the draft, so they must call the same
 // `draftChanged` hook as `updateDraft`/`setDraft`; a subclass mirroring its draft outward would
 // otherwise miss every reset.
 describe('draftChanged on every draft replacement', () => {
@@ -268,11 +274,11 @@ describe('draftChanged on every draft replacement', () => {
     name: string;
   }
   class MirrorProbe extends FormAssociatedElement<Config, Draft, Draft> {
+    public override configure(configuration: Config): void {
+      super.configure(configuration);
+    }
     public seen: Array<{ dirty: boolean; draft: Draft }> = [];
     protected commitValue(): void {}
-    protected override configurationIdentity(configuration: Config): unknown {
-      return configuration.name; // a new name is a new entity: the draft is rebuilt
-    }
     protected createDraft(configuration: Config): Draft {
       return { name: configuration.name };
     }
@@ -286,7 +292,7 @@ describe('draftChanged on every draft replacement', () => {
       return html`<div></div>`;
     }
     protected override draftChanged(draft: Draft): void {
-      // `isDirty` is read here, as `TaskEditFormElement.draftChanged` does: the baseline is set first.
+      // The baseline is set first, so `isDirty` can be read here.
       this.seen.push({ dirty: this.isDirty, draft: { ...draft } });
     }
     public type(patch: Partial<Draft>): void {
@@ -298,20 +304,22 @@ describe('draftChanged on every draft replacement', () => {
   const make = (): MirrorProbe => {
     const el = document.createElement(tag) as MirrorProbe;
     document.body.append(el);
-    el.configuration = { name: 'Ada' };
+    el.configure({ name: 'Ada' });
     return el;
   };
   afterEach(() => document.body.replaceChildren());
 
-  it('resetDraft and a configuration rebuild both notify draftChanged, after the baseline', () => {
+  it('the first draft and a reset notify draftChanged, after the baseline; a later configure() keeps the draft', () => {
     const el = make();
+    expect(el.seen).toEqual([{ dirty: false, draft: { name: 'Ada' } }]);
     el.type({ name: 'Bob' });
     el.seen.length = 0;
     el.resetDraft();
     expect(el.seen).toEqual([{ dirty: false, draft: { name: 'Ada' } }]);
 
     el.seen.length = 0;
-    el.configuration = { name: 'Zed' };
-    expect(el.seen).toEqual([{ dirty: false, draft: { name: 'Zed' } }]);
+    el.configure({ name: 'Zed' });
+    expect(el.seen).toEqual([]);
+    expect(JSON.parse(el.value)).toEqual({ name: 'Ada' });
   });
 });

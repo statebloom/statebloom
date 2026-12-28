@@ -6,7 +6,7 @@ import {
   menuSeparatorClass,
 } from '@statebloom/ui/menu';
 import { defineMenubar } from '@statebloom/view/overlays';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -69,7 +69,7 @@ export const section: GallerySection = {
     const separator = html`<div role="separator" class=${menuSeparatorClass()}></div>`;
 
     // Each popup is the element right after the item that opens it.
-    return html`<div class="gallery-stack">
+    return html`<div class="sb-stack">
       <sb-menubar aria-label="Document" class=${menubarClass()}>
         <button type="button" data-menubar-item data-gallery-open class=${menubarTriggerClass()}>
           File

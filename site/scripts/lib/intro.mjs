@@ -56,7 +56,7 @@ export function sb201Exchange(sample, thrownFixture, helpFixture) {
   };
 }
 
-/** The `@statebloom/view/view` gzip budget, in bytes, formatted (`15,850`), given size-budget.json. */
+/** The `@statebloom/view` root entry's gzip budget, in bytes, formatted (`15,850`), given size-budget.json. */
 export function viewEntryBudget(sizeBudget) {
-  return sizeBudget.entries['./view'].toLocaleString('en-US');
+  return sizeBudget.entries['.'].toLocaleString('en-US');
 }

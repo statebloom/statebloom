@@ -8,10 +8,9 @@ import {
   bootFindings,
   consoleFindings,
   formatReport,
-  litAnalyzerCompleted,
   parseAstGrepJson,
-  parseLitAnalyzerOutput,
   parseOxlintUnix,
+  parseTemplateOutput,
   parseTscOutput,
 } from './report.js';
 import type { BootReport, HelpLookup, RungResult } from './report.js';
@@ -48,33 +47,28 @@ describe('typecheck rung', () => {
 
 describe('template rung', () => {
   const report = [
-    'Analyzing 9 files...',
-    '',
-    './src/verify-seed.ts',
-    '',
-    '    Unknown tag <sb-not-registered>.',
-    '    2:  nst view = html`<sb-not-registered></sb-not-registe',
-    '    no-unknown-tag-name',
-    '',
-    '',
-    '  ✖ 1 problem in 1 file (1 error, 0 warnings)',
+    'src/verify-seed.ts(2,27): error unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
+    "src/verify-seed.ts(3,31): error wrong-type: '@click' on <button>: Argument of type '(e: CustomEvent<string>) => string' is not assignable to parameter of type 'Listener<PointerEvent>'.",
+    "  Type '(e: CustomEvent<string>) => string' is not assignable to type '(event: PointerEvent) => unknown'.",
+    '2 template problems in 9 templates of 5 files.',
     '',
   ].join('\n');
 
   it('names the template line, the rule and how to register or correct the tag', () => {
-    expect(litAnalyzerCompleted(report)).toBe(true);
-    const [finding] = parseLitAnalyzerOutput(report);
+    const [finding, ...others] = parseTemplateOutput(report);
     expect(finding).toEqual({
       location: 'src/verify-seed.ts:2',
-      message: 'no-unknown-tag-name: Unknown tag <sb-not-registered>.',
+      message:
+        'unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
       fix: expect.stringContaining('register the element with defineView({ tag })'),
     });
+    expect(others).toHaveLength(1);
   });
 
-  it('tells a crash from a report: no summary line means lit-analyzer did not finish', () => {
-    expect(
-      litAnalyzerCompleted("TypeError: Cannot read properties of undefined (reading 'ES2022')")
-    ).toBe(false);
+  it('keeps the lines that explain a type error with their finding', () => {
+    expect(parseTemplateOutput(report)[1]?.message).toMatch(
+      /PointerEvent>'\.\n {2}Type '.*unknown'\.$/
+    );
   });
 });
 
@@ -221,7 +215,7 @@ describe('boot rung', () => {
       {
         ...EMPTY_BOOT,
         loadErrors: [{ src: '/src/app.ts', error: 'Error: boom\n    at /src/app.ts:4:9' }],
-        skippedScripts: ['/legacy.js'],
+        skippedScripts: ['https://cdn.example/legacy.js'],
         unregistered: ['sb-todo-veiw'],
       },
       lookup
@@ -235,7 +229,7 @@ describe('boot rung', () => {
     ]);
     expect(findings[1]?.fix).toContain(REWRITES.SB101);
     expect(notExercised).toEqual([
-      'boot: /legacy.js was not loaded (only module scripts with a src are)',
+      "boot: https://cdn.example/legacy.js was not loaded (only scripts in the app's own files are)",
     ]);
   });
 

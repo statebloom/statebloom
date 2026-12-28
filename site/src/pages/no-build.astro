@@ -1,71 +1,97 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Without a build step: the single-file page create-statebloom ships, read verbatim at build time
-// from packages/create-statebloom/template/no-build.html (a `?raw` import, so it cannot drift), and
-// how it is checked (scripts/create-statebloom-nobuild-check.mjs, `pnpm
-// check:create-statebloom-nobuild`). The template README's "No-build CDN snippet" section is the
-// longer account.
+// Without a build step: the page create-statebloom ships and its script, read verbatim at build time
+// from packages/create-statebloom/template (`?raw` imports, so they cannot drift), and how they are
+// checked (scripts/create-statebloom-nobuild-check.mjs, `pnpm check:create-statebloom-nobuild`). The
+// template README's "Without a build step" section is the longer account.
 import noBuildSource from '../../../packages/create-statebloom/template/no-build.html?raw';
+import noBuildScript from '../../../packages/create-statebloom/template/no-build.js?raw';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 ---
 <DocsLayout
   title="Without a build step"
-  description="Run a StateBloom component from one HTML file with an import map and no bundler, how the file is checked before release, and why a production page bundles instead."
+  description="Run a StateBloom component from a static page with no bundler and no CDN, how the page is checked, and why a production page bundles instead."
 >
   <h1>Without a build step</h1>
 
   <p>
     A StateBloom component is a standard custom element, so a page can load it with no bundler, no
-    TypeScript and no dev server. The scaffold ships one such page,
-    <code>no-build.html</code>: an
-    <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap">import
-    map</a> that points <code>@statebloom/view/view</code> at esm.sh, and a module script that
-    defines the same counter as <a href="/getting-started/#first-component">Getting Started</a>.
+    TypeScript and no dev server. The scaffold ships one such page with <code>--minimal</code>,
+    <code>no-build.html</code>. It loads <code>no-build.js</code>, which defines the same counter as
+    <a href="/getting-started/#first-component">Getting Started</a>.
   </p>
 
   <CodeBlock lang="html" code={noBuildSource} />
+  <CodeBlock lang="js" code={noBuildScript} />
+
+  <p>
+    The script imports <code>vendor/statebloom-view.js</code>: the root entry of
+    <code>@statebloom/view</code> and lit-html in one file, with their licence texts.
+    <code>create-statebloom</code> builds it when it is released. The page uses no import map and
+    loads nothing from another origin.
+  </p>
 
   <h2 id="run">Run it</h2>
 
   <p>
     Serve the folder with any static file server, such as <code>npx serve .</code>, and open
     <code>/no-build.html</code>. Do not open it through <code>npm run dev</code>: Vite's dev server
-    transforms modules, which is what the file does without. The page imports
-    <code>@statebloom/view/view</code>, the entry that holds <code>defineView</code>, signals and
-    templates, rather than the package root, which also loads the positioning and animation code and
-    their dependencies.
+    transforms modules, which is what the file does without. The vendored file holds the root entry
+    only: <code>defineView</code>, signals and templates. Other entries, such as
+    <code>@statebloom/view/overlays</code>, are not in it.
+  </p>
+  <p>
+    The page has no inline script or style, so it runs under <code>PAGE_POLICY</code> of the
+    <a href="/security/#policy">security policy</a>. A static file server sends no header by itself:
+    set it in your host's configuration.
   </p>
 
   <h2 id="checked">How it is checked</h2>
 
   <p>
-    The esm.sh address works only once <code>@statebloom/view</code> is on npm, which it is not yet.
-    Until then, <code>pnpm check:create-statebloom-nobuild</code> in a checkout serves the built
-    <code>packages/view/dist</code> locally, points a copy of the file's import map at it and loads
-    the page in headless Chromium, which must render the counter and count a click. It needs
-    Playwright's Chromium (<code>pnpm exec playwright install chromium</code>). What it cannot check
-    is the esm.sh address itself.
+    <code>pnpm check:create-statebloom-nobuild</code> in a checkout packs the scaffolder, creates a
+    project and serves it under that policy. Chromium, Firefox and WebKit must render the counter and
+    count a click. A request to another origin fails the check, and so does a vendored file that does
+    not match the build. It needs Playwright's browsers
+    (<code>pnpm exec playwright install chromium firefox webkit</code>).
+  </p>
+
+  <h2 id="before-defined">Before the elements load</h2>
+
+  <p>
+    Until the module has registered them, custom element tags are unknown to the browser. Popup content
+    written inside a menu, popover, tooltip or select shows on the page, a field written as attributes
+    takes no room, and the page jumps when the elements appear. <code>@statebloom/ui</code> has an
+    optional stylesheet for that time. Link it in the page, so it does not wait for the script:
+  </p>
+  <CodeBlock lang="html" code={'<link rel="stylesheet" href="/statebloom/pre-upgrade.css" />'} />
+  <p>
+    It keeps room where the size is known from the tag, its attributes and the tokens, and hides closed
+    popup content. It hides no other control or text, shows the popup content again after ten seconds
+    if the module never arrives, and does nothing once an element is defined or with JavaScript off.
+    Its <a href={publicSourceUrl('packages/ui/README.md', { suffix: '#before-the-elements-are-defined' })}>README
+    section</a> lists the elements it covers and shows how to use it with another tag prefix. An
+    application that uses only <code>@statebloom/view</code> has
+    <code>@statebloom/view/pre-upgrade.css</code>.
+  </p>
+  <p>
+    A page that must work without scripts writes the native control inside the element, such as a
+    <code>&lt;label&gt;</code> with its <code>&lt;input&gt;</code> inside <code>&lt;sb-input&gt;</code>.
+    The form written as attributes alone shows nothing until the script has run.
   </p>
 
   <h2 id="production">For a production page</h2>
 
   <p>
-    Use the CDN form to try things. The page runs whatever esm.sh serves for those addresses, esm.sh
-    resolves the dependencies when the page asks, and the import map carries no
-    <code>integrity</code> hash. A production page installs the packages and bundles or hosts them
-    itself, as the scaffold's Vite setup does.
+    A production page installs the packages and bundles them, as the scaffold's Vite setup does. The
+    vendored file does not update when the packages do, and it runs in the development posture, so
+    StateBloom's <a href="/diagnostics/">diagnostics</a> are on.
   </p>
   <p>
-    The <code>?dev</code> in the esm.sh address asks for the
-    <a href="https://esm.sh/#development-build">development build</a>, so StateBloom's development-time
-    <a href="/diagnostics/">diagnostics</a> are on. Remove it for production: esm.sh then serves its
-    default, a production build with the diagnostics off. A copy of
-    <code>dist</code> you host yourself and load without a bundler runs in the development posture.
-  </p>
-  <p>
-    The
-    <a href={publicSourceUrl('packages/create-statebloom/template/README.md', { suffix: '#no-build-cdn-snippet' })}>template
-    README</a> describes the check in full.
+    You can also load StateBloom from a CDN with an import map. Use that form to try things only: the
+    page runs whatever the CDN serves, and the import map carries no <code>integrity</code> hash. The
+    <a href={publicSourceUrl('packages/create-statebloom/template/README.md', { suffix: '#the-cdn-form' })}>template
+    README</a> has the snippet.
   </p>
 </DocsLayout>

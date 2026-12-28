@@ -7,10 +7,12 @@ import { userEvent } from 'vitest/browser';
 import {
   defineDeclarativeForm,
   DeclarativeFormElement,
-  type DeclarativeFormConfiguration,
+  type DeclarativeField,
 } from './declarative-form-element.js';
+import { configure, type FormTestOptions } from './declarative-form.test.support.js';
 import type { FormSchemaResult } from '@statebloom/view/forms';
 import { InputElement } from '../input.js';
+import { ownState } from '../form.test.support.js';
 
 /** The declarative form's draft shape, as much of it as these tests need. */
 type DeclarativeDraftLike = Record<string, boolean | string | string[]>;
@@ -28,15 +30,13 @@ interface NameDraft {
   name: string;
 }
 
-function mountForm(
-  overrides: Partial<DeclarativeFormConfiguration<NameDraft>> = {}
-): DeclarativeFormElement {
-  const config: DeclarativeFormConfiguration<NameDraft> = {
+function mountForm(overrides: FormTestOptions = {}): DeclarativeFormElement {
+  const config: FormTestOptions = {
     cancelLabel: 'Cancel',
     fields: [{ kind: 'input', label: 'Name', name: 'name' }],
     initialValues: { name: 'Ada' },
-    onCancel: vi.fn(),
-    onCommit: vi.fn(),
+    onFormCancel: vi.fn(),
+    commit: vi.fn(),
     parse: (draft): FormSchemaResult<NameDraft> => ({
       data: { name: String(draft.name) },
       success: true,
@@ -47,8 +47,8 @@ function mountForm(
   const element = document.createElement(
     'sb-declarative-form-label-test'
   ) as DeclarativeFormElement;
+  configure(element, config);
   document.body.append(element);
-  element.configuration = config as DeclarativeFormConfiguration;
   return element;
 }
 
@@ -63,13 +63,13 @@ afterEach(() => {
 describe('DeclarativeFormElement — submit button label while submitting', () => {
   it('shows submittingLabel while the commit is in flight, and submitLabel before/after', async () => {
     let resolveCommit: () => void = () => {};
-    const onCommit = vi.fn(
+    const commit = vi.fn(
       () =>
         new Promise<void>((resolve) => {
           resolveCommit = resolve;
         })
     );
-    const element = mountForm({ onCommit, submittingLabel: 'Saving…' });
+    const element = mountForm({ commit, submittingLabel: 'Saving…' });
 
     expect(submitButtonText(element)).toBe('Save');
 
@@ -84,13 +84,13 @@ describe('DeclarativeFormElement — submit button label while submitting', () =
 
   it('falls back to submitLabel while submitting when submittingLabel is not configured', async () => {
     let resolveCommit: () => void = () => {};
-    const onCommit = vi.fn(
+    const commit = vi.fn(
       () =>
         new Promise<void>((resolve) => {
           resolveCommit = resolve;
         })
     );
-    const element = mountForm({ onCommit });
+    const element = mountForm({ commit });
 
     expect(submitButtonText(element)).toBe('Save');
 
@@ -106,15 +106,15 @@ describe('DeclarativeFormElement — submit button label while submitting', () =
 
 describe('DeclarativeFormElement — live email validation (reward early, punish late)', () => {
   function mountEmailForm(): DeclarativeFormElement {
-    const config: DeclarativeFormConfiguration = {
+    const config: FormTestOptions = {
       cancelLabel: 'Cancel',
       fields: [
         { type: 'email', kind: 'input', label: 'Email', name: 'email' },
         { kind: 'input', label: 'Name', name: 'name' },
       ],
       initialValues: { email: '', name: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (draft): FormSchemaResult<unknown> =>
         String(draft.email).includes('@')
           ? { data: draft, success: true }
@@ -124,37 +124,40 @@ describe('DeclarativeFormElement — live email validation (reward early, punish
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
+    configure(element, config);
     document.body.append(element);
-    element.configuration = config;
     return element;
   }
 
   const emailInput = (element: DeclarativeFormElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    element.querySelector<HTMLInputElement>('[name="email"] input')!;
   const type = (input: HTMLInputElement, value: string): void => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const blur = (input: HTMLInputElement): void =>
-    void input.dispatchEvent(new Event('focusout', { bubbles: true }));
+  const blur = async (input: HTMLInputElement): Promise<void> => {
+    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    await flush();
+  };
 
-  it('an email input auto-opts-in: silent while typed, flagged on blur, cleared live once fixed', () => {
+  it('an email input auto-opts-in: silent while typed, flagged on blur, cleared live once fixed', async () => {
     const element = mountEmailForm();
 
     type(emailInput(element), 'jane'); // malformed, but not blurred → no nagging
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('false');
 
-    blur(emailInput(element)); // malformed on blur → flagged
+    await blur(emailInput(element)); // malformed on blur → flagged
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('true');
 
     type(emailInput(element), 'jane@example.com'); // fixed → clears live, no re-blur needed
+    await flush();
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('false');
   });
 
-  it('a non-email input stays submit-only (blur does not flag it)', () => {
+  it('a non-email input stays submit-only (blur does not flag it)', async () => {
     const element = mountEmailForm();
-    const name = element.querySelector<HTMLInputElement>('input[name="name"]')!;
-    blur(name);
+    const name = element.querySelector<HTMLInputElement>('[name="name"] input')!;
+    await blur(name);
     expect(name.getAttribute('aria-invalid')).toBe('false');
   });
 });
@@ -173,12 +176,12 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
   // because of the native email-format check"). `liveValidate: true` opts the field into the same
   // blur-then-live behavior `type: 'email'` gets automatically, without that confound.
   function mountLiveValidatedForm(): DeclarativeFormElement {
-    const config: DeclarativeFormConfiguration = {
+    const config: FormTestOptions = {
       cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Value', liveValidate: true, name: 'value' }],
       initialValues: { value: 'bad' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (draft): FormSchemaResult<unknown> =>
         draft.value === 'good'
           ? { data: draft, success: true }
@@ -188,19 +191,21 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
+    configure(element, config);
     document.body.append(element);
-    element.configuration = config;
     return element;
   }
 
   const valueInput = (element: DeclarativeFormElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="value"]')!;
+    element.querySelector<HTMLInputElement>('[name="value"] input')!;
   const type = (input: HTMLInputElement, value: string): void => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const blur = (input: HTMLInputElement): void =>
-    void input.dispatchEvent(new Event('focusout', { bubbles: true }));
+  const blur = async (input: HTMLInputElement): Promise<void> => {
+    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    await flush();
+  };
 
   it('a pristine field with an invalid value carries no native or aria invalid state', () => {
     const element = mountLiveValidatedForm();
@@ -211,11 +216,11 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.matches(':invalid')).toBe(false);
   });
 
-  it('mirrors the field message onto native constraint validity once blurred, matching aria-invalid', () => {
+  it('mirrors the field message onto native constraint validity once blurred, matching aria-invalid', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
 
-    blur(input);
+    await blur(input);
 
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.validity.customError).toBe(true);
@@ -223,12 +228,13 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.matches(':invalid')).toBe(true);
   });
 
-  it('clears native constraint validity once the field is fixed, matching aria-invalid', () => {
+  it('clears native constraint validity once the field is fixed, matching aria-invalid', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
-    blur(input);
+    await blur(input);
 
     type(input, 'good');
+    await flush();
 
     expect(input.getAttribute('aria-invalid')).toBe('false');
     expect(input.validity.customError).toBe(false);
@@ -250,24 +256,24 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
   //     `setCustomValidity`, so the two channels cannot disagree. The native-constraint-validity
   //     suite above proves that half on the delegated path; the assertion below adds the primitive's
   //     `data-invalid` seam.
-  it('leaves the raw-rendered kinds’ user-invalid utility static — the paint decision stays in CSS', () => {
+  it('leaves the raw-rendered kind’s user-invalid utility static — the paint decision stays in CSS', () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
-      fields: [{ kind: 'number', label: 'Count', name: 'count' }],
+      fields: [{ kind: 'select', label: 'Count', name: 'count', options: [] }],
       initialValues: { count: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (): FormSchemaResult<unknown> => ({
         error: { issues: [{ message: 'invalid', path: ['count'] }] },
         success: false,
       }),
       submitLabel: 'Save',
-    };
-    const input = element.querySelector<HTMLInputElement>('input[name="count"]')!;
+    });
+    document.body.append(element);
+    const input = element.querySelector<HTMLSelectElement>('select[name="count"]')!;
 
     // Present before any interaction (pristine) …
     expect(input.className).toContain('user-invalid:');
@@ -277,14 +283,14 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.className).toContain('user-invalid:');
   });
 
-  it('drives the delegated kind’s paint from the same validity map, via the primitive’s data-invalid seam', () => {
+  it('drives the delegated kind’s paint from the same validity map, via the primitive’s data-invalid seam', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
     const host = element.querySelector('sb-input')!;
 
     expect(host.hasAttribute('data-invalid')).toBe(false);
 
-    blur(input);
+    await blur(input);
 
     // One map, two reflections: the primitive's styling seam and the native constraint validity the
     // base mirrors onto the very same control.
@@ -303,20 +309,20 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Field', name: 'value', ...field }],
       initialValues: { value: '' },
-      onCancel: () => {},
-      onCommit: vi.fn().mockResolvedValue(undefined),
+      onFormCancel: () => {},
+      commit: vi.fn().mockResolvedValue(undefined),
       parse: (draft: DeclarativeDraftLike): FormSchemaResult<DeclarativeDraftLike> => ({
         data: draft,
         success: true,
       }),
       submitLabel: 'Submit',
-    } as unknown as DeclarativeFormConfiguration;
+    });
     document.body.append(element);
-    return element.querySelector<HTMLInputElement>('input[name="value"]')!;
+    return element.querySelector<HTMLInputElement>('[name="value"] input')!;
   }
 
   it('forwards autocomplete to the rendered input', () => {
@@ -325,12 +331,12 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
     ).toBe('one-time-code');
   });
 
-  it('forwards autocomplete on textarea, select and number fields, and restores no secret', () => {
+  it('forwards autocomplete on textarea, select and number fields, and restores no secret', async () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
     const onDraftChange = vi.fn();
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         { autocomplete: 'street-address', kind: 'textarea', label: 'Address', name: 'address' },
@@ -348,19 +354,19 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
         { autocomplete: 'cc-csc', kind: 'number', label: 'Security code', name: 'csc' },
       ],
       initialValues: { address: '', country: 'FR', csc: '', year: '' },
-      onCancel: () => {},
-      onCommit: vi.fn(),
+      onFormCancel: () => {},
+      commit: vi.fn(),
       onDraftChange,
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Submit',
-    };
+    });
     document.body.append(element);
     const token = (selector: string): string | null =>
       element.querySelector(selector)!.getAttribute('autocomplete');
-    expect(token('textarea[name="address"]')).toBe('street-address');
+    expect(token('[name="address"] textarea')).toBe('street-address');
     expect(token('select[name="country"]')).toBe('country');
-    expect(token('input[name="year"]')).toBe('bday-year');
-    expect(token('input[name="csc"]')).toBe('cc-csc');
+    expect(token('[name="year"] input')).toBe('bday-year');
+    expect(token('[name="csc"] input')).toBe('cc-csc');
 
     element.formStateRestoreCallback(
       JSON.stringify({ address: 'x', country: 'JP', csc: '123', year: '1990' }),
@@ -428,8 +434,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         {
@@ -446,11 +451,12 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
         { kind: 'textarea', label: 'Reason', name: 'reason', rows: 5, testId: 'input.reason' },
       ],
       initialValues: { email: 'ada@example.com', reason: 'because' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
     return element;
   }
 
@@ -460,7 +466,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     const host = element.querySelector('sb-input');
     expect(host).not.toBeNull();
     // The native control still exists: it is the primitive's own, nested inside the host.
-    const native = element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const native = element.querySelector<HTMLInputElement>('[name="email"] input')!;
     expect(native).not.toBeNull();
     expect(native.closest('sb-input')).toBe(host);
   });
@@ -470,7 +476,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const host = element.querySelector('sb-textarea');
     expect(host).not.toBeNull();
-    const native = element.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+    const native = element.querySelector<HTMLTextAreaElement>('[name="reason"] textarea')!;
     expect(native).not.toBeNull();
     expect(native.closest('sb-textarea')).toBe(host);
     // The composer defaults `rows` to 3 (the primitive would otherwise fall through to the browser
@@ -483,7 +489,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const input = element.querySelector<HTMLInputElement>('[data-testid="input.email"]')!;
     expect(input.tagName.toLowerCase()).toBe('input');
-    expect(input.getAttribute('name')).toBe('email');
+    expect(input.closest('[name]')!.getAttribute('name')).toBe('email');
     expect(input.getAttribute('type')).toBe('email');
     expect(input.getAttribute('autocomplete')).toBe('email');
     expect(input.getAttribute('inputmode')).toBe('email');
@@ -492,14 +498,14 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const textarea = element.querySelector<HTMLTextAreaElement>('[data-testid="input.reason"]')!;
     expect(textarea.tagName.toLowerCase()).toBe('textarea');
-    expect(textarea.getAttribute('name')).toBe('reason');
+    expect(textarea.closest('[name]')!.getAttribute('name')).toBe('reason');
     expect(textarea.value).toBe('because');
   });
 
   it('gives the primitive its own <label>, and does not wrap it in a second one (§5k Rule 4)', () => {
     const element = mountDelegatingForm();
 
-    const input = element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="email"] input')!;
     const host = element.querySelector('sb-input')!;
     const label = host.querySelector('label')!;
     expect(label.getAttribute('for')).toBe(input.getAttribute('id'));
@@ -509,20 +515,19 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     expect(element.querySelectorAll('label').length).toBe(2); // one per delegated field
   });
 
-  it('never passes errorMessage into the primitive, so the form keeps exactly one announcer (§5k Rule 3)', () => {
+  it('never passes errorMessage into the primitive, so the form keeps exactly one announcer (§5k Rule 3)', async () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         { kind: 'input', label: 'Email', name: 'email' },
         { kind: 'textarea', label: 'Reason', name: 'reason' },
       ],
       initialValues: { email: '', reason: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (): FormSchemaResult<unknown> => ({
         error: {
           issues: [
@@ -533,9 +538,11 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
         success: false,
       }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
 
     submit(element.querySelector('form')!);
+    await flush();
 
     // Both fields are invalid, so both carry the composer's own inline slot …
     expect(
@@ -553,8 +560,8 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
   it('propagates a form reset into each nested primitive (§5k Rule 2 — there is no implicit path)', () => {
     const element = mountDelegatingForm();
-    const input = element.querySelector<HTMLInputElement>('input[name="email"]')!;
-    const textarea = element.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="email"] input')!;
+    const textarea = element.querySelector<HTMLTextAreaElement>('[name="reason"] textarea')!;
 
     input.value = 'typed@example.com';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -572,27 +579,27 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
   });
 
   it('routes the nested primitive’s edits into the composer draft, which stays authoritative', async () => {
-    const onCommit = vi.fn().mockResolvedValue(undefined);
+    const commit = vi.fn().mockResolvedValue(undefined);
     const configured = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(configured);
-    configured.configuration = {
+    configure(configured, {
       cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Email', name: 'email' }],
       initialValues: { email: '' },
-      onCancel: vi.fn(),
-      onCommit,
+      onFormCancel: vi.fn(),
+      commit,
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
-    const control = configured.querySelector<HTMLInputElement>('input[name="email"]')!;
+    });
+    document.body.append(configured);
+    const control = configured.querySelector<HTMLInputElement>('[name="email"] input')!;
     control.value = 'grace@example.com';
     control.dispatchEvent(new Event('input', { bubbles: true }));
     submit(configured.querySelector('form')!);
     await flush();
 
-    expect(onCommit).toHaveBeenCalledWith({ email: 'grace@example.com' });
+    expect(commit).toHaveBeenCalledWith({ email: 'grace@example.com' });
   });
 });
 
@@ -607,7 +614,7 @@ describe('DeclarativeForm — nested control renders per keystroke', () => {
     const el = mountForm({ fields, initialValues } as never);
     const proto = InputElement.prototype as unknown as { template(): unknown };
     const spy = vi.spyOn(proto, 'template');
-    const input = el.querySelector<HTMLInputElement>('input[name="f0"]')!;
+    const input = el.querySelector<HTMLInputElement>('[name="f0"] input')!;
     input.value = 'x';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     // Field 0's own draft render + the composer's re-push of its changed value; never the other nine.
@@ -625,19 +632,19 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
     notes: string;
     title: string;
   }
-  function mountTaskForm(onCommit = vi.fn()): {
-    config: DeclarativeFormConfiguration<TaskDraft>;
+  function mountTaskForm(commit = vi.fn()): {
+    config: FormTestOptions;
     element: DeclarativeFormElement;
   } {
-    const config: DeclarativeFormConfiguration<TaskDraft> = {
+    const config: FormTestOptions = {
       cancelLabel: 'Cancel',
       fields: [
         { kind: 'input', label: 'Title', name: 'title' },
         { kind: 'textarea', label: 'Notes', name: 'notes' },
       ],
       initialValues: { notes: 'A notes', title: 'Task A title' },
-      onCancel: vi.fn(),
-      onCommit,
+      onFormCancel: vi.fn(),
+      commit,
       parse: (draft): FormSchemaResult<TaskDraft> => ({
         data: { notes: String(draft.notes), title: String(draft.title) },
         success: true,
@@ -648,9 +655,9 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
     return { config, element };
   }
   const titleInput = (element: HTMLElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="title"]')!;
+    element.querySelector<HTMLInputElement>('[name="title"] input')!;
   const notesInput = (element: HTMLElement): HTMLTextAreaElement =>
-    element.querySelector<HTMLTextAreaElement>('textarea[name="notes"]')!;
+    element.querySelector<HTMLTextAreaElement>('[name="notes"] textarea')!;
   function type(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
     control.value = value;
     control.dispatchEvent(new Event('input', { bubbles: true }));
@@ -658,44 +665,44 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
   const recordB = { notes: 'B notes', title: 'Task B title' };
 
   it('new initialValues + resetDraft() show and commit the new record', async () => {
-    const onCommit = vi.fn();
-    const { config, element } = mountTaskForm(onCommit);
+    const commit = vi.fn();
+    const { config, element } = mountTaskForm(commit);
     type(titleInput(element), 'A title, edited');
 
-    element.configuration = { ...config, initialValues: recordB } as DeclarativeFormConfiguration;
+    await configure(element, { ...config, initialValues: recordB });
     element.resetDraft();
 
     expect(titleInput(element).value).toBe('Task B title');
     expect(notesInput(element).value).toBe('B notes');
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith(recordB);
+    expect(commit).toHaveBeenCalledWith(recordB);
   });
 
-  it('fields the user did not edit follow the new record without a reset', () => {
+  it('fields the user did not edit follow the new record without a reset', async () => {
     const { config, element } = mountTaskForm();
-    element.configuration = { ...config, initialValues: recordB } as DeclarativeFormConfiguration;
+    await configure(element, { ...config, initialValues: recordB });
 
     expect(titleInput(element).value).toBe('Task B title');
     expect(notesInput(element).value).toBe('B notes');
   });
 
-  it('a re-push with structurally equal initialValues keeps in-progress edits', () => {
+  it('a re-push with structurally equal initialValues keeps in-progress edits', async () => {
     const { config, element } = mountTaskForm();
     type(titleInput(element), 'typed title');
 
-    element.configuration = {
+    await configure(element, {
       ...config,
       initialValues: { ...config.initialValues },
-    } as DeclarativeFormConfiguration;
+    });
 
     expect(titleInput(element).value).toBe('typed title');
     expect(element.isDirty).toBe(true);
   });
 
-  it('isDirty is measured against the current record', () => {
+  it('isDirty is measured against the current record', async () => {
     const { config, element } = mountTaskForm();
-    element.configuration = { ...config, initialValues: recordB } as DeclarativeFormConfiguration;
+    await configure(element, { ...config, initialValues: recordB });
     expect(element.isDirty).toBe(false);
     expect(element.matches(':state(dirty)')).toBe(false);
 
@@ -705,10 +712,10 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
     expect(element.isDirty).toBe(false);
   });
 
-  it('an edit kept across a record change stays dirty, and reset discards it', () => {
+  it('an edit kept across a record change stays dirty, and reset discards it', async () => {
     const { config, element } = mountTaskForm();
     type(titleInput(element), 'unsaved title');
-    element.configuration = { ...config, initialValues: recordB } as DeclarativeFormConfiguration;
+    await configure(element, { ...config, initialValues: recordB });
 
     expect(titleInput(element).value).toBe('unsaved title');
     expect(notesInput(element).value).toBe('B notes');
@@ -719,9 +726,9 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
   });
 });
 
-// A rejected `onCommit` otherwise surfaces only the generic "Changes were not saved". `onCommitError`
+// A rejected `commit` otherwise surfaces only the generic "Changes were not saved". `commitError`
 // receives the error and may return field/form issues to show instead.
-describe('DeclarativeFormElement — onCommitError', () => {
+describe('DeclarativeFormElement — commitError', () => {
   const saveFailed = 'Changes were not saved. Review the form and try again.';
   const conflict = new Error('409 Conflict');
   const rejectWithConflict = (): Promise<void> => Promise.reject(conflict);
@@ -729,12 +736,12 @@ describe('DeclarativeFormElement — onCommitError', () => {
     element.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
 
   it('a server field error marks the field, shows its message, and keeps the draft', async () => {
-    const onCommit = vi.fn(rejectWithConflict);
+    const commit = vi.fn(rejectWithConflict);
     const element = mountForm({
-      onCommit,
-      onCommitError: () => [{ message: 'Another task already uses this name.', path: ['name'] }],
+      commit,
+      commitError: () => [{ message: 'Another task already uses this name.', path: ['name'] }],
     });
-    const input = element.querySelector<HTMLInputElement>('input[name="name"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="name"] input')!;
     input.value = 'Grace';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
@@ -746,13 +753,13 @@ describe('DeclarativeFormElement — onCommitError', () => {
     expect(input.value).toBe('Grace');
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenLastCalledWith({ name: 'Grace' });
+    expect(commit).toHaveBeenLastCalledWith({ name: 'Grace' });
   });
 
-  it('a form-level message from onCommitError is shown above the fields', async () => {
+  it('a form-level message from commitError is shown above the fields', async () => {
     const element = mountForm({
-      onCommit: rejectWithConflict,
-      onCommitError: (error) => [{ message: `Not saved: ${(error as Error).message}.`, path: [] }],
+      commit: rejectWithConflict,
+      commitError: (error) => [{ message: `Not saved: ${(error as Error).message}.`, path: [] }],
     });
 
     submit(element.querySelector('form')!);
@@ -761,20 +768,20 @@ describe('DeclarativeFormElement — onCommitError', () => {
     expect(element.textContent).toContain('Not saved: 409 Conflict.');
   });
 
-  it('onCommitError receives the original error object', async () => {
-    const onCommitError = vi.fn();
-    const element = mountForm({ onCommit: rejectWithConflict, onCommitError });
+  it('commitError receives the original error object', async () => {
+    const commitError = vi.fn();
+    const element = mountForm({ commit: rejectWithConflict, commitError });
 
     submit(element.querySelector('form')!);
     await flush();
 
-    expect(onCommitError).toHaveBeenCalledTimes(1);
-    expect(onCommitError.mock.calls[0]![0]).toBe(conflict);
+    expect(commitError).toHaveBeenCalledTimes(1);
+    expect(commitError.mock.calls[0]![0]).toBe(conflict);
   });
 
-  it('without onCommitError, or when it returns nothing, the generic message stays', async () => {
-    const unmapped = mountForm({ onCommit: rejectWithConflict });
-    const observedOnly = mountForm({ onCommit: rejectWithConflict, onCommitError: () => {} });
+  it('without commitError, or when it returns nothing, the generic message stays', async () => {
+    const unmapped = mountForm({ commit: rejectWithConflict });
+    const observedOnly = mountForm({ commit: rejectWithConflict, commitError: () => {} });
 
     submit(unmapped.querySelector('form')!);
     submit(observedOnly.querySelector('form')!);
@@ -782,7 +789,7 @@ describe('DeclarativeFormElement — onCommitError', () => {
 
     expect(alertText(unmapped)).toBe(saveFailed);
     expect(alertText(observedOnly)).toBe(saveFailed);
-    expect(unmapped.querySelector('input[name="name"]')!.getAttribute('aria-invalid')).not.toBe(
+    expect(unmapped.querySelector('[name="name"] input')!.getAttribute('aria-invalid')).not.toBe(
       'true'
     );
   });
@@ -792,7 +799,7 @@ describe('DeclarativeFormElement — onCommitError', () => {
 // focus (the real-browser half is `declarative-form-element.browser.test.ts`); a failed commit then
 // moves focus to what needs fixing.
 describe('DeclarativeFormElement — controls while submitting and focus after a failure', () => {
-  const fields: DeclarativeFormConfiguration['fields'] = [
+  const fields: FormTestOptions['fields'] = [
     { kind: 'input', label: 'Name', name: 'name' },
     { kind: 'textarea', label: 'Notes', name: 'notes' },
     { kind: 'number', label: 'Count', name: 'count' },
@@ -810,30 +817,33 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
   const initialValues = { count: '1', name: 'Ada', notes: '', size: 's', urgent: false };
 
   /** A form whose commit stays in flight until the test settles it. */
-  function mountPending(overrides: Partial<DeclarativeFormConfiguration<NameDraft>> = {}): {
+  function mountPending(overrides: FormTestOptions = {}): {
     element: DeclarativeFormElement;
     reject: () => void;
     resolve: () => void;
   } {
-    let commit = Promise.withResolvers<void>();
+    let pending = Promise.withResolvers<void>();
     const element = mountForm({
       fields,
       initialValues,
-      onCommit: () => {
-        commit = Promise.withResolvers<void>();
-        return commit.promise;
+      commit: () => {
+        pending = Promise.withResolvers<void>();
+        return pending.promise;
       },
       ...overrides,
     });
     return {
       element,
-      reject: () => commit.reject(new Error('offline')),
-      resolve: () => commit.resolve(),
+      reject: () => pending.reject(new Error('offline')),
+      resolve: () => pending.resolve(),
     };
   }
 
   const controls = (element: HTMLElement): HTMLElement[] => [
-    ...element.querySelectorAll<HTMLElement>('[name], button'),
+    // The step buttons of a number field are hidden while its input is `readonly`.
+    ...element.querySelectorAll<HTMLElement>(
+      'input, select, textarea, button:not([data-number-step])'
+    ),
   ];
 
   it('marks every control aria-disabled instead of disabling it, and unmarks it afterwards', async () => {
@@ -846,9 +856,9 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
       expect(control.matches(':disabled'), control.outerHTML).toBe(false);
       expect(control.getAttribute('aria-disabled'), control.outerHTML).toBe('true');
     }
-    expect(element.querySelector('input[name="name"]')!.hasAttribute('readonly')).toBe(true);
-    expect(element.querySelector('textarea[name="notes"]')!.hasAttribute('readonly')).toBe(true);
-    expect(element.querySelector('input[name="count"]')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="name"] input')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="notes"] textarea')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="count"] input')!.hasAttribute('readonly')).toBe(true);
 
     resolve();
     await flush();
@@ -860,10 +870,9 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
   });
 
   it('refuses a checkbox toggle, a select change and Cancel while submitting', async () => {
-    const onCancel = vi.fn();
+    const onFormCancel = vi.fn();
     const onDraftChange = vi.fn();
-    const { element } = mountPending({ onCancel, onDraftChange });
-    onDraftChange.mockClear(); // the first configuration reports its draft
+    const { element } = mountPending({ onFormCancel, onDraftChange });
 
     submit(element.querySelector('form')!);
     await flush();
@@ -879,12 +888,12 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
     expect(checkbox.checked).toBe(false);
     expect(select.value).toBe('s');
     expect(onDraftChange).not.toHaveBeenCalled();
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(onFormCancel).not.toHaveBeenCalled();
   });
 
   it('a failed commit focuses the first control it marks invalid', async () => {
     const { element, reject } = mountPending({
-      onCommitError: () => [
+      commitError: () => [
         { message: 'Too many.', path: ['count'] },
         { message: 'Taken.', path: ['name'] },
       ],
@@ -896,7 +905,7 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
     reject();
     await flush();
 
-    expect(document.activeElement).toBe(element.querySelector('input[name="name"]'));
+    expect(document.activeElement).toBe(element.querySelector('[name="name"] input'));
   });
 
   it('a failed commit with no field to fix focuses the summary', async () => {
@@ -935,7 +944,7 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
     });
   }
   const input = (element: HTMLElement, name: string): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    element.querySelector<HTMLInputElement>(`[name="${name}"] input`)!;
   const type = (element: HTMLElement, name: string, value: string): void => {
     input(element, name).value = value;
     input(element, name).dispatchEvent(new Event('input', { bubbles: true }));
@@ -943,12 +952,14 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
   const summaryText = (element: HTMLElement): string =>
     element.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
 
-  it('typing in one invalid field leaves the others invalid and the summary in place', () => {
+  it('typing in one invalid field leaves the others invalid and the summary in place', async () => {
     const element = mountRequired();
     submit(element.querySelector('form')!);
+    await flush();
     expect(summaryText(element)).toBe('Review the highlighted fields.');
 
     type(element, 'first', 'a');
+    await flush();
 
     expect(input(element, 'first').getAttribute('aria-invalid')).not.toBe('true');
     expect(input(element, 'second').getAttribute('aria-invalid')).toBe('true');
@@ -956,17 +967,20 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
     expect(summaryText(element)).toBe('Review the highlighted fields.');
   });
 
-  it('once one invalid field remains, the summary names it', () => {
+  it('once one invalid field remains, the summary names it', async () => {
     const element = mountRequired();
     submit(element.querySelector('form')!);
+    await flush();
 
     type(element, 'first', 'a');
     type(element, 'second', 'b');
+    await flush();
 
     expect(summaryText(element)).toBe('Third is not valid.');
     expect(input(element, 'third').getAttribute('aria-invalid')).toBe('true');
 
     type(element, 'third', 'c');
+    await flush();
     expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 });
@@ -989,7 +1003,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
         form: this.closest('form'),
         reportValidity: (): boolean => true,
         setFormValue: (value: FormValue, state?: FormValue): void => {
-          calls.push([value, state]);
+          calls.push([value, ownState(state)]);
         },
         setValidity: (): void => {},
       } as unknown as ElementInternals;
@@ -999,14 +1013,13 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
   afterEach(() => vi.restoreAllMocks());
 
   function mountLoginForm(
-    onCommit: (value: unknown) => void = vi.fn(),
+    commit: (value: unknown) => void = vi.fn(),
     onDraftChange: (draft: DeclarativeDraftLike) => void = vi.fn()
   ): DeclarativeFormElement {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         { autocomplete: 'username', kind: 'input', label: 'User', name: 'user' },
@@ -1016,12 +1029,13 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
         { kind: 'textarea', label: 'Note', name: 'note' },
       ],
       initialValues: { code: '', next: '', note: '', password: '', user: '' },
-      onCancel: vi.fn(),
-      onCommit,
+      onFormCancel: vi.fn(),
+      commit,
       onDraftChange,
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
     return element;
   }
 
@@ -1034,8 +1048,8 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
   }
 
   it('fields with a password or one-time-code autocomplete token are excluded from the restorable state', async () => {
-    const onCommit = vi.fn();
-    const element = mountLoginForm(onCommit);
+    const commit = vi.fn();
+    const element = mountLoginForm(commit);
     typeInto(element, 'user', 'ada');
     typeInto(element, 'password', 'hunter2');
     typeInto(element, 'next', 'correct-horse');
@@ -1044,15 +1058,9 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
 
     const calls = recorded.get(element)!;
     const [value, state] = calls.at(-1)!;
-    expect(JSON.parse(state as string)).toEqual({ note: 'hello', user: 'ada' });
-    // The submission value keeps every field.
-    expect(JSON.parse(value as string)).toEqual({
-      code: '123456',
-      next: 'correct-horse',
-      note: 'hello',
-      password: 'hunter2',
-      user: 'ada',
-    });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ note: 'hello', user: 'ada' });
+    // No form submits it, so the browser gets no value to keep either.
+    expect(value).toBeNull();
     for (const [, each] of calls) {
       expect(String(each)).not.toMatch(/hunter2|correct-horse|123456/u);
     }
@@ -1064,7 +1072,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
 
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith({
+    expect(commit).toHaveBeenCalledWith({
       code: '123456',
       next: 'correct-horse',
       note: 'hello',
@@ -1072,7 +1080,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
       user: 'ada',
     });
     const [submitted, submittedState] = calls.at(-1)!;
-    expect(String(submitted)).toContain('hunter2');
+    expect(submitted).toBeNull();
     expect(JSON.parse(submittedState as string)).toEqual({ note: 'hello', user: 'ada' });
   });
 
@@ -1107,28 +1115,182 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
       'restore'
     );
     const onDraftChange = vi.fn();
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         { autocomplete: 'username', kind: 'input', label: 'User', name: 'user' },
         { autocomplete: 'current-password', kind: 'input', label: 'Password', name: 'password' },
       ],
       initialValues: { password: '', user: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       onDraftChange,
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
     expect(onDraftChange).toHaveBeenLastCalledWith({ password: '', user: 'ada' });
+  });
+
+  describe('after the field leaves `fields`, or loses its token', () => {
+    const street: DeclarativeField = { kind: 'input', label: 'Street', name: 'street' };
+    const cardNumber: DeclarativeField = { kind: 'input', label: 'Card number', name: 'num' };
+    const secretNumber: DeclarativeField = { ...cardNumber, autocomplete: 'cc-number' };
+    const code: DeclarativeField = {
+      autocomplete: 'cc-csc',
+      kind: 'number',
+      label: 'Code',
+      name: 'csc',
+    };
+
+    function mountSteps(fields: readonly DeclarativeField[]) {
+      const element = document.createElement(
+        'sb-declarative-form-label-test'
+      ) as DeclarativeFormElement;
+      const onDraftChange = vi.fn();
+      const options: FormTestOptions = {
+        fields,
+        initialValues: { csc: '', num: '', street: '' },
+        commit: vi.fn(),
+        onDraftChange,
+        parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
+        submitLabel: 'Next',
+      };
+      configure(element, options);
+      document.body.append(element);
+      const state = (): unknown =>
+        JSON.parse(ownState(recorded.get(element)!.at(-1)![1]) as string) as unknown;
+      return { element, onDraftChange, options, state };
+    }
+
+    it('keeps the values of past secret fields out of the restorable state', async () => {
+      const { element, options, state } = mountSteps([secretNumber, code]);
+      typeInto(element, 'num', '4111');
+      typeInto(element, 'csc', '123');
+
+      await configure(element, { ...options, fields: [street] });
+      typeInto(element, 'street', 'Elm');
+
+      expect(state()).toEqual({ street: 'Elm' });
+      await configure(element, { ...options, fields: [cardNumber, street] });
+      expect(state()).toEqual({ street: 'Elm' });
+    });
+
+    it('notes a secret that only the first of two writes in one task declares', async () => {
+      const { element, state } = mountSteps([cardNumber, street]);
+      typeInto(element, 'num', '4111');
+
+      element.fields = [secretNumber, street];
+      element.fields = [street];
+      await element.updateComplete;
+
+      expect(state()).toEqual({ csc: '', street: '' });
+    });
+
+    it('notes a secret written before the element is defined', () => {
+      const element = document.createElement('sb-declarative-form-late') as DeclarativeFormElement;
+      document.body.append(element);
+      element.fields = [secretNumber];
+      customElements.define('sb-declarative-form-late', class extends DeclarativeFormElement {});
+      Object.assign(element, {
+        initialValues: { num: '4111', street: '' },
+        commit: vi.fn(),
+        parse: (draft: DeclarativeDraftLike) => ({ data: draft, success: true }),
+        submitLabel: 'Next',
+      });
+      element.fields = [street];
+
+      return element.updateComplete.then(() => {
+        expect(JSON.parse(ownState(recorded.get(element)!.at(-1)![1]) as string)).toEqual({
+          street: '',
+        });
+      });
+    });
+
+    it('refuses a stored value of a past secret field and restores the others', async () => {
+      const { element, onDraftChange, options } = mountSteps([secretNumber]);
+      typeInto(element, 'num', '4111');
+      await configure(element, { ...options, fields: [street] });
+
+      element.formStateRestoreCallback(JSON.stringify({ num: '4000', street: 'Oak' }), 'restore');
+
+      expect(onDraftChange).toHaveBeenLastCalledWith({ csc: '', num: '4111', street: 'Oak' });
+    });
+
+    it('puts a stored value back to the initial one once its field is first marked, and no other value', async () => {
+      const { element, options, state } = mountSteps([cardNumber, street]);
+      element.formStateRestoreCallback(JSON.stringify({ num: '4111', street: 'Oak' }), 'restore');
+
+      await configure(element, { ...options, fields: [secretNumber, street] });
+
+      expect(element.querySelector<HTMLInputElement>('[name="num"] input')!.value).toBe('');
+      expect(element.querySelector<HTMLInputElement>('[name="street"] input')!.value).toBe('Oak');
+      expect(JSON.parse(element.value)).toEqual({ csc: '', num: '', street: 'Oak' });
+      expect(state()).toEqual({ csc: '', street: 'Oak' });
+
+      const typed = mountSteps([cardNumber]);
+      typed.element.formStateRestoreCallback(JSON.stringify({ num: '4111' }), 'restore');
+      typeInto(typed.element, 'num', '5500');
+      await configure(typed.element, { ...typed.options, fields: [secretNumber] });
+      expect(JSON.parse(typed.element.value)).toMatchObject({ num: '5500' });
+
+      const written = mountSteps([cardNumber]);
+      written.element.value = JSON.stringify({ num: '6011' });
+      await configure(written.element, { ...written.options, fields: [secretNumber] });
+      expect(JSON.parse(written.element.value)).toMatchObject({ num: '6011' });
+    });
+  });
+});
+
+describe('DeclarativeFormElement — the submission value of a form with a secret field', () => {
+  it('is there only while another form submits it, and holds the whole draft then', async () => {
+    const setFormValue = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const element = document.createElement(
+      'sb-declarative-form-label-test'
+    ) as DeclarativeFormElement;
+    const last = (): unknown =>
+      setFormValue.mock.calls.findLast((_, call) => setFormValue.mock.contexts[call] === own)![0];
+    configure(element, {
+      commit: vi.fn(),
+      fields: [
+        { autocomplete: 'cc-csc', kind: 'input', label: 'Code', name: 'csc' },
+        { kind: 'input', label: 'Street', name: 'street' },
+      ],
+      initialValues: { csc: '4000', street: 'Elm' },
+      parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
+      submitLabel: 'Save',
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer, element);
+    await element.updateComplete;
+    const own = setFormValue.mock.contexts.find(
+      (_, call) => typeof setFormValue.mock.calls[call]![1] === 'string'
+    );
+    expect(last()).toBeNull();
+    expect(element.querySelector('form')!.getAttribute('autocomplete')).toBe('off');
+
+    element.name = 'payment';
+    expect(last()).toBeNull();
+    outer.append(element);
+    expect(JSON.parse(new FormData(outer).get('payment') as string)).toEqual({
+      csc: '4000',
+      street: 'Elm',
+    });
+    element.name = '';
+    expect(last()).toBeNull();
+    element.name = 'payment';
+    expect(last()).not.toBeNull();
+    document.body.append(element);
+    expect(last()).toBeNull();
+    outer.remove();
+    setFormValue.mockRestore();
   });
 });
 
 describe('DeclarativeFormElement — a restored state reaches the nested controls (§5k Rule 2)', () => {
-  let restorableConfiguration: DeclarativeFormConfiguration;
+  let restorableConfiguration: FormTestOptions;
   function mountRestorable(
-    onCommit: (value: unknown) => void = vi.fn(),
+    commit: (value: unknown) => void = vi.fn(),
     restoreFirst: string | null = null
   ): DeclarativeFormElement {
     const element = document.createElement(
@@ -1137,7 +1299,6 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
     if (restoreFirst !== null) {
       element.formStateRestoreCallback(restoreFirst, 'restore');
     }
-    document.body.append(element);
     restorableConfiguration = {
       cancelLabel: 'Cancel',
       fields: [
@@ -1155,19 +1316,20 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
         { autocomplete: 'current-password', kind: 'input', label: 'Password', name: 'password' },
       ],
       initialValues: { name: 'Ada', notes: '', p: 'a', password: '' },
-      onCancel: vi.fn(),
-      onCommit,
+      onFormCancel: vi.fn(),
+      commit,
       parse: (draft): FormSchemaResult<unknown> => ({ data: { ...draft }, success: true }),
       submitLabel: 'Save',
     };
-    element.configuration = restorableConfiguration;
+    configure(element, restorableConfiguration);
+    document.body.append(element);
     return element;
   }
 
   const nameInput = (element: HTMLElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="name"]')!;
+    element.querySelector<HTMLInputElement>('[name="name"] input')!;
   const notesArea = (element: HTMLElement): HTMLTextAreaElement =>
-    element.querySelector<HTMLTextAreaElement>('textarea[name="notes"]')!;
+    element.querySelector<HTMLTextAreaElement>('[name="notes"] textarea')!;
 
   it('restored state is shown in nested input and textarea', async () => {
     const element = mountRestorable();
@@ -1182,8 +1344,8 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
   });
 
   it('restore then submit commits what the inputs display', async () => {
-    const onCommit = vi.fn();
-    const element = mountRestorable(onCommit);
+    const commit = vi.fn();
+    const element = mountRestorable(commit);
     element.formStateRestoreCallback(
       JSON.stringify({ name: 'Restored', notes: 'N', p: 'b' }),
       'restore'
@@ -1192,7 +1354,7 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
     const shown = { name: nameInput(element).value, notes: notesArea(element).value };
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith({ ...shown, p: 'b', password: '' });
+    expect(commit).toHaveBeenCalledWith({ ...shown, p: 'b', password: '' });
     expect(shown).toEqual({ name: 'Restored', notes: 'N' });
   });
 
@@ -1209,11 +1371,11 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
     nameInput(element).dispatchEvent(new Event('input', { bubbles: true }));
     const before = nameInput(element);
     const nested = element.querySelector('sb-input') as InputElement;
-    const configure = vi.spyOn(nested, 'configuration', 'set');
+    const written = vi.spyOn(nested, 'value', 'set');
     element.formStateRestoreCallback('not json', 'restore');
     element.formStateRestoreCallback(null, 'restore');
     await flush();
-    expect(configure).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
     expect(nameInput(element)).toBe(before);
     expect(nameInput(element).value).toBe('typed');
     // A later re-render (an edit elsewhere) must not consume a stale mark either.
@@ -1250,7 +1412,7 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
 
   it('a secret field is neither restored nor cleared by the resync', async () => {
     const element = mountRestorable();
-    const password = element.querySelector<HTMLInputElement>('input[name="password"]')!;
+    const password = element.querySelector<HTMLInputElement>('[name="password"] input')!;
     password.value = 'hunter2';
     password.dispatchEvent(new Event('input', { bubbles: true }));
     element.formStateRestoreCallback(
@@ -1265,18 +1427,19 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
   it('a marked control that is not rendered in this pass keeps its mark', async () => {
     const element = mountRestorable();
     const config = restorableConfiguration;
-    element.configuration = { ...config, fields: config.fields.filter((f) => f.name !== 'notes') };
+    const fields = config.fields!.filter((f) => f.name !== 'notes');
+    await configure(element, { ...config, fields });
     await flush();
     element.formStateRestoreCallback(JSON.stringify({ notes: 'Later' }), 'restore');
     await flush();
-    element.configuration = config;
+    await configure(element, config);
     await flush();
     expect(notesArea(element).value).toBe('Later');
   });
 });
 
 describe('DeclarativeFormElement — which members of a restored state are used', () => {
-  const FIELDS: DeclarativeFormConfiguration['fields'] = [
+  const FIELDS: readonly DeclarativeField[] = [
     { kind: 'input', label: 'Name', name: 'name' },
     { kind: 'number', label: 'Count', name: 'count' },
     { kind: 'checkbox', label: 'Done', name: 'done' },
@@ -1292,27 +1455,24 @@ describe('DeclarativeFormElement — which members of a restored state are used'
     { autocomplete: 'current-password', kind: 'input', label: 'Password', name: 'password' },
   ];
 
-  function restoreOver(
-    initialValues: DeclarativeFormConfiguration['initialValues'],
-    state: string
-  ): DeclarativeDraftLike {
+  function restoreOver(initialValues: DeclarativeDraftLike, state: string): DeclarativeDraftLike {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
-    document.body.append(element);
-    const onDraftChange = vi.fn<(draft: DeclarativeDraftLike) => void>();
-    element.configuration = {
+    const onDraftChange = vi.fn<(draft: object) => void>();
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: FIELDS,
       initialValues,
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       onDraftChange,
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
     element.formStateRestoreCallback(state, 'restore');
-    return onDraftChange.mock.lastCall![0];
+    return onDraftChange.mock.lastCall![0] as DeclarativeDraftLike;
   }
 
   it('restores a field that initialValues leaves out, except a secret one', () => {
@@ -1338,7 +1498,7 @@ describe('DeclarativeFormElement — which members of a restored state are used'
 });
 
 describe('DeclarativeFormElement — field names', () => {
-  const field = (name: string): DeclarativeFormConfiguration['fields'][number] => ({
+  const field = (name: string): DeclarativeField => ({
     kind: 'number',
     label: 'Field',
     name,
@@ -1347,9 +1507,9 @@ describe('DeclarativeFormElement — field names', () => {
     mountForm({
       fields: names.map(field),
       initialValues: Object.fromEntries(names.map((name) => [name, ''])),
-    } as Partial<DeclarativeFormConfiguration<NameDraft>>);
+    } as FormTestOptions);
 
-  it('rejects a name with a lone surrogate at configuration time, naming the field', () => {
+  it('rejects a name with a lone surrogate when `fields` is written, naming the field', () => {
     expect(() => push('a\uD800')).toThrowError(/DeclarativeFormElement.*"a\\ud800".*surrogate/);
     expect(() => push('\uDFFFb')).toThrowError(/surrogate/);
   });
@@ -1364,28 +1524,28 @@ describe('DeclarativeFormElement — field names', () => {
     );
   });
 
-  it('keeps the previous configuration when a later one is rejected', async () => {
+  it('keeps the previous fields when later ones are refused', async () => {
     const element = mountForm();
-    const previous = element.querySelector('input[name="name"]');
+    const previous = element.querySelector('[name="name"] input');
     expect(previous).not.toBeNull();
     expect(() => {
-      element.configuration = {
+      void configure(element, {
         cancelLabel: 'Cancel',
         fields: [field('x\uD800')],
         initialValues: {},
-        onCancel: vi.fn(),
-        onCommit: vi.fn(),
+        onFormCancel: vi.fn(),
+        commit: vi.fn(),
         parse: () => ({ data: {}, success: true }),
         submitLabel: 'Save',
-      };
+      });
     }).toThrowError(/surrogate/);
     await flush();
-    expect(element.querySelector('input[name="name"]')).toBe(previous);
+    expect(element.querySelector('[name="name"] input')).toBe(previous);
   });
 
   it('renders names with spaces, percent signs and astral characters with distinct control ids', () => {
     const element = push('first name', '100%', '100%25', '\u{1F600}');
-    const ids = [...element.querySelectorAll('input[type="number"]')].map((input) => input.id);
+    const ids = [...element.querySelectorAll('sb-number-input input')].map((input) => input.id);
     expect(ids).toHaveLength(4);
     expect(new Set(ids).size).toBe(4);
     for (const id of ids) expect(id).not.toMatch(/\s/);
@@ -1408,30 +1568,27 @@ describe('DeclarativeFormElement — a select follows the draft when its options
   /** A form with one select, and `push`, which configures it again as a catalog refresh does. */
   function mountSelect(
     options: readonly Option[],
-    onCommit = vi.fn<() => Promise<void> | void>(),
-    initial: Partial<DeclarativeFormConfiguration> = {}
+    commit = vi.fn<() => Promise<void> | void>(),
+    initial: FormTestOptions = {}
   ) {
-    const onCancel = vi.fn();
-    const configure = (
+    const onFormCancel = vi.fn();
+    const optionsWith = (
       next: readonly Option[],
-      overrides: Partial<DeclarativeFormConfiguration> = {}
-    ): DeclarativeFormConfiguration => ({
+      overrides: FormTestOptions = {}
+    ): FormTestOptions => ({
       cancelLabel: 'Cancel',
       fields: [{ kind: 'select', label: 'Size', name: 'size', options: next }],
       initialValues: { size: 'a' },
-      onCancel,
-      onCommit,
+      onFormCancel,
+      commit,
       parse: (draft): FormSchemaResult<unknown> => ({ data: { ...draft }, success: true }),
       submitLabel: 'Save',
       ...overrides,
     });
-    const element = mountForm(
-      configure(options, initial) as DeclarativeFormConfiguration<NameDraft>
-    );
-    const push = (...args: Parameters<typeof configure>): void => {
-      element.configuration = configure(...args);
-    };
-    return { element, onCommit, push };
+    const element = mountForm(optionsWith(options, initial));
+    const push = (...args: Parameters<typeof optionsWith>): Promise<void> =>
+      configure(element, optionsWith(...args));
+    return { element, commit, push };
   }
 
   /** What the user sees, and what a native submission of the inner form would carry. */
@@ -1463,13 +1620,13 @@ describe('DeclarativeFormElement — a select follows the draft when its options
       how: 'relabelled and reordered',
     },
   ])('shows and commits the draft after the options are $how', async ({ after, chosen, draft }) => {
-    const { element, onCommit, push } = mountSelect([a, b]);
+    const { element, commit, push } = mountSelect([a, b]);
     const select = selectOf(element);
     await choose(element, ...chosen);
     select.focus();
     const dirty = element.isDirty;
 
-    push(after);
+    await push(after);
 
     expect(selectOf(element)).toBe(select);
     expect(document.activeElement).toBe(select);
@@ -1477,18 +1634,18 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     expect(shown(element)).toEqual({ entry: draft.value, text: draft.label, value: draft.value });
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith({ size: draft.value });
+    expect(commit).toHaveBeenCalledWith({ size: draft.value });
   });
 
   it('follows a reset and a refreshed baseline that arrive with a new order', async () => {
     const { element, push } = mountSelect([a, b]);
     await choose(element, 'b');
 
-    push([b, a]);
+    await push([b, a]);
     element.resetDraft();
     expect(shown(element)).toEqual({ entry: 'a', text: 'Alpha', value: 'a' });
 
-    push([c, a, b], { initialValues: { size: 'b' } });
+    await push([c, a, b], { initialValues: { size: 'b' } });
     expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
   });
 
@@ -1496,30 +1653,30 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     const { element, push } = mountSelect([a, b]);
     await choose(element, 'b');
 
-    push([b, a], { disabled: true });
+    await push([b, a], { disabled: true });
 
     expect(selectOf(element).disabled).toBe(true);
     expect(selectOf(element).value).toBe('b');
   });
 
   it('shows the value being saved when the options change during a submit', async () => {
-    const commit = Promise.withResolvers<void>();
-    const { element, onCommit, push } = mountSelect(
+    const pending = Promise.withResolvers<void>();
+    const { element, commit, push } = mountSelect(
       [a, b],
-      vi.fn(() => commit.promise)
+      vi.fn(() => pending.promise)
     );
     await choose(element, 'b');
     submit(element.querySelector('form')!);
     await flush();
 
-    push([b, a]);
+    await push([b, a]);
     // The control is aria-disabled, so make the change it would report if the browser allowed one.
     selectOf(element).value = 'a';
     selectOf(element).dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
-    expect(onCommit).toHaveBeenCalledWith({ size: 'b' });
-    commit.resolve();
+    expect(commit).toHaveBeenCalledWith({ size: 'b' });
+    pending.resolve();
     await flush();
   });
 
@@ -1528,36 +1685,36 @@ describe('DeclarativeFormElement — a select follows the draft when its options
   it.each(['', 'gone'])(
     'shows and commits nothing for the initial value %j that no option holds',
     async (size) => {
-      const { element, onCommit } = mountSelect([a, b], undefined, { initialValues: { size } });
+      const { element, commit } = mountSelect([a, b], undefined, { initialValues: { size } });
 
       expect(shown(element)).toEqual(NOTHING);
       expect(element.isDirty).toBe(false);
       submit(element.querySelector('form')!);
       await flush();
-      expect(onCommit).toHaveBeenCalledWith({ size: '' });
+      expect(commit).toHaveBeenCalledWith({ size: '' });
     }
   );
 
   it('shows and commits nothing while the chosen option is gone, and the choice when it is back', async () => {
-    const { element, onCommit, push } = mountSelect([a, b]);
+    const { element, commit, push } = mountSelect([a, b]);
     const select = selectOf(element);
     await choose(element, 'b');
     select.focus();
 
-    push([a, c]);
+    await push([a, c]);
     expect(shown(element)).toEqual(NOTHING);
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenLastCalledWith({ size: '' });
+    expect(commit).toHaveBeenLastCalledWith({ size: '' });
 
-    push([a, b, c]);
+    await push([a, b, c]);
     expect(selectOf(element)).toBe(select);
     expect(document.activeElement).toBe(select);
     expect(element.isDirty).toBe(true);
     expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenLastCalledWith({ size: 'b' });
+    expect(commit).toHaveBeenLastCalledWith({ size: 'b' });
   });
 
   it('keeps the missing choice in the restorable state, not in the value an outer form submits', async () => {
@@ -1565,39 +1722,39 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     const { element, push } = mountSelect([a, b]);
     await choose(element, 'b');
 
-    push([a, c]);
+    await push([a, c]);
 
     const [value, state] = setFormValue.mock.lastCall!;
     expect(JSON.parse(value as string)).toEqual({ size: '' });
-    expect(JSON.parse(state as string)).toEqual({ size: 'b' });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ size: 'b' });
     setFormValue.mockRestore();
   });
 
   it('blocks the commit of a required select while no option holds its value', async () => {
-    const { element, onCommit, push } = mountSelect([a, b]);
+    const { element, commit, push } = mountSelect([a, b]);
     const field = (options: readonly Option[]) => ({
       fields: [{ kind: 'select', label: 'Size', name: 'size', options, required: true }] as const,
     });
-    push([a, b], field([a, b]));
+    await push([a, b], field([a, b]));
     await choose(element, 'b');
-    push([a, c], field([a, c]));
+    await push([a, c], field([a, c]));
 
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
     expect(selectOf(element).getAttribute('aria-invalid')).toBe('true');
     expect(selectOf(element).validity.valid).toBe(false);
 
     await choose(element, 'c');
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith({ size: 'c' });
+    expect(commit).toHaveBeenCalledWith({ size: 'c' });
   });
 
   it('leaves a required select whose empty value is an option to parse', async () => {
     const none = { label: 'None', value: '' };
-    const { element, onCommit, push } = mountSelect([a, b]);
-    push([none, a], {
+    const { element, commit, push } = mountSelect([a, b]);
+    await push([none, a], {
       fields: [{ kind: 'select', label: 'Size', name: 'size', options: [none, a], required: true }],
       initialValues: { size: '' },
     });
@@ -1605,14 +1762,45 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
     submit(element.querySelector('form')!);
     await flush();
-    expect(onCommit).toHaveBeenCalledWith({ size: '' });
+    expect(commit).toHaveBeenCalledWith({ size: '' });
   });
 
-  it('shows an empty option that arrives after nothing was selected', () => {
+  it('shows an empty option that arrives after nothing was selected', async () => {
     const { element, push } = mountSelect([a, b], undefined, { initialValues: { size: '' } });
     expect(selectOf(element).selectedIndex).toBe(-1);
 
-    push([a, { label: 'None', value: '' }], { initialValues: { size: '' } });
+    await push([a, { label: 'None', value: '' }], { initialValues: { size: '' } });
     expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
+  });
+});
+
+describe('DeclarativeFormElement — a readonly form and validation', () => {
+  it('validates on submit only, and does not block the form around it', async () => {
+    const element = mountForm({
+      fields: [{ kind: 'input', label: 'Email', name: 'email', type: 'email' }],
+      initialValues: { email: 'none' },
+      parse: () => ({
+        error: { issues: [{ message: 'Not an address.', path: ['email'] }] },
+        success: false,
+      }),
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer);
+    outer.append(element);
+    element.readOnly = true;
+    const email = element.querySelector<HTMLInputElement>('[name="email"] input')!;
+
+    email.focus();
+    email.blur();
+    await flush();
+    expect(email.getAttribute('aria-invalid')).not.toBe('true');
+
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(outer.checkValidity()).toBe(true);
+
+    element.readOnly = false;
+    expect(outer.checkValidity()).toBe(false);
   });
 });

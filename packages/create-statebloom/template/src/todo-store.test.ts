@@ -1,8 +1,7 @@
 // The kernel-lite todo example: create + update through `createLocalStore`, signals-reactive
 // projections with `@statebloom/view`'s real `signal`/`computed`, and time-travel over the intent
-// log. Mirrors devtools-demo's own local-store-todo.test.ts style/assertions, adapted only for this
-// file's import path, so the scaffold's store behaves exactly like StateBloom's own example. The
-// last test answers the writes as a server would, with `store.resolve`, and gets a conflict.
+// log. The last test answers one more write as a server would, with `store.resolve`, and gets a
+// conflict.
 // The docs site's Local-first data guide prints the code between the docgen-example markers.
 import { listConflicts } from '@statebloom/local-first';
 import { describe, expect, it } from 'vitest';
@@ -34,29 +33,27 @@ describe('kernel-lite todo example', () => {
 
   // docgen-example:start conflict
   it('surfaces a conflict: the write stops showing and is kept for the user to decide', () => {
-    const { store, title, done } = createTodoStore();
-    const [create, markDone] = store.log.intents;
-    if (create === undefined || markDone === undefined) throw new Error('expected two writes');
+    const { store, todo, title, done } = createTodoStore();
+    // The user marks the todo as not done. It shows at once, before any answer.
+    const reopen = store.update(todo, { title: 'Write the docs', done: false });
+    expect(done()).toBe(false);
 
-    // The server stores the create at revision 1. The second write, made against revision 1, is
-    // sent next.
-    store.resolve(create.id, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
-    // Someone else renamed the todo first (revision 2), so the server refuses the stale write.
-    store.resolve(markDone.id, {
+    // Someone else renamed the todo first (revision 3), so the server refuses the stale write.
+    store.resolve(reopen, {
       type: 'conflict',
-      currentRevision: 2,
-      currentValue: { title: 'Write the guide', done: false },
+      currentRevision: 3,
+      currentValue: { title: 'Write the guide', done: true },
     });
 
     // The projection is back to the last acknowledged row: the refused write no longer shows.
     expect(title()).toBe('Write the docs');
-    expect(done()).toBe(false);
+    expect(done()).toBe(true);
     // The conflict is recorded with the fields that differ from the server's row.
     const [conflict] = listConflicts(store.log);
     expect(conflict?.revisionGap).toBe(1);
     expect(conflict?.fields).toEqual([
       { field: 'title', attempted: 'Write the docs', current: 'Write the guide' },
-      { field: 'done', attempted: true, current: false },
+      { field: 'done', attempted: false, current: true },
     ]);
   });
   // docgen-example:end conflict

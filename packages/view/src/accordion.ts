@@ -44,6 +44,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -53,7 +54,6 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
-
 /** A registered trigger, as the Root sees it — its current value (read through its enclosing item), its
  * combined own+item disabled state, and the DOM node (for DOM-order sorting during arrow navigation).
  * Supplied by `AccordionTriggerElement` on registration. */
@@ -103,18 +103,6 @@ export interface AccordionContext {
 export const ACCORDION_CONTEXT: Context<AccordionContext> = createContext<AccordionContext>(
   Symbol('sb-accordion-context')
 );
-
-/** Detail of the `change` `CustomEvent` the Root emits on every toggle commit. Mirrors
- * `ToggleGroupChangeDetail`'s shape: `value` is the value just acted on (single mode: the newly opened
- * value, or `null` when a collapsible close cleared it; multiple mode: whichever value was just
- * toggled, open or closed) — always the right shape for a single-mode consumer reading `.value`.
- * `values` is the full expanded set after the toggle — always the right shape for a multiple-mode
- * consumer reading `.values`. */
-export interface AccordionChangeDetail {
-  readonly type: 'multiple' | 'single';
-  readonly value: string | null;
-  readonly values: readonly string[];
-}
 
 /**
  * The Accordion Root. Owns state, provides {@link ACCORDION_CONTEXT}, and owns the keyboard (all
@@ -174,6 +162,15 @@ export class AccordionElement extends CompoundHostElement {
     reflectAttribute(this, 'collapsible', next);
   }
 
+  /** Whether every item is disabled: mirrors the `disabled` boolean attribute. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use
    * {@link values}. */
   public get value(): string {
@@ -194,7 +191,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'collapsible');
+    this.upgradeProperties('type', 'collapsible', 'disabled');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
     this.#collapsible = this.hasAttribute('collapsible');
@@ -328,31 +325,15 @@ export class AccordionElement extends CompoundHostElement {
   #toggle(value: string): void {
     if (this.#disabledSig.peek()) return;
     const current = this.#expandedSig.peek();
+    const open = current.includes(value);
     if (this.#type === 'multiple') {
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      this.#expandedSig.set(next);
-      this.#emitChange(value, next);
-      return;
+      this.#expandedSig.set(open ? current.filter((v) => v !== value) : [...current, value]);
+    } else {
+      // A single, non-collapsible accordion cannot close its open item.
+      if (open && !this.#collapsible) return;
+      this.#expandedSig.set(open ? [] : [value]);
     }
-    if (current.includes(value)) {
-      if (!this.#collapsible) return; // single, non-collapsible: the open item can't close — no-op
-      this.#expandedSig.set([]);
-      this.#emitChange(null, []);
-      return;
-    }
-    this.#expandedSig.set([value]);
-    this.#emitChange(value, [value]);
-  }
-
-  #emitChange(value: string | null, values: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent<AccordionChangeDetail>('change', {
-        bubbles: true,
-        detail: { type: this.#type, value, values },
-      })
-    );
+    reportChoice(this);
   }
 
   /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is
@@ -658,6 +639,21 @@ export class AccordionTriggerElement extends AccordionPartElement {
 
   public static get observedAttributes(): readonly string[] {
     return ['disabled'];
+  }
+
+  /** Whether this trigger is disabled: mirrors its own `disabled` boolean attribute. An item or a
+   * Root that is disabled disables it without setting this. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
+  public override connectedCallback(): void {
+    this.upgradeProperties('disabled');
+    super.connectedCallback();
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {

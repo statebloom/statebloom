@@ -2,6 +2,7 @@
 // trigger label it must keep right.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineSelect, type SelectElement } from './select.js';
+import { shownText } from './select.test.support.js';
 
 beforeAll(() => {
   defineSelect();
@@ -87,21 +88,21 @@ describe('a multiple select with many selected options', () => {
     vi.restoreAllMocks();
     expect(options[0]!.getAttribute('aria-selected')).toBe('false');
     expect(options[1]!.getAttribute('aria-selected')).toBe('true');
-    expect(trigger.textContent!.startsWith('Option 1, Option 2,')).toBe(true);
+    expect(shownText(trigger).startsWith('Option 1, Option 2,')).toBe(true);
   });
 
   it('shows the label of an option that registers late or changes its value in place', () => {
     const { el, options, trigger } = mountMany(2);
     el.values = ['late'];
-    expect(trigger.textContent).toBe('Choose');
+    expect(shownText(trigger)).toBe('Choose');
     const late = document.createElement('sb-select-item');
     late.setAttribute('value', 'late');
     late.textContent = 'Late';
     options[1]!.after(late);
-    expect(trigger.textContent).toBe('Late');
+    expect(shownText(trigger)).toBe('Late');
     late.setAttribute('value', 'other');
     options[0]!.setAttribute('value', 'late');
-    expect(trigger.textContent).toBe('Option 0');
+    expect(shownText(trigger)).toBe('Option 0');
     expect(options[0]!.getAttribute('aria-selected')).toBe('true');
     expect(late.getAttribute('aria-selected')).toBe('false');
   });
@@ -110,9 +111,9 @@ describe('a multiple select with many selected options', () => {
     const { el, trigger } = mount(
       '<sb-select value="a"><sb-select-trigger>Choose</sb-select-trigger><sb-select-content><sb-select-item value="a">First</sb-select-item><sb-select-item value="a">Second</sb-select-item></sb-select-content></sb-select>'
     );
-    expect(trigger.textContent).toBe('First');
+    expect(shownText(trigger)).toBe('First');
     el.querySelector('sb-select-item')!.remove();
-    expect(trigger.textContent).toBe('Second');
+    expect(shownText(trigger)).toBe('Second');
     await Promise.resolve();
     expect(el.value).toBe('a');
   });

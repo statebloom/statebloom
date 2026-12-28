@@ -276,7 +276,7 @@ export function checkFiles(root, files, read) {
         }
         continue;
       }
-      // A URL path a page serves (`/runtime-dist/view.js`), not a file in the repository.
+      // A URL path a page serves (`/runtime-dist/index.js`), not a file in the repository.
       if (spec.startsWith('/')) continue;
       if (isBuiltin(spec)) continue;
       if (spec.startsWith('#')) {

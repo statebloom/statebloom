@@ -2,15 +2,13 @@
 // `attachInternals()` has no `setFormValue`, so the internals are recorded.
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { InputOtpElement, type InputOtpConfiguration } from './input-otp.js';
+import { defineInputOtp, type InputOtpElement } from './input-otp.js';
 
 type FormValue = File | FormData | string | null;
 
 const recorded = new WeakMap<HTMLElement, (readonly [FormValue, FormValue | undefined])[]>();
 
-beforeAll(() => {
-  if (!customElements.get('sb-input-otp')) customElements.define('sb-input-otp', InputOtpElement);
-});
+beforeAll(() => defineInputOtp());
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'attachInternals').mockImplementation(function (
@@ -35,10 +33,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(config: Partial<InputOtpConfiguration> = {}): InputOtpElement {
-  const el = document.createElement('sb-input-otp') as InputOtpElement;
+function mount(options: Partial<InputOtpElement> = {}): InputOtpElement {
+  const el = Object.assign(document.createElement('sb-input-otp'), { label: 'Code', ...options });
   document.body.append(el);
-  el.configuration = { label: 'Verification code', ...config };
   return el;
 }
 
@@ -60,24 +57,11 @@ describe('InputOtpElement restorable state', () => {
     expect(recorded.get(el)!.at(-1)).toEqual(['', null]);
   });
 
-  it('a configuration-disabled code submits nothing', () => {
-    const el = mount({ disabled: true, value: '123456' });
-    expect(recorded.get(el)!.at(-1)).toEqual([null, null]);
-    el.configuration = { disabled: false, label: 'Verification code', value: '123456' };
-    expect(recorded.get(el)!.at(-1)).toEqual(['123456', null]);
-  });
-
-  it('a restored state is ignored', () => {
+  it('a restored state is ignored, and text the browser fills in is taken', () => {
     const el = mount();
-    el.formStateRestoreCallback(JSON.stringify({ value: '123456' }), 'restore');
-    expect(el.querySelector('input')!.value).toBe('');
-    expect(el.isDirty).toBe(false);
-
-    const early = document.createElement('sb-input-otp') as InputOtpElement;
-    document.body.append(early);
-    early.formStateRestoreCallback(JSON.stringify({ value: '654321' }), 'restore');
-    early.configuration = { label: 'Verification code' };
-    expect(early.querySelector('input')!.value).toBe('');
-    expect(early.isDirty).toBe(false);
+    el.formStateRestoreCallback(`sb-input-otp \u001f123456`, 'restore');
+    expect(el.value).toBe('');
+    el.formStateRestoreCallback('123456', 'autocomplete');
+    expect(el.value).toBe('123456');
   });
 });

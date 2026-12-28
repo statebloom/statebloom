@@ -1,5 +1,5 @@
 import { badge, type BadgeTone, defineBadge } from '@statebloom/ui/badge';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const TONES: ReadonlyArray<[BadgeTone, string]> = [
@@ -18,23 +18,23 @@ export const section: GallerySection = {
   summary: 'A short status label in five tones.',
   render: () => {
     defineBadge(); // registers <sb-badge>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Tones</h3>
-        <div class="gallery-row">${TONES.map(([tone, label]) => badge({ tone }, label))}</div>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+        <div class="sb-cluster">${TONES.map(([tone, label]) => badge({ tone }, label))}</div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">With an accessible name</h3>
-        <div class="gallery-row">
-          ${badge({ ariaLabel: '3 unread messages', tone: 'info' }, '3')}
-          ${badge({ ariaLabel: '12 failed jobs', tone: 'destructive' }, '12')}
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">With an accessible name</h3>
+        <div class="sb-cluster">
+          ${badge({ label: '3 unread messages', tone: 'info' }, '3')}
+          ${badge({ label: '12 failed jobs', tone: 'destructive' }, '12')}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
-        <div class="gallery-row">
-          <sb-badge .configuration=${{ tone: 'success' }}>Active</sb-badge>
-          <sb-badge .configuration=${{ ariaLabel: '5 open reviews', tone: 'info' }}>5</sb-badge>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <div class="sb-cluster">
+          <sb-badge tone="success">Active</sb-badge>
+          <sb-badge label="5 open reviews" tone="info">5</sb-badge>
         </div>
       </div>
     </div>`;

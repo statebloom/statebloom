@@ -16,7 +16,7 @@ if (import.meta.env.DEV) {
 ```
 
 `installStatebloomDevtools()` mounts the panels **and** turns on the runtime profilers
-(`installRuntimeProfiler()` from `@statebloom/view`) that feed the render HUD and the inspector's
+(`installRuntimeProfiler()` from `@statebloom/view/dev`) that feed the render HUD and the inspector's
 Components tab. No other call is needed.
 
 ### Production builds
@@ -54,7 +54,7 @@ A page can hold 60 fps while every keypress waits behind a long task or a wide s
 
 The render table updates at most once per microtask turn, so mounting many views is one HUD render.
 The input listeners and the signal subscription run only while the HUD is open. The signal numbers
-come from `getPropagationStats` and `subscribePropagationStats` in `@statebloom/view`, which measure
+come from `getPropagationStats` and `subscribePropagationStats` in `@statebloom/view/signals`, which measure
 only in development builds; a production build reports `undefined`, the HUD says so, and the meter
 costs one `!== undefined` check per computed creation and per flush
 (`signal-propagation-meter.prod-bundle.node.test.ts` in `@statebloom/view` checks the absence). The
@@ -82,7 +82,7 @@ The panel is enabled by default and closed until ⌥⇧G; `tools: { signalGraph:
 Values are shown as the signal holds them, unredacted, because the panel reads page-local signals in
 your own browser. Name the nodes you want to find.
 
-The data comes from `inspectNode`, `getNamedNodes` and `subscribeNodeChanges` in `@statebloom/view`,
+The data comes from `inspectNode`, `getNamedNodes` and `subscribeNodeChanges` in `@statebloom/view/signals`,
 which exist only in development builds: a production build never creates the registry behind them, so
 the nodes cost one `!== undefined` check at creation and nothing on a read or a write
 (`signal-graph-inspect.prod-bundle.node.test.ts` in `@statebloom/view` checks this).
@@ -110,7 +110,8 @@ If the HUD keeps showing "No renders recorded yet.", the call ran too late or no
 
 ## Content Security Policy
 
-The overlays inject one `<style>` per tool into `document.head`. Under a `style-src` that omits
+The policy of a project from `create-statebloom` allows the overlays in the dev server, which publishes a
+nonce. The overlays inject one `<style>` per tool into `document.head`. Under a `style-src` that omits
 `'unsafe-inline'` the `<style>` needs the page's nonce, so the package copies it from the page,
 first match wins: `<meta property="csp-nonce" nonce="…">` (what Vite's `html.cspNonce`
 writes), `<meta name="csp-nonce" content="…">`, or the nonce of any `<script>`/`<style>` already in

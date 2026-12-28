@@ -211,7 +211,7 @@ export function observeMainThread(
     const block: Block = {
       start,
       end: start + entry.duration,
-      params: redact({ durationMs: entry.duration }),
+      params: redact({ durationMs: entry.duration }, { numbers: 'keep' }),
       attributed: new Set(),
     };
     sink({
@@ -246,12 +246,16 @@ export function observeMainThread(
     sink({
       boundary: MAIN_THREAD_BOUNDARY,
       op: `event:${entry.name}`,
-      params: redact({
-        interactionId: entry.interactionId ?? 0,
-        inputDelayMs,
-        processingMs,
-        presentationMs,
-      }),
+      // The browser's own timings, not user data.
+      params: redact(
+        {
+          interactionId: entry.interactionId ?? 0,
+          inputDelayMs,
+          processingMs,
+          presentationMs,
+        },
+        { numbers: 'keep' }
+      ),
       traceId: newId(),
       spanId: newId(),
       t: start + inputDelayMs,

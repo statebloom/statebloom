@@ -27,7 +27,6 @@ describe('the public tokens page', () => {
 
   it('leaves out the application-only and contributor-only sections', () => {
     for (const gone of [
-      'data-density',
       '`themes/*.ts`',
       'ThemeVariables',
       'design_system_custom_theme_recipe',
@@ -44,6 +43,7 @@ describe('the public tokens page', () => {
     for (const kept of [
       '### The packaged theme (`@statebloom/ui`)',
       '## The token↔utility bridge',
+      '### Spacing and density',
       '## Typography',
       '## Cascade layers in the island stylesheet',
       '## Layer (z-index) + elevation (shadow) scale',

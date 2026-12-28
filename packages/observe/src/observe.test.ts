@@ -32,14 +32,12 @@ function source(rows: Row[], opts: { fail?: unknown } = {}): ProjectionSource<Pa
 }
 
 describe('redact', () => {
-  it('strips strings but keeps numeric/boolean structure', () => {
-    const out = redact({ minUrgency: 5, ownerName: 'Ada Lovelace', flag: true }) as Record<
-      string,
-      unknown
-    >;
-    expect(out['minUrgency']).toBe(5);
-    expect(out['flag']).toBe(true);
-    expect(out['ownerName']).not.toBe('Ada Lovelace');
+  it('strips strings and unlisted numbers but keeps booleans and structure', () => {
+    expect(redact({ minUrgency: 5, ownerName: 'Ada Lovelace', flag: true })).toEqual({
+      minUrgency: '‹num›',
+      ownerName: '‹str›',
+      flag: true,
+    });
   });
 
   it('replaces a symbol with a constant tag that carries no description', () => {
@@ -56,18 +54,105 @@ describe('redact', () => {
     const out = redact(input) as Record<string, unknown>;
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
     expect(Object.keys(out).sort()).toEqual(['__proto__', 'ok']);
-    expect(Object.getOwnPropertyDescriptor(out, '__proto__')?.value).toEqual({ n: 1, s: '‹str›' });
+    expect(Object.getOwnPropertyDescriptor(out, '__proto__')?.value).toEqual({
+      n: '‹num›',
+      s: '‹str›',
+    });
     expect(out['n']).toBeUndefined(); // the redacted object did not become our prototype
   });
 });
 
-describe('redact numbers option', () => {
-  it('keeps numbers by default and tags numbers and bigints with numbers: tag', () => {
-    expect(redact({ start: 100, end: 150 })).toEqual({ start: 100, end: 150 });
-    const change = { salary: 185_000, phone: 4_155_550_142, otp: 123_456n, dob: [1990, 4, 17] };
-    const out = JSON.stringify(redact(change, { numbers: 'tag' }));
-    expect(out).not.toMatch(/185000|4155550142|123456|1990/);
-    expect(out).toContain('salary');
+describe('redact numbers', () => {
+  it('keeps the listed window and count params, at the edges of the range', () => {
+    const params = { start: 0, end: 10_000_000, limit: 50, offset: 100 };
+    const counts = { count: 3, changes: 2, deltas: 1 };
+    expect(redact(params)).toEqual(params);
+    expect(redact(counts)).toEqual(counts);
+  });
+
+  it('tags a listed name whose value is not a small whole number', () => {
+    const values = [4_155_551_234, 10_000_001, -1, 1.5, Number.NaN, Infinity, 5n];
+    expect(values.map((start) => redact({ start }))).toEqual(
+      values.map(() => ({ start: '‹num›' }))
+    );
+  });
+
+  it('keeps a number only as a direct member of the params', () => {
+    expect(redact(7)).toBe('‹num›');
+    expect(redact([7])).toEqual(['‹num›']);
+    expect(redact({ w: { start: 7 }, limit: [7] })).toEqual({
+      w: { start: '‹num›' },
+      limit: ['‹num›'],
+    });
+  });
+
+  it('tags the listed names too with numbers: tag', () => {
+    const change = { start: 1, salary: 185_000, otp: 123_456n, dob: [1990, 4, 17] };
+    expect(redact(change, { numbers: 'tag' })).toEqual({
+      start: '‹num›',
+      salary: '‹num›',
+      otp: '‹num›',
+      dob: ['‹num›', '‹num›', '‹num›'],
+    });
+  });
+});
+
+describe('redact keys', () => {
+  it('tags a key that is data, at every depth, and keeps one entry for each', () => {
+    const contacts = {
+      'bob@example.com': true,
+      'ada@example.com': false,
+      '+1 415 555 1234': true,
+      '4155551234': true,
+    };
+    const tagged = { '‹key 1›': expect.anything() };
+    const out = redact({ contacts, list: [contacts], a: { b: contacts } });
+    const json = JSON.stringify(out);
+    expect(json).not.toMatch(/example\.com|415/);
+    expect(out).toMatchObject({ contacts: tagged, list: [tagged], a: { b: tagged } });
+    expect(Object.keys((out as unknown as { contacts: object }).contacts)).toHaveLength(4);
+  });
+
+  it('keeps a plain identifier of at most 64 characters', () => {
+    const longest = 'a'.repeat(64);
+    const kept = { _id: null, $ref: null, 'due-date2': null, [longest]: null };
+    expect(redact(kept)).toEqual(kept);
+    expect(redact({ [`${longest}a`]: null, '2fa': null, 'a.b': null })).toEqual({
+      '‹key 1›': null,
+      '‹key 2›': null,
+      '‹key 3›': null,
+    });
+  });
+
+  it('lets nothing through from a Date, Map, Set or typed array', () => {
+    const out = redact({
+      born: new Date('1990-04-17'),
+      byEmail: new Map([['bob@example.com', 4_155_551_234]]),
+      emails: new Set(['bob@example.com']),
+      phone: new BigInt64Array([4_155_551_234n]),
+      digits: new Uint8Array([4, 1, 5]),
+    });
+    expect(out).toEqual({ born: {}, byEmail: {}, emails: {}, phone: '‹bin›', digits: '‹bin›' });
+  });
+});
+
+describe('traced params', () => {
+  it('emits no phone number, account number or email from params or keys', async () => {
+    const events: TraceEvent[] = [];
+    await traced(
+      'store',
+      'query',
+      {
+        start: 4_155_551_234,
+        account: 12_345_678_901,
+        by: { 'bob@example.com': { '4155551234': 12_345_678_901n } },
+      },
+      (e) => events.push(e),
+      async () => {},
+      { enabled: true }
+    );
+    expect(events).toHaveLength(1);
+    expect(JSON.stringify(events)).not.toMatch(/4155551234|12345678901|example\.com/);
   });
 });
 
@@ -77,12 +162,12 @@ describe('redact booleans option', () => {
     expect(redact(payload(true), { booleans: 'tag' })).toEqual({
       consent: '‹bool›',
       list: ['‹bool›', { deep: '‹bool›' }],
-      n: 5,
+      n: '‹num›',
     });
     expect(redact(payload(false), { booleans: 'tag' })).toEqual(
       redact(payload(true), { booleans: 'tag' })
     );
-    expect(redact(payload(true), { numbers: 'tag' })).toMatchObject({ consent: true, n: '‹num›' });
+    expect(redact(payload(true))).toMatchObject({ consent: true });
   });
 });
 

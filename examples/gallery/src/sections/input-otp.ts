@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
-import { defineInputOtp, type InputOtpConfiguration } from '@statebloom/ui/input-otp';
-import { html, signal } from '@statebloom/view/view';
+import { defineInputOtp, inputOtp } from '@statebloom/ui/input-otp';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -29,76 +29,53 @@ export const section: GallerySection = {
     const failed = signal(false);
     const verified = signal(false);
     const short = signal('');
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Default length (6) with a hint</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Default length (6) with a hint</h3>
         <sb-input-otp
-          .configuration=${
-            {
-              hint: 'Enter the six digits from your authenticator app.',
-              label: 'Verification code',
-              name: 'otp',
-            } satisfies InputOtpConfiguration
-          }
+          label="Verification code"
+          name="otp"
+          hint="Enter the six digits from your authenticator app."
         ></sb-input-otp>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Custom length (4)</h3>
-        ${live(
-          () =>
-            html`<sb-input-otp
-              .configuration=${
-                {
-                  label: 'PIN',
-                  length: 4,
-                  onInput: (value: string) => short.set(value),
-                } satisfies InputOtpConfiguration
-              }
-            ></sb-input-otp>`
-        )}
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Custom length (4)</h3>
+        ${inputOtp({ label: 'PIN', length: 4, onInput: (value) => short.set(value) })}
         ${readout('Value', () => short() || '(empty)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Controlled: verify, then clear from code (the code is 123456)</h3>
-        ${live(
-          () =>
-            html`<sb-input-otp
-              .configuration=${
-                {
-                  controlled: true,
-                  errorMessage: 'That code is not right. Check it and try again.',
-                  invalid: failed(),
-                  label: 'Sign-in code',
-                  onInput: (value: string) => {
-                    code.set(value);
-                    failed.set(false);
-                    verified.set(false);
-                  },
-                  value: code(),
-                } satisfies InputOtpConfiguration
-              }
-            ></sb-input-otp>`
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">
+          Driven from code: verify, then clear (the code is 123456)
+        </h3>
+        ${live(() =>
+          inputOtp({
+            errorMessage: 'That code is not right. Check it and try again.',
+            invalid: failed(),
+            label: 'Sign-in code',
+            onInput: (value) => {
+              code.set(value);
+              failed.set(false);
+              verified.set(false);
+            },
+            value: code(),
+          })
         )}
-        <div class="gallery-row">
+        <div class="sb-cluster">
           ${button(
             {
-              on: {
-                click: () => {
-                  verified.set(code() === CORRECT_CODE);
-                  failed.set(code() !== CORRECT_CODE);
-                },
+              onClick: () => {
+                verified.set(code() === CORRECT_CODE);
+                failed.set(code() !== CORRECT_CODE);
               },
             },
             'Verify'
           )}
           ${button(
             {
-              on: {
-                click: () => {
-                  code.set('');
-                  failed.set(false);
-                  verified.set(false);
-                },
+              onClick: () => {
+                code.set('');
+                failed.set(false);
+                verified.set(false);
               },
               variant: 'outline',
             },
@@ -108,29 +85,13 @@ export const section: GallerySection = {
         ${readout('Value', () => code() || '(empty)')}
         ${readout('Verified', () => String(verified()))}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled</h3>
-        <sb-input-otp
-          .configuration=${
-            {
-              disabled: true,
-              label: 'Backup code',
-              value: '4821',
-            } satisfies InputOtpConfiguration
-          }
-        ></sb-input-otp>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+        <sb-input-otp label="Backup code" value="4821" disabled></sb-input-otp>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Required</h3>
-        <sb-input-otp
-          .configuration=${
-            {
-              label: 'Invitation code',
-              length: 5,
-              required: true,
-            } satisfies InputOtpConfiguration
-          }
-        ></sb-input-otp>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Required</h3>
+        <sb-input-otp label="Invitation code" length="5" required></sb-input-otp>
       </div>
     </div>`;
   },

@@ -274,7 +274,7 @@ describe('profile conversion and export', () => {
 describe('Speedscope frame names and locations', () => {
   // A checkout under a path with a space, as `file:` URLs spell it.
   const ROOT = '/srv/data disk/repo';
-  const at = (path: string): string => `file://${ROOT.replace(' ', '%20')}/${path}`;
+  const at = (path: string): string => `file://${ROOT.replaceAll(' ', '%20')}/${path}`;
   const profile: V8CpuProfile = {
     startTime: 0,
     endTime: 3000,
@@ -318,7 +318,7 @@ describe('Speedscope frame names and locations', () => {
     const cpu = fromV8CpuProfile(profile, 0);
     expect(toSpeedscope(cpu, { root: ROOT }).shared.frames).toEqual(expected);
     // The root as a `file:` URL, with a trailing slash, strips the same prefix.
-    const rootUrl = `file://${ROOT.replace(' ', '%20')}/`;
+    const rootUrl = `file://${ROOT.replaceAll(' ', '%20')}/`;
     expect(toSpeedscope(cpu, { root: rootUrl }).shared.frames).toEqual(expected);
     // Without a root a frame keeps its whole path, still out of its name.
     expect(toSpeedscope(cpu).shared.frames[0]).toEqual({

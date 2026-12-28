@@ -54,11 +54,14 @@ const prop = (selector: string, name: string): Promise<string> =>
     name
   );
 
-/** The theme whose pinned `--app-bg` and `--accent-strong` `<html>` has. */
+/** The theme whose pinned `--sb-app-bg` and `--sb-accent-strong` `<html>` has. */
 async function appliedTheme(): Promise<string | undefined> {
-  const html = [await prop('html', '--app-bg'), await prop('html', '--accent-strong')];
+  const html = [await prop('html', '--sb-app-bg'), await prop('html', '--sb-accent-strong')];
   for (const name of PINNED) {
-    const pinned = [await prop(`#${name}`, '--app-bg'), await prop(`#${name}`, '--accent-strong')];
+    const pinned = [
+      await prop(`#${name}`, '--sb-app-bg'),
+      await prop(`#${name}`, '--sb-accent-strong'),
+    ];
     if (pinned.join() === html.join()) return name;
   }
   return undefined;
@@ -82,25 +85,25 @@ describe('tokens.css theme selection in Chromium', () => {
   );
 
   it.each(PINNED)(
-    'an --accent-strong override on :root moves the focus ring in %s',
+    'an --sb-accent-strong override on :root moves the focus ring in %s',
     async (theme) => {
       await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
       await load(theme);
-      expect(await prop('html', '--focus-ring')).toBe(await prop('html', '--accent-strong'));
-      await load(theme, ':root { --accent-strong: rgb(255 0 0); }');
-      expect(await prop('html', '--focus-ring')).toBe('rgb(255 0 0)');
+      expect(await prop('html', '--sb-focus-ring')).toBe(await prop('html', '--sb-accent-strong'));
+      await load(theme, ':root { --sb-accent-strong: rgb(255 0 0); }');
+      expect(await prop('html', '--sb-focus-ring')).toBe('rgb(255 0 0)');
     }
   );
 
   it('moves the focus ring with an override when the OS picks dark-high-contrast', async () => {
     await page.emulateMedia({ colorScheme: 'dark', contrast: 'more' });
-    await load(undefined, ':root { --accent-strong: rgb(255 0 0); }');
-    expect(await prop('html', '--focus-ring')).toBe('rgb(255 0 0)');
+    await load(undefined, ':root { --sb-accent-strong: rgb(255 0 0); }');
+    expect(await prop('html', '--sb-focus-ring')).toBe('rgb(255 0 0)');
   });
 });
 
 describe('focus-ring width, icon stroke and the modal scrim in Chromium', () => {
-  it('draw from --focus-ring-width and --icon-stroke, and follow an override of them', async () => {
+  it('draw from --sb-focus-ring-width and --sb-icon-stroke, and follow an override of them', async () => {
     await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
     const geometry = () =>
       page.evaluate(() => {
@@ -116,14 +119,14 @@ describe('focus-ring width, icon stroke and the modal scrim in Chromium', () => 
     expect(shipped.ring).toContain('0px 0px 0px 2px');
     expect(shipped.outline).toBe('2px');
     expect(shipped.stroke).toBe('2px');
-    await load('light', ':root { --focus-ring-width: 4px; --icon-stroke: 1.5; }');
+    await load('light', ':root { --sb-focus-ring-width: 4px; --sb-icon-stroke: 1.5; }');
     const overridden = await geometry();
     expect(overridden.ring).toContain('0px 0px 0px 4px');
     expect(overridden.outline).toBe('4px');
     expect(overridden.stroke).toBe('1.5px');
   });
 
-  it.each(PINNED)('the open modal backdrop is the %s --overlay scrim', async (theme) => {
+  it.each(PINNED)('the open modal backdrop is the %s --sb-overlay scrim', async (theme) => {
     await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
     await load(theme);
     const [backdrop, overlay] = await page.evaluate(() => {
@@ -131,12 +134,62 @@ describe('focus-ring width, icon stroke and the modal scrim in Chromium', () => 
       dialog.showModal();
       return [
         getComputedStyle(dialog, '::backdrop').backgroundColor,
-        getComputedStyle(document.documentElement).getPropertyValue('--overlay').trim(),
+        getComputedStyle(document.documentElement).getPropertyValue('--sb-overlay').trim(),
       ];
     });
     // Chromium serialises `rgb(0 0 0 / 0.7)` as `rgba(0, 0, 0, 0.7)`.
     const [r, g, b, a] = overlay.match(/[\d.]+/g) ?? [];
     expect(backdrop).toBe(`rgba(${r}, ${g}, ${b}, ${a})`);
+  });
+});
+
+describe('density beside the Tailwind theme of a page, in Chromium', () => {
+  /** What Tailwind writes for `@theme { --spacing: 0.3rem; --text-sm: 2rem }` in the page's own CSS. */
+  const own = '@layer theme { :root { --spacing: 0.3rem; --text-sm: 2rem; } }';
+  const read3 = (selector: string) =>
+    Promise.all(['--spacing', '--text-sm', '--sb-control-md'].map((name) => prop(selector, name)));
+
+  async function loadPage(sheets: readonly string[], density = ''): Promise<void> {
+    await page.setContent(
+      `<!doctype html><html ${density}><head>${sheets.map((sheet) => `<style>${sheet}</style>`).join('')}` +
+        '</head><body><div id="part" data-density="compact"></div></body></html>'
+    );
+  }
+
+  const shipped = { 'tokens.css': read('./tokens.css'), 'styles.css': read('./styles.css') };
+  const cases = Object.entries(shipped).flatMap(([name, sheet]) => [
+    [name, 'first', [sheet, own]] as const,
+    [name, 'second', [own, sheet]] as const,
+  ]);
+
+  it.each(cases)(
+    '%s loaded %s leaves --spacing and --text-sm to the page',
+    async (_n, _o, sheets) => {
+      await loadPage(sheets);
+      expect(await read3('html')).toEqual(['0.3rem', '2rem', 'calc(0.3rem * 10)']);
+      expect(await read3('#part')).toEqual(['0.2rem', '2rem', 'calc(0.2rem * 10)']);
+    }
+  );
+
+  it.each(cases)('%s loaded %s makes <html data-density> compact', async (_n, _o, sheets) => {
+    await loadPage(sheets, 'data-density="compact"');
+    expect(await read3('html')).toEqual(['0.2rem', '2rem', 'calc(0.2rem * 10)']);
+    await loadPage(
+      [...sheets, "[data-density='compact'] { --spacing: 0.24rem }"],
+      'data-density="compact"'
+    );
+    expect(await read3('html')).toEqual(['0.24rem', '2rem', 'calc(0.24rem * 10)']);
+  });
+
+  it('would lose the page its --spacing if tokens.css set one on :root', async () => {
+    await loadPage([own, `${shipped['tokens.css']} :where(:root) { --spacing: 0.25rem; }`]);
+    expect((await read3('html'))[0]).toBe('0.25rem');
+  });
+
+  it('an override of a :root size holds inside a nested data-theme', async () => {
+    await loadPage([shipped['tokens.css'], ':root { --sb-target-min: 32px; }']);
+    await page.$eval('#part', (element) => element.setAttribute('data-theme', 'light'));
+    expect(await prop('#part', '--sb-target-min')).toBe('32px');
   });
 });
 

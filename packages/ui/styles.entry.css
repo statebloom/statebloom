@@ -16,7 +16,7 @@
  * components, utilities` (`tailwindcss/index.css`'s first line), and cascade layer is compared
  * before specificity, so an unlayered declaration beats every layered one however specific either
  * is. An unlayered island theme block would therefore silently override an adopter's own `@theme`
- * (`--spacing`, `--radius-*`, `--text-*`, `--font-weight-*`, `--container-*`, `--color-black`,
+ * (`--spacing`, `--radius-*`, `--sb-text-*`, `--font-weight-*`, `--container-*`, `--color-black`,
  * `--font-mono`) across their whole page, in both import orders, on the combination this package's
  * README recommends.
  *
@@ -70,13 +70,15 @@
 @import 'tailwindcss/theme.css' layer(theme); /* Tailwind's default scale: spacing, font-size,
    radius, etc. tokens.css below defines only StateBloom's own colour tokens; generic utilities like
    `px-3`/`rounded-lg`/`text-sm` need this file's scale to resolve. */
+@import './layout.css' layer(statebloom.components); /* Layout and text classes. Before the utilities:
+   a utility that ties with one of these zero-specificity rules comes later and wins. */
 @import 'tailwindcss/utilities.css' layer(statebloom.components) source(none); /* Layer: see the header
    above. `source(none)` turns off Tailwind's automatic source detection, which otherwise scans the
    package directory (README.md, DESIGN.md, test files) and compiles every class-like word in that
    prose into the shipped sheet. Only the `@source` lines at the end of this file feed the scan. */
 @import './variants.css'; /* :state() variants (ADR-0008) */
 @import './tokens.css' layer(theme); /* StateBloom's own colour tokens. Layered for the same reason
-   as the Tailwind scale above: an adopter overriding `--accent-strong` in their own `:root` must
+   as the Tailwind scale above: an adopter overriding `--sb-accent-strong` in their own `:root` must
    win. This qualifies only how the island bundle inlines it; `tokens.css` itself is untouched, so
    its standalone-import contract for adopters authoring directly against it is unaffected. */
 

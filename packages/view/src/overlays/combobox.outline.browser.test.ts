@@ -10,7 +10,8 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 const stylesheet = readFileSync(
   resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../ui/styles.css'),
@@ -20,34 +21,33 @@ const stylesheet = readFileSync(
 const entry = `
 import { defineCombobox } from ${overlaySource('combobox.ts')};
 defineCombobox();
-document.querySelector('sb-combobox').configuration = {
+Object.assign(document.querySelector('sb-combobox'), {
   label: 'Assignee',
   onChange: () => {},
   options: [
     { label: 'Ada', value: 'ada' },
     { label: 'Alan', value: 'alan', disabled: true },
   ],
-};
+});
 window.ready = true;
 `;
 
-let server: FixtureServer;
+let server: PolicyPage;
 let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
-  server = await serveFixture(entry, '<sb-combobox></sb-combobox>');
+  server = await serveFixture(entry, '<sb-combobox></sb-combobox>', { css: stylesheet });
   browser = await chromium.launch();
   page = await browser.newPage();
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto(server.url);
   await page.waitForFunction(() => 'ready' in window);
-  await page.addStyleTag({ content: stylesheet });
 }, scaled(60_000));
 
 afterAll(async () => {
   await browser?.close();
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 /** Per option, whether it paints a `Highlight` outline. */

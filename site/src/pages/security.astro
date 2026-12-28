@@ -1,31 +1,62 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-import { PUBLIC_REPO } from '../../scripts/lib/public-repo.mjs';
-// Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts.
+import { PUBLIC_REPO, publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+// Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts,
+// and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it. The policy
+// is packages/view/src/content-security-policy.ts, which the browser tests of view, ui and local-first use.
+// The threat model of local data states only what local-first's, observe's, devtools' and ui's code and
+// tests hold; the detail and the tables stay in those packages' READMEs.
+const localFirst = (anchor: string) =>
+  publicSourceUrl('packages/local-first', { tree: true, suffix: `#${anchor}` });
+const ui = (anchor: string) => publicSourceUrl('packages/ui/README.md', { suffix: `#${anchor}` });
 
 const textAndAttr = `const name = signal('<img src=x onerror=alert(1)>');
 
 html\`<p title=\${name()}>\${name()}</p>\`;
 // The text node and the title attribute both hold the string literally.`;
 
-const urlAttr = `// Wrong: the value is written verbatim, so this link runs script when clicked.
-html\`<a href=\${userUrl}>profile</a>\`;
-
-// Right: safeUrl() returns undefined for such a URL, and ifDefined() then writes no href.
+const urlAttr = `// safeUrl() returns undefined for a URL that can run script, and ifDefined() then writes no href.
 html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
+
+const refused = `// Throws SB209 in development. In production the link has no href.
+html\`<a href=\${'javascript:alert(1)'}>profile</a>\`;
+
+// An event handler is a function, bound with @.
+html\`<button @click=\${save}>Save</button>\`;
+
+// Markup your application sanitized.
+html\`<div .innerHTML=\${trustedHtml(sanitize(article.body))}></div>\`;`;
+
+const trustedTypes = `const policy = trustedTypes.createPolicy('app', { createHTML: sanitize });
+
+html\`<div .innerHTML=\${trustedHtml(policy.createHTML(article.body))}></div>\`;`;
+
+const policy = `import { PAGE_POLICY, policyHeader } from '@statebloom/view/content-security-policy';
+
+// The value of the header, with an API on another origin.
+const value = policyHeader({
+  ...PAGE_POLICY,
+  'connect-src': ["'self'", 'https://api.example.com'],
+});`;
 ---
 <DocsLayout
   title="Security model"
-  description="What html and render escape and what they leave to you, projected content, the escape hatches, untrusted route params and how to report a vulnerability."
+  description="What html and render escape and refuse, the Content-Security-Policy, the escape hatches, untrusted route params, what protects local data and what does not, and how to report a vulnerability."
 >
-  <h1>Security model of <code>html</code> and <code>render</code></h1>
+  <h1>Security model</h1>
+
+  <p>
+    This page covers what <code>html</code> and <code>render</code> do with the values you bind. It also
+    says <a href="#local-data">what protects the data an application keeps in the browser</a>, and what
+    does not.
+  </p>
 
   <p>
     <code>html</code>, <code>svg</code> and <code>render</code> from <code>@statebloom/view</code>
-    are built on lit-html. <code>render</code> wraps lit-html's renderer to batch event handlers and
-    changes nothing about how values reach the DOM. StateBloom adds no sanitizer: the protection
-    comes from how lit-html separates the template from the values bound into it.
+    are built on lit-html, which keeps the template apart from the values bound into it.
+    <code>render</code> wraps lit-html's renderer to batch event handlers and to refuse a value that
+    would run as script. It is not a sanitizer: it does not clean markup.
   </p>
 
   <h2 id="escaped">What is escaped</h2>
@@ -50,72 +81,223 @@ html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
   </ul>
   <CodeBlock lang="ts" code={textAndAttr} />
 
-  <h2 id="not-escaped">What is not escaped</h2>
+  <h2 id="refused">What is refused</h2>
+  <p>
+    Escaping keeps a value inside its attribute or property, but some of those run what they hold.
+    <code>render</code> refuses these values:
+  </p>
   <ul>
     <li>
-      <strong>URL attributes.</strong> Escaping keeps a value inside its attribute, but
-      <code>href</code> is still a URL. A
-      <code>javascript:</code> value is written verbatim. Pass the URL of any link that comes from a
-      user through <code>safeUrl()</code>.
+      <strong>A script URL</strong>, <code>javascript:</code> or <code>vbscript:</code>, in
+      <code>href</code>, <code>action</code> or <code>formaction</code>, in the <code>src</code> of a
+      frame or <code>&lt;embed&gt;</code>, in the <code>data</code> of an
+      <code>&lt;object&gt;</code>, and in an SVG animation that can set a link. SVG and MathML links
+      count too. The attribute is read as a whole, so a URL split over several values is found.
     </li>
     <li>
-      <strong>Property bindings.</strong> <code>.prop={'${value}'}</code> assigns the value to the
-      DOM property unchanged. What the property does with it, for example parsing it as markup, is
-      up to the property.
+      <strong>Every value of an <code>on*</code> attribute</strong> (<code>onclick</code>, not
+      <code>@click</code>), a function included. The browser runs the attribute's text as code.
+    </li>
+    <li>
+      <strong>Every value that is parsed as markup or code</strong>: <code>srcdoc</code>,
+      <code>.innerHTML</code>, <code>.outerHTML</code> and the text of a <code>&lt;script&gt;</code>.
+    </li>
+    <li>
+      <strong>Every value in the address of a <code>&lt;script&gt;</code></strong>: its
+      <code>src</code>, or its <code>href</code> in SVG. The address decides which code runs, so the
+      scheme does not matter: a relative URL and a <code>data:</code> URL are refused too.
+    </li>
+  </ul>
+  <CodeBlock lang="ts" code={refused} />
+  <p>
+    Development builds throw <a href="/diagnostics/#script-binding-refused">SB209</a> and the value is
+    not written. Production builds do not throw. They write something that does nothing: a link or a
+    frame gets no URL, markup becomes empty, and a form gets an <code>action</code> that submits
+    nothing, so its fields do not end up in the page's own address. A page with no build step, where
+    <code>process.env.NODE_ENV</code> does not exist, behaves like a production build.
+  </p>
+  <p>
+    The same check covers a value from a directive such as <code>live</code>, the templates in
+    <code>keyedRepeat</code> and other collections, the grid's <code>rowAttrs</code> and the
+    <code>attrs</code> of <code>button()</code>. The properties and URL attributes of a custom element
+    are its own, so they are not checked.
+  </p>
+
+  <h3 id="trusted">Allowing a value</h3>
+  <p>
+    <code>trustedHtml(value)</code> allows markup and <code>trustedUrl(value)</code> allows a script
+    URL or the address of a <code>&lt;script&gt;</code>. Neither checks anything, so use them only for what your application wrote or sanitized.
+    Nothing allows an <code>on*</code> attribute: bind the function with <code>@</code>.
+  </p>
+  <p>
+    On a page that enforces Trusted Types, the browser accepts only a <code>TrustedHTML</code>, or a
+    <code>TrustedScriptURL</code> for the address of a script, from one of your policies.
+    <code>render</code> takes one as it is, or in <code>trustedHtml</code> or <code>trustedUrl</code>.
+    StateBloom creates no policy of its own; lit-html creates one named <code>lit-html</code> for its
+    templates.
+  </p>
+  <CodeBlock lang="ts" code={trustedTypes} />
+
+  <h3 id="data-urls"><code>data:</code> URLs and <code>safeUrl()</code></h3>
+  <p>
+    <code>render</code> writes a <code>data:</code> URL everywhere but in the address of a
+    <code>&lt;script&gt;</code>, where it would be code in your page. Browsers do not follow a link to
+    one, and a frame that shows one has an origin of its own, so its script cannot reach the page.
+    Images and downloads use <code>data:</code> URLs for good reasons.
+  </p>
+  <p>
+    <code>safeUrl(url)</code> is stricter, because it is for a link that comes from a user. It returns
+    the URL unchanged, or <code>undefined</code> when its scheme is <code>javascript:</code>,
+    <code>vbscript:</code> or <code>data:</code>. The link then has no destination, and nothing
+    throws. Both read the scheme as the browser does, so leading spaces, embedded line breaks and mixed
+    case do not hide it. Relative URLs and every other scheme pass. Neither checks where a link leads:
+    if a link must stay on your site or use <code>https:</code>, check that too.
+  </p>
+  <CodeBlock lang="ts" code={urlAttr} />
+  <p>
+    <code>breadcrumb()</code> and <code>skipLink()</code> already check their <code>href</code> with
+    <code>safeUrl()</code>.
+  </p>
+
+  <h2 id="not-escaped">What is not checked</h2>
+  <ul>
+    <li>
+      <strong>Other property bindings.</strong> <code>.prop={'${value}'}</code> assigns the value to
+      the DOM property unchanged.
+    </li>
+    <li>
+      <strong>Styles.</strong> A <code>style</code> binding, and the values of
+      <code>styleProperties</code>, can carry <code>url()</code>, which the browser fetches.
     </li>
     <li>
       <strong>The template literal itself.</strong> Building the template text from user input, so
       that it is not bound as a value, makes that input trusted markup. Pass user input only
       through <code>{'${}'}</code> bindings.
     </li>
+    <li>
+      <strong>What <code>render</code> does not see.</strong> An element directive writes by itself:
+      a <code>ref</code> callback, or a spread directive from another library. So do lit-html's own
+      <code>repeat</code> (use <code>keyedRepeat</code>) and <code>asyncAppend</code>. lit-html's
+      <code>unsafeHTML</code> and <code>unsafeStatic</code> are marks of trust. A template compiled
+      ahead of time is not read, and neither are DOM calls your application makes.
+    </li>
   </ul>
-  <CodeBlock lang="ts" code={urlAttr} />
   <p>
-    <code>safeUrl(url)</code> from <code>@statebloom/view</code> returns the URL unchanged, or
-    <code>undefined</code> when its scheme is <code>javascript:</code>, <code>vbscript:</code> or
-    <code>data:</code>. It reads the scheme as the browser does, so leading spaces, embedded line
-    breaks and mixed case do not hide it. Relative URLs and every other scheme pass. It does not check
-    where a link leads: if a link must stay on your site or use <code>https:</code>, check that too.
+    The lint rules of <code>statebloom-lint-preset</code> report the same mistakes before the code
+    runs, and the import of <code>unsafeHTML</code>, <code>unsafeSVG</code>,
+    <code>unsafeMathML</code> and <code>unsafeStatic</code>:
+    <a href="/diagnostics/#event-handler-attribute">SB210</a> to
+    <a href="/diagnostics/#unsafe-directive-import">SB213</a>. They do not check URL attributes such as
+    <code>href</code>. Whether a URL is safe depends on its value, so <code>render()</code> checks it
+    at run time.
   </p>
+
+  <h2 id="policy">Content-Security-Policy</h2>
   <p>
-    <code>breadcrumb()</code> and <code>skipLink()</code> already check their <code>href</code>.
-    <code>&lt;sb-avatar&gt;</code> writes its image <code>src</code> as given: an image runs no
-    script, and <code>data:</code> images are supported.
+    A Content-Security-Policy is the second layer: the browser refuses what a mistake let through.
+    <code>@statebloom/view/content-security-policy</code> exports the policy that StateBloom's browser
+    tests run under in Chromium, Firefox and WebKit. A project from <code>create-statebloom</code> sends it
+    from the dev server and from <code>npm run preview</code>, and its build writes it to a header file.
+    <code>policyHeader()</code> turns it into the value of the header.
+  </p>
+  <CodeBlock lang="ts" code={policy} />
+  <table>
+    <thead>
+      <tr><th scope="col">Directive</th><th scope="col">Needed by</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><code>default-src 'self'</code></th>
+        <td>No package. It covers what no other directive names, such as fonts and requests.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>script-src 'self'</code></th>
+        <td>
+          Every package, for the files of your bundle. A worker's address is checked against it too,
+          because the policy has no <code>worker-src</code>.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row"><code>style-src 'self'</code></th>
+        <td>
+          <code>@statebloom/ui</code>, for <code>styles.css</code> and <code>pre-upgrade.css</code>, and your
+          own stylesheets. <code>@statebloom/devtools</code> adds <code>&lt;style&gt;</code> elements, so it
+          also needs a nonce here. It takes the one the page publishes, as the dev server of a new project
+          does.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row"><code>img-src 'self' data:</code></th>
+        <td><code>@statebloom/ui</code>, for avatar pictures. Leave out <code>data:</code> if you use no such images.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>form-action 'self'</code>, <code>frame-ancestors 'none'</code></th>
+        <td>No package. They close ways to attack a page that StateBloom does not use.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>require-trusted-types-for 'script'</code></th>
+        <td>No package. The browser then takes markup and script addresses only from a Trusted Types policy. Older browsers ignore it.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>trusted-types lit-html</code></th>
+        <td>
+          <code>@statebloom/view</code>, and every package that renders with it. Without the name no
+          template renders. Add the names of your own policies.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    <code>@statebloom/core</code>, <code>@statebloom/boundaries</code>, <code>@statebloom/observe</code> and
+    <code>@statebloom/router</code> need only <code>script-src</code>.
+    <code>@statebloom/vite-hmr</code> runs in the dev server only and works under the same policy.
+  </p>
+
+  <h3 id="worker-policy">A worker has a policy of its own</h3>
+  <p>
+    A worker started from a URL follows the policy of its own response. The page's does not reach it. The store worker
+    of <code>@statebloom/local-first</code> needs <code>script-src 'self' 'wasm-unsafe-eval'</code>, because
+    PGlite is WebAssembly, and <code>connect-src</code> for PGlite's files and your server.
+    <code>STORE_WORKER_POLICY</code> is that policy. The page needs neither. It needs a Trusted Types policy
+    for the worker's address. The <a href={publicSourceUrl('packages/local-first', { tree: true, suffix: '#content-security-policy' })}>package README</a>
+    has the code for both.
+  </p>
+
+  <h3 id="header-file">The header file</h3>
+  <p>
+    The build of a new project writes <code>dist/_headers</code>, with one rule for every path. Cloudflare
+    Pages and Netlify read that file. On another host, set the same header in its configuration. For a
+    worker's own policy on Cloudflare Pages, put a second rule for the worker's file below the first and
+    start it with <code>! Content-Security-Policy</code>, which removes the page's policy there. Otherwise
+    the browser gets both and enforces both. Netlify's documentation does not describe <code>!</code>, so
+    list the paths of your pages in the first rule there and leave the worker's file out of it. On either
+    host, check the header of the page and of the worker's file after you deploy.
   </p>
 
   <h2 id="content">Projected content</h2>
   <p>
     <code>inputs.content</code> in <code>defineView</code> holds the element's existing <a href="/glossary/#light-dom">light-DOM</a>
     child nodes, moved at the first connect (see <a href="/content-projection/">Content &amp; Slots</a>).
-    It is not a string, and nothing parses it. Whatever markup the page already parsed into those
+    With the <a href="/shadow-root/"><code>shadow</code></a> option it is a slot, and the children stay
+    where they are. It is not a string, and nothing parses it. Whatever markup the page already parsed into those
     children is what renders, so it is as trustworthy as the markup that authored the element's
     children.
   </p>
 
   <h2 id="escape-hatches">Escape hatches</h2>
   <p>
-    StateBloom's own APIs never turn a string into markup. Doing so takes a deliberate call in your
-    own code. <code>@statebloom/view</code> does not re-export lit-html's <code>unsafeHTML</code> or
-    <code>unsafeSVG</code>, so import them from lit-html directly. Or assign the string to one of
-    the platform's HTML sinks: <code>innerHTML</code>, <code>outerHTML</code>,
+    StateBloom's own APIs never turn a string into markup unless you mark it with
+    <code>trustedHtml()</code>. <code>@statebloom/view</code> does not re-export lit-html's
+    <code>unsafeHTML</code> or <code>unsafeSVG</code>, so using them takes an import from lit-html. The
+    platform's own HTML sinks stay open to your code: <code>innerHTML</code>, <code>outerHTML</code>,
     <code>insertAdjacentHTML</code>, <code>setHTMLUnsafe</code>, <code>iframe.srcdoc</code>,
-    <code>Range.createContextualFragment</code>, <code>DOMParser.parseFromString</code> or
+    <code>Range.createContextualFragment</code>, <code>DOMParser.parseFromString</code> and
     <code>document.write</code>.
   </p>
   <p>
-    An audit searches for each of these names. The platform defines the list, which grows as it adds
-    sinks independently of StateBloom.
-  </p>
-  <p>
-    Bindings that carry a URL or code rather than markup are not checked either. A template binding
-    to <code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code> or
-    <code>srcdoc</code> takes the string as given, so a <code>javascript:</code> URL in
-    <code>href</code> runs script. A <code>style</code> binding, and the values of
-    <code>styleProperties</code>, can carry <code>url()</code>, which the browser fetches. An
-    attribute named <code>on*</code> (<code>onclick</code>, not <code>@click</code>) bound to a
-    string creates an event-handler attribute, which runs that string as script.
-    <code>render</code> has no diagnostic or guard for any of these. Validate such values in your
-    application before you bind them, a link's URL with <code>safeUrl()</code>.
+    An audit searches for each of these names, and for <code>trustedHtml</code> and
+    <code>trustedUrl</code>. The platform defines its list, which grows as it adds sinks independently
+    of StateBloom.
   </p>
 
   <h2 id="route-params">Route params</h2>
@@ -134,6 +316,150 @@ html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
     the route's <code>paramsSchema</code>, written to reject <code>/</code>, <code>.</code> and
     <code>..</code>, so that such a URL does not match the route.
   </p>
+
+  <h2 id="local-data">Local data: the threat model</h2>
+  <p>
+    <code>@statebloom/local-first</code> keeps a copy of your server's rows in the browser, with the
+    writes that are not sent yet. The worker store is experimental:
+    <a href={localFirst('the-worker-store-is-experimental')}>what may change</a>.
+  </p>
+  <p><strong>What StateBloom does not protect:</strong></p>
+  <ul>
+    <li>The store is not encrypted.</li>
+    <li>Script that runs on your origin can read and change it.</li>
+    <li>Whoever can read the browser profile can read its files.</li>
+    <li>A device that stays offline does not learn that access was withdrawn.</li>
+  </ul>
+  <p>
+    The checks on this page and the policy above make it harder for foreign script to run. They do
+    nothing for the data once it runs.
+  </p>
+
+  <h3 id="who-reads">Who can read the local store</h3>
+  <ul>
+    <li>
+      A store that survives a reload is plain files in IndexedDB or the origin private file system.
+      <code>createLocalStore</code> and a <code>memory://</code> store write nothing to disk.
+    </li>
+    <li>
+      A store belongs to one user, and a boot for another user is refused. This is a check in the
+      library. It does not hide the files from script or from the browser profile.
+    </li>
+    <li>
+      Every script on the origin can list the names of data directories, so put no user id in a name of
+      your own. The list of stores holds no user id, but someone who knows an id can
+      <a href={localFirst('where-a-store-is-kept')}>check whether that user has a store</a>.
+    </li>
+  </ul>
+
+  <h3 id="sign-out">What sign-out and revocation remove</h3>
+  <ul>
+    <li>
+      StateBloom does not know when a user signs out. Your application calls <code>wipeUser</code>, and
+      handles its rejection: some stores may then be left.
+      <a href={localFirst('users-and-sign-out')}>Users and sign-out</a> says which stores it reaches.
+    </li>
+    <li>
+      A revocation happens when your application asks for it, so it reaches a device that connects.
+      <code>evict(workspaceId, 'revoked')</code> and <code>evictProject</code> delete the rows and the
+      unsent writes of what was revoked. The deleted bytes stay in the files, unless you pass
+      <code>{'{ erase: true }'}</code> to <code>evict</code>, which removes the whole store.
+    </li>
+    <li>
+      An <a href={localFirst('refuse-a-store-that-was-offline-too-long')}>offline limit</a> locks a
+      store that your server has not confirmed for a while. It is a barrier in the application. It
+      deletes and encrypts nothing, and it does not stop someone who goes around the application. A
+      clock that was set back before the store was last used is not detected.
+    </li>
+    <li>
+      A removal takes files out of the reach of script. It does not promise that the browser or the disk
+      overwrites them.
+    </li>
+  </ul>
+
+  <h3 id="on-disk">What stays on disk</h3>
+  <p>
+    A deleted row is not an erased row. Leaving a workspace keeps the unsent writes for the next visit.
+    <a href={localFirst('what-stays-on-disk')}>What stays on disk</a> lists what each call leaves. The
+    browser may also <a href={localFirst('when-the-browser-may-delete-the-store')}>delete the whole
+    store</a>, so do not treat it as the only copy of anything.
+  </p>
+
+  <h3 id="channel">What <code>BroadcastChannel</code> trusts</h3>
+  <p>
+    Tabs that share a store talk over a <code>BroadcastChannel</code> with no authentication. Any script
+    on the origin that knows the name of the data directory can read the changes sent to other tabs and
+    post requests, evictions included. StateBloom drops a malformed message, which catches mistakes. A
+    hostile script can send well-formed ones. The credentials of <code>setAuth</code> are not
+    sent to another tab and are not stored.
+    <a href={localFirst('several-tabs-on-one-data-directory')}>Several tabs on one data directory</a> has
+    the details.
+  </p>
+
+  <h3 id="production-tools">Devtools and traces in production</h3>
+  <ul>
+    <li>
+      <code>installStatebloomDevtools()</code> installs nothing in a production build, unless you pass
+      <code>allowInProduction</code>. A page with no bundler and no <code>process</code> does not count
+      as production.
+    </li>
+    <li>
+      <code>store.inspect()</code> answers in production too. Its snapshot replaces strings and most
+      numbers with tags. Entity ids, audit labels, projection names, keys that look like field names and
+      booleans in query params stay readable, so put no personal data in them.
+      <a href={publicSourceUrl('packages/observe', { tree: true, suffix: '#public-exports-at-minimum' })}>The observe
+      README</a> says which numbers stay.
+    </li>
+    <li>
+      A production build records a trace only when you pass <code>enabled</code> or a
+      <code>sampleRate</code>.
+    </li>
+    <li>Redaction is for what leaves the store through these tools. It is not access control.</li>
+  </ul>
+
+  <h3 id="secrets">Card numbers, one-time codes and passwords</h3>
+  <p>
+    <strong>Do not put them in the store.</strong> A write is kept as plain text until it is sent, a row
+    as long as the row exists, and its bytes may stay after that.
+  </p>
+  <p>
+    A form field can leave a copy on disk too. The elements of <code>@statebloom/ui</code> leave
+    <a href={ui('passwords-one-time-codes-and-card-numbers-are-empty-after-back')}>secret fields empty
+    after Back</a>. Chromium and Firefox still write what a control submits to the session files of the
+    profile. To keep a secret out, set <code>autocomplete="off"</code> on the form that holds the field.
+    <code>sb-declarative-form</code> sets it on its own form once it has had a secret field, and a form
+    around it needs it too. A field
+    you wrote yourself inside an element behaves as plain HTML. See
+    <a href={ui('keep-secrets-out-of-the-browsers-session-files')}>Keep secrets out of the browser's
+    session files</a> for what each engine does.
+  </p>
+
+  <h3 id="server">What your server has to do</h3>
+  <p>
+    StateBloom ships no server. These duties are the application's. Whatever the client checks, a user
+    or a script can send any request.
+  </p>
+  <ul>
+    <li><strong>Application:</strong> authorise every write for the user who sends it.</li>
+    <li><strong>Application:</strong> send each user only the rows that user may read.</li>
+    <li>
+      <strong>Application:</strong> check access again before it answers with a conflict, which carries
+      the server's row.
+    </li>
+    <li>
+      <strong>Application:</strong> reject a write whose expected revision is stale, and treat a repeated
+      <code>intent_id</code> as the same write. <a href={localFirst('the-server-is-bring-your-own')}>The
+      server is bring-your-own</a> says how long to remember the ids.
+    </li>
+    <li>
+      <strong>Application:</strong> call <code>confirmAccess()</code> only after the server has confirmed
+      the session.
+    </li>
+    <li>
+      <strong>Application:</strong> send the <a href="#policy">Content-Security-Policy</a>, to the page
+      and to the worker.
+    </li>
+  </ul>
 
   <h2 id="reporting">Reporting a vulnerability</h2>
   <p>

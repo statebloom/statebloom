@@ -1,22 +1,22 @@
 import './test-setup.js';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TextareaElement, type TextareaConfiguration } from './textarea.js';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { defineTextarea, type TextareaElement } from './textarea.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
-// Guard registration: the transform may prune the module-level `defineElement` side effect when
-// the element is only referenced in erased type positions (the un-upgraded-element trap;
-// same guard `input.a11y.test.ts` uses).
-beforeAll(() => {
-  if (!customElements.get('sb-textarea')) {
-    customElements.define('sb-textarea', TextareaElement);
-  }
-});
+beforeAll(() => defineTextarea());
 
-function mount(config: Partial<TextareaConfiguration> = {}): TextareaElement {
-  const el = document.createElement('sb-textarea') as TextareaElement;
+function mount(options: Partial<TextareaElement> = {}): TextareaElement {
+  const el = Object.assign(document.createElement('sb-textarea'), {
+    label: 'Description',
+    ...options,
+  });
   document.body.append(el);
-  el.configuration = { label: 'Description', ...config };
   return el;
+}
+
+/** Set `options` on a mounted element and wait for the render. */
+async function update(el: TextareaElement, options: Partial<TextareaElement>): Promise<void> {
+  await Object.assign(el, options).updateComplete;
 }
 
 const textareaOf = (el: TextareaElement): HTMLTextAreaElement => el.querySelector('textarea')!;
@@ -37,15 +37,16 @@ describe('TextareaElement a11y', () => {
     expect(textarea.getAttribute('aria-label')).toBeNull();
   });
 
-  it('reflects the initial value and fires onInput with the new value on typing', () => {
-    const onInput = vi.fn();
-    const el = mount({ onInput, value: 'initial text' });
+  it('shows the default value and reports typing with the new value', () => {
+    const el = mount({ defaultValue: 'initial text' });
     const textarea = textareaOf(el);
     expect(textarea.value).toBe('initial text');
+    const heard: string[] = [];
+    el.addEventListener('input', () => heard.push(el.value));
 
     textarea.value = 'initial text, extended';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(onInput).toHaveBeenCalledWith('initial text, extended');
+    expect(heard).toEqual(['initial text, extended']);
   });
 
   // The same `aria-describedby` composition as input.ts.
@@ -85,9 +86,9 @@ describe('TextareaElement a11y', () => {
       );
     });
 
-    it('drops the error id (error-only case unaffected by absent hint) once invalid clears', () => {
+    it('drops the error id (error-only case unaffected by absent hint) once invalid clears', async () => {
       const el = mount({ errorMessage: 'unused', invalid: true });
-      el.configuration = { errorMessage: 'unused', invalid: false, label: 'Description' };
+      await update(el, { invalid: false });
       expect(textareaOf(el).hasAttribute('aria-describedby')).toBe(false);
     });
   });
@@ -101,18 +102,17 @@ describe('TextareaElement a11y', () => {
       expect(el.getAttribute('data-invalid')).toBe('');
     });
 
-    it('keeps aria-invalid while invalid stays true across input events ', () => {
-      const config = { errorMessage: 'x', invalid: true, label: 'Description' };
-      const el = mount(config);
+    it('keeps aria-invalid while invalid stays true across input events ', async () => {
+      const el = mount({ errorMessage: 'x', invalid: true });
       const control = textareaOf(el);
       control.value = 'a';
       control.dispatchEvent(new Event('input', { bubbles: true }));
-      el.configuration = { ...config };
+      await el.updateComplete;
       expect(control.getAttribute('aria-invalid')).toBe('true');
       expect(el.hasAttribute('data-invalid')).toBe(true);
 
       // clearing invalid renders "false"
-      el.configuration = { ...config, invalid: false };
+      await update(el, { invalid: false });
       expect(control.getAttribute('aria-invalid')).toBe('false');
     });
 
@@ -177,7 +177,7 @@ describe('TextareaElement a11y', () => {
   // The override contract: `class` is merged last via `cn`/tailwind-merge, so a conflicting
   // consumer utility deterministically beats the primitive default.
   it('lets a conflicting consumer class deterministically win the primitive default', () => {
-    const el = mount({ class: 'resize-none' });
+    const el = mount({ rootClass: 'resize-none' });
     const textarea = textareaOf(el);
     const cls = textarea.getAttribute('class') ?? '';
     expect(cls).toContain('resize-none');
@@ -201,94 +201,23 @@ describe('TextareaElement a11y', () => {
   });
 });
 
-// The `controlled` opt-in, shared with `input.ts`. `controlled: true` makes `configuration.value`
-// authoritative on every assignment, for a caller whose value has an external source of truth (an
-// async-loaded description, or a draft rebuilt from a caller-owned array that reorders entries out
-// from under an index-positional control). It is opt-in so the default, which protects the typed
-// draft, holds for every consumer that omits the flag.
-describe('TextareaElement — `controlled` makes configuration.value authoritative', () => {
-  it('UNCONTROLLED (the default): a later configuration with a DIFFERENT value keeps the typed draft', () => {
-    // The guard for the opt-in: a caller that omits `controlled` keeps the typed draft. Asserted
-    // directly rather than inferred from today's call sites.
-    const el = mount({ value: 'first draft' });
+// Two bindings (ADR-0041 §3): `defaultValue` starts the field and leaves typing alone, `value` drives it.
+describe('TextareaElement — value and defaultValue', () => {
+  it('a new default leaves typing alone, a written value replaces it, both in the same call', async () => {
+    const el = mount({ defaultValue: 'first draft' });
     const textarea = textareaOf(el);
     textarea.value = 'first draft, extended';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    // A caller re-renders and pushes a value that disagrees with what was typed. Without the flag
-    // the draft still wins: this is in-progress user content, not caller state.
-    el.configuration = { label: 'Description', value: 'server value' };
+    el.defaultValue = 'server value';
+    await update(el, { placeholder: 'who?' });
+    expect(textarea.value).toBe('first draft, extended');
+    expect(textarea.placeholder).toBe('who?');
 
-    expect(textareaOf(el).value).toBe('first draft, extended');
-    expect(el.serializedFormValue).toBe('first draft, extended');
-  });
-
-  it('CONTROLLED: an external write replaces the displayed value AFTER the user has typed', () => {
-    const el = mount({ controlled: true, value: 'loaded from server' });
-    const textarea = textareaOf(el);
-    textarea.value = 'typed over the loaded value';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(textareaOf(el).value).toBe('typed over the loaded value');
-
-    // The external write (an async re-seed, a reorder): the displayed value must follow it.
-    el.configuration = { controlled: true, label: 'Description', value: '' };
-
-    expect(textareaOf(el).value).toBe('');
-    expect(el.serializedFormValue).toBe('');
-
-    // And a subsequent external write to a non-empty value lands too.
-    el.configuration = { controlled: true, label: 'Description', value: 'a later server value' };
-    expect(textareaOf(el).value).toBe('a later server value');
-  });
-
-  it('CONTROLLED: the same value echoed back does not clobber an in-progress draft', () => {
-    // The debounce-tolerance property. A controlled host typically round-trips the value through
-    // its own state, so it re-pushes the previous value while later keystrokes are still arriving.
-    // An unchanged value is the same identity, so that echo takes the in-place path.
-    const el = mount({ controlled: true, value: 'ada' });
-    const textarea = textareaOf(el);
-    textarea.value = 'ada lovelace';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-
-    el.configuration = {
-      controlled: true,
-      label: 'Description',
-      placeholder: 'who?',
-      value: 'ada',
-    };
-
-    expect(textareaOf(el).value).toBe('ada lovelace');
-    expect(textareaOf(el).getAttribute('placeholder')).toBe('who?');
-  });
-
-  it('flipping uncontrolled -> controlled with NO `value` resets the draft (the identity never collapses into the uncontrolled sentinel)', () => {
-    // The edge the composite's fixed leading segment exists for. A bare-`value` identity would
-    // return `undefined` here, indistinguishable from the uncontrolled sentinel, so the flip
-    // would compare equal, take the fast path, and silently ignore the caller's assertion of
-    // control. `controlled|` is never `undefined`, so the flip always rebuilds.
-    const el = mount({ value: 'ada' });
-    const textarea = textareaOf(el);
-    textarea.value = 'ada lovelace';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-
-    el.configuration = { controlled: true, label: 'Description' };
-
-    expect(textareaOf(el).value).toBe('');
-  });
-
-  it('flipping controlled -> uncontrolled rebuilds once, then preserves the draft again', () => {
-    const el = mount({ controlled: true, value: 'ada' });
-
-    // The flip itself crosses an identity boundary, so it rebuilds from the new configuration.
-    el.configuration = { label: 'Description', value: 'grace' };
-    expect(textareaOf(el).value).toBe('grace');
-
-    // From here the default is back in force: typing wins over a disagreeing pushed value.
-    const textarea = textareaOf(el);
-    textarea.value = 'grace hopper';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    el.configuration = { label: 'Description', value: 'ada' };
-    expect(textareaOf(el).value).toBe('grace hopper');
+    el.value = '';
+    expect(textarea.value).toBe('');
+    el.value = 'a later server value';
+    expect(textarea.value).toBe('a later server value');
   });
 });
 
@@ -312,30 +241,19 @@ describe('TextareaElement — hideLabel', () => {
     expect(label.className).not.toContain('sr-only');
   });
 
-  it('toggles back to the visible label when hideLabel is cleared on a live element', () => {
+  it('toggles back to the visible label when hideLabel is cleared on a live element', async () => {
     const el = mount({ hideLabel: true, label: 'Compose a comment' });
-    el.configuration = { label: 'Compose a comment' };
+    await update(el, { hideLabel: false });
     expect(el.querySelector('label')!.className).not.toContain('sr-only');
   });
 });
 
 describe('native form reset', () => {
-  // jsdom resets the inner light-DOM control natively on `form.reset()` but never invokes the
-  // `formResetCallback` of a form-associated custom element. A real browser runs the native reset of
-  // every control first and the queued callback after (custom-element reactions flush when `reset()`
-  // returns), so each case calls `form.reset()` (the native DOM mutation) and then the callback.
-  const nativeReset = (form: HTMLFormElement, el: TextareaElement): void => {
-    form.reset();
-    el.formResetCallback();
-  };
-  const mountInForm = (
-    config: Partial<TextareaConfiguration>
-  ): [HTMLFormElement, TextareaElement] => {
+  const mountInForm = (options: Partial<TextareaElement>): [HTMLFormElement, TextareaElement] => {
     const form = document.createElement('form');
     document.body.append(form);
-    const el = document.createElement('sb-textarea') as TextareaElement;
+    const el = mount({ name: 'notes', ...options });
     form.append(el);
-    el.configuration = { label: 'Notes', name: 'notes', ...config };
     return [form, el];
   };
   const type = (textarea: HTMLTextAreaElement, value: string): void => {
@@ -344,35 +262,35 @@ describe('native form reset', () => {
   };
 
   it('keeps an untouched seeded value in the DOM and in FormData ', () => {
-    const [form, el] = mountInForm({ value: 'seed' });
+    const [form, el] = mountInForm({ defaultValue: 'seed' });
     const textarea = textareaOf(el);
     expect(textarea.value).toBe('seed');
 
-    nativeReset(form, el);
+    form.reset();
 
     expect(textarea.value).toBe('seed');
     expect(new FormData(form).get('notes')).toBe('seed');
-    expect(el.serializedFormValue).toBe('seed');
+    expect(el.value).toBe('seed');
   });
 
   it('restores the seed after typing a different value and back to the seed ', () => {
-    const [form, el] = mountInForm({ value: 'seed' });
+    const [form, el] = mountInForm({ defaultValue: 'seed' });
     const textarea = textareaOf(el);
 
     type(textarea, 'edited');
     type(textarea, 'seed');
-    nativeReset(form, el);
+    form.reset();
 
     expect(textarea.value).toBe('seed');
     expect(new FormData(form).get('notes')).toBe('seed');
   });
 
   it('restores the seed over an edited value that differs from the baseline ', () => {
-    const [form, el] = mountInForm({ value: 'seed' });
+    const [form, el] = mountInForm({ defaultValue: 'seed' });
     const textarea = textareaOf(el);
 
     type(textarea, 'edited');
-    nativeReset(form, el);
+    form.reset();
 
     expect(textarea.value).toBe('seed');
     expect(new FormData(form).get('notes')).toBe('seed');
@@ -383,21 +301,9 @@ describe('native form reset', () => {
     const textarea = textareaOf(el);
 
     type(textarea, 'typed');
-    nativeReset(form, el);
+    form.reset();
 
     expect(textarea.value).toBe('');
     expect(new FormData(form).get('notes')).toBe('');
-  });
-
-  it('resets to the latest controlled baseline, not a stale seed', () => {
-    const [form, el] = mountInForm({ controlled: true, value: 'one' });
-    const textarea = textareaOf(el);
-    el.configuration = { controlled: true, label: 'Notes', name: 'notes', value: 'two' };
-    expect(textarea.value).toBe('two');
-
-    nativeReset(form, el);
-
-    expect(textarea.value).toBe('two');
-    expect(new FormData(form).get('notes')).toBe('two');
   });
 });

@@ -36,7 +36,7 @@ Record one or more sections and checks in one command:
 
 ```bash
 pnpm run conformance:record --section menu,menubar --check sr-operation,sr-overlay --result pass \
-  --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" \
+  --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --platform macOS \
   --notes "Every item is read once with its state. Closing returns to the button."
 ```
 
@@ -98,10 +98,44 @@ These are WCAG criteria the scripts measure only in part. Record them with the c
 
 2. **Voice Control** (`2.5.3`): turn it on in System Settings, Accessibility. Say "Click" and the
    visible text of the pagination buttons and of a Remove button. Record pagination and virtual-list.
+
+   ```bash
+   pnpm run conformance:record --section pagination,virtual-list --check 2.5.3 --result pass \
+     --tool "Voice Control 26.2" --browser "Safari 26.2" --os "macOS 26.2" --platform macOS \
+     --notes "Each button is pressed by the text it shows."
+   ```
+
 3. **Windows High Contrast** (`1.4.11`), on Windows: every focused, selected and highlighted item can be
    seen. The scripts only emulate it. Record menu, select, combobox, command, checkbox and switch.
 
-## 5. Finish
+## 5. Touch screen readers
+
+VoiceOver on an iPhone or iPad and TalkBack on Android are not required yet, and no result of them
+blocks a release except a failure. They become required after a first session with them (#607).
+
+1. Build the gallery as in part 1, run `pnpm --filter gallery exec vite preview --host`, and open the
+   network address it prints on the phone, on the same network. Record from the checkout that serves
+   the page, so the result names the code the phone showed.
+2. Turn on VoiceOver (Settings, Accessibility) or TalkBack (Settings, Accessibility).
+3. Do part 2 for the components you try. Swipe right and left to move, and double-tap to activate.
+4. **slider** (`sr-operation`): move to a slider. With VoiceOver swipe up and down, with TalkBack use
+   the gesture or the volume keys your version has for sliders. The value changes one step at a time,
+   each new value is spoken, and both thumbs of a range can be moved.
+5. **virtual-list**, **table** (`sr-operation`): double-tap a row. It becomes the current row, is
+   selected, and opens once. Double-tap an editable cell twice to edit it, and a checkbox in a row to
+   tick it without opening the row. Some readers send a bare `click` here with no touch events: say in
+   the notes what happened.
+
+```bash
+pnpm run conformance:record --section slider --check sr-operation --result pass \
+  --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "iOS 26.2" \
+  --platform iOS --device "iPhone 17" --notes "Swiping up and down changes the value, which is read."
+```
+
+Use `--platform Android` with TalkBack and name the browser you used. A session with a person who
+uses one of these readers has [a file of its own](sessions/README.md).
+
+## 6. Finish
 
 1. Run `pnpm run check:conformance` and `pnpm run check:accessibility-claims`.
 2. Commit the changed files under `packages/ui/conformance/`. The next build of the docs site shows

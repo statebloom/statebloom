@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 5,
+  "previous": "9e178c01fdd94197d1728c09b864715a0be297450bc4c08ff9b69a7b246b6130",
+  "sha256": "33400961305ba10f55f5f666354d21bc8f66ac2725fb055c807887fd499491fc",
+  "date": "2026-12-28",
+  "version": "0.1.0",
+  "reason": "add a table with 200 columns of 120 px, wider than the grid (#602): scrolled down by one row it renders the 11 cells of that row, and sideways by one column it adds one cell to each rendered row; the counts of every other operation are unchanged"
+}

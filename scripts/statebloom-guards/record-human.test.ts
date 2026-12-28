@@ -18,6 +18,7 @@ const RESULT = {
   check: 'sr-reading,sr-operation',
   notes: 'I heard | each <b>item</b> once.',
   os: 'macOS 26.2',
+  platform: 'macOS',
   result: 'pass',
   section: 'badge',
   tool: 'VoiceOver 26.2',
@@ -69,6 +70,16 @@ describe('conformance:record', () => {
     expect(index).not.toContain('No person has done');
   });
 
+  it('keeps a result on a phone apart from the one on a Mac, and names it', () => {
+    const root = fixture();
+    expect(recordHuman(root).status).toBe(0);
+    expect(recordHuman(root, { device: 'iPhone 17', platform: 'iOS' }).status).toBe(0);
+
+    const added = readEvidence(root)[0]?.entries.filter(({ method }) => method === 'human');
+    expect(added).toHaveLength(4);
+    expect(conformancePage(BADGE, readEvidence(root)[0])).toContain('VoiceOver on iOS with Safari');
+  });
+
   it('shows a failure as a known gap with its issue', () => {
     const root = fixture();
     expect(recordHuman(root, { issue: '12', result: 'fail' }).status).toBe(0);
@@ -83,6 +94,7 @@ describe('conformance:record', () => {
     ['an unknown section', { section: 'bagde' }, 'is not a gallery section'],
     ['an unknown check', { check: 'reading' }, 'unknown check'],
     ['a tool without a version', { tool: 'VoiceOver' }, 'needs a tool'],
+    ['a touch result without its device', { platform: 'iOS' }, 'needs a device'],
   ])('refuses %s and writes nothing', (_name, change, message) => {
     const root = fixture();
     const before = readEvidence(root);

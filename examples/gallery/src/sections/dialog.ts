@@ -1,7 +1,7 @@
 import { button } from '@statebloom/ui/button';
 import { alertDialog, dialog } from '@statebloom/ui/dialog';
-import { defineInput } from '@statebloom/ui/input';
-import { html, signal } from '@statebloom/view/view';
+import { input } from '@statebloom/ui/input';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
@@ -21,27 +21,24 @@ export const section: GallerySection = {
     { keys: 'Escape', action: 'Close the dialog and return focus to the button that opened it.' },
   ],
   render: () => {
-    defineInput(); // registers <sb-input>
     const projectName = signal('Quarterly report');
     const deleted = signal(false);
 
     function openRename(): void {
       let draft = projectName();
       const handle = dialog({
-        title: 'Rename project',
+        heading: 'Rename project',
         description: 'Pick a name your team will recognise.',
         message: 'The new name shows in every list that mentions the project.',
-        body: html`<sb-input
-          .configuration=${{
-            autocomplete: 'off',
-            label: 'Project name',
-            name: 'project-name',
-            onInput: (value: string) => {
-              draft = value;
-            },
-            value: draft,
-          }}
-        ></sb-input>`,
+        body: input({
+          autocomplete: 'off',
+          defaultValue: draft,
+          label: 'Project name',
+          name: 'project-name',
+          onInput: (value) => {
+            draft = value;
+          },
+        }),
         actions: [
           { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
           {
@@ -58,7 +55,7 @@ export const section: GallerySection = {
 
     function openDelete(): void {
       const handle = alertDialog({
-        title: 'Delete project?',
+        heading: 'Delete project?',
         description: 'This removes the project and its 12 tasks. You cannot undo it.',
         actions: [
           { label: 'Keep project', variant: 'outline', onSelect: () => handle.destroy() },
@@ -75,24 +72,42 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Dialog with a form control</h3>
-        <div class="gallery-row">
-          ${button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: openRename } },
-            'Rename project…'
-          )}
+    function openTerms(): void {
+      const handle = dialog({
+        heading: 'Terms of use',
+        body: html`${Array.from(
+          { length: 20 },
+          (_, clause) => html`<p>Clause ${clause + 1}. Keep a copy of what you upload.</p>`
+        )}`,
+        actions: [
+          { label: 'Decline', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Accept', onSelect: () => handle.destroy() },
+        ],
+        onClose: () => handle.destroy(),
+      });
+    }
+
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Dialog with a form control</h3>
+        <div class="sb-cluster">
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openRename }, 'Rename project…')}
           ${live(() => html`<span>Current name: ${projectName()}</span>`)}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Alert dialog</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Long text</h3>
+        <div class="sb-cluster">
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openTerms }, 'Read the terms…')}
+        </div>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Alert dialog</h3>
+        <div class="sb-cluster">
           ${button(
             {
               attrs: { 'data-gallery-open': '' },
-              on: { click: openDelete },
+              onClick: openDelete,
               tone: 'destructive',
               variant: 'outline',
             },

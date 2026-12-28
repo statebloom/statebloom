@@ -4,8 +4,6 @@
 // skeleton's reduced-motion stop, observed in Chromium against the checked-in `styles.css`: a class
 // string proves only that a class is emitted, while these need the compiled rule, the cascade and
 // layout. The components are bundled by Vite and served with the stylesheet from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,6 +12,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,16 +22,15 @@ const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive']
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `
-import { html, render } from ${source('../node_modules/@statebloom/view/dist/view.js')};
+import { html, render } from ${source('../node_modules/@statebloom/view/dist/index.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
-import { defineDeclarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};
 defineInput();
 defineTextarea();
-defineDeclarativeForm();
 const tones = ${JSON.stringify(TONES)};
 const sizes = ${JSON.stringify(SIZES)};
 render(
@@ -40,18 +38,21 @@ render(
     \${tones.map((tone) => button({ testId: 'subtle-' + tone, tone, variant: 'subtle' }, tone))}
     \${button({ testId: 'primary', variant: 'primary' }, 'Primary')}
     \${skeleton({ testId: 'skeleton' })}
-    <sb-declarative-form .configuration=\${{ cancelLabel: 'Cancel', fields: [], initialValues: {}, onCancel: () => {}, onCommit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' }}></sb-declarative-form>
-    \${sizes.map((size) => html\`<sb-input data-size=\${size} .configuration=\${{ label: 'Name ' + size, size }}></sb-input>\`)}
-    \${sizes.map((size) => html\`<sb-textarea data-size=\${size} .configuration=\${{ label: 'Note ' + size, size }}></sb-textarea>\`)}
+    \${declarativeForm({ fields: [], initialValues: {}, commit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' })}
+    \${sizes.map((size) => html\`<sb-input data-size=\${size} label=\${'Name ' + size} size=\${size}></sb-input>\`)}
+    \${sizes.map((size) => html\`<sb-textarea data-size=\${size} label=\${'Note ' + size} size=\${size}></sb-textarea>\`)}
     \${sizes.map((size) => html\`<div data-select-size=\${size} class=\${selectTriggerClass({ size })}>Choose</div>\`)}
   \`,
   document.getElementById('root')
 );
 `;
 
+const css = `#root { width: 320px; }`;
+
 const fixture = `<!doctype html><html data-theme="light"><meta charset="utf-8"><title>sizes fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<div id="root" style="width: 320px"></div>
+<link rel="stylesheet" href="/fixture.css">
+<div id="root"></div>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -72,32 +73,22 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
+let server: PolicyPage;
 let browser: Browser | undefined;
 let page: Page;
 
 beforeAll(async () => {
   const code = await bundle();
-  const css = readFileSync(resolve(here, '../styles.css'), 'utf8');
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(css);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': readFileSync(resolve(here, '../styles.css'), 'utf8'),
+    '/brand.css': ':root { --sb-accent-strong: rgb(200, 0, 120); }',
+    '/fixture.css': css,
   });
-  const listening = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', listening.resolve);
-  await listening.promise;
   browser = await chromium.launch();
   page = await browser.newPage();
-  const { port } = server.address() as AddressInfo;
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(server.url);
   await page.waitForSelector('[data-select-size="lg"]');
   await page.waitForSelector('sb-textarea[data-size="lg"] textarea');
 }, scaled(60_000));
@@ -105,7 +96,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 // The buttons carry `transition-colors`, so a colour read straight after a hover or press is the
@@ -182,9 +173,7 @@ describe('button hover and pressed looks in Chromium', () => {
 describe('brand accent in Chromium', () => {
   it('recolours the default primary button and the declarative form submit button alike', async () => {
     await page.mouse.move(0, 0);
-    const brand = await page.addStyleTag({
-      content: ':root { --accent-strong: rgb(200, 0, 120); }',
-    });
+    const brand = await page.addStyleTag({ url: '/brand.css' });
     try {
       expect(await style('[data-testid="primary"]', 'background-color')).toBe('rgb(200, 0, 120)');
       expect(await style('sb-declarative-form button[type="submit"]', 'background-color')).toBe(

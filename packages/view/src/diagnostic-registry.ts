@@ -215,6 +215,76 @@ export const SCRIPT_URL_REFUSED = {
   url: 'https://docs.statebloom.dev/diagnostics/#script-url-refused',
 } as const satisfies DiagnosticEntry;
 
+/** SB209: `render()` refused a bound value that would run as script. */
+export const SCRIPT_BINDING_REFUSED = {
+  anchor: 'script-binding-refused',
+  code: 'SB209',
+  name: 'SCRIPT_BINDING_REFUSED',
+  rewrite:
+    'Bind an event with @event=${handler}, a link with safeUrl(), and markup as a template; wrap markup your application wrote in trustedHtml(), and a script URL or the address of a <script> in trustedUrl().',
+  sources: ['packages/view/src/script-sinks.ts'],
+  title: 'Script binding refused',
+  url: 'https://docs.statebloom.dev/diagnostics/#script-binding-refused',
+} as const satisfies DiagnosticEntry;
+
+/** SB210: a value bound in an `on*` attribute, which `render()` refuses (SB209). Lint only. */
+export const EVENT_HANDLER_ATTRIBUTE = {
+  anchor: 'event-handler-attribute',
+  code: 'SB210',
+  name: 'EVENT_HANDLER_ATTRIBUTE',
+  rewrite: 'Replace onclick=${handler} with @click=${handler}: bind the function to the event.',
+  sources: ['packages/statebloom-lint-preset/rules/event-handler-attribute.yml'],
+  title: 'Value in an on* attribute',
+  url: 'https://docs.statebloom.dev/diagnostics/#event-handler-attribute',
+} as const satisfies DiagnosticEntry;
+
+/** SB211: markup or code bound without `trustedHtml()`. Lint only. */
+export const UNMARKED_MARKUP_BINDING = {
+  anchor: 'unmarked-markup-binding',
+  code: 'SB211',
+  name: 'UNMARKED_MARKUP_BINDING',
+  rewrite:
+    'Bind text between tags, or wrap markup your application wrote or sanitized in trustedHtml().',
+  sources: ['packages/statebloom-lint-preset/rules/unmarked-markup-binding.yml'],
+  title: 'Markup bound without trustedHtml()',
+  url: 'https://docs.statebloom.dev/diagnostics/#unmarked-markup-binding',
+} as const satisfies DiagnosticEntry;
+
+/** SB212: the address of a `<script>` bound without `trustedUrl()`. Lint only. */
+export const UNMARKED_SCRIPT_ADDRESS = {
+  anchor: 'unmarked-script-address',
+  code: 'SB212',
+  name: 'UNMARKED_SCRIPT_ADDRESS',
+  rewrite: 'Wrap an address your application wrote in trustedUrl(): src=${trustedUrl(url)}.',
+  sources: ['packages/statebloom-lint-preset/rules/unmarked-script-address.yml'],
+  title: 'Script address bound without trustedUrl()',
+  url: 'https://docs.statebloom.dev/diagnostics/#unmarked-script-address',
+} as const satisfies DiagnosticEntry;
+
+/** SB213: an import of a lit-html directive that turns a string into markup. Lint only. */
+export const UNSAFE_DIRECTIVE_IMPORT = {
+  anchor: 'unsafe-directive-import',
+  code: 'SB213',
+  name: 'UNSAFE_DIRECTIVE_IMPORT',
+  rewrite:
+    'Remove the import: write the markup as an html or svg template, or bind markup your application wrote or sanitized with .innerHTML=${trustedHtml(value)}.',
+  sources: ['packages/statebloom-lint-preset/rules/unsafe-directive-import.yml'],
+  title: 'Import of an unsafe lit-html directive',
+  url: 'https://docs.statebloom.dev/diagnostics/#unsafe-directive-import',
+} as const satisfies DiagnosticEntry;
+
+/** SB214: a view that renders many times between two frames, outside an input event. */
+export const RENDERS_BETWEEN_FRAMES = {
+  anchor: 'renders-between-frames',
+  code: 'SB214',
+  name: 'RENDERS_BETWEEN_FRAMES',
+  rewrite:
+    'Write data that arrives on its own with createFrameWriter() from @statebloom/view/async, or put writes that are one change in batch().',
+  sources: ['packages/view/src/frame-commit-check.ts'],
+  title: 'Many renders between two frames',
+  url: 'https://docs.statebloom.dev/diagnostics/#renders-between-frames',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -234,7 +304,10 @@ export const INVALID_ATTRIBUTE_VALUE = {
   name: 'INVALID_ATTRIBUTE_FALLBACK',
   rewrite:
     'Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.',
-  sources: ['packages/view/src/define-view-attributes.ts'],
+  sources: [
+    'packages/view/src/define-view-attributes.ts',
+    'packages/view/src/declared-element-checks.ts',
+  ],
   title: 'Invalid attribute value',
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-attribute-value',
 } as const satisfies DiagnosticEntry;
@@ -308,6 +381,65 @@ export const INVALID_CSS_STATE_NAME = {
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-css-state-name',
 } as const satisfies DiagnosticEntry;
 
+/** SB309: a required option of a published element that nobody set. */
+export const MISSING_REQUIRED_OPTION = {
+  anchor: 'missing-required-option',
+  code: 'SB309',
+  name: 'MISSING_REQUIRED_OPTION',
+  rewrite:
+    'Set the options the message names, as attributes or as properties in the task that adds the element.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Required option not set',
+  url: 'https://docs.statebloom.dev/diagnostics/#missing-required-option',
+} as const satisfies DiagnosticEntry;
+
+/** SB310: children a published element has no use for. */
+export const UNUSABLE_CHILDREN = {
+  anchor: 'unusable-children',
+  code: 'SB310',
+  name: 'UNUSABLE_CHILDREN',
+  rewrite:
+    'Write the native control inside the tag, or leave the tag empty and set its label attribute, as the message shows.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Children the element cannot use',
+  url: 'https://docs.statebloom.dev/diagnostics/#unusable-children',
+} as const satisfies DiagnosticEntry;
+
+/** SB311: an option written on the tag that belongs to the native control inside it. */
+export const OPTION_OF_AUTHORED_CONTROL = {
+  anchor: 'option-of-authored-control',
+  code: 'SB311',
+  name: 'OPTION_OF_AUTHORED_CONTROL',
+  rewrite: 'Move the attribute from the tag to the native control you wrote inside it.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Option of the control written on the tag',
+  url: 'https://docs.statebloom.dev/diagnostics/#option-of-authored-control',
+} as const satisfies DiagnosticEntry;
+
+/** SB312: a `formAssociated` option `defineView` cannot use, or an input or event that repeats it. */
+export const FORM_ASSOCIATED_OPTION = {
+  anchor: 'form-associated-option',
+  code: 'SB312',
+  name: 'FORM_ASSOCIATED_OPTION',
+  rewrite:
+    'Write formAssociated: formValue({ default }) with formValue from @statebloom/view/forms, and use host.field for the value, the name, disabled, required, input and change.',
+  sources: ['packages/view/src/define-view-form-check.ts'],
+  title: 'formAssociated option not usable',
+  url: 'https://docs.statebloom.dev/diagnostics/#form-associated-option',
+} as const satisfies DiagnosticEntry;
+
+/** SB313: a host changed the children of a light DOM view after the view had captured them. */
+export const CAPTURED_CHILDREN_CHANGED = {
+  anchor: 'captured-children-changed',
+  code: 'SB313',
+  name: 'CAPTURED_CHILDREN_CHANGED',
+  rewrite:
+    'Give the defineView call shadow: shadowRoot(), with shadowRoot from @statebloom/view/shadow, or take the content that changes as a property of type Renderable.',
+  sources: ['packages/view/src/captured-children-check.ts'],
+  title: 'Children changed after the element took them',
+  url: 'https://docs.statebloom.dev/diagnostics/#captured-children-changed',
+} as const satisfies DiagnosticEntry;
+
 /** SB401: `createVirtualList` selection or edits keyed by rank because `rowId` is missing. */
 export const VLIST_RANK_IDENTITY = {
   anchor: 'virtual-list-row-identity',
@@ -354,15 +486,87 @@ export const NESTED_MENU = {
   url: 'https://docs.statebloom.dev/diagnostics/#nested-menu',
 } as const satisfies DiagnosticEntry;
 
-/** SB405: an `sb-resizable` separator with no accessible name. */
-export const UNNAMED_SEPARATOR = {
-  anchor: 'unnamed-separator',
+/** SB405: an interactive element or composite widget with no accessible name. */
+export const UNNAMED_CONTROL = {
+  anchor: 'unnamed-control',
   code: 'SB405',
-  name: 'UNNAMED_SEPARATOR',
-  rewrite: 'Set aria-label or aria-labelledby on sb-resizable.',
-  sources: ['packages/view/src/resizable-name-check.ts'],
-  title: 'Resizable separator without a name',
-  url: 'https://docs.statebloom.dev/diagnostics/#unnamed-separator',
+  name: 'UNNAMED_CONTROL',
+  rewrite:
+    'Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.',
+  sources: ['packages/view/src/name-check.ts'],
+  title: 'Control without a name',
+  url: 'https://docs.statebloom.dev/diagnostics/#unnamed-control',
+} as const satisfies DiagnosticEntry;
+
+/** SB406: an authored control with a role its element cannot work with. */
+export const CONTROL_ROLE_CONFLICT = {
+  anchor: 'control-role-conflict',
+  code: 'SB406',
+  name: 'CONTROL_ROLE_CONFLICT',
+  rewrite: 'Remove the role attribute from the native control; the element sets the one it needs.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Authored control with another role',
+  url: 'https://docs.statebloom.dev/diagnostics/#control-role-conflict',
+} as const satisfies DiagnosticEntry;
+
+/** SB407: built-in English text on a page in another language. */
+export const UNTRANSLATED_TEXT = {
+  anchor: 'untranslated-text',
+  code: 'SB407',
+  name: 'UNTRANSLATED_TEXT',
+  rewrite:
+    'Register a translation with provideMessages() from @statebloom/view/messages, or set the messages property of the element.',
+  sources: ['packages/view/src/untranslated-text-check.ts'],
+  title: 'Built-in text in English',
+  url: 'https://docs.statebloom.dev/diagnostics/#untranslated-text',
+} as const satisfies DiagnosticEntry;
+
+/** SB408: a list or table with more cells rendered than it stays quick with. */
+export const TOO_MANY_CELLS = {
+  anchor: 'too-many-cells',
+  code: 'SB408',
+  name: 'TOO_MANY_CELLS',
+  rewrite:
+    'Give the grid a height, so that only the rows in view render, and it and its columns a width, so that only the columns in view do.',
+  sources: ['packages/view/src/vlist-rows.ts'],
+  title: 'Too many rendered cells',
+  url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',
+} as const satisfies DiagnosticEntry;
+
+/** SB409: a selection column that is not shown, or whose checkboxes have no names of their own. */
+export const SELECTION_COLUMN_SETUP = {
+  anchor: 'selection-column-setup',
+  code: 'SB409',
+  name: 'SELECTION_COLUMN_SETUP',
+  rewrite:
+    'Set multiselectable together with selectionColumn, and give the grid a rowLabel function that returns what the user calls a row.',
+  sources: ['packages/view/src/vlist-selection-column.ts'],
+  title: 'Incomplete selection column',
+  url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
+} as const satisfies DiagnosticEntry;
+
+/** SB410: a row height that is text and no CSS length above zero. */
+export const ROW_HEIGHT_LENGTH = {
+  anchor: 'row-height-length',
+  code: 'SB410',
+  name: 'ROW_HEIGHT_LENGTH',
+  rewrite:
+    "Set rowHeight to a number of pixels, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
+  sources: ['packages/view/src/vlist-row-height.ts'],
+  title: 'Row height that cannot be measured',
+  url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',
+} as const satisfies DiagnosticEntry;
+
+/** SB411: `rowHeight: 'auto'` in a grid whose rows cannot grow. */
+export const ROW_GROWTH_SETUP = {
+  anchor: 'row-growth-setup',
+  code: 'SB411',
+  name: 'ROW_GROWTH_SETUP',
+  rewrite:
+    "For rowHeight 'auto', call enableGrowingRows() from '@statebloom/view/growing-rows' before the grid is created, pass rowId, and keep to 1,000,000 rows.",
+  sources: ['packages/view/src/vlist-row-height.ts'],
+  title: 'Rows that cannot grow',
+  url: 'https://docs.statebloom.dev/diagnostics/#row-growth-setup',
 } as const satisfies DiagnosticEntry;
 
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
@@ -408,6 +612,12 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   CLEANUP_OUTSIDE_SCOPE,
   STYLE_PROPERTIES_POSITION,
   SCRIPT_URL_REFUSED,
+  SCRIPT_BINDING_REFUSED,
+  EVENT_HANDLER_ATTRIBUTE,
+  UNMARKED_MARKUP_BINDING,
+  UNMARKED_SCRIPT_ADDRESS,
+  UNSAFE_DIRECTIVE_IMPORT,
+  RENDERS_BETWEEN_FRAMES,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,
@@ -416,11 +626,22 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   RESERVED_CONTENT_INPUT,
   EMPTY_EVENT_NAME,
   INVALID_CSS_STATE_NAME,
+  MISSING_REQUIRED_OPTION,
+  UNUSABLE_CHILDREN,
+  OPTION_OF_AUTHORED_CONTROL,
+  FORM_ASSOCIATED_OPTION,
+  CAPTURED_CHILDREN_CHANGED,
   VLIST_RANK_IDENTITY,
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,
   NESTED_MENU,
-  UNNAMED_SEPARATOR,
+  UNNAMED_CONTROL,
+  CONTROL_ROLE_CONFLICT,
+  UNTRANSLATED_TEXT,
+  TOO_MANY_CELLS,
+  SELECTION_COLUMN_SETUP,
+  ROW_HEIGHT_LENGTH,
+  ROW_GROWTH_SETUP,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

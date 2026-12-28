@@ -7,11 +7,7 @@ import { asEntityId, asIntentId, asWorkspaceId, type IntentId } from '@statebloo
 import type { Intent } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import {
-  optimisticEntity,
-  type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
-} from '../projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
 import type { RowChange, SyncSink } from '../sync/sync-source.js';
 import {
   createWritePathCoordinator,
@@ -31,8 +27,10 @@ import {
 } from './bindings.js';
 import { createLog, type ServerResult, type SyncBaseEntry } from './machine.js';
 import { readQuarantinedIntents } from './quarantine.js';
+import { rowKey } from '../id-key.js';
 import type { IntentPersistence } from './store.js';
 import { createPgliteIntentPersistence, loadConflicts, loadIntents, loadRejects } from './store.js';
+import { ensureIntentsTable } from './table.js';
 
 interface Task {
   status: string;
@@ -61,7 +59,11 @@ function fakeCoordinator(): {
         for (const entry of entries) {
           if ('deleted' in entry) deleted.push(entry.entityId);
           else
-            calls.push({ entityId: entry.entityId, value: entry.value, revision: entry.revision });
+            calls.push({
+              entityId: entry.entityId,
+              value: entry.value,
+              revision: entry.revision,
+            });
         }
       }),
     },
@@ -214,12 +216,15 @@ describe('toServerResult', () => {
   it('a 401 leaves the intent queued with its overlay and records no reject', async () => {
     const engine = await intentsEngine();
     const onSubmitError = vi.fn();
-    const coordinator = createWritePathCoordinator<Task>({
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
       initial: createLog<Task>({
-        [TASK]: { revision: 1, value: { status: 'active', title: 'base' } },
+        tasks: {
+          [TASK]: { revision: 1, value: { status: 'active', title: 'base' } },
+        },
       }),
       onSubmitError,
-      persistence: createPgliteIntentPersistence<Task>(engine, WS),
+      persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit: createHttpIntentSubmitPort<Task>({
         mutation: fakeAdapter(),
         send: async () => ({ status: 401, body: { error: { code: 'unauthorized' } } }),
@@ -230,6 +235,7 @@ describe('toServerResult', () => {
     const id = asIntentId('cccccccc-6002-4002-8002-000000000401');
     await coordinator.emit({
       id,
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { title: 'edited' },
       expectedRevision: 1,
@@ -240,7 +246,7 @@ describe('toServerResult', () => {
     await coordinator.flush();
 
     expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['queued']);
-    expect(coordinator.project(asEntityId(TASK))).toMatchObject({
+    expect(coordinator.project('tasks', asEntityId(TASK))).toMatchObject({
       value: { title: 'edited' },
       optimistic: true,
     });
@@ -342,7 +348,11 @@ describe('createSyncBackSinks', () => {
     expect(a.calls).toEqual([]);
     expect(b.calls).toEqual([]);
     expect(c.calls).toEqual([
-      { entityId: OTHER, revision: 9, value: { id: OTHER, revision: 9, status: 'x', title: 'g' } },
+      {
+        entityId: OTHER,
+        revision: 9,
+        value: { id: OTHER, revision: 9, status: 'x', title: 'g' },
+      },
     ]);
     expect(baseApply).toHaveBeenCalledTimes(1);
   });
@@ -384,7 +394,11 @@ describe('createSyncBackSinks', () => {
 
     expect(comments.calls).toEqual([]);
     expect(tasks.calls).toEqual([
-      { entityId: TASK, revision: 2, value: { id: TASK, revision: 2, status: 'todo', title: 't' } },
+      {
+        entityId: TASK,
+        revision: 2,
+        value: { id: TASK, revision: 2, status: 'todo', title: 't' },
+      },
     ]);
     const baseOrder = baseApply.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
     const tasksApplySyncBatchMock = tasks.coordinator.applySyncBatch as unknown as ReturnType<
@@ -442,7 +456,8 @@ describe('bootCoordinator', () => {
       transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
     };
     const scheduleRetry = vi.fn();
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       scheduleRetry,
@@ -451,6 +466,7 @@ describe('bootCoordinator', () => {
     });
     await coordinator.emit({
       id: asIntentId('aaaaaaaa-1111-4111-8111-111111111111'),
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { status: 'done' },
       expectedRevision: 1,
@@ -472,7 +488,8 @@ describe('bootCoordinator', () => {
     const poison = asIntentId('aaaaaaaa-1111-4111-8111-111111111111');
     const unsendable = new TypeError('Do not know how to serialize a BigInt');
     const reported: unknown[] = [];
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       onSubmitError: (intentId, error) => reported.push([intentId, error]),
@@ -487,6 +504,7 @@ describe('bootCoordinator', () => {
     });
     const write = (id: string, entityId: string) => ({
       id: asIntentId(id),
+      entityTable: 'tasks',
       entityId: asEntityId(entityId),
       change: { status: 'done' },
       expectedRevision: 1,
@@ -506,14 +524,14 @@ describe('bootCoordinator', () => {
 
   it('hands a failure of its boot flush to onFlushError, and the write stays queued', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
-    const schema = { sql: INTENTS_DDL, version: 1 };
+    const schema = { entities: ENTITIES, sql: TASKS_DDL, version: 1 };
     const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
     const offline: IntentSubmitPort<Task> = {
       submit: async () => {
         throw new Error('offline');
       },
     };
-    const first = await bootCoordinator<Task>({
+    const first = await bootCoordinator<Task, string>({
       engine,
       schema,
       submit: offline,
@@ -522,6 +540,7 @@ describe('bootCoordinator', () => {
     });
     await first.emit({
       id: asIntentId('aaaaaaaa-1111-4111-8111-111111111111'),
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { status: 'done' },
       expectedRevision: 1,
@@ -537,7 +556,7 @@ describe('bootCoordinator', () => {
     };
     const flushErrors: unknown[] = [];
 
-    const second = await bootCoordinator<Task>({
+    const second = await bootCoordinator<Task, string>({
       engine: full,
       onFlushError: (error) => flushErrors.push(error),
       schema,
@@ -554,24 +573,9 @@ describe('bootCoordinator', () => {
 
 // The durable log is rehydrated in `ts` order, not heap order. Every status UPDATE moves a row in
 // the heap, so in heap order a create that was requeued after an offline flush would rehydrate
-// after the edit emitted behind it, and the edit would be sent first and rejected. The DDL is the
-// `intents` table of the client schema, kept local: the kernel is app-agnostic and must
-// not import application code.
-const INTENTS_DDL = `CREATE TABLE intents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL CHECK (status IN ('queued', 'pending', 'confirmed', 'rejected', 'superseded', 'abandoned')),
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-CREATE INDEX intents_entity_id_idx ON intents (entity_id);
-CREATE INDEX intents_status_idx ON intents (status);
-CREATE INDEX intents_workspace_id_idx ON intents (workspace_id);`;
+// after the edit emitted behind it, and the edit would be sent first and rejected.
+const TASKS_DDL = 'CREATE TABLE tasks (id uuid PRIMARY KEY);';
+const ENTITIES = { tasks: 'id' };
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const CREATE_ID = asIntentId('aaaaaaaa-1111-4111-8111-111111111111');
@@ -579,7 +583,8 @@ const EDIT_ID = asIntentId('bbbbbbbb-1111-4111-8111-111111111111');
 
 async function intentsEngine(): Promise<PgliteEngine> {
   const engine = await openEngine({ dataDir: 'memory://' });
-  await engine.exec(INTENTS_DDL);
+  await ensureIntentsTable(engine);
+  await engine.exec(TASKS_DDL);
   return engine;
 }
 
@@ -609,9 +614,14 @@ function serverThatNeedsTheCreateFirst(sent: string[]): IntentSubmitPort<Task> {
 async function rebootAfterOfflineCreateAndEdit(
   createTs: number,
   editTs: number
-): Promise<{ log: ReadonlyArray<string>; sent: string[]; session2: WritePathCoordinator<Task> }> {
+): Promise<{
+  log: ReadonlyArray<string>;
+  sent: string[];
+  session2: WritePathCoordinator<Task, string>;
+}> {
   const engine = await intentsEngine();
-  const session1 = await bootCoordinator<Task>({
+  const session1 = await bootCoordinator<Task, string>({
+    entities: ENTITIES,
     userId: 'user-1',
     engine,
     submit: {
@@ -623,6 +633,7 @@ async function rebootAfterOfflineCreateAndEdit(
   });
   await session1.emit({
     id: CREATE_ID,
+    entityTable: 'tasks',
     entityId: asEntityId(TASK),
     change: { title: 'draft' },
     expectedRevision: 0,
@@ -631,6 +642,7 @@ async function rebootAfterOfflineCreateAndEdit(
   });
   await session1.emit({
     id: EDIT_ID,
+    entityTable: 'tasks',
     entityId: asEntityId(TASK),
     change: { title: 'final' },
     expectedRevision: 1,
@@ -640,7 +652,8 @@ async function rebootAfterOfflineCreateAndEdit(
   await session1.flush();
 
   const sent: string[] = [];
-  const session2 = await bootCoordinator<Task>({
+  const session2 = await bootCoordinator<Task, string>({
+    entities: ENTITIES,
     userId: 'user-1',
     engine,
     submit: serverThatNeedsTheCreateFirst(sent),
@@ -662,6 +675,7 @@ describe('bootCoordinator reclaims the log', () => {
     serverRevision?: number
   ): Intent<Partial<Task>> => ({
     id: asIntentId(id),
+    entityTable: 'tasks',
     entityId: asEntityId(entityId),
     change: { title: id.slice(0, 8) },
     expectedRevision: 1,
@@ -680,14 +694,18 @@ describe('bootCoordinator reclaims the log', () => {
 
   async function engineWithEveryStatus(): Promise<PgliteEngine> {
     const engine = await intentsEngine();
-    const persistence = createPgliteIntentPersistence<Task>(engine, WS);
-    await persistence.insert(row(SUPERSEDED, TASK, 'superseded', 1));
-    await persistence.insert(row(ABANDONED, TASK, 'abandoned', 2));
-    await persistence.insert(row(CONFIRMED_SYNCED, OTHER, 'confirmed', 3, 2));
-    await persistence.insert(row(CONFIRMED_AHEAD, TASK, 'confirmed', 4, 2));
-    await persistence.insert(row(QUEUED, TASK, 'queued', 5));
-    await persistence.insert(row(PENDING, COMMENT, 'pending', 6));
-    await persistence.insert(row(REJECTED, COMMENT, 'rejected', 7));
+    const persistence = createPgliteIntentPersistence<Task>(engine, WS, ENTITIES);
+    await persistence.write([{ op: 'insert', intent: row(SUPERSEDED, TASK, 'superseded', 1) }]);
+    await persistence.write([{ op: 'insert', intent: row(ABANDONED, TASK, 'abandoned', 2) }]);
+    await persistence.write([
+      { op: 'insert', intent: row(CONFIRMED_SYNCED, OTHER, 'confirmed', 3, 2) },
+    ]);
+    await persistence.write([
+      { op: 'insert', intent: row(CONFIRMED_AHEAD, TASK, 'confirmed', 4, 2) },
+    ]);
+    await persistence.write([{ op: 'insert', intent: row(QUEUED, TASK, 'queued', 5) }]);
+    await persistence.write([{ op: 'insert', intent: row(PENDING, COMMENT, 'pending', 6) }]);
+    await persistence.write([{ op: 'insert', intent: row(REJECTED, COMMENT, 'rejected', 7) }]);
     return engine;
   }
 
@@ -695,12 +713,15 @@ describe('bootCoordinator reclaims the log', () => {
     const engine = await engineWithEveryStatus();
     const submit = vi.fn(async () => ({ type: 'reject' }) as const);
 
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       base: {
-        [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 },
-        [OTHER]: { value: { status: 'open', title: 'server' }, revision: 2 },
+        tasks: {
+          [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 },
+          [OTHER]: { value: { status: 'open', title: 'server' }, revision: 2 },
+        },
       },
       submit: { submit },
       workspaceId: WS,
@@ -734,6 +755,7 @@ describe('replacing an unsent write', () => {
   const REPLACEMENT = asIntentId('33333333-1111-4111-8111-111111111111');
   const write = (id: IntentId, change: Partial<Task>, ts: number) => ({
     id,
+    entityTable: 'tasks',
     entityId: asEntityId(TASK),
     change,
     expectedRevision: 3,
@@ -741,7 +763,13 @@ describe('replacing an unsent write', () => {
     ts,
   });
   const boot = (engine: PgliteEngine, submit: IntentSubmitPort<Task>['submit']) =>
-    bootCoordinator<Task>({ userId: 'user-1', engine, submit: { submit }, workspaceId: WS });
+    bootCoordinator<Task, string>({
+      entities: ENTITIES,
+      userId: 'user-1',
+      engine,
+      submit: { submit },
+      workspaceId: WS,
+    });
   const offline = async () => {
     throw new Error('offline');
   };
@@ -844,15 +872,17 @@ describe('a stale edit beside an own acked write', () => {
         return { type: 'ack', serverRevision: server.revision, rebaseSiblings: true };
       };
       const boot = () =>
-        bootCoordinator<Task>({
+        bootCoordinator<Task, string>({
+          entities: ENTITIES,
           userId: 'user-1',
           engine,
-          base: { [TASK]: { value: { status: 'open', title: 'foreign' }, revision: 2 } },
+          base: { tasks: { [TASK]: { value: { status: 'open', title: 'foreign' }, revision: 2 } } },
           submit: { submit },
           workspaceId: WS,
         });
       const edit = (id: IntentId, change: Partial<Task>, expectedRevision: number, ts: number) => ({
         id,
+        entityTable: 'tasks',
         entityId: asEntityId(TASK),
         change,
         expectedRevision,
@@ -911,6 +941,7 @@ describe('an answer that is not stored', () => {
     ts: number
   ) => ({
     id,
+    entityTable: 'tasks',
     entityId: asEntityId(entityId),
     change,
     expectedRevision,
@@ -922,12 +953,13 @@ describe('an answer that is not stored', () => {
     submit: IntentSubmitPort<Task>['submit'],
     base?: Record<string, { revision: number; value: Task }>
   ) =>
-    bootCoordinator<Task>({
+    bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       submit: { submit },
       workspaceId: WS,
-      ...(base === undefined ? {} : { base }),
+      ...(base === undefined ? {} : { base: { tasks: base } }),
     });
   const never = () => new Promise<never>(() => {});
   async function rows(engine: PgliteEngine) {
@@ -957,7 +989,10 @@ describe('an answer that is not stored', () => {
     return { engine: wrapped, heal, state };
   }
   const settles = (id: IntentId) => (sql: string, params: unknown[]) =>
-    sql.includes('server_revision = $3') && params[0] === id && params[1] !== 'pending';
+    sql.includes('UPDATE intents') &&
+    !sql.includes('INSERT') &&
+    params.some((it) => Array.isArray(it) && it.includes(id)) &&
+    !params.includes('pending');
 
   it.each([
     { name: 'refusal', verdict: { type: 'reject' } as Verdict },
@@ -1063,7 +1098,7 @@ describe('an answer that is not stored', () => {
       // Memory still agrees with the disk: the write is unanswered and shows, and nothing is listed.
       expect(coordinator.syncState().rejects).toEqual([]);
       expect(coordinator.listConflicts()).toEqual([]);
-      expect(coordinator.project(asEntityId(TASK))?.value.title).toBe('mine');
+      expect(coordinator.project('tasks', asEntityId(TASK))?.value.title).toBe('mine');
       expect((await rows(engine))[0]).toEqual([EDIT_1, 'pending', 1]);
 
       disk.heal();
@@ -1172,13 +1207,16 @@ describe('a dismissal the store does not take', () => {
   const HELD = asIntentId('22222222-4444-4111-8111-111111111111');
   const edit = (id: IntentId, title: string, ts: number) => ({
     id,
+    entityTable: 'tasks',
     entityId: asEntityId(TASK),
     change: { title },
     expectedRevision: 1,
     auditLabel: 'task.title.update',
     ts,
   });
-  const BASE = { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } };
+  const BASE = {
+    tasks: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } },
+  };
   const ids = async (engine: PgliteEngine) =>
     (await engine.query<{ id: string }>('SELECT id FROM intents ORDER BY ts')).rows.map(
       (row) => row.id
@@ -1214,7 +1252,8 @@ describe('a dismissal the store does not take', () => {
       sent.push(intent.id);
       return { type: 'retry', retryAfterMs: 0 };
     };
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine: gated.engine,
       base: BASE,
@@ -1235,13 +1274,18 @@ describe('a dismissal the store does not take', () => {
     await gated.reached;
     // While the delete is under way nothing sends the write, or the one held behind it.
     coordinator.retryUnanswered(FIRST);
-    await Promise.all([
-      coordinator.gc(),
-      coordinator.applySync(asEntityId(OTHER), { status: 'x', title: 'y' }, 1),
-    ]);
+    await coordinator.gc();
+    // One step at a time: a sync waits its turn behind the delete.
+    const synced = coordinator.applySync(
+      'tasks',
+      asEntityId(OTHER),
+      { status: 'x', title: 'y' },
+      1
+    );
     gate.reject(new Error('disk full'));
     await expect(discarded).rejects.toThrow('disk full');
     await expect(again).rejects.toThrow('disk full');
+    await synced;
     await coordinator.flush();
     expect(sent).toEqual([FIRST]);
     expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([FIRST]);
@@ -1256,7 +1300,8 @@ describe('a dismissal the store does not take', () => {
     expect(gated.deletes.count).toBe(deletes);
 
     const session2Sent: string[] = [];
-    const session2 = await bootCoordinator<Task>({
+    const session2 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       base: BASE,
@@ -1279,7 +1324,8 @@ describe('a dismissal the store does not take', () => {
       const engine = await intentsEngine();
       const gate = Promise.withResolvers<void>();
       const gated = gatedDelete(engine, gate.promise);
-      const coordinator = await bootCoordinator<Task>({
+      const coordinator = await bootCoordinator<Task, string>({
+        entities: ENTITIES,
         userId: 'user-1',
         engine: gated.engine,
         base: BASE,
@@ -1315,7 +1361,8 @@ describe('a dismissal the store does not take', () => {
       await dismiss();
       expect(listed()).toEqual([]);
       expect(await ids(engine)).toEqual([]);
-      const session2 = await bootCoordinator<Task>({
+      const session2 = await bootCoordinator<Task, string>({
+        entities: ENTITIES,
         userId: 'user-1',
         engine,
         submit: { submit: () => new Promise(() => {}) },
@@ -1334,7 +1381,8 @@ describe('bootCoordinator after a crash mid-submit', () => {
     const inFlight = new Promise<void>((resolve) => {
       sawSubmit = resolve;
     });
-    const session1 = await bootCoordinator<Task>({
+    const session1 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       // Never settles: the worker is killed with the request on the wire.
@@ -1348,6 +1396,7 @@ describe('bootCoordinator after a crash mid-submit', () => {
     });
     await session1.emit({
       id: EDIT_ID,
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { title: 'unsent' },
       expectedRevision: 1,
@@ -1358,10 +1407,11 @@ describe('bootCoordinator after a crash mid-submit', () => {
     await inFlight;
 
     const sent: string[] = [];
-    const session2 = await bootCoordinator<Task>({
+    const session2 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
-      base: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } },
+      base: { tasks: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } } },
       submit: {
         submit: async (intent) => {
           sent.push(intent.id);
@@ -1371,7 +1421,7 @@ describe('bootCoordinator after a crash mid-submit', () => {
       workspaceId: WS,
     });
     expect(session2.snapshot().intents.map((it) => it.status)).toEqual(['queued']);
-    expect(session2.project(asEntityId(TASK))?.value.title).toBe('unsent');
+    expect(session2.project('tasks', asEntityId(TASK))?.value.title).toBe('unsent');
     await session2.flush();
     expect(sent).toEqual([EDIT_ID]);
   });
@@ -1385,6 +1435,7 @@ describe('a write queued behind another write to its entity', () => {
   const SECOND = asIntentId('dddddddd-3801-4801-8801-000000000002');
   const edit = (id: typeof FIRST, title: string, ts: number) => ({
     id,
+    entityTable: 'tasks',
     entityId: asEntityId(TASK),
     change: { title },
     expectedRevision: 1,
@@ -1445,7 +1496,9 @@ describe('a write queued behind another write to its entity', () => {
     };
     return { onWire: onWire.promise, release: () => parked.resolve(), send, sent };
   }
-  const base = { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } };
+  const base = {
+    tasks: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } },
+  };
 
   it('keeps the revision its predecessor ack rebased it onto across a reload before its flush', async () => {
     const engine = await intentsEngine();
@@ -1455,7 +1508,8 @@ describe('a write queued behind another write to its entity', () => {
       send: net.send,
       workspaceId: WS,
     });
-    const session1 = await bootCoordinator<Task>({
+    const session1 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       base,
@@ -1470,7 +1524,8 @@ describe('a write queued behind another write to its entity', () => {
     await flushing;
     expect(session1.snapshot().intents.map((it) => it.status)).toEqual(['confirmed', 'queued']);
 
-    const session2 = await bootCoordinator<Task>({
+    const session2 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       base,
@@ -1490,7 +1545,8 @@ describe('a write queued behind another write to its entity', () => {
   it('without a proven ack, is sent at its own revision and surfaces a resolvable conflict, once', async () => {
     const engine = await intentsEngine();
     const net = server();
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       base,
@@ -1518,7 +1574,7 @@ describe('a write queued behind another write to its entity', () => {
     expect(coordinator.listConflicts()).toMatchObject([
       { intentId: SECOND, expectedRevision: 1, serverRevision: 2, serverValue: { title: 'first' } },
     ]);
-    expect(coordinator.project(asEntityId(TASK))?.value.title).toBe('first');
+    expect(coordinator.project('tasks', asEntityId(TASK))?.value.title).toBe('first');
     await coordinator.resolveConflict(SECOND);
     expect(coordinator.hasConflict()).toBe(false);
     expect(await loadConflicts<Task>(engine, WS)).toEqual([]);
@@ -1561,7 +1617,8 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
       },
     };
     const engine = await intentsEngine();
-    const session1 = await bootCoordinator<Task>({
+    const session1 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       submit: offline,
@@ -1569,6 +1626,7 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
     });
     await session1.emit({
       id: FIRST,
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { title: 'first' },
       expectedRevision: 1,
@@ -1577,6 +1635,7 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
     });
     await session1.emit({
       id: SECOND,
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { status: 'done' },
       expectedRevision: 1,
@@ -1585,7 +1644,8 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
     });
     const before = session1.snapshot().intents.map((it) => `${it.id}@${it.ts}`);
 
-    const session2 = await bootCoordinator<Task>({
+    const session2 = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       submit: offline,
@@ -1609,9 +1669,10 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
     engine: PgliteEngine,
     snapshot: { revision: number; value: unknown } | undefined
   ): Promise<void> {
-    const persistence = createPgliteIntentPersistence<Task>(engine, WS);
+    const persistence = createPgliteIntentPersistence<Task>(engine, WS, ENTITIES);
     const spec = (id: typeof EARLY, expectedRevision: number, ts: number) => ({
       id,
+      entityTable: 'tasks',
       entityId: asEntityId(TASK),
       change: { title: id },
       expectedRevision,
@@ -1625,10 +1686,16 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
       spec(TIE_CREATE, 0, 20),
       spec(EARLY, 1, 10),
     ]) {
-      await persistence.insert(intent);
+      await persistence.write([{ op: 'insert', intent }]);
     }
     for (const id of [...REJECT_ORDER].reverse()) {
-      await persistence.update(id, 'rejected', snapshot?.revision, snapshot);
+      await persistence.write([
+        {
+          op: 'update',
+          ids: [id],
+          set: { status: 'rejected', ...(snapshot !== undefined && { conflict: snapshot }) },
+        },
+      ]);
     }
   }
 
@@ -1659,13 +1726,12 @@ describe('bootCoordinator and an unparseable intent row', () => {
   const noteOverlay: EntityOverlayDescriptor<never> = {
     baseTable: 'notes',
     scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
-    createAuditLabel: 'note.create',
     passthroughTypes: {} as Record<never, never>,
   };
 
   /** The entity ids the SQL overlay of `notes` returns. */
   async function overlaidIds(engine: PgliteEngine): Promise<string[]> {
-    const qb = createQueryBuilder<{ intents: OverlayIntentsTable }>();
+    const qb = createQueryBuilder<object>();
     const compiled = qb
       .selectFrom(optimisticEntity(qb, noteOverlay, ['title']).$castTo<{ id: string }>().as('t'))
       .select('t.id as id')
@@ -1686,8 +1752,8 @@ describe('bootCoordinator and an unparseable intent row', () => {
     // A queued create whose `ts` is past Number.MAX_SAFE_INTEGER: PGlite reads it as a bigint, which
     // the row contract refuses.
     await engine.query(
-      `INSERT INTO intents (id, entity_id, workspace_id, change, expected_revision, audit_label, status, ts)
-       VALUES ($1, $2, $3, $4::jsonb, 0, 'note.create', 'queued', 9007199254740993)`,
+      `INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, ts)
+       VALUES ($1, 'notes', $2, $3, $4::jsonb, 0, 'note.create', 'queued', 9007199254740993)`,
       [BROKEN, NOTE, WS, JSON.stringify({ title: 'never sent', workspace_id: WS })]
     );
     expect(await overlaidIds(engine)).toEqual([NOTE]);
@@ -1698,7 +1764,8 @@ describe('bootCoordinator and an unparseable intent row', () => {
       rebaseSiblings: false,
       serverRevision: 1,
     }));
-    const coordinator = await bootCoordinator<Task>({
+    const coordinator = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       engine,
       onBootReport: (report) => reports.push(report),
       submit: { submit },
@@ -1707,7 +1774,7 @@ describe('bootCoordinator and an unparseable intent row', () => {
     });
 
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(reports).toEqual([{ schema: null, quarantinedAtLoad: 1 }]);
+    expect(reports).toEqual([{ schema: null, quarantinedAtLoad: 1, revoked: [] }]);
     expect(await overlaidIds(engine)).toEqual([]);
     const quarantined = await readQuarantinedIntents(engine);
     expect(quarantined).toHaveLength(1);
@@ -1729,12 +1796,10 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
 
   function setup(submit?: IntentSubmitPort<Task>) {
     const persistence: IntentPersistence<Task> = {
-      insert: async () => {},
-      update: async () => {},
-      remove: async () => {},
-      removeByWorkspace: async () => {},
+      write: async () => {},
     };
-    const coordinator = createWritePathCoordinator<Task>({
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       persistence,
       submit: submit ?? {
@@ -1744,7 +1809,8 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
     const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
     return { coordinator, sink };
   }
-  const baseIds = (c: WritePathCoordinator<Task>) => [...c.snapshot().base.keys()].sort();
+  const baseIds = (c: WritePathCoordinator<Task>) =>
+    [...c.snapshot().base.values()].map((it) => it.entityId).sort();
 
   it('a reset drops base rows the new snapshot omits', async () => {
     const { coordinator, sink } = setup();
@@ -1755,7 +1821,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
     expect(baseIds(coordinator)).toEqual(['A', 'B']);
     await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row('B', 2) }]);
     expect(baseIds(coordinator)).toEqual(['B']);
-    expect(coordinator.snapshot().base.get(B)?.revision).toBe(2);
+    expect(coordinator.snapshot().base.get(rowKey('tasks', B))?.revision).toBe(2);
   });
 
   it('upserts before a reset in the same batch are not adopted, those after are', async () => {
@@ -1781,7 +1847,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
     await sink.applyChanges('comments', [{ op: 'upsert', row: row('C', 1) }]);
     await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row('B', 2) }]);
     expect(baseIds(coordinator)).toEqual(['B', 'C']);
-    expect(coordinator.snapshot().base.get(B)?.revision).toBe(2);
+    expect(coordinator.snapshot().base.get(rowKey('tasks', B))?.revision).toBe(2);
   });
 
   it('a reset on a table that is not the overlay table leaves base unchanged', async () => {
@@ -1799,6 +1865,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
     await sink.applyChanges('tasks', [{ op: 'upsert', row: row('A', 1) }]);
     await coordinator.emit({
       id: asIntentId('a1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
       expectedRevision: 1,
@@ -1820,6 +1887,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
   const NEW = asEntityId(TASK);
   const create = (id: typeof CREATE_ID) => ({
     id,
+    entityTable: 'tasks',
     entityId: NEW,
     change: { status: 'open', title: 'new' },
     expectedRevision: 0,
@@ -1834,9 +1902,10 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
 
   async function setup(submit: IntentSubmitPort<Task>) {
     const engine = await intentsEngine();
-    const coordinator = createWritePathCoordinator<Task>({
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
       workspaceId: WS,
-      persistence: createPgliteIntentPersistence<Task>(engine, WS),
+      persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit,
     });
     const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
@@ -1849,12 +1918,12 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
     });
     await coordinator.emit(create(CREATE_ID));
     await coordinator.flush();
-    expect(coordinator.project(NEW)?.value.title).toBe('new');
+    expect(coordinator.project('tasks', NEW)?.value.title).toBe('new');
 
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }]);
 
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(coordinator.project(NEW)).toBeUndefined();
+    expect(coordinator.project('tasks', NEW)).toBeUndefined();
     expect(await durableIds(engine)).toEqual([]);
   });
 
@@ -1901,12 +1970,13 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
 describe('createSyncBackSink and the end of a snapshot', () => {
   const NEW = asEntityId(TASK);
   const SECOND_ID = asIntentId('cccccccc-1111-4111-8111-111111111111');
-  const create = (id: typeof CREATE_ID, entityId = TASK, auditLabel = 'task.create') => ({
+  const create = (id: typeof CREATE_ID, entityId = TASK, entityTable = 'tasks') => ({
     id,
+    entityTable,
     entityId: asEntityId(entityId),
     change: { status: 'open', title: 'new' },
     expectedRevision: 0,
-    auditLabel,
+    auditLabel: 'item.create',
     ts: 1,
   });
   const row = (id: string, revision: number) => ({ id, revision, status: 'open', title: id });
@@ -1921,9 +1991,10 @@ describe('createSyncBackSink and the end of a snapshot', () => {
 
   async function setup(submit: IntentSubmitPort<Task>) {
     const engine = await intentsEngine();
-    const coordinator = createWritePathCoordinator<Task>({
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
       workspaceId: WS,
-      persistence: createPgliteIntentPersistence<Task>(engine, WS),
+      persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit,
     });
     const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
@@ -1939,14 +2010,17 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row(OTHER, 1) }]);
     await sink.applyChanges('tasks', [{ op: 'upsert', row: row(COMMENT, 1) }]);
     expect(statuses()).toEqual(['confirmed']);
-    expect(coordinator.project(NEW)?.value.title).toBe('new');
+    expect(coordinator.project('tasks', NEW)?.value.title).toBe('new');
 
     await sink.applyChanges('tasks', [{ op: 'snapshot-end' }]);
 
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(coordinator.project(NEW)).toBeUndefined();
+    expect(coordinator.project('tasks', NEW)).toBeUndefined();
     expect(await durableIds(engine)).toEqual([]);
-    expect([...coordinator.snapshot().base.keys()].sort()).toEqual([COMMENT, OTHER]);
+    expect([...coordinator.snapshot().base.values()].map((it) => it.entityId).sort()).toEqual([
+      COMMENT,
+      OTHER,
+    ]);
     await engine.close();
   });
 
@@ -1961,12 +2035,12 @@ describe('createSyncBackSink and the end of a snapshot', () => {
       { op: 'snapshot-end' },
     ]);
     expect(statuses()).toEqual(['confirmed']);
-    expect(coordinator.project(NEW)?.value.title).toBe('new');
+    expect(coordinator.project('tasks', NEW)?.value.title).toBe('new');
     expect(await durableIds(engine)).toEqual([CREATE_ID]);
 
     await sink.applyChanges('tasks', [{ op: 'upsert', row: row(TASK, 1) }]);
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(coordinator.project(NEW)?.optimistic).toBe(false);
+    expect(coordinator.project('tasks', NEW)?.optimistic).toBe(false);
     await engine.close();
   });
 
@@ -2008,7 +2082,8 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     await coordinator.flush();
     await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row(OTHER, 1) }]);
 
-    const reloaded = await bootCoordinator<Task>({
+    const reloaded = await bootCoordinator<Task, string>({
+      entities: ENTITIES,
       userId: 'user-1',
       engine,
       submit: ackAt(1),
@@ -2024,33 +2099,27 @@ describe('createSyncBackSink and the end of a snapshot', () => {
 
   it('collects only its own creates when its coordinator serves another table too', async () => {
     const engine = await intentsEngine();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const coordinator = createWritePathCoordinator<Task>({
+    await engine.exec('CREATE TABLE comments (id uuid PRIMARY KEY);');
+    const entities = { ...ENTITIES, comments: 'id' };
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities,
       workspaceId: WS,
-      persistence: createPgliteIntentPersistence<Task>(engine, WS),
+      persistence: createPgliteIntentPersistence<Task>(engine, WS, entities),
       submit: ackAt(1),
     });
-    await coordinator.emit(create(CREATE_ID, TASK, 'task.create'));
-    await coordinator.emit(create(SECOND_ID, COMMENT, 'comment.create'));
+    // One label for both, so nothing but the table tells them apart.
+    await coordinator.emit(create(CREATE_ID, TASK, 'tasks'));
+    await coordinator.emit(create(SECOND_ID, COMMENT, 'comments'));
     await coordinator.flush();
-    const snapshotOfTasks = [{ op: 'reset' }, { op: 'snapshot-end' }] as const;
-
-    const unlabelled = createSyncBackSinks<Task>(noopBase, [
+    const sink = createSyncBackSinks<Task>(noopBase, [
       { coordinator, overlayTable: 'tasks' },
       { coordinator, overlayTable: 'comments' },
     ]);
-    await unlabelled.applyChanges('tasks', snapshotOfTasks);
-    expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([CREATE_ID, SECOND_ID]);
-    expect(warn).toHaveBeenCalledOnce();
 
-    const labelled = createSyncBackSinks<Task>(noopBase, [
-      { coordinator, overlayTable: 'tasks', createAuditLabel: 'task.create' },
-      { coordinator, overlayTable: 'comments', createAuditLabel: 'comment.create' },
-    ]);
-    await labelled.applyChanges('tasks', snapshotOfTasks);
+    await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'snapshot-end' }]);
+
     expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([SECOND_ID]);
     expect(await durableIds(engine)).toEqual([SECOND_ID]);
-    warn.mockRestore();
     await engine.close();
   });
 
@@ -2064,15 +2133,15 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     'leaves no confirmed create for the next boot when the process dies after the base table wrote %s',
     async (_, batch) => {
       const engine = await intentsEngine();
-      const persistence = createPgliteIntentPersistence<Task>(engine, WS);
+      const persistence = createPgliteIntentPersistence<Task>(engine, WS, ENTITIES);
       let written = false;
-      const coordinator = createWritePathCoordinator<Task>({
+      const coordinator = createWritePathCoordinator<Task, string>({
+        entities: ENTITIES,
         workspaceId: WS,
         persistence: {
-          ...persistence,
-          remove: async (ids) => {
-            if (written && ids.length > 0) throw new Error('the process died');
-            await persistence.remove(ids);
+          write: async (changes) => {
+            if (written) throw new Error('the process died');
+            await persistence.write(changes);
           },
         },
         submit: ackAt(1),
@@ -2089,14 +2158,15 @@ describe('createSyncBackSink and the end of a snapshot', () => {
       // How the call settles is never seen by the process that died.
       await sink.applyChanges('tasks', batch).catch(() => {});
 
-      const rebooted = await bootCoordinator<Task>({
+      const rebooted = await bootCoordinator<Task, string>({
+        entities: ENTITIES,
         userId: 'user-1',
         engine,
         submit: ackAt(1),
         workspaceId: WS,
       });
       expect(rebooted.snapshot().intents).toEqual([]);
-      expect(rebooted.project(NEW)).toBeUndefined();
+      expect(rebooted.project('tasks', NEW)).toBeUndefined();
       await engine.close();
     }
   );
@@ -2111,14 +2181,16 @@ describe('a delete that arrives while the create is unanswered', () => {
   async function deleteWhilePending(after: ReadonlyArray<RowChange>) {
     const engine = await intentsEngine();
     const held = Promise.withResolvers<ServerResult<Task>>();
-    const coordinator = createWritePathCoordinator<Task>({
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
       workspaceId: WS,
-      persistence: createPgliteIntentPersistence<Task>(engine, WS),
+      persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit: { submit: () => held.promise },
     });
     const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
     await coordinator.emit({
       id: CREATE_ID,
+      entityTable: 'tasks',
       entityId: NEW,
       change: { status: 'open', title: 'new' },
       expectedRevision: 0,
@@ -2140,7 +2212,7 @@ describe('a delete that arrives while the create is unanswered', () => {
   it('collects the create once the server confirms it, in memory and durably', async () => {
     const { coordinator, stored } = await deleteWhilePending([]);
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(coordinator.project(NEW)).toBeUndefined();
+    expect(coordinator.project('tasks', NEW)).toBeUndefined();
     expect(stored).toEqual([]);
   });
 
@@ -2160,12 +2232,10 @@ describe('createSyncBackSink with custom id/revision columns', () => {
 
   function realCoordinator() {
     const persistence: IntentPersistence<Task> = {
-      insert: async () => {},
-      update: async () => {},
-      remove: async () => {},
-      removeByWorkspace: async () => {},
+      write: async () => {},
     };
-    return createWritePathCoordinator<Task>({
+    return createWritePathCoordinator<Task, string>({
+      entities: { notes: 'note_id' },
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       persistence,
       submit: { submit: async () => ({ type: 'ack', serverRevision: 6, rebaseSiblings: true }) },
@@ -2179,6 +2249,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n1', 5) }]);
     await c.emit({
       id: asIntentId('i1'),
+      entityTable: 'notes',
       entityId: N1,
       change: { title: 'x' },
       expectedRevision: 5,
@@ -2200,7 +2271,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       { op: 'upsert', row: noteRow('n2', 5) },
     ]);
     await sink.applyChanges('notes', [{ op: 'delete', key: { note_id: 'n1' } }]);
-    expect([...c.snapshot().base.keys()]).toEqual(['n2']);
+    expect([...c.snapshot().base.values()].map((it) => it.entityId)).toEqual(['n2']);
   });
 
   it('a delete earlier than an upsert in the same batch does not hide the upsert', async () => {
@@ -2210,7 +2281,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       { op: 'delete', key: { note_id: 'n1' } },
       { op: 'upsert', row: noteRow('n1', 5) },
     ]);
-    expect([...c.snapshot().base.keys()]).toEqual(['n1']);
+    expect([...c.snapshot().base.values()].map((it) => it.entityId)).toEqual(['n1']);
   });
 
   it('reset still empties the base with custom columns', async () => {
@@ -2218,7 +2289,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     const sink = createSyncBackSink<Task>(noopBase, c, options);
     await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n1', 5) }]);
     await sink.applyChanges('notes', [{ op: 'reset' }, { op: 'upsert', row: noteRow('n2', 5) }]);
-    expect([...c.snapshot().base.keys()]).toEqual(['n2']);
+    expect([...c.snapshot().base.values()].map((it) => it.entityId)).toEqual(['n2']);
   });
 
   it('createSyncBackSinks gives each table its own columns', async () => {
@@ -2236,7 +2307,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     expect(tasks.calls.map((c) => [c.entityId, c.revision])).toEqual([['t1', 4]]);
   });
 
-  it('warns and skips upserts missing the columns or with a non-string id', async () => {
+  it('warns and skips upserts missing the columns, and takes an integer id as text', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const fake = fakeCoordinator();
@@ -2244,9 +2315,10 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       await sink.applyChanges('notes', [
         { op: 'upsert', row: { id: 'n1', revision: 2 } },
         { op: 'upsert', row: { note_id: 7, version: 2 } },
+        { op: 'upsert', row: { note_id: 7.5, version: 2 } },
         { op: 'upsert', row: noteRow('n3', 2) },
       ]);
-      expect(fake.calls.map((c) => c.entityId)).toEqual(['n3']);
+      expect(fake.calls.map((c) => c.entityId)).toEqual(['7', 'n3']);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toContain('note_id');
       await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n4', 2) }]);

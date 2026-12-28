@@ -9,45 +9,95 @@
 // directive is not), so Card accepts the common typed passthroughs (`class`, `testId`) rather than an
 // arbitrary `data-*` map. A call site that needs extra domain data-attributes on the same node wraps
 // the card in a plain (visually transparent) element carrying them.
+//
+// Regions are the card's own children with a hook attribute (`data-card-media`, `-header`, `-body`,
+// `-footer`), which `<sb-card>` neither moves nor wraps (ADR-0041 §4), so the card styles them from its
+// own classes. The card itself never clips: that would cut the focus ring of a control in it.
+import {
+  type Additions,
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   html,
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
-import { ConfigurationElement } from './configuration-element.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
+/** What `<sb-card>` takes: its attributes and the shared options of `card()`. */
+export const cardDeclaration = /* @__PURE__ */ declareElement({
+  children: 'content',
+  display: 'block',
+  props: {
+    /** The padding. */
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    /** Semantic intent. */
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+  },
+});
+
 /** Semantic intent: the industry-norm tone set (§1). */
-export type CardTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+export type CardTone = ElementOptions<typeof cardDeclaration>['tone'];
 /** One size scale everywhere (§1); same vocabulary as `ButtonSize` (button.ts). */
-export type CardSize = 'sm' | 'md' | 'lg';
+export type CardSize = ElementOptions<typeof cardDeclaration>['size'];
 
 /** Options for `card()`. */
-export interface CardOptions {
+export interface CardOptions extends FactoryOptions<typeof cardDeclaration> {
   /**
    * Escape-hatch extra classes: **the override contract** (§2/§9). Merged last through `cn`. Once
    * `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically beats the
    * primitive's own default (`card({ class: 'shadow-none' })` drops the `shadow-raised` default;
    * `card({ size: 'lg', class: 'p-0' })` drops the `size` default's padding the same way).
    */
-  readonly class?: string;
-  readonly size?: CardSize;
-  readonly testId?: string;
-  readonly tone?: CardTone;
+  readonly class?: string | undefined;
+  /** Content under the children, below a line. */
+  readonly footer?: unknown;
+  /** Content above the children, such as the title. */
+  readonly header?: unknown;
+  /** Content above the header: an image or video, which reaches the edges of the card. */
+  readonly media?: unknown;
 }
 
 // `print:break-inside-avoid`: a card is never split across printed pages.
 const cardBase = 'rounded-surface border shadow-raised print:break-inside-avoid';
 
+// A card with a region has no padding of its own: each region but the media has the card's instead.
+const cardRegions = [
+  '[&:has(>[data-card-media],>[data-card-header],>[data-card-body],>[data-card-footer])]:p-0',
+  '[&>:is([data-card-media],[data-card-header],[data-card-body],[data-card-footer])]:m-0',
+  // The media reaches the edges. It is clipped to the corners it touches, except while something in it
+  // has the focus, whose ring reaches outside of it.
+  '[&>[data-card-media]:not([hidden])]:block',
+  '[&>[data-card-media]:not(:has(:focus-visible))]:overflow-clip',
+  '[&>[data-card-media]:first-child]:rounded-t-[inherit]',
+  '[&>[data-card-media]:last-child]:rounded-b-[inherit]',
+  // An `img` or `video` that is the region or is in it.
+  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:block',
+  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:h-auto',
+  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:w-full',
+  '[&>[data-card-header]+[data-card-body]]:pt-0',
+  // The line takes the color of the card's border, also in forced colors.
+  '[&>[data-card-footer]]:border-t [&>[data-card-footer]]:[border-top-color:inherit]',
+].join(' ');
+
 // size → padding, all on the existing 4px spacing rhythm (`--spacing: 0.25rem`).
 const cardSizes: Record<CardSize, string> = {
-  sm: 'p-3', // 12px
-  md: 'p-4', // 16px
-  lg: 'p-6', // 24px
+  sm: 'p-3 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-3', // 12px
+  md: 'p-4 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-4', // 16px
+  lg: 'p-6 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-6', // 24px
 };
+
+// The underline that tells some tones apart without colour reaches a button in a flex row, where it looks
+// like a link. A card with a footer has it on its other regions instead. The footer keeps the `display` of
+// the page, so it is no inline box to stop the underline, as `callout()` has.
+const cardUnderline =
+  'forced-colors:[&:has(>[data-card-footer])]:no-underline forced-colors:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline print:[&:has(>[data-card-footer])]:no-underline print:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline';
 
 // tone → border/background/text. `neutral` is the plain surface card: a card with no semantic
 // intent should look like plain surface, not a tinted one, so it has no dedicated colour family.
@@ -60,10 +110,10 @@ const cardSizes: Record<CardSize, string> = {
 // stance the un-forced palette takes for it (see above).
 const cardTones: Record<CardTone, string> = {
   neutral: `border-border bg-surface text-app-fg ${TONE_FORCED_COLORS_CLASS.neutral}`,
-  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
+  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info} ${cardUnderline}`,
   success: `border-success-soft-border bg-success-soft text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
-  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning} ${cardUnderline}`,
+  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive} ${cardUnderline}`,
 };
 
 /** Compose the resolved class string for a card (exported for callers and tests). */
@@ -71,7 +121,7 @@ export function cardClass(options: CardOptions = {}): string {
   const { tone = 'neutral', size = 'md', class: extra } = options;
   // `extra` last so `cn` resolves conflicts for the consumer once `@statebloom/ui/merge`
   // is loaded (override contract, §2/§9).
-  return cn(cardBase, cardSizes[size], cardTones[tone], extra);
+  return cn(cardBase, cardRegions, cardSizes[size], cardTones[tone], extra);
 }
 
 /**
@@ -80,25 +130,41 @@ export function cardClass(options: CardOptions = {}): string {
  * ```ts
  * card({ tone: 'neutral' }, html`<h3 class="text-base font-semibold">Title</h3>`);
  * card({ size: 'sm' }, 'Compact surface');
+ * card({ media: html`<img src=${photo} alt="" />`, footer: button({}, 'Open') }, 'Riverside Tower');
  * ```
+ *
+ * With `media`, `header` or `footer`, each is wrapped in an element with the hook of its region, and
+ * the children are the body.
  */
 export function card(options: CardOptions = {}, ...children: unknown[]): TemplateResult {
-  const { testId } = options;
-  return html`<div class=${cardClass(options)} data-testid=${testId ?? nothing}>${children}</div>`;
+  const { footer, header, media, testId } = options;
+  const has = (region: unknown): boolean => region !== undefined && region !== nothing;
+  const content =
+    has(media) || has(header) || has(footer)
+      ? [
+          has(media) ? html`<div data-card-media>${media}</div>` : nothing,
+          has(header) ? html`<div data-card-header>${header}</div>` : nothing,
+          children.length > 0 ? html`<div data-card-body>${children}</div>` : nothing,
+          has(footer) ? html`<div data-card-footer>${footer}</div>` : nothing,
+        ]
+      : children;
+  return html`<div class=${cardClass(options)} data-testid=${testId ?? nothing}>${content}</div>`;
 }
 
 /**
  * `<sb-card>`: {@link card} as an element. The tag itself is the card and its children belong to the
- * page, which can add, change and remove them at any time. Classes for the tag can go in its `class`
- * attribute or, to replace a default, in `configuration.class`.
+ * page, which can add, change and remove them at any time. Classes of your own go in its `class`
+ * attribute.
+ *
+ * A child with `data-card-media`, `data-card-header`, `data-card-body` or `data-card-footer` is a
+ * region. A card with a region has no padding of its own, so text belongs in a region too.
  */
-export class CardElement extends ConfigurationElement<CardOptions> {
-  protected readonly displayClass = 'block';
-
-  protected update(): void {
-    const options = this.configuration ?? {};
-    this.writeTagClasses(cn(this.displayClass, cardClass(options)));
-    this.writeTagAttribute('data-testid', options.testId);
+export class CardElement extends /* @__PURE__ */ declaredElement(cardDeclaration) {
+  protected override decorateTag(): Additions {
+    return {
+      attributes: { 'data-testid': this.testId },
+      class: cardClass({ size: this.size, tone: this.tone }),
+    };
   }
 }
 

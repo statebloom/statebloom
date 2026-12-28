@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // scripts/statebloom-guards/size-budget.mjs — hold each budgeted package entry point to its gzip
 // budget. A package's budgets are in its `size-budget.json` (`packages/view/size-budget.json`,
-// `packages/ui/size-budget.json`, `packages/local-first/size-budget.json`):
+// `packages/ui/size-budget.json`, `packages/local-first/size-budget.json`,
+// `packages/router/size-budget.json`):
 // `{ "entries": { "<key>": <gzip bytes>, … } }`. A key is an exports subpath (`"./view"`), which
 // budgets the whole entry point, or a subpath and one of its exports (`".#createStore"`).
 //
@@ -10,8 +11,8 @@
 //       no longer binds; 2 the check could not run (a missing built entry, a malformed budget file,
 //       a subpath the package does not export, an export the entry point does not have).
 // Needs the budgeted packages built
-// (`pnpm --filter @statebloom/ui... --filter @statebloom/local-first... build`): it measures their
-// `dist/` files.
+// (`pnpm --filter @statebloom/ui... --filter @statebloom/local-first... --filter @statebloom/router...
+// build`): it measures their `dist/` files.
 //
 // What is measured, defined here once (the view README and DESIGN.md say the same): the file the
 // package's `exports` map resolves the subpath to (its `default` condition) is bundled by esbuild for
@@ -20,6 +21,7 @@
 // `import.meta.env.DEV` false and `PROD` true as in a production build; the size is that output
 // gzipped at level 9. For a key that names an export, the bundled module is only
 // `export { <name> } from '<that file>'`: what an application that imports just that name ships.
+// A stylesheet (`"./styles.css"`) is minified by esbuild and gzipped the same way.
 //
 // Rules: the size may not exceed the budget (remedy: cut the bytes, or raise the budget in the same
 // change and say why). The budget may not exceed the size by more than 10%, so it keeps constraining
@@ -38,6 +40,7 @@ const BUDGET_FILES = [
   'packages/view/size-budget.json',
   'packages/ui/size-budget.json',
   'packages/local-first/size-budget.json',
+  'packages/router/size-budget.json',
 ];
 /** The budget may exceed the measured size by at most this fraction of the size. */
 export const MAX_SLACK = 0.1;
@@ -105,7 +108,7 @@ export function resolveExport(exportsMap, subpath) {
     if (suffix === undefined || rest.length > 0) continue;
     if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-    return targetOf(value)?.replace('*', match);
+    return targetOf(value)?.replaceAll('*', () => match);
   }
   return undefined;
 }

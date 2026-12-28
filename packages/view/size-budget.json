@@ -1,12 +1,25 @@
 {
   "entries": {
-    ".": 78300,
-    "./view": 15950,
-    "./overlays": 39250,
-    "./virtual-list": 20200,
-    "./table": 22150,
+    ".": 19950,
+    "./signals": 3650,
+    "./element": 14350,
+    "./messages": 2850,
+    "./async": 2400,
+    "./controllers": 3450,
+    "./primitives": 15000,
+    "./latency-budget": 1600,
+    "./forms": 20400,
+    "./overlays": 50900,
+    "./virtual-list": 34950,
+    "./table": 35550,
+    "./growing-rows": 15750,
+    "./shadow": 440,
     "./context": 3000,
     "./announcer": 1400,
-    "./anchor": 7700
+    "./anchor": 7800,
+    "./animation": 24450,
+    "./dev": 2700,
+    "./pre-upgrade": 1200,
+    "./content-security-policy": 340
   }
 }

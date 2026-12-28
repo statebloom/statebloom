@@ -6,8 +6,6 @@
 // shows it. The sources are bundled by Vite and served from a loopback origin with a small fixture
 // page.
 import { createRequire } from 'node:module';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -24,6 +22,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,33 +48,28 @@ defineDeclarativeForm();
 window.submits = 0;
 const form = document.getElementById('form');
 form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
-document.getElementById('input').configuration = { label: 'Name' };
-document.getElementById('slider').configuration = { label: 'Volume', value: 5 };
-document.getElementById('range').configuration = { label: 'Price', value: [2, 8] };
-document.getElementById('dp-entry').configuration = { label: 'Start date', textEntry: true };
-document.getElementById('dp-trigger').configuration = { label: 'End date' };
-document.getElementById('decl').configuration = {
+document.getElementById('input').label = 'Name';
+Object.assign(document.getElementById('decl'), {
   cancelLabel: 'Cancel',
   fields: [
     { kind: 'input', label: 'First', name: 'first' },
     { kind: 'input', label: 'Second', name: 'second' },
   ],
   initialValues: { first: '', second: '' },
-  onCancel: () => {},
-  onCommit: () => {},
+  commit: () => {},
   parse: (draft) => ({ data: draft, success: true }),
   submitLabel: 'Save',
-};
+});
 window.ready = true;
 `;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>focus fixture</title>
 <form id="form">
   <sb-input id="input"></sb-input>
-  <sb-slider id="slider"></sb-slider>
-  <sb-slider id="range"></sb-slider>
-  <sb-date-picker id="dp-entry"></sb-date-picker>
-  <sb-date-picker id="dp-trigger"></sb-date-picker>
+  <sb-slider id="slider" label="Volume" value="5"></sb-slider>
+  <sb-slider id="range" label="Price" mode="range"></sb-slider>
+  <sb-date-picker id="dp-entry" label="Start date" text-entry></sb-date-picker>
+  <sb-date-picker id="dp-trigger" label="End date"></sb-date-picker>
 </form>
 <sb-declarative-form id="decl"></sb-declarative-form>
 <script type="module" src="/bundle.js"></script>`;
@@ -104,26 +98,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('form control focus in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -134,8 +116,7 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     browser = await type.launch();
     context = await browser.newContext();
     page = await context.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.waitForSelector('#dp-trigger [data-dp-trigger]');
   }, scaled(60_000));
@@ -163,13 +144,12 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
   it('keeps the same focused <input> and caret when an addon appears and disappears', async () => {
     await page.focus('#input input');
     await page.keyboard.type('abc');
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
       input.__mark = true;
-      const host = document.getElementById('input') as HTMLElement & {
-        configuration: unknown;
-      };
-      host.configuration = { label: 'Name', suffixAddon: { content: 'kg', kind: 'text' } };
+      const host = document.querySelector('sb-input')!;
+      host.suffixAddon = { content: 'kg', kind: 'text' };
+      await host.updateComplete;
     });
     const withAddon = await page.evaluate(() => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
@@ -182,9 +162,10 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     });
     expect(withAddon).toEqual({ caret: 3, focused: true, marked: true, value: 'abc' });
 
-    await page.evaluate(() => {
-      (document.getElementById('input') as HTMLElement & { configuration: unknown }).configuration =
-        { label: 'Name' };
+    await page.evaluate(async () => {
+      const host = document.querySelector('sb-input')!;
+      host.suffixAddon = undefined;
+      await host.updateComplete;
     });
     const withoutAddon = await page.evaluate(() => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
@@ -259,9 +240,7 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     await blur();
     await page.evaluate(() => (document.getElementById('decl') as HTMLElement).focus());
     expect(
-      await page.evaluate(() =>
-        (document.activeElement as HTMLInputElement | null)?.getAttribute('name')
-      )
+      await page.evaluate(() => document.activeElement?.closest('sb-input')?.getAttribute('name'))
     ).toBe('first');
   });
 

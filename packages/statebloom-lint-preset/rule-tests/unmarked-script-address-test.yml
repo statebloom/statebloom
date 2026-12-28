@@ -1,0 +1,37 @@
+# positive (invalid) and negative (valid) cases for rules/unmarked-script-address.yml. Keep one bound
+# value per failing case: packages/view/src/script-sinks.lint.node.test.ts reads them to check that
+# every position the runtime guard always refuses has one.
+id: unmarked-script-address
+valid:
+  - |
+    html`<script src=${trustedUrl(WIDGET)}></script>`;
+  - |
+    html`<script src=${enabled ? trustedUrl(WIDGET) : nothing}></script>`;
+  - |
+    html`<script src="/a.js" type=${type}></script>`;
+  # Other elements' addresses are checked by value at run time.
+  - |
+    html`<a href=${url}>x</a><img src=${src}>`;
+  - |
+    html`<script src="/a.js"></script><a href=${url}>x</a>`;
+  - |
+    html`<script data-src=${id}></script>`;
+invalid:
+  - |
+    html`<script src=${url}></script>`;
+  - |
+    html`<script .src=${url}></script>`;
+  - |
+    svg`<script href=${url}></script>`;
+  - |
+    svg`<script .href=${url}></script>`;
+  - |
+    svg`<script xlink:href=${url}></script>`;
+  - |
+    svg`<script .xlink:href=${url}></script>`;
+  # Part of the address, after an earlier value, in any case.
+  - |
+    html`<SCRIPT type=${type} SRC="/widgets/${name}.js"></SCRIPT>`;
+  # Another wrapper.
+  - |
+    html`<script src=${trustedHtml(url)}></script>`;

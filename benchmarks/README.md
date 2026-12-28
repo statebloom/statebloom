@@ -2,8 +2,9 @@
 
 This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
-StateBloom to committed baselines so that it does not get slower unnoticed. No measured run has been
-made yet, so there are no results here.
+StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
+that measure real components from an input to the painted result (see "Interactions"). No measured run
+of either kind has been made yet, so there are no results here.
 
 ## What runs
 
@@ -73,6 +74,65 @@ four, and none of the nine operations takes more than 1.5 times the median. The 
 before any result existed (`FAST_RULE` in `harness/config.mjs`). The summary has `fast` for each
 metric and names each operation past the limit.
 
+## Interactions
+
+`pnpm bench:interactions` measures five interactions with published components, StateBloom alone, in
+Playwright's Chromium. A page in `interactions/src/` shows one scenario at a time, and
+`interactions/driver.mjs` makes the input with the browser's own keyboard, mouse and wheel events.
+
+| Scenario            | What is done                                                                                                                                                                   | What the page has to show at the end                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `filter-grid`       | One more character is typed in a field that filters a grid of 10,000 rows in memory, with `applyTableQuery`.                                                                   | The new text, the number of rows it matches and the first of them.     |
+| `open-dialog`       | A button is clicked that opens a `dialog()` with three fields and two actions.                                                                                                 | The open dialog with its heading and fields, and the focus inside.     |
+| `scroll-rows`       | 30 wheel events scroll a grid of 100,000 rows and 20 columns by 600 rows.                                                                                                      | Row 600 is the first in view.                                          |
+| `write-during-sync` | A button is clicked that renames a note, while a `createStore` store with 1,000 notes takes in 20,000 others.                                                                  | The new title, while the sync is still running.                        |
+| `cold-store`        | A button is clicked that opens the default store of `createStore` in a browser profile without any data: engine, schema, a first snapshot of 100 notes and the query for them. | A store that was created now, 100 notes, and the first of them on top. |
+
+Every play checks its end state twice. Before the input the page must not show it, so that the check
+cannot hold for a scenario that did nothing. After the input it must.
+
+Each sample has three values:
+
+- **The time of the scenario.** For four of them it is `paint`: from the time stamp of the input event to
+  the first painted frame that shows the end state. For `scroll-rows` it is `frame`: the 95th percentile
+  of the time between two animation frames until the scrolling ends.
+- **`long-tasks`**: the total of the main thread's tasks over 50 ms in that time. It is recorded and not
+  compared, because it is often 0.
+- **`memory`**: the JavaScript heap of the page at the end, after a garbage collection.
+
+What they do not measure:
+
+- Chromium is the only engine with CPU throttling and with reports of long tasks, so nothing here is
+  known of Firefox or Safari.
+- The page's main thread runs at a quarter of its speed (`cpuRate` 4). A worker is not slowed, and the
+  store's database runs in one. The two store scenarios therefore mix a slowed page with a store at
+  full speed. The heap of the worker is not in `memory` either.
+- `paint` ends at the first frame with the end state. A transition that goes on after it, such as the
+  dialog's, is not included, and neither is the time the screen needs to show the frame.
+- `frame` is about the main thread, which renders the rows. The browser can go on scrolling without it.
+- The sync has no server and no network. The page makes the rows before the click, and the store worker
+  accepts every write at once. `write-during-sync` uses `createStore`, which shows a write when the
+  worker has stored it, and not `createOptimisticStore`, which shows it before.
+- `cold-store` starts at the click. The page is already loaded, and the worker and the engine's files come
+  from this machine.
+- The data and the window size are fixed (`interactions/config.mjs`). Your application's rows, templates
+  and devices are different.
+
+A run has 10 rounds. Each round measures every scenario in a new browser with an empty profile, in an
+order shuffled for that round: two warm-ups, then three samples. For `cold-store` each warm-up and each
+sample has a new browser and profile. The run is refused in CI and on a machine that is not quiet, by the
+same preflight as `pnpm bench` and before a browser starts. It continues after an interruption and takes
+`--restart` and `--headless` in the same way. It writes
+`benchmarks/results/interactions-<time>-<sha>.json`, with the samples, the settings and the environment,
+and for each value the CPU rate, the median and the spread.
+
+`pnpm bench:interactions --smoke` plays every scenario once, after one warm-up. It prints whether each
+end state held, and neither prints nor writes a time. CI runs it.
+
+**Budgets come before results.** There is no budget yet. Issue #663 has the owner agree on one for each
+scenario before the first measured run is read, so that no budget is fitted to its result. Until then
+nothing here says how fast StateBloom is.
+
 ## Gates
 
 **Counts, on every pull request.** `pnpm check:benchmark-counts` runs the nine operations in
@@ -83,8 +143,15 @@ Node versions bundle different zlib builds and every byte of a runtime change wo
 new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
 that is matched by position in place of `keyedRepeat`.
 
+The same command counts a second page (`gate/components-page.ts`) with published components: a table
+of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, the same
+table with 200 columns is scrolled by one row and sideways by one column, one
+character is typed in a validated form field, and a dialog is opened and closed. For these it also
+counts the calls of cell functions and how often the page and each component rendered. Its bundle
+size is not held.
+
 **Timing, before a release.** `pnpm bench:gate <results file>` compares a measured run with the
-timing baseline. It runs only on the machine the baseline came from and refuses in CI, where
+baseline of its kind: `timing` for `pnpm bench`, `interactions` for `pnpm bench:interactions`. It runs only on the machine the baseline came from and refuses in CI, where
 the machine is different and shared. Each benchmark's tolerance is three times the deviation between
 the baseline's own rounds, and at least 2%. A run whose rounds deviate by more than 10% gets no
 verdict, and neither does one from other hardware or another Chrome.
@@ -94,6 +161,7 @@ verdict, and neither does one from other hardware or another Chrome.
 ```
 pnpm bench:baseline counts --reason "keyedRepeat now moves one row on a swap"
 pnpm bench:baseline timing --from benchmarks/results/<file>.json --reason "first measured run"
+pnpm bench:baseline interactions --from benchmarks/results/interactions-<file>.json --reason "first measured run"
 ```
 
 It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm

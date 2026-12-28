@@ -9,7 +9,8 @@
 // Scans packages/ui and packages/view: their .css files (except packages/ui/styles.css, which is
 // generated from the sources scanned here) and their .ts/.tsx sources (not tests). It flags:
 //   1. a CSS `transition:` / `transition-property:` declaration naming a layout property;
-//   2. a CSS `@keyframes` block that sets one;
+//   2. a CSS `@keyframes` block that sets one, unless its only frame is both the first and the last
+//      (`from, to { … }`): that holds a state for a time and changes nothing between frames;
 //   3. a Tailwind `transition-[<layout property>]` utility in a .ts/.tsx file;
 //   4. an object literal in the arguments of an `animate(` call (`el.animate(…)`, Motion's
 //      `animate(…)`, `AnimationController.animate(…)`) with a layout property as a key, in camelCase
@@ -55,6 +56,18 @@ function cssTransitions(source) {
   return hits;
 }
 
+/** Whether a `@keyframes` body has one frame, which is both the first and the last. */
+function holdsOneState(frames) {
+  const selectors = [...frames.matchAll(/([^{}]+)\{[^{}]*\}/g)].map(([, selector]) =>
+    selector.split(',').map((part) => part.trim())
+  );
+  return (
+    selectors.length === 1 &&
+    selectors[0].some((at) => at === 'from' || at === '0%') &&
+    selectors[0].some((at) => at === 'to' || at === '100%')
+  );
+}
+
 /** Each balanced `@keyframes name { … }` block, found by brace depth. */
 function cssKeyframes(source) {
   const hits = [];
@@ -72,8 +85,9 @@ function cssKeyframes(source) {
       }
     }
     const body = source.slice(m.index, i + 1);
-    const properties = body.slice(m[0].length).matchAll(/([a-z-]+)\s*:/g);
-    if (properties.some(([, name]) => LAYOUT_PROPERTY.test(name))) {
+    const frames = body.slice(body.indexOf('{') + 1, -1);
+    const properties = frames.matchAll(/([a-z-]+)\s*:/g);
+    if (!holdsOneState(frames) && properties.some(([, name]) => LAYOUT_PROPERTY.test(name))) {
       hits.push({ line: lineOf(source, m.index), snippet: body.replaceAll(/\s+/g, ' ').trim() });
     }
   }

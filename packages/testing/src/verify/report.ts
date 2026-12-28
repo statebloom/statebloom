@@ -79,70 +79,43 @@ export function parseTscOutput(output: string): Finding[] {
   return findings;
 }
 
-// --- template: lit-analyzer ------------------------------------------------------------------
+// --- template: statebloom-templates ------------------------------------------------------------
 
 const TEMPLATE_HINTS: Readonly<Record<string, string>> = {
-  'no-incompatible-type-binding': 'Bind a value of the type the attribute or property accepts.',
-  'no-missing-import':
+  'missing-import':
     'Import the module that registers this element in the file whose template renders it.',
-  'no-unknown-attribute':
+  unchecked: 'Annotate the template function with the TemplateResult type of @statebloom/view.',
+  'unknown-attribute':
     'Use an attribute the element declares, or bind a property instead with .name=${value}.',
-  'no-unknown-event':
-    'Listen for an event the element fires (check the spelling), or declare it with @fires on ' +
-    'the element interface.',
-  'no-unknown-property':
-    'Use a property the element declares, or add it to the element interface in ' +
-    'HTMLElementTagNameMap.',
-  'no-unknown-tag-name':
+  'unknown-event':
+    'Listen for an event the element declares (check the spelling), or add an event of your own to ' +
+    'HTMLElementEventMap.',
+  'unknown-property':
+    'Use a property the element declares, or declare it in its props or properties.',
+  'unknown-tag':
     'Correct the tag name, or register the element with defineView({ tag }) and declare the tag ' +
     'on HTMLElementTagNameMap next to that call.',
+  'wrong-type': 'Bind a value of the type the attribute, property or event accepts.',
 };
 
-/** ANSI colour codes, which lit-analyzer prints when it thinks it has a terminal. */
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
-
-/** lit-analyzer's default report: a file header, then per finding a message line, a `line: code`
- * line and the rule name. */
-export function parseLitAnalyzerOutput(output: string): Finding[] {
-  const findings: Finding[] = [];
-  let file = '';
-  let message: string | undefined;
-  let row: string | undefined;
-  for (const raw of output.replaceAll(ANSI, '').split('\n')) {
-    const header = /^(\S+\.[cm]?tsx?)\s*$/.exec(raw);
-    if (header !== null) {
-      file = (header[1] ?? '').replace(/^\.\//, '');
-      message = undefined;
-      row = undefined;
-      continue;
-    }
-    if (file === '' || raw.trim() === '') continue;
-    const location = /^\s+(\d+):\s/.exec(raw);
-    if (location !== null && message !== undefined) {
-      row = location[1];
-      continue;
-    }
-    const rule = /^\s+(no-[a-z-]+)\s*$/.exec(raw);
-    if (rule !== null && row !== undefined) {
-      const name = rule[1] ?? '';
+/** Each `file(line,column): error rule: message` of `statebloom-templates`, with the lines after it. */
+export function parseTemplateOutput(output: string): Finding[] {
+  const findings: { fix: string; location: string; message: string }[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    const found = /^(.+?)\((\d+),\d+\): error ([a-z-]+): (.*)$/.exec(line);
+    if (found !== null) {
+      const [, file = '', row = '', rule = '', message = ''] = found;
       findings.push({
         location: `${file}:${row}`,
-        message: `${name}: ${message ?? ''}`,
-        fix: TEMPLATE_HINTS[name] ?? 'Correct the template binding at this line.',
+        message: `${rule}: ${message}`,
+        fix: TEMPLATE_HINTS[rule] ?? 'Correct the template binding at this line.',
       });
-      message = undefined;
-      row = undefined;
-      continue;
+    } else if (/^\s+\S/.test(line)) {
+      const last = findings.at(-1);
+      if (last !== undefined) last.message += `\n${line}`;
     }
-    if (/^\s+\S/.test(raw) && !/problems? in \d+ files?/.test(raw)) message = raw.trim();
   }
   return findings;
-}
-
-/** True when lit-analyzer printed its "N problems in N files" summary. Without it, a non-zero exit
- * means the tool crashed rather than reported. */
-export function litAnalyzerCompleted(output: string): boolean {
-  return /\d+ problems? in \d+ files?/.test(output.replaceAll(ANSI, ''));
 }
 
 // --- lint: oxlint ------------------------------------------------------------------------------
@@ -234,7 +207,7 @@ export interface AxeViolation {
   readonly nodes: ReadonlyArray<{ readonly failureSummary?: string; readonly target: string }>;
 }
 
-/** What the boot harness (harness.ts) writes after loading index.html's module scripts. */
+/** What the boot harness (harness.ts) writes after loading index.html's scripts. */
 export interface BootReport {
   /** False when axe-core could not be imported; the scan did not run. */
   readonly axe: boolean;
@@ -243,7 +216,7 @@ export interface BootReport {
   readonly contrastUnchecked: boolean;
   readonly loadErrors: ReadonlyArray<{ readonly error: string; readonly src: string }>;
   readonly runtimeErrors: readonly string[];
-  /** Scripts the harness did not load: classic scripts and inline modules. */
+  /** Scripts the harness did not load: inline ones, and those that are no file of the app. */
   readonly skippedScripts: readonly string[];
   /** Custom-element tags present in the DOM with no registered definition. */
   readonly unregistered: readonly string[];
@@ -319,7 +292,7 @@ export function bootFindings(
     });
   }
   const notExercised = report.skippedScripts.map(
-    (script) => `boot: ${script} was not loaded (only module scripts with a src are)`
+    (script) => `boot: ${script} was not loaded (only scripts in the app's own files are)`
   );
   return { findings, notes: fromConsole.notes, notExercised };
 }

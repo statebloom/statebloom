@@ -5,7 +5,7 @@
 // writes. The module is styling only (see `resizable.ts`'s file header);
 // `packages/view/src/resizable.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineResizable, type ResizableElement } from '@statebloom/view';
+import { defineResizable, type ResizableElement } from '@statebloom/view/primitives';
 import {
   resizableClass,
   resizableGutterClass,
@@ -99,13 +99,13 @@ describe('resizable styling: the separator contract matches the plain primitive'
     expect(horizontal.el.className).toContain('state-horizontal:h-64');
   });
 
-  it('the 24px floor holds on the handle and the step buttons, inline and as a class', () => {
+  it('the target floor holds on the handle and the step buttons, inline and as a class', () => {
     const { handle, steps } = mount();
     for (const node of [handle, ...steps]) {
-      expect(node.style.getPropertyValue('min-inline-size')).toBe('24px');
-      expect(node.style.getPropertyValue('min-block-size')).toBe('24px');
-      expect(node.className).toContain('min-h-[24px]');
-      expect(node.className).toContain('min-w-[24px]');
+      expect(node.style.getPropertyValue('min-inline-size')).toBe('var(--sb-target-min, 24px)');
+      expect(node.style.getPropertyValue('min-block-size')).toBe('var(--sb-target-min, 24px)');
+      expect(node.className).toContain('min-h-[var(--sb-target-min,24px)]');
+      expect(node.className).toContain('min-w-[var(--sb-target-min,24px)]');
       expect(node.className).toContain('focus-visible:ring-focus');
     }
   });

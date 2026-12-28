@@ -1,0 +1,782 @@
+{
+  "section": "side-nav",
+  "entries": [
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "check-gallery",
+      "method": "agent-review",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "result": "not-tested",
+      "notes": "The section is new, and no CI run has covered it yet."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "platform": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "platform": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "platform": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "platform": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "platform": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no images. The triangle of a group is the one the browser draws."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The demo is a named navigation with a list, links and native details elements, as the page wrote them."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The links are shown in the order of the document."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component gives no instructions that rely on a place or a shape."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no field."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The current link has a bar and heavier text beside its colour, also with forced colors (app-shell.browser.test.ts)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no images of text."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The bar of the current link has at least 5.3:1 against the page in eight themes (measured in Chromium)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The links and the groups are native elements. Tab reached each of them in the demo."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component sets no time limit."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Tab goes through the links and groups in the order they are shown, and skips the links of a closed group."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each link in the demo says where it goes by its own text."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each group is named by its summary, and each navigation in the demo has a name of its own."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each link and group shows the focus ring at each Tab stop (seen in Chromium)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No function needs a path or more than one pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The links and groups are native elements and act on the release of the pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The links and groups are named by their visible text."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No function needs a drag."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component takes no input."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component names nothing itself. The text is the application's."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component takes no input, so it reports no input error."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component takes no input."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component takes no input."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Read in the accessibility tree: the list, each link by name, and each group with its name. The current link keeps the aria-current of the page."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component shows no status message."
+    }
+  ]
+}

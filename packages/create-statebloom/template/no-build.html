@@ -4,40 +4,19 @@
     <meta charset="UTF-8" />
     <title>StateBloom — no-build</title>
     <!--
-      No build step: this import map is the entire toolchain. `@statebloom/view`'s root barrel
-      (dist/index.js) re-exports `AnchorController`/`AnimationController`, whose own modules
-      bare-import `@floating-ui/dom`/`motion` — importing the barrel evaluates those re-exports
-      regardless of which names this file actually uses. This page imports the lean
-      `@statebloom/view/view` entry instead — the complete `defineView` authoring surface,
-      with neither of those two pulled in. esm.sh resolves a fetched package's own internal bare
-      imports through itself automatically (whole-dependency-graph CDN resolution), so this one entry
-      is sufficient here. See `template/README.md`'s "No-build CDN snippet" section for how this is
-      verified against the real built `@statebloom/view` output, and for the CDN-availability
-      blocker that applies until `@statebloom/view` is published.
+      No build step: serve this folder with a static file server and open this page. It loads two
+      files of this folder and nothing from another origin. `vendor/statebloom-view.js` is the root
+      entry of `@statebloom/view` with lit-html, bundled when `create-statebloom` was released, with
+      their licences at its top. It runs in the development posture, so StateBloom's diagnostics
+      run. The script is a file of its own because the Content-Security-Policy of
+      `@statebloom/view/content-security-policy` allows no inline script.
 
-      `?dev` asks esm.sh for the development build, so StateBloom's diagnostics run. Remove `?dev`
-      from the URL below for production: esm.sh then serves the production build.
-
-      This CDN form is for prototyping. The page runs whatever esm.sh serves for these URLs, esm.sh
-      resolves the transitive imports at request time, and the import map carries no `integrity`
-      check. A production page installs the packages and bundles or self-hosts them.
+      The vendored file does not update itself, and it holds the root entry only. A production page
+      installs the packages and bundles them. See "Without a build step" in README.md.
     -->
-    <script type="importmap">
-      { "imports": { "@statebloom/view/view": "https://esm.sh/@statebloom/view@0.1.0/view?dev" } }
-    </script>
+    <script type="module" src="./no-build.js"></script>
   </head>
   <body>
     <sb-hello-counter></sb-hello-counter>
-    <script type="module">
-      import { defineView, html, signal } from '@statebloom/view/view';
-
-      defineView({
-        tag: 'sb-hello-counter',
-        state: () => ({ count: signal(0) }),
-        template: ({ count }) => html`
-          <button type="button" @click=${() => count.set(count() + 1)}>count is ${count()}</button>
-        `,
-      });
-    </script>
   </body>
 </html>

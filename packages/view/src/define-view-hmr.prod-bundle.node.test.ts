@@ -6,9 +6,8 @@
 // bundlers this repository ships through (esbuild, and Vite's production build), and present in a
 // development bundle of the same entry, so the absence cannot pass vacuously.
 //
-// The entry is application-shaped: it imports `defineView` from a package entry the way an app does
-// (`@statebloom/view` and the lean `@statebloom/view/view`, aliased here to their source modules),
-// defines one element and never touches HMR. Both bundles are minified, as an app's production
+// The entry is application-shaped: it imports `defineView` from `@statebloom/view` the way an app does
+// (aliased here to its source module), defines one element and never touches HMR. Both bundles are minified, as an app's production
 // build is, so the markers are text a minifier keeps: the property names of the registration
 // `defineView` hands the HMR hook (`applyOptions`, `stableClass`, `propertyKeys`) and of the
 // per-instance controls a swap drives (`snapshotState`, `restoreState`, `rederive`), and the
@@ -32,13 +31,8 @@ import { scaledTimeout } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** The package entries an application imports, mapped to the source modules they are built from. */
-const PACKAGE_ENTRIES = {
-  '@statebloom/view': resolve(here, 'index.ts'),
-  '@statebloom/view/view': resolve(here, 'view.ts'),
-} as const;
-type PackageEntry = keyof typeof PACKAGE_ENTRIES;
-const ENTRY_NAMES = Object.keys(PACKAGE_ENTRIES) as PackageEntry[];
+/** The source module of the entry an application imports. */
+const ROOT_ENTRY = resolve(here, 'index.ts');
 
 type NodeEnv = 'development' | 'production';
 
@@ -75,17 +69,15 @@ function markersIn(code: string, markers: readonly string[]): string[] {
 type Identifiers = 'keep' | 'mangle';
 
 /** One application module: an element defined with `defineView`, and nothing that touches HMR. */
-function appSource(entry: PackageEntry): string {
-  return [
-    `import { defineView, html, signal } from '${entry}';`,
-    `defineView({`,
-    `  tag: 'app-counter',`,
-    `  state: () => ({ count: signal(0) }),`,
-    '  template: ({ count }) =>',
-    '    html`<button @click=${() => count.set(count() + 1)}>${count()}</button>`,',
-    `});`,
-  ].join('\n');
-}
+const APP_SOURCE = [
+  `import { defineView, html, signal } from '@statebloom/view';`,
+  `defineView({`,
+  `  tag: 'app-counter',`,
+  `  state: () => ({ count: signal(0) }),`,
+  '  template: ({ count }) =>',
+  '    html`<button @click=${() => count.set(count() + 1)}>${count()}</button>`,',
+  `});`,
+].join('\n');
 
 type EsbuildBuild = (options: Record<string, unknown>) => Promise<{
   outputFiles?: ReadonlyArray<{ text: string }>;
@@ -105,7 +97,7 @@ async function loadEsbuild(): Promise<EsbuildBuild> {
   return candidate.build as EsbuildBuild;
 }
 
-// Resolves the package entries to their source modules, and a source module's `./foo.js` ESM
+// Resolves the package entry to its source module, and a source module's `./foo.js` ESM
 // specifier to the on-disk `foo.ts` (the root Vitest `extensionAlias`). Vite does both itself
 // through `resolve.alias` and its own TypeScript resolution.
 const sourceResolvePlugin = {
@@ -116,9 +108,7 @@ const sourceResolvePlugin = {
       cb: (args: { importer: string; kind: string; path: string }) => { path: string } | undefined
     ): void;
   }): void {
-    build.onResolve({ filter: /^@statebloom\/view(?:\/view)?$/ }, (args) => ({
-      path: PACKAGE_ENTRIES[args.path as PackageEntry],
-    }));
+    build.onResolve({ filter: /^@statebloom\/view$/ }, () => ({ path: ROOT_ENTRY }));
     build.onResolve({ filter: /^\.{1,2}\/.*\.js$/ }, (args) => {
       if (args.kind === 'entry-point' || args.importer === '') return undefined;
       const absolute = resolve(dirname(args.importer), args.path);
@@ -128,14 +118,10 @@ const sourceResolvePlugin = {
   },
 };
 
-async function bundleWithEsbuild(
-  entry: PackageEntry,
-  nodeEnv: NodeEnv,
-  identifiers: Identifiers
-): Promise<string> {
+async function bundleWithEsbuild(nodeEnv: NodeEnv, identifiers: Identifiers): Promise<string> {
   const build = await loadEsbuild();
   const result = await build({
-    stdin: { contents: appSource(entry), resolveDir: here, sourcefile: 'app.ts', loader: 'ts' },
+    stdin: { contents: APP_SOURCE, resolveDir: here, sourcefile: 'app.ts', loader: 'ts' },
     bundle: true,
     format: 'esm',
     platform: 'browser',
@@ -156,14 +142,10 @@ async function bundleWithEsbuild(
 // `vite build --mode <nodeEnv>` with `NODE_ENV` set to match, as `environment.prod-bundle.node.test.ts`
 // builds; Vite replaces `process.env.NODE_ENV` from it. Keeping identifiers turns off only the
 // minifier's renaming; dead-code removal and whitespace removal still run.
-async function bundleWithVite(
-  entry: PackageEntry,
-  nodeEnv: NodeEnv,
-  identifiers: Identifiers
-): Promise<string> {
+async function bundleWithVite(nodeEnv: NodeEnv, identifiers: Identifiers): Promise<string> {
   const root = mkdtempSync(join(tmpdir(), 'sb-hmr-prod-'));
   const input = join(root, 'app.ts');
-  writeFileSync(input, appSource(entry));
+  writeFileSync(input, APP_SOURCE);
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = nodeEnv;
   try {
@@ -174,10 +156,7 @@ async function bundleWithVite(
       logLevel: 'silent',
       root,
       resolve: {
-        alias: ENTRY_NAMES.map((name) => ({
-          find: new RegExp(`^${name}$`),
-          replacement: PACKAGE_ENTRIES[name],
-        })),
+        alias: [{ find: /^@statebloom\/view$/, replacement: ROOT_ENTRY }],
       },
       build: {
         write: false,
@@ -208,13 +187,11 @@ describe.each([
   ['Vite', bundleWithVite],
 ] as const)('defineView HMR machinery in an app bundle built with %s', (_bundler, bundle) => {
   it(
-    'production: no HMR marker survives, for either package entry',
+    'production: no HMR marker survives',
     async () => {
-      for (const entry of ENTRY_NAMES) {
-        const code = await bundle(entry, 'production', 'mangle');
-        expect(code, entry).toContain(DEFINE_VIEW_TEXT);
-        expect(markersIn(code, HMR_MARKERS), entry).toEqual([]);
-      }
+      const code = await bundle('production', 'mangle');
+      expect(code).toContain(DEFINE_VIEW_TEXT);
+      expect(markersIn(code, HMR_MARKERS)).toEqual([]);
     },
     scaledTimeout(30_000)
   );
@@ -222,11 +199,9 @@ describe.each([
   it(
     'development (positive control): every HMR marker is present',
     async () => {
-      for (const entry of ENTRY_NAMES) {
-        const code = await bundle(entry, 'development', 'mangle');
-        expect(code, entry).toContain(DEFINE_VIEW_TEXT);
-        expect(markersIn(code, HMR_MARKERS), entry).toEqual([...HMR_MARKERS]);
-      }
+      const code = await bundle('development', 'mangle');
+      expect(code).toContain(DEFINE_VIEW_TEXT);
+      expect(markersIn(code, HMR_MARKERS)).toEqual([...HMR_MARKERS]);
     },
     scaledTimeout(30_000)
   );
@@ -241,11 +216,9 @@ describe.each([
     it(
       'production: neither the instrumentation target nor the inspection helpers survive',
       async () => {
-        for (const entry of ENTRY_NAMES) {
-          const code = await bundle(entry, 'production', 'keep');
-          expect(code, entry).toContain(DEFINE_VIEW_TEXT);
-          expect(markersIn(code, INSTRUMENTATION_MARKERS), entry).toEqual([]);
-        }
+        const code = await bundle('production', 'keep');
+        expect(code).toContain(DEFINE_VIEW_TEXT);
+        expect(markersIn(code, INSTRUMENTATION_MARKERS)).toEqual([]);
       },
       scaledTimeout(30_000)
     );
@@ -253,13 +226,9 @@ describe.each([
     it(
       'development (positive control): every instrumentation marker is present',
       async () => {
-        for (const entry of ENTRY_NAMES) {
-          const code = await bundle(entry, 'development', 'keep');
-          expect(code, entry).toContain(DEFINE_VIEW_TEXT);
-          expect(markersIn(code, INSTRUMENTATION_MARKERS), entry).toEqual([
-            ...INSTRUMENTATION_MARKERS,
-          ]);
-        }
+        const code = await bundle('development', 'keep');
+        expect(code).toContain(DEFINE_VIEW_TEXT);
+        expect(markersIn(code, INSTRUMENTATION_MARKERS)).toEqual([...INSTRUMENTATION_MARKERS]);
       },
       scaledTimeout(30_000)
     );

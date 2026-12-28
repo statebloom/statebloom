@@ -7,10 +7,11 @@ import { asWorkspaceId } from '@statebloom/core';
 import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
 import type { InspectionSnapshot } from './inspect.js';
 import { flushAsync } from './multitab/testing.js';
-import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
+import type { StoreEvent, TabRequest, WireNewIntent } from './protocol.js';
 
 const spec: WireNewIntent = {
   id: 'i1',
+  entityTable: 'notes',
   entityId: 'note-1',
   change: { title: 'typed' },
   expectedRevision: 1,
@@ -20,8 +21,8 @@ const spec: WireNewIntent = {
 const cloneError = new Error('DataCloneError');
 
 async function boot(traced: boolean) {
-  const posted: StoreRequest[] = [];
-  const refuse: { next: StoreRequest['kind'] | undefined } = { next: undefined };
+  const posted: TabRequest[] = [];
+  const refuse: { next: TabRequest['kind'] | undefined } = { next: undefined };
   const worker: WorkerLike = {
     onmessage: null,
     postMessage(req) {
@@ -38,7 +39,7 @@ async function boot(traced: boolean) {
     terminate() {},
   };
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
-  const store: StoreHandle = await createStore({
+  const store: StoreHandle<string> = await createStore<string>({
     dataDir: 'memory://',
     schedule: (flush) => flush(),
     userId: 'user-1',
@@ -138,7 +139,7 @@ describe.each([
     expect(seen).toEqual([state]);
     expect(lost).toEqual([]);
     stop();
-    expect(t.posted.at(-1)).toEqual({ kind: 'unsubscribeSyncState', subscriptionId });
+    expect(t.posted.at(-1)).toMatchObject({ kind: 'unsubscribeSyncState', subscriptionId });
     await t.store.destroy();
   });
 });

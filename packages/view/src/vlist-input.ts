@@ -24,6 +24,7 @@ import {
   toggleSelection,
   toggleSelectionFromPointer,
 } from './vlist-selection.js';
+import { columnOf } from './vlist-shown.js';
 import { announce, rowAt, viewportHeight, type VListState } from './vlist-state.js';
 
 /** The lists whose key-press overrun has been reported (see {@link reportKeypressOverrun}). */
@@ -133,7 +134,7 @@ function handleCellKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   if (e.key === 'Escape' && escapeClosesPopover(s)) return;
   e.preventDefault();
   const rank = Number(host.dataset.rowindex);
-  const column = s.columns[Array.prototype.indexOf.call(host.children, cell)];
+  const column = s.columns[columnOf(cell)];
   if (rank !== s.selected.peek()) moveFocus(s, rank);
   if (column) setActiveColumn(s, column.key);
   releaseCell(s);
@@ -299,7 +300,12 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
       return;
     }
   }
-  const page = Math.max(1, Math.ceil(viewportHeight(s) / s.rowHeight));
+  let page = 0;
+  if (e.key === 'PageDown' || e.key === 'PageUp') {
+    page =
+      s.growth?.page(e.key === 'PageDown') ??
+      Math.max(1, s.layout.rowsIn(viewportHeight(s), s.selected.peek()));
+  }
   const moves: Record<string, number> = {
     ArrowDown: 1,
     ArrowUp: -1,
@@ -344,12 +350,13 @@ interface PendingPress<Row> {
   readonly columnKey: string | null;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  /** The list's scroll position at `pointerdown`. */
+  readonly offset: number;
   readonly pointerId: number;
   /** The hit host's rank at `pointerdown`. */
   readonly rank: number;
   /** The row's data at `pointerdown`, or null while it is still to be delivered. */
   readonly row: Row | null;
-  readonly scrollTop: number;
   readonly shiftKey: boolean;
   /** A touch or pen contact, which may turn into a pan. */
   readonly touch: boolean;
@@ -398,8 +405,7 @@ function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): 
 }
 
 /** The editable cell `target` sits in: its row's rank and its column's key, or null when the
- * target is not inside a row, or the cell is not editable. The cells are the row host's element
- * children, in column order. */
+ * target is not inside a row, or the cell is not editable. */
 function editableCellAt<Row>(
   s: VListState<Row>,
   target: EventTarget | null
@@ -409,7 +415,7 @@ function editableCellAt<Row>(
   if (!cell || !host) return null;
   while (cell && cell.parentElement !== host) cell = cell.parentElement;
   if (!cell) return null;
-  const column = s.columns[Array.prototype.indexOf.call(host.children, cell)];
+  const column = s.columns[columnOf(cell)];
   const rank = Number(host.dataset.rowindex);
   return column?.edit && rank >= 0 && rank < s.count ? { key: column.key, rank } : null;
 }
@@ -492,7 +498,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     }
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
     // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
-    if (container.scrollTop !== press.scrollTop) return;
+    if (s.scroll.now() !== press.offset) return;
     tapRow(press);
   };
 
@@ -540,7 +546,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
       touch,
       x: e.clientX,
       y: e.clientY,
-      scrollTop: container.scrollTop,
+      offset: s.scroll.now(),
       ctrlKey: e.ctrlKey,
       metaKey: e.metaKey,
       shiftKey: e.shiftKey,

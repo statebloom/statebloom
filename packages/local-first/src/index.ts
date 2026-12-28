@@ -42,29 +42,52 @@ export type {
 // all of them.
 export {
   createStore,
+  type Durability,
   EmitError,
   type EmitFailure,
+  EvictError,
+  type EvictFailure,
+  type EvictOptions,
   type ProjectionReader,
   type StoreAdmin,
   type StoreDiagnostics,
   type StoreHandle,
   type StoreOptions,
-  type StoreTraceOptions,
   type WatchdogOptions,
   type WorkerLike,
   type WritePath,
 } from './client.js';
+// The same store for a page that shows its own writes before the worker answers.
+export { createOptimisticStore, type OptimisticStoreOptions } from './optimistic-store.js';
+export type { OptimisticProjection, OptimisticRows } from './projection/optimistic.js';
 export type { EvictReason, WireNewIntent } from './protocol.js';
 // One store belongs to one user: the error a boot by another user fails with, and the
 // `context.failure` values an `error` event carries for it, for a wipe made in another tab, and
 // for a request the store core rejected.
 export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './store-owner.js';
+// A store used for longer than its `offlineLimitMs` without `confirmAccess()` refuses reads and writes.
+export { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
+export {
+  createOfflineLimit,
+  type OfflineLimit,
+  type OfflineLimitOptions,
+} from './offline-limit.js';
 // Removes a data directory from browser storage: part of `StoreHandle.wipe`, and for a host that
 // calls `wipeStore` on an engine of its own.
 export { removeDataDir } from './data-dir.js';
+// Every store of the origin, across workspaces: what there is, and a user's removed at sign-out.
+export { listStores, wipeUser, WipeUserError, type ListedStore } from './user-stores.js';
 // A store written by a newer schema version than the booting code's is refused, not discarded.
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
-export { REQUEST_FAILURE } from './request-failure.js';
+// The application's schema declares a table of the library, or names an entity table it lacks.
+export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
+// A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting.
+export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
+// The browser's storage did not take a write, which is then not stored.
+export { StorageFlushError } from './storage-flush-error.js';
+// The browser refuses the database that lists the origin's stores, so none is opened.
+export { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
+export { PROJECTION_FAILURE, REQUEST_FAILURE } from './request-failure.js';
 
 // ── Projection registry + source factories ──────────────────────────────────
 export {
@@ -72,6 +95,7 @@ export {
   type CoordinatorProjectionDefinition,
   type ProjectionDefinition,
   type ProjectionRegistry,
+  type ProjectionWindow,
   type RegisteredProjection,
 } from './projection/registry.js';
 export { createEngineSource, type ProjectionQuery } from './projection/source.js';
@@ -83,7 +107,6 @@ export {
   optimisticEntity,
   type CastColumn,
   type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
   type PgCastType,
 } from './projection/entity-overlay.js';
 
@@ -91,7 +114,14 @@ export {
 export type { BootTiming } from './boot.js';
 
 // ── Sync source/sink contracts + sync replication ──────────────────────
-export type { RowChange, SyncSink, SyncSource } from './sync/sync-source.js';
+export type {
+  ChunkedSyncSink,
+  RowChange,
+  SyncChunk,
+  SyncSink,
+  SyncSource,
+  TransactionalSyncSink,
+} from './sync/sync-source.js';
 
 // ── Intent machine ──────────────────────────────────────────────────────────
 export {
@@ -111,8 +141,14 @@ export {
   type IntentReject,
   type NewIntent,
   type ProjectedEntity,
+  type SeedRows,
   type ServerResult,
+  type SyncBaseDelete,
+  type SyncBaseEntry,
+  type SyncBaseRow,
 } from './intent/machine.js';
+// The key of `IntentLog.base`: a table and an id.
+export { rowKey } from './id-key.js';
 export {
   hasConflict,
   listConflicts,
@@ -126,9 +162,11 @@ export {
   loadIntents,
   loadRejects,
   type ConflictServerRow,
+  type IntentChange,
   type IntentPersistence,
+  type IntentUpdate,
 } from './intent/store.js';
-// Intent rows a schema discard or a boot could not restore into the log, kept for the application.
+// Intent rows a boot could not load into the log, kept for the application.
 export {
   countQuarantinedIntents,
   deleteQuarantinedIntents,
@@ -158,8 +196,10 @@ export {
   createSyncBackSink,
   createSyncBackSinks,
   wipeStore,
+  type BootBaseOptions,
   type BootCoordinatorOptions,
   type BootReport,
+  type BootSchemaOptions,
   type EntityMutationAdapter,
   type HttpSubmitPortOptions,
   type MutationResponse,
@@ -168,11 +208,15 @@ export {
   type SyncBackSinkOptions,
   type WipeStoreOptions,
 } from './intent/bindings.js';
-export { createBaseTableSink, type BaseTableSinkEntry } from './sync/base-table-sink.js';
+export type { FinishedRevocation } from './revocation.js';
+export {
+  createBaseTableSink,
+  SYNC_CHUNK_ROWS,
+  type BaseTableSinkEntry,
+} from './sync/base-table-sink.js';
 
 // ── Schema loader ────────────────────────────────────────────────────────────
 export {
-  BOOT_CRITICAL_TABLES,
   buildTableBlocks,
   claimStoreOwner,
   discardStaleSchema,
@@ -188,6 +232,7 @@ export {
   upgradeSchema,
   wipeSchema,
   type ClientSchema,
+  type EntityTables,
   type SchemaDiscardReason,
   type StaleSchemaCheck,
 } from './schema-loader.js';
@@ -205,6 +250,7 @@ export {
   traceNetwork,
   type NetworkRequest,
   type NetworkTrace,
+  type StoreTraceOptions,
   type TraceSettings,
 } from './trace.js';
 

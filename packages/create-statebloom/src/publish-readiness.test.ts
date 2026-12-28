@@ -49,7 +49,6 @@ const THIRD_PARTY_REPOSITORIES: Record<string, string> = {
     'The context protocol `@statebloom/view` implements (view README, src/context.ts, site pages).',
   'webcomponents/custom-elements-manifest':
     'The schema of the shipped custom-elements.json, cited by the editor-support page.',
-  'runem/lit-analyzer': 'The editor plugin the scaffold README and editor-support page recommend.',
   'dcastil/tailwind-merge': 'The overrides page compares class merging against tailwind-merge.',
   'catppuccin/palette':
     "The source of the palette behind `@statebloom/ui`'s optional Catppuccin themes; the attribution in NOTICE and the stylesheet header names it.",
@@ -190,8 +189,7 @@ describe('create-statebloom publish readiness', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'create-statebloom-'));
   afterAll(() => rmSync(scratch, { force: true, recursive: true }));
 
-  it('builds bin/ on prepack and declares engines', () => {
-    expect(packageJson.scripts?.prepack).toMatch(/\btsc\b/);
+  it('declares engines', () => {
     expect(packageJson.engines?.node).toBeTruthy();
   });
 
@@ -239,6 +237,7 @@ describe('create-statebloom publish readiness', () => {
       shippedSources(join(REPO_ROOT, dir)).map((file) => `${dir}/${file}`)
     ),
     ...filesUnder(REPO_ROOT, 'packages/create-statebloom/template'),
+    ...filesUnder(REPO_ROOT, 'packages/create-statebloom/template-app'),
     ...filesUnder(REPO_ROOT, 'site/public'),
     ...filesUnder(REPO_ROOT, 'site/src'),
   ];
@@ -368,19 +367,6 @@ describe('create-statebloom publish readiness', () => {
     expect(readFileSync(join(target, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
     // Generated, so the template holds one copy of the skill.
     expect(existsSync(join(REPO_ROOT, 'packages/create-statebloom/template/.claude'))).toBe(false);
-  });
-
-  it('loads the development build from esm.sh in the no-build page', () => {
-    const page = readFileSync(
-      join(REPO_ROOT, 'packages/create-statebloom/template/no-build.html'),
-      'utf8'
-    );
-    const [, json] = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page) ?? [];
-    const { imports } = JSON.parse(json ?? '') as { imports: Record<string, string> };
-    const urls = Object.values(imports).map((url) => new URL(url));
-    expect(urls.map((url) => [url.origin, url.searchParams.has('dev')])).toEqual([
-      ['https://esm.sh', true],
-    ]);
   });
 
   it('prints next steps for the package manager that launched it', () => {

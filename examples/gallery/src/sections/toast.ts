@@ -1,6 +1,6 @@
 import { button, type ButtonAttributes } from '@statebloom/ui/button';
 import { defineToaster, toast } from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -38,14 +38,14 @@ export const section: GallerySection = {
     defineToaster(); // registers <sb-toaster>
     const last = signal('none');
     // One <sb-toaster> shows every toast the page raises; its stack is fixed to the top inline end.
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Tones, shown for 20 seconds</h3>
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Tones, shown for 20 seconds</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: { click: () => toast.success('Changes saved.', { duration: CHECKED_DURATION_MS }) },
+            onClick: () => toast.success('Changes saved.', { duration: CHECKED_DURATION_MS }),
           },
           'Show success'
         )}
@@ -53,55 +53,48 @@ export const section: GallerySection = {
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: {
-              click: () =>
-                toast.error('Could not save changes. Try again.', {
-                  duration: CHECKED_DURATION_MS,
-                }),
-            },
+            onClick: () =>
+              toast.error('Could not save changes. Try again.', {
+                duration: CHECKED_DURATION_MS,
+              }),
           },
           'Show error'
         )}
       </div>
-      <h3 class="gallery-label">With an action</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">With an action</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
             attrs: opens('Undo'),
-            on: {
-              click: () =>
-                toast.success('Message archived.', {
-                  action: { label: 'Undo', onClick: () => last.set('Undo') },
-                  duration: CHECKED_DURATION_MS,
-                }),
-            },
+            onClick: () =>
+              toast.success('Message archived.', {
+                action: { label: 'Undo', onClick: () => last.set('Undo') },
+                duration: CHECKED_DURATION_MS,
+              }),
           },
           'Archive message'
         )}
       </div>
-      <h3 class="gallery-label">Persistent until dismissed</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">Persistent until dismissed</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: {
-              click: () => toast.critical('Sync stopped. Your changes are kept on this device.'),
-            },
+            onClick: () => toast.critical('Sync stopped. Your changes are kept on this device.'),
           },
           'Show persistent error'
         )}
       </div>
-      <h3 class="gallery-label">Default duration: dismissed after five seconds</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Default duration: dismissed after five seconds
+      </h3>
+      <div class="sb-cluster">
         ${
           // Not a check target (no `data-gallery-open`): this toast closes itself on its default
           // timer, and "Show success" above checks the same toast.
-          button(
-            { variant: 'outline', on: { click: () => toast.success('Note saved.') } },
-            'Save note'
-          )
+          button({ variant: 'outline', onClick: () => toast.success('Note saved.') }, 'Save note')
         }
       </div>
       ${readout('Last action', () => last())}

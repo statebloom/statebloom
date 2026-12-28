@@ -1,24 +1,27 @@
 // Documented interactions of the command palette, driven with real input in each engine.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineCommand, type CommandElement } from './command-element.js';
+import { defineCommand, type CommandItemActivateDetail } from './command-element.js';
 
 beforeAll(() => defineCommand());
 afterEach(() => document.body.replaceChildren());
 
 function mount() {
   const run = vi.fn();
-  const element = document.createElement('sb-command') as CommandElement;
-  element.configuration = {
+  const element = document.createElement('sb-command');
+  element.addEventListener('item-activate', ({ detail }) =>
+    run((detail as CommandItemActivateDetail).item.id)
+  );
+  Object.assign(element, {
     label: 'Commands',
     placeholder: 'Type a command',
     emptyLabel: 'No matches',
     items: [
-      { id: 'new', label: 'New project', run: () => run('new') },
-      { id: 'open', label: 'Open recent', run: () => run('open') },
-      { id: 'settings', label: 'Settings', run: () => run('settings') },
+      { id: 'new', label: 'New project' },
+      { id: 'open', label: 'Open recent' },
+      { id: 'settings', label: 'Settings' },
     ],
-  };
+  });
   document.body.append(element);
   const input = element.querySelector('input')!;
   const options = (): HTMLElement[] => [
@@ -53,13 +56,11 @@ describe('command with real input', () => {
 
   it('exposes the active and disabled rows as data-highlighted and data-disabled', async () => {
     const { input, options, element } = mount();
-    element.configuration = {
-      ...element.configuration!,
-      items: [
-        { id: 'new', label: 'New project', run: () => {} },
-        { id: 'open', label: 'Open recent', disabled: true, run: () => {} },
-      ],
-    };
+    element.items = [
+      { id: 'new', label: 'New project' },
+      { id: 'open', label: 'Open recent', disabled: true },
+    ];
+    await element.updateComplete;
     const marked = (name: string): boolean[] => options().map((row) => row.hasAttribute(name));
     expect(marked('data-highlighted')).toEqual([true, false]);
     expect(marked('data-disabled')).toEqual([false, true]);

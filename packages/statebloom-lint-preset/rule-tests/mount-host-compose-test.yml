@@ -2,7 +2,7 @@ id: mount-host-compose
 valid:
   # Composes MountHost directly.
   - |
-    import { MountHost } from '@statebloom/view';
+    import { MountHost } from '@statebloom/view/controllers';
 
     export function mountExampleView(container: HTMLElement) {
       function render(): void {
@@ -17,7 +17,7 @@ valid:
         container.replaceChildren();
       };
     }
-  # No `MountHost` or `ReactiveController` import from `@statebloom/view`: the file has not opted
+  # No `MountHost` or `ReactiveController` import from `@statebloom/view/controllers`: the file has not opted
   # into the protocol, so an exported mount* helper is not reported.
   - |
     import { render } from 'lit-html';
@@ -57,7 +57,7 @@ valid:
 invalid:
   # The hand-wired pattern (manual push()/teardown, no MountHost anywhere).
   - |
-    import { ReactiveController } from '@statebloom/view';
+    import { ReactiveController } from '@statebloom/view/controllers';
 
     export function mountExampleLegacyView(container: HTMLElement) {
       let disposed = false;
@@ -76,7 +76,7 @@ invalid:
     }
   # Creates an element but also wires its own effect: a hand-rolled lifecycle.
   - |
-    import { MountHost } from '@statebloom/view';
+    import { MountHost } from '@statebloom/view/controllers';
 
     export function mountExampleEffectView(container: HTMLElement) {
       const el = document.createElement('div');
@@ -89,16 +89,16 @@ invalid:
         el.remove();
       };
     }
-  # The gating import may be aliased, type-only or come from a subpath of the package.
+  # The gating import may be aliased, type-only or in double quotes.
   - |
-    import type { ReactiveController as Controller } from '@statebloom/view';
+    import type { ReactiveController as Controller } from '@statebloom/view/controllers';
 
     export function mountAliasedView(container: HTMLElement) {
       container.textContent = 'example';
     }
   - |
-    import { MountHost } from "@statebloom/view/internal";
+    import { MountHost } from "@statebloom/view/controllers";
 
-    export function mountSubpathView(container: HTMLElement) {
+    export function mountDoubleQuotedView(container: HTMLElement) {
       container.textContent = 'example';
     }

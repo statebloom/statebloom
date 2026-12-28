@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ANNOUNCE_REPEAT_DELAY_MS, teardownAnnouncer } from '@statebloom/view';
+import { teardownAnnouncer } from '@statebloom/view';
+import { ANNOUNCE_REPEAT_DELAY_MS } from '@statebloom/view/announcer';
 import { createRouteTransition } from './transition.js';
 import { createMemoryNavigator } from './navigator.js';
 import { createTestHistoryNavigator as createHistoryNavigator } from './navigator.test.support.js';

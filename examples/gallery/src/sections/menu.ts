@@ -6,7 +6,7 @@ import {
   menuTriggerClass,
 } from '@statebloom/ui/menu';
 import { defineMenu } from '@statebloom/view/overlays';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
@@ -86,9 +86,9 @@ export const section: GallerySection = {
       </button>`;
 
     // An item that opens a submenu is followed by its popup.
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Dropdown with groups and a disabled item</h3>
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Dropdown with groups and a disabled item</h3>
+      <div class="sb-cluster">
         <sb-menu>
           <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>
             Document actions
@@ -117,8 +117,10 @@ export const section: GallerySection = {
         </sb-menu>
         ${readout('Last action', () => last())}
       </div>
-      <h3 class="gallery-label">Checkable items: a radio group that stays open</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Checkable items: a radio group that stays open
+      </h3>
+      <div class="sb-cluster">
         <sb-menu placement="bottom-end">
           <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>
             Sort by

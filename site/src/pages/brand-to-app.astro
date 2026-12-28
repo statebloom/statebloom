@@ -1,0 +1,161 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// The guide from a brand to an app. Every file and command it prints is a file of site/brand-guide/
+// that the smoke test (scripts/create-statebloom-smoke.mjs) applies to a new application and then
+// checks in real browsers. Change the files, not copies of them here.
+import brand from '../../brand-guide/brand.json?raw';
+import themeCommand from '../../brand-guide/theme-command.sh?raw';
+import report from '../../brand-guide/report.txt?raw';
+import htmlTag from '../../brand-guide/html-tag.html?raw';
+import cardHtml from '../../brand-guide/brand-card.html?raw';
+import cardCss from '../../brand-guide/brand-card.css?raw';
+import cardScript from '../../brand-guide/brand-card.ts?raw';
+import appImport from '../../brand-guide/app-import.ts?raw';
+---
+<DocsLayout
+  title="From a brand to an app"
+  description="Start with the colors, font and corner radius of your design tool and end with a running app in your brand, in light and dark, with one card of your own."
+>
+  <h1>From a brand to an app</h1>
+
+  <p>
+    You have a brand color, a font and a corner radius in a design tool. At the end of this page a new
+    app wears them, in light and in dark, and has one card that you built. You need to know HTML and to
+    run a command in a terminal.
+  </p>
+
+  <h2 id="project">1. Make a new app</h2>
+
+  <p>
+    Follow <a href="/getting-started/">Getting Started</a> to make a project, and start it. You see a
+    table of tasks with a theme switch above it. Stay in the project folder for every step below.
+  </p>
+
+  <h2 id="export">2. Export your variables</h2>
+
+  <p>
+    In Figma, open the Variables view, right-click the collection and choose <strong>Export modes</strong>.
+    You get one file for each mode. <a href="/brand-theme/#figma">From Figma</a> shows the command for
+    several files. We know Figma's file form from its documentation only. We have not tried it with a
+    file that Figma exported.
+  </p>
+
+  <p>
+    This page uses one small file, so that you can follow without a design tool. Save it as
+    <code>brand.json</code> in the project folder. It holds a color, a font and a radius.
+  </p>
+
+  <CodeBlock lang="json" code={brand.trim()} />
+
+  <p>
+    Your file has other names. Put your names into the next command: <code>color.brand.primary</code>
+    means <code>primary</code> inside <code>brand</code> inside <code>color</code>.
+  </p>
+
+  <h2 id="theme">3. Make the theme</h2>
+
+  <p>
+    Run this command. It turns your file into <code>src/theme.css</code>, which the app already loads.
+    It replaces the file that was there.
+  </p>
+
+  <CodeBlock lang="bash" code={themeCommand.trim()} />
+
+  <p>
+    <code>--radius</code> sets the corners of buttons and fields. Cards and dialogs keep their
+    proportion to it. <a href="/brand-theme/#options">The options</a> list the others, such as a gray
+    for your surfaces and a second font for headings.
+  </p>
+
+  <h2 id="report">4. Read the report</h2>
+
+  <p>The command prints this:</p>
+
+  <CodeBlock lang="text" code={report.trim()} />
+
+  <ul>
+    <li>
+      <strong>light</strong> and <strong>dark</strong>: "as it is" means that buttons, checked boxes and
+      the focus outline use your color unchanged.
+    </li>
+    <li>
+      <strong>high-contrast</strong> modes are for people who ask their system for more contrast. They
+      aim higher, so your color is changed there.
+    </li>
+    <li><strong>contrast</strong>: every pair of text and background that the components use is readable.</li>
+  </ul>
+
+  <p>
+    A line with "is changed" in <strong>light</strong> means that the color on screen is not exactly
+    yours. The line says which pair needed it. <a href="/brand-theme/#report">What happens to your color</a>
+    explains more.
+  </p>
+
+  <p>
+    Look at the app again and select a task. The Save button has your color and 4px corners, and the text
+    is in Georgia. Georgia is on most computers. A font of your own has to be loaded by your app, from
+    your own server.
+  </p>
+
+  <h2 id="density">5. Set the density</h2>
+
+  <p>
+    Density is the space inside and between controls. For a tighter app, open <code>index.html</code> and
+    replace the line <code>&lt;html lang="en"&gt;</code> with this one:
+  </p>
+
+  <CodeBlock lang="html" code={htmlTag.trim()} />
+
+  <p>
+    Buttons and fields get smaller. On a touch screen they stay 44px high.
+    <a href="/tokens/#spacing-and-density">Spacing and density</a> has the details.
+  </p>
+
+  <h2 id="card">6. Build a card of your own</h2>
+
+  <p>
+    A card has regions: a header, a body and a footer. You write them as HTML, and the
+    <a href="/components/card/">card</a> lays them out. In <code>index.html</code>, paste this below the
+    line <code>&lt;div id="page"&gt;&lt;/div&gt;</code>:
+  </p>
+
+  <CodeBlock lang="html" code={cardHtml.trim()} />
+
+  <p>
+    <code>sb-stack</code> and <code>sb-heading</code> are <a href="/layout/">layout and text classes</a>.
+    Now give the card its own look. Add this at the end of <code>src/app.css</code>. The values that start
+    with <code>--sb-</code> are <a href="/tokens/">tokens</a>: names for your colors and corners.
+  </p>
+
+  <CodeBlock lang="css" code={cardCss.trim()} />
+
+  <p>
+    The browser has to be told what <code>sb-card</code> and <code>sb-button</code> are. Make a new file,
+    <code>src/brand-card.ts</code>:
+  </p>
+
+  <CodeBlock lang="ts" code={cardScript.trim()} />
+
+  <p>Then add this line to <code>src/app.ts</code>, below <code>import './theme-switch';</code>:</p>
+
+  <CodeBlock lang="ts" code={appImport.trim()} />
+
+  <p>
+    A card appears below the table and on the Summary page. It has a line in your color on top, a tinted
+    label and a filled button.
+  </p>
+
+  <h2 id="check">7. Check light and dark</h2>
+
+  <p>
+    Choose Dark in the theme switch, then Light. The surfaces and text change, and your color stays.
+    Before you ship, run <code>npm run verify</code>, then <code>npm run build</code>. Both finish without
+    an error.
+  </p>
+
+  <p>
+    To change a single color by hand, see <a href="/brand-theme/#own-values">Set a color yourself</a>. To
+    restyle one component, see <a href="/overrides/">Overrides</a>.
+  </p>
+</DocsLayout>

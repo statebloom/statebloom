@@ -17,6 +17,9 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "statebloom-theme": "./bin/statebloom-theme.mjs"
+  },
   "customElements": "custom-elements.json",
   "web-types": "./web-types.json",
   "sideEffects": [
@@ -35,7 +38,9 @@
     "./tokens.css": "./tokens.css",
     "./tokens.json": "./tokens.json",
     "./variants.css": "./variants.css",
+    "./layout.css": "./layout.css",
     "./styles.css": "./styles.css",
+    "./pre-upgrade.css": "./pre-upgrade.css",
     "./themes/catppuccin.css": "./themes/catppuccin.css",
     "./package.json": "./package.json",
     "./custom-elements.json": "./custom-elements.json",
@@ -46,11 +51,15 @@
     }
   },
   "files": [
+    "bin",
     "dist",
+    "pre-upgrade.css",
     "tokens.css",
     "tokens.json",
+    "theme",
     "themes",
     "variants.css",
+    "layout.css",
     "styles.entry.css",
     "styles.css",
     "custom-elements.json",

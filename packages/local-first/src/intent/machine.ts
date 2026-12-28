@@ -11,6 +11,7 @@
 
 import type { EntityId, IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
+import { entityKey, rowKey } from '../id-key.js';
 
 /** A synced authoritative entity snapshot the optimistic log overlays. */
 export interface BaseRow<V> {
@@ -47,6 +48,7 @@ export interface IntentConflict<V> {
   /** The optimistic delta the rejected intent tried to apply (for field-level diffing). */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  readonly entityTable: string;
   readonly expectedRevision: number;
   readonly intentId: IntentId;
   readonly serverRevision: number;
@@ -66,15 +68,19 @@ export interface IntentReject<V> {
   /** The optimistic delta the rejected intent tried to apply. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  readonly entityTable: string;
   readonly intentId: IntentId;
 }
 
 /**
  * The append-only intent log over a synced base, plus any surfaced conflicts (409s) and plain
  * rejects (non-409s). Immutable.
+ *
+ * An entity is a table and an id: two tables may hold the same id. `base` is keyed by the `rowKey`
+ * of both, in which every spelling of a UUID is one id.
  */
 export interface IntentLog<V extends object> {
-  readonly base: ReadonlyMap<EntityId, BaseRow<V>>;
+  readonly base: ReadonlyMap<string, SyncBaseRow<V>>;
   readonly conflicts: ReadonlyArray<IntentConflict<V>>;
   readonly intents: ReadonlyArray<Intent<Partial<V>>>;
   readonly rejects: ReadonlyArray<IntentReject<V>>;
@@ -92,10 +98,12 @@ export interface ProjectedEntity<V> {
  * Fields needed to append a new intent. `id`/`ts` are caller-assigned; `createIntent` keeps `ts`
  * strictly increasing per log, so a `ts` at or before the newest one is stored bumped.
  */
-export interface NewIntent<V extends object> {
+export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  /** The table the entity's row belongs to, by the name Postgres stores. */
+  readonly entityTable: Table;
   readonly expectedRevision: number;
   readonly id: IntentId;
   /**
@@ -107,15 +115,21 @@ export interface NewIntent<V extends object> {
   readonly ts: number;
 }
 
-/** An empty log, optionally seeded with base rows (keyed by raw entity id). */
-export function createLog<V extends object>(
-  initialBase: Readonly<Record<string, BaseRow<V>>> = {}
-): IntentLog<V> {
-  const base = new Map<EntityId, BaseRow<V>>();
-  for (const [rawId, row] of Object.entries(initialBase)) {
-    const id = rawId as EntityId;
-    assertStoredRevision(id, row.revision);
-    base.set(id, Object.freeze({ value: row.value, revision: row.revision }));
+/** Base rows to seed a log with: by table, then by raw entity id. */
+export type SeedRows<V> = Readonly<Record<string, Readonly<Record<string, BaseRow<V>>>>>;
+
+/** An empty log, optionally seeded with base rows. */
+export function createLog<V extends object>(initialBase: SeedRows<V> = {}): IntentLog<V> {
+  const base = new Map<string, SyncBaseRow<V>>();
+  for (const [entityTable, rows] of Object.entries(initialBase)) {
+    for (const [rawId, { revision, value }] of Object.entries(rows)) {
+      const entityId = rawId as EntityId;
+      assertStoredRevision(entityId, revision);
+      base.set(
+        rowKey(entityTable, entityId),
+        Object.freeze({ entityId, entityTable, revision, value })
+      );
+    }
   }
   return { base, intents: [], conflicts: [], rejects: [] };
 }
@@ -159,12 +173,12 @@ function isUnackedInsert<V extends object>(log: IntentLog<V>, it: Intent<Partial
   return (
     it.expectedRevision === BASELESS_REVISION &&
     (it.status === 'queued' || it.status === 'pending') &&
-    !log.base.has(it.entityId)
+    !log.base.has(entityKey(it))
   );
 }
 
 /**
- * The ids of intents in `log.intents` that a new intent for `entityId`, expecting
+ * The ids of intents in `log.intents` that a new intent for the entity `key` names, expecting
  * `expectedRevision` and writing `change`, would supersede: a `queued` intent the submit port has
  * never been handed, for the same entity, whose every written key the new change overwrites. A
  * queued intent that was handed to the port before (requeued after a transport failure or a `retry`
@@ -189,7 +203,7 @@ function isUnackedInsert<V extends object>(log: IntentLog<V>, it: Intent<Partial
  */
 export function supersededBy<V extends object>(
   log: IntentLog<V>,
-  entityId: EntityId,
+  key: string,
   expectedRevision?: number,
   change?: Partial<V>
 ): ReadonlyArray<IntentId> {
@@ -201,7 +215,7 @@ export function supersededBy<V extends object>(
   return log.intents
     .filter(
       (it) =>
-        it.entityId === entityId &&
+        entityKey(it) === key &&
         it.status === 'queued' &&
         !sentIntents.has(it) &&
         (replacesInsert || !isUnackedInsert(log, it)) &&
@@ -221,9 +235,10 @@ export function awaitsInsert<V extends object>(log: IntentLog<V>, intentId: Inte
   const index = log.intents.findIndex((it) => it.id === intentId);
   const target = log.intents[index];
   if (target === undefined) return false;
+  const key = entityKey(target);
   return log.intents
     .slice(0, index)
-    .some((it) => it.entityId === target.entityId && isUnackedInsert(log, it));
+    .some((it) => entityKey(it) === key && isUnackedInsert(log, it));
 }
 
 /**
@@ -238,8 +253,9 @@ export function awaitsInsert<V extends object>(log: IntentLog<V>, intentId: Inte
 export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: IntentId): boolean {
   const target = log.intents.find((it) => it.id === intentId);
   if (target === undefined) return false;
+  const key = entityKey(target);
   return log.intents.some(
-    (it) => it.id !== intentId && it.entityId === target.entityId && it.status === 'pending'
+    (it) => it.id !== intentId && it.status === 'pending' && entityKey(it) === key
   );
 }
 
@@ -264,23 +280,23 @@ export function createIntent<V extends object>(
   log: IntentLog<V>,
   spec: NewIntent<V>
 ): IntentLog<V> {
-  if (spec.expectedRevision === BASELESS_REVISION && log.base.has(spec.entityId)) {
+  const key = rowKey(spec.entityTable, spec.entityId);
+  if (spec.expectedRevision === BASELESS_REVISION && log.base.has(key)) {
     throw new Error(
       `intent for ${spec.entityId} has expectedRevision 0 but the entity already has a base row: revision 0 means no row yet, so an edit of an existing row must carry its revision (>= ${FIRST_STORED_REVISION})`
     );
   }
-  const supersededIds = new Set(
-    supersededBy(log, spec.entityId, spec.expectedRevision, spec.change)
-  );
+  const supersededIds = new Set(supersededBy(log, key, spec.expectedRevision, spec.change));
   const intents = log.intents.map((it) =>
     supersededIds.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
   );
   const newestTs = log.intents.reduce((max, it) => Math.max(max, it.ts), Number.NEGATIVE_INFINITY);
   const created: Intent<Partial<V>> = Object.freeze({
     id: spec.id,
+    entityTable: spec.entityTable,
     entityId: spec.entityId,
     change: spec.change,
-    expectedRevision: rebaseOnOwnConfirmed(log, spec.entityId, spec.expectedRevision),
+    expectedRevision: rebaseOnOwnConfirmed(log, key, spec.expectedRevision),
     auditLabel: spec.auditLabel,
     status: 'queued',
     ts: Math.max(spec.ts, newestTs + 1),
@@ -297,7 +313,7 @@ export function createIntent<V extends object>(
  * Mark a queued intent as submitted (queued → pending). No-op otherwise, and for an intent held
  * behind its entity's unacknowledged insert (see `awaitsInsert`) or behind another write to its
  * entity still in flight (see `awaitsInFlight`). An intent sent on an earlier attempt keeps its
- * sent mark, so `unsubmit` can hand it back.
+ * sent mark.
  */
 export function submit<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
   if (awaitsInsert(log, intentId) || awaitsInFlight(log, intentId)) return log;
@@ -320,20 +336,6 @@ export function requeue<V extends object>(log: IntentLog<V>, intentId: IntentId)
 }
 
 /**
- * Undo `submit` for a claim the submit port was never handed (pending → queued), as when
- * persisting the claim failed. Unlike `requeue`, this claim does not mark the intent sent: one
- * never sent before stays unmarked, so a later write to the same keys still supersedes it, and one
- * sent on an earlier attempt keeps its mark, so none does. No-op otherwise.
- */
-export function unsubmit<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
-  return transition(log, intentId, (it) =>
-    it.status === 'pending'
-      ? carrySent(it, Object.freeze({ ...it, status: 'queued' as const }))
-      : it
-  );
-}
-
-/**
  * The writes made to its entity after `intentId`, when it is an insert the server has not
  * acknowledged; undefined for any other intent. If the server refuses that insert, the row they
  * write to never exists, so none of them may be sent.
@@ -352,9 +354,8 @@ function writesAfter<V extends object>(
   log: IntentLog<V>,
   intent: Intent<Partial<V>>
 ): ReadonlyArray<Intent<Partial<V>>> {
-  return log.intents
-    .slice(log.intents.indexOf(intent) + 1)
-    .filter((it) => it.entityId === intent.entityId);
+  const key = entityKey(intent);
+  return log.intents.slice(log.intents.indexOf(intent) + 1).filter((it) => entityKey(it) === key);
 }
 
 /** Cancel an in-flight intent (queued | pending → abandoned). No-op once terminal. */
@@ -405,6 +406,7 @@ export function applyServerResult<V extends object>(
           ...log.conflicts,
           Object.freeze({
             intentId,
+            entityTable: target.entityTable,
             entityId: target.entityId,
             change: target.change,
             expectedRevision: target.expectedRevision,
@@ -434,6 +436,7 @@ export function applyServerResult<V extends object>(
           ...refused.map((it) =>
             Object.freeze({
               intentId: it.id,
+              entityTable: it.entityTable,
               entityId: it.entityId,
               change: it.change,
               auditLabel: it.auditLabel,
@@ -499,24 +502,25 @@ export function acknowledgeReject<V extends object>(
  */
 export function syncBase<V extends object>(
   log: IntentLog<V>,
+  entityTable: string,
   entityId: EntityId,
   value: V,
   revision: number
 ): IntentLog<V> {
-  return syncBaseBatch(log, [{ entityId, value, revision }]);
+  return syncBaseBatch(log, [{ entityId, entityTable, value, revision }]);
 }
 
 /** One authoritative row synced from a batch, as {@link syncBaseBatch} consumes it. */
-export interface SyncBaseRow<V> {
+export interface SyncBaseRow<V> extends BaseRow<V> {
   readonly entityId: EntityId;
-  readonly revision: number;
-  readonly value: V;
+  readonly entityTable: string;
 }
 
 /** The hard delete of an entity's row from the synced table, as {@link syncBaseBatch} consumes it. */
 export interface SyncBaseDelete {
   readonly deleted: true;
   readonly entityId: EntityId;
+  readonly entityTable: string;
 }
 
 /** One change of a sync batch: a synced row, or the hard delete of one. */
@@ -528,7 +532,8 @@ export type SyncBaseEntry<V> = SyncBaseRow<V> | SyncBaseDelete;
  * per entry). The base map is copied once per batch, and that single draft copy is mutated for
  * every entry before the result is frozen back into the immutable log; N sequential `syncBase`
  * calls would copy the entire map per row, O(n²) to ingest a table of n rows. A caller that owns
- * its base map outright (the coordinator) skips even that copy via {@link syncBaseInto}.
+ * its base map outright (the coordinator) skips even that copy: it writes the
+ * {@link syncOutcome} into the map itself.
  *
  * A row older than the one already held for its entity (a lower `revision`, in base or earlier in
  * the same batch) is ignored: delivery is not ordered per entity (a snapshot applied after a newer
@@ -550,54 +555,71 @@ export function syncBaseBatch<V extends object>(
   entries: ReadonlyArray<SyncBaseEntry<V>>
 ): IntentLog<V> {
   if (entries.length === 0) return log;
-  return syncBaseInto(log, new Map(log.base), entries);
+  const outcome = syncOutcome(log.base, entries);
+  const base = new Map(log.base);
+  writeOutcome(base, outcome);
+  const { gone, rows } = outcome;
+  const intents = log.intents.filter((it) => {
+    if (it.status !== 'confirmed') return true;
+    const key = entityKey(it);
+    return !gone.has(key) && !handedOff(it, rows.get(key)?.revision);
+  });
+  return { base, intents, conflicts: log.conflicts, rejects: log.rejects };
+}
+
+/** What a batch makes of the entities it names, by `rowKey`. */
+export interface SyncOutcome<V> {
+  /** The entities it leaves deleted. */
+  readonly gone: ReadonlySet<string>;
+  /** The row each other entity ends with: the newest of the batch and the one held. */
+  readonly rows: ReadonlyMap<string, SyncBaseRow<V>>;
 }
 
 /**
- * {@link syncBaseBatch} writing into `base` in place instead of a copy of `log.base`, and
- * returning a log over `base`. Internal to the kernel: only for a caller that owns `base` and has
- * not handed it out, since every log that shares the map sees the writes. `syncBaseBatch` is this
- * over a fresh copy, so the two cannot drift.
+ * Read a batch by the rules of {@link syncBaseBatch} over the rows held in `base`, changing nothing.
+ * Internal to the kernel, for `syncBaseBatch` and the coordinator, which stores what a batch
+ * collects before it adopts the batch.
  */
-export function syncBaseInto<V extends object>(
-  log: IntentLog<V>,
-  base: Map<EntityId, BaseRow<V>>,
+export function syncOutcome<V extends object>(
+  base: Pick<ReadonlyMap<string, SyncBaseRow<V>>, 'get'>,
   entries: ReadonlyArray<SyncBaseEntry<V>>
-): IntentLog<V> {
-  // Before the first write: `base` can be the caller's live map, which a throw must leave whole.
+): SyncOutcome<V> {
+  const rows = new Map<string, SyncBaseRow<V>>();
+  const gone = new Set<string>();
   for (const entry of entries) {
-    if (!('deleted' in entry)) assertStoredRevision(entry.entityId, entry.revision);
-  }
-  const synced = new Set<EntityId>();
-  const gone = new Set<EntityId>();
-  for (const entry of entries) {
-    const { entityId } = entry;
+    const key = rowKey(entry.entityTable, entry.entityId);
     if ('deleted' in entry) {
-      base.delete(entityId);
-      synced.delete(entityId);
-      gone.add(entityId);
+      rows.delete(key);
+      gone.add(key);
       continue;
     }
-    const { value, revision } = entry;
-    gone.delete(entityId);
-    synced.add(entityId);
-    const held = base.get(entityId);
-    if (held !== undefined && revision < held.revision) continue;
-    base.set(entityId, Object.freeze({ value, revision }));
-  }
-  // Every entity in the batch now holds its highest revision in `base`, so base and the GC gate
-  // agree on one revision per entity.
-  const intents = log.intents.filter((it) => {
-    if (gone.has(it.entityId)) return it.status !== 'confirmed';
-    const revision = synced.has(it.entityId) ? base.get(it.entityId)?.revision : undefined;
-    if (revision === undefined) return true;
-    return !(
-      it.status === 'confirmed' &&
-      it.serverRevision !== undefined &&
-      it.serverRevision <= revision
+    const { entityId, entityTable, value, revision } = entry;
+    assertStoredRevision(entityId, revision);
+    // A delete earlier in the batch took the row `base` holds.
+    const held = gone.delete(key) ? undefined : (rows.get(key) ?? base.get(key));
+    rows.set(
+      key,
+      held !== undefined && revision < held.revision
+        ? held
+        : Object.freeze({ entityId, entityTable, value, revision })
     );
-  });
-  return { base, intents, conflicts: log.conflicts, rejects: log.rejects };
+  }
+  return { gone, rows };
+}
+
+/** Write `outcome` into `base`, a map the caller owns and has not handed out. */
+export function writeOutcome<V>(base: Map<string, SyncBaseRow<V>>, outcome: SyncOutcome<V>): void {
+  for (const key of outcome.gone) base.delete(key);
+  for (const [key, row] of outcome.rows) base.set(key, row);
+}
+
+/** Whether a base row at `revision` carries the change of `confirmed`, a confirmed write. */
+function handedOff(confirmed: Intent<unknown>, revision: number | undefined): boolean {
+  return (
+    confirmed.serverRevision !== undefined &&
+    revision !== undefined &&
+    confirmed.serverRevision <= revision
+  );
 }
 
 /**
@@ -618,10 +640,12 @@ export function syncBaseInto<V extends object>(
  */
 export function project<V extends object>(
   log: IntentLog<V>,
+  entityTable: string,
   entityId: EntityId
 ): ProjectedEntity<V> | undefined {
-  const base = log.base.get(entityId);
-  const overlaying = overlayingIntents(log, entityId, base);
+  const key = rowKey(entityTable, entityId);
+  const base = log.base.get(key);
+  const overlaying = overlayingIntents(log, key, base);
   if (overlaying.length === 0) {
     return base === undefined
       ? undefined
@@ -629,12 +653,7 @@ export function project<V extends object>(
   }
   const insert =
     base === undefined
-      ? overlayingIntents(
-          log,
-          entityId,
-          base,
-          (it) => it.expectedRevision === BASELESS_REVISION
-        ).at(-1)
+      ? overlayingIntents(log, key, base, (it) => it.expectedRevision === BASELESS_REVISION).at(-1)
       : undefined;
   const baseValue = base?.value ?? (insert?.change as V | undefined);
   if (baseValue === undefined) return undefined;
@@ -689,18 +708,22 @@ export function findIntent<V extends object>(
  * in this selector's output).
  */
 export function collectGarbage<V extends object>(log: IntentLog<V>): ReadonlyArray<IntentId> {
-  const collected: IntentId[] = [];
-  for (const it of log.intents) {
-    if (it.status === 'superseded' || it.status === 'abandoned') {
-      collected.push(it.id);
-      continue;
-    }
-    if (it.status === 'confirmed' && it.serverRevision !== undefined) {
-      const baseRevision = log.base.get(it.entityId)?.revision;
-      if (baseRevision !== undefined && it.serverRevision <= baseRevision) collected.push(it.id);
-    }
-  }
-  return collected;
+  return garbageOver(log.intents, log.base);
+}
+
+/** {@link collectGarbage} over `intents` and the rows `base` gives. Internal to the kernel. */
+export function garbageOver<V extends object>(
+  intents: ReadonlyArray<Intent<Partial<V>>>,
+  base: Pick<ReadonlyMap<string, BaseRow<V>>, 'get'>
+): ReadonlyArray<IntentId> {
+  return intents
+    .filter(
+      (it) =>
+        it.status === 'superseded' ||
+        it.status === 'abandoned' ||
+        (it.status === 'confirmed' && handedOff(it, base.get(entityKey(it))?.revision))
+    )
+    .map((it) => it.id);
 }
 
 // ── internals ───────────────────────────────────────────────────────────────
@@ -755,8 +778,8 @@ function acrossOwnWrite(expectedRevision: number, from: number, to: number): num
  * question already asked while leaving the submitted question unchanged. A revision is never
  * lowered, so a late/out-of-order ack is a no-op rather than a regression of the watermark.
  *
- * The coordinator persists the rebased `expectedRevision` together with the ack (`rebasedIds`,
- * `IntentPersistence.update`), so a reload between the ack and the sibling's flush replays the
+ * The coordinator persists the rebased `expectedRevision` together with the ack (`rebasedIds`), in
+ * one `IntentPersistence.write`, so a reload between the ack and the sibling's flush replays the
  * rebased value.
  */
 function rebaseOnAck<V extends object>(
@@ -765,7 +788,7 @@ function rebaseOnAck<V extends object>(
   result: ServerResult<V>
 ): Intent<Partial<V>> {
   if (result.type !== 'ack' || !result.rebaseSiblings) return it;
-  if (it.entityId !== target.entityId || it.status !== 'queued') return it;
+  if (it.status !== 'queued' || entityKey(it) !== entityKey(target)) return it;
   const expectedRevision = acrossOwnWrite(
     it.expectedRevision,
     target.expectedRevision,
@@ -777,10 +800,10 @@ function rebaseOnAck<V extends object>(
 
 /**
  * Intents the submit port has been handed at least once (see `requeue`), which `supersededBy`
- * never selects while they are queued. Every copy of a marked intent (`submit`, `unsubmit`,
- * `rebaseOnAck`) is marked too. Held out of band like {@link provenRevision}, keyed by the frozen
- * intent, because the fact is not part of the exported `Intent` shape. Durably it is the row's
- * status: the coordinator leaves the row `pending` when it requeues the intent in memory, and boot
+ * never selects while they are queued. Every copy of a marked intent (`submit`, `rebaseOnAck`) is
+ * marked too, except the one `release` makes. Held out of band like {@link provenRevision}, keyed
+ * by the frozen intent, because the fact is not part of the exported `Intent` shape. Durably it is
+ * the row's status: the coordinator leaves the row `pending` when it requeues the intent in memory, and boot
  * `requeue`s every `pending` row, which marks it again.
  */
 const sentIntents = new WeakSet<object>();
@@ -791,11 +814,38 @@ function carrySent<T extends object>(it: object, next: T): T {
   return next;
 }
 
+/**
+ * Whether the submit port was handed `it` and the server's answer is still open: it is on the wire,
+ * or queued again after a failed attempt, which a later flush repeats by its id.
+ */
+export function awaitsAnswer(it: Intent<unknown>): boolean {
+  return it.status === 'pending' || (it.status === 'queued' && sentIntents.has(it));
+}
+
 /** `it` as `queued`, marked sent. */
 function sentCopy<V extends object>(it: Intent<Partial<V>>): Intent<Partial<V>> {
   const queued = Object.freeze({ ...it, status: 'queued' as const });
   sentIntents.add(queued);
   return queued;
+}
+
+/**
+ * Take a queued intent for the submit port before its row says `pending`: it stays `queued`, marked
+ * sent, so no later write supersedes it while the claim is stored. `submit` follows once it is, or
+ * {@link release} when it could not be. Internal to the kernel, for the coordinator.
+ */
+export function claim<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
+  return transition(log, intentId, (it) => (it.status === 'queued' ? sentCopy(it) : it));
+}
+
+/**
+ * Undo {@link claim} for an intent the submit port has never been handed: without the sent mark, a
+ * later write to the same keys supersedes it again.
+ */
+export function release<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
+  return transition(log, intentId, (it) =>
+    it.status === 'queued' ? Object.freeze({ ...it }) : it
+  );
 }
 
 /**
@@ -829,13 +879,13 @@ const provenRevision = new WeakSet<object>();
  */
 function rebaseOnOwnConfirmed<V extends object>(
   log: IntentLog<V>,
-  entityId: EntityId,
+  key: string,
   expectedRevision: number
 ): number {
-  const baseRevision = log.base.get(entityId)?.revision ?? Number.NEGATIVE_INFINITY;
+  const baseRevision = log.base.get(key)?.revision ?? Number.NEGATIVE_INFINITY;
   let rebased = expectedRevision;
   for (const it of log.intents) {
-    if (it.entityId !== entityId || it.status !== 'confirmed' || !provenRevision.has(it)) continue;
+    if (it.status !== 'confirmed' || !provenRevision.has(it) || entityKey(it) !== key) continue;
     if (it.serverRevision !== undefined && baseRevision < it.serverRevision) {
       rebased = acrossOwnWrite(rebased, it.expectedRevision, it.serverRevision);
     }
@@ -861,13 +911,13 @@ function transition<V extends object>(
 }
 
 /**
- * Every overlaying intent for `entityId`, among those `include` accepts, oldest first by `ts`
- * (equal `ts` keep log order, so the later-appended write layers on top; `createIntent` keeps `ts`
- * strictly increasing, so only a log built some other way has ties).
+ * Every overlaying intent for the entity of `key`, among those `include` accepts, oldest first by
+ * `ts` (equal `ts` keep log order, so the later-appended write layers on top; `createIntent` keeps
+ * `ts` strictly increasing, so only a log built some other way has ties).
  */
 function overlayingIntents<V extends object>(
   log: IntentLog<V>,
-  entityId: EntityId,
+  key: string,
   base: BaseRow<V> | undefined,
   include: (it: Intent<Partial<V>>) => boolean = () => true
 ): ReadonlyArray<Intent<Partial<V>>> {
@@ -875,7 +925,7 @@ function overlayingIntents<V extends object>(
   return log.intents
     .filter(
       (it) =>
-        it.entityId === entityId &&
+        entityKey(it) === key &&
         include(it) &&
         (it.status === 'queued' ||
           it.status === 'pending' ||

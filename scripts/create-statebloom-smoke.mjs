@@ -1,22 +1,30 @@
 #!/usr/bin/env node
 // Local-pack smoke test for create-statebloom: packs every StateBloom package the scaffold reaches
-// (`PACKAGES` in scripts/lib/create-local.mjs), scaffolds a project with the real `create-statebloom`
-// code path, installs the tarballs into it the way an external consumer would, and checks that the
-// project builds, lints, tests and runs. It is the only place the shipped template's own tests are
-// executed. The pack, scaffold and pin steps are `createLocalProject`, the function behind
+// (`PACKAGES` in scripts/lib/create-local.mjs), scaffolds both projects, the application and the
+// `--minimal` one, with the real `create-statebloom` code path, installs the tarballs into them the way
+// an external consumer would, and checks that each builds, lints, tests and runs. It is the only place
+// the shipped templates' own tests are executed. The pack, scaffold and pin steps are
+// `createLocalProject`, the function behind
 // `pnpm create:local`, the command Getting Started's "Today, from a checkout" block prints
 // (scripts/lib/checkout-steps.mjs); getting-started-install.test.ts keeps the two in step.
 //
-// Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). CI runs it
+// Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). `app` or
+// `minimal` as an argument checks that project alone. CI runs it
 // in the smoke job on `.node-version` and in the smoke-minimum-node job on the oldest
 // supported Node (.github/workflows/ci.yml); `pnpm check` leaves it out because it installs packages
-// and drives a browser. Needs pnpm, curl and the root devDependency `@playwright/test` with Chromium
-// installed (this script does not install browsers).
+// and drives a browser. Needs pnpm, curl and the root devDependency `@playwright/test` with Chromium,
+// Firefox and WebKit installed (this script does not install browsers). `STATEBLOOM_ENGINES=chromium`
+// runs the preview step, and the dev step of the application, in that engine alone; the other browser
+// steps use Chromium only.
 // Exit: 0 when every step passes and the scratch directory is removed; 1 on the first failing step,
 // which is named, with the scratch directory kept. Both end with a greppable `{"verdict": ...}` line.
 //
-// Steps: build -> pack -> scaffold -> pin-tarballs -> install -> strict-layout -> typecheck -> lint
-// -> template-diagnostics -> test -> verify -> build-template -> verify-no-hmr -> boot -> hmr-browser.
+// Steps: build -> pack, then for each project: scaffold -> pin-tarballs -> install -> strict-layout ->
+// typecheck -> lint -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot. The minimal
+// project also has template-diagnostics, planted mistakes in verify, and hmr-browser: they check the
+// tools both projects share, on the smaller one. The application then follows the docs page "From a
+// brand to an app" with the files that page prints (site/brand-guide/): guide-theme -> guide-edits ->
+// guide-verify -> guide-build -> guide-preview.
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
@@ -34,6 +42,10 @@
 //     packages are exempt there and reach the install as tarballs anyway.
 //   - hmr-browser edits hello-counter.ts on disk and requires a Vite `update` (no `full-reload`),
 //     the edited markup on screen, and the count from before the edit.
+//   - preview serves the production build with the scaffold's `vite preview` and uses the page in each
+//     engine: the policy has to be sent, nothing may break it, and the page has to work. For the
+//     application that is scripts/lib/scaffold-app.mjs, which also runs, in a short form, against the
+//     dev server in boot.
 //   - verify runs the scaffold's `npm run verify` (statebloom-verify) green, with and without
 //     --browser, then plants one mistake per rung and requires that rung to fail with its fix.
 //     --browser finds Playwright, Vite and axe-core only in `node_modules` directories from the app's
@@ -56,18 +68,15 @@ import {
   repoRoot,
   runInherit,
 } from './lib/create-local.mjs';
+import { checkBrandedApp, checkScaffoldApp } from './lib/scaffold-app.mjs';
+import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import {
   buildFindingsFixture,
-  cleanPhaseFiles,
   compareFindings,
-  FIXTURE_CLEAN_PATH,
   FIXTURE_FINDINGS_PATH,
-  findingsPhaseFiles,
-  litAnalyzerCompleted,
-  parseLitAnalyzerCodeOutput,
-  parseTsserverFrames,
-  pluginFindingsFromDiagnostics,
+  parseTemplateFindings,
+  readmeFiles,
 } from './lib/template-diagnostics.mjs';
 
 const DEV_SERVER_READY_TIMEOUT_MS = 60_000;
@@ -258,15 +267,15 @@ async function hmrBrowserCheck(projectDir, url) {
 }
 
 /**
- * Boots `pnpm run dev --host --port 0` (port 0 = OS-assigned free port), parses the bound URL out
+ * Boots `pnpm run <script> --host --port 0`, for the `dev` or `preview` script (port 0 = OS-assigned free port), parses the bound URL out
  * of Vite's stdout (never assumed or hardcoded), curls it, runs `whileRunning(url)` against the
  * live server, then kills the exact PID `spawn` returned for this process group. It never kills by
  * `pkill -f` pattern: a pattern-matched kill inside a just-invoked script can match its own
  * wrapping shell process, which then looks like the target process failing.
  */
-async function bootCheck(projectDir, whileRunning) {
+async function bootCheck(projectDir, script, whileRunning) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('pnpm', ['run', 'dev', '--host', '--port', '0'], {
+    const child = spawn('pnpm', ['run', script, '--host', '--port', '0'], {
       cwd: projectDir,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true, // own process group, so cleanup can kill Vite's child too, still by exact pid
@@ -290,7 +299,7 @@ async function bootCheck(projectDir, whileRunning) {
       killProcessGroup();
       reject(
         new Error(
-          `dev server did not print a "Local:" URL within ${DEV_SERVER_READY_TIMEOUT_MS}ms. stdout so far:\n${stdoutBuf}`
+          `the ${script} server did not print a "Local:" URL within ${DEV_SERVER_READY_TIMEOUT_MS}ms. stdout so far:\n${stdoutBuf}`
         )
       );
     }, DEV_SERVER_READY_TIMEOUT_MS);
@@ -298,7 +307,7 @@ async function bootCheck(projectDir, whileRunning) {
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString('utf8');
       stdoutBuf += text;
-      process.stdout.write(`[dev] ${text}`);
+      process.stdout.write(`[${script}] ${text}`);
       if (settled) return;
 
       // Vite colours its banner when `CI` is set, putting escape sequences inside the URL itself.
@@ -330,7 +339,7 @@ async function bootCheck(projectDir, whileRunning) {
     });
 
     child.stderr.on('data', (chunk) => {
-      process.stderr.write(`[dev:stderr] ${chunk.toString('utf8')}`);
+      process.stderr.write(`[${script}:stderr] ${chunk.toString('utf8')}`);
     });
 
     child.on('error', (error) => {
@@ -346,7 +355,7 @@ async function bootCheck(projectDir, whileRunning) {
       clearTimeout(timer);
       reject(
         new Error(
-          `dev server exited early (code=${code}, signal=${signal}) before printing a "Local:" URL. stdout so far:\n${stdoutBuf}`
+          `the ${script} server exited early (code=${code}, signal=${signal}) before printing a "Local:" URL. stdout so far:\n${stdoutBuf}`
         )
       );
     });
@@ -393,173 +402,68 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
   console.log(`\n[verify-no-hmr] ${distDir} — no HMR injection markers found`);
 }
 
-/** Run the scaffold's own lit-analyzer over `src/` exactly as its `pnpm run lint` does, capturing the
- * report. Never throws on a non-zero exit; the caller decides what the exit means. */
-function runLitAnalyzer(projectDir) {
-  const result = spawnSync('pnpm', ['exec', 'lit-analyzer', '--noColor', 'src'], {
+/** Run the scaffold's own template check as its `pnpm run lint` does. Exit 2 means it did not run. */
+function runTemplateCheck(projectDir) {
+  const result = spawnSync('pnpm', ['exec', 'statebloom-templates'], {
     cwd: projectDir,
     encoding: 'utf8',
   });
   if (result.error) throw result.error;
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
-  process.stdout.write(output);
-  if (!litAnalyzerCompleted(output)) {
-    throw new Error(
-      `lit-analyzer exited ${result.status} without its "N problems in N files" summary — the tool ` +
-        'crashed rather than reported. If the output names ScriptTarget or a missing export, it ' +
-        "loaded a TypeScript 7 `typescript` package: check the template's typescript pin."
-    );
+  process.stdout.write(`${result.stdout}${result.stderr}`);
+  if (result.status !== 0 && result.status !== 1) {
+    throw new Error(`statebloom-templates exited ${result.status}: it could not check the project`);
   }
-  return { status: result.status, findings: parseLitAnalyzerCodeOutput(output) };
+  return { status: result.status, findings: parseTemplateFindings(result.stdout) };
 }
 
-/**
- * The editor half: start the scaffolded project's own TypeScript server (the process an editor
- * using the workspace TypeScript version starts), open each file, and collect the diagnostics
- * ts-lit-plugin contributes. tsserver loads tsconfig.json plugins only into a project it opens, so
- * this is the way to prove the plugin entry the scaffold ships loads and reports.
- */
-async function collectEditorPluginFindings(projectDir, relativePaths) {
-  const tsserverPath = join(projectDir, 'node_modules/typescript/lib/tsserver.js');
-  try {
-    await readFile(tsserverPath);
-  } catch {
-    throw new Error(
-      `${tsserverPath} does not exist — the installed typescript ships no tsserver (TypeScript 7 ` +
-        "does not), so ts-lit-plugin has no host. Check the template's typescript pin."
-    );
-  }
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [tsserverPath, '--disableAutomaticTypingAcquisition'], {
-      cwd: projectDir,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    child.stdout.setEncoding('utf8');
-    let buffered = '';
-    let stderr = '';
-    const pending = new Map();
-    const findings = [];
-    let seq = 0;
-    const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error(`tsserver did not answer within 120s. stderr:\n${stderr}`));
-    }, 120_000);
-    const send = (command, args) => {
-      seq += 1;
-      child.stdin.write(`${JSON.stringify({ seq, type: 'request', command, arguments: args })}\n`);
-      return seq;
-    };
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.stdout.on('data', (chunk) => {
-      const { messages, rest } = parseTsserverFrames(buffered + chunk);
-      buffered = rest;
-      for (const message of messages) {
-        if (message.type !== 'response' || !pending.has(message.request_seq)) continue;
-        const file = pending.get(message.request_seq);
-        pending.delete(message.request_seq);
-        if (!message.success) {
-          clearTimeout(timer);
-          child.kill();
-          reject(
-            new Error(`tsserver semanticDiagnosticsSync failed for ${file}: ${message.message}`)
-          );
-          return;
-        }
-        findings.push(...pluginFindingsFromDiagnostics(file, message.body));
-        if (pending.size === 0) {
-          clearTimeout(timer);
-          child.stdin.end(
-            `${JSON.stringify({ seq: seq + 1, type: 'request', command: 'exit' })}\n`
-          );
-          resolvePromise(findings);
-        }
-      }
-    });
-    for (const relativePath of relativePaths) {
-      const file = join(projectDir, relativePath);
-      send('open', { file, projectRootPath: projectDir });
-      pending.set(send('semanticDiagnosticsSync', { file }), relativePath);
-    }
-  });
-}
-
-function assertExactFindings(surface, actual, expected) {
+function assertExactFindings(actual, expected) {
   const { missing, unexpected } = compareFindings(actual, expected);
   if (missing.length === 0 && unexpected.length === 0) {
-    console.log(
-      `[template-diagnostics] ${surface}: all ${expected.length} expected finding(s), nothing else`
-    );
+    console.log(`[template-diagnostics] all ${expected.length} expected finding(s), nothing else`);
     return;
   }
   const describe = (findings) =>
     findings.map((f) => `  ${f.file}:${f.line} ${f.rule}`).join('\n') || '  (none)';
   throw new Error(
-    `${surface} did not report exactly the planted findings.\n` +
+    'statebloom-templates did not report exactly the planted findings.\n' +
       `missing (planted, not reported):\n${describe(missing)}\n` +
       `unexpected (reported, not planted):\n${describe(unexpected)}`
   );
 }
 
 /**
- * Prove the scaffold's template diagnostics work in a real install outside this workspace,
- * through both of its surfaces: the lit-analyzer CLI (`pnpm run lint`, CI) and ts-lit-plugin in
- * the project's TypeScript server (the editor). Fixtures and the reasoning behind their shape live
- * in scripts/lib/template-diagnostics.mjs. Every planted file is removed afterwards, pass or fail,
- * so the steps after this one see the scaffold exactly as shipped.
- *
- *   1. Clean phase: a custom element declared the way the scaffold README teaches, used from a
- *      template with a typed property binding and a declared event, alongside the scaffold's own
- *      <sb-hello-counter>: lit-analyzer must exit 0 with no findings. This covers "known custom
- *      elements produce no unknown-tag noise".
- *   2. Findings phase: one planted violation per line (unknown attribute, incompatible binding,
- *      unknown native and custom event, unregistered tag, missing import, unknown property):
- *      lit-analyzer must exit non-zero and report exactly those, and tsserver must report the same
- *      set through the plugin, with nothing from the clean template.
+ * Prove the scaffold's template diagnostics work in a real install outside this workspace
+ * (scripts/lib/template-diagnostics.mjs has the fixtures and why they are shaped this way):
+ *   1. The modules the scaffold's README shows are planted as they are printed there. They must pass
+ *      `tsc` and give no finding.
+ *   2. One mistake per line is planted beside them. Each must be reported, and nothing else.
+ * Every planted file is removed afterwards, pass or fail, so the steps after this one see the scaffold
+ * exactly as shipped.
  */
 async function templateDiagnosticsCheck(projectDir) {
   const planted = [];
-  const plant = async (files) => {
-    for (const [relativePath, source] of Object.entries(files)) {
-      await writeFile(join(projectDir, relativePath), source, 'utf8');
-      planted.push(relativePath);
-    }
+  const plant = async (path, source) => {
+    planted.push(path);
+    await writeFile(join(projectDir, path), source, 'utf8');
   };
   try {
-    await plant(cleanPhaseFiles());
-    console.log('\n[template-diagnostics] clean phase: lit-analyzer src');
-    const clean = runLitAnalyzer(projectDir);
-    if (clean.status !== 0 || clean.findings.length > 0) {
-      throw new Error(
-        `lit-analyzer reported ${clean.findings.length} finding(s) (exit ${clean.status}) on the ` +
-          'clean fixture — declared custom elements must produce no findings'
-      );
+    const readme = await readFile(join(projectDir, 'README.md'), 'utf8');
+    for (const [path, source] of Object.entries(readmeFiles(readme))) await plant(path, source);
+    console.log("\n[template-diagnostics] the README's own code");
+    runInherit('pnpm', ['run', 'typecheck'], projectDir);
+    const clean = runTemplateCheck(projectDir);
+    if (clean.status !== 0) {
+      throw new Error("statebloom-templates reported the README's own code");
     }
 
-    await plant(findingsPhaseFiles());
-    const { expected } = buildFindingsFixture();
-    console.log('\n[template-diagnostics] findings phase: lit-analyzer src');
-    const cli = runLitAnalyzer(projectDir);
-    if (cli.status === 0) {
-      throw new Error('lit-analyzer exited 0 with planted template errors present');
-    }
-    assertExactFindings('lit-analyzer CLI', cli.findings, expected);
-
-    console.log('\n[template-diagnostics] findings phase: ts-lit-plugin via the project tsserver');
-    const editor = await collectEditorPluginFindings(projectDir, [
-      FIXTURE_CLEAN_PATH,
-      FIXTURE_FINDINGS_PATH,
-    ]);
-    assertExactFindings('ts-lit-plugin (tsserver)', editor, expected);
+    const { source, expected } = buildFindingsFixture();
+    await plant(FIXTURE_FINDINGS_PATH, source);
+    console.log('\n[template-diagnostics] planted mistakes');
+    const { findings, status } = runTemplateCheck(projectDir);
+    if (status === 0) throw new Error('statebloom-templates passed planted template errors');
+    assertExactFindings(findings, expected);
   } finally {
-    for (const relativePath of planted) {
-      await rm(join(projectDir, relativePath), { force: true });
-    }
+    for (const path of planted) await rm(join(projectDir, path), { force: true });
   }
 }
 
@@ -577,7 +481,7 @@ const VERIFY_SEEDS = [
   {
     rung: 'template',
     seed: "import { html } from '@statebloom/view';\nexport const view = html`<sb-not-registered></sb-not-registered>`;\n",
-    expect: ['no-unknown-tag-name', 'register the element with defineView({ tag })'],
+    expect: ['unknown-tag', 'register the element with defineView({ tag })'],
   },
   {
     rung: 'lint',
@@ -608,7 +512,11 @@ const VERIFY_SEEDS = [
   {
     rung: 'browser',
     browser: true,
-    index: withBeforeClose('main', '<p style="color: #777; background: #888">low contrast</p>'),
+    // Old color attributes: the scaffold's policy refuses a `style` attribute.
+    index: withBeforeClose(
+      'main',
+      '<table bgcolor="#888888"><tr><td><font color="#777777">low contrast</font></td></tr></table>'
+    ),
     expect: ['axe color-contrast', 'Fix: Resolve any one of:'],
   },
 ];
@@ -645,12 +553,17 @@ function installPlaywrightInApp(projectDir) {
 /**
  * The scaffold passes `npm run verify` as shipped; `--browser` reports Playwright missing until the
  * app installs it, even with this repository's copy on NODE_PATH; then it passes with Playwright
- * installed, and each planted mistake stops the ladder at its own rung with its fix printed.
+ * installed, and each mistake of `seeds` stops the ladder at its own rung with its fix printed.
  * Planted files and index.html are restored after each seed, pass or fail.
  */
-async function verifyCheck(projectDir) {
+async function verifyCheck(projectDir, seeds) {
   console.log('\n[verify] pnpm run verify');
-  runInherit('pnpm', ['run', 'verify'], projectDir);
+  const shipped = runVerify(projectDir, []);
+  if (shipped.status !== 0)
+    throw new Error('the scaffold does not pass statebloom-verify as shipped');
+  if (shipped.output.includes('was not loaded')) {
+    throw new Error('statebloom-verify did not load every script of the scaffold as shipped');
+  }
   console.log('\n[verify] statebloom-verify --browser before Playwright is installed in the app');
   const missing = runVerify(projectDir, ['--browser'], {
     NODE_PATH: join(repoRoot, 'node_modules'),
@@ -673,7 +586,7 @@ async function verifyCheck(projectDir) {
   }
   const indexPath = join(projectDir, 'index.html');
   const index = await readFile(indexPath, 'utf8');
-  for (const { rung, seed, index: editIndex, browser, expect } of VERIFY_SEEDS) {
+  for (const { rung, seed, index: editIndex, browser, expect } of seeds) {
     console.log(`\n[verify] planted mistake for the ${rung} rung`);
     try {
       if (seed !== undefined) await writeFile(join(projectDir, VERIFY_SEED_PATH), seed, 'utf8');
@@ -695,9 +608,172 @@ async function verifyCheck(projectDir) {
   }
 }
 
+const BRAND_GUIDE_DIR = join(repoRoot, 'site/brand-guide');
+
+/** Replaces `find` in a file of the project with `replacement`, and fails when `find` is not there. */
+async function editProject(projectDir, path, find, replacement) {
+  const file = join(projectDir, path);
+  const source = await readFile(file, 'utf8');
+  if (!source.includes(find))
+    throw new Error(`the guide edits ${path} at "${find}", which is gone`);
+  await writeFile(
+    file,
+    source.replace(find, () => replacement),
+    'utf8'
+  );
+}
+
+/**
+ * Follows the docs page "From a brand to an app" on the new application: each command it prints and
+ * each file it has the reader write, then the application in real browsers against the brand file.
+ */
+async function brandGuide(projectDir, onStep) {
+  const read = (name) => readFile(join(BRAND_GUIDE_DIR, name), 'utf8');
+
+  onStep('guide-theme');
+  const brandFile = await read('brand.json');
+  await writeFile(join(projectDir, 'brand.json'), brandFile, 'utf8');
+  const [command, ...args] = (await read('theme-command.sh')).trim().split(' ');
+  console.log(`\n[guide-theme] ${command} ${args.join(' ')}`);
+  const run = spawnSync(command, args, { cwd: projectDir, encoding: 'utf8' });
+  if (run.error) throw run.error;
+  process.stdout.write(`${run.stdout}${run.stderr}`);
+  if (run.status !== 0) throw new Error(`the theme command exited with code ${run.status}`);
+  if (run.stdout.trim() !== (await read('report.txt')).trim()) {
+    throw new Error(
+      'the theme command printed another report than the guide shows (site/brand-guide/report.txt)'
+    );
+  }
+
+  onStep('guide-edits');
+  await writeFile(join(projectDir, 'src/brand-card.ts'), await read('brand-card.ts'), 'utf8');
+  const themeSwitch = "import './theme-switch';\n";
+  await editProject(
+    projectDir,
+    'src/app.ts',
+    themeSwitch,
+    `${themeSwitch}${await read('app-import.ts')}`
+  );
+  const css = await readFile(join(projectDir, 'src/app.css'), 'utf8');
+  await writeFile(join(projectDir, 'src/app.css'), `${css}${await read('brand-card.css')}`, 'utf8');
+  await editProject(
+    projectDir,
+    'index.html',
+    '<html lang="en">',
+    (await read('html-tag.html')).trim()
+  );
+  const page = '<div id="page"></div>';
+  await editProject(projectDir, 'index.html', page, `${page}\n${await read('brand-card.html')}`);
+
+  onStep('guide-verify');
+  console.log('\n[guide-verify] pnpm run verify');
+  runInherit('pnpm', ['run', 'verify'], projectDir);
+
+  onStep('guide-build');
+  console.log('\n[guide-build] pnpm run build');
+  runInherit('pnpm', ['run', 'build'], projectDir);
+
+  onStep('guide-preview');
+  const { color, font, radius } = JSON.parse(brandFile);
+  const brand = {
+    accent: color.brand.primary.$value,
+    font: font.body.$value[0],
+    radius: radius.control.$value.value,
+  };
+  await bootCheck(projectDir, 'preview', (url) => checkBrandedApp(url, brand));
+}
+
+/** What is checked on one of the two projects only. */
+const PROJECTS = {
+  app: {
+    minimal: false,
+    seeds: [],
+    preview: (url) => checkScaffoldApp(url),
+    dev: (url) => checkScaffoldApp(url, { quick: true }),
+    then: brandGuide,
+  },
+  minimal: {
+    minimal: true,
+    seeds: VERIFY_SEEDS,
+    preview: (url) => checkScaffoldPolicy(url),
+    dev: async (url, projectDir, onStep) => {
+      onStep('hmr-browser');
+      console.log(`\n[hmr-browser] ${url}: edit src/hello-counter.ts in a headless browser`);
+      await hmrBrowserCheck(projectDir, url);
+    },
+  },
+};
+
+/** Installs, checks, builds and runs one scaffolded project. `onStep` is told each step. */
+async function checkProject(projectDir, project, onStep) {
+  onStep('install');
+  console.log('\n[install] pnpm install --prefer-offline (release-age cooldown from pin-tarballs)');
+  runInherit('pnpm', ['--version'], projectDir);
+  installInApp(projectDir, ['--prefer-offline']);
+
+  onStep('strict-layout');
+  await assertStrictLayout(projectDir);
+
+  onStep('typecheck');
+  console.log('\n[typecheck] pnpm run typecheck');
+  runInherit('pnpm', ['run', 'typecheck'], projectDir);
+
+  onStep('lint');
+  console.log('\n[lint] pnpm run lint');
+  runInherit('pnpm', ['run', 'lint'], projectDir);
+
+  // After `lint` (which checks the shipped templates and finds nothing) and before `test`, which must
+  // see the scaffold without the planted fixtures; templateDiagnosticsCheck removes them on the way
+  // out. The fixtures are the code of the minimal project's README.
+  if (project.minimal) {
+    onStep('template-diagnostics');
+    await templateDiagnosticsCheck(projectDir);
+  }
+
+  // After lint and before build-template. The sequence runs static and cheap checks first, then
+  // behaviour, then the production artifact: `test` runs vitest against the scaffold's source,
+  // so it needs no `dist/`, and a broken behavioural contract is worth reporting before paying
+  // for a production build. It also keeps the two steps that consume `dist/` (build-template,
+  // verify-no-hmr) adjacent.
+  //
+  // This step is the only gate that runs the template's suites (src/*.test.ts, the
+  // *.a11y.test.ts files included). A devDependency that is installed but never run cannot be
+  // told apart from one that does not work.
+  onStep('test');
+  console.log('\n[test] pnpm run test');
+  runInherit('pnpm', ['run', 'test'], projectDir);
+
+  // After `test`, on the scaffold exactly as shipped: the one-command ladder adopters run.
+  onStep('verify');
+  await verifyCheck(projectDir, project.seeds);
+
+  onStep('build-template');
+  console.log('\n[build-template] pnpm run build');
+  runInherit('pnpm', ['run', 'build'], projectDir);
+
+  onStep('verify-no-hmr');
+  await verifyProductionBuildHasNoHmr(projectDir);
+
+  onStep('preview');
+  console.log('\n[preview] pnpm run preview --host --port 0');
+  await bootCheck(projectDir, 'preview', project.preview);
+
+  onStep('boot');
+  console.log('\n[boot] pnpm run dev --host --port 0');
+  await bootCheck(projectDir, 'dev', (url) => project.dev(url, projectDir, onStep));
+
+  // Last, because it changes the project.
+  await project.then?.(projectDir, onStep);
+}
+
 const SCRATCH_PREFIX = 'create-statebloom-smoke-';
 
 async function main() {
+  const names = process.argv.slice(2);
+  const unknown = names.find((name) => !Object.hasOwn(PROJECTS, name));
+  if (unknown !== undefined) {
+    throw new Error(`unknown project "${unknown}"; name app or minimal, or neither for both`);
+  }
   // Reclaim old preserved scratch dirs from earlier failed runs before creating this run's
   // own. See scratch-dir-retention.mjs for why this is count-based and scoped to this exact prefix.
   await sweepPreservedScratchDirs({ prefix: SCRATCH_PREFIX, root: tmpdir() });
@@ -706,77 +782,30 @@ async function main() {
   console.log(`[create-statebloom-smoke] scratch root: ${scratchRoot}`);
 
   const tarballDir = join(scratchRoot, 'tarballs');
-  const projectDir = join(scratchRoot, 'scaffold-project');
 
   let failedStep = null;
   try {
     failedStep = 'build';
     await buildPackages();
 
-    // pack, scaffold, pin-tarballs: the steps `pnpm create:local` runs for a reader.
-    await createLocalProject(projectDir, tarballDir, {
-      onStep: (step) => {
-        failedStep = step;
-      },
-    });
-    failedStep = 'scaffold';
+    let tarballs;
+    for (const name of names.length > 0 ? names : Object.keys(PROJECTS)) {
+      console.log(`\n[create-statebloom-smoke] project: ${name}`);
+      const project = PROJECTS[name];
+      const projectDir = join(scratchRoot, name);
+      const onStep = (step) => {
+        failedStep = `${name}: ${step}`;
+      };
+      // pack, scaffold, pin-tarballs: the steps `pnpm create:local` runs for a reader.
+      tarballs = await createLocalProject(projectDir, tarballDir, {
+        minimal: project.minimal,
+        onStep,
+        tarballs,
+      });
+      await checkProject(projectDir, project, onStep);
+    }
+    failedStep = 'scaffold through a .bin symlink';
     await scaffoldViaBinSymlink(scratchRoot);
-
-    failedStep = 'install';
-    console.log(
-      '\n[install] pnpm install --prefer-offline (release-age cooldown from pin-tarballs)'
-    );
-    runInherit('pnpm', ['--version'], projectDir);
-    installInApp(projectDir, ['--prefer-offline']);
-
-    failedStep = 'strict-layout';
-    await assertStrictLayout(projectDir);
-
-    failedStep = 'typecheck';
-    console.log('\n[typecheck] pnpm run typecheck');
-    runInherit('pnpm', ['run', 'typecheck'], projectDir);
-
-    failedStep = 'lint';
-    console.log('\n[lint] pnpm run lint');
-    runInherit('pnpm', ['run', 'lint'], projectDir);
-
-    // After `lint` (which runs lit-analyzer over the shipped templates and finds nothing) and
-    // before `test`, which must see the scaffold without the planted fixtures;
-    // templateDiagnosticsCheck removes them on the way out.
-    failedStep = 'template-diagnostics';
-    await templateDiagnosticsCheck(projectDir);
-
-    // After lint and before build-template. The sequence runs static and cheap checks first, then
-    // behaviour, then the production artifact: `test` runs vitest against the scaffold's source,
-    // so it needs no `dist/`, and a broken behavioural contract is worth reporting before paying
-    // for a production build. It also keeps the two steps that consume `dist/` (build-template,
-    // verify-no-hmr) adjacent.
-    //
-    // This step is the only gate that runs the template's suites (src/*.test.ts, the
-    // *.a11y.test.ts files included). A devDependency that is installed but never run cannot be
-    // told apart from one that does not work.
-    failedStep = 'test';
-    console.log('\n[test] pnpm run test');
-    runInherit('pnpm', ['run', 'test'], projectDir);
-
-    // After `test`, on the scaffold exactly as shipped: the one-command ladder adopters run.
-    failedStep = 'verify';
-    await verifyCheck(projectDir);
-
-    failedStep = 'build-template';
-    console.log('\n[build-template] pnpm run build');
-    runInherit('pnpm', ['run', 'build'], projectDir);
-
-    failedStep = 'verify-no-hmr';
-    await verifyProductionBuildHasNoHmr(projectDir);
-
-    failedStep = 'boot';
-    console.log('\n[boot] pnpm run dev --host --port 0');
-    await bootCheck(projectDir, async (url) => {
-      failedStep = 'hmr-browser';
-      console.log(`\n[hmr-browser] ${url}: edit src/hello-counter.ts in a headless browser`);
-      await hmrBrowserCheck(projectDir, url);
-    });
 
     failedStep = null;
     console.log(`\n[create-statebloom-smoke] all steps passed — cleaning up ${scratchRoot}`);

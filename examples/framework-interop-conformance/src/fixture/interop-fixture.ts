@@ -5,9 +5,9 @@
 // easier component. Everything the ten required scenarios need is folded into this one element,
 // and each declaration below names the scenario it exists for.
 //
-// Built on `@statebloom/view/view`, the lean entry, not the root barrel, so this package's evidence
-// is about the entry an adopter is told to import.
-import { defineView, html, signal } from '@statebloom/view/view';
+// Built on the root entry of `@statebloom/view`, so this package's evidence is about the entry an
+// adopter is told to import.
+import { defineView, html, signal } from '@statebloom/view';
 
 export const INTEROP_FIXTURE_TAG = 'sb-interop-fixture';
 
@@ -22,10 +22,8 @@ export interface FixtureConfig {
    * This field is not a top-level `on*` prop, and that is the point. A top-level `onCountChange` is
    * intercepted by the framework hosts and never arrives, while a plain object prop is delivered
    * by reference. Those two facts together predict that a callback carried inside the object
-   * survives, and this field lets the matrix measure it instead of predicting it. StateBloom's
-   * published catalog takes its callbacks this way (`configuration: { onChange }` on every
-   * `@statebloom/ui` primitive), so this path decides whether the catalog is exposed to the
-   * collision at all.
+   * survives, and this field lets the matrix measure it instead of predicting it. The
+   * published elements take functions this way, such as the `cell` of a column of `sb-table`.
    *
    * Optional so the other scenarios' `CONFIG` stays valid unchanged.
    */

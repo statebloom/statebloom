@@ -19,6 +19,7 @@
   "files": [
     "bin",
     "template",
+    "template-app",
     "LICENSE",
     "NOTICE",
     "!bin/**/*.test.*",
@@ -26,13 +27,14 @@
     "!bin/.tsbuildinfo"
   ],
   "scripts": {
-    "build": "tsc",
-    "prepack": "rm -rf bin && tsc",
-    "clean-dist": "rm -rf bin",
+    "build": "tsc && node ../../scripts/lib/vendor-view.mjs",
+    "prepack": "pnpm run clean-dist && pnpm run build",
+    "clean-dist": "rm -rf bin template/vendor",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
+    "@statebloom/view": "workspace:*",
     "@types/node": "^26.6.5",
     "typescript": "^7.1.2"
   }

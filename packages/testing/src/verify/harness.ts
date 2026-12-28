@@ -1,7 +1,7 @@
 // The boot harness `statebloom-verify` writes into the app (under `node_modules/.cache/`) and runs
 // with the app's own Vitest: a config that reuses the app's `vite.config.*` (so its plugins and
 // aliases apply, as under `npm run dev`) and one test that loads `index.html` into a DOM, imports
-// its module scripts, records what the page logged, threw and left unregistered, scans it with
+// its script files, records what the page logged, threw and left unregistered, scans it with
 // axe-core, and writes a `BootReport` (report.ts) as JSON. The test never fails on what it finds;
 // cli.ts reads the report and decides. The files sit inside the app because Vite serves and
 // resolves modules from the project root: a test file outside it cannot be loaded, and its bare
@@ -55,8 +55,9 @@ export default {
 `;
 
 export const HARNESS_TEST_SOURCE = `// Written by statebloom-verify on every run; edits are overwritten.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInThisContext } from 'node:vm';
 import { test } from 'vitest';
 
 const root = process.env.${ENV_ROOT};
@@ -73,6 +74,15 @@ async function importOptional(specifier) {
     if (String(error).includes(specifier)) return undefined;
     throw error;
   }
+}
+
+// The app's file behind a classic script, where the dev server finds it: in public/, else beside
+// index.html. Undefined for an inline script, data in a <script> and another origin's script.
+function classicScriptFile(script) {
+  const src = script.getAttribute('src');
+  if (src === null || !['', 'text/javascript'].includes(script.type)) return undefined;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(src)) return undefined;
+  return ['public', '.'].map((dir) => join(root, dir, src.split('?')[0])).find((file) => existsSync(file));
 }
 
 test('statebloom-verify boot', async () => {
@@ -111,18 +121,32 @@ test('statebloom-verify boot', async () => {
       document.documentElement.setAttribute(name, value);
     }
     // Detach the page's <script> elements before copying, so the DOM never runs them itself;
-    // the loop below imports each module script once, under the harness's own error capture.
+    // the loops below run each script once, under the harness's own error capture: the classic ones
+    // first, since a browser defers a module script.
     const scripts = [...page.querySelectorAll('script')];
     for (const script of scripts) script.remove();
     for (const part of ['head', 'body']) {
       document[part].replaceChildren(...[...page[part].childNodes].map((n) => document.importNode(n, true)));
     }
+    const modules = [];
     for (const script of scripts) {
       const src = script.getAttribute('src');
-      if (script.type !== 'module' || src === null) {
+      if (script.type === 'module' && src !== null) {
+        modules.push(src);
+        continue;
+      }
+      const file = classicScriptFile(script);
+      if (file === undefined) {
         report.skippedScripts.push(src ?? 'an inline <script>');
         continue;
       }
+      try {
+        runInThisContext(readFileSync(file, 'utf8'), { filename: file });
+      } catch (error) {
+        report.loadErrors.push({ src, error: text(error) });
+      }
+    }
+    for (const src of modules) {
       try {
         await import(/* @vite-ignore */ join(root, src.split('?')[0]));
       } catch (error) {

@@ -4,137 +4,42 @@
 // survives the death of its worker, and after `wipe()` nothing the store wrote may be left for
 // script on the origin to read. The storage scan does not know PGlite's names, so these tests
 // also fail when a PGlite release stores a data directory elsewhere than `removeDataDir` expects.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
-import {
-  chromium,
-  firefox,
-  webkit,
-  type Browser,
-  type BrowserContext,
-  type BrowserType,
-  type Page,
-} from '@playwright/test';
-import { build } from 'vite';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { chromium, firefox, webkit, type Page } from '@playwright/test';
+import { describe, expect, it } from 'vitest';
 
 import type { Harness, Stored } from './__fixtures__/data-dir/page.js';
+import { browserSuite, serveStorePage } from './test/store-browser.js';
 import { scaledTimeout as scaled } from './test/timeout-scale.js';
 
 declare const harness: Harness; // in the page: the functions given to `evaluate` run there
 
-const fixture = (name: string): string =>
-  fileURLToPath(new URL(`./__fixtures__/data-dir/${name}`, import.meta.url));
+const EMPTY: Stored = { databases: [], directories: [], hasMarker: false, registered: [] };
 
-const CONTENT_TYPES: Record<string, string> = {
-  html: 'text/html',
-  js: 'text/javascript',
-  wasm: 'application/wasm',
-};
+const served = serveStorePage();
 
-const EMPTY: Stored = { databases: [], directories: [], hasMarker: false };
-
-let server: Server;
-let origin: string;
-
-beforeAll(async () => {
-  const result = await build({
-    configFile: false,
-    envFile: false,
-    logLevel: 'silent',
-    root: fixture('.'),
-    build: {
-      write: false,
-      target: 'esnext',
-      minify: false,
-      rollupOptions: {
-        input: { page: fixture('page.ts'), worker: fixture('store.worker.ts') },
-        output: { entryFileNames: '[name].js' },
-      },
-    },
-  });
-  const files = new Map<string, string | Uint8Array>([
-    ['/', '<!doctype html><title>data-dir</title><script type="module" src="/page.js"></script>'],
-  ]);
-  for (const { output } of [result].flat() as { output: BuiltFile[] }[]) {
-    for (const file of output) files.set(`/${file.fileName}`, file.code ?? file.source ?? '');
-  }
-  server = createServer((req, res) => {
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    const body = files.get(path);
-    const extension = path === '/' ? 'html' : (path.split('.').at(-1) ?? '');
-    res.statusCode = body === undefined ? 404 : 200;
-    res.setHeader('content-type', CONTENT_TYPES[extension] ?? 'application/octet-stream');
-    res.end(body);
-  });
-  const { promise, resolve } = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', resolve);
-  await promise;
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}, scaled(60_000));
-
-afterAll(() => {
-  server?.close();
-});
-
-interface BuiltFile {
-  code?: string;
-  fileName: string;
-  source?: string | Uint8Array;
-}
-
-/** Launches `type` for the suite, and gives each test a context, so storage, of its own. */
-function browserSuite(type: BrowserType) {
-  let browser: Browser | undefined;
-  let context: BrowserContext | undefined;
-  beforeAll(async () => {
-    browser = await type.launch({ timeout: scaled(30_000) });
-  }, scaled(60_000));
-  beforeEach(async () => {
-    context = await browser?.newContext();
-  });
-  afterEach(async () => {
-    await context?.close().catch(() => undefined);
-    context = undefined;
-  }, scaled(30_000));
-  afterAll(async () => {
-    await browser?.close().catch(() => undefined);
-  }, scaled(30_000));
-  return {
-    async tab(): Promise<Page> {
-      if (context === undefined) throw new Error(`${type.name()} did not launch`);
-      const page = await context.newPage();
-      await page.goto(origin, { timeout: scaled(30_000) });
-      await page.waitForFunction(() => 'harness' in globalThis);
-      return page;
-    },
-  };
-}
-
-const PG = '/pglite/notes/user-a';
+const PG = '/pglite/notes/a';
 const CASES = [
-  { type: chromium, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: chromium, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
   {
     type: chromium,
-    dataDir: 'opfs-ahp://notes-user-a',
+    dataDir: 'opfs-ahp://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
   {
     type: chromium,
-    dataDir: 'memfs2opfs://notes-user-a',
+    dataDir: 'memfs2opfs://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
-  { type: firefox, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: firefox, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
   {
     type: firefox,
-    dataDir: 'opfs-ahp://notes-user-a',
+    dataDir: 'opfs-ahp://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
-  { type: webkit, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: webkit, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
 ];
 
 // How long one boot of these cases may take. They start while other packages' suites load the machine.
@@ -148,7 +53,7 @@ const BOOT_LIMIT = scaled(60_000);
 describe.concurrent.each(CASES)(
   'wipe() of $dataDir',
   ({ type, dataDir, databases, directories }) => {
-    const suite = browserSuite(type);
+    const suite = browserSuite(type, served);
 
     it(
       `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
@@ -165,6 +70,7 @@ describe.concurrent.each(CASES)(
           databases,
           directories,
           hasMarker: true,
+          registered: [dataDir],
         });
 
         await page.evaluate(async (options) => {
@@ -185,7 +91,7 @@ describe.concurrent.each(CASES)(
 );
 
 describe('a store worker killed mid-write', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, served);
 
   it(
     'keeps and sends every write of idb:// whose emit resolved',
@@ -210,8 +116,52 @@ describe('a store worker killed mid-write', () => {
   );
 });
 
+const FOUND = {
+  applyChanges: { intents: 1, notes: ['synced'] },
+  boot: { intents: 0, notes: [] },
+  evictProject: { intents: 0, notes: [] },
+  revokeWorkspace: { intents: 0, notes: [] },
+} as const;
+
+// `memfs2opfs://` is left out where the test browser has no origin private file system to give it.
+const COMMIT_CASES = [
+  { type: chromium, dataDir: 'idb://commits' },
+  { type: chromium, dataDir: 'memfs2opfs://commits' },
+  { type: firefox, dataDir: 'idb://commits' },
+  { type: firefox, dataDir: 'memfs2opfs://commits' },
+  { type: webkit, dataDir: 'idb://commits' },
+];
+
+describe.concurrent.each(COMMIT_CASES)(
+  'a worker killed right after a commit to $dataDir resolved',
+  ({ type, dataDir }) => {
+    const suite = browserSuite(type, served);
+    const commits = Object.keys(FOUND) as (keyof typeof FOUND)[];
+
+    it(
+      `leaves it for the next boot in ${type.name()}`,
+      async () => {
+        const page = await suite.tab();
+        const found: Record<string, unknown> = {};
+        for (const commit of commits) {
+          const store = `${dataDir}-${commit}`;
+          await page.evaluate((request) => harness.commitAndKill(request), {
+            commit,
+            dataDir: store,
+          });
+          found[commit] = await page.evaluate((request) => harness.commitAndKill(request), {
+            dataDir: store,
+          });
+        }
+        expect(found).toEqual(FOUND);
+      },
+      2 * commits.length * BOOT_LIMIT
+    );
+  }
+);
+
 describe('wipe() and what has the data directory open', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, served);
 
   it('removes it for a worker that does not use createMultiTabRuntime', async () => {
     const page = await suite.tab();
@@ -260,6 +210,25 @@ describe('wipe() and what has the data directory open', () => {
     await expect.poll(() => leader.evaluate(() => harness.failures())).toEqual(['store-wiped']);
   });
 
+  it('is removed by a revocation of the workspace that erases, and by no other', async () => {
+    const leader = await suite.tab();
+    const follower = await suite.tab();
+    await leader.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.write();
+      await harness.revoke(false);
+      await harness.destroy();
+    });
+    expect(await leader.evaluate(() => harness.stored())).toMatchObject({ hasMarker: true });
+    await leader.evaluate(() => harness.open({ dataDir: 'idb://notes' }));
+    await follower.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.revoke(true);
+    });
+    expect(await follower.evaluate(() => harness.stored())).toEqual(EMPTY);
+    await expect.poll(() => leader.evaluate(() => harness.failures())).toEqual(['store-wiped']);
+  });
+
   it('reaches the leader from a tab that spells the directory differently', async () => {
     const leader = await suite.tab();
     const follower = await suite.tab();
@@ -290,6 +259,7 @@ describe('wipe() and what has the data directory open', () => {
       databases: ['/pglite/notes'],
       directories: [],
       hasMarker: false,
+      registered: ['idb://notes'],
     });
   });
 
@@ -315,14 +285,23 @@ describe('wipe() and what has the data directory open', () => {
     ]);
 
     // The browser finishes the deletion when the last connection closes, and a retry then succeeds.
+    // The registry keeps its mark until a boot of the store has made sure.
     await holder.evaluate(() => harness.release());
     await leader.evaluate(() => harness.removeDataDir('idb://notes'));
+    expect(await leader.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['idb://notes'],
+    });
+    await leader.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.wipe();
+    });
     expect(await leader.evaluate(() => harness.stored())).toEqual(EMPTY);
   });
 });
 
 describe('removeDataDir', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, served);
 
   it('waits for an OPFS file that is still open, and rejects when it stays open', async () => {
     const page = await suite.tab();
@@ -340,7 +319,11 @@ describe('removeDataDir', () => {
       return rejection;
     });
     expect(outcome).toContain('was not removed in time');
-    expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+    // The registry is the runtime's: the next boot makes an empty store under the same entry.
+    expect(await page.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['opfs-ahp://notes'],
+    });
   });
 
   it('keeps an opfs-ahp store nested in the directory it removes', async () => {
@@ -461,16 +444,19 @@ describe('removeDataDir', () => {
   it('finds the database of a path with empty segments, and ignores a directory never created', async () => {
     const page = await suite.tab();
     await page.evaluate(async () => {
-      await harness.open({ dataDir: 'idb://notes//user-a/' });
+      await harness.open({ dataDir: 'idb://notes//a/' });
       await harness.destroy();
     });
     expect((await page.evaluate(() => harness.stored())).databases).toEqual([PG]);
     await page.evaluate(async () => {
-      await harness.removeDataDir('idb://notes//user-a/');
+      await harness.removeDataDir('idb://notes//a/');
       await harness.removeDataDir('idb://never-created');
       await harness.removeDataDir('opfs-ahp://never/created');
       await harness.removeDataDir('memory://');
     });
-    expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+    expect(await page.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['idb://notes/a'],
+    });
   });
 });

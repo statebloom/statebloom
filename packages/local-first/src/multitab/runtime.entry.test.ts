@@ -59,7 +59,7 @@ function openTab(name: string, locks: LockManagerLike, booted: string[]): Promis
     openChannel: (channel) => new BroadcastChannel(channel),
   });
   return createStore({
-    dataDir: 'idb://entry-test',
+    dataDir: 'memory://entry-test',
     userId: 'user-a',
     worker,
     workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),

@@ -1,8 +1,14 @@
 ---
+import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Angular": a concise translation from Angular (signals-based, current APIs) onto the
 // canonical concepts defined at /concepts/. Intentionally does not restate the depth living there
 // or on /content-projection/, /context/, /getting-started/; it maps and links.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/angular.ts?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/angular.ts', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/angular.ts', 'hydration');
 ---
 <DocsLayout
   title="Coming from Angular"
@@ -99,10 +105,10 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr>
         <td>Reactive Forms (<code>FormControl</code>) / <code>[(ngModel)]</code></td>
-        <td><a href="/forms/"><code>field()</code> / <code>FormAssociatedElement</code></a></td>
-        <td>No <code>FormGroup</code>/<code>FormControl</code> tree or validators registry; a
-          control's value is a signal, and <code>FormAssociatedElement</code> validates a draft
-          against a Zod-shaped schema directly.</td>
+        <td><a href="#components"><code>&lt;sb-input&gt;</code></a>, or <a href="/forms/"><code>field()</code></a> around your own control</td>
+        <td>No <code>FormGroup</code>/<code>FormControl</code> tree or validators registry. The value
+          controls are native form controls, and <code>sb-declarative-form</code> validates a draft
+          against a Zod-shaped schema.</td>
       </tr>
       <tr>
         <td>Angular Router</td>
@@ -123,6 +129,57 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
     </tbody>
   </table>
+
+  <h2 id="components">The components in Angular</h2>
+
+  <p>
+    The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> work in Angular as
+    any element does. Register each one once, for example with <code>defineInput()</code>, and write
+    the tag. Start with a native control of your own where the element takes one (button, input,
+    textarea, checkbox, switch, single slider). That control keeps its value, events, validation and
+    place in the form, and it works before scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>`} />
+
+  <p>
+    A part of the page that renders <code>lit-html</code> templates has a typed factory for each
+    element. A factory cannot be used in a Angular template.
+  </p>
+
+  <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
+
+  <p>Add <code>schemas: [CUSTOM_ELEMENTS_SCHEMA]</code> to the component. Bind properties with <code>[name]</code> and events with <code>(name)</code>.</p>
+
+  <CodeBlock lang="ts" code={formSample} />
+
+  <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
+
+  <p>
+    <code>defaultValue</code> is the starting value: it shows until the user changes it, and a form
+    reset returns to it. <code>value</code> is the current value: a write always replaces what is
+    shown, typing included. <code>defaultChecked</code> and <code>checked</code> do the same on a
+    checkbox or switch. In HTML the <code>value</code> and <code>checked</code> attributes set the
+    default. Both are property bindings in Angular.
+  </p>
+
+  <h3 id="server-rendering">Pages rendered on a server</h3>
+
+  <p>
+    StateBloom renders nothing on a server. Angular hydrates the markup it rendered on the server. Write <code>defer-hydration</code> on the tag
+    until that part of the page has hydrated: the element does nothing while the attribute is there,
+    and a control you wrote works as plain HTML. Without it, an element that upgrades first adds nodes
+    Angular does not expect.
+  </p>
+
+  <CodeBlock lang="ts" code={hydrationSample} />
+
+  <p>
+    The hydration test of this repository uses React; this form has not been run with Angular’s server rendering. An element you set up through attributes alone shows nothing until it upgrades, so give
+    a server-rendered field your own control.
+  </p>
 
   <h2>What doesn't map</h2>
 
@@ -208,9 +265,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
-    <strong>Listen for the element's event; don't pass a callback prop.</strong> StateBloom elements
-    that are meant to be used from another framework declare a kebab-case custom event alongside
-    every callback prop that crosses the boundary, and Angular subscribes to it verbatim:
+    <strong>Listen for the element's event; don't pass a callback prop.</strong> The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> report through events and have no <code>on…</code> properties. An element of your own that has a callback prop should declare a kebab-case custom event beside it, and Angular subscribes to it verbatim:
     <code>&lt;sb-count-button (count-change)="onCount($event)"&gt;</code>. A colon is Angular's
     global-target separator (<code>(window:resize)</code>), so a namespaced name like
     <code>overlay:close</code> cannot be bound at all: another reason StateBloom's events are
@@ -236,7 +291,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     element and shows it again <em>re-creates</em> it with fresh state. Angular has no keyed block; a
     one-item <code>@for</code> tracked by your key gives you replacement on a key change; track a
     field (<code>track item.key</code>), because tracking the bare value by identity makes Angular's
-    dev build warn NG0956 on exactly that replacement. Content projection is one-time. What was
+    dev build warn NG0956 on exactly that replacement. A <code>defineView</code> element takes its <code>inputs.content</code> once; the elements of <code>@statebloom/ui</code> leave your children in place. What was
     measured is Angular's JIT template compiler in a zoneless application; the AOT build's template
     type-checker is not part of the suite, because its compiler needs a TypeScript version this
     repository does not use. Nothing here ships an adapter or wrapper library.

@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { button, type ButtonOptions } from './button.js';
 import { between, tab } from './tab.test.support.js';
 
@@ -15,7 +15,7 @@ function mount(options: ButtonOptions = {}): {
   const click = vi.fn();
   const host = document.createElement('div');
   document.body.append(host);
-  render(button({ ...options, on: { click } }, 'Save'), host);
+  render(button({ ...options, onClick: click }, 'Save'), host);
   return {
     element: host.querySelector('button')!,
     clicked: () => click.mock.calls.length,

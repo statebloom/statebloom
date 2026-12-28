@@ -13,6 +13,10 @@ not part of the npm package.
   `sr-operation`, `sr-overlay`, `sr-announcements`) or `check-gallery`.
   `scripts/conformance/criteria.mjs` lists the criteria each section must answer and those left to the
   application.
+- `platform` is `Windows`, `macOS`, `iOS` or `Android`, and `device` the phone or tablet on the last
+  two. A screen reader check needs a platform, as does any entry whose tool is an assistive
+  technology of `criteria.mjs`. Both are part of the question an entry answers: VoiceOver on an iPhone
+  does not replace VoiceOver on a Mac.
 - `method` says who judged. A success criterion takes `agent-review` or `human`. `automated`: a script drove the page and compared the outcome, and `run`
   links to it. `agent-review`: a coding agent read the source, measured the page in headless Chromium
   and wrote the verdict. `human`: a person did it.
@@ -24,6 +28,18 @@ not part of the npm package.
 - `sourceHash` is taken over the files `scripts/conformance/source-files.mjs` names for the section,
   after `scripts/conformance/normalise-source.mjs` has removed comments and layout. When the code
   changes, the entry is stale: it describes the older code.
+
+## Required and other technologies
+
+`TECHNOLOGIES` in `scripts/conformance/criteria.mjs` lists the assistive technologies with their
+platforms. NVDA with Firefox and Chrome and VoiceOver on macOS are required: every record answers the
+screen reader checks for them. VoiceOver on iOS, TalkBack, JAWS, Narrator, Voice Control, Voice
+Access, Switch Control, Switch Access and screen magnifiers are not. They show as "not tested" until a
+record exists, and neither a missing, a `not-tested` nor a stale entry of theirs blocks a release. A
+failure does. VoiceOver on iOS and TalkBack become required after a first session with touch readers
+(#607).
+
+Sessions with people are files in [`sessions/`](sessions/README.md).
 
 ## When an entry is stale
 
@@ -56,8 +72,8 @@ change. What it does:
 `pnpm release` refuses a real publish while
 
 - a section has no complete record;
-- a review or screen reader entry is stale;
-- a review or screen reader entry says `not-tested` without an `approval`. Such an entry no longer
+- a review or screen reader entry of a required question is stale;
+- such an entry says `not-tested` without an `approval`. Such an entry no longer
   counts once another method has answered the same question;
 - any entry says `fail` without an `approval`, whatever its method, `check-gallery` included. A pass
   by another method does not lift it.
@@ -72,7 +88,7 @@ names no issue.
 ## Commands
 
 ```bash
-pnpm run check:conformance                          # every section has a valid record; lists stale and untested entries
+pnpm run check:conformance                          # records and sessions are valid; lists stale and untested entries
 pnpm run conformance:evidence --section menu,select # repeat the screen reader checks and update the records
 pnpm run conformance:probe --section menu           # print the measurements a review starts from
 pnpm run conformance:record --section menu ...      # write down what a person found
@@ -106,6 +122,9 @@ descriptions, the definition of StateBloom and the published doc comments to it:
 - "accessible": every section has a current result by a person for each screen reader check, and no
   failure is open except the known gaps the owner approved (`APPROVED_GAPS` in that file).
 - "tested with a screen reader": every section has a current result by a person for each of those checks.
+- a claim that names a technology: every section has a current result by a person with that technology,
+  on each platform the sentence names, or on each platform of the technology when it names none. For a
+  screen reader that is a result for each screen reader check.
 - "WCAG conformant": as "accessible", with no failure at all and nothing stale or untested.
 
 A sentence that uses such a word and claims nothing about StateBloom, such as a page title, is listed

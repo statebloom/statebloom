@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 3,
+  "previous": "2cd849bd144a7012095362cfec8c82d4394b4a0a8f732bfb68f73570fec83e5d",
+  "sha256": "b75f67bc378f02754704ddab671546ac8c44d65bc99ec338ec6c087f89ae1624",
+  "date": "2026-12-27",
+  "version": "0.1.0",
+  "reason": "render() refuses values that would run as script (#573). Every operation count is unchanged; the bundle grows by the template reader and the checks."
+}

@@ -1,0 +1,147 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// `statebloom-theme`, the command in packages/ui/theme/. packages/ui/theme.node.test.ts pins what it reads,
+// refuses and prints; packages/ui/theme.browser.test.ts where its CSS goes.
+---
+<DocsLayout
+  title="A theme from your brand"
+  description="statebloom-theme turns a file of design tokens into a theme for light, dark and both high-contrast modes, and reports the contrast of your brand color."
+>
+  <h1>A theme from your brand</h1>
+
+  <p>
+    <code>statebloom-theme</code> is a command of <code>@statebloom/ui</code>. Give it the file with your
+    design tokens and the name of your brand color. It writes a CSS file for light, dark and both
+    high-contrast modes, and prints what became of the color. It needs Node and nothing else.
+  </p>
+
+  <CodeBlock lang="json" code={`{
+  "color": {
+    "$type": "color",
+    "brand": {
+      "primary": { "$value": "#ffd500" }
+    }
+  }
+}`} />
+
+  <CodeBlock lang="bash" code={`npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css`} />
+
+  <p>
+    <code>--no</code> makes <code>npx</code> use the installed command and never download one of that name.
+    Load the file after the styles of the package:
+  </p>
+
+  <CodeBlock lang="css" code={`@import '@statebloom/ui/styles.css';
+@import './theme.css';`} />
+
+  <p>
+    With your own Tailwind build, import it after <code>@statebloom/ui/tokens.css</code>. Nothing else
+    changes: <code>data-theme</code> works as before, and a page prints in the light colors.
+  </p>
+
+  <h2 id="report">What happens to your color</h2>
+
+  <p>
+    Your color becomes <code>--sb-accent-strong</code>: the fill of a primary button, the edge of a
+    checked control and the focus ring. As a fill it needs a contrast of 3:1 with the page. Where it has
+    that, it is used as it is. Where it does not, its lightness moves to the nearest value that passes.
+    Yellow on white is the common case:
+  </p>
+
+  <CodeBlock lang="text" code={`light
+  accent: #ffd500 is changed to #a38800 for --sb-accent-strong. With --sb-surface-muted it has 1.23:1, needs 3:1, and now has 3.00:1 (2 more pairs missed too)
+  contrast: all 56 pairs pass
+dark
+  accent: #ffd500 is --sb-accent-strong as it is. Lowest contrast 11.71:1 on --sb-app-bg, needs 3:1
+  contrast: all 56 pairs pass`} />
+
+  <p>
+    The other five accent colors, among them the text on a button and the tint of a selected row, take
+    the hue of your color.
+  </p>
+
+  <p>
+    The high-contrast modes go further. The minimums are the same, 4.5:1 for text and 3:1 for controls, but
+    the derived colors aim for 7:1 and 4.5:1. So your color is changed there more often. A color you set
+    yourself fails only below the minimum, and the report says when it stays under the aim. When such a color
+    leaves no room for a derived one to reach its aim, the report says that this one is the best found.
+  </p>
+
+  <p>
+    The status colors stay as they are. When your brand has the hue of <code>--sb-danger-strong</code>,
+    the report says so, because a button that deletes can then look like any other.
+  </p>
+
+  <h2 id="options">Options</h2>
+
+  <table>
+    <thead>
+      <tr><th>Option</th><th>What it takes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>--accent</code></td><td>The path of the token with your brand color.</td></tr>
+      <tr><td><code>--neutral</code></td><td>The path of a gray. Surfaces, borders, text and the neutral tone take its hue and keep their lightness.</td></tr>
+      <tr><td><code>--font</code></td><td>The path of a token, or a font name. It sets <code>--sb-font-body</code>. Your page has to load the font.</td></tr>
+      <tr><td><code>--heading-font</code></td><td>The same for <code>--sb-font-heading</code>.</td></tr>
+      <tr><td><code>--radius</code></td><td>The path of a token, or a length up to 24px, for buttons and fields. The other radii keep their proportion to it.</td></tr>
+      <tr><td><code>--dark</code>, <code>--high-contrast</code>, <code>--dark-high-contrast</code></td><td>The file of that mode, when each mode has its own.</td></tr>
+      <tr><td><code>--out</code></td><td>Where the CSS goes. The default is <code>theme.css</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Without a file of its own, a high-contrast mode takes the file of light or dark. One file alone
+    serves all four modes.
+  </p>
+
+  <h2 id="files">Files it reads</h2>
+
+  <p>
+    The format is <a href="https://www.designtokens.org/TR/2025.10/format/">DTCG 2025.10</a>, with nested
+    groups and aliases. A color is an object in <code>srgb</code>, <code>oklch</code> or
+    <code>display-p3</code>, or a hex string. A color outside sRGB is changed to the nearest one of its
+    lightness and hue inside it, and the report says so. Anything else is an error that names the token.
+  </p>
+
+  <h3 id="figma">From Figma</h3>
+
+  <p>
+    In the Variables view, right-click the collection and choose <strong>Export modes</strong>. Pass the
+    file of each mode:
+  </p>
+
+  <CodeBlock lang="bash" code={`npx --no statebloom-theme light.json --dark dark.json --accent color.brand.primary --font "Source Sans 3"`} />
+
+  <p>
+    This follows <a href="https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables">Figma's
+    description of the format</a>. It is not tested with a file that Figma exported. An alias to a variable
+    of another collection cannot be read when its target is not in the file.
+  </p>
+
+  <h2 id="own-values">Set a color yourself</h2>
+
+  <p>
+    A color your file has for a StateBloom token wins over the derived one. Name it like the token:
+    <code>sb.accent.contrast</code> is <code>--sb-accent-contrast</code>. The
+    <a href="/tokens/">token reference</a> has every name. An edited copy of
+    <code>@statebloom/ui/tokens.json</code> works too.
+  </p>
+
+  <p>
+    Such a color can miss its minimum. The command then writes nothing, exits with 1 and names the nearest
+    color of the same hue that passes:
+  </p>
+
+  <CodeBlock lang="text" code={`light: --sb-accent-strong on --sb-app-bg is 1.31:1, needs 3:1. brand.json: sb.accent.strong sets --sb-accent-strong to #ffd500. The nearest color of its hue that passes is #a38700.`} />
+
+  <p>
+    The exit code is 2 when the options or a file cannot be read. The report covers the color pairs that the
+    components use. It does not cover text you put on your own backgrounds.
+  </p>
+
+  <p>
+    <a href="/brand-to-app/">From a brand to an app</a> uses this command on a new project, step by step.
+    See also <a href="/theming/">Theming &amp; Tokens</a> and <a href="/token-swatches/">Token swatches</a>.
+  </p>
+</DocsLayout>

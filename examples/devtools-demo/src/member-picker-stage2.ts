@@ -14,7 +14,8 @@
 //     then applies `role="listbox"`/`role="option"` and manages `tabindex`, `aria-selected` and
 //     `data-highlighted` itself; nothing in this file sets those attributes by hand.
 //   - Filtering, the input binding, and the rendered markup are otherwise byte-identical to stage 1.
-import { defineView, html, RovingTabindexController, signal } from '@statebloom/view';
+import { defineView, html, signal } from '@statebloom/view';
+import { RovingTabindexController } from '@statebloom/view/controllers';
 import { filterMembers, MEMBERS } from './member-data';
 
 export const MEMBER_PICKER_STAGE2_TAG = 'sb-member-picker-stage2';

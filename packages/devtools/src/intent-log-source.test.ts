@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { asEntityId } from '@statebloom/core';
+import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   createLocalStore,
   plainSignalFactory,
@@ -7,7 +7,7 @@ import {
   StoreHandle,
 } from '@statebloom/local-first';
 import {
-  entityIdsInLog,
+  entitiesInLog,
   localStoreIntentLogSource,
   staticIntentLogSource,
   syncedStoreIntentLogSourceFromHandle,
@@ -73,12 +73,30 @@ describe('staticIntentLogSource (fixed log)', () => {
   });
 });
 
-describe('entityIdsInLog', () => {
+describe('entitiesInLog', () => {
   it('lists base entities first, then intent-only entities, in stable order', () => {
     const store = seededStore();
     const TASK_C = asEntityId('task-c');
     store.update(TASK_C, { status: 'new' }); // an entity that only appears in an intent
-    expect(entityIdsInLog(store.log)).toEqual([TASK_A, TASK_B, TASK_C]);
+    expect(entitiesInLog(store.log).map((it) => it.entityId)).toEqual([TASK_A, TASK_B, TASK_C]);
+  });
+
+  it('lists an id once for each table that has it', () => {
+    const store = seededStore();
+    store.dispatch({
+      auditLabel: 'note.create',
+      change: { status: 'new' },
+      entityId: TASK_A,
+      entityTable: 'notes',
+      expectedRevision: 0,
+      id: asIntentId('note-a'),
+      ts: 1,
+    });
+    expect(entitiesInLog(store.log)).toEqual([
+      { entityId: TASK_A, entityTable: 'local' },
+      { entityId: TASK_B, entityTable: 'local' },
+      { entityId: TASK_A, entityTable: 'notes' },
+    ]);
   });
 });
 

@@ -24,6 +24,13 @@
   // `.raw`: a deep `$state` would hand the element proxies of the host's objects.
   let inputs = $state.raw(untrack(() => initial));
   let element = $state.raw<HTMLElement | null>(null);
+  // A spread lowercases the names it is given, so it cannot reach `initialValues`. A literal
+  // `<sb-declarative-form initialValues={…}>` can, but the tag here is a variable.
+  const isMultiWord = ([name]: [string, unknown]): boolean => name !== name.toLowerCase();
+  const pick = (multiWord: boolean): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(inputs.properties).filter((entry) => isMultiWord(entry) === multiWord)
+    );
 
   untrack(() => connect)({
     element: () => element,
@@ -37,15 +44,21 @@
   this={tag}
   bind:this={element}
   {...inputs.attributes}
-  {...inputs.properties}
+  {...pick(false)}
+  {@attach (node: HTMLElement) => void Object.assign(node, pick(true))}
+  onaction-activate={onEvent}
   onchange={onEvent}
   onclick={onEvent}
   oncursor-change={onEvent}
+  ondismiss={onEvent}
+  ondraft-change={onEvent}
   onedit-commit={onEvent}
-  onerror-state-action={onEvent}
-  onitems-change={onEvent}
+  onform-cancel={onEvent}
+  oninput={onEvent}
+  onitem-activate={onEvent}
   onoverlay-close={onEvent}
   onpage-change={onEvent}
+  onquery-change={onEvent}
   onrow-activate={onEvent}
   onrow-preview={onEvent}
   onselection-change={onEvent}

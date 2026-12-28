@@ -10,6 +10,7 @@
 // The patterns only find candidates. They are wide on purpose: a sentence they catch wrongly costs one
 // line in the list, and one they miss is a claim nobody checked.
 import { CHECKS } from '../screen-reader/scenarios.mjs';
+import { TECHNOLOGIES } from './criteria.mjs';
 
 /**
  * The failures the owner accepted as known gaps, as `{ issue, reason }`. A `fail` whose issue is not
@@ -71,6 +72,69 @@ const failures = (evidence) =>
 /** `text` has a word of `subject` and, anywhere beside it, one of `verb`. */
 const both = (subject, verb) => (text) => subject.test(text) && verb.test(text);
 
+/** Words that say something was done with, or works with, a technology. */
+const TRIED =
+  /\b(?:test(?:ed|s|ing)?|verified|checked|certified|works?|working|support(?:s|ed)?|compatib\w+|friendly|ready|optimi[sz]ed|proven|audited|announce[ds]?|operable|usable|accessible)\b/i;
+
+const PLATFORM_WORDS = {
+  Android: /\bAndroid\b/,
+  iOS: /\b(?:iOS|iPadOS|iPhone|iPad)\b/,
+  macOS: /\b(?:macOS|Mac)\b/,
+  Windows: /\bWindows\b/,
+};
+
+/** Per spoken name of an assistive technology of criteria.mjs, the tools a record of it names. */
+const NAMED = [
+  ['nvda', /\bNVDA\b/, ['NVDA']],
+  ['voiceover', /\bVoiceOver\b/, ['VoiceOver']],
+  ['talkback', /\bTalkBack\b/, ['TalkBack']],
+  ['jaws', /\bJAWS\b/, ['JAWS']],
+  ['narrator', /\bNarrator\b/, ['Narrator']],
+  ['voice-control', /\bvoice control\b/i, ['Voice Control']],
+  ['voice-access', /\bvoice access\b/i, ['Voice Access']],
+  ['switch-control', /\bswitch control\b/i, ['Switch Control']],
+  ['switch-access', /\bswitch access\b/i, ['Switch Access']],
+  [
+    'magnifier',
+    /\b(?:screen[- ]?magnifiers?|magnifiers?|screen magnification|ZoomText)\b/i,
+    ['Magnifier', 'ZoomText', 'Zoom', 'Magnification'],
+  ],
+];
+
+/**
+ * Per platform `text` names, or else per platform of the technology, the sections no person has a
+ * current result for with it: of each screen reader check for a screen reader, of any check otherwise.
+ */
+function untried(evidence, tools, text) {
+  const technologies = TECHNOLOGIES.filter((item) =>
+    item.tools.some((tool) => tools.includes(tool))
+  );
+  const all = [...new Set(technologies.flatMap(({ platforms }) => platforms))];
+  const named = all.filter((platform) => PLATFORM_WORDS[platform].test(text));
+  const questions = technologies[0].screenReader ? Object.keys(CHECKS) : [undefined];
+  return (named.length > 0 ? named : all).flatMap((platform) => {
+    const missing = evidence.filter(({ entries }) =>
+      questions.some(
+        (check) =>
+          !entries.some(
+            (entry) =>
+              entry.method === 'human' &&
+              !entry.stale &&
+              entry.result !== 'not-tested' &&
+              entry.platform === platform &&
+              tools.includes(entry.tool?.name) &&
+              (check === undefined || entry.check === check)
+          )
+      )
+    );
+    return missing.length === 0
+      ? []
+      : [
+          `no current result by a person with ${tools[0]} on ${platform} for ${missing.length} of ${evidence.length} sections`,
+        ];
+  });
+}
+
 /**
  * The claims. `matches` finds wording that may make the claim in one sentence; `unsupported` returns
  * why the evidence (evidence.mjs) does not support it, empty when it does.
@@ -123,6 +187,15 @@ export const CLAIMS = [
     ),
     unsupported: (evidence) => [...incomplete(evidence), ...unheard(evidence)],
   },
+  ...NAMED.map(([id, name, tools]) => ({
+    id,
+    says: `StateBloom or its components were tested with ${tools[0]}`,
+    matches: both(name, TRIED),
+    unsupported: (evidence, _approvedGaps, text = '') => [
+      ...incomplete(evidence),
+      ...untried(evidence, tools, text),
+    ],
+  })),
 ];
 
 /** The claims `sentence` may make, its technical terms left out. */

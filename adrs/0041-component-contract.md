@@ -104,7 +104,8 @@ not exist. Names of the types and the helper are left to #559.
   text option may accept one through its property. No attribute accepts JSON.
 - **A boolean is false by default,** because an attribute can only add. An option that is on by default
   is renamed for its opposite: `dismissable` becomes `persistent`, and `online` becomes `offline`.
-- **An invalid attribute value gives the default** and a coded diagnostic in development.
+- **An invalid attribute value gives the default** and a coded diagnostic in development. An empty number
+  (`min=""`) counts as absent, as in HTML, and gives the default without a diagnostic.
 - **An element with a required option missing renders nothing,** and development reports the missing
   names after the pending render, so a host may set properties one at a time. This applies to the
   attribute form (§4). A missing accessible name is reported (#566) and never stops a form field from
@@ -134,6 +135,12 @@ not exist. Names of the types and the helper are left to #559.
   uses `value` in place of `selected`.
 - `defaultValue` and `defaultChecked` are what a form reset restores and what the control shows until
   something changes it. The `value` and `checked` **attributes** set these defaults, as on `<input>`.
+- A file field has `files` in place of `value`: an array of `File` objects. It has no attribute and no
+  default, so a form reset empties it. Writing it replaces the files of the native input inside, whoever
+  wrote that input.
+- A number field has a number or `null` as its `value`, and `null` is what an empty field holds. While the
+  text in it is not a number, `value` is `null` too, `validity.badInput` is true and the text stays. It
+  submits the number as plain text, `1234.5` in every locale.
 - Writing the `value` or `checked` **property** always replaces what is shown, typing included. It does
   not change the default.
 - So a host has two correct bindings. To give a field its starting value, bind `defaultValue`: it
@@ -183,18 +190,21 @@ text. A control accepts one of two forms.
   `placeholder`) are written on it. Writing one on the tag as well is reported in development.
 - The element may add to the control, and to the `<label>` around it:
 
-  | Element                                               | Additions                                                                      |
-  | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-  | All six                                               | classes; ids in `aria-describedby`; `data-*` state hooks of ADR-0008           |
-  | `sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` | `aria-invalid`, `data-invalid`                                                 |
-  | `sb-switch`                                           | `role="switch"`; without it the control is announced as a checkbox             |
-  | `sb-button`                                           | `aria-busy` and `aria-disabled` while `loading`, when it also stops activation |
-  | `sb-slider`                                           | `aria-valuetext`, from `valueText`                                             |
+  | Element                                                                | Additions                                                                      |
+  | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+  | All seven                                                              | classes; ids in `aria-describedby`; `data-*` state hooks of ADR-0008           |
+  | `sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch`, `sb-file-input` | `aria-invalid`, `data-invalid`                                                 |
+  | `sb-switch`                                                            | `role="switch"`; without it the control is announced as a checkbox             |
+  | `sb-button`                                                            | `aria-busy` and `aria-disabled` while `loading`, when it also stops activation |
+  | `sb-slider`                                                            | `aria-valuetext`, from `valueText`                                             |
 
 - `class` and `aria-describedby` are lists: the element adds its entries beside the author's. For any
   other attribute in the table the author's value wins, also when it is written later, and
   `data-invalid` follows the `aria-invalid` that results. A `role` other than `switch` on a switch is
   reported in development.
+- `sb-file-input` also changes the files of the control when the user drops files or removes one. The
+  browser fires no event for that, so the element fires `input` and `change` from the control, and a
+  listener on it hears every change.
 - It may append nodes of its own, such as the hint and the error, and keeps them after the author's
   children. It records what it added and removes only that. One `MutationObserver` per element restores
   its additions, and the position of its own nodes, when a host rewrites an attribute, adds children or
@@ -214,18 +224,31 @@ An element uses the first form whenever a native control of its kind is among it
 second otherwise. While the document is loading it waits for its end tag before it decides, as
 `defineView` does.
 
-- `sb-card` and `sb-badge` have no control. Their children are their content, as today.
-- An element that renders regions (item, empty state, error state) takes text through attributes and
+- `sb-card` and `sb-badge` have no control. Their children are their content, as today. A child of
+  `sb-card` with `data-card-media`, `data-card-header`, `data-card-body` or `data-card-footer` is a region,
+  which the card styles where it is.
+- `sb-app-shell` and `sb-side-nav` have no control either. The shell lays out its own children: an optional
+  `<header>`, the `<nav>`, and the element after it, which is the page's `<main>`. When it is narrow, it adds
+  `popover` to that `<nav>`, and an `id` if there is none. It takes `popover` off again when it is wide. The
+  side navigation marks the author's link that has `aria-current="page"` with `data-current` and opens the
+  `<details>` around it.
+- The shell puts one node of its own before the author's `<header>`, or before the `<nav>` without one. It is
+  the one element that does not keep its nodes after the author's children: the node holds the button that
+  opens the navigation, and Tab reaches things in the order of the document. The node goes back to its
+  place when a host adds or replaces children.
+- An element that renders regions (callout, item, empty state, error state) takes text through attributes and
   rich content through properties.
 - Children that an element cannot use are left in place and reported by a coded diagnostic in
   development. `<sb-button>Save</sb-button>` is the common case, and its message gives both correct
   forms. In production that text stays visible and is not a button.
 - A button whose content is an icon, or an icon and text, uses the authored form or the factory.
 
-The one-time code, range slider, date picker, combobox and checkbox group take the second form only.
-The code field draws its boxes over an input in one positioned wrapper, and the others have no single
-native control that holds the same value. An authored date input, for example, submits an ISO date, and
-turning it into a text field would change what the author wrote.
+The one-time code, range slider, date picker, number field, combobox and checkbox group take the second
+form only. The code field draws its boxes over an input in one positioned wrapper, and the others have no
+single native control that holds the same value. An authored date input, for example, submits an ISO date,
+and turning it into a text field would change what the author wrote. The number field shows and reads the
+locale's writing. An `<input type="number">` cannot show it, and in Chromium and WebKit it turns a typed
+`1,5` into 15 without an error. An `<input type="text">` would submit `1.234,5` in place of the number.
 
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
@@ -250,12 +273,14 @@ additions in place; it does not make a captured copy of the children follow the 
 - The `input` and `change` events of a control that the element rendered are stopped. The element fires
   its own when its value has changed, so a listener hears each change once and `event.target.value` is the element's value.
   Typing that only filters a combobox or a command list, or leaves an unfinished date, fires no `input`.
+  A number field also fires `input` when its text stops or starts being a number, since its validity changes.
   The new `input` event is an `InputEvent` with the original `data`, `inputType` and `isComposing`; it
   cannot be `isTrusted`. No other event is touched: `beforeinput`, composition, keyboard and focus
   events reach the host from the inner control as the browser sends them.
 - Other events are `CustomEvent`s in kebab-case, named for what changed or what the user acted on, with
   a typed `detail` object: `page-change`, `row-activate`, `overlay-close`. The hyphen keeps them clear
-  of native names.
+  of native names. The one exception is `dismiss` of `sb-callout`: no element of the platform fires it, and
+  cancelling it keeps the callout.
 - Writing from code fires nothing.
 - **Published elements have no `on…` properties.** Frameworks turn such a property into a listener and
   drop it (ADR-0017). A function whose result the element needs is a property named for what it does:
@@ -328,52 +353,63 @@ tag's own attributes.
 
 ### `@statebloom/ui`
 
-| Element               | Attributes                                                                                                                                                                      | Properties only                                                                                | Events                        | Authored control                                 | Factory             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ------------------- |
-| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                                |                                                                                                |                               |                                                  | `avatar()`          |
-| `sb-badge`            | `tone`, `label`                                                                                                                                                                 |                                                                                                |                               | (children are content)                           | `badge()`           |
-| `sb-breadcrumb`       | `label`                                                                                                                                                                         | **`items`**                                                                                    | `item-activate`               |                                                  | `breadcrumb()`      |
-| `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                                          |                                                                                                | native `click`                | `<button>`, `<a href>`                           | `button()`          |
-| `sb-card`             | `size`, `tone`                                                                                                                                                                  |                                                                                                |                               | (children are content)                           | `card()`            |
-| `sb-checkbox`         | field attributes without `hint`; `checked`, `layout`                                                                                                                            | `indeterminate`                                                                                | `input`, `change`             | `<input type="checkbox">`                        | `checkbox()`        |
-| `sb-checkbox-group`   | `label`, `name`, `disabled`, `layout`, `select-all-label`                                                                                                                       | **`items`**, `value`                                                                           | `input`, `change`             |                                                  | `checkboxGroup()`   |
-| `sb-data-list`        |                                                                                                                                                                                 | **`items`**                                                                                    |                               |                                                  | `dataList()`        |
-| `sb-date-picker`      | field attributes; `mode`, `value-start`, `value-end`, `min`, `max`, `locale`, `size`, `placeholder`, `autocomplete`, `text-entry`, `start-label`, `end-label`                   | `presets`, `parse`                                                                             | `input`, `change`             |                                                  | `datePicker()`      |
-| `sb-declarative-form` | **`submit-label`**, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`, `readonly`                                                                                   | **`fields`**, **`initialValues`**, **`parse`**, **`commit`**, `commitError`, `body`, `testIds` | `draft-change`, `form-cancel` |                                                  | `declarativeForm()` |
-| `sb-empty-state`      | **`heading`**, `description`, `heading-level`, `size`, `announce`                                                                                                               | `icon`, `action`; rich `heading` and `description`                                             |                               |                                                  | `emptyState()`      |
-| `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                                 | `testIds`; rich `message`                                                                      | `action-activate`             |                                                  | `errorState()`      |
-| `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                                       | `prefixAddon`, `suffixAddon`                                                                   | `input`, `change`             | `<input>`                                        | `input()`           |
-| `sb-input-otp`        | field attributes without `hide-label`; `length`                                                                                                                                 |                                                                                                | `input`, `change`             |                                                  | `inputOtp()`        |
-| `sb-item`             | **`heading`**, `description`                                                                                                                                                    | `media`, `actions`; rich `heading` and `description`                                           |                               |                                                  | `item()`            |
-| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                                          | `pageLabel`, `compactPageLabel`                                                                | `page-change`                 |                                                  | `pagination()`      |
-| `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                                        |                                                                                                |                               |                                                  | `progress()`        |
-| `sb-reject-notice`    |                                                                                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                           |                               |                                                  | `rejectNotice()`    |
-| `sb-skeleton`         | `shape`                                                                                                                                                                         |                                                                                                |                               |                                                  | `skeleton()`        |
-| `sb-slider`           | field attributes without `hint`, `error-message`, `invalid`, `required`; `mode`, `value-lower`, `value-upper`, `min`, `max`, `step`, `large-step`, `lower-label`, `upper-label` | `marks`, `valueText`                                                                           | `input`, `change`             | `<input type="range">`, single value only        | `slider()`          |
-| `sb-sparkline`        | `label`, **`color`**                                                                                                                                                            | **`data`**                                                                                     |                               |                                                  | `sparkline()`       |
-| `sb-spinner`          | `label`, `size`                                                                                                                                                                 |                                                                                                |                               |                                                  | `spinner()`         |
-| `sb-switch`           | field attributes without `hint`; `checked`                                                                                                                                      |                                                                                                | `input`, `change`             | `<input type="checkbox">`, given `role="switch"` | `switchControl()`   |
-| `sb-sync-status`      | `offline`, `pending`, `retrying`, `unanswered`                                                                                                                                  |                                                                                                |                               |                                                  | `syncStatus()`      |
-| `sb-tabs`             | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                                                                                  | **`tabs`**                                                                                     | `input`, `change`             |                                                  | `tabs()`            |
-| `sb-textarea`         | field attributes; `rows`, `size`, `placeholder`, `autocomplete`, `maxlength`                                                                                                    |                                                                                                | `input`, `change`             | `<textarea>`                                     | `textarea()`        |
+| Element               | Attributes                                                                                                                                                          | Properties only                                                                                | Events                        | Authored control                                 | Factory             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ------------------- |
+| `sb-app-shell`        |                                                                                                                                                                     |                                                                                                |                               | (children are content)                           | `appShell()`        |
+| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                |                               |                                                  | `avatar()`          |
+| `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                |                               | (children are content)                           | `badge()`           |
+| `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                    | `item-activate`               |                                                  | `breadcrumb()`      |
+| `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                | native `click`                | `<button>`, `<a href>`                           | `button()`          |
+| `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                      | `dismiss`                     |                                                  | `callout()`         |
+| `sb-card`             | `size`, `tone`                                                                                                                                                      |                                                                                                |                               | (children are content)                           | `card()`            |
+| `sb-checkbox`         | field attributes without `hint`; `checked`, `layout`                                                                                                                | `indeterminate`                                                                                | `input`, `change`             | `<input type="checkbox">`                        | `checkbox()`        |
+| `sb-checkbox-group`   | `label`, `name`, `disabled`, `required`, `layout`, `select-all-label`                                                                                               | **`items`**, `value`                                                                           | `input`, `change`             |                                                  | `checkboxGroup()`   |
+| `sb-data-list`        |                                                                                                                                                                     | **`items`**                                                                                    |                               |                                                  | `dataList()`        |
+| `sb-date-picker`      | field attributes; `mode`, `value-start`, `value-end`, `min`, `max`, `locale`, `size`, `placeholder`, `autocomplete`, `text-entry`, `start-label`, `end-label`       | `presets`, `parse`                                                                             | `input`, `change`             |                                                  | `datePicker()`      |
+| `sb-declarative-form` | **`submit-label`**, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`, `readonly`                                                                       | **`fields`**, **`initialValues`**, **`parse`**, **`commit`**, `commitError`, `body`, `testIds` | `draft-change`, `form-cancel` |                                                  | `declarativeForm()` |
+| `sb-empty-state`      | **`heading`**, `description`, `heading-level`, `size`, `announce`                                                                                                   | `icon`, `action`; rich `heading` and `description`                                             |                               |                                                  | `emptyState()`      |
+| `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                     | `testIds`; rich `message`                                                                      | `action-activate`             |                                                  | `errorState()`      |
+| `sb-file-input`       | field attributes without `value`; `accept`, `multiple`, `max-size`, `max-files`                                                                                     | `files`, `fileStates`                                                                          | `input`, `change`             | `<input type="file">`                            | `fileInput()`       |
+| `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                           | `prefixAddon`, `suffixAddon`                                                                   | `input`, `change`             | `<input>`                                        | `input()`           |
+| `sb-input-otp`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                | `input`, `change`             |                                                  | `inputOtp()`        |
+| `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                           |                               |                                                  | `item()`            |
+| `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                | `input`, `change`             |                                                  | `numberInput()`     |
+| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                              | `pageLabel`, `compactPageLabel`                                                                | `page-change`                 |                                                  | `pagination()`      |
+| `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                |                               |                                                  | `progress()`        |
+| `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                           |                               |                                                  | `rejectNotice()`    |
+| `sb-side-nav`         |                                                                                                                                                                     |                                                                                                |                               | (children are content)                           | `sideNav()`         |
+| `sb-skeleton`         | `shape`                                                                                                                                                             |                                                                                                |                               |                                                  | `skeleton()`        |
+| `sb-slider`           | field attributes without `hint`, `error-message`, `invalid`; `mode`, `value-lower`, `value-upper`, `min`, `max`, `step`, `large-step`, `lower-label`, `upper-label` | `marks`, `valueText`                                                                           | `input`, `change`             | `<input type="range">`, single value only        | `slider()`          |
+| `sb-sparkline`        | `label`, **`color`**                                                                                                                                                | **`data`**                                                                                     |                               |                                                  | `sparkline()`       |
+| `sb-spinner`          | `label`, `size`                                                                                                                                                     |                                                                                                |                               |                                                  | `spinner()`         |
+| `sb-switch`           | field attributes without `hint`; `checked`                                                                                                                          |                                                                                                | `input`, `change`             | `<input type="checkbox">`, given `role="switch"` | `switchControl()`   |
+| `sb-sync-status`      | `offline`, `pending`, `retrying`, `unanswered`, `durability`                                                                                                        |                                                                                                |                               |                                                  | `syncStatus()`      |
+| `sb-tabs`             | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                                                                      | **`tabs`**                                                                                     | `input`, `change`             |                                                  | `tabs()`            |
+| `sb-textarea`         | field attributes; `rows`, `size`, `placeholder`, `autocomplete`, `maxlength`                                                                                        |                                                                                                | `input`, `change`             | `<textarea>`                                     | `textarea()`        |
 
-`sb-slider` and `sb-date-picker` have `mode="range"`. Every field needs a name, from `label`,
+`sb-slider` and `sb-date-picker` have `mode="range"`. A slider always has a value, so `required` never fails it. Every field needs a name, from `label`,
 `labelledby`, an outside label or the authored markup. For
 `sb-checkbox-group`, `value` is the array of checked values, and `items` no longer carries `checked`
 except as the default.
 
 ### `@statebloom/view`
 
-| Element           | Attributes                                                                                                           | Properties only                                                                                                                              | Events                          | Factory                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
-| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`, `required`; `placeholder`, `empty-label`                | **`options`**                                                                                                                                | `input`, `change`               | `combobox()`                           |
-| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                            | **`items`**, `filter`                                                                                                                        | `query-change`, `item-activate` | `command()`                            |
-| `sb-overlay`      | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                     | **`body`**, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                   | `overlay-close`                 | `dialog()` and `drawer()` in `ui` stay |
-| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                              |
-| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                        | the grid properties of `sb-table`                                                                                                            | the six it declares today       | `virtualList()`                        |
+| Element           | Attributes                                                                                                                               | Properties only                                                                                                                                          | Events                          | Factory                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
+| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                           |
+| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                            |
+| `sb-overlay`      | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `overlay-close`                 | `dialog()` and `drawer()` in `ui` stay |
+| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                              |
+| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                        |
+
+`row-height` is a number of pixels or a CSS length, such as `calc(1lh + 0.75rem)`. The property holds a
+number for plain digits and the text otherwise. `auto` makes each row as high as its text, once the page has
+called `enableGrowingRows()` from `@statebloom/view/growing-rows`; without that, and with more than 1,000,000
+rows, the rows have the height of `calc(1lh + 0.75rem)`. `viewport-height` stays a number of pixels.
 
 `multiselectable` is false unless it is set, in every case. Today a grid without a `keymap` always
-allows several rows, and one with a `keymap` follows `onSelectionChange`. In `sb-virtual-list`, `label`
+allows several rows, and one with a `keymap` follows `onSelectionChange`. `selection-column` puts a
+column of checkboxes first, named by `rowLabel`, and has an effect only with `multiselectable`. In `sb-virtual-list`, `label`
 takes the place of `caption` as the required name.
 
 ## What breaks
@@ -405,6 +441,16 @@ Nothing is published, so these reach only this repository and people who built f
 | The `configuration` setter of a `FormAssociatedElement` subclass                    | A protected method and the subclass's own properties                                                                     |
 | A test that reads the DOM right after setting an option                             | Await `updateComplete`                                                                                                   |
 
+## Layout and text primitives are classes
+
+The stack, cluster, grid, page, heading, text and divider of `@statebloom/ui/layout.css` are classes, so
+this contract does not cover them. They take no option that changes behavior, report no event and render
+nothing. As a class each works before and without scripts, goes on the element that already says what
+the content is (a `<ul>`, a `<form>`, a `<main>`, an `<h2>`) and needs no wrapper, module, manifest or
+conformance record. An element would cost all of those and, between a `<ul>` and its items, would break
+the list. In return `data-gap` and `data-size` are not type-checked, and the `sb-` of the class names
+does not follow a custom tag prefix.
+
 ## Consequences
 
 Positive:
@@ -417,7 +463,7 @@ Positive:
 
 Costs:
 
-- Six controls (button, input, textarea, checkbox, switch, single-value slider) have two forms to
+- Seven controls (button, input, file input, textarea, checkbox, switch, single-value slider) have two forms to
   build, style and test. A checkbox and a switch are a `<button>` with a role today, so their authored
   form needs its own styles.
 - An application that hydrates has to write `defer-hydration`, and forgetting it loses typing.

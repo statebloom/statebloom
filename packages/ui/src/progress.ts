@@ -10,11 +10,8 @@
 // `aria-valuenow`/`aria-valuemin="0"`/`aria-valuemax` in determinate mode. In indeterminate mode
 // `aria-valuenow` (and its min/max siblings) are omitted entirely: a progressbar with no
 // `aria-valuenow` is itself the ARIA-correct signal that progress cannot be quantified, not a state
-// to layer an extra attribute on top of. Getting a truly absent attribute (not an empty string)
-// out of a single lit-html template requires each binding's type to stay a definite string in every
-// branch (lit-analyzer, run in the commit gate, rejects `nothing`/`undefined` on attributes it
-// expects typed), so the determinate and indeterminate cases are two separate `html` branches
-// below rather than one template threading `ifDefined`/`nothing` through the aria-value* trio.
+// to layer an extra attribute on top of. The determinate and indeterminate cases are two separate `html`
+// branches below, so neither threads `nothing` through the aria-value* trio.
 //
 // State (ADR-0008): `data-state="determinate"|"indeterminate"` on the track, a two-value state (not
 // a single flag), the same `data-state="on"|"off"` idiom `switch.ts`/`tabs.ts` use.
@@ -36,53 +33,65 @@
 // Tone: omitted, the fill is the accent; a named tone paints it with that family's strong colour, in
 // all three fills (determinate, indeterminate, stripes).
 import {
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
   styleProperties,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+
+/** What `<sb-progress>` takes: its attributes and the shared options of `progress()`. */
+export const progressDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The accessible name, written as `aria-label`; see the file header for why there is no
+     * default. */
+    label: { type: 'string' },
+    /** Determinate value; clamped to `[0, max]`. */
+    value: 0,
+    max: 100,
+    /** Indeterminate mode: ignores `value`, omits `aria-value*` and animates the fill. */
+    indeterminate: false,
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`.
+     * Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent
+     * text) must carry the meaning, such as "Upload failed, 40 percent". */
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'] },
+  },
+  rootClass: true,
+});
 
 /** One size scale everywhere (§1): track height only; the fill always fills the track. */
-export type ProgressSize = 'sm' | 'md' | 'lg';
+export type ProgressSize = ElementOptions<typeof progressDeclaration>['size'];
 
 /** Semantic intent: the industry-norm tone set (§1). */
-export type ProgressTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+export type ProgressTone = NonNullable<ElementOptions<typeof progressDeclaration>['tone']>;
 
 /** Options for `progress()`. */
-export interface ProgressOptions {
+export interface ProgressOptions extends FactoryOptions<typeof progressDeclaration> {
   /**
    * Escape-hatch extra classes on the track: **the override contract** (§2/§9). Merged last through
    * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
    * beats the primitive's own default.
    */
-  readonly class?: string;
-  /** Indeterminate mode: ignores `value`, omits `aria-value*` entirely, animates the fill. */
-  readonly indeterminate?: boolean;
-  /** Required accessible name via `aria-label`; see the file header for why there is no default. */
+  readonly class?: string | undefined;
+  /** The accessible name. */
   readonly label: string;
-  readonly max?: number;
-  readonly size?: ProgressSize;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
-  /**
-   * Fill colour. Omitted, the fill is the accent colour, which is not the same as `neutral`. Colour
-   * is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must
-   * carry the meaning, e.g. `'Upload failed, 40 percent'`.
-   */
-  readonly tone?: ProgressTone;
-  /** Determinate value; clamped to `[0, max]`. */
-  readonly value?: number;
 }
 
 // Forced colors replace backgrounds, so the track and fill would both turn into the page colour and
 // the value would vanish. The track gets an outline (not a border, which would eat into the 4px `sm`
 // track) in `CanvasText`, and the fill is `Highlight`; a SystemColor the author names is left alone.
 const trackBase =
-  'relative w-full overflow-hidden rounded-full bg-[color:var(--surface-muted)] forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]';
+  'relative w-full overflow-hidden rounded-full bg-[color:var(--sb-surface-muted)] forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]';
 
 const trackSizes: Record<ProgressSize, string> = {
   sm: 'h-1',
@@ -97,36 +106,36 @@ interface FillColor {
 }
 
 const accentFill: FillColor = {
-  solid: 'bg-[color:var(--accent-strong)]',
+  solid: 'bg-[color:var(--sb-accent-strong)]',
   stripes:
-    'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--accent-strong)_0_4px,transparent_4px_8px)]',
+    'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-accent-strong)_0_4px,transparent_4px_8px)]',
 };
 
 const toneFills: Record<ProgressTone, FillColor> = {
   neutral: {
-    solid: 'bg-[color:var(--neutral-strong)]',
+    solid: 'bg-[color:var(--sb-neutral-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--neutral-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-neutral-strong)_0_4px,transparent_4px_8px)]',
   },
   info: {
-    solid: 'bg-[color:var(--info-strong)]',
+    solid: 'bg-[color:var(--sb-info-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--info-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-info-strong)_0_4px,transparent_4px_8px)]',
   },
   success: {
-    solid: 'bg-[color:var(--success-strong)]',
+    solid: 'bg-[color:var(--sb-success-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--success-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-success-strong)_0_4px,transparent_4px_8px)]',
   },
   warning: {
-    solid: 'bg-[color:var(--warning-strong)]',
+    solid: 'bg-[color:var(--sb-warning-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--warning-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
   },
   destructive: {
-    solid: 'bg-[color:var(--danger-strong)]',
+    solid: 'bg-[color:var(--sb-danger-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--danger-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',
   },
 };
 
@@ -170,7 +179,7 @@ export function progress(options: ProgressOptions): TemplateResult {
 
   if (indeterminate) {
     return html`<div
-      aria-label=${label}
+      aria-label=${label || nothing}
       class=${trackClass}
       data-state="indeterminate"
       data-testid=${testId ?? nothing}
@@ -183,7 +192,7 @@ export function progress(options: ProgressOptions): TemplateResult {
   const clamped = clamp(rawValue, max);
   const pct = (clamped / max) * 100;
   return html`<div
-    aria-label=${label}
+    aria-label=${label || nothing}
     aria-valuemax=${max}
     aria-valuemin="0"
     aria-valuenow=${clamped}
@@ -197,9 +206,18 @@ export function progress(options: ProgressOptions): TemplateResult {
 }
 
 /** `<sb-progress>`: {@link progress} as an element. The `role="progressbar"` node is inside the tag. */
-export class ProgressElement extends TemplateElement<ProgressOptions> {
-  protected template(configuration: ProgressOptions): TemplateResult {
-    return progress(configuration);
+export class ProgressElement extends /* @__PURE__ */ declaredElement(progressDeclaration) {
+  protected override template(): TemplateResult {
+    return progress({
+      class: this.rootClass,
+      indeterminate: this.indeterminate,
+      label: this.label ?? '',
+      max: this.max,
+      size: this.size,
+      testId: this.testId,
+      tone: this.tone,
+      value: this.value,
+    });
   }
 }
 

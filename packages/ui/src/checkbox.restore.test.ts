@@ -1,46 +1,30 @@
 // History/session restore hands a form-associated element back the string its `setFormValue`
-// stored: the configured value when checked, `null` when not.
+// stored as the state.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CheckboxElement } from './checkbox.js';
+import { defineCheckbox } from './checkbox.js';
+import { submittedBy } from './form.test.support.js';
 
-beforeAll(() => {
-  if (!customElements.get('sb-checkbox')) customElements.define('sb-checkbox', CheckboxElement);
-});
+beforeAll(() => defineCheckbox());
 afterEach(() => document.body.replaceChildren());
 
-function mount(checked: boolean): CheckboxElement {
-  const el = document.createElement('sb-checkbox') as CheckboxElement;
-  document.body.append(el);
-  el.configuration = { checked, label: 'Label', onChange: () => {} };
-  return el;
-}
-const control = (el: HTMLElement): HTMLElement =>
-  el.querySelector<HTMLElement>('[role="checkbox"]') as HTMLElement;
-
 describe('CheckboxElement formStateRestoreCallback', () => {
-  it('restores checked from the stored value and isDirty follows', () => {
-    const el = mount(false);
-    el.formStateRestoreCallback('on', 'restore');
-    expect(control(el).getAttribute('aria-checked')).toBe('true');
-    expect(el.serializedFormValue).toBe('on');
-    expect(el.isDirty).toBe(true);
-  });
-
-  it('restores unchecked from a null state', () => {
-    const el = mount(true);
-    el.formStateRestoreCallback(null, 'restore');
-    expect(control(el).getAttribute('aria-checked')).toBe('false');
-    expect(el.serializedFormValue).toBeNull();
-    expect(el.isDirty).toBe(true);
-  });
-
-  it('keeps a state restored before the configuration is set', () => {
-    const el = document.createElement('sb-checkbox') as CheckboxElement;
+  it.each([
+    [false, 'on', true],
+    [true, 'off', false],
+    [true, null, false],
+  ])('from default %s takes the state %j, which is not mixed', async (initial, state, expected) => {
+    const el = Object.assign(document.createElement('sb-checkbox'), {
+      defaultChecked: initial,
+      indeterminate: true,
+      label: 'Label',
+    });
     document.body.append(el);
-    el.formStateRestoreCallback('on', 'restore');
-    el.configuration = { checked: false, label: 'Label', onChange: () => {} };
-    expect(control(el).getAttribute('aria-checked')).toBe('true');
-    expect(el.isDirty).toBe(true);
+    el.formStateRestoreCallback(state, 'restore');
+    await el.updateComplete;
+    expect(el.querySelector('button')!.getAttribute('aria-checked')).toBe(String(expected));
+    expect(submittedBy(el)).toBe(expected ? 'on' : null);
+    el.formResetCallback();
+    expect(el.checked).toBe(initial);
   });
 });

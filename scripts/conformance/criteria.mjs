@@ -64,14 +64,59 @@ export const APPLICATION_CRITERIA = {
 
 /**
  * What `pnpm check:gallery` decides on every pull request, in three engines: axe's rules (contrast
- * 1.4.3 among them), reflow (1.4.10), which covers 1.4.4 for page zoom only (text enlarged alone is
- * not checked), text spacing (1.4.12), no keyboard trap (2.1.2), target size (2.5.8). One `automated` entry per section names the CI run.
+ * 1.4.3 among them), reflow (1.4.10), which covers 1.4.4 for page zoom, a root font size of 200%
+ * (1.4.4; a browser's text-only zoom is not run), text spacing (1.4.12), no keyboard trap (2.1.2),
+ * target size (2.5.8). One `automated` entry per section names the CI run.
  */
 export const GALLERY_CHECK = 'check-gallery';
 
-/** The screen readers every section is driven with, and the browser each reads. */
-export const READERS = [
-  { browser: 'Firefox', tool: 'NVDA' },
-  { browser: 'Chrome', tool: 'NVDA' },
-  { browser: 'Safari', tool: 'VoiceOver' },
+/**
+ * The assistive technologies, each with the platforms it is one question on. A record of a `required`
+ * one is asked of every section and holds a release back while it is missing; the others are "not
+ * tested" until a record exists. `tools` are the names an entry may give as its tool.
+ *
+ * iOS VoiceOver and TalkBack become required once a first session with touch readers has given a
+ * result (#607).
+ */
+export const TECHNOLOGIES = [
+  {
+    browsers: ['Firefox', 'Chrome'],
+    name: 'NVDA',
+    platforms: ['Windows'],
+    required: true,
+    screenReader: true,
+    tools: ['NVDA'],
+  },
+  {
+    browsers: ['Safari'],
+    name: 'VoiceOver on macOS',
+    platforms: ['macOS'],
+    required: true,
+    screenReader: true,
+    tools: ['VoiceOver'],
+  },
+  { name: 'VoiceOver on iOS', platforms: ['iOS'], screenReader: true, tools: ['VoiceOver'] },
+  { name: 'TalkBack', platforms: ['Android'], screenReader: true, tools: ['TalkBack'] },
+  { name: 'JAWS', platforms: ['Windows'], screenReader: true, tools: ['JAWS'] },
+  { name: 'Narrator', platforms: ['Windows'], screenReader: true, tools: ['Narrator'] },
+  { name: 'Voice Control', platforms: ['macOS', 'iOS'], tools: ['Voice Control'] },
+  { name: 'Voice Access', platforms: ['Android', 'Windows'], tools: ['Voice Access'] },
+  { name: 'Switch Control', platforms: ['macOS', 'iOS'], tools: ['Switch Control'] },
+  { name: 'Switch Access', platforms: ['Android'], tools: ['Switch Access'] },
+  {
+    name: 'Screen magnifiers',
+    platforms: ['Windows', 'macOS', 'iOS', 'Android'],
+    tools: ['Magnifier', 'ZoomText', 'Zoom', 'Magnification'],
+  },
 ];
+
+export const PLATFORMS = ['Windows', 'macOS', 'iOS', 'Android'];
+
+/** The platforms worked by touch, where an entry names its device. */
+export const TOUCH_PLATFORMS = ['iOS', 'Android'];
+
+/** The screen readers every section is driven with, and the browser each reads. */
+export const READERS = TECHNOLOGIES.filter(({ required }) => required).flatMap(
+  ({ browsers, platforms: [platform], tools: [tool] }) =>
+    browsers.map((browser) => ({ browser, platform, tool }))
+);

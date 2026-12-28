@@ -4,6 +4,7 @@
   "files": [
     "bin",
     "dist",
+    "pre-upgrade.css",
     "API.md",
     "help-exports.json",
     "README.md",
@@ -39,19 +40,37 @@
   "types": "./dist/index.d.ts",
   "customElements": "custom-elements.json",
   "web-types": "./web-types.json",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./signals": {
-      "types": "./dist/signals.d.ts",
-      "default": "./dist/signals.js"
+      "types": "./dist/signals-entry.d.ts",
+      "default": "./dist/signals-entry.js"
     },
-    "./view": {
-      "types": "./dist/view.d.ts",
-      "default": "./dist/view.js"
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "default": "./dist/messages.js"
+    },
+    "./async": {
+      "types": "./dist/async.d.ts",
+      "default": "./dist/async.js"
+    },
+    "./controllers": {
+      "types": "./dist/controllers.d.ts",
+      "default": "./dist/controllers.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives.d.ts",
+      "default": "./dist/primitives.js"
     },
     "./latency-budget": {
       "types": "./dist/latency-budget.d.ts",
@@ -73,6 +92,14 @@
       "types": "./dist/table-entry.d.ts",
       "default": "./dist/table-entry.js"
     },
+    "./growing-rows": {
+      "types": "./dist/growing-rows.d.ts",
+      "default": "./dist/growing-rows.js"
+    },
+    "./shadow": {
+      "types": "./dist/shadow.d.ts",
+      "default": "./dist/shadow.js"
+    },
     "./context": {
       "types": "./dist/context.d.ts",
       "default": "./dist/context.js"
@@ -84,7 +111,24 @@
     "./anchor": {
       "types": "./dist/anchor-controller.d.ts",
       "default": "./dist/anchor-controller.js"
-    }
+    },
+    "./animation": {
+      "types": "./dist/animation-controller.d.ts",
+      "default": "./dist/animation-controller.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "default": "./dist/dev.js"
+    },
+    "./pre-upgrade": {
+      "types": "./dist/pre-upgrade.d.ts",
+      "default": "./dist/pre-upgrade.js"
+    },
+    "./content-security-policy": {
+      "types": "./dist/content-security-policy.d.ts",
+      "default": "./dist/content-security-policy.js"
+    },
+    "./pre-upgrade.css": "./pre-upgrade.css"
   },
   "scripts": {
     "build": "tsc",

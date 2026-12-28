@@ -5,8 +5,6 @@
 // `margin: auto`, `inset: 0` and a `max-width` short of the viewport, so a drawer that sets only its
 // own edge lands centred or on the opposite edge; jsdom has no UA layout, so only a real engine
 // shows it. Reduced motion, so the drawer rests where it opens and no slide has to be waited out.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +21,7 @@ import {
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,7 +34,7 @@ window.openDrawer = (placement, direction) => {
   document.documentElement.dir = direction;
   const body = document.createElement('p');
   body.textContent = 'Filters';
-  window.handle = drawer({ placement, title: 'Panel', body, onClose: () => window.handle.destroy() });
+  window.handle = drawer({ placement, heading: 'Panel', body, onClose: () => window.handle.destroy() });
   const box = document.querySelector('dialog').getBoundingClientRect();
   return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 };
@@ -99,29 +98,14 @@ const cases: readonly (readonly [Placement, Direction, 'left' | 'right' | null])
   ['block-end', 'rtl', null],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/styles.css': stylesheet });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('drawer() placement in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -135,8 +119,7 @@ describe.each(engines)('drawer() placement in %s', (_name, type) => {
       reducedMotion: 'reduce',
     });
     page = await context.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${String(port)}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   }, scaled(60_000));
 

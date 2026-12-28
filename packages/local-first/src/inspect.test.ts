@@ -9,6 +9,7 @@ describe('buildInspectionSnapshot', () => {
   it('maps intents, redacting the change payload but keeping identifiers', () => {
     const log = createIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-1'),
+      entityTable: 'tasks',
       entityId: E,
       change: { title: 'Secret roadmap title' },
       expectedRevision: 0,
@@ -27,6 +28,7 @@ describe('buildInspectionSnapshot', () => {
   it('keeps no number or string from an intent change, but keeps numeric params', () => {
     const log = createIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-2'),
+      entityTable: 'tasks',
       entityId: E,
       change: { salary: 185_000, phone: 4_155_550_142, dob: [1990, 4, 17], name: 'Ada' },
       expectedRevision: 0,
@@ -53,6 +55,7 @@ describe('buildInspectionSnapshot', () => {
       const change = { consent: flag, nested: { flags: [flag, { deep: flag }] }, note: null };
       const log = createIntent(createLog<Record<string, unknown>>(), {
         id: asIntentId('intent-3'),
+        entityTable: 'tasks',
         entityId: E,
         change,
         expectedRevision: 0,
@@ -108,5 +111,30 @@ describe('buildInspectionSnapshot', () => {
     expect(snap.subscriptions[0]?.count).toBe(12);
     expect(JSON.stringify(snap.subscriptions[0]?.params)).not.toContain('Ada');
     expect(snap.traces).toHaveLength(1);
+  });
+
+  it('keeps a phone number, account number and email out of the snapshot, as values or keys', () => {
+    const personal = {
+      start: 4_155_551_234,
+      account: 12_345_678_901,
+      'bob@example.com': true,
+      nested: { '4155551234': { '12345678901': 'x' }, 'bob@example.com': [4_155_551_234] },
+    };
+    const log = createLog();
+    const snap = buildInspectionSnapshot(
+      { ...log, intents: log.intents.map((it) => ({ ...it, change: personal })) },
+      [
+        {
+          subscriptionId: 's1',
+          projection: 'my-work',
+          params: personal,
+          count: 0,
+          createdAt: 0,
+          lastChangeAt: null,
+        },
+      ],
+      []
+    );
+    expect(JSON.stringify(snap)).not.toMatch(/4155551234|12345678901|bob@example\.com/);
   });
 });

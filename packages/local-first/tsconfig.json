@@ -17,6 +17,7 @@
     { "path": "../core" },
     { "path": "../observe" },
     { "path": "../boundaries" },
+    { "path": "../testing" },
     { "path": "../view" }
   ],
   "include": ["src/**/*"]

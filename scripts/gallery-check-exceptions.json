@@ -2,21 +2,29 @@
   {
     "check": "target-size",
     "section": "checkbox",
-    "target": "[role=checkbox]",
     "wcag": "spacing",
-    "reason": "The checkbox box is 20x20 CSS px (h-5 w-5) and its label row is 20px high. SC 2.5.8's spacing exception applies: the check confirms that a 24px circle on each box meets no other target. The card variant's label is the 24px target and passes on size."
+    "reason": "The checkbox box is 20x20 CSS px (h-5 w-5), 16x16 at compact density, and its label row is one line of text high. SC 2.5.8's spacing exception applies: the check confirms that a 24px circle on each box meets no other target. The card variant's label is the 24px target and passes on size."
   },
   {
     "check": "target-size",
     "section": "checkbox-group",
     "target": "[role=checkbox]",
     "wcag": "spacing",
-    "reason": "Same 20x20 checkbox box as the checkbox section, in a group; the spacing exception is verified per box."
+    "reason": "Same checkbox box as the checkbox section, in a group; the spacing exception is verified per box."
   },
   {
-    "check": "target-size",
+    "check": "touch-target",
     "section": "breadcrumb",
-    "wcag": "spacing",
-    "reason": "Breadcrumb links are text-sized (20px line height) and separated by the separator glyphs; the spacing exception is verified per link."
+    "reason": "A breadcrumb link is text in a line that wraps. It is 24px high at every pointer, which is WCAG 2.5.8 (AA)."
+  },
+  {
+    "check": "touch-target",
+    "section": "table",
+    "reason": "The application sets the height of grid rows (rowHeight), and headers and cells are as high as the rows."
+  },
+  {
+    "check": "touch-target",
+    "section": "virtual-list",
+    "reason": "The application sets the height of grid rows (rowHeight), and headers and cells are as high as the rows."
   }
 ]

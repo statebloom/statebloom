@@ -19,7 +19,7 @@
 // source order pick the winner, so a smaller override can silently lose). A factory with no consumer
 // `class` slot that only joins classes uses the runtime's `cx`, imported from whichever
 // `@statebloom/view` entry the file already uses (date-picker, slider, tabs), never a file-local copy.
-import { cx, type CxInput } from '@statebloom/view/view';
+import { cx, type CxInput } from '@statebloom/view';
 
 type ClassMerger = (classes: string) => string;
 

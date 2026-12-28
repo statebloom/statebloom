@@ -1,15 +1,12 @@
 // Two entity kinds on one intent log. A create has no base row in its own table or in any other, so
-// only its audit label says which table's overlay it belongs to. Each case runs the generated query
-// of both overlays against PGlite.
+// only its `entity_table` says which table's overlay it belongs to. Each case runs the generated
+// query of both overlays against PGlite.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import {
-  optimisticEntity,
-  type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
-} from './entity-overlay.js';
+import { ensureIntentsTable } from '../intent/table.js';
+import { optimisticEntity, type EntityOverlayDescriptor } from './entity-overlay.js';
 
 const WS = '22222222-2222-4222-8222-222222222222';
 const OTHER_WS = '99999999-9999-4999-8999-999999999999';
@@ -17,36 +14,28 @@ const NOTE = '11111111-1111-4111-8111-111111111111';
 const COMMENT = '33333333-3333-4333-8333-333333333333';
 
 // `priority` is a number on a note and a word on a comment.
-const DDL = `CREATE TABLE intents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  ts bigint NOT NULL
-);
-CREATE TABLE notes (
+const DDL = `CREATE TABLE notes (
   id uuid PRIMARY KEY, workspace_id uuid NOT NULL, body text, priority integer,
   revision integer NOT NULL, deleted_at timestamptz
 );
 CREATE TABLE comments (
   id uuid PRIMARY KEY, workspace_id uuid NOT NULL, body text, priority text,
   revision integer NOT NULL, deleted_at timestamptz
-);`;
+);
+CREATE TABLE lists (
+  id integer PRIMARY KEY, workspace_id uuid NOT NULL, body text, priority integer,
+  revision integer NOT NULL, deleted_at timestamptz
+);
+CREATE TABLE cards (LIKE lists INCLUDING ALL);`;
 
 const notes: EntityOverlayDescriptor<'priority'> = {
   baseTable: 'notes',
-  createAuditLabel: 'note.create',
   passthroughTypes: { priority: 'integer' },
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
-  sharedLog: true,
 };
 const comments: EntityOverlayDescriptor<'priority'> = {
   ...notes,
   baseTable: 'comments',
-  createAuditLabel: 'comment.create',
   passthroughTypes: { priority: 'text' },
 };
 
@@ -54,13 +43,14 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
   let engine: PgliteEngine;
   beforeAll(async () => {
     engine = await openEngine({ dataDir: 'memory://' });
+    await ensureIntentsTable(engine);
     await engine.exec(DDL);
   });
-  beforeEach(() => engine.exec('TRUNCATE intents, notes, comments;'));
+  beforeEach(() => engine.exec('TRUNCATE intents, notes, comments, lists, cards;'));
   afterAll(() => engine.close());
 
   async function rows(descriptor: EntityOverlayDescriptor<'priority'>, workspace = WS) {
-    const query = createQueryBuilder<{ intents: OverlayIntentsTable }>()
+    const query = createQueryBuilder<object>()
       .selectFrom((qb) => optimisticEntity(qb as never, descriptor, ['body'], ['priority']).as('t'))
       .selectAll()
       .compile();
@@ -77,14 +67,15 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
     readonly priority?: number | string;
     readonly revision?: number;
     readonly status?: string;
+    readonly table: string;
     readonly ts: number;
     readonly workspace?: string;
   }
   async function store(write: Write): Promise<void> {
     const { body, priority, status = 'queued', workspace = WS } = write;
     await engine.query(
-      `INSERT INTO intents (entity_id, change, expected_revision, audit_label, status, server_revision, ts)
-       VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7)`,
+      `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table, workspace_id)
+       VALUES (gen_random_uuid(), $1, $2::jsonb, $3, $4, $5, $6, $7, $8, $9)`,
       [
         write.entity,
         JSON.stringify({
@@ -97,11 +88,19 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
         status,
         status === 'confirmed' ? 1 : null,
         write.ts,
+        write.table,
+        workspace,
       ]
     );
   }
-  const note = { body: 'a note', entity: NOTE, label: 'note.create', priority: 5 };
-  const comment = { body: 'a comment', entity: COMMENT, label: 'comment.create', priority: 'high' };
+  const note = { body: 'a note', entity: NOTE, label: 'note.create', priority: 5, table: 'notes' };
+  const comment = {
+    body: 'a comment',
+    entity: COMMENT,
+    label: 'comment.create',
+    priority: 'high',
+    table: 'comments',
+  };
 
   it.each(['queued', 'pending', 'confirmed'])(
     'shows a %s create in its own table only, in either order',
@@ -130,6 +129,7 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
       entity: COMMENT,
       label: 'comment.body.update',
       revision: 1,
+      table: 'comments',
       ts: 2,
     });
     expect(await rows(comments)).toMatchObject([{ body: 'edited', id: COMMENT }]);
@@ -148,6 +148,28 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
 
     await engine.exec('TRUNCATE intents, comments;');
     expect(await rows(comments)).toEqual([]);
+  });
+
+  it('keeps the writes of two tables apart when their integer ids are equal', async () => {
+    const lists: EntityOverlayDescriptor<'priority'> = { ...notes, baseTable: 'lists' };
+    const cards: EntityOverlayDescriptor<'priority'> = { ...notes, baseTable: 'cards' };
+    await engine.exec(`INSERT INTO lists VALUES (8, '${WS}', 'list 8', 1, 1, NULL);`);
+    // A create of card 8 and an edit of list 8, under one label.
+    await store({ body: 'card 8', entity: '8', label: 'item.save', table: 'cards', ts: 1 });
+    await store({
+      body: 'list 8, edited',
+      entity: '8',
+      label: 'item.save',
+      revision: 1,
+      table: 'lists',
+      ts: 2,
+    });
+    expect(await rows(lists)).toEqual([
+      { body: 'list 8, edited', id: 8, optimistic: true, priority: 1 },
+    ]);
+    expect(await rows(cards)).toEqual([
+      { body: 'card 8', id: 8, optimistic: true, priority: null },
+    ]);
   });
 
   it('shows no rejected create in either table', async () => {

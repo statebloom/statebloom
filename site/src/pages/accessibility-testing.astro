@@ -26,14 +26,14 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
 
   <p>
     A component that only renders static native content does not need one; the axe scan of
-    whatever page or parent renders it covers it. The scaffold's rename control does four of the
+    whatever page or parent renders it covers it. The rename control of the minimal scaffold does four of the
     five, so it has one. The counter only renders a native button, so it does not.
   </p>
 
   <h2 id="contents">What the test contains</h2>
 
   <p>
-    The scaffold's <a href={scaffoldTest}><code>src/rename-title.a11y.test.ts</code></a> is the
+    The minimal scaffold's <a href={scaffoldTest}><code>src/rename-title.a11y.test.ts</code></a> is the
     template:
   </p>
 
@@ -106,13 +106,23 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     </li>
     <li>
       <strong>Target size:</strong> each control on the page and in each overlay, or its label,
-      measures at least 24 by 24 CSS pixels. Checkboxes and breadcrumb links are smaller and pass by
-      WCAG 2.5.8's spacing exception, which the check measures.
+      measures at least 24 by 24 CSS pixels, at the default and at the compact density. Checkboxes are smaller, and the check measures the space around them instead.
+    </li>
+    <li>
+      <strong>Touch target:</strong> with a coarse pointer, each control is 44 CSS pixels high, or its
+      label is, or it has that much room. Grid rows, whose height the application sets, and breadcrumb
+      links are exceptions. This is a rule of the library, with the size in success criterion 2.5.5 (AAA).
     </li>
     <li>
       <strong>Text spacing:</strong> with the WCAG 1.4.12 values applied to the page, no text is cut
       off or overlaps other text. Grid and table cells may end in an ellipsis, and overlays are not
       opened for this check.
+    </li>
+    <li>
+      <strong>Larger text:</strong> with the root font size at 200%, as a browser's font size setting
+      makes it, no text on the page or in an overlay is newly cut off or overlapping, each run of text
+      is twice as large, and each overlay stays on the screen. A browser's text-only zoom, which also
+      enlarges sizes in pixels, is not run.
     </li>
     <li>
       <strong>Forced-colors focus:</strong> with forced colors emulated, each control Tab reaches, on

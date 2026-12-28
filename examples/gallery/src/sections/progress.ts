@@ -4,7 +4,7 @@ import {
   type ProgressSize,
   type ProgressTone,
 } from '@statebloom/ui/progress';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const VALUES: ReadonlyArray<number> = [0, 25, 60, 100];
@@ -30,39 +30,37 @@ export const section: GallerySection = {
     'A progress bar with a determinate value or an indeterminate animation, in three track sizes and five tones.',
   render: () => {
     defineProgress(); // registers <sb-progress>
-    return html`<div class="gallery-stack gallery-narrow">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Determinate</h3>
+    return html`<div class="sb-stack w-full max-w-sm">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Determinate</h3>
         ${VALUES.map((value) => progress({ label: `Upload, ${value} percent`, value }))}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Custom maximum</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Custom maximum</h3>
         ${progress({ label: 'Reviewed, 3 of 8 files', max: 8, value: 3 })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Indeterminate</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Indeterminate</h3>
         ${progress({ indeterminate: true, label: 'Syncing' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Sizes</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Sizes</h3>
         ${SIZES.map(([size, name]) =>
           progress({ label: `${name} track, 40 percent`, size, value: 40 })
         )}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Tones</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
         ${TONES.map(
           ([tone, state]) =>
-            html`<p>${state}</p>
+            html`<p class="mt-4 mb-4">${state}</p>
               ${progress({ label: state, tone, value: 60 })}`
         )}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
-        <sb-progress .configuration=${{ label: 'Upload, 40 percent', value: 40 }}></sb-progress>
-        <sb-progress
-          .configuration=${{ label: 'Upload failed, 60 percent', tone: 'destructive', value: 60 }}
-        ></sb-progress>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <sb-progress label="Upload, 40 percent" value="40"></sb-progress>
+        <sb-progress label="Upload failed, 60 percent" tone="destructive" value="60"></sb-progress>
       </div>
     </div>`;
   },

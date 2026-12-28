@@ -14,30 +14,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    // Template diagnostics: type-checking inside html`...` templates, which tsc itself never looks
-    // into. One config, two consumers: your editor loads this plugin into its TypeScript server
-    // (select the workspace TypeScript version — .vscode/settings.json asks VS Code to), and
-    // `npm run lint` runs the same rules through the lit-analyzer CLI for CI. See README.md,
-    // "Editor setup and template diagnostics".
-    "plugins": [
-      {
-        "name": "ts-lit-plugin",
-        "strict": true,
-        "rules": {
-          // A tag nothing declares on HTMLElementTagNameMap — a typo, or an element you never
-          // registered. Declare your own elements next to their `defineView` call (see hello-counter.ts).
-          "no-unknown-tag-name": "error",
-          // A template using a tag whose declaring module it does not import — the element may
-          // never be registered on that code path.
-          "no-missing-import": "error",
-          "no-unknown-attribute": "error",
-          "no-unknown-property": "error",
-          "no-unknown-event": "error",
-          "no-incompatible-type-binding": "error"
-        }
-      }
-    ]
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
   "include": ["src/**/*.ts"]
 }

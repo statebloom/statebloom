@@ -65,8 +65,11 @@ import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement, type VirtualElement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { upgradeProperties } from '../upgrade-properties.js';
+import { nameCheck } from '../name-check-gate.js';
 import type { Dispose } from '../signals.js';
 import { MenuTree } from './menu-tree.js';
+import { parsePlacement } from './placement.js';
 import {
   initPopoverContent,
   listenOutsidePointer,
@@ -139,7 +142,8 @@ export class ContextMenuElement extends HTMLElementBase {
   private open = false;
   private disposeOutside: Dispose | null = null;
   private tree: MenuTree | null = null;
-  private placement: Placement = 'bottom-start';
+  // Behind an accessor, which Svelte needs to write a property of a custom element.
+  #placement: Placement = 'bottom-start';
   // Set immediately before a right-click-invoked open, cleared (null) before a keyboard-invoked one.
   // The anchor's `reference` below reads it to pick pointer-point vs. trigger-box anchoring for this
   // open. See the module header's "Anchoring" section.
@@ -163,16 +167,37 @@ export class ContextMenuElement extends HTMLElementBase {
     reference: () => this.pointerRef ?? this.trigger,
   });
 
+  /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write
+   * moves an open popup. Not reflected. */
+  public get placement(): Placement {
+    return this.#placement;
+  }
+
+  public set placement(next: Placement) {
+    this.#place(next);
+  }
+
+  public static get observedAttributes(): readonly string[] {
+    return ['placement'];
+  }
+
+  // The field, and no accessor: before the upgrade is done, an own `placement` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#place(value);
+  }
+
+  #place(value: unknown): void {
+    this.#placement = parsePlacement(value, 'bottom-start');
+    if (this.anchor.active) this.anchor.start();
+  }
+
   public connectedCallback(): void {
+    upgradeProperties(this, ['placement']);
     this.trigger = this.querySelector<HTMLElement>('[data-context-menu-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-context-menu-content]');
     if (!this.trigger || !this.content) {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
-    }
-    const placement = this.getAttribute('placement');
-    if (placement) {
-      this.placement = placement as Placement;
     }
     const id = initPopoverContent(this.content, 'sb-context-menu', { role: 'menu' });
     nameFromOwner(this.content, this.trigger);
@@ -216,6 +241,10 @@ export class ContextMenuElement extends HTMLElementBase {
       idPrefix: 'sb-context-menu-content',
       itemSelector: '[data-context-menu-item]',
       root: this.content,
+    });
+    nameCheck?.(this, {
+      // A trigger that takes `role="button"` is a control this element makes.
+      targets: '[data-context-menu-trigger][role="button"], [role^="menu"]',
     });
   }
 

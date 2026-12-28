@@ -2,15 +2,16 @@
 // `/fixture.html?case=<name>`. Built beside the gallery by build-fixture.mjs.
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
+import { callout } from '@statebloom/ui/callout';
 import { dialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/emptyState';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
-import { defineToggleGroup } from '@statebloom/view';
+import { defineToggleGroup } from '@statebloom/view/primitives';
 import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
-import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
+import { effect, html, render, signal, type TemplateResult } from '@statebloom/view';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>
@@ -37,8 +38,25 @@ const CASES: Record<string, () => TemplateResult> = {
         host
       );
     });
-    return html`${button({ on: { click: () => empty.set(true) } }, 'Filter members')}
-    ${button({ on: { click: () => renders.set(renders() + 1) } }, 'Render again')} ${host}`;
+    return html`${button({ onClick: () => empty.set(true) }, 'Filter members')}
+    ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
+  },
+  // A callout that answers an action is announced once, and not again by the next render.
+  callout: () => {
+    const saved = signal(false);
+    const renders = signal(0);
+    const host = document.createElement('div');
+    effect(() => {
+      const count = renders();
+      render(
+        saved()
+          ? callout({ announce: true, heading: 'Invitation sent', tone: 'success' })
+          : html`<p>No invitation yet (${count})</p>`,
+        host
+      );
+    });
+    return html`${button({ onClick: () => saved.set(true) }, 'Save')}
+    ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
   },
   // One click shows a spinner and raises a toast; both are heard.
   'spinner-and-toast': () => {
@@ -50,11 +68,9 @@ const CASES: Record<string, () => TemplateResult> = {
     });
     return html`${button(
         {
-          on: {
-            click: () => {
-              loading.set(true);
-              toast.success('Changes saved.', { duration: 60_000 });
-            },
+          onClick: () => {
+            loading.set(true);
+            toast.success('Changes saved.', { duration: 60_000 });
           },
         },
         'Save and reload'
@@ -64,7 +80,7 @@ const CASES: Record<string, () => TemplateResult> = {
   // A success toast on a toaster whose timer is off stays, and is not said again.
   'toast-off': () => {
     defineToaster();
-    return html`${button({ on: { click: () => toast.success('Draft stored.') } }, 'Store draft')}
+    return html`${button({ onClick: () => toast.success('Draft stored.') }, 'Store draft')}
       <sb-toaster duration="off"></sb-toaster>`;
   },
   // A toast raised inside an open modal dialog is heard once and can be reached with F6.
@@ -72,7 +88,7 @@ const CASES: Record<string, () => TemplateResult> = {
     defineToaster();
     const open = (): void => {
       const handle = dialog({
-        title: 'Edit member',
+        heading: 'Edit member',
         actions: [
           {
             label: 'Apply',
@@ -82,7 +98,7 @@ const CASES: Record<string, () => TemplateResult> = {
         onClose: () => handle.destroy(),
       });
     };
-    return html`${button({ on: { click: open } }, 'Edit member…')}<sb-toaster></sb-toaster>`;
+    return html`${button({ onClick: open }, 'Edit member…')}<sb-toaster></sb-toaster>`;
   },
   // A card with a link keeps its link; a table row keeps its role.
   'context-menu': () => {
@@ -503,6 +519,6 @@ CASES['reference-interruptions'] = () => {
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
-const build = CASES[name];
+const build = Object.hasOwn(CASES, name) ? CASES[name] : undefined;
 if (!demo || !build) throw new Error(`fixture: unknown case "${name}"`);
 render(build(), demo);

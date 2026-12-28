@@ -3,6 +3,7 @@
 // doc-examples.mjs) that the page prints as is; a sample that is a few statements sits inside a
 // function so signals.test.ts can run it and check what the page says it does.
 import { batch, computed, defineView, effect, fromObject, html, signal } from '@statebloom/view';
+import { createFrameWriter } from '@statebloom/view/async';
 
 /** The read and write calls of a signal; returns the signal after the write. */
 export function readAndWrite() {
@@ -40,6 +41,34 @@ export function batchedWrites(log: (value: number) => void): () => void {
   }); // one run for both writes: logs 30
   // docgen-example:end batch
   return stop;
+}
+
+/**
+ * Messages that arrive on their own, written once per frame. `log` receives every value the effect
+ * reads; `stop` ends the source and the effect.
+ */
+export function pricesOncePerFrame(log: (value: number) => void, source: EventTarget) {
+  // docgen-example:start frame-writer
+  const price = signal(0);
+  const trades = signal(0);
+  const frames = createFrameWriter();
+  const stop = effect(() => log(price())); // runs now: logs 0
+
+  const onMessage = (event: Event) => {
+    if (!('data' in event)) return;
+    frames.set(price, Number(event.data)); // the newest price wins
+    frames.update(trades, (n) => n + 1); // counts from the queued value
+  };
+  source.addEventListener('message', onMessage);
+  // docgen-example:end frame-writer
+  return {
+    trades,
+    stop() {
+      source.removeEventListener('message', onMessage);
+      frames.dispose(); // applies what is pending, so the last message is not lost
+      stop();
+    },
+  };
 }
 
 /** A computed over a signal; `onCompute` is called each time the derivation runs. */

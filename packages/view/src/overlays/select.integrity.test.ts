@@ -9,6 +9,7 @@ import {
   SelectItemElement,
   SelectTriggerElement,
 } from './select.js';
+import { shownText } from './select.test.support.js';
 
 beforeAll(() => defineSelect('zz'));
 afterEach(() => {
@@ -47,10 +48,10 @@ const tick = (): Promise<void> => Promise.resolve();
 describe('Select value integrity', () => {
   it('removing the selected item leaves formValue and the trigger label in agreement', async () => {
     const { el, trigger, content } = mount('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
     content.querySelector('[value="b"]')!.remove();
     await tick();
-    expect(trigger.textContent).toBe('Choose…');
+    expect(shownText(trigger)).toBe('Choose…');
     expect(el.formValue).toBeNull();
     expect(el.value).toBe('');
   });
@@ -61,20 +62,20 @@ describe('Select value integrity', () => {
     content.prepend(item);
     await tick();
     expect(el.value).toBe('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
   });
 
   it('move + el.value = "" shows the authored placeholder and stays empty', () => {
     const { el, trigger } = mount('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
     el.value = '';
-    expect(trigger.textContent).toBe('Choose…');
+    expect(shownText(trigger)).toBe('Choose…');
     el.value = 'b';
     const holder = document.createElement('div');
     document.body.append(holder);
     holder.append(el);
     el.value = '';
-    expect(trigger.textContent).toBe('Choose…');
+    expect(shownText(trigger)).toBe('Choose…');
     expect(el.value).toBe('');
   });
 
@@ -114,12 +115,14 @@ describe('Select per-highlight work', () => {
     expect(toggle.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
-  it('the trigger textContent is not rewritten when the label is unchanged', () => {
-    const { trigger } = mount(null, 30);
+  it('the trigger label is not written again while it is the same', () => {
+    const { trigger } = mount('v1', 30);
     trigger.click();
-    const textWrites = vi.spyOn(Node.prototype, 'textContent', 'set');
+    const textWrites = vi.spyOn(CharacterData.prototype, 'data', 'set');
+    const assigned = vi.spyOn(HTMLSlotElement.prototype, 'assign');
     trigger.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
     expect(textWrites).not.toHaveBeenCalled();
+    expect(assigned).not.toHaveBeenCalled();
   });
 });
 
@@ -184,7 +187,10 @@ describe.each(activations)('Select form value inside change (%s)', (_name, activ
     const stored = vi.spyOn(ElementInternals.prototype, 'setFormValue');
     const { changed, submitted, form } = inForm(el);
     const restorable: unknown[] = [];
-    form.addEventListener('change', () => restorable.push(stored.mock.lastCall?.[1]));
+    form.addEventListener('change', () =>
+      // Without the mark that says whose state it is.
+      restorable.push(String(stored.mock.lastCall?.[1]).split('\u001f').at(-1))
+    );
     await activate(trigger, content, 'b');
     await activate(trigger, content, 'a');
     await activate(trigger, content, 'b');

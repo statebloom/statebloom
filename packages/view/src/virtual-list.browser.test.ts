@@ -5,8 +5,6 @@
 // the browser's own pending focus move differs by engine, and happy-dom moves no focus on Tab at
 // all, so only a real engine shows where focus ends up. The list source is bundled by Vite and
 // served from a loopback origin with a small fixture page.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +21,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from './policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,9 +55,12 @@ window.ready = true;
 
 // Text inputs around the grid: they are in the Tab order of every engine (WebKit on macOS skips
 // buttons by default).
+const css = `#grid { height: 200px; }`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><title>virtual list focus fixture</title>
+<link rel="stylesheet" href="/fixture.css">
 <input id="before" aria-label="before">
-<div id="grid" aria-label="Tasks" style="height: 200px"></div>
+<div id="grid" aria-label="Tasks"></div>
 <input id="after" aria-label="after">
 <script type="module" src="/bundle.js"></script>`;
 
@@ -91,26 +93,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/fixture.css': css });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('createVirtualList focus in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -124,8 +114,7 @@ describe.each(engines)('createVirtualList focus in %s', (_name, type) => {
   }, scaled(60_000));
 
   beforeEach(async () => {
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   }, scaled(30_000));
 

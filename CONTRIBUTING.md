@@ -174,6 +174,26 @@ project. Once its expiry passes the check fails whether or not the advisory is s
 update the dependency and delete the row, or renew it with a current reason. The file's header
 comment has the format. `pnpm run test:guards` covers the script.
 
+## Code scanning alerts
+
+CodeQL (GitHub's default setup, for Actions and JavaScript/TypeScript) lists its alerts under the
+repository's Security tab, Code scanning. The `main` ruleset requires its results, so a pull request
+that adds a security alert of severity high or higher cannot be merged. Give every new alert a
+decision:
+
+- If it may be exploitable, do not discuss it in an issue or a pull request. Handle it as a private
+  advisory ([SECURITY.md](SECURITY.md)).
+- If the fix is trivial, fix the code. The alert closes once the fix is on `main`.
+- Otherwise dismiss it with its reason (false positive, won't fix or used in tests) and a comment
+  that says why the code is safe.
+
+The rule does not block a merge in two cases, so look at the Security tab after these merge:
+
+- a Dependabot pull request, which the rule does not apply to with default setup;
+- an alert whose lines are not all part of the pull request's diff.
+
+Alerts below high severity do not block a merge either.
+
 ## Disclosure checks
 
 The repository is public, so CI checks what it would publish. Three checks run in
@@ -212,6 +232,30 @@ request's files as data: it never checks out, installs or runs anything from the
 Keep it that way when you change the file. A workflow that needs to build or test pull request
 code runs on `pull_request`.
 
+## Adding an element
+
+An element published by `@statebloom/view` or `@statebloom/ui` follows
+[ADR-0041](adrs/0041-component-contract.md). Two checks hold it there.
+
+`pnpm check:component-contract` reads the generated manifests and needs no browser. A new element:
+
+- has an attribute of its own, so that HTML can set it up;
+- declares every event it fires, and fires every event it declares;
+- has no `on…` property and no name of an `HTMLElement` member with another meaning;
+- has a property for every attribute, and booleans that are false by default;
+- for a catalog element, gets a row in the ADR's tables first, then the same row in
+  `scripts/component-contract.json`. The ADR is the source, and the check fails when the two differ.
+  A compound primitive needs no row; it spells its names as the ADR does;
+- has a row in `scripts/element-conformance/rows.mjs` and markup in
+  `scripts/element-conformance/page.html`, in both forms where the ADR gives an authored control.
+  Options that are properties only go in `properties.mjs` beside them.
+
+An exception to a rule is an entry in `component-contract.json` with its reason. The check fails when
+an entry no longer matches anything.
+
+`pnpm check:element-conformance` loads that page in Chromium, Firefox and WebKit and checks each
+element's role, accessible name and form value, and that no development check reports anything.
+
 ## Writing tests
 
 Unit tests are `*.test.ts` files beside the source. Do not change which environment a package's
@@ -228,7 +272,10 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
   Its first lines say which. Add `// @vitest-environment happy-dom` when it also needs a DOM.
 - `*.jsdom.test.ts` also runs in Node and tests a DOM simulation itself.
 - `*.browser.test.ts` runs in Node and drives its own Playwright pages, for what Browser Mode cannot
-  do: a served page, a Content-Security-Policy, browser launch options.
+  do: a served page, a Content-Security-Policy, browser launch options. It serves its page with
+  `servePolicyPage` (`packages/view/src/policy-page.test.support.ts`), under the policy an application
+  gets, and fails when a browser reports a violation. So the page has no inline script or style. A
+  fixture that needs another policy says why beside it.
 
 In a browser test, drive interactions through `userEvent` from `vitest/browser`, which sends real
 input; `el.click()` and `dispatchEvent` skip the engine's own handling. An exception from
@@ -304,7 +351,11 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
   `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
   intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
   it writes; a baseline changed any other way fails `pnpm check`.
-- CI never measures time. `pnpm bench` does, on a quiet Mac. Do not run it on a machine in use.
+- CI also runs `pnpm bench:interactions --smoke`, which plays five interactions with real components
+  and checks what the page shows at the end of each. A change of the text or markup it reads updates
+  `benchmarks/interactions/`.
+- CI never measures time. `pnpm bench` and `pnpm bench:interactions` do, on a quiet Mac. Do not run
+  them on a machine in use.
 
 A benchmark number in a README or on the docs site belongs in a generated region
 (`pnpm check:benchmark-published`).
@@ -332,8 +383,8 @@ adopted that way, `bench:gate` exits 2 and says so, and the release goes on with
 ### Screen reader pass before a release
 
 `pnpm release` refuses to publish while a conformance record
-([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
-is missing or was made on older code, or while an entry of any kind says `fail`, or a review or screen
+([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry of a
+required question that is missing or was made on older code, or while an entry of any kind says `fail`, or a review or screen
 reader entry says `not-tested`, without the owner's approval. Before you dispatch the workflow:
 
 1. List what blocks the release:
@@ -345,7 +396,7 @@ reader entry says `not-tested`, without the owner's approval. Before you dispatc
 4. Where a stale entry has the method `human`, a person repeats it with
    [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
    command, for example
-   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
+   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --platform macOS --notes "Each item is read once."`.
 5. Where an entry still says `not-tested`, a person answers it in the same way, and where it says
    `fail`, fix the bug and repeat the check. Otherwise the owner accepts the entry:
    add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
@@ -414,7 +465,8 @@ Before the first publish through the workflow, an owner of the npm organization 
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
   whatever package held that name. Every instruction in this repository says `npx --no <command>`,
-  and a package that adds a `bin` reserves its name the same way;
+  and a package that adds a `bin` reserves its name the same way. `statebloom-theme`, a `bin` of
+  `@statebloom/ui`, has no placeholder yet and needs one before the first release;
 - the repository `statebloom/statebloom`, public, since npm generates no provenance from a private
   repository;
 - the `private` flags: no package in `PUBLIC_PACKAGES` is still `"private": true`;
@@ -480,6 +532,10 @@ per package.
 - `PACKAGES` lists the packages with a page and `SUBPATHS` the entry points beyond a package's root.
   `@statebloom/view/bundle` has none on purpose. `create-statebloom` and `statebloom-lint-preset`
   have no page; the index says why.
+- The root entry of `@statebloom/view` is its core and every subpath an advanced subject, so each of its
+  exports is marked core or advanced, on its page and in `help-exports.json` (`CORE_PACKAGES`). A new
+  export goes to the subpath of its subject. The core is a list the project's owner approved, held by
+  `packages/view/src/entry-surface.node.test.ts`.
 - Every export of a covered entry point needs a doc comment: JSDoc on its declaration, the
   barrel's one-line comment on the re-export, or, for the interactive-primitive files listed in
   `AC4_PRIMARY_EXPORTS`, the module-header comment. A relative link in a copied document that
@@ -497,9 +553,17 @@ The docs site (`site/`) is served by the Cloudflare Pages project `statebloom-do
 few minutes later. It can also be dispatched by hand from the Actions tab of
 `statebloom/statebloom` on `main`; a dispatch from another branch fails before it builds.
 
-The workflow runs `pnpm run build:site` and `pnpm run check:docs-site-build-output`, the CI
-`docs-site` job's two steps, then uploads `site/dist` as a production deployment with a pinned
-`wrangler`. Raise that pin by hand; Dependabot does not see it.
+The workflow has two jobs. The `build` job holds no secret: it runs `pnpm run build:site` and
+`pnpm run check:docs-site-build-output`, the CI `docs-site` job's two steps, and uploads `site/dist`
+as an artifact. The `deploy` job holds the Cloudflare token and builds nothing: it checks out the
+root manifests and `docs-deploy/`, installs that package's dependencies from the lockfile with
+lifecycle scripts off, downloads the artifact and uploads it as a production deployment.
+
+`docs-deploy/` is a private workspace package whose one dependency is `wrangler`, at an exact
+version. It is not published and no build or test uses it. A plain `pnpm install` installs it, as it
+does every workspace package. To raise Wrangler, change the version in `docs-deploy/package.json`,
+run `pnpm install`, check `pnpm --filter statebloom-docs-deploy exec wrangler pages deploy --help`
+and commit the manifest with the lockfile.
 
 Before the first deploy, a repository admin adds two Actions secrets (repository Settings, Secrets
 and variables, Actions):
@@ -508,5 +572,6 @@ and variables, Actions):
   account that owns the project;
 - `CLOUDFLARE_ACCOUNT_ID`: that account's id.
 
-To deploy from a maintainer's machine instead, log in with `npx wrangler login`, run
-`pnpm run build:site`, then `npx wrangler pages deploy site/dist --project-name statebloom-docs --branch main`.
+To deploy from a maintainer's machine instead, run `pnpm install` and `pnpm run build:site`, log in
+with `docs-deploy/node_modules/.bin/wrangler login`, then run
+`docs-deploy/node_modules/.bin/wrangler pages deploy site/dist --project-name statebloom-docs --branch main`.

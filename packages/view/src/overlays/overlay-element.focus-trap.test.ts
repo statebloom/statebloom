@@ -36,8 +36,9 @@ function mount(markup: string): OverlayElement {
   const content = document.createElement('div');
   content.innerHTML = markup;
   const element = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(element, { body: content, heading: 'Rename project', open: true });
+  element.addEventListener('overlay-close', () => element.remove());
   document.body.append(element);
-  element.configuration = { content, onClose: () => element.remove(), title: 'Rename project' };
   return element;
 }
 
@@ -83,23 +84,24 @@ describe('OverlayElement focus trap', () => {
       tab();
       forward.push(focused());
     }
-    // The close button, the scrollable content region, then the content's controls, twice.
+    // The close button, then the content's controls, twice and on. Content that does not scroll is
+    // no stop.
     expect(forward).toEqual([
       'save',
       'close',
-      'content',
       'cancel',
       'save',
       'close',
-      'content',
       'cancel',
+      'save',
+      'close',
     ]);
     const backward: string[] = [];
     for (let i = 0; i < 4; i++) {
       tab({ shiftKey: true });
       backward.push(focused());
     }
-    expect(backward).toEqual(['content', 'close', 'save', 'cancel']);
+    expect(backward).toEqual(['save', 'cancel', 'close', 'save']);
   });
 
   it('moves between a text field and the buttons around it (a modal holding a text field)', () => {
@@ -110,7 +112,7 @@ describe('OverlayElement focus trap', () => {
     tab({ shiftKey: true });
     expect(focused()).toBe('name');
     tab({ shiftKey: true });
-    expect(focused()).toBe('content');
+    expect(focused()).toBe('close');
   });
 
   it('handles Option+Tab (Alt) like Tab and leaves Ctrl+Tab and Cmd+Tab to the browser', () => {

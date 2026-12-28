@@ -30,7 +30,7 @@ export const COMPONENT_MAP = {
   accordion: {
     elements: ['sb-accordion', 'sb-accordion-item', 'sb-accordion-trigger', 'sb-accordion-panel'],
     exports: {
-      '@statebloom/view': ['defineAccordion'],
+      '@statebloom/view/primitives': ['defineAccordion'],
       '@statebloom/ui/accordion': [
         'accordionClass',
         'accordionItemClass',
@@ -40,9 +40,15 @@ export const COMPONENT_MAP = {
       ],
     },
   },
+  'app-shell': {
+    elements: ['sb-app-shell'],
+    exports: { '@statebloom/ui/app-shell': ['appShell', 'defineAppShell', 'AppShellOptions'] },
+    related: ['side-nav', 'drawer'],
+    height: 640,
+  },
   avatar: {
     elements: ['sb-avatar'],
-    exports: { '@statebloom/ui/avatar': ['defineAvatar', 'AvatarConfiguration'] },
+    exports: { '@statebloom/ui/avatar': ['defineAvatar', 'avatar'] },
   },
   badge: {
     elements: ['sb-badge'],
@@ -68,9 +74,21 @@ export const COMPONENT_MAP = {
         'buttonClass',
         'defineButton',
         'ButtonOptions',
-        'ButtonConfiguration',
       ],
     },
+  },
+  callout: {
+    elements: ['sb-callout'],
+    exports: {
+      '@statebloom/ui/callout': [
+        'callout',
+        'calloutClass',
+        'defineCallout',
+        'CalloutOptions',
+        'CalloutTone',
+      ],
+    },
+    related: ['error-state', 'toast', 'empty-state'],
   },
   card: {
     elements: ['sb-card'],
@@ -84,23 +102,19 @@ export const COMPONENT_MAP = {
         'checkboxGroupSummaryState',
         'defineCheckboxGroup',
         'CheckboxGroupItem',
-        'CheckboxGroupOptions',
-        'CheckboxGroupHandle',
-        'CheckboxGroupConfiguration',
-        'CheckboxGroupItemsChangeDetail',
       ],
     },
     related: ['checkbox'],
   },
   checkbox: {
     elements: ['sb-checkbox'],
-    exports: { '@statebloom/ui/checkbox': ['defineCheckbox', 'CheckboxConfiguration'] },
+    exports: { '@statebloom/ui/checkbox': ['defineCheckbox', 'checkbox'] },
     related: ['checkbox-group'],
   },
   combobox: {
     elements: ['sb-combobox'],
     exports: {
-      '@statebloom/view/overlays': ['defineCombobox', 'ComboboxConfiguration', 'ComboboxOption'],
+      '@statebloom/view/overlays': ['defineCombobox', 'combobox', 'ComboboxOption'],
     },
     height: 480,
     related: ['select'],
@@ -111,8 +125,9 @@ export const COMPONENT_MAP = {
       '@statebloom/view/overlays': [
         'defineCommand',
         'command',
+        'mountCommand',
         'filterCommandItems',
-        'CommandConfiguration',
+        'CommandOptions',
         'CommandHandle',
         'CommandItem',
       ],
@@ -143,7 +158,6 @@ export const COMPONENT_MAP = {
         'defineDataList',
         'DataListItem',
         'DataListOptions',
-        'DataListConfiguration',
       ],
     },
   },
@@ -152,8 +166,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/date-picker': [
         'defineDatePicker',
-        'SingleDatePickerConfiguration',
-        'RangeDatePickerConfiguration',
+        'datePicker',
         'DateRange',
         'DatePickerPreset',
       ],
@@ -165,8 +178,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/forms': [
         'defineDeclarativeForm',
-        'DeclarativeFormConfiguration',
-        'DeclarativeFormOptions',
+        'declarativeForm',
       ],
     },
     height: 480,
@@ -200,7 +212,6 @@ export const COMPONENT_MAP = {
         'emptyStateClass',
         'defineEmptyState',
         'EmptyStateOptions',
-        'EmptyStateConfiguration',
       ],
     },
     related: ['error-state'],
@@ -212,27 +223,36 @@ export const COMPONENT_MAP = {
         'errorState',
         'errorStateClass',
         'defineErrorState',
-        'ErrorStateAction',
         'ErrorStateOptions',
-        'ErrorStateConfiguration',
         'ErrorStateActionDetail',
+        'ErrorStateTestIds',
       ],
     },
-    related: ['empty-state'],
+    related: ['callout', 'empty-state'],
+  },
+  'file-input': {
+    elements: ['sb-file-input'],
+    exports: { '@statebloom/ui/file-input': ['defineFileInput', 'fileInput', 'FileState'] },
+    related: ['input', 'progress'],
+  },
+  'number-input': {
+    elements: ['sb-number-input'],
+    exports: { '@statebloom/ui/number-input': ['defineNumberInput', 'numberInput'] },
+    related: ['input', 'slider', 'declarative-form'],
   },
   'input-otp': {
     elements: ['sb-input-otp'],
-    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'InputOtpConfiguration'] },
+    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },
   },
   input: {
     elements: ['sb-input'],
-    exports: { '@statebloom/ui/input': ['defineInput', 'InputConfiguration'] },
-    related: ['textarea', 'declarative-form'],
+    exports: { '@statebloom/ui/input': ['defineInput', 'input'] },
+    related: ['number-input', 'textarea', 'declarative-form'],
   },
   item: {
     elements: ['sb-item'],
     exports: {
-      '@statebloom/ui/item': ['item', 'itemClass', 'defineItem', 'ItemOptions', 'ItemConfiguration'],
+      '@statebloom/ui/item': ['item', 'itemClass', 'defineItem', 'ItemOptions'],
     },
   },
   menu: {
@@ -297,7 +317,7 @@ export const COMPONENT_MAP = {
   'radio-card': {
     elements: ['sb-radio-group', 'sb-radio'],
     exports: {
-      '@statebloom/view': ['defineRadioGroup'],
+      '@statebloom/view/primitives': ['defineRadioGroup'],
       '@statebloom/ui/radio-card': [
         'radioGroupCardClass',
         'radioCardClass',
@@ -317,7 +337,6 @@ export const COMPONENT_MAP = {
         'defineRejectNotice',
         'RejectNoticeReject',
         'RejectNoticeStore',
-        'RejectNoticeMessages',
         'RejectNoticeOptions',
       ],
     },
@@ -326,7 +345,7 @@ export const COMPONENT_MAP = {
   resizable: {
     elements: ['sb-resizable'],
     exports: {
-      '@statebloom/view': ['defineResizable'],
+      '@statebloom/view/primitives': ['defineResizable'],
       '@statebloom/ui/resizable': [
         'resizableClass',
         'resizablePaneClass',
@@ -340,7 +359,7 @@ export const COMPONENT_MAP = {
   'segmented-control': {
     elements: ['sb-toggle-group', 'sb-toggle'],
     exports: {
-      '@statebloom/view': ['defineToggleGroup'],
+      '@statebloom/view/primitives': ['defineToggleGroup'],
       '@statebloom/ui/segmented-control': [
         'segmentedControlClass',
         'segmentedItemClass',
@@ -364,6 +383,11 @@ export const COMPONENT_MAP = {
     height: 480,
     related: ['combobox'],
   },
+  'side-nav': {
+    elements: ['sb-side-nav'],
+    exports: { '@statebloom/ui/side-nav': ['sideNav', 'defineSideNav', 'SideNavOptions'] },
+    related: ['app-shell', 'breadcrumb'],
+  },
   skeleton: {
     elements: ['sb-skeleton'],
     exports: {
@@ -375,8 +399,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/slider': [
         'defineSlider',
-        'SingleSliderConfiguration',
-        'RangeSliderConfiguration',
+        'slider',
         'SliderMark',
       ],
     },
@@ -388,7 +411,6 @@ export const COMPONENT_MAP = {
         'sparkline',
         'defineSparkline',
         'SparklineOptions',
-        'SparklineConfiguration',
       ],
     },
   },
@@ -400,7 +422,7 @@ export const COMPONENT_MAP = {
   },
   switch: {
     elements: ['sb-switch'],
-    exports: { '@statebloom/ui/switch': ['defineSwitch', 'SwitchConfiguration'] },
+    exports: { '@statebloom/ui/switch': ['defineSwitch', 'switchControl'] },
     related: ['checkbox'],
   },
   'sync-status': {
@@ -413,7 +435,6 @@ export const COMPONENT_MAP = {
         'syncStatusState',
         'defineSyncStatus',
         'SyncStatusState',
-        'SyncStatusMessages',
         'SyncStatusOptions',
       ],
     },
@@ -425,13 +446,13 @@ export const COMPONENT_MAP = {
       '@statebloom/view/table': [
         'createTable',
         'defineTable',
+        'table',
         'applyTableQuery',
         'TableOptions',
         'TableColumn',
         'TableHandle',
         'TableQuery',
         'TableSortState',
-        'TableConfiguration',
         'SortChangeDetail',
       ],
     },
@@ -440,11 +461,11 @@ export const COMPONENT_MAP = {
   },
   tabs: {
     elements: ['sb-tabs'],
-    exports: { '@statebloom/ui/tabs': ['defineTabs', 'TabsConfiguration', 'TabSpec'] },
+    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec'] },
   },
   textarea: {
     elements: ['sb-textarea'],
-    exports: { '@statebloom/ui/textarea': ['defineTextarea', 'TextareaConfiguration'] },
+    exports: { '@statebloom/ui/textarea': ['defineTextarea', 'textarea'] },
     related: ['input'],
   },
   toast: {
@@ -473,11 +494,11 @@ export const COMPONENT_MAP = {
       '@statebloom/view/virtual-list': [
         'createVirtualList',
         'defineVirtualList',
+        'virtualList',
         'VirtualListOptions',
         'VirtualList',
         'Column',
-        'VirtualListConfiguration',
-        'GridConfiguration',
+        'GridKeymap',
         'SelectionChangeDetail',
         'EditCommitDetail',
         'RowActivateDetail',

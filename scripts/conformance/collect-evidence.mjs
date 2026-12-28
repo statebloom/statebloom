@@ -137,7 +137,7 @@ function recordGalleryRun(id, sections) {
         date: galleryDate(jobs),
         result: 'pass',
         notes:
-          'The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.',
+          'The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), a root font size of 200% (1.4.4), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.',
         run: `https://github.com/${REPOSITORY}/actions/runs/${id}`,
         sourceHash: sourceHash(tested, section, index),
       };
@@ -192,6 +192,10 @@ try {
         check,
         method: 'automated',
         ...environment,
+        platform: READERS.find(
+          ({ browser, tool }) =>
+            browser === environment.browser.name && tool === environment.tool.name
+        ).platform,
         date: date.slice(0, 10),
         result,
         notes,

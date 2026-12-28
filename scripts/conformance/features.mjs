@@ -15,8 +15,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PUBLIC_REPO } from '../../site/scripts/lib/public-repo.mjs';
 import { CHECKS } from '../screen-reader/scenarios.mjs';
-import { APPLICATION_CRITERIA, GALLERY_CHECK, READERS, REVIEW_CRITERIA } from './criteria.mjs';
-import { isScreenReaderCheck } from './records.mjs';
+import {
+  APPLICATION_CRITERIA,
+  GALLERY_CHECK,
+  READERS,
+  REVIEW_CRITERIA,
+  TECHNOLOGIES,
+} from './criteria.mjs';
+import { isBy, isScreenReaderCheck, technologyOf } from './records.mjs';
 
 const GALLERY_SCRIPT = 'scripts/check-gallery.mjs';
 const GALLERY_EXCEPTIONS = 'scripts/gallery-check-exceptions.json';
@@ -39,24 +45,43 @@ const GALLERY_PROOFS = {
   reflow: /const REFLOW_VIEWPORT = \{ width: 320,/,
   rtl: listed('rtl'),
   'target-size': listed('target-size'),
+  'text-size': listed('text-size'),
   'text-spacing': listed('text-spacing'),
 };
 
-const screenReader = (tool, browser) => ({ browser, tool });
+const screenReader = (tool, platform, browser) => ({ browser, platform, tool });
+
+const technologyNamed = (name) => TECHNOLOGIES.find((item) => item.name === name);
+
+/** A row for a technology that is not required: "not tested" until a record of it exists. */
+const unscripted = (name, more) => ({
+  by: '-',
+  feature: name,
+  how: `No script runs ${name} (${technologyNamed(name).platforms.join(', ')}).`,
+  technology: name,
+  ...more,
+});
 
 export const FEATURES = [
   {
     by: 'Script driving VoiceOver',
     feature: 'VoiceOver with Safari',
     how: 'A script drives VoiceOver through each component and compares what is spoken.',
-    readers: [screenReader('VoiceOver', 'Safari')],
+    readers: [screenReader('VoiceOver', 'macOS', 'Safari')],
   },
   {
     by: 'Script driving NVDA',
     feature: 'NVDA with Firefox and Chrome',
     how: 'A script drives NVDA through each component in both browsers and compares what is spoken.',
-    readers: [screenReader('NVDA', 'Firefox'), screenReader('NVDA', 'Chrome')],
+    readers: [
+      screenReader('NVDA', 'Windows', 'Firefox'),
+      screenReader('NVDA', 'Windows', 'Chrome'),
+    ],
   },
+  unscripted('VoiceOver on iOS'),
+  unscripted('TalkBack'),
+  unscripted('JAWS'),
+  unscripted('Narrator'),
   {
     criteria: ['2.1.1', '2.1.4', '2.4.3', '2.4.7'],
     by: 'Automated, 3 browser engines; AI review',
@@ -82,12 +107,8 @@ export const FEATURES = [
   {
     by: 'Automated',
     feature: 'Larger text',
-    gallery: ['reflow', 'text-spacing'],
-    gap: {
-      status: 'zoom and spacing; no text-only 200%',
-      text: 'Enlarging the text alone to 200% is not checked.',
-    },
-    how: 'The gallery check covers page zoom (no sideways scrolling at 320 CSS pixels wide) and wider text spacing.',
+    gallery: ['reflow', 'text-spacing', 'text-size'],
+    how: 'The gallery check covers page zoom (no sideways scrolling at 320 CSS pixels wide), wider text spacing and a root font size of 200%, on the page and in each open overlay. A browser’s text-only zoom is not run.',
   },
   {
     by: 'Automated',
@@ -99,7 +120,7 @@ export const FEATURES = [
     by: 'Automated',
     feature: 'Target size',
     gallery: ['target-size'],
-    how: 'Each enabled control or its label measures at least 24 by 24 CSS pixels, or has enough space around it.',
+    how: 'Each enabled control or its label measures at least 24 by 24 CSS pixels, or has enough space around it, at the default and at the compact density.',
   },
   {
     criteria: ['1.4.1'],
@@ -133,13 +154,14 @@ export const FEATURES = [
       ],
     ],
   },
-  {
-    by: '-',
-    feature: 'Voice Control',
-    how: 'Nothing runs Voice Control.',
+  unscripted('Voice Control', {
     related: ['2.5.3'],
     reviewed: 'label in name only (criterion 2.5.3)',
-  },
+  }),
+  unscripted('Voice Access'),
+  unscripted('Switch Control'),
+  unscripted('Switch Access'),
+  unscripted('Screen magnifiers'),
   {
     by: 'No media shipped',
     feature: 'Captions and audio descriptions',
@@ -178,10 +200,17 @@ function assertChecksExist(row, sources) {
   for (const check of [...(row.criteria ?? []), ...(row.related ?? [])]) {
     if (!Object.hasOwn(REVIEW_CRITERIA, check)) gone(`no record answers criterion ${check}`);
   }
-  for (const { browser, tool } of row.readers ?? []) {
-    if (!READERS.some((reader) => reader.tool === tool && reader.browser === browser)) {
+  for (const { browser, platform, tool } of row.readers ?? []) {
+    if (
+      !READERS.some((reader) =>
+        isBy(reader)({ browser: { name: browser }, platform, tool: { name: tool } })
+      )
+    ) {
       gone(`no record answers for ${tool} with ${browser}`);
     }
+  }
+  if (row.technology !== undefined && technologyNamed(row.technology) === undefined) {
+    gone(`criteria.mjs no longer lists ${row.technology}`);
   }
   for (const name of row.gallery ?? []) {
     if (!GALLERY_PROOFS[name]?.test(sources.gallery)) {
@@ -199,15 +228,26 @@ function assertChecksExist(row, sources) {
   }
 }
 
+const isOfRow = (row) => (entry) => technologyOf(entry)?.name === row.technology;
+
 /** Which entries of a record answer each question the row asks of every section. */
 function questionsOf(row) {
   const questions = (row.criteria ?? []).map((check) => (entry) => entry.check === check);
-  for (const { browser, tool } of row.readers ?? []) {
+  for (const reader of row.readers ?? []) {
     for (const check of Object.keys(CHECKS)) {
-      questions.push(
-        (entry) =>
-          entry.check === check && entry.tool?.name === tool && entry.browser?.name === browser
-      );
+      questions.push((entry) => entry.check === check && isBy(reader)(entry));
+    }
+  }
+  if (row.technology !== undefined) {
+    const { platforms, screenReader: heard } = technologyNamed(row.technology);
+    for (const platform of platforms) {
+      const by = (entry) => entry.platform === platform && isOfRow(row)(entry);
+      if (!heard) questions.push(by);
+      else {
+        for (const check of Object.keys(CHECKS)) {
+          questions.push((entry) => entry.check === check && by(entry));
+        }
+      }
     }
   }
   if (row.gallery !== undefined) questions.push((entry) => entry.check === GALLERY_CHECK);
@@ -261,6 +301,12 @@ function statusOf(row, evidence, sources) {
   return bugs.length === 0 ? 'tested' : `tested with open bugs ${bugs.map(issueLink).join(' ')}`;
 }
 
+/** Whether the entry is by one of the row's screen readers. */
+const byReaderOf = (row) => (entry) =>
+  row.readers?.some(
+    ({ platform, tool }) => tool === entry.tool?.name && platform === entry.platform
+  ) ?? false;
+
 /** The sections of `evidence` where a person answered one of `matches`. */
 const byPerson = (evidence, matches) =>
   evidence.filter(({ entries }) =>
@@ -281,13 +327,19 @@ function howOf(row, evidence) {
   if (row.readers !== undefined) {
     const people = byPerson(
       evidence,
-      (entry) =>
-        isScreenReaderCheck(entry.check) &&
-        row.readers.some(({ tool }) => tool === entry.tool?.name)
+      (entry) => isScreenReaderCheck(entry.check) && byReaderOf(row)(entry)
     );
     if (people > 0) {
       parts.push(`A person has listened to ${people} of ${evidence.length} components.`);
     }
+  }
+  if (row.technology !== undefined) {
+    const people = byPerson(evidence, isOfRow(row));
+    parts.push(
+      people === 0
+        ? 'No person has recorded a result.'
+        : `A person has recorded results for ${people} of ${evidence.length} components.`
+    );
   }
   if (row.gap !== undefined) {
     const { issue, text } = row.gap;
@@ -298,11 +350,17 @@ function howOf(row, evidence) {
 
 /** `by`, with the people the records name added, so the short column never leaves one out. */
 function byOf(row, evidence) {
+  if (row.technology !== undefined) {
+    const sections = byPerson(evidence, isOfRow(row));
+    if (sections > 0) return `A person, ${sections} of ${evidence.length} components`;
+    const scripted = evidence.some(({ entries }) =>
+      entries.some((entry) => isResult(entry) && isOfRow(row)(entry))
+    );
+    return scripted ? 'A script' : row.by;
+  }
   const checks = row.criteria ?? row.related;
   const people = byPerson(evidence, (entry) =>
-    isScreenReaderCheck(entry.check)
-      ? row.readers?.some(({ tool }) => tool === entry.tool?.name)
-      : checks?.includes(entry.check)
+    isScreenReaderCheck(entry.check) ? byReaderOf(row)(entry) : checks?.includes(entry.check)
   );
   return people === 0 ? row.by : `${row.by}; a person, ${people} of ${evidence.length} components`;
 }
@@ -386,6 +444,6 @@ export function featureSection(evidence, sources, { columns, results }) {
       ...featureRows(evidence, sources).map((row) => shown.map(([, key]) => row[key])),
     ]),
     '',
-    `A screen reader or review result can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](${results}).`,
+    `A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](${results}).`,
   ].join('\n');
 }

@@ -12,7 +12,11 @@
 //   - Whitespace runs collapsed and trimmed; an empty text node contributes no line.
 //   - Comment nodes dropped. Load-bearing: lit-html part markers would otherwise put a per-render
 //     hash into every snapshot (see `render-snapshot-lit.test.ts` in `packages/view`).
-//   - Shadow roots not traversed; custom states (`:state(...)`) not observed.
+//   - An open shadow root is what shows, so it takes the place of its host's children: a `<slot>` in
+//     it stands for the nodes assigned to it, else its fallback, and gets no line of its own; its
+//     `<style>` elements are dropped. Light-DOM children that no slot shows are left out. A closed
+//     shadow root cannot be read, so its host's own children are serialized.
+//   - Custom states (`:state(...)`) not observed.
 //
 // Generated ids are stabilized by reference, not erased. Each distinct id value gets a token
 // (`«id1»`, `«id2»`, …) by first appearance in document order (attributes in sorted order), and
@@ -79,6 +83,7 @@ export interface RenderSnapshotView {
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 const COMMENT_NODE = 8;
+const FRAGMENT_NODE = 11;
 
 /** Single-valued ID-reference attributes: exactly one id, no list syntax. */
 const SINGLE_IDREF_ATTRS: ReadonlySet<string> = new Set([
@@ -207,17 +212,40 @@ function serializeInto(
   lines: Line[]
 ): void {
   lines.push({ depth, text: serializeOpenTag(el, stableIds, tokenFor) });
-  for (const child of Array.from(el.childNodes)) {
+  serializeNodes((el.shadowRoot ?? el).childNodes, depth + 1, stableIds, tokenFor, lines);
+}
+
+/** Whether `node` is inside a shadow tree. */
+function inShadowTree(node: Node): boolean {
+  const root = node.getRootNode();
+  return root.nodeType === FRAGMENT_NODE && 'host' in root;
+}
+
+function serializeNodes(
+  nodes: Iterable<Node>,
+  depth: number,
+  stableIds: boolean,
+  tokenFor: TokenFor,
+  lines: Line[]
+): void {
+  for (const child of nodes) {
     if (child.nodeType === COMMENT_NODE) continue; // dropped — see module header
     if (child.nodeType === TEXT_NODE) {
       const text = normalizeWhitespace(child.textContent ?? '');
-      if (text !== '') lines.push({ depth: depth + 1, text: JSON.stringify(text) });
+      if (text !== '') lines.push({ depth, text: JSON.stringify(text) });
       continue;
     }
     if (child.nodeType !== ELEMENT_NODE) continue; // e.g. CDATA/PI — not relevant in an HTML DOM
-    serializeInto(child as Element, depth + 1, stableIds, tokenFor, lines);
-    // Shadow roots are never visited: `child.childNodes` above only walks light-DOM children, and a
-    // shadow root is not among them — the boundary the module header documents.
+    const element = child as Element;
+    const { localName } = element;
+    if ((localName === 'slot' || localName === 'style') && inShadowTree(element)) {
+      if (localName === 'style') continue;
+      const assigned = (element as HTMLSlotElement).assignedNodes();
+      const shown = assigned.length > 0 ? assigned : element.childNodes;
+      serializeNodes(shown, depth, stableIds, tokenFor, lines);
+      continue;
+    }
+    serializeInto(element, depth, stableIds, tokenFor, lines);
   }
 }
 

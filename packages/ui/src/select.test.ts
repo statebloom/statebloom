@@ -5,6 +5,7 @@
 import './merge.js';
 import { describe, expect, it } from 'vitest';
 import { selectClass, selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 
 describe('selectClass', () => {
   it('gives the inline-by-default custom element a block box', () => {
@@ -23,7 +24,7 @@ describe('selectTriggerClass', () => {
     const cls = selectTriggerClass();
     expect(cls).toContain('border-border-control');
     expect(cls).toContain('focus-visible:ring-focus-ring');
-    expect(cls).toContain('min-h-10');
+    expect(cls).toContain(CONTROL_MIN_BLOCK_CLASS.md);
     // Multiple mode lists every selected label, so the trigger must be able to grow.
     expect(cls).not.toMatch(/(^|\s)h-\d/);
   });

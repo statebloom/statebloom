@@ -1,29 +1,17 @@
-// WCAG 2.2 SC 2.5.8 "Target Size (Minimum)": the 24×24 CSS-px pointer-target floor, expressed once
-// as a spacing-independent class fragment.
+// How big the target of a control is, as class fragments (WCAG 2.2 SC 2.5.8 and 2.5.5).
 //
-// Why this exists
-// ---------------
-// Tailwind v4 emits every spacing-derived utility as `calc(var(--spacing) * N)`, including control
-// heights (`h-6`, `h-7`), paddings (`p-1.5`), and icon box sizes (`size-4`). `--spacing` is
-// Tailwind-theme-owned and this package ships no mechanism that changes it, but a consumer's
-// stylesheet may (for example a denser scale at 0.2rem instead of 0.25rem), which rescales every
-// such utility by 0.8×. A control sized at or near 24px at the default silently falls through the
-// SC 2.5.8 floor then: `h-6` = 24px becomes 19.2px, `h-7` = 28px becomes 22.4px, and `p-1.5` around
-// a `size-4` icon (28px) becomes 22.4px. No automated check in this repository measures rendered
-// target sizes.
+// The floor is `--sb-target-min` from `tokens.css`: 24px, which is SC 2.5.8 (AA), and 44px, which is SC
+// 2.5.5 (AAA), where any pointer is coarse. The fallback keeps the AA floor in an application that has
+// the classes without `tokens.css`. `pnpm check:gallery` measures every target of the gallery: against
+// 24px at the default density and at `data-density="compact"`, and against 44px with a coarse pointer.
 //
-// Why a literal `px` floor and not a larger `min-h-*` spacing step
-// ----------------------------------------------------------------
-// Bumping `h-6` to `h-7`, or `h-7` to `min-h-8`, buys headroom for a rescaled `--spacing` by also
-// enlarging the default (24 → 28, 28 → 32): a visible change for every consumer, to solve a problem
-// that only exists for some. It also leaves the class of bug open: the next ratio change to
-// `--spacing` reopens it, because the floor is still denominated in the token that moves.
-//
-// 24 CSS px is a constant fixed by the specification, not a spacing decision, so it is denominated
-// in `px` and does not follow a `--spacing` rescale. Pairing it with the existing `h-*` keeps the
-// default unchanged (the `h-*` value is already ≥ 24px there, so `min-height` is inert) while
-// putting a hard stop under a rescale. The same principle appears on `date-picker.ts`'s
-// `entryTriggerBase`: a floor rather than a fixed size can only help.
+// Why a floor beside the `h-*`, `p-*` and `size-*` steps
+// ------------------------------------------------------
+// Tailwind writes every spacing step as `calc(var(--spacing) * N)`, and `data-density="compact"` or a
+// `--spacing` of the application makes them smaller: `h-6` goes from 24px to 19.2px and `h-7` from 28px to
+// 22.4px at 0.2rem. A larger step would buy room by making the default larger too, and the next value of
+// `--spacing` would fall through again. The floor does not follow `--spacing`, and it changes nothing
+// where the step is already larger.
 //
 // Why block and inline are separate exports
 // -----------------------------------------
@@ -33,9 +21,21 @@
 // of holding it. So the inline floor is for controls whose inline size is at risk and whose content
 // is a single icon glyph (square icon-only shells: `p-1.5`/`h-7 w-7`), never for text buttons, whose
 // measured inline size clears 24px through padding and label alone.
-export const TARGET_SIZE_MIN_BLOCK_CLASS = 'min-h-[24px]';
+export const TARGET_SIZE_MIN_BLOCK_CLASS = 'min-h-[var(--sb-target-min,24px)]';
 /** Inline-axis counterpart of `TARGET_SIZE_MIN_BLOCK_CLASS`. */
-export const TARGET_SIZE_MIN_INLINE_CLASS = 'min-w-[24px]';
+export const TARGET_SIZE_MIN_INLINE_CLASS = 'min-w-[var(--sb-target-min,24px)]';
 
 /** Both axes, for square, icon-only pointer targets. See the inline/block note in this file's header. */
 export const TARGET_SIZE_MIN_CLASS = `${TARGET_SIZE_MIN_BLOCK_CLASS} ${TARGET_SIZE_MIN_INLINE_CLASS}`;
+
+/**
+ * The AA floor alone, for a target that keeps its size with a coarse pointer: a breadcrumb link, which
+ * is text, and the switch's track and the slider's thumb, whose row or track takes the press.
+ */
+export const TARGET_SIZE_FIXED_BLOCK_CLASS = 'min-h-[24px]';
+
+/**
+ * For the `<label>` of a small box. With a fine pointer the row is as high as its text and SC 2.5.8 holds
+ * by spacing. With a coarse one padding makes one line of it as high as the token.
+ */
+export const TARGET_ROW_CLASS = 'any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]';

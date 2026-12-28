@@ -15,8 +15,8 @@
 // Fidelity (see intent-log-source.ts): the panel renders per `source.fidelity`.
 //   • 'full'     — a real main-thread `IntentLog<V>` (createLocalStore / seed log): the slider ranges
 //                  over `stepCount(log)`, and each entity's actual value is reconstructed at the
-//                  current step via `project(logAtStep(log, step), id)`, with a diff vs the previous
-//                  step. True projection-at-step.
+//                  current step via `project(logAtStep(log, step), table, id)`, with a diff vs the
+//                  previous step. True projection-at-step.
 //   • 'redacted' — the synced worker store: only the redacted `InspectedIntent` metadata list crosses
 //                  the boundary (no base, no values), so the slider ranges over the intent list and
 //                  the panel serves step-navigation, with an explicit notice
@@ -31,9 +31,8 @@ import {
   type IntentLog,
   type ProjectedEntity,
 } from '@statebloom/local-first';
-import type { EntityId } from '@statebloom/core';
 import {
-  entityIdsInLog,
+  entitiesInLog,
   type FullIntentLogSource,
   type IntentLogSource,
   type RedactedIntentLogSource,
@@ -282,23 +281,27 @@ export class TimeTravelPanelElement extends HTMLElementBase {
   // --- Full fidelity: true projection-at-step + diff vs previous step + intent list. ---
   private fullBody(source: FullIntentLogSource<object>, step: number) {
     const log: IntentLog<object> = source.getLog();
-    const entityIds = entityIdsInLog(log);
+    const entities = entitiesInLog(log);
+    const severalTables = new Set(entities.map((it) => it.entityTable)).size > 1;
     const slicedNow = logAtStep(log, step);
     const slicedPrev = step > 0 ? logAtStep(log, step - 1) : null;
+    const rows = entities.map(({ entityId, entityTable }) => ({
+      label: severalTables ? `${entityTable} ${entityId}` : entityId,
+      now: project(slicedNow, entityTable, entityId),
+      prev: slicedPrev === null ? undefined : project(slicedPrev, entityTable, entityId),
+    }));
 
     return html`
       <p class="sb-time-travel__section-title">Projection at step</p>
       <ul aria-label="Projected entities at this step" data-testid="dev.timeTravel.projection">
-        ${entityIds.map((id) => this.projectionRow(id, project(slicedNow, id)))}
+        ${rows.map(({ label, now }) => this.projectionRow(label, now))}
       </ul>
       ${
         slicedPrev
           ? html`
               <p class="sb-time-travel__section-title">Changed from previous step</p>
               <ul aria-label="Diff from previous step" data-testid="dev.timeTravel.diff">
-                ${entityIds.map((id) =>
-                  this.diffRow(id, project(slicedPrev, id)?.value, project(slicedNow, id)?.value)
-                )}
+                ${rows.map(({ label, now, prev }) => this.diffRow(label, prev?.value, now?.value))}
               </ul>
             `
           : nothing
@@ -307,10 +310,10 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     `;
   }
 
-  private projectionRow(id: EntityId, projected: ProjectedEntity<object> | undefined) {
+  private projectionRow(label: string, projected: ProjectedEntity<object> | undefined) {
     return html`
       <li class="sb-time-travel__row">
-        <span>${id}</span>
+        <span>${label}</span>
         <span class="sb-time-travel__value"
           >${projected ? safeJson(projected.value) : '(unknown)'}</span
         >
@@ -321,12 +324,12 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     `;
   }
 
-  private diffRow(id: EntityId, prev: object | undefined, next: object | undefined) {
+  private diffRow(label: string, prev: object | undefined, next: object | undefined) {
     const lines = diffValues(prev, next);
     if (lines.length === 0) return nothing;
     return html`
       <li class="sb-time-travel__row">
-        <span>${id}</span>
+        <span>${label}</span>
         <span class="sb-time-travel__diff">${lines.join(', ')}</span>
       </li>
     `;

@@ -24,13 +24,14 @@
 //
 // No application coupling: imports only `lit-html` and reuses
 // the sibling `formClasses.error` token string for error styling, so no new colors are defined here.
-// All copy (`title`, and every entry's `label`/`message`) is caller-supplied; the one built-in default
-// (`'Please review the following'`) is neutral, non-urgent, non-blaming phrasing, matching the
+// Every entry's `label` and `message` is caller-supplied; the one built-in text, the `title` of the
+// message catalog, is neutral, non-urgent, non-blaming phrasing, matching the
 // taxonomy's non-coercive-language guidance (the project taxonomy), rather than
 // "Fix these errors" / "You must…".
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
+import { type FormErrorSummaryMessages, messageSource, type MessageSource } from '../messages.js';
 import { formClasses } from './form-associated-element.js';
 
 /** One invalid field's entry in a {@link formErrorSummary} list: its target `id`, label, and message. */
@@ -54,11 +55,15 @@ export interface FormErrorSummaryOptions {
   readonly errors: ReadonlyArray<FormErrorSummaryEntry>;
   /** The container's `id` — lets a form's submit handler `querySelector` + `.focus()` it directly. */
   readonly id?: string | undefined;
-  /** Neutral heading above the list. Defaults to calm, non-urgent copy (see file header). */
+  /** Neutral heading above the list. Default: the `title` message, "Please review the following". */
   readonly title?: string | undefined;
 }
 
-const DEFAULT_TITLE = 'Please review the following';
+const formErrorSummaryText: MessageSource<FormErrorSummaryMessages> = /* @__PURE__ */ messageSource(
+  {
+    formErrorSummary: { title: 'Please review the following' },
+  }
+);
 
 /**
  * The form-level error summary primitive: renders `nothing` when `errors` is empty, otherwise a
@@ -89,8 +94,8 @@ export function formErrorSummary(
       role="alert"
       tabindex="-1"
     >
-      <p class="font-medium">${title ?? DEFAULT_TITLE}</p>
-      <ul class="list-disc space-y-1 ps-5">
+      <p class="font-medium">${title ?? formErrorSummaryText.read().title}</p>
+      <ul class="list-disc space-y-1 ps-5 last:my-0">
         ${errors.map(
           (entry) => html`
             <li>

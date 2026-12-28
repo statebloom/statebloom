@@ -1,6 +1,6 @@
 // Behavior + a11y coverage for ToasterElement, with plain DOM assertions:
 // pause-on-hover, the one-shot action slot, configurable duration, dismiss button. The dismiss
-// button's aria-label resolves through the package's English `OverlayMessages` default ('Dismiss').
+// button's aria-label is the English text of the message catalog ('Dismiss').
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverlayElement } from './overlay-element.js';
 import { ToasterElement } from './toaster-element.js';
@@ -260,15 +260,12 @@ describe('ToasterElement — inside an open modal dialog', () => {
     vi.useRealTimers();
   });
 
-  /** Opens a modal the way `dialog()`/`drawer()` do: `onClose` destroys the overlay. */
+  /** Opens a modal the way `dialog()`/`drawer()` do: a close removes the overlay. */
   function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: OverlayElement } {
     const overlay = document.createElement('sb-overlay') as OverlayElement;
+    Object.assign(overlay, { body: document.createElement('input'), heading: title, open: true });
+    overlay.addEventListener('overlay-close', () => overlay.remove());
     document.body.append(overlay);
-    overlay.configuration = {
-      content: document.createElement('input'),
-      onClose: () => overlay.remove(),
-      title,
-    };
     return { dialog: overlay.querySelector('dialog')!, overlay };
   }
 
@@ -377,15 +374,16 @@ describe('ToasterElement — inside an open modal dialog', () => {
   it('leaves a natively closed dialog at once, while a beforeClose hook still holds the close', async () => {
     const el = mount();
     const overlay = document.createElement('sb-overlay') as OverlayElement;
-    document.body.append(overlay);
     const exit = Promise.withResolvers<void>();
     const onClose = vi.fn(() => overlay.remove());
-    overlay.configuration = {
+    Object.assign(overlay, {
       beforeClose: () => exit.promise,
-      content: document.createElement('input'),
-      onClose,
-      title: 'Drawer',
-    };
+      body: document.createElement('input'),
+      heading: 'Drawer',
+      open: true,
+    });
+    overlay.addEventListener('overlay-close', onClose);
+    document.body.append(overlay);
     const dialog = overlay.querySelector('dialog')!;
     overlay.querySelector<HTMLButtonElement>('[data-overlay-close]')!.click();
     // The exit animation runs with the dialog still open, so the stack stays in it.

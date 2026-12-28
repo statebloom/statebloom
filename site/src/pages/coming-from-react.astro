@@ -1,4 +1,5 @@
 ---
+import CodeBlock from '../components/CodeBlock.astro';
 import MovedSections from '../components/MovedSections.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from React": a translation from React's idioms onto the Concepts pages, in the shape of
@@ -7,6 +8,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // table rows carry the ids the old sections had (#state, #effects, #inputs, …); the two sections
 // that moved without a row (#rmw, #sync-timing) are kept at the foot by MovedSections
 // (scripts/lib/moved-anchors.mjs). #no-ssr is linked from the glossary ("island") and ADR-0017.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/react.tsx?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'hydration');
 ---
 <DocsLayout
   title="Coming from React"
@@ -73,7 +79,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
         <td><code>&lt;button onClick={'{'}fn{'}'}&gt;</code></td>
         <td><a href="/templates/#events"><code>html`&lt;button @click=${'{'}fn{'}'}&gt;`</code></a></td>
         <td>DOM event names (<code>dblclick</code>, not <code>onDoubleClick</code>). Factory
-          functions such as <code>button()</code> take <code>on: {'{'} click {'}'}</code>.</td>
+          functions such as <code>button()</code> take <code>onClick</code> and <code>onDblclick</code>.</td>
       </tr>
       <tr id="lists">
         <td><code>items.map((i) =&gt; &lt;Li key={'{'}i.id{'}'} /&gt;)</code></td>
@@ -93,9 +99,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr id="forms">
         <td>A controlled input and <code>onChange</code></td>
-        <td><a href="/forms/"><code>field()</code> and <code>FormAssociatedElement</code></a></td>
-        <td>Bind <code>.value</code> and write a signal on <code>@input</code>; the element takes
-          part in the native form.</td>
+        <td><a href="#components"><code>&lt;sb-input&gt;</code></a>, or <a href="/forms/"><code>field()</code></a> around your own control</td>
+        <td>In a StateBloom template, bind <code>.value</code> and write a signal on <code>@input</code>.</td>
       </tr>
       <tr id="classes">
         <td><code>className={'{'}clsx('btn', {'{'} active {'}'}){'}'}</code></td>
@@ -115,6 +120,57 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
     </tbody>
   </table>
+
+  <h2 id="components">The components in React</h2>
+
+  <p>
+    The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> work in React as
+    any element does. Register each one once, for example with <code>defineInput()</code>, and write
+    the tag. Start with a native control of your own where the element takes one (button, input,
+    textarea, checkbox, switch, single slider). That control keeps its value, events, validation and
+    place in the form, and it works before scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>`} />
+
+  <p>
+    A part of the page that renders <code>lit-html</code> templates has a typed factory for each
+    element. A factory cannot be used in JSX.
+  </p>
+
+  <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
+
+  <p>In JSX, listen with <code>on</code> and the event name as written: <code>oninput</code>, <code>onchange</code>, <code>onpage-change</code>. A value control fires <code>input</code> and <code>change</code> from its tag, with <code>event.currentTarget.value</code> already updated. A control you wrote fires React’s own events. TypeScript needs the <code>sb-*</code> tags declared in <code>JSX.IntrinsicElements</code>; <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> derives them from the package types.</p>
+
+  <CodeBlock lang="tsx" code={formSample} />
+
+  <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
+
+  <p>
+    <code>defaultValue</code> is the starting value: it shows until the user changes it, and a form
+    reset returns to it. <code>value</code> is the current value: a write always replaces what is
+    shown, typing included. <code>defaultChecked</code> and <code>checked</code> do the same on a
+    checkbox or switch. In HTML the <code>value</code> and <code>checked</code> attributes set the
+    default. React skips a property whose value did not change, so <code>value</code> on the tag cannot reject an edit. For a field that must reject edits, write the <code>&lt;input&gt;</code> inside the tag and control it as any React input.
+  </p>
+
+  <h3 id="server-rendering">Pages rendered on a server</h3>
+
+  <p>
+    StateBloom renders nothing on a server. React hydrates the markup a server sends. Write <code>defer-hydration</code> on the tag
+    until that part of the page has hydrated: the element does nothing while the attribute is there,
+    and a control you wrote works as plain HTML. Without it, an element that upgrades first adds nodes
+    React does not expect.
+  </p>
+
+  <CodeBlock lang="tsx" code={hydrationSample} />
+
+  <p>
+    This repository tests it with two React roots in three engines: text typed before hydration stays. An element you set up through attributes alone shows nothing until it upgrades, so give
+    a server-rendered field your own control.
+  </p>
 
   <h2 id="limits">What doesn't map</h2>
 
@@ -146,9 +202,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <p>
     StateBloom does not render on a server and has no hydration. To use an element in a page that
-    Astro or another static site generator builds, write its tag in the HTML and load its module: the
-    element upgrades itself, as any custom element does, with no renderer adapter and no
-    <code>client:*</code> directive. That element is an <a href="/glossary/#island">island</a>;
+    Astro or another static site generator builds, write its tag in the HTML and load the module that registers it: the element upgrades itself, as any custom element does, with no renderer adapter and no <code>client:*</code> directive. An element of <code>@statebloom/ui</code> renders from its attributes alone, and a control written inside it works before the module arrives. That element is an <a href="/glossary/#island">island</a>;
     <a href="/no-build/">Without a build step</a> shows the shape in one file. CI loads a
     static page in Chromium, Firefox and WebKit, imports the defining module after a delay, and
     checks that the upgrade keeps each element, its properties and its projected children
@@ -223,9 +277,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </table>
 
   <p>
-    <strong>Listen for the element's event; don't pass a callback prop.</strong> StateBloom elements
-    that are meant to be used from another framework declare a kebab-case custom event alongside
-    every callback prop that crosses the boundary, and in React you subscribe to it by writing the
+    <strong>Listen for the element's event; don't pass a callback prop.</strong> The elements of <code>@statebloom/ui</code> and <code>@statebloom/view</code> report through events and have no <code>on…</code> properties. An element of your own that has a callback prop should declare a kebab-case custom event beside it, and in React you subscribe to it by writing the
     name verbatim after <code>on</code>: <code>&lt;sb-count-button oncount-change=&#123;handler&#125; /&gt;</code>.
     That is the path that works, and it is the one to reach for first. Which events an element
     declares is listed in the package's <code>custom-elements.json</code>.
@@ -251,9 +303,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     on upgrade. A conditional block (<code>&#123;#if&#125;</code>, <code>v-if</code>, a React
     conditional) <em>re-creates</em> the element with fresh state when it comes back; the reconnect
     contract that preserves state applies to the same node being re-inserted, which no vdom host does
-    on its own. A changed identity key likewise replaces the element with a fresh instance. Content projection
-    is one-time: children you author between the tags are moved into the rendered region on first
-    connect and never re-captured. Nothing here ships an adapter or wrapper library; where a
+    on its own. A changed identity key likewise replaces the element with a fresh instance. A <code>defineView</code> element that renders <code>inputs.content</code> moves your children into its template on first connect and does not look again. The elements of <code>@statebloom/ui</code> leave your children in place. Nothing here ships an adapter or wrapper library; where a
     framework needs an escape hatch, it is the three lines above.
   </p>
 

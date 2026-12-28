@@ -252,8 +252,8 @@ describe('resizable keyboard model (APG Window Splitter)', () => {
     key(handle, 'ArrowRight');
     key(handle, 'Home');
     expect(onChange).toHaveBeenCalledTimes(2);
-    const second = onChange.mock.calls[1]?.[0] as CustomEvent<{ value: number }> | undefined;
-    expect(second?.detail.value).toBe(10);
+    const second = onChange.mock.calls[1]?.[0] as Event | undefined;
+    expect((second?.target as ResizableElement | undefined)?.value).toBe(10);
   });
 
   it('does not emit change when a key would move the separator past a bound', () => {
@@ -686,17 +686,19 @@ describe('resizable separator name (#399)', () => {
 
   it('reports an unnamed separator once, and not a named one', async () => {
     const diagnostics = capture();
+    vi.useFakeTimers();
     try {
       mount();
       const { el } = mount();
       el.removeAttribute('aria-label');
-      await Promise.resolve();
+      await vi.runAllTimersAsync();
       el.remove();
       document.body.append(el);
-      await Promise.resolve();
+      await vi.runAllTimersAsync();
       expect(diagnostics.events.map((event) => event.code)).toEqual(['SB405']);
     } finally {
       diagnostics.stop();
+      vi.useRealTimers();
     }
   });
 });

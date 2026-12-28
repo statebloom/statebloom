@@ -12,20 +12,29 @@
     -->
     <style>
       sb-input label {
-        color: var(--accent-strong);
+        color: var(--sb-accent-strong);
       }
     </style>
+    <!--
+      Prototyping only, like every esm.sh URL on this page: the page runs whatever the CDN serves,
+      with no `integrity` check. A production page installs the packages and hosts the files itself.
+    -->
     <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/styles.css" />
     <!--
+      Before the element is defined, and if its script never loads: this sheet keeps the room the
+      attribute form will take, so the page below does not jump.
+    -->
+    <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/pre-upgrade.css" />
+    <!--
       This import map is the entire toolchain: no bundler, no framework. The page imports only
-      @statebloom/ui/input (through the "@statebloom/ui/" key), whose modules reach the /view and
-      /forms entries of @statebloom/view, so the browser fetches neither motion nor
+      @statebloom/ui/input (through the "@statebloom/ui/" key), whose modules reach the root,
+      /element and /forms entries of @statebloom/view, so the browser fetches neither motion nor
       @floating-ui/dom. The keys are @statebloom/ui and the dependency closure of its package.json,
       less the workspace packages no module of the package imports: @statebloom/view declares
       @statebloom/boundaries for types only and loads @statebloom/observe only where
       process.env.NODE_ENV exists, which it does not on this page. The closure is counted from the
-      package manifests, so it still lists motion and @floating-ui/* (the root entry's overlays
-      reach @floating-ui/dom); this page never loads them, and an unused key costs no request.
+      package manifests, so it still lists motion and @floating-ui/* (the /overlays entry
+      reaches @floating-ui/dom); this page never loads them, and an unused key costs no request.
       scripts/check-statebloom-island-conformance.mjs fails, naming the specifier, when they differ.
       The CDN URLs/versions here are for local dev convenience only and are not the verified path:
       the check proves the island against a packed tarball with its own rewritten import map. See
@@ -61,55 +70,32 @@
   </head>
   <body>
     <!--
-      data-initial-value stands in for what a real Django/Rails/HTMX template would interpolate
-      server-side, e.g. `data-initial-value="{{ user.full_name }}"`.
+      The whole page is what a Django, Rails or HTMX template would render. No script configures a
+      field: the options are attributes, and the script below only registers the element.
+
+      The first field wraps the page's own <input>, so it works, validates and submits before the
+      module loads or when it fails. The second is written as attributes alone, in the state a
+      server renders after it has refused a value.
     -->
-    <div id="name-field-mount" data-initial-value="Ada Lovelace"></div>
+    <form id="profile" method="get">
+      <sb-input>
+        <label>Full name <input name="full_name" value="Ada Lovelace" required /></label>
+      </sb-input>
+      <sb-input
+        label="Email"
+        name="email"
+        type="email"
+        value="ada@example"
+        invalid
+        error-message="Enter a full email address."
+      ></sb-input>
+      <button>Save</button>
+    </form>
 
     <script type="module">
       import { defineInput } from '@statebloom/ui/input';
 
       defineInput(); // registers sb-input under its default tag
-
-      const mount = document.querySelector('#name-field-mount');
-      const inputEl = document.createElement('sb-input');
-      mount.replaceWith(inputEl);
-
-      // Gates whether an empty field is shown as invalid. Without this, `invalid` would recompute
-      // on every keystroke (`onInput` below fires on every keystroke, not just on blur), so
-      // clearing the field would flip data-invalid/aria-invalid immediately, and the focusout
-      // listener's re-render would be a no-op, since it re-renders with the same already-current
-      // value. `touched` makes "shows once the user leaves the field" hold: it stays false (and
-      // invalid stays false) until focusout sets it true.
-      let touched = false;
-
-      function validate(value) {
-        return value.trim().length > 0 ? null : 'Full name is required.';
-      }
-
-      function render(value) {
-        const error = validate(value);
-        const invalid = touched && error !== null;
-        inputEl.configuration = {
-          label: 'Full name',
-          name: 'full_name',
-          value,
-          invalid,
-          errorMessage: invalid ? error : undefined,
-          onInput: (next) => render(next),
-        };
-      }
-
-      render(mount.dataset.initialValue ?? '');
-
-      // `blur` does not bubble; `focusout` does. This is how the page learns the user left the
-      // field, to surface validity without re-rendering on every keystroke.
-      document.addEventListener('focusout', (event) => {
-        if (event.target === inputEl.querySelector('input')) {
-          touched = true;
-          render(inputEl.querySelector('input').value);
-        }
-      });
     </script>
   </body>
 </html>

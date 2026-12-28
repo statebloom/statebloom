@@ -13,6 +13,8 @@ import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { readSchemaVersion } from '../schema-loader.js';
 import { StoreOwnerError } from '../store-owner.js';
+import { ClientSchemaError } from '../client-schema-error.js';
+import { WasmBlockedError } from '../wasm-blocked.js';
 import { createFollower } from './follower.js';
 import { createLeader } from './leader.js';
 import type { ChannelLike, ChannelMessage } from './protocol.js';
@@ -179,10 +181,62 @@ describe('createLeader when its own boot fails for another reason', () => {
     expect(onEnd).not.toHaveBeenCalled();
     errors.mockRestore();
   });
+
+  it.each([
+    { name: 'a blocked WebAssembly', thrown: new WasmBlockedError() },
+    { name: 'a mistake in the schema', thrown: new ClientSchemaError('remove intents') },
+  ])('names $name to its own tab and the waiting followers', async ({ thrown }) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { eventsFor, lead, onEnd, ownTab } = failingLeader(async (req) => {
+      if (req.kind === 'boot') throw thrown;
+    });
+    lead.onChannelMessage({ clientId: 'tab-b', req: bootAs('user-a'), type: 'req' });
+    lead.handleTabRequest(bootAs('user-a'));
+    await lead.dispose();
+
+    const { failure, message } = thrown;
+    const named = { kind: 'error', message, context: { failure } };
+    expect(ownTab).toEqual([named]);
+    expect(eventsFor('tab-b')).toEqual([named]);
+    expect(onEnd).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it.each([StoreOwnerError, SchemaDowngradeError])(
+    'steps down when the core throws %o on boot, as when it reports it',
+    async (Refusal) => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { eventsFor, lead, onEnd, ownTab } = failingLeader(async (req) => {
+        if (req.kind === 'boot') throw new Refusal();
+      });
+      lead.onChannelMessage({ clientId: 'tab-b', req: bootAs('user-a'), type: 'req' });
+      lead.handleTabRequest(bootAs('user-a'));
+      await lead.dispose();
+
+      const { failure, message } = new Refusal();
+      expect(ownTab).toEqual([{ kind: 'error', message, context: { failure } }]);
+      expect(eventsFor('tab-b')).toEqual([]); // the next leader answers it
+      expect(onEnd).toHaveBeenCalledOnce();
+      errors.mockRestore();
+    }
+  );
+
+  it('sends nothing of a thrown error that only looks like one of its own', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lead, ownTab } = failingLeader(async (req) => {
+      if (req.kind === 'boot') {
+        throw Object.assign(new Error('row of Jane Doe'), { failure: 'wasm-blocked' });
+      }
+    });
+    lead.handleTabRequest(bootAs('user-a'));
+    await lead.dispose();
+    expect(ownTab).toEqual([{ kind: 'error', message: '[store] the store core failed to boot' }]);
+    errors.mockRestore();
+  });
 });
 
 describe('createFollower with a wipe pending', () => {
-  it('re-sends the wipe, and nothing else, to each new leader until one reports it done', () => {
+  it('re-sends its boot, then the wipe, and nothing else, to each new leader until one reports it done', () => {
     const posted: ChannelMessage[] = [];
     const follower = createFollower({
       channel: { close() {}, onmessage: null, postMessage: (m) => posted.push(m) },
@@ -201,7 +255,7 @@ describe('createFollower with a wipe pending', () => {
     posted.length = 0;
 
     follower.onChannelMessage({ epoch: 2, type: 'leader-announce' });
-    expect(posted.flatMap((m) => (m.type === 'req' ? [m.req.kind] : []))).toEqual(['wipe']);
+    expect(posted.flatMap((m) => (m.type === 'req' ? [m.req.kind] : []))).toEqual(['boot', 'wipe']);
     expect(follower.pendingWipe()).toEqual({ kind: 'wipe' });
   });
 });
@@ -268,6 +322,7 @@ describe('createFollower after a wipe', () => {
       kind: 'emit',
       spec: {
         id: 'i1',
+        entityTable: 'notes',
         entityId: 'note-1',
         change: { title: 'typed before sign-out' },
         expectedRevision: 1,
@@ -293,20 +348,8 @@ describe('createFollower after a wipe', () => {
 
 // The store core an application builds, cut down to what these tests drive: boot, emit, wipe.
 const SCHEMA = {
-  sql: `CREATE TABLE intents (
-  id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-
-CREATE TABLE notes (
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
   title text
 );
@@ -319,13 +362,13 @@ const NEWER_SCHEMA = { ...SCHEMA, version: 2 };
 
 function storeCore(engine: PgliteEngine, handled: string[], sent: string[], schema = SCHEMA) {
   return (emit: (event: StoreEvent) => void): StoreCore => {
-    let coordinator: WritePathCoordinator<{ title: string }> | undefined;
+    let coordinator: WritePathCoordinator<{ title: string }, string> | undefined;
     return {
       async handle(req) {
         handled.push(req.kind);
         if (req.kind === 'boot') {
           try {
-            coordinator = await bootCoordinator<{ title: string }>({
+            coordinator = await bootCoordinator<{ title: string }, string>({
               engine,
               schema,
               // Records each write sent, and never answers, so a sent write stays visible here.
@@ -354,7 +397,7 @@ function storeCore(engine: PgliteEngine, handled: string[], sent: string[], sche
           });
           emit({ kind: 'emitted', intentId: req.spec.id });
         } else if (req.kind === 'wipe' && coordinator) {
-          await wipeStore({ coordinator, engine, schema, workspaceId: WS });
+          await wipeStore({ coordinator, engine, schema });
           emit({ kind: 'closed' });
         } else if (req.kind === 'dispose') {
           emit({ kind: 'closed' }); // the engine is shared by every tab here, so it stays open
@@ -437,6 +480,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     kind: 'emit',
     spec: {
       id,
+      entityTable: 'notes',
       entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
       change: { title: 'written by user-a' },
       expectedRevision: 1,
@@ -524,7 +568,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
       watchdog,
     };
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const oldBoot = createStore({ ...base, worker: old.worker }).catch((e: unknown) => e);
+    const oldBoot = createStore<string>({ ...base, worker: old.worker }).catch((e: unknown) => e);
     const newer2 = t.open('tab-new2', undefined, NEWER_SCHEMA);
     newer2.runtime.handleTabRequest(bootAs('user-a'));
     await waitFor(() => false, 3);
@@ -567,7 +611,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const olds = [t.open('tab-old1'), t.open('tab-old2')];
     const boots = olds.map((tab) =>
-      createStore({ ...base, worker: tab.worker }).catch((e: unknown) => e)
+      createStore<string>({ ...base, worker: tab.worker }).catch((e: unknown) => e)
     );
     for (const boot of boots) expect(await boot).toBeInstanceOf(SchemaDowngradeError);
     error.mockRestore();
@@ -598,10 +642,10 @@ describe('createMultiTabRuntime with tabs of different users', () => {
       expect.objectContaining({ context: { failure: 'store-wiped' } }),
     ]);
     // The wiped tab answers what its application still sends without reaching a core.
-    a.runtime.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-1', table: 'notes' });
+    a.runtime.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-1', table: 'notes' });
     expect(a.events.at(-1)).toMatchObject({
       kind: 'synced',
-      syncId: 'sync-1',
+      requestId: 'sync-1',
       error: expect.any(String),
     });
 
@@ -730,9 +774,9 @@ describe('createMultiTabRuntime with tabs of different users', () => {
       schedule,
       watchdog,
     };
-    const store = await createStore({ ...base, worker: a.worker });
+    const store = await createStore<string>({ ...base, worker: a.worker });
     const a2 = t.open('tab-a2');
-    const other = await createStore({ ...base, worker: a2.worker });
+    const other = await createStore<string>({ ...base, worker: a2.worker });
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await other.wipe();
@@ -744,6 +788,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     await expect(store.applyChanges('notes', [])).rejects.toThrow('closed');
     const unsaved = {
       id: 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91',
+      entityTable: 'notes',
       entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
       change: { title: 'written by user-a' },
       expectedRevision: 1,
@@ -759,7 +804,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     const dataDir = 'idb://notes';
     const t = await tabs(dataDir);
     const open = (clientId: string) =>
-      createStore({
+      createStore<string>({
         dataDir,
         schedule: (fn) => fn(),
         userId: 'user-a',
@@ -821,6 +866,7 @@ describe('StoreHandle.emit across tabs', () => {
   };
   const note = (id: string, entityId = '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c') => ({
     id,
+    entityTable: 'notes',
     entityId,
     change: { title: 'typed' },
     expectedRevision: 1,
@@ -851,7 +897,7 @@ describe('StoreHandle.emit across tabs', () => {
           emitToTab: (e) => worker.onmessage?.({ data: e }),
           locks,
         });
-        const store = await createStore({ ...options, worker });
+        const store = await createStore<string>({ ...options, worker });
         return { channel, runtime, store };
       },
     };

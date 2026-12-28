@@ -25,8 +25,8 @@
 //   - SC 2.5.7: step buttons are generated when the consumer authors none, so no instance is
 //     drag-only. They are siblings of the separator, never children ("Children Presentational").
 //   - The host takes `role="group"` unless a role is set, so `aria-label` on it is allowed.
-//   - Never `announce()`; the focused separator's value is the channel. Generated step labels
-//     default to English; hosts override them with `decrease-label`/`increase-label`.
+//   - Never `announce()`; the focused separator's value is the channel. Generated step labels come
+//     from the message catalog; `decrease-label`/`increase-label` replace them.
 //   - The handle is a focusable `role="separator"` with `aria-orientation`, `aria-valuemin`/`-max`/
 //     `-now` (percent), `aria-valuetext` and `aria-controls`; without a name of its own it takes the
 //     host's `aria-labelledby` or `aria-label` and follows later changes. A separator left unnamed
@@ -49,10 +49,17 @@ import { CustomStates } from './custom-states.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
+import {
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+  type ResizableMessages,
+} from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
-import { checkResizableName } from './resizable-name-check.js';
+import { nameCheck } from './name-check-gate.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
+import { reportChange, reportChoice, reportInput } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
 import { reflectAttribute } from './reflect-attribute.js';
@@ -63,21 +70,17 @@ import { upgradeProperties } from './upgrade-properties.js';
  * module header's vocabulary warning before mapping this onto shadcn's `direction`. */
 export type ResizableOrientation = 'horizontal' | 'vertical';
 
-/** Detail of the `change` `CustomEvent` emitted on every committed move of the separator. `value` is
- * the primary pane's size as a percentage of the host's content box along the split axis. */
-export interface ResizableChangeDetail {
-  readonly value: number;
-}
-
 const DEFAULT_VALUE = 50;
 const DEFAULT_MIN = 10;
 const DEFAULT_MAX = 90;
 const DEFAULT_STEP = 5;
-/** The ≥24×24 CSS-px pointer-target floor. Applied as a `min-*` so a caller's own styling can only
+/** The pointer-target floor: 24 CSS px, or 44 with a coarse pointer and `tokens.css`. Applied as a `min-*` so a caller's own styling can only
  * ever make it larger. */
-const MIN_TARGET_SIZE = '24px';
-const DEFAULT_DECREASE_LABEL = 'Decrease size';
-const DEFAULT_INCREASE_LABEL = 'Increase size';
+const MIN_TARGET_SIZE = 'var(--sb-target-min, 24px)';
+
+const resizableText: MessageSource<ResizableMessages> = /* @__PURE__ */ messageSource({
+  resizable: { decrease: 'Decrease size', increase: 'Increase size' },
+});
 
 /** Monotonic suffix for generated primary-pane ids (`aria-controls` needs a target with an id).
  * Same shape as `accordion.ts`'s own id sequence. */
@@ -107,11 +110,14 @@ export class ResizableElement extends HTMLElementBase {
     readonly value: string;
   } | null = null;
   #steps: HTMLElement[] = [];
+  readonly #messages = new InstanceMessages(resizableText, () => this.#labelGeneratedSteps());
   /** End the watch that makes each pane a Tab stop while it scrolls; empty while disconnected. */
   #scrollStops: Dispose[] = [];
   /** Step controls whose `aria-disabled` this element wrote. */
   readonly #boundSteps = new WeakSet<HTMLElement>();
   #value = DEFAULT_VALUE;
+  #decreaseLabel: string | undefined;
+  #increaseLabel: string | undefined;
   /** The position to restore on the next `Enter`, or `null` when not collapsed. */
   #collapsedFrom: number | null = null;
   /** The captured pointer's id while a drag is in progress, else `null`. */
@@ -119,6 +125,8 @@ export class ResizableElement extends HTMLElementBase {
   /** Signed distance from the pointer to the handle's inline/block-start edge, fixed at grab time so
    * the handle does not jump under the cursor on the first move. */
   #grabDelta = 0;
+  /** The value when the drag began. */
+  #dragStart: number | null = null;
   #connected = false;
   /** The authored `value` attribute has been read (first connect). */
   #initialised = false;
@@ -149,6 +157,35 @@ export class ResizableElement extends HTMLElementBase {
       'aria-label',
       'aria-labelledby',
     ];
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ResizableMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ResizableMessages> | undefined) {
+    this.#messages.override = messages;
+  }
+
+  /** The name of the generated decrease button; the built-in text without one. Not reflected. */
+  public get decreaseLabel(): string | undefined {
+    return this.#decreaseLabel;
+  }
+
+  public set decreaseLabel(next: string | undefined) {
+    this.#decreaseLabel = next;
+    this.#labelGeneratedSteps();
+  }
+
+  /** The name of the generated increase button; the built-in text without one. Not reflected. */
+  public get increaseLabel(): string | undefined {
+    return this.#increaseLabel;
+  }
+
+  public set increaseLabel(next: string | undefined) {
+    this.#increaseLabel = next;
+    this.#labelGeneratedSteps();
   }
 
   /** The separator's orientation (see {@link ResizableOrientation}). Defaults to `'vertical'`. */
@@ -210,9 +247,19 @@ export class ResizableElement extends HTMLElementBase {
     // A `value` written before the tag was defined is re-applied while still disconnected, so it
     // lands as a pre-connect assignment: silent, clamped below, and outranking the attribute.
     if (!this.#initialised) {
-      upgradeProperties(this, ['orientation', 'min', 'max', 'step', 'value']);
+      upgradeProperties(this, [
+        'decreaseLabel',
+        'increaseLabel',
+        'messages',
+        'orientation',
+        'min',
+        'max',
+        'step',
+        'value',
+      ]);
     }
     this.#connected = true;
+    this.#messages.connect();
     // `AriaDefaults` defers to an author-set `role` (ownership is tracked per attribute, on every
     // write, so a role set after connect also wins) and falls back to `internals.role`.
     this.#ariaDefaults.set('role', 'group');
@@ -235,12 +282,16 @@ export class ResizableElement extends HTMLElementBase {
 
   public disconnectedCallback(): void {
     this.#connected = false;
+    this.#messages.disconnect();
     stopWaitingForParts(this);
     this.#endDrag();
     this.#unwire();
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+    // The fields, and no accessor: before the upgrade is done, an own property still shadows it.
+    if (name === 'decrease-label') this.#decreaseLabel = value ?? undefined;
+    else if (name === 'increase-label') this.#increaseLabel = value ?? undefined;
     // Before the first connect the element has no light DOM to act on, so every pre-connect mutation
     // is a no-op here (the first `connectedCallback` reads the attributes authoritatively). After it,
     // a `value` written while detached still lands, silently, with no listener to tell.
@@ -289,15 +340,7 @@ export class ResizableElement extends HTMLElementBase {
       this.#primary.id = `sb-resizable-pane-${paneIdSeq}`;
     }
     this.#nameHandle(handle);
-    // A bare `process.env.NODE_ENV` read in a `try`: only the bare expression folds in a production
-    // bundle, and a page with no `process` (an import map) gets no warning (see `flush-trace.ts`).
-    try {
-      if (process.env.NODE_ENV !== 'production') checkResizableName(this, handle);
-    } catch (error) {
-      if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
-        throw error;
-      }
-    }
+    nameCheck?.(this, { targets: '[role="separator"]' });
 
     this.#ensureStepControls(handle);
     this.#labelGeneratedSteps();
@@ -386,9 +429,9 @@ export class ResizableElement extends HTMLElementBase {
     const controls = this.#steps.filter((c) => c.dataset.resizableGenerated !== undefined);
     for (const control of controls) {
       const decrease = control.dataset.resizableStep === 'decrease';
-      const attribute = decrease ? 'decrease-label' : 'increase-label';
-      const fallback = decrease ? DEFAULT_DECREASE_LABEL : DEFAULT_INCREASE_LABEL;
-      control.setAttribute('aria-label', this.getAttribute(attribute) ?? fallback);
+      const label = decrease ? this.#decreaseLabel : this.#increaseLabel;
+      const { text } = this.#messages;
+      control.setAttribute('aria-label', label ?? (decrease ? text.decrease : text.increase));
     }
   }
 
@@ -401,25 +444,26 @@ export class ResizableElement extends HTMLElementBase {
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
 
+  /** A step of the user's that is committed at once. */
+  #userSet(next: number): void {
+    if (this.#setValue(next)) reportChoice(this);
+  }
+
   /**
-   * Commit a new primary-pane percentage. `collapse` is the single caller (`Enter`) allowed to move
+   * Set the primary-pane percentage and return whether it moved. It reports nothing: code writes come
+   * here too. `collapse` is the single caller (`Enter`) allowed to move
    * the separator without discarding the collapse memory; every other path drops it, so a restore
    * can never resurrect a position the user has since moved away from.
    */
-  #setValue(next: number, options: { collapse?: boolean } = {}): void {
+  #setValue(next: number, options: { collapse?: boolean } = {}): boolean {
     const clamped = this.#clamp(next);
     // A write that does not move the value (a host echoing `change` into the `value` attribute,
     // possibly asynchronously) must not discard the collapse memory.
-    if (clamped === this.#value) return;
+    if (clamped === this.#value) return false;
     if (options.collapse !== true) this.#forgetCollapse();
     this.#value = clamped;
     this.#sync();
-    this.dispatchEvent(
-      new CustomEvent<ResizableChangeDetail>('change', {
-        bubbles: true,
-        detail: { value: clamped },
-      })
-    );
+    return true;
   }
 
   #forgetCollapse(): void {
@@ -433,7 +477,7 @@ export class ResizableElement extends HTMLElementBase {
     if (this.#collapsedFrom !== null) {
       const restore = this.#collapsedFrom;
       this.#forgetCollapse();
-      this.#setValue(restore);
+      this.#userSet(restore);
       return;
     }
     const min = this.min;
@@ -442,6 +486,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
     this.customStates.set('collapsed', true);
+    reportChoice(this);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
@@ -511,7 +556,7 @@ export class ResizableElement extends HTMLElementBase {
     }
   }
 
-  /** The ≥24×24 CSS-px floor, on both axes so it holds whichever way the gutter is laid out. */
+  /** The target floor, on both axes so it holds whichever way the gutter is laid out. */
   #applyTargetFloor(element: HTMLElement): void {
     element.style.setProperty('min-inline-size', MIN_TARGET_SIZE);
     element.style.setProperty('min-block-size', MIN_TARGET_SIZE);
@@ -531,23 +576,23 @@ export class ResizableElement extends HTMLElementBase {
         // §5j rule 4: resolved per keystroke, never cached (see the module header's RTL note).
         const inline = resolveTextDirection(this) === 'rtl' ? -1 : 1;
         const towardMax = event.key === 'ArrowRight' ? inline : -inline;
-        this.#setValue(this.#value + step * towardMax);
+        this.#userSet(this.#value + step * towardMax);
         return;
       }
       case 'ArrowUp':
       case 'ArrowDown': {
         if (vertical) return; // inline-axis splitter: leave the block pair to the page
         event.preventDefault();
-        this.#setValue(this.#value + (event.key === 'ArrowDown' ? step : -step));
+        this.#userSet(this.#value + (event.key === 'ArrowDown' ? step : -step));
         return;
       }
       case 'Home':
         event.preventDefault();
-        this.#setValue(this.min);
+        this.#userSet(this.min);
         return;
       case 'End':
         event.preventDefault();
-        this.#setValue(this.max);
+        this.#userSet(this.max);
         return;
       case 'Enter':
         event.preventDefault();
@@ -561,7 +606,7 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onStepClick = (event: Event): void => {
     const control = event.currentTarget as HTMLElement;
     const delta = control.dataset.resizableStep === 'decrease' ? -this.step : this.step;
-    this.#setValue(this.#value + delta);
+    this.#userSet(this.#value + delta);
   };
 
   // ── Pointer ───────────────────────────────────────────────────────────────────────────────────
@@ -581,6 +626,7 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onPointerDown = (event: PointerEvent): void => {
     const handle = this.#handle;
     if (!handle || event.button > 0) return;
+    this.#dragStart = this.#value;
     this.#grabDelta = this.#axisPosition(event) - this.#originOf(handle.getBoundingClientRect());
     this.#dragPointerId = event.pointerId;
     handle.setAttribute('data-dragging', '');
@@ -610,6 +656,7 @@ export class ResizableElement extends HTMLElementBase {
     if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
     this.#trackPointer(event);
     this.#endDrag(event);
+    this.#commitDrag();
   };
 
   // A cancelled pointer (the UA took it over, e.g. a scroll gesture won) does not commit a final
@@ -618,13 +665,22 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onPointerCancel = (event: PointerEvent): void => {
     if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
     this.#endDrag(event);
+    this.#commitDrag();
   };
 
   // Capture can be lost with no pointerup/pointercancel (the handle re-parented, another
   // element took capture); a drag left running would keep resizing on a later hover move.
   readonly #onLostPointerCapture = (): void => {
     this.#endDrag();
+    this.#commitDrag();
   };
+
+  /** The end of a drag commits what its moves set. A disconnect ends a drag and reports nothing. */
+  #commitDrag(): void {
+    const start = this.#dragStart;
+    this.#dragStart = null;
+    if (start !== null && start !== this.#value) reportChange(this);
+  }
 
   #trackPointer(event: PointerEvent): void {
     // `value` is a percentage of the content box, so border and padding are excluded from
@@ -643,7 +699,7 @@ export class ResizableElement extends HTMLElementBase {
     const origin = this.#originOf(rect) + (rtl ? -endInset : startInset);
     const pixels = (this.#axisPosition(event) - this.#grabDelta - origin) * sign;
     // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host.
-    this.#setValue(Math.round((pixels / size) * 10_000) / 100);
+    if (this.#setValue(Math.round((pixels / size) * 10_000) / 100)) reportInput(this);
   }
 
   #endDrag(event?: PointerEvent): void {

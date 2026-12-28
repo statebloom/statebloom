@@ -13,11 +13,13 @@ type Controls = Readonly<Record<string, number>>;
 /** Controls that `src/native-control-font.test.ts` shows in the parent's font, by file and tag. */
 const COVERED: Controls = {
   'ui/button.ts button': 1,
-  'ui/date-picker.ts button': 7,
+  'ui/date-picker.ts button': 6,
   'ui/date-picker.ts input': 2,
   'ui/forms/declarative-form-element.ts button': 2,
-  'ui/forms/declarative-form-element.ts input': 1,
   'ui/forms/declarative-form-element.ts select': 1,
+  'ui/file-input.ts input': 1,
+  'ui/number-input.ts button': 1,
+  'ui/number-input.ts input': 1,
   'ui/input-otp.ts input': 1,
   'ui/input.ts input': 1,
   'ui/pagination.ts button': 3,
@@ -33,21 +35,23 @@ const COVERED: Controls = {
 
 /** Controls that need no font family, by file and tag. */
 const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly reason: string }>> = {
-  'ui/checkbox.ts button': { count: 2, reason: 'a checkbox box holds no text' },
+  'ui/app-shell.ts button': { count: 1, reason: 'the menu button shows three bars, no text' },
+  'ui/checkbox-markup.ts button': { count: 1, reason: 'a checkbox box holds no text' },
   'ui/forms/declarative-form-element.ts input': { count: 2, reason: 'checkboxes hold no text' },
   'ui/switch.ts button': { count: 1, reason: 'a switch track holds no text' },
   'ui/tabs.ts button': { count: 1, reason: 'unstyled by design: the caller passes the classes' },
   'view/diagnostic-registry.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/overlays/combobox.ts button': { count: 1, reason: 'the toggle shows an arrow, no text' },
-  'view/overlays/combobox.ts input': { count: 1, reason: 'a hidden input shows no text' },
   'view/resizable.ts button': { count: 1, reason: 'generated step buttons are unstyled by design' },
   'view/safe-url.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/vlist-rows.ts select': { count: 1, reason: 'the grid cell editor is unstyled by design' },
+  'view/vlist-selection-column.ts input': { count: 1, reason: 'checkboxes hold no text' },
 };
 
-// The first alternative takes a whole HTML comment, so a control named in one is not counted.
+// The first two alternatives take a whole HTML comment, and the example in a `declareElement()` that
+// messages show, so a control named in one is not counted.
 const CONTROL =
-  /<!--[\s\S]*?-->|<(button|input|select|textarea)(?![\w-])|createElement\(\s*['"](button|input|select|textarea)['"]/g;
+  /<!--[\s\S]*?-->|markup: '[^']*'|<(button|input|select|textarea)(?![\w-])|createElement\(\s*['"](button|input|select|textarea)['"]/g;
 
 function sources(): Map<string, string> {
   const found = new Map<string, string>();

@@ -1,7 +1,7 @@
 // Pins the statements on the site's "Security model" page.
 import { describe, expect, it } from 'vitest';
 import * as view from './index.js';
-import { html, render } from './index.js';
+import { html, render, safeUrl } from './index.js';
 import { defineView } from './define-view.js';
 
 const payload = '<img src=x onerror="window.__pwned = 1"><script>window.__pwned = 1</script>';
@@ -29,10 +29,21 @@ describe('html/render security model', () => {
     expect(c.querySelector('p')?.hasAttribute('onclick')).toBe(false);
   });
 
-  it('does not escape a URL attribute: javascript: values are written verbatim', () => {
+  it('refuses a script URL, a handler attribute and unmarked markup', () => {
     const c = document.createElement('div');
-    render(html`<a href=${'javascript:alert(1)'}>x</a>`, c);
-    expect(c.querySelector('a')?.getAttribute('href')).toBe('javascript:alert(1)');
+    const code = 'alert(1)' as never;
+    expect(() => render(html`<a href=${'javascript:alert(1)'}>x</a>`, c)).toThrow('[SB209]');
+    expect(() => render(html`<a onclick=${code}>x</a>`, c)).toThrow('[SB209]');
+    expect(() => render(html`<p .innerHTML=${payload}></p>`, c)).toThrow('[SB209]');
+    expect(c.childElementCount).toBe(0);
+  });
+
+  it('writes a data: URL, which safeUrl() refuses', () => {
+    const c = document.createElement('div');
+    const url = 'data:text/csv,a';
+    render(html`<a download href=${url}>x</a>`, c);
+    expect(c.querySelector('a')?.getAttribute('href')).toBe(url);
+    expect(safeUrl(url)).toBeUndefined();
   });
 
   it('does not escape a property binding: the value reaches the property as given', () => {

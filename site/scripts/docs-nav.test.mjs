@@ -94,8 +94,10 @@ describe('locate', () => {
 
   it('puts a child page right after its parent', () => {
     const order = flattenNav(NAV).map((page) => page.href);
-    expect(order.slice(order.indexOf('/theming/'), order.indexOf('/theming/') + 3)).toEqual([
+    expect(order.slice(order.indexOf('/theming/'), order.indexOf('/theming/') + 5)).toEqual([
       '/theming/',
+      '/brand-to-app/',
+      '/brand-theme/',
       '/tokens/',
       '/token-swatches/',
     ]);

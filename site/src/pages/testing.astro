@@ -31,7 +31,8 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
     scaffold (<a href="/getting-started/#install">Getting Started</a>) has them set up, with
     happy-dom, Testing Library's <code>user-event</code> and <code>axe-core</code>. Run
     <code>npm test</code> for every test, or <code>npm run verify</code>, which also runs the
-    <code>*.a11y.test.ts</code> files after the type check, the lint and a boot of the page.
+    <code>*.a11y.test.ts</code> files after the type check, the lint and a boot of the page. The tests
+    shown here are those of a project made with <code>--minimal</code>.
   </p>
 
   <h2 id="mount">Mount a component</h2>
@@ -150,6 +151,12 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
     With <code>@playwright/test</code> installed, <code>npm run verify -- --browser</code> also loads
     the dev server in Chromium and runs axe there. Every report also lists the accessibility checks
     it does not make, with how to do each by hand.
+  </p>
+
+  <p>
+    An application that writes a store core of its own for <code>@statebloom/local-first</code> checks
+    it with <code>expectStoreCore(createCore, samples)</code>, which lists the rules it breaks. See
+    <a href="/local-first-sync/#store-worker">The store worker</a>.
   </p>
 
   <p>

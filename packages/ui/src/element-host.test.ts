@@ -1,5 +1,5 @@
-// The tag of every control in this package as a host sees it: a configuration assigned before the tag
-// is defined is used, `hidden` hides the tag, and a `display` the host writes itself is kept. The
+// The tag of every control in this package as a host sees it: options assigned before the tag is
+// defined is used, `hidden` hides the tag, and a `display` the host writes itself is kept. The
 // elements that wrap a template function have the same test in `elements.test.ts`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -7,6 +7,8 @@ import { defineAvatar } from './avatar.js';
 import { defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineFileInput } from './file-input.js';
+import { defineNumberInput } from './number-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { defineSlider } from './slider.js';
@@ -14,10 +16,8 @@ import { defineSwitch } from './switch.js';
 import { defineTabs } from './tabs.js';
 import { defineTextarea } from './textarea.js';
 
-type Configurable = HTMLElement & { configuration: unknown };
-
 const noop = (): void => {};
-/** Each tag with two configurations and the text or value only that one shows. */
+/** Each tag with two sets of options and the text or value only that one shows. */
 const CONTROLS: ReadonlyArray<{
   readonly define: () => void;
   readonly first: readonly [object, string];
@@ -38,8 +38,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineDatePicker,
-    first: [{ label: 'Start', onChange: noop, value: '2026-01-02' }, 'Start'],
-    second: [{ label: 'End', onChange: noop, value: '2026-01-02' }, 'End'],
+    first: [{ label: 'Start', value: '2026-01-02' }, 'Start'],
+    second: [{ label: 'End', value: '2026-01-02' }, 'End'],
     tag: 'sb-date-picker',
   },
   {
@@ -47,6 +47,18 @@ const CONTROLS: ReadonlyArray<{
     first: [formOf('Name'), 'Name'],
     second: [formOf('Title'), 'Title'],
     tag: 'sb-declarative-form',
+  },
+  {
+    define: defineFileInput,
+    first: [{ label: 'Photo' }, 'Photo'],
+    second: [{ label: 'Picture' }, 'Picture'],
+    tag: 'sb-file-input',
+  },
+  {
+    define: defineNumberInput,
+    first: [{ label: 'Seats' }, 'Seats'],
+    second: [{ label: 'Rows' }, 'Rows'],
+    tag: 'sb-number-input',
   },
   {
     define: defineInput,
@@ -62,8 +74,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineSlider,
-    first: [{ label: 'Volume', max: 9, min: 0, onChange: noop, value: 4 }, 'Volume'],
-    second: [{ label: 'Speed', max: 9, min: 0, onChange: noop, value: 4 }, 'Speed'],
+    first: [{ label: 'Volume', max: 9, min: 0, value: 4 }, 'Volume'],
+    second: [{ label: 'Speed', max: 9, min: 0, value: 4 }, 'Speed'],
     tag: 'sb-slider',
   },
   {
@@ -74,8 +86,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineTabs,
-    first: [{ selected: 'a', tabs: [{ content: 'Files', value: 'a' }] }, 'Files'],
-    second: [{ selected: 'a', tabs: [{ content: 'Mail', value: 'a' }] }, 'Mail'],
+    first: [{ value: 'a', tabs: [{ content: 'Files', value: 'a' }] }, 'Files'],
+    second: [{ value: 'a', tabs: [{ content: 'Mail', value: 'a' }] }, 'Mail'],
     tag: 'sb-tabs',
   },
   {
@@ -91,20 +103,18 @@ function formOf(label: string): object {
     cancelLabel: 'Cancel',
     fields: [{ kind: 'input', label, name: 'name' }],
     initialValues: { name: '' },
-    onCancel: noop,
-    onCommit: noop,
+    commit: noop,
     parse: (data: unknown) => ({ data, success: true }),
     submitLabel: 'Save',
-    title: 'Edit',
   };
 }
 
-const early = new Map<string, Configurable>();
+const early = new Map<string, HTMLElement>();
 
 beforeAll(() => {
   for (const { first, tag } of CONTROLS) {
-    const element = document.createElement(tag) as Configurable;
-    element.configuration = first[0];
+    const element = document.createElement(tag);
+    Object.assign(element, first[0]);
     document.body.append(element);
     early.set(tag, element);
   }
@@ -116,19 +126,19 @@ afterEach(() => document.body.replaceChildren());
 const shown = (element: HTMLElement): boolean => element.getClientRects().length > 0;
 
 describe.each(CONTROLS)('<$tag>', ({ first, second, tag }) => {
-  const mount = (prepare: (element: Configurable) => void = noop): Configurable => {
-    const element = document.createElement(tag) as Configurable;
-    element.configuration = first[0];
+  const mount = (prepare: (element: HTMLElement) => void = noop): HTMLElement => {
+    const element = document.createElement(tag);
+    Object.assign(element, first[0]);
     prepare(element);
     document.body.append(element);
     return element;
   };
 
-  it('applies a configuration set before the tag was defined, and later ones', async () => {
+  it('applies options set before the tag was defined, and later ones', async () => {
     const element = early.get(tag)!;
     document.body.append(element);
     await expect.poll(() => element.textContent).toContain(first[1]);
-    element.configuration = second[0];
+    Object.assign(element, second[0]);
     await expect.poll(() => element.textContent).toContain(second[1]);
   });
 

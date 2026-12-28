@@ -1,10 +1,14 @@
 import { createVirtualList, defineVirtualList } from '@statebloom/view/virtual-list';
 import { button } from '@statebloom/ui/button';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 import { makeTasks, TASK_STATUSES, type Task } from '../tasks.js';
+
+/** The rows left out of a select-all, for the readout. */
+const excepted = ({ except }: { readonly except: readonly string[] }): string[] =>
+  except.map((id) => `not ${id}`);
 
 /** `<sb-virtual-list>` in a host that owns the rows and the selection and listens for events. */
 function elementDemo(): TemplateResult {
@@ -21,34 +25,32 @@ function elementDemo(): TemplateResult {
       edit: { options: TASK_STATUSES, value: (row: Task) => row.status },
     },
   ];
-  const show = (): void => {
-    element.configuration = {
-      columns,
-      label: 'Tasks, element',
-      overscan: 0,
-      rowHeight: 36,
-      rowId: (row: Task) => row.id,
-      rows,
-      selection: chosen(),
-      viewportHeight: 216,
-    };
-  };
+  Object.assign(element, {
+    columns,
+    label: 'Tasks, element',
+    multiselectable: true,
+    overscan: 0,
+    rowHeight: 'calc(1lh + 0.75rem)',
+    rowId: (row: Task) => row.id,
+    rowLabel: (row: Task) => row.title,
+    rows,
+    selectionColumn: true,
+  });
   element.addEventListener('edit-commit', ({ detail }) => {
     const status = TASK_STATUSES.find(({ value }) => value === detail.value)!.value;
     rows = rows.with(detail.rank, { ...(detail.row as Task), status });
-    show();
+    element.rows = rows;
   });
   element.addEventListener('selection-change', ({ detail }) => {
-    if (detail.all === undefined) chosen.set(detail.ids);
+    chosen.set(detail.all === undefined ? detail.ids : ['every row', ...excepted(detail.all)]);
   });
-  show();
   const pick = (): void => {
+    element.selection = ['task-2', 'task-4'];
     chosen.set(['task-2', 'task-4']);
-    show();
   };
   return html`${element}
-    <div class="gallery-row">
-      ${button({ on: { click: pick }, variant: 'outline' }, 'Select two from code')}
+    <div class="sb-cluster">
+      ${button({ onClick: pick, variant: 'outline' }, 'Select two from code')}
       ${readout('Selected', () => chosen().join(', ') || 'nothing')}
     </div>`;
 }
@@ -89,6 +91,11 @@ export const section: GallerySection = {
     { keys: 'Ctrl/Cmd+A', action: 'Select every row.' },
     { keys: 'Escape', action: 'Clear the selection.' },
     {
+      keys: 'Arrow Up (on the first row, with checkboxes)',
+      action:
+        'Move to the checkbox in the header. Space selects every row or clears the selection, and Arrow Down returns.',
+    },
+    {
       keys: 'Arrow Right / Arrow Left',
       action:
         'Move from the row to its cells, one at a time; Arrow Left from the first one returns to the row. Swapped in right-to-left.',
@@ -128,6 +135,7 @@ export const section: GallerySection = {
           },
         ],
         container,
+        multiselectable: true,
         onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onEditCommit: ({ columnKey, rank, row, value }) => {
           const next = { ...row, [columnKey]: value } as Task;
@@ -137,24 +145,25 @@ export const section: GallerySection = {
         },
         onSelectionChange: (ranks, _rows, _ids, all) =>
           selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),
-        // Six whole rows under the header (gallery.css gives the container 36px + 6 x 36px) and no
-        // overscan: a row cut off by the container's edge would still be laid out over the
-        // content below it.
+        // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
-        rowHeight: 36,
+        rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
-        viewportHeight: 216,
       });
       list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
     });
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Click a row or Tab into the grid, then use the keys below</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Click a row or Tab into the grid, then use the keys below
+      </h3>
       ${grid}
-      <div class="gallery-row">
+      <div class="sb-cluster">
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
-      <h3 class="gallery-label">As an element</h3>
+      <h3 class="sb-heading text-sm text-text-muted">
+        As an element, with a checkbox for each row
+      </h3>
       ${elementDemo()}
     </div>`;
   },

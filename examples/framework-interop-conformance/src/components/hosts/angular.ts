@@ -1,5 +1,5 @@
 // The data becomes the template an adopter would write, compiled in the page as in
-// `../../hosts/angular-host.ts`: `[configuration]`, `[attr.name]`, `(event)`, and `@for` for the items.
+// `../../hosts/angular-host.ts`: `[property]`, `[attr.name]`, `(event)`, and `@for` for the items.
 import {
   Component,
   CUSTOM_ELEMENTS_SCHEMA,

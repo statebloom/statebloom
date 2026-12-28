@@ -8,7 +8,7 @@ afterEach(() => document.body.replaceChildren());
 
 function mount(src: string): AvatarElement {
   const element = document.createElement('sb-avatar') as AvatarElement;
-  element.configuration = { alt: 'Maya Okafor', initials: 'MO', src };
+  Object.assign(element, { alt: 'Maya Okafor', initials: 'MO', src });
   document.body.append(element);
   return element;
 }

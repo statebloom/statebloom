@@ -105,22 +105,22 @@ describe('createFollower sync acknowledgement across a leader change', () => {
     const follower = createFollower({ channel, clientId: 'tab-b', emitToTab: (e) => tab.push(e) });
     follower.onChannelMessage({ epoch: 1, type: 'leader-announce' });
 
-    follower.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-1', table: 'tasks' });
-    follower.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-2', table: 'tasks' });
+    follower.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-1', table: 'tasks' });
+    follower.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-2', table: 'tasks' });
     // The leader acks sync-2 and re-announces itself (a late tab joined): nothing is lost yet.
     follower.onChannelMessage({
       clientId: 'tab-b',
-      event: { kind: 'synced', syncId: 'sync-2' },
+      event: { kind: 'synced', requestId: 'sync-2' },
       type: 'event',
     });
     follower.onChannelMessage({ epoch: 1, type: 'leader-announce' });
-    expect(tab).toEqual([{ kind: 'synced', syncId: 'sync-2' }]);
+    expect(tab).toEqual([{ kind: 'synced', requestId: 'sync-2' }]);
 
     // A different leader takes over: sync-1 went to the old one, whose ack can no longer arrive.
     follower.onChannelMessage({ epoch: 2, type: 'leader-announce' });
     expect(tab).toEqual([
-      { kind: 'synced', syncId: 'sync-2' },
-      { error: expect.stringContaining('leader'), kind: 'synced', syncId: 'sync-1' },
+      { kind: 'synced', requestId: 'sync-2' },
+      { error: expect.stringContaining('leader'), kind: 'synced', requestId: 'sync-1' },
     ]);
     // It is not re-sent to the new leader: whether the old one applied it is unknown.
     const forwardedSyncs = posted.filter((m) => m.type === 'req' && m.req.kind === 'sync');
@@ -133,6 +133,7 @@ describe('createFollower emits across a leader change', () => {
     kind: 'emit',
     spec: {
       id,
+      entityTable: 'notes',
       entityId: 'note-1',
       change: { title: id },
       expectedRevision: 1,

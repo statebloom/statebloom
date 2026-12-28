@@ -2,7 +2,7 @@
 // installed `@statebloom/view`.
 //
 // `injectDefineViewHmr` (see `vite-statebloom-hmr.ts`) emits string literals referencing two named
-// `@statebloom/view` exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`) into the
+// `@statebloom/view/dev` exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`) into the
 // consumer's own module source — this package never imports `@statebloom/view` itself (see the
 // package README's "Why no `@statebloom/view` dependency" section), so a mismatched or missing
 // install cannot be caught by TypeScript at this package's own build time. Without an active check,
