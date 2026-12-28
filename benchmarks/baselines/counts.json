@@ -351,14 +351,14 @@
           "create": 0,
           "insert": 0,
           "remove": 0,
-          "attribute": 19,
+          "attribute": 17,
           "text": 1,
           "listener": 0
         },
         "changes": {
           "added": 1,
           "removed": 1,
-          "attributes": 21,
+          "attributes": 19,
           "text": 0
         }
       },
@@ -373,7 +373,7 @@
       "signals": {
         "computeds": 41,
         "effects": 37,
-        "flushes": 2,
+        "flushes": 1,
         "templates": 0
       }
     },
