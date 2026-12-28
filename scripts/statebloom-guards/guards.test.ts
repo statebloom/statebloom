@@ -52,6 +52,17 @@ function guard(name: string, args: string[], env: NodeJS.ProcessEnv = process.en
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
 }
 
+describe('guard options', () => {
+  it.each([
+    ['an empty --root', ['--root', '']],
+    ['a flag taken as the value of --root', ['--root', '--today']],
+  ])('refuses %s instead of scanning another tree', (_, args) => {
+    const result = guard('baseline-expiries', args);
+    expect(result.out).toContain('--root');
+    expect(result.status).toBe(2);
+  });
+});
+
 describe('design-tokens', () => {
   // The shipped tokens.css: every named z-*/shadow-* utility is compiled against it.
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');
