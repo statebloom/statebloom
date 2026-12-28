@@ -94,12 +94,39 @@ const takesDescription = (
  * so a plain JSON draft compares as it would under `JSON.stringify`: object members that are
  * `undefined` or functions are ignored. Key order is not significant. `Set` members and `Map` keys
  * match by identity first and by content second (the clone holds copies of object members), so the
- * common primitive case stays linear.
+ * common primitive case stays linear. Two blobs or files are equal when their metadata is: their
+ * content cannot be read at once.
  */
 const tagOf = (value: object): string => Object.prototype.toString.call(value);
 const isDate = (value: object): value is Date => tagOf(value) === '[object Date]';
 const isSet = (value: object): value is Set<unknown> => tagOf(value) === '[object Set]';
 const isMap = (value: object): value is Map<unknown, unknown> => tagOf(value) === '[object Map]';
+
+/** What tells an object from another of its kind, for the kinds without members of their own. The clone
+ * of an error can lose its name. */
+const FACTS: Readonly<Record<string, readonly string[]>> = {
+  Blob: ['size', 'type'],
+  Error: ['message'],
+  File: ['size', 'type', 'name', 'lastModified'],
+  RegExp: ['source', 'flags'],
+};
+
+/** The bytes or the {@link FACTS} of `value`, or `undefined` for a kind that has members. */
+function platformContent(value: object): Uint8Array | readonly unknown[] | undefined {
+  const view = ArrayBuffer.isView(value);
+  if (view || tagOf(value) === '[object ArrayBuffer]') {
+    const buffer = view ? value.buffer : (value as ArrayBuffer);
+    // One that was transferred is empty, and a view of it throws.
+    if (buffer.byteLength === 0) return [];
+    return view
+      ? new Uint8Array(buffer, value.byteOffset, value.byteLength)
+      : new Uint8Array(buffer);
+  }
+  const kind = tagOf(value).slice('[object '.length, -1);
+  // An application names its own kinds, `constructor` included.
+  if (!Object.hasOwn(FACTS, kind)) return undefined;
+  return FACTS[kind]!.map((name) => (value as Record<string, unknown>)[name]);
+}
 
 function draftValuesEqual(a: unknown, b: unknown): boolean {
   if (a === b || Object.is(a, b)) {
@@ -143,6 +170,15 @@ function draftValuesEqual(a: unknown, b: unknown): boolean {
       Array.isArray(b) &&
       a.length === b.length &&
       a.every((item, index) => draftValuesEqual(item, b[index]))
+    );
+  }
+  const contentA = platformContent(a);
+  const contentB = platformContent(b);
+  if (contentA !== undefined || contentB !== undefined) {
+    return (
+      tagOf(a) === tagOf(b) &&
+      contentA!.length === contentB!.length &&
+      contentA!.every((item, index) => item === contentB![index])
     );
   }
   const left = a as Record<string, unknown>;
@@ -485,8 +521,9 @@ export abstract class FormAssociatedElement<
    * `resetDraft`, the first {@link configure}) and cached until the next replacement, so a render that
    * changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is
    * replaced, never mutated in place, so the cache cannot go stale. The comparison is structural
-   * over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested
-   * objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft`
+   * over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, files,
+   * buffers, nested objects and arrays), and serialises nothing. A file counts as another one when its
+   * name, size, type or date differs. There is no field-level dirty tracking: `Draft`
    * carries no per-field key enumeration (unlike `validationIssuesByField`, which works because
    * Zod's `issue.path` names the failing field), and adding one would thread new generic
    * constraints through every subclass's `Draft` type. */
