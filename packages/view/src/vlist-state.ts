@@ -97,7 +97,7 @@ export interface VListState<Row> {
   /**
    * The least number of rows below the header to render, or `-Infinity`. Set when the row height
    * changes while a cell has focus or an open editor: taller rows can push that row out of view, and it
-   * must stay.
+   * must stay. It ends with the focus or the editor.
    */
   keptRows: number;
   /** The last range `onWindowChange` was told, null before the first (see `emitWindow`). */
