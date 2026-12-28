@@ -462,7 +462,7 @@ function checkInCopy(config, copy) {
     if (CIRCULAR.has(code)) {
       raw.push({
         file,
-        at: segment.from + (segment.origin === undefined ? offset - segment.start : 0),
+        at: segment.from + (segment.copy ? offset - segment.start : 0),
         origin: {},
         rule: 'unchecked',
         message: `The templates here could not be checked: give the template function a return type (TemplateResult). ${message}`,
@@ -479,6 +479,9 @@ function checkInCopy(config, copy) {
       });
       continue;
     }
+    // What `tsc` says about the check's own inserted text is not about a binding. It reports the arrow
+    // function before every template as an unused comma operand, also a template inside a binding.
+    if (!segment.copy) continue;
     const at = segment.from + offset - segment.start;
     let inner;
     for (const binding of bindings) {

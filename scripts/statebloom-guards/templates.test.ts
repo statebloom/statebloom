@@ -163,6 +163,27 @@ export class View {
     ).toEqual([]);
   });
 
+  it.each([
+    ['an event handler', '<button @click=${() => String(html`<p>Saved</p>`)}>Save</button>'],
+    ['a property', '<sb-empty-state .action=${html`<sb-button></sb-button>`}></sb-empty-state>'],
+    [
+      'a ternary in a property',
+      '<sb-empty-state .action=${Math.random() ? html`<b>x</b>` : nothing}></sb-empty-state>',
+    ],
+  ])('can hold a template, in %s', (_place, template) => {
+    expect(rulesOf(template)).toEqual([]);
+  });
+
+  it('has a wrong binding in a template inside it reported once, at its own place', () => {
+    expect(
+      check({
+        'src/a.ts': example(
+          '<sb-empty-state .action=${html`\n<sb-button zz="x"></sb-button>`}></sb-empty-state>'
+        ),
+      }).map(({ line, message }) => ({ line, message }))
+    ).toEqual([{ line: 8, message: "Unknown attribute 'zz' on <sb-button>." }]);
+  });
+
   it('can be nothing, a directive, or live() around a value of the right type', () => {
     expect(
       rulesOf(
