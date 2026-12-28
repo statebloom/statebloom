@@ -15,6 +15,7 @@ import {
   SelectItemElement,
   SelectTriggerElement,
 } from './overlays/select.js';
+import { shownText } from './overlays/select.test.support.js';
 import { RadioElement, RadioGroupElement } from './radio-group.js';
 import { ToggleElement, ToggleGroupElement } from './toggle-group.js';
 
@@ -136,7 +137,7 @@ describe('a compound whose parts are defined before its Root', () => {
     await flushMicrotasks();
     const select = document.querySelector(`${p}-select`) as SelectElement;
     expect(trigger.getAttribute('role')).toBe('combobox');
-    expect(trigger.textContent?.trim()).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
     expect(all(`${p}-select-item`).map((i) => i.getAttribute('role'))).toEqual([
       'option',
       'option',
