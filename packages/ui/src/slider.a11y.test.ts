@@ -82,6 +82,22 @@ describe('SliderElement a11y', () => {
     expect(onInput).toHaveBeenLastCalledWith(40);
   });
 
+  it.each([
+    [0.07, 'PageUp', false, 0.7],
+    [0.07, 'ArrowRight', true, 0.7],
+    [0.09, 'PageUp', false, 0.9],
+    [0.09, 'ArrowRight', true, 0.9],
+  ])('ten steps of %d with %s give no binary noise', async (step, name, shiftKey, expected) => {
+    const { el, thumb } = mount({ max: 1, name: 'level', step, value: 0 });
+    const form = document.createElement('form');
+    document.body.append(form);
+    form.append(el);
+    await key(thumb, name, { shiftKey });
+    expect(el.value).toBe(expected);
+    expect(thumb).toHaveAttribute('aria-valuenow', String(expected));
+    expect(new FormData(form).get('level')).toBe(String(expected));
+  });
+
   it('jumps to min/max on Home/End', async () => {
     const { thumb, onInput } = mount({ max: 100, min: 0, value: 40 });
     await key(thumb, 'End');
