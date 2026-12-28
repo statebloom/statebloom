@@ -87,7 +87,7 @@ import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
-import { controlLocale } from './locale.js';
+import { controlLocale, isLocale } from './locale.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -700,7 +700,7 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
     max: { type: 'string' },
     /** The language of month and day names, the first day of the week and the order typed dates are read
      * in. Default: `messageLocale` of the message catalog, else the browser's. */
-    locale: { type: 'string' },
+    locale: { type: 'string', validate: isLocale },
     /** Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
     /** Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in
