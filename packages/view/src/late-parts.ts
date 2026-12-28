@@ -2,7 +2,8 @@
 //
 // An element is not always inserted with its children: the HTML parser runs `connectedCallback` at the
 // start tag, and Angular creates a component's nodes from the outside in, inside a live document. The
-// parts then arrive in the same task, so one `MutationObserver` callback finds them all.
+// parts mostly arrive in one task, but the parser may yield between two of them, so a host that still
+// misses a part in `retry` waits again.
 
 const waiting = new WeakMap<HTMLElement, MutationObserver>();
 

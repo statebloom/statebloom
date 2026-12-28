@@ -14,7 +14,8 @@
 //   </sb-resizable>
 //
 // The handle is a direct child of the host or of one wrapper, never inside a nested `<sb-resizable>`.
-// Parts may arrive after connect: one `MutationObserver` waits, then disconnects. The `value`
+// Parts may arrive after connect, and in turns: a `MutationObserver` waits until both panes and the
+// handle are there, then disconnects; until then nothing is wired or generated. The `value`
 // attribute seeds the value on first connect only while the `value` property is untouched (a property
 // assigned before connect wins), so a move keeps the live value; a later attribute write still wins.
 //
@@ -328,11 +329,16 @@ export class ResizableElement extends HTMLElementBase {
     const panes = [...this.querySelectorAll<HTMLElement>(':scope > [data-resizable-pane]')];
     this.#primary = panes[0] ?? null;
     this.#secondary = panes[1] ?? null;
-    this.#handle = this.querySelector<HTMLElement>(
-      ':scope > [data-resizable-handle], :scope > * > [data-resizable-handle]'
-    );
-    const handle = this.#handle;
-    if (!handle || !this.#primary) return false; // malformed or not-yet-arrived light DOM: stay inert
+    // Without both panes the parts are malformed or still arriving. The handle stays unknown, and so
+    // inert: step buttons generated now could double authored ones that follow.
+    const handle =
+      panes.length < 2
+        ? null
+        : this.querySelector<HTMLElement>(
+            ':scope > [data-resizable-handle], :scope > * > [data-resizable-handle]'
+          );
+    this.#handle = handle;
+    if (!handle || !this.#primary) return false;
 
     if (this.#primary.id === '') {
       paneIdSeq += 1;
