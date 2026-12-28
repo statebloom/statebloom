@@ -188,8 +188,8 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
     value: string | null
   ): void {
     super.attributeChangedCallback(name, old, value);
-    // A callout that is shown again appears, and is announced if it never was.
-    if (name === 'hidden' && value === null) this.requestUpdate();
+    // One that is shown again is announced again.
+    if (name === 'hidden') this.requestUpdate();
   }
 
   protected override template(): TemplateResult {

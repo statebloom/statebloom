@@ -102,6 +102,16 @@ export function spinner(options: SpinnerOptions = {}): TemplateResult {
  * spoken when the element appears and when it changes.
  */
 export class SpinnerElement extends /* @__PURE__ */ declaredElement(spinnerDeclaration) {
+  public override attributeChangedCallback(
+    name: string,
+    old: string | null,
+    value: string | null
+  ): void {
+    super.attributeChangedCallback(name, old, value);
+    // One that is shown again is announced again.
+    if (name === 'hidden') this.requestUpdate();
+  }
+
   protected override template(): TemplateResult {
     return spinner({
       class: this.rootClass,

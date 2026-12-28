@@ -60,9 +60,31 @@ describe('<sb-spinner>', () => {
     document.body.append(element);
     expect(await spoken()).toBe('');
   });
+
+  it('speaks each time hidden is taken off it', async () => {
+    const element = document.createElement('sb-spinner');
+    element.hidden = true;
+    document.body.append(element);
+    await spoken();
+    element.hidden = false;
+    expect(await spoken()).toBe('Loading');
+    element.hidden = true;
+    expect(await spoken()).toBe('');
+    element.hidden = false;
+    expect(await spoken()).toBe('Loading');
+  });
 });
 
 describe('<sb-empty-state>', () => {
+  it('speaks each time hidden is taken off it', async () => {
+    const element = mountElement('sb-empty-state', { announce: true, heading: 'No matches' });
+    expect(await spoken()).toBe('No matches');
+    element.hidden = true;
+    expect(await spoken()).toBe('');
+    element.hidden = false;
+    expect(await spoken()).toBe('No matches');
+  });
+
   it('speaks only when asked to', async () => {
     const element = mountElement('sb-empty-state', { heading: 'No members' });
     expect(await spoken()).toBe('');

@@ -80,6 +80,18 @@ describe('spinner — announcement', () => {
     expect(await spoken()).toBe('Loading');
   });
 
+  it('speaks each time a wrapper shows it again', async () => {
+    const said: string[] = [];
+    container = document.createElement('div');
+    document.body.append(container);
+    for (const loading of [true, false, true, true]) {
+      render(html`<div ?hidden=${!loading}>${spinner({ label: 'Loading mail' })}</div>`, container);
+      said.push(await spoken());
+      teardownAnnouncer();
+    }
+    expect(said).toEqual(['Loading mail', '', 'Loading mail', '']);
+  });
+
   it.each([
     html`<div aria-hidden="true">${spinner()}</div>`,
     html`<div hidden>${spinner()}</div>`,

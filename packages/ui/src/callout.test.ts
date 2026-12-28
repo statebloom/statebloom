@@ -115,6 +115,10 @@ describe('what a callout says', () => {
     expect(await spoken()).toBe('');
     find('sb-callout').hidden = false;
     expect(await spoken()).toBe('Note Offline');
+    find('sb-callout').hidden = true;
+    expect(await spoken()).toBe('');
+    find('sb-callout').hidden = false;
+    expect(await spoken()).toBe('Note Offline');
   });
 });
 
