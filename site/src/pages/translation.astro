@@ -59,7 +59,9 @@ const instanceSample = exampleFromText(samplesSource, SAMPLES, 'instance');
   </p>
   <p>
     <code>&lt;sb-date-picker&gt;</code> also formats its dates in <code>messageLocale</code>, unless it has a
-    <code>locale</code> of its own.
+    <code>locale</code> of its own. It shows the calendar of that locale, such as Persian months for
+    <code>fa-IR</code>, while its value stays a Gregorian <code>YYYY-MM-DD</code>. For Gregorian months, name them
+    in the locale: <code>fa-IR-u-ca-gregory</code>.
   </p>
   <p>
     The function you pass to <code>provideMessages()</code> may read signals, so a translation can load

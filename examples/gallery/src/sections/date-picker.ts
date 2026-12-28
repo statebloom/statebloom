@@ -52,7 +52,7 @@ export const section: GallerySection = {
   group: 'Forms',
   module: '@statebloom/ui/date-picker',
   summary:
-    'A calendar picker for one date or a range, with optional typed entry in the YYYY-MM-DD format and minimum and maximum dates.',
+    'A calendar picker for one date or a range, in the calendar of the locale, with optional typed entry in the YYYY-MM-DD format and minimum and maximum dates.',
   keys: [
     { keys: 'Arrow Down, Enter or Space (on the trigger)', action: 'Open the calendar.' },
     {
@@ -90,6 +90,10 @@ export const section: GallerySection = {
         min: MIN,
         max: MAX,
         textEntry: true,
+      })}
+      ${single('Single date in the Persian calendar', {
+        label: 'Persian date',
+        locale: 'en-US-u-ca-persian',
       })}
       ${range('Date range', { label: 'Report period' })}
       ${range('Date range with typed entry, 2026 only', {

@@ -124,14 +124,7 @@ describe('typed entry follows the locale', () => {
     expect(onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
   });
 
-  it('reads only YYYY-MM-DD for a locale whose calendar is not Gregorian', async () => {
-    // Thai years are Buddhist years (2569), so a typed day/month/year cannot be read as Gregorian.
-    const { input, onChange } = mountSingle({ locale: 'th-TH', textEntry: true });
-    await typeAndEnter(input, '20/06/2569');
-    expect(onChange).not.toHaveBeenCalled();
-    await typeAndEnter(input, '2026-06-20');
-    expect(onChange).toHaveBeenCalledWith('2026-06-20');
-  });
+  // Typed dates in a calendar that is not Gregorian are in `date-picker.calendar.test.ts`.
 });
 
 describe('typed entry in other digits', () => {

@@ -1940,7 +1940,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The language of month and day names, the first day of the week and the order typed dates are read in. Default: `messageLocale` of the message catalog, else the browser's.",
+              "description": "The language of month and day names, the calendar, its digits, the first day of the week and the order typed dates are read in. `fa-IR` shows Persian months and `fa-IR-u-ca-gregory` Gregorian ones; the value is Gregorian in both. Default: `messageLocale` of the message catalog, else the browser's.",
               "fieldName": "locale"
             },
             {
@@ -1973,7 +1973,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits.",
+              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order and the calendar `locale` writes it in (`20/06/2026` for `fr-FR`), in any decimal digits.",
               "default": "false",
               "fieldName": "textEntry"
             },
@@ -2154,7 +2154,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "The language of month and day names, the first day of the week and the order typed dates are read in. Default: `messageLocale` of the message catalog, else the browser's."
+              "description": "The language of month and day names, the calendar, its digits, the first day of the week and the order typed dates are read in. `fa-IR` shows Persian months and `fa-IR-u-ca-gregory` Gregorian ones; the value is Gregorian in both. Default: `messageLocale` of the message catalog, else the browser's."
             },
             {
               "kind": "field",
@@ -2187,7 +2187,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits.",
+              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order and the calendar `locale` writes it in (`20/06/2026` for `fr-FR`), in any decimal digits.",
               "default": "false"
             },
             {
