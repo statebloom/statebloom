@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { coalesce } from './coalesce.js';
 import { applyDeltaToWindow, type WindowState } from './window-state.js';
@@ -121,6 +121,22 @@ describe('coalesce (per-frame delta backpressure)', () => {
     // patch would drop the start move (positions land out-of-window on the renderer's old start).
     const merged = coalesce([windowD(5, [x, y]), patch([{ pos: 5, row: z }], 10)]);
     expect(merged).toEqual({ type: 'reset', result: { rows: [z, y], start: 5, count: 10 } });
+  });
+
+  it.each([
+    ['only windows', [windowD(0, [{ id: 'a' }]), windowD(1, [{ id: 'b' }])], 0],
+    [
+      'a window among patches and counts',
+      [patch([{ pos: 0, row: null }], 3), windowD(1, [{ id: 'b' }]), count(4)],
+      0,
+    ],
+    ['only patches', [patch([{ pos: 0, row: null }], 3), patch([{ pos: 1, row: null }], 3)], 2],
+  ])('puts a row into a map only without a window: %s', (_name, burst, entries) => {
+    const set = vi.spyOn(Map.prototype, 'set');
+    coalesce(burst);
+    const { length } = set.mock.calls;
+    set.mockRestore();
+    expect(length).toBe(entries);
   });
 });
 
