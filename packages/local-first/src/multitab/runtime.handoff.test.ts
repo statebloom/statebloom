@@ -250,6 +250,27 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
     expect(tabs.handledA.map((r) => r.kind)).toEqual(['boot']);
   });
 
+  it('keeps no credentials of another workspace for the promoted core', async () => {
+    const tabs = await twoTabs();
+    const own = auth('own');
+    const respelled = { ...own, workspaceId: own.workspaceId.replaceAll('-', '').toUpperCase() };
+    tabs.tabB.handleTabRequest({ ...respelled, requestId: 'req-1' });
+    tabs.tabB.handleTabRequest({
+      ...auth('of another workspace'),
+      requestId: 'req-2',
+      workspaceId: '22222222-2222-4222-8222-222222222222',
+    });
+    expect(tabs.eventsB.slice(-2)).toEqual([
+      { kind: 'answered', requestId: 'req-1' },
+      expect.objectContaining({ context: { failure: 'store-workspace' }, requestId: 'req-2' }),
+    ]);
+    tabs.kill();
+    tabs.promote();
+    await waitFor(() => tabs.handledB.some((r) => r.kind === 'setAuth'));
+    await waitFor(() => false, 5);
+    expect(tabs.handledB.filter((r) => r.kind === 'setAuth')).toEqual([respelled]);
+  });
+
   it('gives the promoted core no credentials when its page set none, or is signing out', async () => {
     const silent = await twoTabs();
     silent.kill();

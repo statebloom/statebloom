@@ -267,8 +267,8 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // worker error would bury among ordinary faults. Optional and generic: any handler may attribute
   // itself, and consumers that ignore it are unaffected. `context.failure` is `'store-owner'` for a
   // boot or `setAuth` refused because the store belongs to another user (a core reports a
-  // `StoreOwnerError` that way), `'store-workspace'` for a boot refused because the store holds another
-  // workspace of its user (a `StoreWorkspaceError`), `'store-wiped'` when another tab wiped the store and `'wipe'` for
+  // `StoreOwnerError` that way), `'store-workspace'` for a boot or `setAuth` refused because the store holds
+  // another workspace of its user (a `StoreWorkspaceError`), `'store-wiped'` when another tab wiped the store and `'wipe'` for
   // a failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer
   // schema version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`),
   // `'wasm-blocked'` for a boot whose engine the worker's Content-Security-Policy blocks (a
