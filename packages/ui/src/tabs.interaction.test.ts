@@ -31,6 +31,29 @@ function mount(orientation: 'horizontal' | 'vertical' = 'horizontal') {
 const byValue = (element: Element, value: string): HTMLButtonElement =>
   element.querySelector<HTMLButtonElement>(`[data-tab-value="${value}"]`)!;
 
+describe('tabs while the list changes', () => {
+  const spec = (value: string) => ({ content: value.toUpperCase(), value });
+  it.each([
+    ['removed', ['b', 'c']],
+    ['prepended', ['new', 'a', 'b', 'c']],
+  ])('focus stays on its tab when another one is %s before it', async (_change, next) => {
+    const element = document.createElement('sb-tabs');
+    Object.assign(element, { label: 'Files', tabs: ['a', 'b', 'c'].map(spec), value: 'b' });
+    document.body.append(element);
+    const focused = byValue(element, 'b');
+    focused.focus();
+
+    element.tabs = next.map(spec);
+    await element.updateComplete;
+
+    expect(document.activeElement).toBe(focused);
+    expect(focused.dataset.tabValue).toBe('b');
+    await expect.element(focused).toHaveAccessibleName('B');
+    await userEvent.keyboard('{Enter}');
+    expect(element.value).toBe('b');
+  });
+});
+
 describe('a tab whose value is the empty string', () => {
   const filters = [
     { content: 'All', value: '' },

@@ -37,6 +37,7 @@ import {
   defineElement,
   html,
   ifDefined,
+  keyedRepeat,
   nothing,
   resolveTextDirection,
   tag as resolveTag,
@@ -228,6 +229,28 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
     // absent, the first enabled tab is the Tab entry (focus only; nothing is selected).
     const selectedIndex = tabs.findIndex((t) => t.value === value && t.disabled !== true);
     const tabStopIndex = selectedIndex >= 0 ? selectedIndex : (firstEnabledIndex(tabs) ?? -1);
+    const button = (tab: TabSpec, index: number): TemplateResult => {
+      const isSelected = tab.value === value;
+      return html`<button
+        aria-controls=${tab.ariaControls ?? nothing}
+        aria-selected=${isSelected ? 'true' : 'false'}
+        class=${cx(tabReset, tabClass, tab.class)}
+        data-tab-value=${tab.value}
+        data-testid=${tab.testId ?? nothing}
+        ?data-disabled=${tab.disabled === true}
+        ?data-selected=${isSelected}
+        ?disabled=${tab.disabled === true}
+        id=${tab.id ?? `${this.#baseId}-${tab.value}`}
+        role="tab"
+        tabindex=${index === tabStopIndex ? 0 : -1}
+        type="button"
+        @click=${() => this.#select(tab.value)}
+        @keydown=${(event: KeyboardEvent) => this.#onKeydown(event, index)}
+      >
+        ${tab.content}
+      </button>`;
+    };
+    // Keyed, so that the button with the focus stays the button of its tab when the list changes.
     return html`
       <div
         aria-label=${label ?? nothing}
@@ -237,30 +260,7 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
         data-testid=${testId ?? nothing}
         role="tablist"
       >
-        ${tabs.map((tab, index) => {
-          const isSelected = tab.value === value;
-          const id = tab.id ?? `${this.#baseId}-${tab.value}`;
-          return html`
-            <button
-              aria-controls=${tab.ariaControls ?? nothing}
-              aria-selected=${isSelected ? 'true' : 'false'}
-              class=${cx(tabReset, tabClass, tab.class)}
-              data-tab-value=${tab.value}
-              data-testid=${tab.testId ?? nothing}
-              ?data-disabled=${tab.disabled === true}
-              ?data-selected=${isSelected}
-              ?disabled=${tab.disabled === true}
-              id=${id}
-              role="tab"
-              tabindex=${index === tabStopIndex ? 0 : -1}
-              type="button"
-              @click=${() => this.#select(tab.value)}
-              @keydown=${(event: KeyboardEvent) => this.#onKeydown(event, index)}
-            >
-              ${tab.content}
-            </button>
-          `;
-        })}
+        ${keyedRepeat(tabs, (tab) => tab.value, button)}
       </div>
     `;
   }

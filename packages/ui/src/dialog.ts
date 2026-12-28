@@ -23,7 +23,13 @@
 //     bound `OverlayElement` to its own tag must pass that tag.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`: announcements go through the
 //     shared `announcer.ts`.
-import { html, nothing, tag as resolveTag, type TemplateResult } from '@statebloom/view';
+import {
+  html,
+  keyedRepeat,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view';
 import { defineOverlay, type OverlayElement, type OverlaySize } from '@statebloom/view/overlays';
 import type { OverlayMessages } from '@statebloom/view/messages';
 import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
@@ -40,7 +46,9 @@ import { createOverlayContainers, setOverlayOptions } from './overlay-options.js
  * (constraint validation + `FormData`) even though the footer is a sibling of the body.
  */
 export interface DialogAction extends Omit<ButtonOptions, 'label' | keyof ButtonEventHandlers> {
-  /** Visible content: a string, or any lit-renderable value (e.g. an icon plus a label). */
+  /** Visible content: a string, or any lit-renderable value (e.g. an icon plus a label). An `update()`
+   * knows an action again by its `id`, else by this label, and then keeps its button and the focus on
+   * it. Give an `id` to an action whose label changes or is a template built for each update. */
   readonly label: unknown;
   /**
    * Invoked on activation. May be async; a returned promise is intentionally not awaited by the
@@ -227,7 +235,7 @@ export function dialogFooter(options: DialogOptions): TemplateResult | undefined
   const { actions } = options;
   if (!actions || actions.length === 0) return undefined;
   return html`<div class=${dialogActionsClass} data-dialog-actions>
-    ${actions.map(dialogActionButton)}
+    ${keyedRepeat(actions, ({ id, label }) => id ?? label, dialogActionButton)}
   </div>`;
 }
 
