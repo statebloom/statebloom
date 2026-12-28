@@ -515,6 +515,11 @@ describe('inline-style-attributes', () => {
       "  style.setProperty('width', '40%');",
       "  el.style.left = '0';",
       '}',
+      'export const q = (x: string) => `?style=${x}`;',
+      "export const p = '<b> takes style=compact';",
+      '/*',
+      "   el.setAttribute('style', 'x')",
+      '*/',
       '',
     ].join('\n'),
     'packages/ui/src/a.test.ts':
@@ -544,6 +549,16 @@ describe('inline-style-attributes', () => {
       "export const t = html`<div .style=${'left: 0'}></div>`;\n",
     ],
     ['setAttribute style', 'packages/ui/src/x.ts:1', "el.setAttribute('style', 'width: 1px');\n"],
+    [
+      'a wrapped setAttribute call',
+      'packages/ui/src/x.ts:2',
+      "// wrapped\nel.setAttribute(\n  'style',\n  `width:${x}px`\n);\n",
+    ],
+    [
+      'an unquoted style attribute',
+      'packages/view/src/x.ts:3',
+      'export const t = html`\n  <div class=a\n    style=color:red></div>`;\n',
+    ],
   ])('fails on %s', (_label, at, content) => {
     const result = guard('inline-style-attributes', [
       '--root',
