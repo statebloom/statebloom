@@ -1,36 +1,105 @@
 // Pure identity decision core for the virtual list. When `rowId` is provided, every
 // position-changing delta re-keys the roving cursor, the range anchor and the open inline editor
 // from rank to row identity: each stored rank is resolved back to the id it named before the delta
-// and forward to that id's new rank, through one `buildRankIdMaps` per window. The multi-selection
-// is keyed by id outright and only its last-known ranks are carried across deltas
+// and forward to that id's new rank, through one `WindowIdentity` for each side of the delta. The
+// multi-selection is keyed by id outright and only its last-known ranks are carried across deltas
 // (`trackSelection`). Everything here is pure (no signal reads, no DOM writes, no
 // `onSelectionChange`); the `vlist-*` shell reads current state, calls these, and applies the results.
 
 import { clamp } from './vlist-layout.js';
+import { countRanks, hasRank, type RankRanges } from './vlist-ranks.js';
+
+/** The id of the row at a rank: what is read of a map from ranks to ids, without building one. */
+type IdByRank = Pick<ReadonlyMap<number, string>, 'get' | 'has'>;
 
 /**
- * Build both directions of the rank↔id mapping for one window array in a single pass, skipping
- * null (unhydrated) rows in both directions. Callers use `idByRank` for the PRE-delta window
- * (rank → id, to recover the identity a stored rank named) and `rankById` for the POST-delta
- * window (id → rank, to follow that identity to its new position); the unused direction for each
- * call is cheap to build and can be ignored.
+ * One window's row identities plus the result size it was cut from. A null (unhydrated) row has no
+ * identity and is in neither lookup. `idByRank` reads the row; `rankById` indexes the window the first
+ * time it is asked, so one `WindowIdentity` serves everything that follows rows across a delta.
  */
-export function buildRankIdMaps<Row>(
+export interface WindowIdentity {
+  readonly count: number;
+  readonly idByRank: IdByRank;
+  readonly length: number;
+  readonly rankById: ReadonlyMap<string, number>;
+  readonly start: number;
+}
+
+export function windowIdentity<Row>(
   rows: ReadonlyArray<Row | null>,
   start: number,
+  count: number,
   rowId: (r: Row) => string
-): { idByRank: ReadonlyMap<number, string>; rankById: ReadonlyMap<string, number> } {
-  const idByRank = new Map<number, string>();
-  const rankById = new Map<string, number>();
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    if (r) {
-      const id = rowId(r);
-      idByRank.set(start + i, id);
-      rankById.set(id, start + i);
-    }
+): WindowIdentity {
+  let index: Map<string, number> | undefined;
+  return {
+    count,
+    idByRank: {
+      get(rank) {
+        const row = rows[rank - start];
+        return row ? rowId(row) : undefined;
+      },
+      has: (rank) => Boolean(rows[rank - start]),
+    },
+    length: rows.length,
+    get rankById() {
+      if (index === undefined) {
+        index = new Map();
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (row) index.set(rowId(row), start + i);
+        }
+      }
+      return index;
+    },
+    start,
+  };
+}
+
+/**
+ * The ranks of a few rows: one pass over the window that ends once it has met every one of `ids`, and no
+ * index of the whole window. An id the window does not hold is not in the result.
+ */
+export function findRanks(
+  w: WindowIdentity,
+  ids: Iterable<string | undefined>
+): ReadonlyMap<string, number> {
+  const wanted = new Set(ids);
+  wanted.delete(undefined);
+  const ranks = new Map<string, number>();
+  for (let i = 0; i < w.length && ranks.size < wanted.size; i++) {
+    const id = w.idByRank.get(w.start + i);
+    if (id !== undefined && wanted.has(id)) ranks.set(id, w.start + i);
   }
-  return { idByRank, rankById };
+  return ranks;
+}
+
+/**
+ * Whether `next` holds the rows of `prev`, and no others, in another order: a re-rank, as opposed to an
+ * insert, a removal or an edit. Both windows start at the same rank, as those around a patch do. An id
+ * is held only until the other window has shown it too, so a row that moved far past its neighbours
+ * costs no more than one that swapped with the next.
+ */
+export function isReordered(prev: WindowIdentity, next: WindowIdentity): boolean {
+  if (prev.length !== next.length) return false;
+  let moved = false;
+  /** How many more times `prev` has shown an id than `next`. */
+  const unpaired = new Map<string, number>();
+  const add = (id: string | undefined, by: 1 | -1): void => {
+    if (id === undefined) return;
+    const surplus = (unpaired.get(id) ?? 0) + by;
+    if (surplus) unpaired.set(id, surplus);
+    else unpaired.delete(id);
+  };
+  for (let rank = prev.start; rank < prev.start + prev.length; rank++) {
+    const was = prev.idByRank.get(rank);
+    const now = next.idByRank.get(rank);
+    if (was === now) continue;
+    moved = true;
+    add(was, 1);
+    add(now, -1);
+  }
+  return moved && unpaired.size === 0;
 }
 
 /** Current (pre-delta) roving cursor and range anchor fed into the identity remap. */
@@ -59,7 +128,7 @@ export interface CursorRemapResult {
  */
 export function remapCursorIdentity(
   prev: CursorRemapInput,
-  prevIdByRank: ReadonlyMap<number, string>,
+  prevIdByRank: IdByRank,
   nextRankById: ReadonlyMap<string, number>,
   count: number
 ): CursorRemapResult {
@@ -92,42 +161,25 @@ export function remapCursorIdentity(
  * or null once a delta showed that position may have changed while the row was out of view. `ranks`
  * then holds only ranks picked before their row was ever delivered; the first row delivered at such
  * a rank takes its place by id. Without `rowId`, `ranks` is the whole key set and `ids` stays empty.
+ * So a range over rows that are not loaded has a few numbers, whatever its length.
  */
 export interface SelectionModel {
   readonly all: boolean;
   readonly ids: ReadonlyMap<string, number | null>;
-  readonly ranks: ReadonlySet<number>;
+  readonly ranks: RankRanges;
 }
 
-export const EMPTY_SELECTION: SelectionModel = { all: false, ids: new Map(), ranks: new Set() };
+export const EMPTY_SELECTION: SelectionModel = { all: false, ids: new Map(), ranks: [] };
 
 /** True when nothing is explicitly selected (the cursor fallback applies). */
 export function isSelectionEmpty(sel: SelectionModel): boolean {
-  return !sel.all && sel.ids.size === 0 && sel.ranks.size === 0;
+  return !sel.all && sel.ids.size === 0 && sel.ranks.length === 0;
 }
 
 /** Whether the row at `rank` (with identity `id`, when known) is selected. */
 export function selectionHas(sel: SelectionModel, rank: number, id: string | undefined): boolean {
-  const keyed = (id !== undefined && sel.ids.has(id)) || sel.ranks.has(rank);
+  const keyed = (id !== undefined && sel.ids.has(id)) || hasRank(sel.ranks, rank);
   return sel.all !== keyed;
-}
-
-/** One window's row identities plus the result size it was cut from. */
-export interface WindowIdentity {
-  readonly count: number;
-  readonly idByRank: ReadonlyMap<number, string>;
-  readonly length: number;
-  readonly rankById: ReadonlyMap<string, number>;
-  readonly start: number;
-}
-
-export function windowIdentity<Row>(
-  rows: ReadonlyArray<Row | null>,
-  start: number,
-  count: number,
-  rowId: (r: Row) => string
-): WindowIdentity {
-  return { count, length: rows.length, start, ...buildRankIdMaps(rows, start, rowId) };
 }
 
 /** True when the window holds a hydrated row at every rank of the result: an id it lacks is gone. */
@@ -145,11 +197,40 @@ export function holdsWholeResult(w: WindowIdentity): boolean {
 export function positionsShifted(prev: WindowIdentity, next: WindowIdentity): boolean {
   if (prev.count !== next.count) return true;
   const end = next.start + next.length;
-  for (const [id, rank] of prev.rankById) {
-    const now = next.rankById.get(id);
-    if (now === undefined ? rank >= next.start && rank < end : now !== rank) return true;
+  const outside: string[] = [];
+  for (let rank = prev.start; rank < prev.start + prev.length; rank++) {
+    const id = prev.idByRank.get(rank);
+    if (id === undefined) continue;
+    if (rank < next.start || rank >= end) outside.push(id);
+    else if (next.idByRank.get(rank) !== id) return true;
   }
-  return false;
+  return outside.some((id) => next.rankById.has(id));
+}
+
+/**
+ * Replace the ranks in `ranks` that `w` has a row for with its id, put into `ids`. Returns the ranks left:
+ * those with no row yet, up to the end of the result.
+ */
+export function resolveRanks(
+  ranks: RankRanges,
+  w: WindowIdentity,
+  ids: Map<string, number | null>
+): RankRanges {
+  const left: number[] = [];
+  for (let i = 0; i < ranks.length; i += 2) {
+    let from = ranks[i]!;
+    const to = Math.min(ranks[i + 1]!, w.count);
+    const end = Math.min(to, w.start + w.length);
+    for (let rank = Math.max(from, w.start); rank < end; rank++) {
+      const id = w.idByRank.get(rank);
+      if (id === undefined) continue;
+      if (!ids.has(id)) ids.set(id, rank);
+      if (from < rank) left.push(from, rank);
+      from = rank + 1;
+    }
+    if (from < to) left.push(from, to);
+  }
+  return left;
 }
 
 /** {@link trackSelection}'s result; `selection` is the input object when nothing changed. */
@@ -173,7 +254,7 @@ export function trackSelection(
   prev: WindowIdentity,
   next: WindowIdentity
 ): SelectionTrack {
-  if (sel.ids.size === 0 && sel.ranks.size === 0) return { changed: false, selection: sel };
+  if (sel.ids.size === 0 && sel.ranks.length === 0) return { changed: false, selection: sel };
   const whole = holdsWholeResult(next);
   const shifted = positionsShifted(prev, next);
   const end = next.start + next.length;
@@ -192,15 +273,8 @@ export function trackSelection(
     if (rank !== known) changed = true;
     ids.set(id, rank);
   }
-  const ranks = new Set<number>();
-  for (const rank of sel.ranks) {
-    const id = next.idByRank.get(rank);
-    if (id !== undefined) {
-      if (!ids.has(id)) ids.set(id, rank);
-      changed = true;
-    } else if (rank >= next.count) changed = true;
-    else ranks.add(rank);
-  }
+  const ranks = resolveRanks(sel.ranks, next, ids);
+  if (countRanks(ranks) !== countRanks(sel.ranks)) changed = true;
   return changed
     ? { changed, selection: { all: sel.all, ids, ranks } }
     : { changed, selection: sel };
@@ -225,7 +299,7 @@ export type EditingRemap =
  */
 export function remapEditingIdentity(
   edit: { readonly columnKey: string; readonly rank: number } | null,
-  prevIdByRank: ReadonlyMap<number, string>,
+  prevIdByRank: IdByRank,
   nextRankById: ReadonlyMap<string, number>
 ): EditingRemap {
   if (!edit) return { action: 'keep' };

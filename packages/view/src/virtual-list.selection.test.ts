@@ -3,9 +3,15 @@
 // tracks focus, `aria-selected` tracks the selection set, and the set survives windowing because
 // it holds absolute ranks (not row objects or DOM nodes).
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { capture } from './diagnostics.js';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import {
+  type Column,
+  type VirtualList,
+  type VirtualListOptions,
+  createVirtualList,
+} from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -492,6 +498,31 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  it('reports every rank of a range with rows that are not loaded, and their ids as they load', () => {
+    const calls: Array<{ ids: string[] | undefined; ranks: number[]; rows: Array<string | null> }> =
+      [];
+    const list = mount({
+      rowId,
+      onSelectionChange: (ranks, rows, ids) =>
+        calls.push({ ids, ranks, rows: rows.map((r) => r?.id ?? null) }),
+    });
+    list.apply(reset(2, mkRows(2, 2), 8));
+    list.selectIndex(1);
+    list.selectRange(6);
+    expect(calls).toEqual([
+      { ids: ['t2', 't3'], ranks: [1, 2, 3, 4, 5, 6], rows: [null, 't2', 't3', null, null, null] },
+    ]);
+    list.apply({ type: 'window', start: 4, rows: mkRows(4, 2) });
+    expect(calls[1]).toEqual({
+      ids: ['t2', 't3', 't4', 't5'],
+      ranks: [1, 2, 3, 4, 5, 6],
+      rows: [null, null, null, 't4', 't5', null],
+    });
+    list.toggleSelection(6);
+    list.toggleSelection(1);
+    expect(list.selectedRanks).toEqual([2, 3, 4, 5]);
+  });
+
   it('after selectAll(), a delta delivering unseen rows does not re-fire onSelectionChange', () => {
     const calls: number[] = [];
     const list = mount({
@@ -620,6 +651,56 @@ describe('VirtualList — a reset never retargets the selection to another row',
     list.apply(fullReset(['t2', 't3', 't4'].map(row))); // the filter is cleared back
     expect(selectedIdsInDom()).toEqual([]); // t4 left the result; t3 never picked
     expect(list.selectedRanks).toEqual([]);
+  });
+});
+
+describe('VirtualList — the cursor and the range anchor after the result shrinks', () => {
+  const rowId = (r: Row): string => r.id;
+
+  it('Shift+ArrowUp selects only rows that exist, also once the others are back', async () => {
+    const reported: Array<{ ids: string[] | undefined; ranks: number[] }> = [];
+    const list = mount({
+      rowId,
+      onSelectionChange: (ranks, _rows, ids) => reported.push({ ids, ranks }),
+    });
+    list.apply(reset(0, mkRows(0, 100), 100));
+    list.selectIndex(90);
+    list.apply(reset(0, mkRows(0, 10), 10));
+    container.focus();
+    await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(reported).toEqual([{ ids: ['t8', 't9'], ranks: [8, 9] }]);
+    list.apply(reset(0, mkRows(0, 100), 100));
+    expect(list.selectedRanks).toEqual([8, 9]);
+  });
+
+  it.each<[string, VirtualListOptions<Row>['rowId'], ProjectionDelta<Row>, ProjectionDelta<Row>]>([
+    ['a count delta', rowId, reset(0, mkRows(0, 100), 100), { type: 'count', count: 10 }],
+    ['no rowId', undefined, reset(0, mkRows(0, 100), 100), reset(0, mkRows(0, 10), 10)],
+    ['an unloaded cursor row', rowId, reset(0, mkRows(0, 20), 100), reset(0, mkRows(0, 10), 10)],
+  ])('stay within the result with %s', async (_, id, before, after) => {
+    const opened: Array<[number, string | undefined]> = [];
+    const list = mount({
+      ...(id && { rowId: id }),
+      onActivate: (rank, row) => opened.push([rank, row?.id]),
+    });
+    list.apply(before);
+    list.selectIndex(90);
+    list.apply(after);
+    expect(list.selectedRank).toBe(9);
+    container.focus();
+    expect(container.nextElementSibling?.textContent).toBe('Row 10 of 10');
+    await userEvent.keyboard('{Enter}');
+    expect(opened).toEqual([[9, 't9']]);
+    list.extendSelection(-1);
+    expect(list.selectedRanks).toEqual([8, 9]);
+  });
+
+  it('go to the first row of an empty result', () => {
+    const list = mount();
+    list.apply(reset(0, mkRows(0, 100), 100));
+    list.selectIndex(90);
+    list.apply(reset(0, [], 0));
+    expect(list.selectedRank).toBe(0);
   });
 });
 

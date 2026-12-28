@@ -6,7 +6,7 @@ import {
   releaseCell,
   scrollActiveCellIntoView,
 } from './vlist-cells.js';
-import { buildRankIdMaps, remapEditingIdentity } from './vlist-identity.js';
+import { remapEditingIdentity, type WindowIdentity } from './vlist-identity.js';
 import { isShown, nearestShown, shownIndex } from './vlist-shown.js';
 import {
   isRendered,
@@ -91,10 +91,20 @@ export function leaveHiddenColumn<Row>(s: VListState<Row>): void {
   if (edit === null) return;
   const at = s.columns.findIndex((c) => c.key === edit.columnKey);
   const cell = rowCells(s, edit.rank)[at];
-  if (!cell || isShown(cell)) return;
-  const editor = cell.querySelector<HTMLSelectElement>('select.cell-editor');
+  if (cell && !isShown(cell)) leaveEditor(s);
+}
+
+/**
+ * Close the open editor as when it loses focus, which commits its value, before its element goes: whether
+ * a browser fires `blur` for a focused element that is removed or hidden differs. Without the row or the
+ * editor there is nothing to commit.
+ */
+export function leaveEditor<Row>(s: VListState<Row>): void {
+  const edit = s.editing.peek();
+  if (edit === null) return;
+  const editor = s.layer.querySelector<HTMLSelectElement>('select.cell-editor');
   const row = rowAt(s, edit.rank);
-  const col = s.columns[at];
+  const col = s.columns.find((c) => c.key === edit.columnKey);
   const refocus = focusIsNowhere(s) || focusedElement(s) === editor;
   if (editor && row !== null && col) commitEdit(s, edit.rank, row, col, editor.value, refocus);
   else endEdit(s, refocus);
@@ -139,19 +149,15 @@ export function commitEdit<Row>(
  * before the delta and forward to that id's new rank, so an edit in progress follows its row
  * instead of silently re-seeding from whatever row now occupies the old rank. When the edited row
  * is no longer in the window (moved off-screen or removed) the editor closes rather than guessing
- * at a replacement. No-op without `rowId`: editing then has no identity to track and stays purely
- * rank-based.
+ * at a replacement.
  */
 export function remapEditingByIdentity<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
-  prevStart: number
+  prevIdByRank: WindowIdentity['idByRank'],
+  nextRankById: WindowIdentity['rankById']
 ): void {
-  const rowId = s.options.rowId;
   const edit = s.editing.peek();
-  if (!rowId || !edit) return;
-  const { idByRank: prevIdByRank } = buildRankIdMaps(prevRows, prevStart, rowId);
-  const { rankById: nextRankById } = buildRankIdMaps(s.rows, s.windowStart, rowId);
+  if (!edit) return;
   const result = remapEditingIdentity(edit, prevIdByRank, nextRankById);
   if (result.action === 'close') endEdit(s); // the row left the window/result set: don't guess
   else if (result.action === 'move') {

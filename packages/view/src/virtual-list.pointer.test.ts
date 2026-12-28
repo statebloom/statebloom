@@ -285,6 +285,28 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     expect(list.selectedRank).toBe(0);
   });
 
+  it('a touch tap whose row moved before the release opens no other row', () => {
+    const opened: Array<string | undefined> = [];
+    const list = mount({
+      rowId: (row) => row.id,
+      onActivate: (_rank, row) => opened.push(row?.id),
+    });
+    list.apply(reset(0, mkRows(0, 6), 6));
+
+    press('pointerdown', rowHost(3));
+    // Live data puts a row above, so another row is under the finger now.
+    list.apply(reset(0, [{ id: 'new', title: 'New' }, ...mkRows(0, 6)], 7));
+    press('pointerup', rowHost(3));
+    expect(opened).toEqual([]);
+    expect(list.selectedRank).toBe(1); // still t0, which the cursor was on
+
+    press('pointerdown', rowHost(3));
+    // New objects for the same rows are no other rows.
+    list.apply(reset(0, [{ id: 'new', title: 'New' }, ...mkRows(0, 6)], 7));
+    press('pointerup', rowHost(3));
+    expect(opened).toEqual(['t2']);
+  });
+
   const mouse = { pointerType: 'mouse', buttons: 1 };
   /** Coordinates just inside `el`, which is where a real mouse event on it would be. */
   const over = (el: Element): PointerEventInit => {

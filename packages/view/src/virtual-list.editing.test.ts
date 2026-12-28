@@ -6,6 +6,7 @@
 // provisional: a closed, focused <select> fires `change` per arrow keystroke on
 // Windows/Linux, so it must never close the editor on its own.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
 
@@ -216,6 +217,62 @@ describe('VirtualList — inline cell editing (a11y)', () => {
   });
 });
 
+// Chromium fires `blur` on a focused element that is removed and WebKit does not, so each count is
+// asserted as a number that holds in every engine.
+describe('VirtualList — an open editor whose row leaves the rendered rows', () => {
+  const scrolledTo = (top: number): Promise<void> =>
+    new Promise((done) => {
+      container.addEventListener('scroll', () => done(), { once: true });
+      container.scrollTop = top;
+    });
+
+  it('commits once when the user scrolls away, before any row is rendered again', async () => {
+    const commits: Array<{ readonly rank: number; readonly row: Row; readonly value: string }> = [];
+    let shown: string | null | undefined;
+    const list = mount({
+      onEditCommit: ({ rank, row, value }) => {
+        commits.push({ rank, row, value });
+        shown = container.querySelector('[data-rowindex="0"]')?.textContent;
+        // What a store that answers at once does.
+        const rows = mkRows(0, 200).with(rank, { ...row, status: value });
+        list.apply(reset(0, rows, 200));
+      },
+    });
+    container.style.height = '100px';
+    const rows = mkRows(0, 200);
+    list.apply(reset(0, rows, 200));
+    list.beginEdit();
+    await userEvent.selectOptions(editorOf(0)!, 'completed');
+    await scrolledTo(100 * ROW_H);
+
+    expect(commits).toEqual([{ rank: 0, row: rows[0], value: 'completed' }]);
+    expect(shown).toContain('Task 0'); // its row was still there
+    expect(list.editing).toBeNull();
+    expect(document.activeElement).toBe(container);
+    expect(container.querySelector('[data-rowindex="100"]')?.textContent).toContain('Task 100');
+    await scrolledTo(0);
+    expect(container.querySelector('[data-rowindex="0"]')?.textContent).toContain('completed');
+    expect(commits).toHaveLength(1);
+  });
+
+  it('commits nothing when a delta takes the row away', async () => {
+    const onEditCommit = vi.fn();
+    const list = mount({ onEditCommit });
+    for (const gone of [
+      { type: 'window', start: 100, rows: mkRows(100, 5) },
+      reset(0, [null as unknown as Row, ...mkRows(1, 4)], 200),
+    ] satisfies ProjectionDelta<Row>[]) {
+      list.apply(reset(0, mkRows(0, 5), 200));
+      list.beginEdit();
+      await userEvent.selectOptions(editorOf(0)!, 'completed');
+      list.apply(gone);
+      expect(list.editing).toBeNull();
+      expect(document.activeElement).toBe(container);
+    }
+    expect(onEditCommit).not.toHaveBeenCalled();
+  });
+});
+
 describe('VirtualList — identity-keyed inline editor under live sync', () => {
   const rowId = (r: Row): string => r.id;
 
@@ -317,6 +374,36 @@ describe('VirtualList — identity-keyed inline editor under live sync', () => {
     list.selectIndex(2);
     list.beginEdit();
     expect(editorOf(2)?.value).toBe('todo');
+  });
+
+  it('a window delta that moves rows takes the cursor and the open editor along', async () => {
+    const onEditCommit = vi.fn();
+    const list = mount({ rowId, onEditCommit });
+    list.apply(reset(0, mkRows(0, 3), 50));
+    list.beginEdit();
+    await userEvent.selectOptions(editorOf(0)!, 'completed');
+
+    const above: Row = { id: 'new', title: 'New', status: 'todo' };
+    list.apply({ type: 'window', start: 0, rows: [above, ...mkRows(0, 2)] });
+    expect(list.selectedRank).toBe(1);
+    expect(list.editing).toEqual({ rank: 1, columnKey: 'status' });
+    await userEvent.keyboard('{Enter}');
+    expect(onEditCommit).toHaveBeenCalledExactlyOnceWith({
+      rank: 1,
+      row: mkRows(0, 1)[0],
+      columnKey: 'status',
+      value: 'completed',
+    });
+  });
+
+  it('a window delta that only scrolls leaves the cursor at its rank', () => {
+    const list = mount({ rowId });
+    list.apply(reset(0, mkRows(0, 10), 50));
+    list.selectIndex(4);
+    list.apply({ type: 'window', start: 2, rows: mkRows(2, 10) });
+    expect(list.selectedRank).toBe(4);
+    list.apply({ type: 'window', start: 30, rows: mkRows(30, 10) });
+    expect(list.selectedRank).toBe(4);
   });
 
   it('without rowId, the editor stays rank-based across a re-rank (documented fallback)', () => {

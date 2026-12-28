@@ -16,6 +16,7 @@ import { effect, unowned } from './signals.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import { addHeaderControl } from './vlist-header.js';
 import { selectionHas } from './vlist-identity.js';
+import { countRanks } from './vlist-ranks.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
 import { clearSelection, selectAll, toggleSelection } from './vlist-selection.js';
 import { gridTag, gridText, type VListState } from './vlist-state.js';
@@ -86,7 +87,7 @@ try {
 /** How much of the result is selected. */
 function selectedPart<Row>(s: VListState<Row>): 'all' | 'none' | 'some' {
   const sel = s.selection.peek();
-  const keys = sel.ids.size + sel.ranks.size;
+  const keys = sel.ids.size + countRanks(sel.ranks);
   if (keys === 0) return sel.all ? 'all' : 'none';
   // Too few keys to cover the result, so its rows need no look.
   if (s.count === 0 || keys < s.count || s.windowStart > 0 || s.rows.length < s.count)

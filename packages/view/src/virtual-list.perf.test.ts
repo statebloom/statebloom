@@ -9,6 +9,7 @@
 // cannot flake it, while a genuine O(count) regression still fails the unit gate that introduces it.
 // No frame time is measured here: wall-clock timing does not belong in this DB-free unit gate.
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta, RowPatch } from '@statebloom/boundaries';
 import { applyTableQuery } from './table-query.js';
 import { type TableColumn, createTable } from './table.js';
@@ -345,5 +346,131 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
     });
     expect(list.selectedRanks).toEqual([]);
     expect(changes.at(-1)).toEqual([]);
+  });
+});
+
+/** The most entries any `Map` or `Set`, or any array that is filled, sorted or mapped, came to hold while
+ * `run` ran. */
+async function largestCollection(run: () => Promise<void> | void): Promise<number> {
+  let largest = 0;
+  const restore: Array<() => void> = [];
+  const watch = (prototype: object, name: string): void => {
+    const original = Object.getOwnPropertyDescriptor(prototype, name)!;
+    const method = original.value as (...args: unknown[]) => unknown;
+    Object.defineProperty(prototype, name, {
+      ...original,
+      value(this: { length?: number; size: number }, ...args: unknown[]) {
+        const result = method.apply(this, args);
+        largest = Math.max(largest, this.length ?? this.size);
+        return result;
+      },
+    });
+    restore.push(() => Object.defineProperty(prototype, name, original));
+  };
+  watch(Map.prototype, 'set');
+  watch(Set.prototype, 'add');
+  for (const name of ['push', 'map', 'sort']) watch(Array.prototype, name);
+  try {
+    await run();
+  } finally {
+    for (const undo of restore) undo();
+  }
+  return largest;
+}
+
+describe('VirtualList — a delta that moves rows costs a few passes over the window', () => {
+  const N = 10_000;
+  const rows: Row[] = Array.from({ length: N }, (_, i) => ({ id: `t${i}`, title: `Task ${i}` }));
+  const reranked = [rows[N - 1]!, ...rows.slice(0, N - 1)];
+
+  it.each<[string, ProjectionDelta<Row>]>([
+    ['patch', { changes: reranked.map((row, pos) => ({ pos, row })), count: N, type: 'patch' }],
+    ['reset', { result: { count: N, rows: reranked, start: 0 }, type: 'reset' }],
+  ])('a one-row re-rank by a %s builds no map of the window', async (type, delta) => {
+    let rowIdCalls = 0;
+    container = document.createElement('div');
+    document.body.append(container);
+    const list = createVirtualList<Row>({
+      columns: [{ key: 'title', cell: (r) => r.title }],
+      container,
+      rowHeight: ROW_H,
+      rowId: (r) => {
+        rowIdCalls++;
+        return r.id;
+      },
+      viewportHeight: 200,
+    });
+    currentList = list;
+    list.apply({ result: { count: N, rows, start: 0 }, type: 'reset' });
+    list.selectIndex(5);
+    rowIdCalls = 0;
+    const largest = await largestCollection(() => list.apply(delta));
+
+    expect(list.selectedRank).toBe(6);
+    expect(container.querySelector('[data-rowindex="0"]')?.textContent).toContain(`Task ${N - 1}`);
+    // The viewport's rows, not the 10,000 of the window.
+    expect(largest).toBeLessThan(100);
+    // Whether it is a re-rank reads both windows, and the slide looks for the row from the other end.
+    expect(rowIdCalls).toBeLessThan((type === 'patch' ? 3 : 0) * N + 500);
+    const slides = [...container.querySelectorAll('[data-rowindex]')].filter(
+      (host) => host.getAnimations().length > 0
+    );
+    expect(slides.length).toBe(
+      type === 'patch' ? container.querySelectorAll('[data-rowindex]').length : 0
+    );
+  });
+});
+
+describe('VirtualList — a selected range costs the loaded rows in it, not its length', () => {
+  const N = 1_000_000;
+  const W = 50;
+  const loaded = (start: number): ProjectionDelta<Row> => ({
+    result: {
+      count: N,
+      rows: Array.from({ length: W }, (_, i) => ({
+        id: `t${start + i}`,
+        title: `Task ${start + i}`,
+      })),
+      start,
+    },
+    type: 'reset',
+  });
+
+  it.each([
+    ['with rowId', { rowId: (r: Row) => r.id }],
+    ['without rowId', {}],
+  ])('Shift+End over a million rows %s, and the deltas after it', async (_, options) => {
+    container = document.createElement('div');
+    document.body.append(container);
+    const list = createVirtualList<Row>({
+      columns: [{ key: 'title', cell: (r) => r.title }],
+      container,
+      multiselectable: true,
+      rowHeight: ROW_H,
+      viewportHeight: 200,
+      ...options,
+    });
+    currentList = list;
+    list.apply(loaded(0));
+    list.selectIndex(1);
+    container.focus();
+    const largest = await largestCollection(async () => {
+      await userEvent.keyboard('{Shift>}{End}{/Shift}');
+      list.apply(loaded(N - W)); // the rows the grid asks for now
+      const row = { id: 'new', title: 'New' };
+      list.apply({ changes: [{ pos: N - 2, row }], count: N, type: 'patch' });
+      list.toggleSelection(500_000); // takes a row in the middle out
+    });
+    // The two windows that were loaded, and what the list has for the rows it renders.
+    expect(largest).toBeLessThan(4 * W);
+
+    expect(list.selectedRank).toBe(500_000);
+    const selected = list.selectedRanks;
+    // With `rowId` the ranks of the first loaded rows are not known any more.
+    expect(selected.at(-1)).toBe(N - 1);
+    expect(selected.length).toBeGreaterThan(N - 2 * W);
+    expect(selected.includes(500_000)).toBe(false);
+    list.selectRange(499_999);
+    expect(list.selectedRanks).toEqual([499_999, 500_000]);
   });
 });

@@ -82,7 +82,7 @@ export interface VListState<Row> {
   /** The cell whose own control has focus, or null (vlist-cells.ts). Not the open editor's cell. */
   entered: HTMLElement | null;
   /** What measures the rows, or null while they have one height (growing-rows.ts). */
-  growth: RowGrowth<Row> | null;
+  growth: RowGrowth | null;
   /** The header row. */
   readonly header: HTMLElement;
   /** The vertical space reserved for the sticky header. */

@@ -198,8 +198,7 @@ export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
 
 /**
  * Runs the opt-in keymap for a key the grid owns. Returns true when the built-in key map must not
- * see the key: the keymap took it, or it leaves the key to the browser (a Space it reassigned, and
- * every selection key of a grid that is not selectable).
+ * see the key: the keymap took it, or it leaves the key to the browser (a Space it reassigned).
  */
 function runKeymapKey<Row>(s: VListState<Row>, e: KeyboardEvent): boolean {
   const { keymap } = s.options;
@@ -219,21 +218,25 @@ function runKeymapKey<Row>(s: VListState<Row>, e: KeyboardEvent): boolean {
     else toggleSelection(s);
     return true;
   }
-  const chord = e.ctrlKey || e.metaKey;
-  if (e.key === ' ' && !chord && !e.shiftKey && keymap.toggleSelection) return true;
+  return (
+    e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.shiftKey && keymap.toggleSelection !== undefined
+  );
+}
+
+/** Whether a key the grid maps is for selecting, which a grid nothing selects in leaves to the browser. */
+function isSelectionKey(e: KeyboardEvent): boolean {
   // Of the Ctrl/Cmd chords the grid maps, all but Home and End are for selecting.
   return (
-    !s.selectable &&
-    ((chord && e.key !== 'Home' && e.key !== 'End') ||
-      e.key === ' ' ||
-      e.key === 'Escape' ||
-      (e.shiftKey && /^(Arrow[UD]|Page|Home|End)/.test(e.key)))
+    ((e.ctrlKey || e.metaKey) && e.key !== 'Home' && e.key !== 'End') ||
+    e.key === ' ' ||
+    e.key === 'Escape' ||
+    (e.shiftKey && /^(Arrow[UD]|Page|Home|End)/.test(e.key))
   );
 }
 
 /** The grid's own key map, for a key {@link handleKeydown} decided the grid owns. */
 function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
-  if (runKeymapKey(s, e)) return;
+  if (runKeymapKey(s, e) || (!s.selectable && isSelectionKey(e))) return;
   const modifier = e.ctrlKey || e.metaKey;
   // F2 begins editing the active cell, or the focused row's first editable cell (the
   // conventional spreadsheet edit key). In a cell with no editor it enters the cell's controls. The
@@ -499,6 +502,8 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
     // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
     if (s.scroll.now() !== press.offset) return;
+    // Live data moved another row under the finger.
+    if (!isPressedRow(s, press, press.rank)) return;
     tapRow(press);
   };
 
