@@ -150,7 +150,7 @@ const inputClass =
 
 // `invisible` keeps the place, so the field does not change its width while a form is being saved.
 const stepButtonsClass = 'ms-auto flex gap-2 [[readonly]~&]:invisible';
-const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`;
+const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50`;
 
 let numberInputSeq = 0;
 
@@ -414,10 +414,12 @@ export class NumberInputElement
 
   /** Not natively disabled at a limit: a screen reader's focus would be lost with the last step. */
   #stepButton(direction: -1 | 1, sign: string, name: string): TemplateResult {
+    const atLimit = this.#next(direction * this.#step) === null;
     return html`<button
-      aria-disabled=${ifDefined(this.#next(direction * this.#step) === null ? 'true' : undefined)}
+      aria-disabled=${ifDefined(atLimit ? 'true' : undefined)}
       aria-label=${name}
       class=${buttonClass({ class: stepButtonClass, size: this.size, variant: 'outline' })}
+      ?data-disabled=${atLimit}
       data-number-step=${direction}
       ?disabled=${this.isDisabled()}
       tabindex="-1"

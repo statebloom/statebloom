@@ -2264,9 +2264,6 @@
   .aria-disabled\:text-text-muted[aria-disabled='true'] {
     color: var(--sb-text-muted);
   }
-  .aria-disabled\:opacity-50[aria-disabled='true'] {
-    opacity: 50%;
-  }
   @media (hover: hover) {
     .aria-disabled\:hover\:bg-transparent[aria-disabled='true']:hover {
       background-color: transparent;
