@@ -16,7 +16,7 @@ import {
 } from './vlist-identity.js';
 import { followPreview } from './vlist-keymap.js';
 import { clamp } from './vlist-layout.js';
-import { listRanks, toggleRank } from './vlist-ranks.js';
+import { listRanks, ranksBefore, toggleRank } from './vlist-ranks.js';
 import { followViewport } from './vlist-rows.js';
 import { announce, rowAt, scrollIntoView, type VListState } from './vlist-state.js';
 import type { VirtualListSelection } from './vlist-types.js';
@@ -136,12 +136,28 @@ export function trackSelectionByIdentity<Row>(
   next: WindowIdentity
 ): boolean {
   const track = trackSelection(s.selection.peek(), prev, next);
-  if (!track.changed) return false;
-  s.selection.set(track.selection);
+  if (track.changed) shrinkSelection(s, track.selection);
+  return track.changed;
+}
+
+/**
+ * The same without `rowId`: a selection by rank keeps its ranks across a delta, but for those past the end of
+ * the result.
+ */
+export function clipSelection<Row>(s: VListState<Row>): boolean {
+  const sel = s.selection.peek();
+  const ranks = ranksBefore(sel.ranks, s.count);
+  if (ranks === sel.ranks) return false;
+  shrinkSelection(s, { ...sel, ranks });
+  return true;
+}
+
+/** Take over what a delta left of the selection. */
+function shrinkSelection<Row>(s: VListState<Row>, selection: SelectionModel): void {
+  s.selection.set(selection);
   // The delta removed every row the user picked; the cursor fallback would now mark the
   // neighbour the cursor clamped onto as selected. Suspend it until the next selection gesture.
-  if (isSelectionEmpty(track.selection)) s.cursorSelects.set(false);
-  return true;
+  if (isSelectionEmpty(selection)) s.cursorSelects.set(false);
 }
 
 /**

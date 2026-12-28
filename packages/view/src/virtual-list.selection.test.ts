@@ -794,6 +794,47 @@ describe('VirtualList — a selected row outside the window keeps its identity',
   });
 });
 
+describe('VirtualList — ranks past the end of a shrunken result, without rowId', () => {
+  const changes: number[][] = [];
+  const shrunk = (count: number, select: (list: VirtualList<Row>) => void): VirtualList<Row> => {
+    const list = mount({ onSelectionChange: (ranks) => changes.push(ranks) });
+    list.apply(reset(0, mkRows(0, 10), 10));
+    select(list);
+    changes.length = 0;
+    list.apply(reset(0, mkRows(0, count), count));
+    return list;
+  };
+
+  it('leave the selection, which is reported once', () => {
+    const list = shrunk(5, (made) => {
+      made.selectIndex(3);
+      made.selectRange(8);
+    });
+    expect(list.selectedRanks).toEqual([3, 4]);
+    expect(changes).toEqual([[3, 4]]);
+    list.apply(reset(0, mkRows(0, 10), 10));
+    expect(list.selectedRanks).toEqual([3, 4]);
+    expect(changes).toHaveLength(1);
+  });
+
+  it('leave no other row selected when all of them are gone', () => {
+    const list = shrunk(5, (made) => made.toggleSelection(8));
+    expect(list.selectedRank).toBe(4);
+    expect(ariaSelected(4)).toBe('false');
+    expect(changes).toEqual([[]]);
+  });
+
+  it('are no exceptions to a select-all any more', () => {
+    const list = shrunk(5, (made) => {
+      made.selectAll();
+      made.toggleSelection(8);
+    });
+    expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4]);
+    list.apply(reset(0, mkRows(0, 10), 10));
+    expect(list.selectedRanks).toHaveLength(10);
+  });
+});
+
 // Without `rowId`, selection and an open editor are rank-based, so a live reorder can commit an
 // edit against another row. An adopter supplying either callback without `rowId` gets a
 // development warning.

@@ -76,6 +76,7 @@ import {
 import {
   clampCursor,
   clearSelection,
+  clipSelection,
   emitSelection,
   extendSelection,
   remapCursorByIdentity,
@@ -213,6 +214,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     namedRow: null,
     windowStart: 0,
     bound: null,
+    received: { count: 0, rows: [], start: 0 },
     rows: [],
     count: 0,
     selected: signal(restore?.cursor ?? 0),
@@ -377,10 +379,10 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   const prevShift = s.scroll.shift;
   // Shared window arithmetic: the same reducer `coalesce.ts` uses to fold a burst of deltas after a
   // reset, so the two cannot drift apart. Do not inline a second copy of this logic here.
-  const folded = applyDeltaToWindow({ count: s.count, rows: s.rows, start: s.windowStart }, delta);
-  s.windowStart = folded.start;
-  s.rows = folded.rows as (Row | null)[];
-  s.count = folded.count;
+  const { count, rows, start } = (s.received = applyDeltaToWindow(s.received, delta));
+  s.windowStart = start;
+  s.rows = start + rows.length > count ? rows.slice(0, Math.max(0, count - start)) : rows;
+  s.count = count;
   // The other side of the step. Everything below that follows rows shares these two.
   const next = rowId && windowIdentity(s.rows, s.windowStart, s.count, rowId);
   // A patch that keeps every changed rank's row identity (a field edit) leaves every id at its rank:
@@ -416,7 +418,7 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
     const reports = trackSelectionByIdentity(s, prev, next);
     followGrowth(s, prev, next);
     if (reports) emitSelection(s); // last, since the host may apply another delta from it
-  }
+  } else if (!rowId && clipSelection(s)) emitSelection(s);
   // Also closes the editor if its row is no longer rendered (see vlist-rows.ts `renderRows`).
   renderWindow(s);
   // The re-rank is already committed; the slide only animates it, so input is never held back.
