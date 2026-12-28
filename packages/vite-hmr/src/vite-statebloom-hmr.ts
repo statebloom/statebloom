@@ -139,11 +139,12 @@ export function statebloomDefineViewHmr(): Plugin {
     },
     // Leaving the accept footer out is not enough: when every importer accepts its own updates, Vite
     // would re-evaluate them and never reload, and whatever they handed on keeps the old instances.
-    async hotUpdate({ file, modules, read }) {
+    async hotUpdate({ file, modules, read, type }) {
       if (this.environment.name !== 'client' || modules.length === 0) return;
       // `stateful` describes the source last served. Judge the edit too, or the one that adds state
-      // would still be accepted by the module it replaces.
-      if (isTransformableModule(file)) {
+      // would still be accepted by the module it replaces. A deleted file has no edit to judge; the
+      // modules served from it are still checked below.
+      if (type !== 'delete' && isTransformableModule(file)) {
         // Types are removed first, as `transform` sees it. A syntax error is Vite's to report.
         const next = await transformWithOxc(await read(), file).catch(() => null);
         const state = next === null ? [] : (wrapModule(next.code, file)?.state ?? []);
