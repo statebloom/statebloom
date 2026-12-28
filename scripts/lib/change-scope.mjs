@@ -1,6 +1,6 @@
 // change-scope.mjs: what a set of changed files can affect, for the two places that run less than
-// everything: CI's gallery and macOS jobs (scripts/ci-scope.mjs) and `just check`, which the
-// pre-push hook runs (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
+// everything: CI's gallery and macOS jobs (scripts/ci-scope.mjs) and `just test-changed`
+// (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
 // narrowly, so a path nobody listed runs everything.
 
 /** Documentation: the docs site, the decision records, the guides and the root Markdown files. */

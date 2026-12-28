@@ -102,10 +102,17 @@ CI also builds the docs site and runs the browser conformance checks (see the `c
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
 `ast-grep` CLI).
 
+The maintainers' pre-push hook runs `just check`: lint and formatting, and no tests. `just
+test-changed` builds and tests what your changes since `origin/main` can affect, in all three
+browser engines. Run it before you push when you change a component: the required checks of `main`
+run the component tests in Chromium and Firefox, and their WebKit run is in the macOS job "Gallery,
+docs search and component tests in macOS WebKit, keyboard navigation off", which is not required. Do
+not merge while that job is red.
+
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
 (`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-check`, which the pre-push hook runs, tests only `create-statebloom`.
+test-changed` tests only `create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
