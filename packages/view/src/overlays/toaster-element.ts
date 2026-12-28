@@ -75,6 +75,7 @@ import {
   type ToasterMessages,
 } from '../messages.js';
 import { upgradeProperties } from '../upgrade-properties.js';
+import { focusTransiently } from '../transient-focus.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
 
@@ -509,10 +510,13 @@ export class ToasterElement extends HTMLElementBase {
     return this.querySelector<HTMLElement>(`[data-toast-id="${id}"] button`);
   }
 
-  private moveFocus(target: HTMLElement, options?: FocusOptions): void {
+  private moveFocus(
+    target: HTMLElement,
+    focus: (target: HTMLElement) => void = (el) => el.focus()
+  ): void {
     this.movingFocus = true;
     try {
-      target.focus(options);
+      focus(target);
     } finally {
       this.movingFocus = false;
     }
@@ -541,15 +545,11 @@ export class ToasterElement extends HTMLElementBase {
       if (this.focusIsOutside()) return;
     }
     const fallback = host ?? document.querySelector<HTMLElement>('main, [role="main"]');
-    if (fallback === null) {
-      (document.activeElement as HTMLElement | null)?.blur();
-      return;
+    if (fallback !== null) {
+      this.moveFocus(fallback, focusTransiently);
+      if (this.focusIsOutside()) return;
     }
-    if (!fallback.hasAttribute('tabindex')) {
-      fallback.setAttribute('tabindex', '-1');
-      fallback.addEventListener('blur', () => fallback.removeAttribute('tabindex'), { once: true });
-    }
-    this.moveFocus(fallback, { preventScroll: true });
+    (document.activeElement as HTMLElement | null)?.blur();
   }
 
   /** F6 (and Escape inside the stack): in when focus is outside, back out when it is inside. */
