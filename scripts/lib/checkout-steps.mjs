@@ -37,6 +37,10 @@ export const CHECKOUT_RUN_COMMAND = 'npm run dev';
 
 /** The npm commands for after the first release, in the order a reader runs them. */
 export const RELEASE_STEPS = [
-  { command: `npm create statebloom@latest ${APP_DIR}`, label: 'Scaffold a project' },
+  { command: `npm create statebloom@latest ${APP_DIR}`, label: 'Scaffold the application' },
+  {
+    command: `npm create statebloom@latest ${APP_DIR} -- --minimal`,
+    label: 'Or scaffold the minimal project',
+  },
   { command: 'npm install @statebloom/view', label: 'Add the runtime to an existing project' },
 ];

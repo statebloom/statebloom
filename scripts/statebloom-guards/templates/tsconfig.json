@@ -35,6 +35,7 @@
     "../../../examples/lazy-loading-demo/src/**/*.ts",
     "../../../examples/router-demo/src/**/*.ts",
     "../../../packages/create-statebloom/template/src/**/*.ts",
+    "../../../packages/create-statebloom/template-app/src/**/*.ts",
     "../../../packages/ui/src/**/*.ts",
     "../../../packages/view/src/**/*.ts"
   ],

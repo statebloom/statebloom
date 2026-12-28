@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Scaffold a StateBloom app from this checkout's built packages: `pnpm create:local <dir>`.
+// Scaffold a StateBloom app from this checkout's built packages: `pnpm create:local <dir>`, with
+// `--minimal` for the project of three small components.
 //
 // The command Getting Started's "Today, from a checkout" block prints for the scaffold step, while no
 // StateBloom package is on a registry. Run `pnpm build` first. The new project is complete except
@@ -13,11 +14,12 @@
 import { isAbsolute, join, resolve } from 'node:path';
 import { assertBuilt, createLocalProject, repoRoot } from './lib/create-local.mjs';
 
-const USAGE = 'Usage: pnpm create:local <directory>\n';
+const USAGE = 'Usage: pnpm create:local [--minimal] <directory>\n';
 const TARBALL_DIR = join(repoRoot, '.cache/local-packs');
 
 async function main() {
-  const [directory, ...rest] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [directory, ...rest] = args.filter((arg) => arg !== '--minimal');
   if (directory === undefined || directory.startsWith('-') || rest.length > 0) {
     process.stderr.write(USAGE);
     process.exitCode = 1;
@@ -27,7 +29,7 @@ async function main() {
   // reader typed the command, which is that root too.
   const projectDir = isAbsolute(directory) ? directory : resolve(process.cwd(), directory);
   await assertBuilt();
-  await createLocalProject(projectDir, TARBALL_DIR);
+  await createLocalProject(projectDir, TARBALL_DIR, { minimal: args.includes('--minimal') });
   console.log(`\nNext: cd ${directory} && pnpm install && npm run verify`);
 }
 

@@ -54,6 +54,7 @@ const PLACES: readonly Place[] = [
   { path: `packages/create-statebloom/template/${SKILL}` },
   { path: 'packages/create-statebloom/template/AGENTS.md' },
   { path: 'packages/create-statebloom/template/README.md' },
+  { path: 'packages/create-statebloom/template-app/README.md' },
 ];
 
 function partOf({ path, part }: Place, text: string): string {

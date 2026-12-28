@@ -237,6 +237,7 @@ describe('create-statebloom publish readiness', () => {
       shippedSources(join(REPO_ROOT, dir)).map((file) => `${dir}/${file}`)
     ),
     ...filesUnder(REPO_ROOT, 'packages/create-statebloom/template'),
+    ...filesUnder(REPO_ROOT, 'packages/create-statebloom/template-app'),
     ...filesUnder(REPO_ROOT, 'site/public'),
     ...filesUnder(REPO_ROOT, 'site/src'),
   ];

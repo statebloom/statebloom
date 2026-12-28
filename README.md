@@ -36,8 +36,8 @@ export const HelloCounter = defineView({
 
 ## Start here
 
-- **Install:** [Getting Started](https://docs.statebloom.dev/getting-started/) renders your first
-  element from a source checkout.
+- **Install:** [Getting Started](https://docs.statebloom.dev/getting-started/) makes a small styled
+  application from a source checkout, or a minimal project to learn on.
 - **Tutorial:** [build one component](https://docs.statebloom.dev/tutorial/), then take over its code
   line by line.
 - **Components:** [ready-made, styled pieces](https://docs.statebloom.dev/components/), each with a
@@ -201,7 +201,7 @@ Chromium that the no-build island hydrates, styles and validates with only an im
 `pnpm check:create-statebloom-nobuild` packs the scaffolder and loads the new project's no-build page in
 Chromium, Firefox and WebKit under the page policy, checks that the counter increments and that the page
 requests nothing from another origin. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
-`pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
+`pnpm smoke:create-statebloom` packs the packages, scaffolds the application and the `--minimal` project from them and runs both.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
 pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
 `check:create-statebloom-nobuild` and `check:benchmark-counts` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs

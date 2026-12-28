@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Proves the page a new project can run without a build step. It packs `create-statebloom`,
-// scaffolds a project with the packed bin, serves that project's folder with the page policy of
+// scaffolds a `--minimal` project with the packed bin, serves that project's folder with the page policy of
 // `@statebloom/view/content-security-policy`, and loads `no-build.html` in Chromium, Firefox and
 // WebKit. It fails when
 //   - the packed `vendor/statebloom-view.js` differs from a bundle of the current build, which is
@@ -31,7 +31,8 @@ async function scaffoldFromPack(scratchRoot) {
   if (tarball === undefined) throw new Error(`pnpm pack wrote no tarball to ${scratchRoot}`);
   runInherit('tar', ['-xzf', tarball], scratchRoot);
   const appDir = join(scratchRoot, 'app');
-  runInherit('node', [join('package', 'bin', 'create-statebloom.mjs'), appDir], scratchRoot);
+  const bin = join('package', 'bin', 'create-statebloom.mjs');
+  runInherit('node', [bin, '--minimal', appDir], scratchRoot);
   return appDir;
 }
 

@@ -2,9 +2,9 @@
 // a missing directory without a terminal is an error instead of a silent hang, and a next-steps `cd`
 // to a path with whitespace is quoted. `run` is called in-process; the version comes from package.json.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { nextSteps, run } from './create-statebloom.mjs';
 
 const { version } = JSON.parse(
@@ -31,6 +31,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   rmSync(scratch, { recursive: true, force: true });
 });
+
+const filesIn = (directory: string): string[] =>
+  readdirSync(directory, { encoding: 'utf8', recursive: true }).map((file) =>
+    file.split(sep).join('/')
+  );
 
 /** Directories a mistaken run would have scaffolded into the working directory. */
 function strayDirectories(names: readonly string[]): string[] {
@@ -65,6 +70,51 @@ describe('create-statebloom command line', () => {
     expect(await run([join(scratch, 'a'), join(scratch, 'b')], { interactive: true })).toBe(1);
     expect(err.join('\n')).toContain('expected one directory');
     expect(existsSync(join(scratch, 'a'))).toBe(false);
+  });
+
+  it('scaffolds the application, without what only --minimal has', async () => {
+    const target = join(scratch, 'app');
+    expect(await run([target], { interactive: false })).toBe(0);
+    const files = filesIn(target);
+    expect(files).toContain('src/tasks-page.ts');
+    expect(files).toContain('public/load-failure.js');
+    expect(files).toContain('src/vite-env.d.ts');
+    expect(files.filter((file) => /hello-counter|no-build|vendor/.test(file))).toEqual([]);
+    const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
+    expect(manifest.name).toBe('app');
+    expect(Object.keys(manifest.dependencies)).toEqual([
+      '@statebloom/core',
+      '@statebloom/local-first',
+      '@statebloom/router',
+      '@statebloom/ui',
+      '@statebloom/view',
+    ]);
+    expect(manifest.scripts.verify).toBe('statebloom-verify');
+  });
+
+  it('asks for one version of a package in both projects', () => {
+    const [base, app] = ['template', 'template-app'].map((name) => {
+      const manifest = JSON.parse(
+        readFileSync(new URL(`../${name}/package.json`, import.meta.url), 'utf8')
+      ) as Record<'dependencies' | 'devDependencies', Record<string, string>>;
+      return { ...manifest.dependencies, ...manifest.devDependencies };
+    });
+    const { '@statebloom/router': _router, '@statebloom/ui': _ui, ...shared } = app!;
+    expect(base).toMatchObject(shared);
+  });
+
+  it.each([
+    ['before', (target: string) => ['--minimal', target]],
+    ['after', (target: string) => [target, '--minimal']],
+  ])('scaffolds the minimal project with --minimal %s the directory', async (_where, args) => {
+    const target = join(scratch, 'small');
+    expect(await run(args(target), { interactive: false })).toBe(0);
+    const files = filesIn(target);
+    expect(files).toContain('src/hello-counter.ts');
+    expect(files).toContain('no-build.html');
+    expect(files.filter((file) => /tasks-page|theme/.test(file))).toEqual([]);
+    const { dependencies } = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
+    expect(dependencies).not.toHaveProperty('@statebloom/ui');
   });
 
   it('scaffolds a directory named like an option after `--`', async () => {

@@ -9,9 +9,10 @@ export default defineConfig({
   ignorePatterns: [
     // The docs site is a separate npm project with its own toolchain.
     'site/**',
-    // The create-statebloom scaffold template: a standalone project the CLI copies verbatim, linted
-    // inside a generated project, not here.
+    // The create-statebloom scaffold templates: standalone projects the CLI copies, linted inside a
+    // generated project, not here.
     'packages/create-statebloom/template/**',
+    'packages/create-statebloom/template-app/**',
     // oxlint has no Svelte parser; the component is compiled and typechecked by the Svelte toolchain.
     'examples/framework-interop-conformance/src/**/*.svelte',
   ],

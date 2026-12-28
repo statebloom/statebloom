@@ -689,16 +689,30 @@ function listFiles(root) {
 }
 
 /**
- * Scaffold a project with the `create-statebloom` bin installed from its tarball (through the
- * `node_modules/.bin` link, as `npm create statebloom` runs it), and require the scaffold to hold
- * exactly the in-tree template's files. That proves the tarball carries the compiled CLI and every
- * template file, including the ones npm treats specially (`_gitignore`, dot-directories).
+ * Scaffold both projects with the `create-statebloom` bin installed from its tarball (through the
+ * `node_modules/.bin` link, as `npm create statebloom` runs it). The `--minimal` one must hold exactly
+ * the files of the in-tree template, and the application every file of `template-app`. That proves the
+ * tarball carries the compiled CLI and every template file, including the ones npm treats specially
+ * (`_gitignore`, dot-directories).
  */
 function scaffoldFromTarball(scratchRoot, projectDir) {
-  const target = join(scratchRoot, 'scaffolded-app');
   const bin = join(projectDir, 'node_modules', '.bin', 'create-statebloom');
-  console.log(`\n[scaffold] ${bin} ${target}`);
-  runInherit(bin, [target], projectDir);
+  const app = join(scratchRoot, 'scaffolded-app');
+  console.log(`\n[scaffold] ${bin} ${app}`);
+  runInherit(bin, [app], projectDir);
+  const appFiles = new Set(listFiles(app));
+  const absent = listFiles(join(repoRoot, 'packages/create-statebloom/template-app')).filter(
+    (file) => !appFiles.has(file) && !file.endsWith('.DS_Store')
+  );
+  if (absent.length > 0) {
+    throw new Error(
+      `the application scaffolded from the create-statebloom tarball has no ${absent.join(', ')}.`
+    );
+  }
+
+  const target = join(scratchRoot, 'scaffolded-minimal');
+  console.log(`\n[scaffold] ${bin} --minimal ${target}`);
+  runInherit(bin, ['--minimal', target], projectDir);
   const { missing, unexpected } = scaffoldDifferences(
     listFiles(join(repoRoot, 'packages/create-statebloom/template')),
     listFiles(target)

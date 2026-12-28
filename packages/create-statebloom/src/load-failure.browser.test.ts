@@ -1,6 +1,7 @@
 // The message a new project shows when it cannot start: with JavaScript off, when its module does not
-// load, and when the module throws before the app has mounted. The template's own page, script and
-// stylesheet are served under its policy; the module is a stand-in, so nothing is built.
+// load, and when the module throws before the app has mounted. The page of the minimal project, with its
+// script and stylesheet, is served under its policy; the module is a stand-in, so nothing is built. The
+// application has the same script and the same message in its page.
 import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit, type Browser } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

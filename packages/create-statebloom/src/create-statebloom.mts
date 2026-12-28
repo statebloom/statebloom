@@ -7,19 +7,26 @@
 
 import { realpathSync } from 'node:fs';
 import { cp, readFile, rename, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isNonEmptyDirectory, rewritePackageJsonName, sanitizeProjectName } from './sanitize.js';
+import {
+  isNonEmptyDirectory,
+  mergePackageJson,
+  rewritePackageJsonName,
+  sanitizeProjectName,
+} from './sanitize.js';
 
 const DEFAULT_PROJECT_NAME = 'sb-app';
 
 const USAGE = `Usage: create-statebloom [options] [directory]
 
-Scaffold a StateBloom app into [directory]. Without a directory, a terminal session asks for one
-(default: ${DEFAULT_PROJECT_NAME}); with no terminal the command stops and prints this usage.
+Scaffold a small, styled StateBloom application into [directory]. Without a directory, a terminal
+session asks for one (default: ${DEFAULT_PROJECT_NAME}); with no terminal the command stops and prints this usage.
 
 Options:
+  --minimal      Scaffold three small components instead: no styles, no router and no
+                 ready-made components.
   -h, --help     Print this help and exit.
   -v, --version  Print the version and exit.
 `;
@@ -28,7 +35,7 @@ type ParsedArgs =
   | { kind: 'help' }
   | { kind: 'version' }
   | { kind: 'error'; message: string }
-  | { directory: string | undefined; kind: 'scaffold' };
+  | { directory: string | undefined; kind: 'scaffold'; minimal: boolean };
 
 /** Reads the command line: `--help`/`-h` and `--version`/`-v` win over everything else, any other
  *  `-`-prefixed argument is an error (it would otherwise become a directory named `--foo`), and at
@@ -36,6 +43,7 @@ type ParsedArgs =
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const directories: string[] = [];
   let help = false;
+  let minimal = false;
   let version = false;
   let firstError: string | undefined;
   let optionsEnded = false;
@@ -48,6 +56,8 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
       help = true;
     } else if (arg === '--version' || arg === '-v') {
       version = true;
+    } else if (arg === '--minimal') {
+      minimal = true;
     } else {
       firstError ??= `unknown option "${arg}".`;
     }
@@ -59,7 +69,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   if (given.length > 1) {
     return { kind: 'error', message: `expected one directory, got ${given.length}.` };
   }
-  return { kind: 'scaffold', directory: given[0] };
+  return { kind: 'scaffold', directory: given[0], minimal };
 }
 
 async function readVersion(): Promise<string> {
@@ -98,6 +108,31 @@ export function nextSteps(cdTarget: string, userAgent: string | undefined): stri
   // A path with whitespace must be quoted to be pasted into a shell as one argument.
   const cd = /\s/.test(cdTarget) ? `"${cdTarget}"` : cdTarget;
   return ['', 'Next steps:', `  cd ${cd}`, `  ${pm} install`, `  ${dev}`, ''];
+}
+
+/** What only `--minimal` has: the demo components and the page without a build step. Everything else in
+ *  `template/` belongs to both. */
+const MINIMAL_ONLY = /^(?:no-build\.(?:html|js)|vendor|src\/(?!vite-env\.d\.ts$).+)$/;
+
+/** Writes the project's files: `template/`, and unless `minimal`, the application of `template-app/`
+ *  over it. A file in both comes from `template-app/`, but its package.json only holds what it adds. */
+async function writeTemplate(targetDir: string, minimal: boolean): Promise<void> {
+  const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const base = join(packageDir, 'template');
+  await cp(base, targetDir, {
+    filter: (source) => minimal || !MINIMAL_ONLY.test(relative(base, source).split(sep).join('/')),
+    recursive: true,
+  });
+  if (minimal) return;
+  const app = join(packageDir, 'template-app');
+  const additions = join(app, 'package.json');
+  await cp(app, targetDir, { filter: (source) => source !== additions, recursive: true });
+  const manifest = join(targetDir, 'package.json');
+  await writeFile(
+    manifest,
+    mergePackageJson(await readFile(manifest, 'utf8'), await readFile(additions, 'utf8')),
+    'utf8'
+  );
 }
 
 export interface RunOptions {
@@ -143,8 +178,7 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
     return 1;
   }
 
-  const templateDir = resolve(dirname(fileURLToPath(import.meta.url)), '../template');
-  await cp(templateDir, targetDir, { recursive: true });
+  await writeTemplate(targetDir, parsed.minimal);
   // npm drops a file named `.gitignore` from a published package, so the template ships it as
   // `_gitignore` and the scaffold restores the name.
   await rename(join(targetDir, '_gitignore'), join(targetDir, '.gitignore'));

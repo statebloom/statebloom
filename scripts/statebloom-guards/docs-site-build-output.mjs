@@ -162,6 +162,7 @@ const SHIPPED_LINK_FILES = [
   'packages/create-statebloom/template/.agents/skills/statebloom/SKILL.md',
   'packages/create-statebloom/template/AGENTS.md',
   'packages/create-statebloom/template/README.md',
+  'packages/create-statebloom/template-app/README.md',
   'packages/view/src/diagnostic-registry.ts',
 ];
 

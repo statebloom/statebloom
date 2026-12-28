@@ -20,13 +20,13 @@ import { VENDOR_PATH } from './vendor-view.mjs';
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
-// The internal packages the scaffold's install can reach: the template's declared @statebloom/* and
+// The internal packages the install of either project can reach: the declared @statebloom/* and
 // statebloom-lint-preset dependencies plus their workspace-internal dependencies
 // (@statebloom/boundaries and @statebloom/observe, through @statebloom/local-first and
-// @statebloom/view), and @statebloom/router, which a project adds itself. Build order matters:
+// @statebloom/view). Build order matters:
 // each package's tsconfig `references` only its own upstream deps, and `build` is plain `tsc` (not
 // `tsc -b`), so a dependency's dist/ must exist before its dependents type-check against it. This
-// list is in topological order (core -> boundaries -> observe -> view -> local-first, router);
+// list is in topological order (core -> boundaries -> observe -> view -> local-first, router, ui);
 // statebloom-lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
 // to dist/oxlint/preset.js; see the smoke header).
 // @statebloom/devtools is not listed: the template neither declares nor reaches it.
@@ -36,11 +36,12 @@ export const PACKAGES = [
   { name: '@statebloom/observe', build: true },
   { name: '@statebloom/view', build: true },
   { name: '@statebloom/local-first', build: true },
-  // @statebloom/router: the template does not declare it. It is packed and pinned so that
-  // `pnpm add @statebloom/router` in a project made from a checkout installs it, as the docs site's
-  // Routing guide tells a reader to. Its only internal reference is a peer on @statebloom/view,
-  // built above.
+  // @statebloom/router and @statebloom/ui: the application declares both, and the `--minimal` project
+  // neither. They are packed and pinned for both, so that `pnpm add @statebloom/router` in a minimal
+  // project made from a checkout installs it. Their only internal reference is a peer on
+  // @statebloom/view, built above.
   { name: '@statebloom/router', build: true },
+  { name: '@statebloom/ui', build: true },
   { name: 'statebloom-lint-preset', build: true },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
@@ -134,11 +135,12 @@ export async function packPackages(tarballDir) {
 }
 
 /** Scaffold `projectDir` with the compiled `create-statebloom` CLI, as `npm create statebloom` will. */
-export function scaffoldProject(projectDir) {
+export function scaffoldProject(projectDir, { minimal = false } = {}) {
+  const args = minimal ? ['--minimal', projectDir] : [projectDir];
   console.log(
-    `\n[scaffold] node packages/create-statebloom/bin/create-statebloom.mjs ${projectDir}`
+    `\n[scaffold] node packages/create-statebloom/bin/create-statebloom.mjs ${args.join(' ')}`
   );
-  runInherit('node', [CLI_PATH, projectDir], repoRoot);
+  runInherit('node', [CLI_PATH, ...args], repoRoot);
 }
 
 /**
@@ -187,13 +189,22 @@ export function installInApp(projectDir, extraArgs = []) {
 /**
  * Pack, scaffold and pin: leaves `projectDir` ready for `pnpm install`. `onStep` is told which of
  * 'pack', 'scaffold' and 'pin-tarballs' is about to run, so the smoke can name the failing step.
+ * Returns the packed tarballs; pass them as `tarballs` to make another project from the same packs.
  */
-export async function createLocalProject(projectDir, tarballDir, { onStep = () => {} } = {}) {
-  await mkdir(tarballDir, { recursive: true });
-  onStep('pack');
-  const tarballPaths = await packPackages(tarballDir);
+export async function createLocalProject(
+  projectDir,
+  tarballDir,
+  { minimal = false, onStep = () => {}, tarballs } = {}
+) {
+  let tarballPaths = tarballs;
+  if (tarballPaths === undefined) {
+    await mkdir(tarballDir, { recursive: true });
+    onStep('pack');
+    tarballPaths = await packPackages(tarballDir);
+  }
   onStep('scaffold');
-  scaffoldProject(projectDir);
+  scaffoldProject(projectDir, { minimal });
   onStep('pin-tarballs');
   await pinTarballsViaOverrides(projectDir, tarballPaths);
+  return tarballPaths;
 }

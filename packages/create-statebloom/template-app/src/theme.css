@@ -1,0 +1,9 @@
+/*
+ * Your brand's theme. app.css loads this file after the theme of @statebloom/ui, so a token set here
+ * wins and every component follows it:
+ *
+ *   :root { --sb-font-body: 'Inter', sans-serif; }
+ *
+ * A color needs a value for each mode, light and dark. The tokens, their selectors and the pairs that
+ * need contrast: https://docs.statebloom.dev/tokens/
+ */

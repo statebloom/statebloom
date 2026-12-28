@@ -33,6 +33,7 @@ const EXCEPTIONS_REL = 'scripts/doc-examples-exceptions.json';
 const EXTRA_DOCS = [
   'packages/create-statebloom/template/README.md',
   'packages/create-statebloom/template/AGENTS.md',
+  'packages/create-statebloom/template-app/README.md',
 ];
 
 /**

@@ -22,6 +22,7 @@ const SKILL = publicSourceUrl('packages/view/skills/statebloom/SKILL.md');
 const GUIDE = publicSourceUrl('packages/view/AGENT_GUIDE.md');
 const HELP_CLI = publicSourceUrl('packages/view/src/help-cli.ts');
 const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: true });
+const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
@@ -92,14 +93,16 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   <h2 id="scaffold">What <code>create-statebloom</code> sets up</h2>
 
   <p>
-    A project made with <code>create-statebloom</code> starts from
-    <a href={TEMPLATE}>the template</a>, which carries:
+    A project made with <code>create-statebloom</code> is a small <a href={TEMPLATE_APP}>application</a>
+    with ready-made components, or with <code>--minimal</code> the three components of the
+    <a href={TEMPLATE}>base template</a>. Both carry:
   </p>
 
   <ul>
     <li>
       <strong><a href={TEMPLATE_AGENTS}><code>AGENTS.md</code></a></strong> at the project root: a few
-      authoring rules, a pointer to <code>statebloom-help</code> and to the skill, and the instruction
+      authoring rules, how each of the two projects is laid out, a pointer to
+      <code>statebloom-help</code> and to the skill, and the instruction
       to run <code>npm run verify</code> before calling a change done.
     </li>
     <li>

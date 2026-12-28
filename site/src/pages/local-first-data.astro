@@ -46,11 +46,12 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
 
   <p>
     Keep your data in a store on the client, write to it at once, and let the server confirm or
-    refuse each write afterwards. Start from a project made by the scaffold
-    (<a href="/getting-started/#install">Getting Started</a>): it depends on
+    refuse each write afterwards. Start from a project made by the scaffold with <code>--minimal</code>
+    (<a href="/getting-started/#project">Getting Started</a>): it depends on
     <code>@statebloom/local-first</code> and ships the store below in <code>src/todo-store.ts</code>,
     its tests in <code>src/todo-store.test.ts</code> and a view of it in <code>src/app.ts</code>;
-    <code>npm test</code> runs the tests.
+    <code>npm test</code> runs the tests. Without <code>--minimal</code>, <code>src/task-store.ts</code>
+    holds a list of rows, and <code>src/server.ts</code> answers its writes.
   </p>
 
   <p>

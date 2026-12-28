@@ -1,24 +1,28 @@
 #!/usr/bin/env node
 // Local-pack smoke test for create-statebloom: packs every StateBloom package the scaffold reaches
-// (`PACKAGES` in scripts/lib/create-local.mjs), scaffolds a project with the real `create-statebloom`
-// code path, installs the tarballs into it the way an external consumer would, and checks that the
-// project builds, lints, tests and runs. It is the only place the shipped template's own tests are
-// executed. The pack, scaffold and pin steps are `createLocalProject`, the function behind
+// (`PACKAGES` in scripts/lib/create-local.mjs), scaffolds both projects, the application and the
+// `--minimal` one, with the real `create-statebloom` code path, installs the tarballs into them the way
+// an external consumer would, and checks that each builds, lints, tests and runs. It is the only place
+// the shipped templates' own tests are executed. The pack, scaffold and pin steps are
+// `createLocalProject`, the function behind
 // `pnpm create:local`, the command Getting Started's "Today, from a checkout" block prints
 // (scripts/lib/checkout-steps.mjs); getting-started-install.test.ts keeps the two in step.
 //
-// Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). CI runs it
+// Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). `app` or
+// `minimal` as an argument checks that project alone. CI runs it
 // in the smoke job on `.node-version` and in the smoke-minimum-node job on the oldest
 // supported Node (.github/workflows/ci.yml); `pnpm check` leaves it out because it installs packages
 // and drives a browser. Needs pnpm, curl and the root devDependency `@playwright/test` with Chromium,
 // Firefox and WebKit installed (this script does not install browsers). `STATEBLOOM_ENGINES=chromium`
-// runs the preview step in that engine alone; the other browser steps use Chromium only.
+// runs the preview step, and the dev step of the application, in that engine alone; the other browser
+// steps use Chromium only.
 // Exit: 0 when every step passes and the scratch directory is removed; 1 on the first failing step,
 // which is named, with the scratch directory kept. Both end with a greppable `{"verdict": ...}` line.
 //
-// Steps: build -> pack -> scaffold -> pin-tarballs -> install -> strict-layout -> typecheck -> lint
-// -> template-diagnostics -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot ->
-// hmr-browser.
+// Steps: build -> pack, then for each project: scaffold -> pin-tarballs -> install -> strict-layout ->
+// typecheck -> lint -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot. The minimal
+// project also has template-diagnostics, planted mistakes in verify, and hmr-browser: they check the
+// tools both projects share, on the smaller one.
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
@@ -37,7 +41,9 @@
 //   - hmr-browser edits hello-counter.ts on disk and requires a Vite `update` (no `full-reload`),
 //     the edited markup on screen, and the count from before the edit.
 //   - preview serves the production build with the scaffold's `vite preview` and uses the page in each
-//     engine: the policy has to be sent, nothing may break it, and the page has to work.
+//     engine: the policy has to be sent, nothing may break it, and the page has to work. For the
+//     application that is scripts/lib/scaffold-app.mjs, which also runs, in a short form, against the
+//     dev server in boot.
 //   - verify runs the scaffold's `npm run verify` (statebloom-verify) green, with and without
 //     --browser, then plants one mistake per rung and requires that rung to fail with its fix.
 //     --browser finds Playwright, Vite and axe-core only in `node_modules` directories from the app's
@@ -60,6 +66,7 @@ import {
   repoRoot,
   runInherit,
 } from './lib/create-local.mjs';
+import { checkScaffoldApp } from './lib/scaffold-app.mjs';
 import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import {
@@ -503,7 +510,11 @@ const VERIFY_SEEDS = [
   {
     rung: 'browser',
     browser: true,
-    index: withBeforeClose('main', '<p style="color: #777; background: #888">low contrast</p>'),
+    // Old color attributes: the scaffold's policy refuses a `style` attribute.
+    index: withBeforeClose(
+      'main',
+      '<table bgcolor="#888888"><tr><td><font color="#777777">low contrast</font></td></tr></table>'
+    ),
     expect: ['axe color-contrast', 'Fix: Resolve any one of:'],
   },
 ];
@@ -540,10 +551,10 @@ function installPlaywrightInApp(projectDir) {
 /**
  * The scaffold passes `npm run verify` as shipped; `--browser` reports Playwright missing until the
  * app installs it, even with this repository's copy on NODE_PATH; then it passes with Playwright
- * installed, and each planted mistake stops the ladder at its own rung with its fix printed.
+ * installed, and each mistake of `seeds` stops the ladder at its own rung with its fix printed.
  * Planted files and index.html are restored after each seed, pass or fail.
  */
-async function verifyCheck(projectDir) {
+async function verifyCheck(projectDir, seeds) {
   console.log('\n[verify] pnpm run verify');
   const shipped = runVerify(projectDir, []);
   if (shipped.status !== 0)
@@ -573,7 +584,7 @@ async function verifyCheck(projectDir) {
   }
   const indexPath = join(projectDir, 'index.html');
   const index = await readFile(indexPath, 'utf8');
-  for (const { rung, seed, index: editIndex, browser, expect } of VERIFY_SEEDS) {
+  for (const { rung, seed, index: editIndex, browser, expect } of seeds) {
     console.log(`\n[verify] planted mistake for the ${rung} rung`);
     try {
       if (seed !== undefined) await writeFile(join(projectDir, VERIFY_SEED_PATH), seed, 'utf8');
@@ -595,9 +606,93 @@ async function verifyCheck(projectDir) {
   }
 }
 
+/** What is checked on one of the two projects only. */
+const PROJECTS = {
+  app: {
+    minimal: false,
+    seeds: [],
+    preview: (url) => checkScaffoldApp(url),
+    dev: (url) => checkScaffoldApp(url, { quick: true }),
+  },
+  minimal: {
+    minimal: true,
+    seeds: VERIFY_SEEDS,
+    preview: (url) => checkScaffoldPolicy(url),
+    dev: async (url, projectDir, onStep) => {
+      onStep('hmr-browser');
+      console.log(`\n[hmr-browser] ${url}: edit src/hello-counter.ts in a headless browser`);
+      await hmrBrowserCheck(projectDir, url);
+    },
+  },
+};
+
+/** Installs, checks, builds and runs one scaffolded project. `onStep` is told each step. */
+async function checkProject(projectDir, project, onStep) {
+  onStep('install');
+  console.log('\n[install] pnpm install --prefer-offline (release-age cooldown from pin-tarballs)');
+  runInherit('pnpm', ['--version'], projectDir);
+  installInApp(projectDir, ['--prefer-offline']);
+
+  onStep('strict-layout');
+  await assertStrictLayout(projectDir);
+
+  onStep('typecheck');
+  console.log('\n[typecheck] pnpm run typecheck');
+  runInherit('pnpm', ['run', 'typecheck'], projectDir);
+
+  onStep('lint');
+  console.log('\n[lint] pnpm run lint');
+  runInherit('pnpm', ['run', 'lint'], projectDir);
+
+  // After `lint` (which checks the shipped templates and finds nothing) and before `test`, which must
+  // see the scaffold without the planted fixtures; templateDiagnosticsCheck removes them on the way
+  // out. The fixtures are the code of the minimal project's README.
+  if (project.minimal) {
+    onStep('template-diagnostics');
+    await templateDiagnosticsCheck(projectDir);
+  }
+
+  // After lint and before build-template. The sequence runs static and cheap checks first, then
+  // behaviour, then the production artifact: `test` runs vitest against the scaffold's source,
+  // so it needs no `dist/`, and a broken behavioural contract is worth reporting before paying
+  // for a production build. It also keeps the two steps that consume `dist/` (build-template,
+  // verify-no-hmr) adjacent.
+  //
+  // This step is the only gate that runs the template's suites (src/*.test.ts, the
+  // *.a11y.test.ts files included). A devDependency that is installed but never run cannot be
+  // told apart from one that does not work.
+  onStep('test');
+  console.log('\n[test] pnpm run test');
+  runInherit('pnpm', ['run', 'test'], projectDir);
+
+  // After `test`, on the scaffold exactly as shipped: the one-command ladder adopters run.
+  onStep('verify');
+  await verifyCheck(projectDir, project.seeds);
+
+  onStep('build-template');
+  console.log('\n[build-template] pnpm run build');
+  runInherit('pnpm', ['run', 'build'], projectDir);
+
+  onStep('verify-no-hmr');
+  await verifyProductionBuildHasNoHmr(projectDir);
+
+  onStep('preview');
+  console.log('\n[preview] pnpm run preview --host --port 0');
+  await bootCheck(projectDir, 'preview', project.preview);
+
+  onStep('boot');
+  console.log('\n[boot] pnpm run dev --host --port 0');
+  await bootCheck(projectDir, 'dev', (url) => project.dev(url, projectDir, onStep));
+}
+
 const SCRATCH_PREFIX = 'create-statebloom-smoke-';
 
 async function main() {
+  const names = process.argv.slice(2);
+  const unknown = names.find((name) => !Object.hasOwn(PROJECTS, name));
+  if (unknown !== undefined) {
+    throw new Error(`unknown project "${unknown}"; name app or minimal, or neither for both`);
+  }
   // Reclaim old preserved scratch dirs from earlier failed runs before creating this run's
   // own. See scratch-dir-retention.mjs for why this is count-based and scoped to this exact prefix.
   await sweepPreservedScratchDirs({ prefix: SCRATCH_PREFIX, root: tmpdir() });
@@ -606,81 +701,30 @@ async function main() {
   console.log(`[create-statebloom-smoke] scratch root: ${scratchRoot}`);
 
   const tarballDir = join(scratchRoot, 'tarballs');
-  const projectDir = join(scratchRoot, 'scaffold-project');
 
   let failedStep = null;
   try {
     failedStep = 'build';
     await buildPackages();
 
-    // pack, scaffold, pin-tarballs: the steps `pnpm create:local` runs for a reader.
-    await createLocalProject(projectDir, tarballDir, {
-      onStep: (step) => {
-        failedStep = step;
-      },
-    });
-    failedStep = 'scaffold';
+    let tarballs;
+    for (const name of names.length > 0 ? names : Object.keys(PROJECTS)) {
+      console.log(`\n[create-statebloom-smoke] project: ${name}`);
+      const project = PROJECTS[name];
+      const projectDir = join(scratchRoot, name);
+      const onStep = (step) => {
+        failedStep = `${name}: ${step}`;
+      };
+      // pack, scaffold, pin-tarballs: the steps `pnpm create:local` runs for a reader.
+      tarballs = await createLocalProject(projectDir, tarballDir, {
+        minimal: project.minimal,
+        onStep,
+        tarballs,
+      });
+      await checkProject(projectDir, project, onStep);
+    }
+    failedStep = 'scaffold through a .bin symlink';
     await scaffoldViaBinSymlink(scratchRoot);
-
-    failedStep = 'install';
-    console.log(
-      '\n[install] pnpm install --prefer-offline (release-age cooldown from pin-tarballs)'
-    );
-    runInherit('pnpm', ['--version'], projectDir);
-    installInApp(projectDir, ['--prefer-offline']);
-
-    failedStep = 'strict-layout';
-    await assertStrictLayout(projectDir);
-
-    failedStep = 'typecheck';
-    console.log('\n[typecheck] pnpm run typecheck');
-    runInherit('pnpm', ['run', 'typecheck'], projectDir);
-
-    failedStep = 'lint';
-    console.log('\n[lint] pnpm run lint');
-    runInherit('pnpm', ['run', 'lint'], projectDir);
-
-    // After `lint` (which checks the shipped templates and finds nothing) and
-    // before `test`, which must see the scaffold without the planted fixtures;
-    // templateDiagnosticsCheck removes them on the way out.
-    failedStep = 'template-diagnostics';
-    await templateDiagnosticsCheck(projectDir);
-
-    // After lint and before build-template. The sequence runs static and cheap checks first, then
-    // behaviour, then the production artifact: `test` runs vitest against the scaffold's source,
-    // so it needs no `dist/`, and a broken behavioural contract is worth reporting before paying
-    // for a production build. It also keeps the two steps that consume `dist/` (build-template,
-    // verify-no-hmr) adjacent.
-    //
-    // This step is the only gate that runs the template's suites (src/*.test.ts, the
-    // *.a11y.test.ts files included). A devDependency that is installed but never run cannot be
-    // told apart from one that does not work.
-    failedStep = 'test';
-    console.log('\n[test] pnpm run test');
-    runInherit('pnpm', ['run', 'test'], projectDir);
-
-    // After `test`, on the scaffold exactly as shipped: the one-command ladder adopters run.
-    failedStep = 'verify';
-    await verifyCheck(projectDir);
-
-    failedStep = 'build-template';
-    console.log('\n[build-template] pnpm run build');
-    runInherit('pnpm', ['run', 'build'], projectDir);
-
-    failedStep = 'verify-no-hmr';
-    await verifyProductionBuildHasNoHmr(projectDir);
-
-    failedStep = 'preview';
-    console.log('\n[preview] pnpm run preview --host --port 0');
-    await bootCheck(projectDir, 'preview', (url) => checkScaffoldPolicy(url));
-
-    failedStep = 'boot';
-    console.log('\n[boot] pnpm run dev --host --port 0');
-    await bootCheck(projectDir, 'dev', async (url) => {
-      failedStep = 'hmr-browser';
-      console.log(`\n[hmr-browser] ${url}: edit src/hello-counter.ts in a headless browser`);
-      await hmrBrowserCheck(projectDir, url);
-    });
 
     failedStep = null;
     console.log(`\n[create-statebloom-smoke] all steps passed — cleaning up ${scratchRoot}`);

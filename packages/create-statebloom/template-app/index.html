@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StateBloom app</title>
+    <!--
+      Two classic scripts, because a module runs too late for both. theme.js sets the theme the user
+      chose before anything is painted. load-failure.js has to run when the module below does not.
+    -->
+    <script vite-ignore src="/theme.js"></script>
+    <script vite-ignore src="/load-failure.js"></script>
+    <!-- A link and not an import in app.ts, so that the first paint has the styles too. -->
+    <link rel="stylesheet" href="/src/app.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="sb-page sb-cluster">
+        <nav class="sb-cluster" aria-label="Main">
+          <a href="/">Tasks</a>
+          <a href="/summary">Summary</a>
+        </nav>
+        <sb-theme-switch></sb-theme-switch>
+      </div>
+    </header>
+
+    <!-- `tabindex="-1"` lets the skip link move focus here. It adds no Tab stop. -->
+    <main id="main-content" class="sb-page" tabindex="-1">
+      <noscript>
+        <p>This app needs JavaScript. Turn it on in your browser, then reload the page.</p>
+      </noscript>
+      <!-- Shown by public/load-failure.js, and removed by src/app.ts once the app has mounted. -->
+      <p id="app-failed" role="alert" hidden>
+        The app could not start. Reload the page. If that does not help, check your connection.
+      </p>
+      <!-- src/router.ts renders the page of the current address here. -->
+      <div id="page"></div>
+    </main>
+
+    <!-- Shows what `toast` is called with. -->
+    <sb-toaster></sb-toaster>
+
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>

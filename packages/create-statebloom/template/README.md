@@ -2,7 +2,8 @@
 
 A minimal [StateBloom](https://github.com/statebloom/statebloom) app: no virtual DOM, no framework
 — two idioms to learn, `defineView` for components and `createLocalStore` for local-first,
-signals-reactive data. This scaffold puts both to work in a few files.
+signals-reactive data. This scaffold puts both to work in a few files. It is the project
+`create-statebloom` writes with `--minimal`; without that option you get a small styled application.
 
 The worker store of `@statebloom/local-first` is experimental:
 [what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental).

@@ -53,24 +53,42 @@ export function isNonEmptyDirectory(targetPath: string): boolean {
   return readdirSync(targetPath).length > 0;
 }
 
+function parseManifest(contents: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(contents);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Expected template package.json to contain a JSON object at its top level.');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/**
+ * Lays the `additions` of a template over the `base` manifest. A field that is an object in both, such
+ * as `dependencies`, has the entries of both, sorted by name when it lists packages; any other field
+ * is the one of `additions`.
+ */
+export function mergePackageJson(base: string, additions: string): string {
+  const merged = parseManifest(base);
+  for (const [field, added] of Object.entries(parseManifest(additions))) {
+    const present = merged[field];
+    const both =
+      typeof present === 'object' && present !== null && typeof added === 'object'
+        ? Object.entries({ ...present, ...added })
+        : undefined;
+    if (both !== undefined && /dependencies$/i.test(field)) {
+      both.sort(([a], [b]) => (a < b ? -1 : 1));
+    }
+    merged[field] = both === undefined ? added : Object.fromEntries(both);
+  }
+  return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
 /**
  * Rewrites a `package.json` file's `name` field to `newName` and removes its `description`,
  * preserving every other field and its original key order (single JSON.parse/JSON.stringify round trip;
  * no templating engine, no new dependency).
  */
 export function rewritePackageJsonName(packageJsonContents: string, newName: string): string {
-  const parsed: unknown = JSON.parse(packageJsonContents);
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('Expected template package.json to contain a JSON object at its top level.');
-  }
-
-  // Validated immediately above (object, non-null, non-array) — the JSON.parse boundary
-  // this cast sits at.
-  const updated: Record<string, unknown> = {
-    ...(parsed as Record<string, unknown>),
-    name: newName,
-  };
+  const updated: Record<string, unknown> = { ...parseManifest(packageJsonContents), name: newName };
   // The template's description describes the scaffold, never the app made from it.
   delete updated.description;
 

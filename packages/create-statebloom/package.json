@@ -19,6 +19,7 @@
   "files": [
     "bin",
     "template",
+    "template-app",
     "LICENSE",
     "NOTICE",
     "!bin/**/*.test.*",

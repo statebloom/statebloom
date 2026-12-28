@@ -10,6 +10,23 @@ For a reading order, a planning step, a map of what the framework already handle
 
 Before you call a change done, run `npm run verify`. It type-checks, runs the template diagnostics and the lint rules, boots `index.html` in a DOM and scans it for accessibility, stopping at the first problem with its fix, and lists what it could not check. That list always includes accessibility checks to do by hand (keyboard, focus order, opened overlays, other routes, alt text): an `ok` does not cover them.
 
+## This project
+
+`create-statebloom` writes one of two projects. `README.md` says what each file is for.
+
+- **The application**, when `package.json` lists `@statebloom/ui`: a table of tasks, an edit dialog, two
+  pages and a choice of theme.
+  - Use a component of `@statebloom/ui` or `@statebloom/view` before writing your own, and the layout
+    classes and `--sb-` tokens of `@statebloom/ui/styles.css` before new CSS. There is no Tailwind, so
+    its utility classes do nothing here unless a component uses the same one.
+  - A page is an element in its own module and an entry in `src/router.ts`, with a link in `index.html`.
+  - `src/server.ts` stands in for the server. Nothing else may depend on that.
+  - `npm run verify` scans the first page as it loads. What opens later needs a `*.a11y.test.ts` file, as
+    the dialog, the failed save and the empty result have.
+- **The minimal project**, made with `--minimal`: a counter, a rename control and a view of a small store
+  in `src/`, with no styles and no router. `no-build.html` runs the counter without a build step. Add
+  `@statebloom/ui` or `@statebloom/router` when you need them.
+
 ---
 
 ## Accessibility
