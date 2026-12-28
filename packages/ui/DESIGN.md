@@ -901,7 +901,7 @@ with the focus ring, which is another `box-shadow` layer.
 Under forced colors the checked background and accent border are overridden and box shadows are
 dropped, so `border-2` plus the `Highlight` keyword mark the checked card, as the gallery's plain
 radio-group cards and the checkbox card do. Disabled cards use muted text rather than opacity, which would be a contrast
-problem; `RadioElement` renders its own text, so there is no sibling to fade.
+problem, and a dashed border, because muted text alone is close to that of an enabled card in most themes; `RadioElement` renders its own text, so there is no sibling to fade.
 
 The Root is a grid of `repeat(auto-fit, minmax(max(12rem, half), 1fr))`: at most two columns, one
 below about `26rem` of room, so cards stack instead of squeezing at 320px. It is intrinsic rather than
