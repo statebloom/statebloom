@@ -101,6 +101,10 @@ VoiceOver with Safari on macOS. The steps and what must be heard are in
 `scripts/screen-reader/scenarios.mjs`. The raw transcripts are artifacts of the run, with the reader's own
 log beside them.
 
+The command exits 1 and names each section and reader the run has no transcript for. Run the failed jobs
+again, then read the run with `--run <run id>`, and with the same `--section` as before. Without
+`--section` it expects every section.
+
 To tell a steady failure from chance, drive a section several times. The records do not take such a run:
 
 ```bash
