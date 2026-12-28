@@ -121,8 +121,10 @@ try {
 function measureHeader<Row>({ container, header }: VListState<Row>): number | null {
   if (header.getClientRects().length === 0) return null;
   // The used value of `height`, without the border a theme may add and whatever transform is running.
+  // A browser answers in pixels. A DOM without layout (happy-dom) does not, which says nothing about
+  // the length.
   const height = (): number => Math.ceil(Number.parseFloat(getComputedStyle(header).height));
-  if (!(height() > 0)) {
+  if (height() <= 0) {
     lengthReport?.(container, header.style.height);
     header.style.height = FALLBACK_LENGTH;
   }
