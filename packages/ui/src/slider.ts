@@ -491,7 +491,10 @@ export class SliderElement
     if (this.#pointer !== null && this.#pointer !== event.pointerId) return;
     this.#pointer = event.pointerId;
     try {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      const track = event.currentTarget as HTMLElement;
+      track.setPointerCapture(event.pointerId);
+      // Only for the gesture, so that a slider at rest has no listener for it.
+      track.addEventListener('lostpointercapture', this.#onPointerUp, { once: true });
     } catch {
       // jsdom and some older browsers lack pointer capture; drag-continue then degrades to nothing
       // once the pointer leaves the track's box, but the click-to-position jump below (the
@@ -652,7 +655,6 @@ export class SliderElement
         class=${cn(trackBase, this.rootClass)}
         data-slider-track
         ?data-disabled=${this.isDisabled()}
-        @lostpointercapture=${this.#onPointerUp}
         @pointercancel=${this.#onPointerUp}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}
