@@ -180,8 +180,10 @@ inspection inside the page, so the package still depends on nothing.
 
 - **`tabWalk(page, { group?, indicator?, key?, maxStops? })`** presses Tab from where focus is (on
   `<body>` after a page load) until focus has passed the last stop, and resolves with
-  `{ stops, problems }`. Each stop is a `FocusStop` (`label`, `selector`, `group`, `outline`,
-  `indicator`, `inViewport`, `composite`). A problem is one of: `indicator`, a stop whose outline,
+  `{ stops, problems }`. A walk from a focused element goes once round the page: its first stop is
+  the one after that element, which is itself the last stop when Tab reaches it. Each stop is a
+  `FocusStop` (`label`, `selector`, `group`, `outline`, `indicator`, `inViewport`, `composite`). A
+  problem is one of: `indicator`, a stop whose outline,
   box-shadow, border, background, text colour and text decoration (and those of its two nearest
   ancestors) look the same focused and unfocused, or, with `indicator: 'outline'`, a stop with no
   focus outline (what survives forced colors); `viewport`, a stop outside the viewport; `composite`,
@@ -214,8 +216,9 @@ await browser.close();
 ```
 
 The walk ends when Tab comes back to its first stop. In Chromium focus passes through `<body>`
-after the last stop; the walk tells that apart from focus falling to `<body>` midway by pressing Tab
-once more, which at the end of the page reaches the first stop again. In this repository
+after the last stop of the page; the walk tells that apart from focus falling to `<body>` midway by
+pressing Tab once more, which at the end of the page reaches the first stop again or, on a walk from
+a focused element, a stop earlier in the Tab order. In this repository
 `pnpm check:gallery` runs both helpers over the component gallery.
 
 ## Worked example (`defineView`)

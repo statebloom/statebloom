@@ -99,6 +99,11 @@ export interface FocusContainmentOptions {
 interface InspectOptions {
   readonly container: string | null;
   readonly group: string | null;
+  /**
+   * False to leave the focused element out of the elements seen, so that reaching it again is a
+   * first visit: the element a walk starts on is not yet a stop of it.
+   */
+  readonly remember: boolean;
   readonly reset: boolean;
 }
 
@@ -108,6 +113,8 @@ interface RawStop extends Omit<FocusStop, 'indicator'> {
 }
 
 interface Inspection {
+  /** Whether the focused element comes before the one focused last, in sequential Tab order. */
+  readonly earlier: boolean;
   /** Whether the focused element is inside `container`; null without one. */
   readonly inContainer: boolean | null;
   /** `container` matched no element. */
@@ -130,10 +137,18 @@ function inspectFocus(options: InspectOptions): Inspection {
     elements: Element[];
     focused: string[];
     last: Element | null;
+    /** `last`, kept while focus is on `<body>`. */
+    lastElement: Element | null;
   }
   const store = globalThis as unknown as { __statebloomKeyboard?: State };
   if (options.reset || !store.__statebloomKeyboard) {
-    store.__statebloomKeyboard = { elements: [], focused: [], last: null, composites: [] };
+    store.__statebloomKeyboard = {
+      elements: [],
+      focused: [],
+      last: null,
+      lastElement: null,
+      composites: [],
+    };
   }
   const state = store.__statebloomKeyboard;
 
@@ -226,6 +241,35 @@ function inspectFocus(options: InspectOptions): Inspection {
   }
   state.last = el;
 
+  // Positive `tabindex` values come first, ascending; then the rest in tree order, through shadow
+  // roots.
+  const precedes = (first: Element, second: Element): boolean => {
+    const rank = (node: Element): number => {
+      const { tabIndex } = node as HTMLElement;
+      return tabIndex > 0 ? tabIndex : Number.MAX_SAFE_INTEGER;
+    };
+    if (rank(first) !== rank(second)) return rank(first) < rank(second);
+    const chain = (node: Element): Element[] => {
+      const nodes: Element[] = [];
+      for (let at: Element | null = node; at; at = parentOf(at)) nodes.unshift(at);
+      return nodes;
+    };
+    const a = chain(first);
+    const b = chain(second);
+    let depth = 0;
+    while (depth < a.length && a[depth] === b[depth]) depth += 1;
+    const left = a[depth];
+    const right = b[depth];
+    // One holds the other, or they are the same element: the outer one comes first.
+    if (!left || !right) return a.length < b.length;
+    const position = left.compareDocumentPosition(right);
+    // A shadow child and a light child of one host: the shadow tree comes first.
+    if (position & Node.DOCUMENT_POSITION_DISCONNECTED) return left.getRootNode() !== document;
+    return (position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  };
+  const earlier = el !== null && state.lastElement !== null && precedes(el, state.lastElement);
+  if (el !== null) state.lastElement = el;
+
   let inContainer: boolean | null = null;
   let missingContainer = false;
   if (options.container !== null) {
@@ -234,11 +278,11 @@ function inspectFocus(options: InspectOptions): Inspection {
     inContainer = container !== null && el !== null && contains(container, el);
   }
   if (el === null) {
-    return { stop: null, repeatOf: -1, previousIndicator, inContainer, missingContainer };
+    return { stop: null, repeatOf: -1, earlier, previousIndicator, inContainer, missingContainer };
   }
 
   const repeatOf = state.elements.indexOf(el);
-  if (repeatOf < 0) {
+  if (repeatOf < 0 && options.remember) {
     state.elements.push(el);
     state.focused.push(signature(el));
   }
@@ -292,6 +336,7 @@ function inspectFocus(options: InspectOptions): Inspection {
       composite,
     },
     repeatOf,
+    earlier,
     previousIndicator,
     inContainer,
     missingContainer,
@@ -320,6 +365,7 @@ export async function focusedStop(
 ): Promise<FocusStop | null> {
   const { stop } = await inspect(page, {
     reset: true,
+    remember: true,
     group: options.group ?? null,
     container: null,
   });
@@ -330,12 +376,14 @@ export async function focusedStop(
  * Presses Tab from where focus is now until focus has passed the last stop of the page, and reports
  * each stop and every problem found: a stop with no visible focus indicator, a stop outside the
  * viewport, a second stop inside one composite widget, focus falling to `<body>` before the end,
- * and a trap (Tab returning to an earlier stop). Start from a freshly loaded page, where focus is
- * on `<body>`, to walk the whole page.
+ * and a trap (Tab returning to an earlier stop). The walk goes once round the page. From a freshly
+ * loaded page, where focus is on `<body>`, the first stop is the first of the page; from a focused
+ * element it is the one after that element, which is then visited last.
  *
- * The walk ends when Tab comes back to the first stop. In Chromium focus passes through `<body>`
- * after the last stop; the walk tells that from focus falling to `<body>` midway by pressing Tab
- * once more: at the end of the page that press reaches the first stop again.
+ * The walk ends when Tab comes back to its first stop. In Chromium focus passes through `<body>`
+ * after the last stop of the page; the walk tells that from focus falling to `<body>` midway by
+ * pressing Tab once more. At the end of the page that press reaches the walk's first stop again or,
+ * on a walk from a focused element, a stop earlier in the Tab order than the one before `<body>`.
  */
 export async function tabWalk(
   page: KeyboardPage,
@@ -343,13 +391,19 @@ export async function tabWalk(
 ): Promise<TabWalkResult> {
   const key = options.key ?? 'Tab';
   const maxStops = options.maxStops ?? 500;
-  const settings: InspectOptions = { reset: false, group: options.group ?? null, container: null };
+  const settings: InspectOptions = {
+    reset: false,
+    remember: true,
+    group: options.group ?? null,
+    container: null,
+  };
   const raw: RawStop[] = [];
   const indicators: (boolean | null)[] = [];
   const problems: TabWalkProblem[] = [];
   const pending: { index: number; kind: 'body' | 'trap'; message: string }[] = [];
 
-  await inspect(page, { ...settings, reset: true });
+  const start = await inspect(page, { ...settings, reset: true, remember: false });
+  const fromElement = start.stop !== null;
   let ended = false;
   for (let press = 0; press < maxStops && !ended; press += 1) {
     await page.keyboard.press(key);
@@ -359,7 +413,8 @@ export async function tabWalk(
       indicators[raw.length - 1] = now.previousIndicator;
     }
     if (now.stop === null) {
-      if (raw.length === 0) continue;
+      // Nothing to report yet: no stop was reached before this `<body>`.
+      if (raw.length === 0 && !fromElement) continue;
       // With focus on `<body>`, Firefox starts the next Tab from the document selection, and a text
       // field that had focus leaves its caret there, so the press would return to that field
       // instead of the top. Clearing the selection makes every engine start from the top.
@@ -370,11 +425,16 @@ export async function tabWalk(
         ended = true;
         break;
       }
-      pending.push({
-        kind: 'body',
-        index: raw.length - 1,
-        message: `focus fell to <body> after this stop, before the end of the page`,
-      });
+      // A walk from an element passes the end of the page midway: focus then went back in the Tab
+      // order (forward, with Shift+Tab). The start element need not be followed by a stop.
+      const wrapped = fromElement && now.earlier !== key.startsWith('Shift+');
+      if (!wrapped && raw.length > 0) {
+        pending.push({
+          kind: 'body',
+          index: raw.length - 1,
+          message: `focus fell to <body> after this stop, before the end of the page`,
+        });
+      }
     }
     const stop = now.stop;
     if (stop === null) continue;
@@ -462,7 +522,12 @@ export async function expectFocusContained(
 ): Promise<readonly FocusStop[]> {
   const key = options.key ?? 'Tab';
   const maxPresses = options.maxPresses ?? 100;
-  const settings: InspectOptions = { reset: false, group: null, container: selector };
+  const settings: InspectOptions = {
+    reset: false,
+    remember: true,
+    group: null,
+    container: selector,
+  };
   const first = await inspect(page, { ...settings, reset: true });
   if (first.missingContainer) throw new Error(`no element matches ${selector}`);
   if (!first.inContainer) {

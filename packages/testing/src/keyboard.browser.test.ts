@@ -187,6 +187,54 @@ describe('tabWalk', () => {
       /trap: button#back "Second": Tab came back to stop 2 after stop 3/
     );
   });
+
+  const four = `${STYLE}
+    <button class="ring" id="a">A</button><button class="ring" id="b">B</button>
+    <button class="ring" id="c">C</button><button class="ring" id="d">D</button>`;
+  const labels = (ids: string): string[] =>
+    [...ids].map((id) => `button#${id} "${id.toUpperCase()}"`);
+
+  it('walks a clean page from a focused element, which is the last stop', async () => {
+    await page.setContent(four);
+    await page.focus('#b');
+    const stops = await expectTabWalk(page);
+    expect(stops.map((stop) => stop.label)).toEqual(labels('cdab'));
+  });
+
+  it('walks back from a focused element with Shift+Tab', async () => {
+    await page.setContent(four);
+    await page.focus('#c');
+    const stops = await expectTabWalk(page, { key: 'Shift+Tab' });
+    expect(stops.map((stop) => stop.label)).toEqual(labels('badc'));
+  });
+
+  it('reports focus that falls to <body> on a walk from a focused element', async () => {
+    await page.setContent(`${four}<script>
+      document.getElementById('c').addEventListener('keydown', (event) => {
+        event.preventDefault();
+        event.target.blur();
+      });
+    </script>`);
+    await page.focus('#a');
+    const { problems } = await tabWalk(page);
+    expect(problems.map((problem) => [problem.kind, problem.stop?.label])).toEqual([
+      ['body', 'button#c "C"'],
+    ]);
+  });
+
+  it('names the stop a trap came back to on a walk from a focused element', async () => {
+    await page.setContent(`${four}<button class="ring" id="e">E</button><script>
+      document.getElementById('d').addEventListener('keydown', (event) => {
+        event.preventDefault();
+        document.getElementById('c').focus();
+      });
+    </script>`);
+    await page.focus('#a');
+    const { problems } = await tabWalk(page);
+    expect(problems.map((problem) => [problem.kind, problem.stop?.label, problem.message])).toEqual(
+      [['trap', 'button#c "C"', 'Tab came back to stop 2 after stop 3, before the end of the page']]
+    );
+  });
 });
 
 describe('expectFocusContained', () => {
