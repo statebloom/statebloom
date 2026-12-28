@@ -896,7 +896,9 @@ sat on a segmented control. As on the accordion, a held Enter or Space toggles o
 `keydown`s are ignored.
 
 The Root defaults to `role="toolbar"` and writes the axis to `aria-orientation`. The group is one Tab
-stop, and `group` would not say that arrow keys move inside it. An author `role` wins, because a
+stop, and `group` would not say that arrow keys move inside it. While focus is in the group the stop is
+the focused toggle, because the browser looks for the next stop from there and would find a second one.
+After focus leaves, it is the pressed toggle again, else the first enabled one. An author `role` wins, because a
 toggle group nested in another toolbar should not be a second toolbar; `role="group"` is the usual
 choice there. `aria-orientation` is written only while the role is `toolbar`, since `group` does not
 support it. The role is read when the group connects and when `orientation` changes; `role` is not
