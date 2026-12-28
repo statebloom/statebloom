@@ -1196,7 +1196,9 @@ another `mode` replaces it.
 
 **One value contract.** Typed entry and calendar selection funnel through the same internal commit,
 so `value` is the same `YYYY-MM-DD` text (or `''` on clear) and a `change` listener cannot tell the two
-routes apart. The calendar is closed and focus is back on the button when `input` and `change` fire.
+routes apart by the value. After a picked day, a preset or Clear, the calendar is closed and focus is back
+on the button when `input` and `change` fire. Typed text leaves the focus where the user put it: Enter
+closes an open calendar and stays in the field, and leaving the picker closes it too.
 
 **Optional bounds.** `min`/`max` (both inclusive, both `YYYY-MM-DD`) are enforced on _both_ routes:
 typed entry rejects an out-of-window date inline, and out-of-window calendar days render
