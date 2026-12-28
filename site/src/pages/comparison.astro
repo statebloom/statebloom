@@ -211,9 +211,12 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   <h2 id="solid">Compared with Solid</h2>
 
   <p>
-    Solid shares StateBloom's runtime model: no virtual DOM, a component body that runs once, and
-    fine-grained updates from signals. The differences are the component boundary, the timing and
-    the async story. <a href="/coming-from-solid/">Coming from Solid</a> maps the APIs one by one.
+    Solid and StateBloom both have no virtual DOM, a signal graph, and component setup that runs once.
+    They update the DOM differently. Solid updates only the expressions that read a signal. StateBloom
+    runs the element's whole template again, including every row of a <code>keyedRepeat</code>, and
+    <code>lit-html</code> writes the bindings whose values changed. The component boundary, the timing
+    and the async story differ too. <a href="/coming-from-solid/">Coming from Solid</a> maps the APIs
+    one by one.
   </p>
 
   <ul>

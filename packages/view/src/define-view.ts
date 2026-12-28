@@ -1,7 +1,8 @@
 // The low-ceremony authoring factory: `defineView({ state, template })` generates the element and
-// its wiring behind one call. Signals are read directly in the template, with surgical, Solid-style
-// updates. For a component whose state is entirely internal, it replaces the
-// custom-element class + `mount*` controller + `el.options` setter split.
+// its wiring behind one call. Signals are read directly in the template: a write to one re-runs the
+// whole template, and lit-html commits only the bindings whose values changed. For a component whose
+// state is entirely internal, it replaces the custom-element class + `mount*` controller +
+// `el.options` setter split.
 //
 // Design decisions:
 //   - No separate "api" argument to the template. It receives what `state()` returns (plus the
