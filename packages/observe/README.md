@@ -75,6 +75,8 @@ missing map does not change the public API.
   `{ context, recording, end(count?), fail(thrown) }`, or `undefined` when tracing is fully off.
   `measureBudget` (`@statebloom/view/latency-budget`) takes it through its `span` option, so a budget report
   carries the trace id of the run it measured.
+  A sink that throws while a span ends or a gauge is recorded does not fail the traced operation:
+  its error is rethrown from a microtask, so it is reported as an uncaught error.
 - **`activeTrace()`** — the `{ sink, options }` of the recorded `traced()` span the caller runs inside
   synchronously, for `startSpan`; `undefined` otherwise, including when tracing is off. It lets work a
   traced op schedules (a view's render) open child spans later, with the wait as `queuedMs`, without the
