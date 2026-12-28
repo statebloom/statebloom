@@ -142,3 +142,54 @@ describe('Escape with more than one layer open', () => {
     expect(isShown('hint-tip')).toBe(true);
   });
 });
+
+const contextMenu = `<sb-context-menu>
+  <button type="button" data-context-menu-trigger id="trigger">Row</button>
+  <div data-context-menu-content><button type="button" data-context-menu-item id="item">Rename</button></div>
+</sb-context-menu>`;
+const menubar = `<sb-menubar aria-label="Document">
+  <button type="button" data-menubar-item id="trigger">File</button>
+  <div data-menu-content><button type="button" data-menu-item id="item">New</button></div>
+</sb-menubar>`;
+
+describe.each([
+  ['sb-menu', menu('trigger', 'item')],
+  ['sb-context-menu', contextMenu],
+  ['sb-menubar', menubar],
+])('%s and the focus leaving it', (_tag, markup) => {
+  const open = async (): Promise<void> => {
+    document.body.innerHTML = `${markup}<input id="outside" />`;
+    await press('trigger');
+    await focused('item');
+  };
+
+  it('closes when the focus goes to a control outside, and leaves it there', async () => {
+    await open();
+    byId('outside').focus();
+    expect(isOpen('trigger')).toBe(false);
+    expect(isShown('item')).toBe(false);
+    expect(document.activeElement).toBe(byId('outside'));
+  });
+
+  it('leaves the focus where the handler of an item put it', async () => {
+    await open();
+    byId('item').addEventListener('click', () => byId('outside').focus());
+    await userEvent.keyboard('{Enter}');
+    expect(isOpen('trigger')).toBe(false);
+    expect(document.activeElement).toBe(byId('outside'));
+  });
+
+  it('stays open when the focus goes to nothing or to an element around it, and Escape closes it', async () => {
+    await open();
+    byId('item').blur();
+    expect(isShown('item')).toBe(true);
+    byId('item').focus();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+    expect(isShown('item')).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(isOpen('trigger')).toBe(false);
+    expect(document.activeElement).toBe(byId('trigger'));
+  });
+});

@@ -615,7 +615,8 @@ You can wrap an item and its popup in one element for layout, such as a `<div>`,
 popup around it is a `<ul>`. The wrapper gets `role="none"` unless it has a role.
 
 ArrowRight, Enter, Space or a click open a submenu; ArrowLeft and Escape step out one level, Escape at
-the top closes and returns focus, and Tab closes every level. Under right-to-left the two arrows and
+the top closes and returns focus, and Tab closes every level. Focus that moves to something outside the
+element closes every level too, and stays where it went. Under right-to-left the two arrows and
 the side the submenu opens on swap. Moving the pointer moves the highlight and never opens a submenu; a
 pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.

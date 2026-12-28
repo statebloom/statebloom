@@ -70,7 +70,7 @@ const hasFocus = (element: HTMLElement): boolean =>
 export interface MenuTreeOptions {
   /** A menubar's top row; listeners then sit on `host`. */
   readonly bar?: MenuBar;
-  /** Close the whole tree; `restoreFocus` returns focus to the trigger or top item. */
+  /** Close the whole tree, if it is open; `restoreFocus` returns focus to the trigger or top item. */
   readonly close: (restoreFocus: boolean) => void;
   /** Selector matching a popup, at every depth. */
   readonly contentSelector: string;
@@ -135,6 +135,7 @@ export class MenuTree {
     this.#listenOn.addEventListener('pointermove', this.#onPointer);
     this.#listenOn.addEventListener('pointerdown', this.#onPointer);
     this.#listenOn.addEventListener('mousedown', this.#onMouseDown);
+    host.addEventListener('focusout', this.#onFocusout);
   }
 
   /** Whether any popup owned by an item is open. */
@@ -151,6 +152,7 @@ export class MenuTree {
     this.#listenOn.removeEventListener('pointermove', this.#onPointer);
     this.#listenOn.removeEventListener('pointerdown', this.#onPointer);
     this.#listenOn.removeEventListener('mousedown', this.#onMouseDown);
+    this.#options.host.removeEventListener('focusout', this.#onFocusout);
     this.#stopWaiting();
     this.#closeRootLayer();
     this.#open.forEach((level) => {
@@ -316,6 +318,15 @@ export class MenuTree {
     const content = item.closest<HTMLElement>(this.#options.contentSelector);
     return content ? this.#depthOf(content) : -1;
   }
+
+  // The focus going to something outside the element (F6 to a toast, a script) closes the menus, which
+  // would stay over the page out of reach of the keys. It stays where it went. Focus going to nothing or
+  // to an element around this one keeps them open, as in `popover-element.ts`.
+  readonly #onFocusout = (event: FocusEvent): void => {
+    const { close, host } = this.#options;
+    const next = event.relatedTarget as Node | null;
+    if (next && !next.contains(host) && !host.contains(next)) close(false);
+  };
 
   // ── Keyboard ──────────────────────────────────────────────────────────────────────────────────────
 

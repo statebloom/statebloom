@@ -65,27 +65,25 @@ function mountMenu(styled: boolean): MountedMenu {
 
 const ATTRS = ['role', 'aria-expanded', 'aria-haspopup', 'aria-disabled', 'tabindex', 'hidden'];
 
-function sameAttributes(a: readonly HTMLElement[], b: readonly HTMLElement[]): void {
-  expect(a.length).toBe(b.length);
-  a.forEach((el, i) => {
-    for (const attr of ATTRS) expect(el.getAttribute(attr)).toBe(b[i]!.getAttribute(attr));
-    expect(el.hasAttribute('data-highlighted')).toBe(b[i]!.hasAttribute('data-highlighted'));
-  });
+function attributesOf({ host, items, trigger }: MountedMenu): unknown[] {
+  const content = host.querySelector<HTMLElement>('[data-menu-content]')!;
+  return [trigger, content, ...items].map((el) => [
+    ...ATTRS.map((attr) => el.getAttribute(attr)),
+    el.hasAttribute('data-highlighted'),
+  ]);
 }
 
 describe('menu styling', () => {
   it('a styled and a plain menu expose the same roles and ARIA, closed and open; only class differs', () => {
     const styled = mountMenu(true);
     const plain = mountMenu(false);
-    const parts = (m: MountedMenu): HTMLElement[] => [
-      m.trigger,
-      m.host.querySelector<HTMLElement>('[data-menu-content]')!,
-      ...m.items,
-    ];
-    sameAttributes(parts(styled), parts(plain));
+    expect(attributesOf(styled)).toEqual(attributesOf(plain));
     styled.trigger.click();
+    const open = attributesOf(styled);
+    // Opening this one takes the focus, which closes the other.
     plain.trigger.click();
-    sameAttributes(parts(styled), parts(plain));
+    expect(plain.trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(open).toEqual(attributesOf(plain));
     expect(styled.trigger.className).not.toBe('');
     expect(plain.trigger.className).toBe('');
   });
