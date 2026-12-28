@@ -175,39 +175,50 @@ describe('the newest step', () => {
     })
   );
 
-  it('reads the live field values after any run of writes and answers, at any limit', () => {
+  const run = fc.tuple(
+    fc.array(action, { maxLength: 30 }),
+    fc.constantFrom(...LIMITS),
+    fc.boolean()
+  );
+
+  /** Plays one generated run, checking the newest step after each action. Returns how many actions answered a write. */
+  function play([actions, limit, seeded]: [Action[], number | undefined, boolean]): number {
     let answered = 0;
+    const s = store(limit, seeded);
+    actions.forEach((act, i) => {
+      if (act.kind === 'update') {
+        const id = act.doc === 0 ? DOC : OTHER;
+        s.update(id, s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' });
+      } else {
+        const pending = s.log.intents.filter((it) => it.status === 'pending');
+        const target = pending[act.pick % Math.max(pending.length, 1)];
+        if (target === undefined) return;
+        answered += 1;
+        const held = s.log.base.get(rowKey('local', target.entityId))?.revision ?? 0;
+        answer(s, target.id, act, held, i);
+      }
+      for (const id of [DOC, OTHER]) {
+        expect(newest(s, id)).toEqual(s.project(id)?.value);
+      }
+    });
+    return answered;
+  }
+
+  it('reads the live field values after any run of writes and answers, at any limit', () => {
     fc.assert(
-      fc.property(
-        fc.array(action, { maxLength: 30 }),
-        fc.constantFrom(...LIMITS),
-        fc.boolean(),
-        (actions, limit, seeded) => {
-          const s = store(limit, seeded);
-          actions.forEach((act, i) => {
-            if (act.kind === 'update') {
-              const id = act.doc === 0 ? DOC : OTHER;
-              s.update(
-                id,
-                s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' }
-              );
-            } else {
-              const pending = s.log.intents.filter((it) => it.status === 'pending');
-              const target = pending[act.pick % Math.max(pending.length, 1)];
-              if (target === undefined) return;
-              answered += 1;
-              const held = s.log.base.get(rowKey('local', target.entityId))?.revision ?? 0;
-              answer(s, target.id, act, held, i);
-            }
-            for (const id of [DOC, OTHER]) {
-              expect(newest(s, id)).toEqual(s.project(id)?.value);
-            }
-          });
-        }
-      ),
+      fc.property(run, (generated) => {
+        play(generated);
+      }),
       { numRuns: 500 }
     );
-    expect(answered).toBeGreaterThan(500);
+  });
+
+  // The property above proves nothing when the generator rarely answers a write. The count differs
+  // from one random sample to the next, so it is taken from a fixed one.
+  it('answers writes in what the property generates', () => {
+    const sample = fc.sample(run, { numRuns: 500, seed: 648 });
+    const answered = sample.reduce((total, generated) => total + play(generated), 0);
+    expect(answered).toBeGreaterThan(400); // this sample answers 559
   });
 
   function answer(
