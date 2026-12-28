@@ -1,7 +1,7 @@
 // Finds the module-scope state a component module exports. Vite re-evaluates an edited module, so its
 // module-scope signals, stores and other objects are new instances afterwards, while an importer that
 // is not re-evaluated keeps the old ones. A module that exports none can still be swapped in place.
-import { parseSync, type ESTree } from 'vite';
+import type { ESTree } from 'vite';
 
 type Binding =
   | { readonly kind: 'hoisted'; readonly node: ESTree.Function | ESTree.Class }
@@ -73,15 +73,33 @@ function moduleBindings(program: ESTree.Program): Map<string, Binding> {
   return bindings;
 }
 
+const isComponent = (node: ESTree.Node): boolean =>
+  node.type === 'CallExpression' &&
+  node.callee.type === 'Identifier' &&
+  node.callee.name === 'defineView';
+
+/** Whether a statement of the module itself is a `defineView(…)` call or keeps the result of one. */
+export function definesView(program: ESTree.Program): boolean {
+  return program.body.some((statement) => {
+    if (statement.type === 'ExpressionStatement') return isComponent(statement.expression);
+    if (statement.type === 'ExportDefaultDeclaration') return isComponent(statement.declaration);
+    const declaration =
+      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    return (
+      declaration?.type === 'VariableDeclaration' &&
+      declaration.declarations.some(({ init }) => init !== null && isComponent(init))
+    );
+  });
+}
+
 /**
- * The names under which `code`, a JavaScript module, exports its own module-scope state: a binding
+ * The names under which `program`, a module, exports its own module-scope state: a binding
  * whose value is created when the module runs (`signal(0)`, `new Map()`, `{ … }`), a `let`, or a
  * function or class that uses one. The class `defineView` returns, primitive constants, other
  * functions and classes, and anything imported from another module are not state. Unknown expressions
  * count as state, because a needless reload is safer than a stale instance.
  */
-export function exportedState(code: string): string[] {
-  const { program } = parseSync('module.js', code);
+export function exportedState(program: ESTree.Program): string[] {
   const bindings = moduleBindings(program);
   // A binding that is being resolved already adds nothing to the answer (mutual recursion).
   const visited = new Set<string>();
@@ -98,11 +116,6 @@ export function exportedState(code: string): string[] {
       visited.delete(name);
     }
   };
-
-  const isComponent = (node: ESTree.Node): boolean =>
-    node.type === 'CallExpression' &&
-    node.callee.type === 'Identifier' &&
-    node.callee.name === 'defineView';
 
   const isState = (node: ESTree.Node): boolean => {
     switch (node.type) {

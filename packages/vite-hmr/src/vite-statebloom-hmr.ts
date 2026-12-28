@@ -14,8 +14,8 @@
 // own tree-shaking guarantee for the hook it installs). The proof is twofold: this file's `apply`
 // field (asserted directly in `vite-statebloom-hmr.test.ts`) and a production-build grep for the marker
 // string in `scripts/create-statebloom-smoke.mjs`'s scaffolded-project build step.
-import { transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';
-import { exportedState } from './exported-state.js';
+import { parseSync, transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';
+import { definesView, exportedState } from './exported-state.js';
 import { assertRuntimeCompatibility } from './runtime-compatibility.js';
 
 // Two named runtime helpers the injected code references — imported under reserved `__statebloom*` aliases
@@ -35,15 +35,6 @@ const FOOTER =
   // statically sees a direct `import.meta.hot.accept(` call — passing `import.meta.hot` to a helper
   // alone leaves the module non-accepting and every edit degrades to a full page reload.
   `\nif (import.meta.hot) { import.meta.hot.accept(); __statebloomAcceptHmr(import.meta.hot); }\n`;
-
-// A `defineView(` call at column 0 (optionally `export default`/`const x =`) runs when the module is
-// evaluated, so re-evaluating the module is the hot swap and the module can be its own HMR boundary.
-// An indented call lives inside a factory function (`export function defineX() { return defineView(…) }`):
-// re-evaluating the module only redefines the factory, never calls it, so a self-accepting boundary
-// there would silently keep the old template. Such modules get no footer; the update propagates to the
-// importer that calls the factory, which must accept it. The scaffold avoids factories for that reason.
-const TOP_LEVEL_DEFINE_VIEW =
-  /^(?:export\s+default\s+|(?:export\s+)?(?:const|let|var)\s+[\w$]+(?:\s*:[^=\n]+)?\s*=\s*)?defineView\s*(?:<[\s\S]*?>\s*)?\(/m;
 
 // A `defineView(` call, with or without explicit type arguments (`defineView<State>(…)`).
 const DEFINE_VIEW_CALL = /\bdefineView\s*[<(]/;
@@ -65,8 +56,15 @@ function wrapModule(code: string, id: string): { code: string; state: string[] }
   if (!isTransformableModule(id)) return null;
   if (!DEFINE_VIEW_CALL.test(code)) return null;
   if (code.includes(INSTALL_MARKER)) return null; // already injected — do not double-wrap
-  const isTopLevel = TOP_LEVEL_DEFINE_VIEW.test(code);
-  const state = isTopLevel ? exportedState(code) : [];
+  // A `defineView(` call at top level runs when the module is evaluated, so re-evaluating the module is
+  // the hot swap and the module can be its own HMR boundary. A call inside a factory function (`export
+  // function defineX() { return defineView(…) }`) does not: re-evaluating the module only redefines the
+  // factory, never calls it, so a self-accepting boundary there would silently keep the old template.
+  // Such modules get no footer; the update propagates to the importer that calls the factory, which must
+  // accept it. The scaffold avoids factories for that reason.
+  const { program } = parseSync('module.ts', code);
+  const isTopLevel = definesView(program);
+  const state = isTopLevel ? exportedState(program) : [];
   return { code: `${HEADER}${code}${isTopLevel && state.length === 0 ? FOOTER : ''}`, state };
 }
 
@@ -75,7 +73,7 @@ function wrapModule(code: string, id: string): { code: string; state: string[] }
  * without booting Vite. Returns the wrapped source for a module that calls `defineView`, or `null` to
  * leave the module untouched (not a JS/TS module under a `src/` directory, in `node_modules`, does not call `defineView`, or is
  * already wrapped — the marker guard keeps the transform idempotent). The accept footer is added only
- * when `defineView(` is called at module top level (see `TOP_LEVEL_DEFINE_VIEW`) and the module exports
+ * when `defineView(` is called at module top level (see `definesView`) and the module exports
  * no module-scope state (see `exportedState`): its importers would keep the old instances. Stateless per call — safe to
  * invoke repeatedly across many distinct modules within the same plugin instance/build (see the
  * "multiple component modules" coverage in `vite-statebloom-hmr.test.ts`).
