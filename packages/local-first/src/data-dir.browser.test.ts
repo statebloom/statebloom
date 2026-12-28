@@ -22,73 +22,79 @@ const CASES = [
   { type: chromium, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
   {
     type: chromium,
-    dataDir: 'opfs-ahp://notes-a',
-    databases: [],
-    directories: ['notes-a'],
-  },
-  {
-    type: chromium,
     dataDir: 'memfs2opfs://notes-a',
     databases: [],
     directories: ['notes-a'],
   },
   { type: firefox, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
+  { type: webkit, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
+];
+const POOL_CASES = [
+  {
+    type: chromium,
+    dataDir: 'opfs-ahp://notes-a',
+    databases: [],
+    directories: ['notes-a'],
+  },
   {
     type: firefox,
     dataDir: 'opfs-ahp://notes-a',
     databases: [],
     directories: ['notes-a'],
   },
-  { type: webkit, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
 ];
 
-// How long one boot of these cases may take. They start while other packages' suites load the machine.
-// On a hosted runner, creating the `opfs-ahp://` store took 4 s alone and 41 s then, near
+// How long one boot of these cases may take. They start while other suites load the machine. On a
+// hosted runner, creating the `opfs-ahp://` store took 4 s alone and 41 s then, near
 // `createStore`'s own 60 s, against 13 s for `idb://`. It writes the new database with synchronous
 // calls, which took Chromium nine times as long here as in a context with a profile on disk.
 const BOOT_LIMIT = scaled(60_000);
 
-// The cases run at once: each launches its own browser and opens its own storage, and one after
+const wipes = ({ type, dataDir, databases, directories }: (typeof CASES)[number]): void => {
+  const suite = browserSuite(type, served);
+
+  it(
+    `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
+    async () => {
+      const options = { bootTimeoutMs: BOOT_LIMIT, dataDir };
+      const page = await suite.tab();
+      await page.evaluate(async (options) => {
+        await harness.open(options);
+        await harness.write();
+        await harness.destroy();
+      }, options);
+      // The scan sees what a closed store leaves, where `removeDataDir` expects it.
+      expect(await page.evaluate(() => harness.stored())).toEqual({
+        databases,
+        directories,
+        hasMarker: true,
+        registered: [dataDir],
+      });
+
+      await page.evaluate(async (options) => {
+        await harness.open(options);
+        await harness.wipe();
+      }, options);
+      expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+
+      await page.evaluate(async (options) => {
+        await harness.open({ ...options, userId: 'user-b' });
+        await harness.destroy();
+      }, options);
+      expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
+    },
+    3 * BOOT_LIMIT + scaled(30_000) // three boots, and what is done between them
+  );
+};
+
+// These cases run at once: each launches its own browser and opens its own storage, and one after
 // another they took most of the package's test time in CI.
-describe.concurrent.each(CASES)(
-  'wipe() of $dataDir',
-  ({ type, dataDir, databases, directories }) => {
-    const suite = browserSuite(type, served);
+describe.concurrent.each(CASES)('wipe() of $dataDir', wipes);
 
-    it(
-      `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
-      async () => {
-        const options = { bootTimeoutMs: BOOT_LIMIT, dataDir };
-        const page = await suite.tab();
-        await page.evaluate(async (options) => {
-          await harness.open(options);
-          await harness.write();
-          await harness.destroy();
-        }, options);
-        // The scan sees what a closed store leaves, where `removeDataDir` expects it.
-        expect(await page.evaluate(() => harness.stored())).toEqual({
-          databases,
-          directories,
-          hasMarker: true,
-          registered: [dataDir],
-        });
-
-        await page.evaluate(async (options) => {
-          await harness.open(options);
-          await harness.wipe();
-        }, options);
-        expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
-
-        await page.evaluate(async (options) => {
-          await harness.open({ ...options, userId: 'user-b' });
-          await harness.destroy();
-        }, options);
-        expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
-      },
-      3 * BOOT_LIMIT + scaled(30_000) // three boots, and what is done between them
-    );
-  }
-);
+// These run alone, one after the other. This storage writes the most, and beside another case a
+// hosted runner was so slow that `wipe()` gave up after its 30 s, a limit of the product that no test
+// stretches.
+describe.each(POOL_CASES)('wipe() of $dataDir', wipes);
 
 describe('a store worker killed mid-write', () => {
   const suite = browserSuite(chromium, served);
