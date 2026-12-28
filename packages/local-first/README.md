@@ -726,7 +726,10 @@ The worker that holds the Web Lock for the `dataDir` leads and runs the store co
 their requests to it, and receive its events, over a `BroadcastChannel` named
 `statebloom:<dataDir>` (`multitab/`). Spellings of one browser directory, such as `idb://notes` and
 `idb://./notes`, share the lock and the channel, which the path without empty, `.` and `..` segments
-names (`multitab/runtime.data-dir.test.ts`). The channel has no authentication. Every script on the
+names (`multitab/runtime.data-dir.test.ts`). For a store in memory the name also has the workspace id,
+as `statebloom:<workspaceId>:memory://`. So a tab that opens another workspace on `memory://` leads a
+store core of its own, and tabs of one workspace share theirs (`multitab/runtime.workspace.test.ts`).
+The channel has no authentication. Every script on the
 same origin that knows the data directory name can read the deltas and acks sent to the other tabs and
 post requests, evictions included, as if it were one of them.
 
@@ -771,8 +774,8 @@ entry.
   rejects with `StoreRegistryError` (`failure` `'store-registry'`) and opens nothing, also for a
   `dataDir` of your own in browser storage. The library does not go on without the registry, because
   a signed-out user's store could then be opened again. The application chooses what follows: tell the
-  user, or boot with `memory://`. A wipe whose mark cannot be written deletes nothing, and `wipe()`
-  rejects.
+  user, or boot with `memory://`, where a tab of another workspace has a store of its own. A wipe whose
+  mark cannot be written deletes nothing, and `wipe()` rejects.
 
 A worker that drives its core without `createMultiTabRuntime` does not use the registry: its stores
 have no entry and none of these checks.
@@ -1987,8 +1990,9 @@ stamps, owner and intent log, and all of the above applies to it again.
   in memory and keeps every durable row, unsent writes included"). Use `'teardown'` for a workspace
   switch or an application dispose. Pass `'revoked'` only for a confirmed access withdrawal: it also
   deletes the workspace's rows, its `intents` rows and the intent quarantine from the engine, which
-  matters when the engine stays open afterwards. Tabs share a `memory://` engine only when they
-  share a store core through `createMultiTabRuntime`, whose leader skips a `'teardown'` while another
+  matters when the engine stays open afterwards. Tabs share a `memory://` engine only when they open
+  the same workspace and share a store core through `createMultiTabRuntime`. A tab of another workspace
+  gets an engine of its own, and syncs it itself. The leader skips a `'teardown'` while another
   tab is attached and always honours `'revoked'` (`multitab/leader.ts`). The `'revoked'` delete is a
   mistake on a workspace the user can still read, since it removes data other tabs are using.
 

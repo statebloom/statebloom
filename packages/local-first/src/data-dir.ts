@@ -119,6 +119,11 @@ export function isBrowserStorage(dataDir: string): boolean {
   return Boolean(browserPath(dataDir)?.path);
 }
 
+/** Whether PGlite keeps `dataDir` in memory: `memory://`, or a browser scheme with an empty path. */
+export function isInMemory(dataDir: string): boolean {
+  return dataDir === '' || dataDir.startsWith('memory://') || browserPath(dataDir)?.path === '';
+}
+
 /** The parts of a `dataDir` in browser storage; `undefined` for any other. */
 function browserPath(
   dataDir: string

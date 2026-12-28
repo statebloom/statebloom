@@ -188,6 +188,8 @@ export interface LeaderDeps {
    * dropped; the runtime gives up the election lock.
    */
   onEnd?: (wipeFailure?: string) => void;
+  /** What the liveness locks of this store's tabs are named after. Default: the boot's `dataDir`. */
+  scope?: string | undefined;
   /** Absent for a store without an entry in the registry. */
   store?: RegisteredStore | undefined;
 }
@@ -512,9 +514,10 @@ export function createLeader(deps: LeaderDeps): Leader {
   /** Resolves once no tab but `staying` holds a liveness lock of this store, or after
    *  {@link TABS_CLOSE_TIMEOUT_MS}. */
   async function otherTabsClosed(staying: string | undefined): Promise<void> {
-    if (!locks || dataDir === undefined) return;
-    const prefix = clientLockName(dataDir, '');
-    const stayingLock = staying === undefined ? undefined : clientLockName(dataDir, staying);
+    const scope = deps.scope ?? dataDir;
+    if (!locks || scope === undefined) return;
+    const prefix = clientLockName(scope, '');
+    const stayingLock = staying === undefined ? undefined : clientLockName(scope, staying);
     const { held = [] } = await locks.query();
     const freed = held.flatMap(({ name }) =>
       name?.startsWith(prefix) && name !== stayingLock

@@ -38,7 +38,7 @@ import type {
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
 import { claimMarkedStore, removeMarkedStore } from './marked-store.js';
-import { channelName, clientLockName } from './names.js';
+import { channelName, clientLockName, lockScope } from './names.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { channelMessageSchema } from './protocol.js';
 import { electLeader, type Election } from './election.js';
@@ -121,6 +121,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   let ended = false;
   let wipeFailure: string | undefined;
   let dataDir = deps.dataDir ?? 'memory://';
+  let scope = dataDir; // what the locks and the channel are named after
   let bootRequest: StoreBoot | undefined;
   let store: BootedStore | undefined; // none for a store without an entry, such as one in memory
   // Set while the tab holds the election lock and looks its store up again.
@@ -184,6 +185,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
         createCore,
         locks,
         onEnd: end,
+        scope,
         store: store && {
           entry: {
             ...store.entry,
@@ -275,12 +277,12 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   const start = (channel: ChannelLike | undefined): void => {
     started = true;
     activeChannel = channel;
-    election = electLeader(dataDir, deps.locks, elected);
+    election = electLeader(scope, deps.locks, elected);
     if (ended) return; // elected at once, without Web Locks, and no core could be created
     if (!leader && channel) {
       // Election did not resolve synchronously: relay as a follower until we (maybe) acquire it.
       const liveness = deps.locks && {
-        lockName: clientLockName(dataDir, clientId),
+        lockName: clientLockName(scope, clientId),
         locks: deps.locks,
       };
       follower = createFollower({
@@ -359,7 +361,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       if (disposing) return;
       bootRequest = { ...req, dataDir };
       buffer.splice(position, 0, bootRequest);
-      start(deps.openChannel?.(channelName(dataDir)));
+      scope = lockScope(dataDir, req.workspaceId);
+      start(deps.openChannel?.(channelName(scope)));
     };
     if (req.dataDir !== undefined && !isBrowserStorage(req.dataDir)) {
       dataDir = req.dataDir;
