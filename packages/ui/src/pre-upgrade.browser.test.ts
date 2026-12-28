@@ -34,6 +34,7 @@ const LIMIT = 8;
 const UNRESERVED = [
   'sb-accordion',
   'sb-breadcrumb',
+  'sb-callout',
   'sb-checkbox-group',
   'sb-command',
   'sb-data-list',

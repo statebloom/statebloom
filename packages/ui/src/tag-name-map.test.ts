@@ -10,6 +10,7 @@ import type { ButtonElement } from './button.js';
 import type { CardElement } from './card.js';
 import type { CheckboxGroupElement } from './checkbox-group.js';
 import type { DataListElement } from './data-list.js';
+import type { CalloutElement } from './callout.js';
 import type { EmptyStateElement } from './emptyState.js';
 import type { ErrorStateElement } from './errorState.js';
 import type { ItemElement } from './item.js';
@@ -45,6 +46,7 @@ describe('HTMLElementTagNameMap', () => {
       true satisfies Equals<HTMLElementTagNameMap['sb-card'], CardElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-checkbox-group'], CheckboxGroupElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-data-list'], DataListElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-callout'], CalloutElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-empty-state'], EmptyStateElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-error-state'], ErrorStateElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-item'], ItemElement>,

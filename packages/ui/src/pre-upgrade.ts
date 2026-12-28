@@ -126,6 +126,8 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { part: '> [data-card-media]:is(img, video)', style: cover },
     { part: '> [data-card-media] :is(img, video)', style: cover },
   ],
+  // Its text wraps, and its action is set by a script.
+  callout: [],
   // Its options are data that a script sets.
   'checkbox-group': [],
   checkbox: [

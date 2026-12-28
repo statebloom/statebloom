@@ -682,6 +682,34 @@ export const SCENARIOS = {
       { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
     ),
   ],
+  callout: [
+    reading('the tone, the title and the text are read', [read()], {
+      lines: [
+        ['Warning'],
+        ['Your trial ends in 3 days'],
+        ['Payment needed', h4],
+        ['Update payment', say.button],
+      ],
+    }),
+    operation('Tab reaches the actions and each close button', [tour()], {
+      stops: [
+        ['Update payment', say.button],
+        ['Remind me later', say.button],
+        ['Dismiss', say.button],
+        ['Dismiss', say.button],
+      ],
+    }),
+    announcement(
+      'a callout that answers an action is heard once, with its tone',
+      [focus('button|Save'), press('Enter', LIVE)],
+      { once: 'Invitation sent', page: '/fixture.html?case=callout' }
+    ),
+    announcement(
+      'rendering it again says nothing',
+      [focus('button|Render again'), press('Enter', LIVE)],
+      { never: ['Invitation sent'], page: '/fixture.html?case=callout' }
+    ),
+  ],
   'number-input': [
     operation('Tab reads each field by name, with its value, and no step button', [tour()], {
       stops: [

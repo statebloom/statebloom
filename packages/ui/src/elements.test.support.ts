@@ -2,6 +2,7 @@
 // shares (`elements.test.ts`, `elements.a11y.test.ts`).
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
+import { defineCallout } from './callout.js';
 import { defineCard } from './card.js';
 import { defineDataList } from './data-list.js';
 import { defineEmptyState } from './emptyState.js';
@@ -20,6 +21,7 @@ export type AnyElement = HTMLElement & { readonly updateComplete: Promise<void> 
 type Tag =
   | 'sb-badge'
   | 'sb-breadcrumb'
+  | 'sb-callout'
   | 'sb-card'
   | 'sb-data-list'
   | 'sb-empty-state'
@@ -84,6 +86,13 @@ export const FIXTURES: readonly Fixture[] = [
     'nav',
     [{ items: crumbs, label: 'Location' }, 'Reports'],
     [{ items: [crumbs[0]!, { href: '#q', label: 'Quarterly' }], label: 'Location' }, 'Quarterly']
+  ),
+  fixture(
+    'sb-callout',
+    defineCallout,
+    '[data-tone]',
+    [{ heading: 'Saved' }, 'Saved'],
+    [{ heading: 'Not saved' }, 'Not saved']
   ),
   fixture(
     'sb-card',

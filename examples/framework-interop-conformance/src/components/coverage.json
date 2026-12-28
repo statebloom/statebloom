@@ -7,6 +7,7 @@
   "sb-badge": {},
   "sb-breadcrumb": { "events": ["item-activate"] },
   "sb-button": { "events": ["click"] },
+  "sb-callout": { "events": ["dismiss"] },
   "sb-card": {},
   "sb-checkbox": { "events": ["change", "input"] },
   "sb-checkbox-group": { "events": ["change", "input"] },

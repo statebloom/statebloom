@@ -45,6 +45,8 @@ describe('the Tailwind entry', () => {
     );
     expect(built.status, built.stderr).toBe(0);
     expect(hasRule(built.stdout, 'bg-success-strong')).toBe(true);
+    // `callout()`: its classes are only in its own module.
+    expect(hasRule(built.stdout, '[overflow-wrap:anywhere]')).toBe(true);
     expect(hasRule(built.stdout, 'state-checked:bg-accent-soft')).toBe(true);
   });
 

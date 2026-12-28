@@ -1224,6 +1224,9 @@
   .text-start {
     text-align: start;
   }
+  .align-top {
+    vertical-align: top;
+  }
   .font-\[family-name\:inherit\] {
     font-family: inherit;
   }
@@ -1286,6 +1289,9 @@
   .font-semibold {
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
+  }
+  .\[overflow-wrap\:anywhere\] {
+    overflow-wrap: anywhere;
   }
   .break-words {
     overflow-wrap: break-word;

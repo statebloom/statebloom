@@ -438,6 +438,159 @@
           }
         },
         {
+          "name": "sb-callout",
+          "description": "Default tag registered by `defineCallout()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "tone",
+              "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
+              "default": "'neutral'",
+              "value": {
+                "kind": "plain",
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+              }
+            },
+            {
+              "name": "heading",
+              "description": "The title. An attribute takes text; the property also takes a template or a DOM element.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "description",
+              "description": "Text under the title. The property also takes a template or a DOM element.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "heading-level",
+              "description": "Makes the title a heading of this rank, 2 to 6, the one that follows the page's outline. Without it the title is plain text, since not every message starts a section.",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "announce",
+              "description": "Announce the message, politely, when it appears and when a render changes its text. Set it on a callout that answers something the user did; one that is in the page as it loads is read in place. The action is not announced.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "dismissible",
+              "description": "Shows a close button.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "tone",
+                "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+              },
+              {
+                "name": "heading",
+                "description": "The title. An attribute takes text; the property also takes a template or a DOM element.",
+                "type": "string | ElementContent | undefined"
+              },
+              {
+                "name": "description",
+                "description": "Text under the title. The property also takes a template or a DOM element.",
+                "type": "string | ElementContent | undefined"
+              },
+              {
+                "name": "headingLevel",
+                "description": "Makes the title a heading of this rank, 2 to 6, the one that follows the page's outline. Without it the title is plain text, since not every message starts a section.",
+                "type": "number | undefined"
+              },
+              {
+                "name": "announce",
+                "description": "Announce the message, politely, when it appears and when a render changes its text. Set it on a callout that answers something the user did; one that is in the page as it loads is read in place. The action is not announced.",
+                "type": "boolean"
+              },
+              {
+                "name": "dismissible",
+                "description": "Shows a close button.",
+                "type": "boolean"
+              },
+              {
+                "name": "action",
+                "description": "Trailing controls, such as one or two `<button>`s.",
+                "type": "ElementContent | undefined"
+              },
+              {
+                "name": "returnFocus",
+                "description": "Where focus goes when the callout is closed while it has the focus. Without it, or when the result cannot take focus, it goes to the next Tab stop, else the one before, else `<main>`.",
+                "type": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<CalloutMessages> | undefined"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "dismiss",
+                "description": "bubbles: true, cancelable: true, composed: true",
+                "type": "CustomEvent"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-card",
           "description": "Default tag registered by `defineCard()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [

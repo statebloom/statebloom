@@ -16,6 +16,7 @@ const {
   breadcrumb,
   button,
   card,
+  callout,
   checkbox,
   checkboxGroup,
   dataList,
@@ -165,6 +166,9 @@ const callbacks: {
       exactly<Event>()(event);
     },
     onInput: (value) => exactly<string | readonly [string, string]>()(value),
+  },
+  callout: {
+    onDismiss: (_detail, event) => exactly<CustomEvent<null>>()(event),
   },
   declarativeForm: {
     onDraftChange: (draft, event) => {
@@ -330,6 +334,16 @@ const rejected: { [F in Factory]: () => void } = {
     declarativeForm({ ...form, hideCancel: 'yes' });
     // @ts-expect-error -- `submitLabel` and the rest are required
     declarativeForm({ submitLabel: 'Save' });
+  },
+  callout: () => {
+    // @ts-expect-error -- no such option
+    callout({ heading: 'Saved', nope: 1 });
+    // @ts-expect-error -- not a tone
+    callout({ heading: 'Saved', tone: 'error' });
+    // @ts-expect-error -- not a heading level
+    callout({ heading: 'Saved', headingLevel: 1 });
+    // @ts-expect-error -- `heading` is required
+    callout({});
   },
   emptyState: () => {
     // @ts-expect-error -- no such option

@@ -2,6 +2,7 @@
 // `/fixture.html?case=<name>`. Built beside the gallery by build-fixture.mjs.
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
+import { callout } from '@statebloom/ui/callout';
 import { dialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/emptyState';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
@@ -38,6 +39,23 @@ const CASES: Record<string, () => TemplateResult> = {
       );
     });
     return html`${button({ onClick: () => empty.set(true) }, 'Filter members')}
+    ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
+  },
+  // A callout that answers an action is announced once, and not again by the next render.
+  callout: () => {
+    const saved = signal(false);
+    const renders = signal(0);
+    const host = document.createElement('div');
+    effect(() => {
+      const count = renders();
+      render(
+        saved()
+          ? callout({ announce: true, heading: 'Invitation sent', tone: 'success' })
+          : html`<p>No invitation yet (${count})</p>`,
+        host
+      );
+    });
+    return html`${button({ onClick: () => saved.set(true) }, 'Save')}
     ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
   },
   // One click shows a spinner and raises a toast; both are heard.

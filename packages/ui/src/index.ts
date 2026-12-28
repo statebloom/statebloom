@@ -29,6 +29,7 @@ export * from './badge.js';
 // and target-size reasoning.
 export * from './breadcrumb.js';
 export * from './button.js';
+export * from './callout.js';
 export * from './card.js';
 // Key/value definition-list primitive: a semantic `<dl>` with `<dt>`/`<dd>` pairs as direct siblings
 // (no wrapping `<div>`, to avoid a `display: contents` requirement; see `data-list.ts`'s file

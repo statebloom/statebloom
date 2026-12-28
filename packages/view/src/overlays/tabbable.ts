@@ -1,7 +1,7 @@
 // Which elements Tab reaches, for the overlays that place or move focus themselves: the modal
 // overlay's initial focus and the order its focus trap moves through (`tabOrder`, `nextTabStop`),
-// and the popover's initial focus. Internal: not
-// re-exported from `overlays/index.ts` or the package barrel.
+// and the popover's initial focus. `tabOrder`
+// is also on `overlays/index.ts`, for elements of other packages; the rest is internal.
 //
 // A selector alone cannot answer it. `input:not([disabled])` matches `<input type="hidden">`, and no
 // selector sees `tabindex="-1"` on a native control, a `hidden`, `display: none` or closed

@@ -36,6 +36,16 @@ describe('accessibility of the elements', () => {
       'Results',
       () => mountElement('sb-pagination', { label: 'Results', page: 1, pageCount: 2 }),
     ],
+    [
+      'heading',
+      'Offline',
+      () => mountElement('sb-callout', { heading: 'Offline', headingLevel: 3 }),
+    ],
+    [
+      'button',
+      'Dismiss',
+      () => mountElement('sb-callout', { dismissible: true, heading: 'Saved' }),
+    ],
     ['heading', 'No crews', () => mountElement('sb-empty-state', { heading: 'No crews' })],
     ['progressbar', 'Upload', () => mountElement('sb-progress', { label: 'Upload' })],
     [

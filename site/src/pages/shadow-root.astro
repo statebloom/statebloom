@@ -49,10 +49,10 @@ const field = exampleFromText(fieldSource, FIELD, 'field');
 
   <CodeBlock lang="ts" code={callout} />
 
-  <CodeBlock lang="html" code={`<docs-callout>
+  <CodeBlock lang="html" code={`<docs-notice>
   <h3 slot="heading">Storage is almost full</h3>
   <p>Delete old files to make room.</p>
-</docs-callout>`} />
+</docs-notice>`} />
 
   <ul>
     <li>
@@ -139,10 +139,10 @@ shadow: shadowRoot({ styles: [sheet, own] }),`} />
     <li>the tag itself, which wins over the rules for <code>:host</code>;</li>
     <li>
       a part the template names with <code>part="body"</code>, as
-      <code>docs-callout::part(body)</code>;
+      <code>docs-notice::part(body)</code>;
     </li>
     <li>
-      a state from <code>cssStates</code>, as <code>docs-callout:state(closed)</code>. Inside, the same
+      a state from <code>cssStates</code>, as <code>docs-notice:state(closed)</code>. Inside, the same
       state is <code>:host(:state(closed))</code>.
     </li>
   </ul>

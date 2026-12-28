@@ -12,4 +12,7 @@ document.querySelector('sb-error-state')!.addEventListener('action-activate', (e
 });
 ```
 
+It is always `role="alert"`, so it is announced at once. For a message that is no failure, or one the user
+can close, use [`sb-callout`](/components/callout/).
+
 ## Framework

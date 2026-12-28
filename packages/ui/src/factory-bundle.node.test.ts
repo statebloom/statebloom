@@ -47,6 +47,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-breadcrumb': ui('breadcrumb'),
   'sb-button': ui('button'),
   'sb-card': ui('card'),
+  'sb-callout': ui('callout', 'CalloutElement'),
   'sb-checkbox': ui('checkbox', 'CheckboxElement'),
   'sb-checkbox-group': ui('checkboxGroup', 'CheckboxGroupElement'),
   'sb-combobox': view('/overlays', 'combobox', 'ComboboxElement'),

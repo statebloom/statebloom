@@ -74,7 +74,7 @@ describe('a view with a shadow root', () => {
 
 describe('the callout of the docs', () => {
   it('shows live children, toggles from the keyboard and tells the page with a state', async () => {
-    const el = document.createElement('docs-callout');
+    const el = document.createElement('docs-notice');
     document.body.append(el);
     const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     const slot = body.querySelector('slot')!;

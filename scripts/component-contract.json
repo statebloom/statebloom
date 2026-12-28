@@ -42,6 +42,11 @@
       "native": ["click"],
       "authored": true
     },
+    "sb-callout": {
+      "attributes": ["tone", "heading", "description", "heading-level", "announce", "dismissible"],
+      "properties": ["action", "returnFocus"],
+      "events": ["dismiss"]
+    },
     "sb-card": { "attributes": ["size", "tone"] },
     "sb-checkbox": {
       "attributes": [

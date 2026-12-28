@@ -71,6 +71,19 @@ export const COMPONENT_MAP = {
       ],
     },
   },
+  callout: {
+    elements: ['sb-callout'],
+    exports: {
+      '@statebloom/ui/callout': [
+        'callout',
+        'calloutClass',
+        'defineCallout',
+        'CalloutOptions',
+        'CalloutTone',
+      ],
+    },
+    related: ['error-state', 'toast', 'empty-state'],
+  },
   card: {
     elements: ['sb-card'],
     exports: { '@statebloom/ui/card': ['card', 'cardClass', 'defineCard', 'CardOptions'] },
@@ -209,7 +222,7 @@ export const COMPONENT_MAP = {
         'ErrorStateTestIds',
       ],
     },
-    related: ['empty-state'],
+    related: ['callout', 'empty-state'],
   },
   'file-input': {
     elements: ['sb-file-input'],

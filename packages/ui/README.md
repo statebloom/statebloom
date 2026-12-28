@@ -116,6 +116,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
 | `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
 | `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`         |
+| `callout`           | element           | `defineCallout`, `callout`, `calloutClass`                                                                                                                        | `sb-callout`        |
 | `card`              | template, element | `card`, `cardClass`, `defineCard`                                                                                                                                 | `sb-card`           |
 | `data-list`         | template, element | `dataList`, `dataListClass`, `defineDataList`                                                                                                                     | `sb-data-list`      |
 | `emptyState`        | template, element | `emptyState`, `emptyStateClass`, `defineEmptyState`                                                                                                               | `sb-empty-state`    |
@@ -154,6 +155,7 @@ choice of markup arrangement is `layout` and a choice of outline is `shape`. The
 | `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `destructive` |                                        |
 | `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
 | `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
+| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
 | `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
 | `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
 | `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`           |                                        |
@@ -222,6 +224,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                                                    | none           |
 | `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
 | `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-callout`          | none                                                 | `data-callout-text` `data-tone`                                                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
 | `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                      | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
@@ -1868,6 +1871,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-badge`         | `tone`, `label`                                                                                                 |                                                                      |                                                                    |
 | `sb-breadcrumb`    | `label`                                                                                                         | **`items`**                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
 | `sb-card`          | `size`, `tone`                                                                                                  |                                                                      |                                                                    |
+| `sb-callout`       | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                | `action`, `returnFocus`; rich `heading` and `description`            | `dismiss`; cancel to keep it open                                  |
 | `sb-data-list`     |                                                                                                                 | **`items`**                                                          |                                                                    |
 | `sb-empty-state`   | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                   |                                                                    |
 | `sb-error-state`   | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
@@ -1905,8 +1909,8 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 - `hidden` on the tag hides the component.
 - The role and the name are on the component's own node, inside the tag for a rendering element, so an
   `aria-label` on the tag names nothing.
-- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>` and an `<sb-empty-state>` with `announce`
-  speak as their template functions do. Moving one in the page does not repeat what it said.
+- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
+  `announce`, speak as their template functions do. Moving one in the page does not repeat what it said.
 
 ## Headings in `emptyState` and `item`
 
@@ -1931,6 +1935,29 @@ empty when the page opens.
 Both speak through the shared live regions of `announce()` from `@statebloom/view`, since a live region
 that enters the page together with its text is often not read. An application whose first announcement
 comes right after it starts calls `mountAnnouncer()` from `@statebloom/view/announcer` at startup.
+
+## `callout`: a message that stays in the page
+
+`<sb-callout>` and `callout()` show a title, an optional `description`, one or two buttons in `action` and,
+with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `destructive`. Each
+has its own icon and a hidden word from the message catalog, so the tones do not differ by color alone. The
+title is plain text unless `headingLevel` makes it a heading.
+
+```ts
+callout({ tone: 'warning', heading: 'Your trial ends in 3 days' });
+callout({ tone: 'success', heading: 'Invitation sent', announce: true, dismissible: true });
+```
+
+There is no `alert()`, since a factory of that name passes the type check without its import and opens the
+browser's own alert. The callout is no live region and is silent unless you set `announce`. With it, the
+text is spoken once, politely, when the callout appears and when a render changes it. Set it on a message
+that answers something the user did. For a load that failed and offers Retry, use
+`errorState({ layout: 'banner' })`, which is always an alert.
+
+The close button fires a cancelable `dismiss` and then sets `hidden` on the tag, so the callout stays closed
+across renders. Set `hidden = false` to show it again. If the focus was inside, or nowhere, it moves to what
+`returnFocus()` returns, else to the next Tab stop after the callout, else to the one before, else to
+`<main>`. Focus that is elsewhere does not move. `callout()` returns the `<sb-callout>` tag.
 
 ## `rejectNotice` and `syncStatus`: telling the user where their changes are
 

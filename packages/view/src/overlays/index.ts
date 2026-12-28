@@ -14,6 +14,10 @@ export {
   type OverlayPlacement,
   type OverlaySize,
 } from './overlay-element.js';
+// Where Tab goes and focus without scrolling, for an element that closes itself and has to leave
+// focus somewhere (`sb-callout` of `@statebloom/ui`).
+export { tabOrder } from './tabbable.js';
+export { focusTransiently } from '../transient-focus.js';
 export { PopoverElement, POPOVER_DEFAULT_TAG, definePopover } from './popover-element.js';
 export { TooltipElement, TOOLTIP_DEFAULT_TAG, defineTooltip } from './tooltip-element.js';
 export { MenuElement, MENU_DEFAULT_TAG, defineMenu } from './menu-element.js';

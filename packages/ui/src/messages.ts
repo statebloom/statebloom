@@ -13,6 +13,19 @@ export interface BreadcrumbMessages {
   readonly label: string;
 }
 
+/** Text of `callout()` and `<sb-callout>`. The tone words are hidden and read before the title. */
+export interface CalloutMessages {
+  /** Before the title of a `destructive` callout. */
+  readonly destructive: string;
+  /** The close button. */
+  readonly dismiss: string;
+  readonly info: string;
+  /** Before the title of a `neutral` callout. */
+  readonly neutral: string;
+  readonly success: string;
+  readonly warning: string;
+}
+
 /** Text of `checkboxGroup()` and `<sb-checkbox-group>`. */
 export interface CheckboxGroupMessages {
   /** The checkbox that checks every item. */
@@ -178,6 +191,7 @@ export interface SyncStatusMessages {
 declare module '@statebloom/view/messages' {
   interface MessageCatalog {
     readonly breadcrumb: BreadcrumbMessages;
+    readonly callout: CalloutMessages;
     readonly checkboxGroup: CheckboxGroupMessages;
     readonly datePicker: DatePickerMessages;
     readonly declarativeForm: DeclarativeFormMessages;

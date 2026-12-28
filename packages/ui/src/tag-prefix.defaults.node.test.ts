@@ -14,6 +14,7 @@ import { defineBreadcrumb } from './breadcrumb.js';
 import { defineButton } from './button.js';
 import { defineCard } from './card.js';
 import { defineDataList } from './data-list.js';
+import { defineCallout } from './callout.js';
 import { defineEmptyState } from './emptyState.js';
 import { defineErrorState } from './errorState.js';
 import { defineItem } from './item.js';
@@ -50,6 +51,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineCard, ['card']],
   [defineCheckboxGroup, ['checkbox-group']],
   [defineDataList, ['data-list']],
+  [defineCallout, ['callout']],
   [defineEmptyState, ['empty-state']],
   [defineErrorState, ['error-state']],
   [defineItem, ['item']],

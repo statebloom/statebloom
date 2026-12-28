@@ -36,6 +36,7 @@ export const ROWS = [
   row('sb-button', { roles: [['button', 'Save']] }),
   authored('sb-button', { roles: [['button', 'Publish']] }),
   row('sb-card', { text: 'Plan details' }),
+  row('sb-callout', { roles: [['button', 'Dismiss']], text: 'Invite someone.' }),
   row('sb-checkbox', { roles: [['checkbox', 'Accept terms']], entries: { terms: ['on'] } }),
   authored('sb-checkbox', { roles: [['checkbox', 'Newsletter']], entries: { news: ['weekly'] } }),
   row('sb-checkbox-group', {

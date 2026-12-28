@@ -7,6 +7,14 @@ const changes = (count: number): string => (count === 1 ? '1 Änderung' : `${cou
 
 export const de: MessageCatalog = {
   breadcrumb: { label: 'Navigationspfad' },
+  callout: {
+    destructive: 'Fehler',
+    dismiss: 'Schließen',
+    info: 'Information',
+    neutral: 'Hinweis',
+    success: 'Erfolg',
+    warning: 'Warnung',
+  },
   checkboxGroup: { selectAll: 'Alle auswählen' },
   combobox: {
     empty: 'Keine Treffer',

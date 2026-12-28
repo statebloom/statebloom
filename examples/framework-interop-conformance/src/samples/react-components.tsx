@@ -80,6 +80,17 @@ export const Button = () => (
   // docgen-example:end button
 );
 
+export const Callout = () => (
+  // docgen-example:start callout
+  <sb-callout
+    dismissible
+    heading="Your trial ends in 3 days"
+    ondismiss={() => save('trial')}
+    tone="warning"
+  />
+  // docgen-example:end callout
+);
+
 export const Card = () => (
   // docgen-example:start card
   <sb-card size="sm">

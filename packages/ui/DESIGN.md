@@ -161,6 +161,24 @@ not justify a wider options surface. `buttonBase`'s `gap-2` spaces any icon and 
 and leaves a text-only button unchanged. `size: 'sm'` icons (16px) match the button's
 `text-sm`/`text-base` type scale.
 
+## callout.ts
+
+**The name.** Other libraries call this an alert. A factory `alert()` would pass the type check without its
+import and open `window.alert`, and the word promises `role="alert"`, which this component does not have.
+
+**Not an alert and not a live region.** A region that enters the page together with its text is often not
+read, and a message that is in the page as it loads should be read in place. `announce` sends the text to the
+shared polite region, as in the empty state. An urgent failure is `errorState()`.
+
+**Its own glyphs.** Every other icon of the package is a name in the host's catalog (`icon()`). A callout
+from plain HTML has to show its tone without one, and the shape of the glyph is what tells the tones apart
+without color, so `callout-icons.ts` draws them.
+
+**Closing.** The element sets `hidden` on its own tag and does not remove itself, since the tag is the
+host's. Focus moves when it was inside the callout or on nothing: WebKit does not focus a button that is
+clicked, so after a click there is no focus to lose and `<body>` would be left. The places are found before
+`dismiss` is fired, because a listener may remove the callout.
+
 ## card.ts
 
 A region is a child of the card with a hook attribute, and the card styles it with a variant on its own
@@ -455,6 +473,9 @@ a frame, which a hidden tab does not deliver.
 be the inner `<dialog>` rather than the host node that has to leave.
 
 ## errorState.ts
+
+The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
+Retry: it is always `role="alert"`, and a callout never is.
 
 Error State uses the `danger-*` tokens rather than the `destructive` alias, because `destructive` is
 reserved for destructive actions such as delete or revoke, and an error is a status verdict.

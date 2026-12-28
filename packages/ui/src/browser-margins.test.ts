@@ -52,6 +52,7 @@ import { dataList, defineDataList } from './data-list.js';
 import { datePicker, defineDatePicker } from './date-picker.js';
 import { alertDialog, dialog } from './dialog.js';
 import { drawer } from './drawer.js';
+import { callout, defineCallout } from './callout.js';
 import { defineEmptyState, emptyState } from './emptyState.js';
 import { defineErrorState, errorState } from './errorState.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
@@ -416,6 +417,22 @@ const scenes: Record<string, Scene> = {
   },
   drawer: () => {
     cleanups.push(drawer({ ...dialogContent, placement: 'inline-end' }).destroy);
+  },
+  callout: (host) => {
+    defineCallout();
+    render(
+      html`${callout({
+        heading: 'Plain title',
+        description: 'It shows here.',
+        action: button({}, 'Undo'),
+        dismissible: true,
+      })}
+      ${([2, 3, 4, 5, 6] as const).map((headingLevel) =>
+        callout({ heading: 'Heading', headingLevel, tone: 'info' })
+      )}`,
+      host
+    );
+    host.append(element('sb-callout', { heading: 'Element', description: 'It shows here.' }));
   },
   'empty-state': (host) => {
     defineEmptyState();

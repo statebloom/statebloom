@@ -26,6 +26,7 @@ import {
 } from '@statebloom/view';
 import { cn } from './cn.js';
 import { button } from './button.js';
+import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 
 /** Layout of `errorState()`: an inline banner or a full page. The `layout` axis selects arrangement;
  * `variant` is the naming spine's visual weight (`primary`/`outline`/`ghost`/`subtle`). */
@@ -99,8 +100,7 @@ export interface ErrorStateOptions extends Omit<
 // forced-colors-safe channels (border-style and text-decoration-line are not color-adjusted); `page`
 // gets `underline` since it already carries `font-medium` as its weight signal.
 const errorStateLayouts: Record<ErrorStateLayout, string> = {
-  banner:
-    'rounded-control bg-danger-soft p-3 text-sm text-danger-soft-text forced-colors:border forced-colors:border-dashed',
+  banner: `${INLINE_MESSAGE_CLASS} bg-danger-soft text-danger-soft-text forced-colors:border forced-colors:border-dashed`,
   page: 'p-8 text-center font-medium text-danger-soft-text forced-colors:underline',
 };
 
@@ -133,7 +133,8 @@ function errorStateActionButton(
 }
 
 /**
- * The generic ErrorState primitive:
+ * The generic ErrorState primitive, for something that failed and is announced at once. A message
+ * that stays in the page and is no failure, or one the user can close, is `callout()`.
  *
  * ```ts
  * errorState({ message: i18n.t('members.error'), testId: 'member.error' });

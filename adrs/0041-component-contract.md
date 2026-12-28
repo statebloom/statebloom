@@ -227,7 +227,7 @@ second otherwise. While the document is loading it waits for its end tag before 
 - `sb-card` and `sb-badge` have no control. Their children are their content, as today. A child of
   `sb-card` with `data-card-media`, `data-card-header`, `data-card-body` or `data-card-footer` is a region,
   which the card styles where it is.
-- An element that renders regions (item, empty state, error state) takes text through attributes and
+- An element that renders regions (callout, item, empty state, error state) takes text through attributes and
   rich content through properties.
 - Children that an element cannot use are left in place and reported by a coded diagnostic in
   development. `<sb-button>Save</sb-button>` is the common case, and its message gives both correct
@@ -270,7 +270,8 @@ additions in place; it does not make a captured copy of the children follow the 
   events reach the host from the inner control as the browser sends them.
 - Other events are `CustomEvent`s in kebab-case, named for what changed or what the user acted on, with
   a typed `detail` object: `page-change`, `row-activate`, `overlay-close`. The hyphen keeps them clear
-  of native names.
+  of native names. The one exception is `dismiss` of `sb-callout`: no element of the platform fires it, and
+  cancelling it keeps the callout.
 - Writing from code fires nothing.
 - **Published elements have no `on…` properties.** Frameworks turn such a property into a listener and
   drop it (ADR-0017). A function whose result the element needs is a property named for what it does:
@@ -349,6 +350,7 @@ tag's own attributes.
 | `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                |                               | (children are content)                           | `badge()`           |
 | `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                    | `item-activate`               |                                                  | `breadcrumb()`      |
 | `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                | native `click`                | `<button>`, `<a href>`                           | `button()`          |
+| `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                      | `dismiss`                     |                                                  | `callout()`         |
 | `sb-card`             | `size`, `tone`                                                                                                                                                      |                                                                                                |                               | (children are content)                           | `card()`            |
 | `sb-checkbox`         | field attributes without `hint`; `checked`, `layout`                                                                                                                | `indeterminate`                                                                                | `input`, `change`             | `<input type="checkbox">`                        | `checkbox()`        |
 | `sb-checkbox-group`   | `label`, `name`, `disabled`, `required`, `layout`, `select-all-label`                                                                                               | **`items`**, `value`                                                                           | `input`, `change`             |                                                  | `checkboxGroup()`   |

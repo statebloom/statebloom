@@ -23,6 +23,8 @@ type ReactProps<E> = Options<E> &
     [event: `on${string}-${string}`]: Listener<E, CustomEvent<any>> | undefined;
     'defer-hydration'?: boolean;
     onchange?: Listener<E, Event>;
+    // `sb-callout` fires it: the one event of an element without a hyphen (ADR-0041 §5).
+    ondismiss?: Listener<E, CustomEvent<null>>;
     oninput?: Listener<E, Event>;
   };
 type ReactElements = { [T in Tag]: ReactProps<HTMLElementTagNameMap[T]> };

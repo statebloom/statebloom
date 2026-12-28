@@ -80,6 +80,15 @@ const rows: readonly Row[] = [
     read: label('nav'),
     tag: 'sb-breadcrumb',
   },
+  {
+    options: { dismissible: true, heading: 'Saved' },
+    english: 'Dismiss',
+    german: 'Schließen',
+    own: { dismiss: 'Hide' },
+    ownText: 'Hide',
+    read: label('button'),
+    tag: 'sb-callout',
+  },
   control('sb-checkbox', { label: 'Terms' }),
   {
     options: { items: [{ label: 'Free', value: 'free' }], label: 'Plans' },

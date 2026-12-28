@@ -18,7 +18,7 @@ const styles = `
 `;
 
 export const Callout = defineView({
-  tag: 'docs-callout',
+  tag: 'docs-notice',
   cssStates: { closed: false },
   shadow: shadowRoot({ styles }),
   state: (_inputs, host) => {

@@ -497,8 +497,9 @@ consumes it. The checks of token names at the end of the list cover more. The pu
 - **Inline `<svg>`** — inline `<svg>` markup; icons come from the
   shared registry via `icon('Name', opts)`. Exempt by role: the
   registry itself (`packages/view/src/icon.ts`), the data-driven
-  polyline primitive `packages/ui/src/sparkline.ts`, and `*.test.ts` files (a11y/render tests assert against
-  rendered `<svg>` output).
+  polyline primitive `packages/ui/src/sparkline.ts`, the tone glyphs of `sb-callout`
+  (`packages/ui/src/callout-icons.ts`, which must show without a host's catalog), and `*.test.ts` files
+  (a11y/render tests assert against rendered `<svg>` output).
 - **z-index** — raw `z-*` / `z-[...]` utilities outside the six named layer tiers below.
 - **Theme key** — a named `z-<name>` or `shadow-<name>` class (with or without a variant) that
   compiles to nothing. The guard compiles every such class in shipped source with Tailwind, against
