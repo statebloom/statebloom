@@ -24,6 +24,7 @@ function release(root: string, ...args: string[]) {
     cpSync(join(REPO_ROOT, 'scripts', dir), join(root, 'scripts', dir), { recursive: true });
   }
   cpSync(join(REPO_ROOT, 'site/scripts/lib'), join(root, 'site/scripts/lib'), { recursive: true });
+  cpSync(join(REPO_ROOT, 'pnpm-workspace.yaml'), join(root, 'pnpm-workspace.yaml'));
   for (const { dir } of readWorkspaceManifests(REPO_ROOT).values()) {
     cpSync(join(REPO_ROOT, dir, 'package.json'), join(root, dir, 'package.json'));
   }
