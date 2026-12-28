@@ -313,7 +313,8 @@ describe.concurrent.each([{ type: chromium }, { type: firefox }, { type: webkit 
 
     it(
       `refuses it, to a second tab and later, and keeps its unsent write in ${type.name()}`,
-      async () => {
+      // The imported `expect` polls for the current test, which any concurrent test clears as it ends.
+      async ({ expect }) => {
         const first = await suite.tab();
         const second = await suite.tab();
         const bootTimeoutMs = BOOT_LIMIT;
