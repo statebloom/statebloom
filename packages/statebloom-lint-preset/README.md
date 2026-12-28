@@ -255,8 +255,9 @@ template, so each rule trades some reach for precision:
   shadowed name: a parameter or variable that is no signal and reuses the name of a signal declared in
   a scope that encloses it.
 - `inert-key-attribute` and `hand-built-overlay` match the template's literal text pieces
-  (`string_fragment`) with a regex: `key` must start an attribute name inside an open tag. A `key=`
-  inside a quoted attribute value is a false positive.
+  (`string_fragment`) with a regex, and only inside an open tag: `key` for the first, `role`,
+  `aria-modal` and `popover` for the second. The same text inside a quoted attribute value is a false
+  positive.
 - `signal-polling` inspects only a callback written inline; `setInterval(tick, 1000)` is not read.
   A callback that writes the signal it reads (a clock) is a timer and no poll, so it does not fire.
 - `store-data-any-cast` matches the store's read methods by name, so another object's `project()`

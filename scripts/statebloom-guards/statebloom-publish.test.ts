@@ -3,10 +3,11 @@
 // repository's own manifests. Lives here because this directory's config (`pnpm run test:guards`)
 // is the one that runs tests under scripts/.
 
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PUBLIC_REPO } from '../../site/scripts/lib/public-repo.mjs';
 import {
   buildOrderFindings,
@@ -93,6 +94,43 @@ describe('release findings', () => {
       expect.stringContaining('@x/view (packages/view) is not "private": true'),
     ]);
     expect(releaseFindings(workspaceOf(core, { ...view, private: true }), ['@x/core'])).toEqual([]);
+  });
+});
+
+describe('workspace manifests', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'statebloom-workspace-'));
+  });
+  afterEach(() => {
+    rmSync(root, { force: true, recursive: true });
+  });
+
+  const plant = (yaml: string, manifests: Readonly<Record<string, Manifest>>): void => {
+    writeFileSync(join(root, 'pnpm-workspace.yaml'), yaml);
+    for (const [dir, manifest] of Object.entries(manifests)) {
+      mkdirSync(join(root, dir), { recursive: true });
+      writeFileSync(join(root, dir, 'package.json'), JSON.stringify(manifest));
+    }
+  };
+
+  it('hold every package pnpm-workspace.yaml lists, so a public one anywhere is a finding', () => {
+    const yaml = readFileSync(resolve(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf8');
+    plant(yaml, {
+      benchmarks: { name: 'x-benchmarks' },
+      'docs-deploy': { name: 'x-docs-deploy' },
+      'examples/demo': { name: 'x-demo', private: true },
+      'packages/core': { name: '@x/core' },
+    });
+    expect(releaseFindings(readWorkspaceManifests(root), ['@x/core'])).toEqual([
+      expect.stringContaining('x-benchmarks (benchmarks) is not "private": true'),
+      expect.stringContaining('x-docs-deploy (docs-deploy) is not "private": true'),
+    ]);
+  });
+
+  it.each(['packages/**', '!packages/old', '*'])('refuse the pattern %s', (pattern) => {
+    plant(`packages:\n  - '${pattern}'\n`, {});
+    expect(() => readWorkspaceManifests(root)).toThrow(JSON.stringify(pattern));
   });
 });
 

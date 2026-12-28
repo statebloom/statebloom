@@ -190,7 +190,7 @@ inspection inside the page, so the package still depends on nothing.
   a second Tab stop inside one `grid`, `listbox`, `menu`, `menubar`, `radiogroup`, `tablist`,
   `toolbar`, `tree` or `treegrid`; `body`, focus falling to `<body>` before the end of the page;
   `trap`, Tab coming back to an earlier stop before the end; `limit`, `maxStops` (default 500)
-  presses without reaching the end. `group` is a CSS selector; each stop's `group` is the `id` of
+  presses without reaching the end. A page with no Tab stop gives no stops and no problems. `group` is a CSS selector; each stop's `group` is the `id` of
   its closest ancestor matching it.
 - **`expectTabWalk(page, options?)`** is `tabWalk` that throws an `Error` listing the problems.
 - **`expectFocusContained(page, selector, { key?, maxPresses? })`** presses Tab from the focused

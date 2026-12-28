@@ -418,8 +418,8 @@ function checkInCopy(config, copy) {
   for (const [file, nodes] of scanned) {
     const of = (kind) => nodes.filter((node) => node.kind === kind);
     const calls = [
-      ...of('template').map((node) => ({ ...node, svg: false })),
-      ...of('svg').map((node) => ({ ...node, svg: true })),
+      ...of('template').map((node) => ({ ...node, foreign: false })),
+      ...of('svg').map((node) => ({ ...node, foreign: true })),
     ];
     if (calls.length === 0 || !project.roots.includes(file)) continue;
     templates += calls.length;

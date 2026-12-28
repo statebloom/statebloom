@@ -3,14 +3,16 @@
 //
 //   pnpm run conformance:evidence --section menu,select     drive these sections on hosted runners
 //   pnpm run conformance:evidence                           drive every section
-//   pnpm run conformance:evidence --run <run id>            read a run that already finished
+//   pnpm run conformance:evidence --run <run id>            read a run of every section that finished
+//   pnpm run conformance:evidence --run <run id> --section menu   the same for a run of one section
 //   pnpm run conformance:evidence --gallery-run <run id>    record the check:gallery jobs of a CI run
 //
 // It dispatches .github/workflows/screen-reader-evidence.yml on the current branch, waits for it,
 // downloads the transcripts, judges them with scripts/screen-reader/evaluate.mjs and puts the entries in
 // packages/ui/conformance/<section>.json. It needs an authenticated `gh`. The branch must be pushed: the
 // runners build the gallery from it, and a transcript of a commit whose sources differ from the
-// working tree is refused.
+// working tree is refused. It exits 1 and names every section and reader without a transcript. GitHub does
+// not tell which sections a run was started for, so without `--section` that is all of them.
 //
 // With `--gallery-run` it records what the gallery jobs of a CI run decided, for every section, against
 // the sources of the commit that run tested. When those are older than the working tree, the entries
@@ -61,7 +63,10 @@ function waitFor(id) {
   } while (query(id, 'status') !== 'completed');
 }
 
-/** Starts the workflow for `sections` and returns the id of its run, once it has finished. */
+/**
+ * Starts the workflow for `sections`, comma-separated and empty for all, and returns the id of its run,
+ * once it has finished.
+ */
 function drive(sections) {
   const branch = run('git', ['branch', '--show-current']);
   const url = run('gh', [
@@ -73,7 +78,7 @@ function drive(sections) {
     '--ref',
     branch,
     '--field',
-    `sections=${sections.join(',')}`,
+    `sections=${sections}`,
   ]);
   const id = /\/runs\/(\d+)/.exec(url)?.[1];
   if (id === undefined) throw new Error(`gh did not name the run it started: ${url}`);
@@ -156,7 +161,7 @@ const { values } = parseCliArgsOrExit(
   { usage: USAGE }
 );
 const known = sectionIds(ROOT);
-const wanted = values.section?.split(',') ?? [];
+const wanted = values.section?.split(',') ?? known;
 const unknown = wanted.filter((id) => !known.includes(id));
 if (unknown.length > 0) {
   console.error(`Unknown section ${unknown.join(', ')}.\n${USAGE}`);
@@ -164,17 +169,17 @@ if (unknown.length > 0) {
 }
 
 if (values['gallery-run'] !== undefined) {
-  recordGalleryRun(values['gallery-run'], wanted.length > 0 ? wanted : known);
+  recordGalleryRun(values['gallery-run'], wanted);
   process.exit();
 }
-const id = values.run ?? drive(wanted);
+const id = values.run ?? drive(values.section ?? '');
 const downloads = mkdtempSync(join(tmpdir(), 'statebloom-transcripts-'));
 try {
   downloadTranscripts({ dir: downloads, id, repository: REPOSITORY, run: execInRoot });
   const transcripts = readdirSync(downloads, { recursive: true })
     .filter((name) => name.endsWith('.json'))
     .map((name) => JSON.parse(readFileSync(join(downloads, name), 'utf8')))
-    .filter(({ section }) => wanted.length === 0 || wanted.includes(section));
+    .filter(({ section }) => wanted.includes(section));
   const index = createSourceIndex(ROOT);
   for (const transcript of transcripts) {
     const { commit, date, environment, repeat, section } = transcript;
@@ -216,15 +221,18 @@ try {
       [section, tool.name, browser.name].join(', ')
     )
   );
-  const missing = [...new Set([...wanted, ...transcripts.map(({ section }) => section)])].flatMap(
-    (section) =>
-      READERS.map(({ browser, tool }) => [section, tool, browser].join(', ')).filter(
-        (share) => !heard.has(share)
-      )
+  const missing = wanted.flatMap((section) =>
+    READERS.map(({ browser, tool }) => [section, tool, browser].join(', ')).filter(
+      (share) => !heard.has(share)
+    )
   );
   if (missing.length > 0) {
+    const again =
+      values.section === undefined
+        ? `${id}, and with --section when it was started for some sections only`
+        : `${id} --section ${values.section}`;
     console.error(
-      `Run ${id} has no transcript for these; run its failed jobs again, then read it with --run ${id}:\n${missing.join('\n')}`
+      `Run ${id} has no transcript for these; run its failed jobs again, then read it with --run ${again}:\n${missing.join('\n')}`
     );
     process.exitCode = 1;
   }

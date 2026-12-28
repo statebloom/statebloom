@@ -38,6 +38,15 @@ valid:
   # A property binding for the role counts too.
   - |
     html`<div .role=${role} @click=${run}>Run</div>`;
+  # The value in quotes.
+  - |
+    html`<button @click="${run}">Run</button>`;
+  - |
+    html`<div role="button" @click="${run}">Run</div>`;
+  - |
+    html`<div @click="${run}" role="button">Run</div>`;
+  - |
+    html`<div class="${cls}" tabindex="0" @click='${run}'>Run</div>`;
   # A custom element may be focusable on its own.
   - |
     html`<sb-card @click=${open}>x</sb-card>`;
@@ -62,6 +71,13 @@ invalid:
     html`<li data-option @click=${() => select(member)}>${member.name}</li>`;
   - |
     html`<article @click=${() => onSelect()(user().name)}>${user().name}</article>`;
+  # The value in quotes, in the piece that opens the tag and in a later one.
+  - |
+    html`<div @click="${run}">x</div>`;
+  - |
+    html`<div @click='${run}'>x</div>`;
+  - |
+    html`<div class="${cls}" @click="${run}">x</div>`;
   # An anchor without an href is not a link.
   - |
     html`<a class="card" @click=${go}>Go</a>`;

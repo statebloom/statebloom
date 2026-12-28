@@ -54,6 +54,24 @@ snapshots:
         style: secondary
         start: 4
         end: 62
+  "html`<div @click=\"${run}\">x</div>`;\n":
+    labels:
+      - source: <div @click="
+        style: primary
+        start: 5
+        end: 18
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<div @click="${run}">x</div>`
+        style: secondary
+        start: 0
+        end: 34
+      - source: '`<div @click="${run}">x</div>`'
+        style: secondary
+        start: 4
+        end: 34
   "html`<div @click=${run}>x</div>`;\n":
     labels:
       - source: <div @click=
@@ -72,6 +90,46 @@ snapshots:
         style: secondary
         start: 4
         end: 32
+  "html`<div @click='${run}'>x</div>`;\n":
+    labels:
+      - source: <div @click='
+        style: primary
+        start: 5
+        end: 18
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<div @click='${run}'>x</div>`
+        style: secondary
+        start: 0
+        end: 34
+      - source: "`<div @click='${run}'>x</div>`"
+        style: secondary
+        start: 4
+        end: 34
+  "html`<div class=\"${cls}\" @click=\"${run}\">x</div>`;\n":
+    labels:
+      - source: '" @click="'
+        style: primary
+        start: 23
+        end: 33
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<div class="${cls}" @click="${run}">x</div>`
+        style: secondary
+        start: 0
+        end: 49
+      - source: '`<div class="${cls}" @click="${run}">x</div>`'
+        style: secondary
+        start: 4
+        end: 49
+      - source: <div class="
+        style: secondary
+        start: 5
+        end: 17
   "html`<div class=\"row\" aria-label=\"Row\" @click=${run} data-x=${x} title=\"t\">x</div>`;\n":
     labels:
       - source: <div class="row" aria-label="Row" @click=

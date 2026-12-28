@@ -1,0 +1,19 @@
+# rules/no-bare-custom-element-define.tsx.yml: the same cases as the `.ts` rule, in a `.tsx` file.
+id: no-bare-custom-element-define-tsx
+valid:
+  - |
+    export const Foo = () => <app-foo />;
+  # A tag that is not a literal: the shape of the registration authority itself.
+  - |
+    function defineElement(name, ctor, options) {
+      customElements.define(name, ctor);
+      customElements.define(name, ctor, options);
+    }
+  - |
+    defineElement('app-foo', FooElement);
+invalid:
+  - |
+    customElements.define('app-foo', FooElement);
+  # 3-arg customized-built-in form.
+  - |
+    customElements.define('app-foo', FooElement, { extends: 'button' });

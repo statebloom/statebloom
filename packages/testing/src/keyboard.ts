@@ -384,6 +384,8 @@ export async function focusedStop(
  * after the last stop of the page; the walk tells that from focus falling to `<body>` midway by
  * pressing Tab once more. At the end of the page that press reaches the walk's first stop again or,
  * on a walk from a focused element, a stop earlier in the Tab order than the one before `<body>`.
+ * When that press leaves focus on `<body>` too, the walk is over: a page with no Tab stop gives no
+ * stops and no problems.
  */
 export async function tabWalk(
   page: KeyboardPage,
@@ -413,8 +415,6 @@ export async function tabWalk(
       indicators[raw.length - 1] = now.previousIndicator;
     }
     if (now.stop === null) {
-      // Nothing to report yet: no stop was reached before this `<body>`.
-      if (raw.length === 0 && !fromElement) continue;
       // With focus on `<body>`, Firefox starts the next Tab from the document selection, and a text
       // field that had focus leaves its caret there, so the press would return to that field
       // instead of the top. Clearing the selection makes every engine start from the top.

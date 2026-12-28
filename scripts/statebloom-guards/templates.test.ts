@@ -351,6 +351,13 @@ describe('markup', () => {
     ).toEqual(['unknown-attribute']);
   });
 
+  it('has no check for the attributes of MathML, and one again after it', () => {
+    const math = `<math display="block"><mi mathvariant="\${'normal'}">x</mi></math>`;
+    expect(
+      check({ 'src/a.ts': example(`${math}<p zz1></p>`) }).map(({ message }) => message)
+    ).toEqual([expect.stringContaining("'zz1' on <p>")]);
+  });
+
   it.each(['<!-- a --!>', '<!-->', '<!--->', '<style></STYLE>'])(
     'goes on where HTML ends %s',
     (text) => {
@@ -483,7 +490,7 @@ it('keeps every line where it is', () => {
   const { text } = rewriteTemplates(source, {
     lives: [],
     strings: [string],
-    templates: [{ end: string.end, start, svg: false }],
+    templates: [{ end: string.end, start, foreign: false }],
     values: [{ end: source.indexOf('}') + 1, start: source.indexOf('$') }],
   });
   expect(text).not.toBe(source);

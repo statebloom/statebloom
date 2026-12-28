@@ -70,6 +70,25 @@ describe('tabWalk', () => {
     ]);
   });
 
+  it('ends with no stops and no problems on a page with nothing to focus', async () => {
+    await page.setContent(`<main><h1>Nothing to focus</h1><p>Text only.</p></main>`);
+    await page.evaluate(
+      `addEventListener('keydown', () => { window.presses = (window.presses ?? 0) + 1; })`
+    );
+    expect(await tabWalk(page)).toEqual({ problems: [], stops: [] });
+    expect(await page.evaluate('window.presses')).toBe(2);
+    expect(await expectTabWalk(page)).toEqual([]);
+  });
+
+  it('walks a page whose first press leaves focus on <body>', async () => {
+    await page.setContent(`${STYLE}<button class="ring">One</button><button class="ring">Two</button>
+      <script>
+        addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+      </script>`);
+    const stops = await expectTabWalk(page);
+    expect(stops.map((stop) => stop.label)).toEqual(['button "One"', 'button "Two"']);
+  });
+
   it('with indicator "outline", accepts only an outline', async () => {
     await page.setContent(
       `${STYLE}<button class="ring">Ring</button><button class="outlined">Outline</button>`

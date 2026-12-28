@@ -15,7 +15,9 @@ message: >-
   warns-and-keeps-the-first-registration in production, rather than leaving every call site to
   either hand-roll its own guard or throw `NotSupportedError` reactively on a collision.
 rule:
-  pattern: customElements.define($TAG, $CLASS)
+  any:
+    - pattern: customElements.define($TAG, $CLASS)
+    - pattern: customElements.define($TAG, $CLASS, $OPTIONS)
 constraints:
   TAG:
     kind: string

@@ -20,10 +20,12 @@ const wordFor = (token, reader) =>
 const withoutSigns = (text) =>
   text.replaceAll(/ (?:dot|plus|slash|at)(?= )/g, '').replaceAll('+', ' ');
 
-const says = (text, token, reader) => {
-  if (typeof token !== 'string') return token[reader].test(text);
+/** Whether the `all` or `heard` part of `texts` has a token: a role or state counts outside the name. */
+const says = (text, part, token, reader) => {
+  if (typeof token !== 'string') return token[reader].test(text.unnamed[part]);
+  const said = text[part];
   const wanted = normalise(token);
-  return text.includes(wanted) || withoutSigns(text).includes(withoutSigns(wanted));
+  return said.includes(wanted) || withoutSigns(said).includes(withoutSigns(wanted));
 };
 
 /** VoiceOver's own usage hints, which come after a pause and say nothing about the component. */
@@ -43,11 +45,27 @@ const quote = (phrases) => {
  * heard (`audible`). A cut-off phrase only ever counts against a step, so what is required must be in
  * both: in the second to have been heard, and in the first because a pattern such as "not followed by"
  * could otherwise pass on words that are missing. What must not be said is looked for in the first.
+ *
+ * `unnamed` holds both without `name`, the control's own: a switch named "Off" that is heard as "Off
+ * switch on" is not off. A phrase says the name of its control once, so the same word said once more in
+ * it is the state.
  */
-const texts = (phrases) => ({
-  all: normalise(phrases.map(({ text }) => text).join(' ')),
-  heard: normalise(phrases.map(audible).join(' ')),
-});
+const texts = (phrases, name) => {
+  const all = phrases.map(({ text }) => normalise(text));
+  const heard = phrases.map((phrase) => normalise(audible(phrase)));
+  const own = normalise(name ?? '');
+  const unnamed = (text) =>
+    own === '' ? text : ` ${text} `.replace(` ${own} `, () => ' | ').trim();
+  const join = (parts) => parts.filter((text) => text !== '').join(' ');
+  return {
+    all: join(all),
+    heard: join(heard),
+    unnamed: { all: join(all.map(unnamed)), heard: join(heard.map(unnamed)) },
+  };
+};
+
+/** The name a list of tokens starts with, if it does. */
+const nameIn = ([first]) => (typeof first === 'string' ? first : undefined);
 
 /** A transcript from before the times were recorded holds each phrase as a bare string. */
 const timed = (phrases) =>
@@ -66,18 +84,15 @@ function judge(expected, observed, reader) {
   if (observed.error !== undefined) return [{ kind: 'undriven', text: observed.error }];
   const problems = [];
   const last = observed.actions.at(-1);
-  const heard = spoken(
-    timed((expected.at === undefined ? last : observed.actions[expected.at]).heard ?? [])
-  );
+  const action = expected.at === undefined ? last : observed.actions[expected.at];
+  const heard = spoken(timed(action.heard ?? []));
   const required = expected.hear || expected.once ? [...heard] : [];
   const unsaid = expected.unsaid?.[reader]?.tokens ?? [];
-  const missing = (text, tokens) =>
+  const missing = (text, tokens, parts = ['all', 'heard']) =>
     tokens.filter(
-      (token) =>
-        !unsaid.includes(token) &&
-        !(says(text.heard, token, reader) && says(text.all, token, reader))
+      (token) => !unsaid.includes(token) && !parts.every((part) => says(text, part, token, reader))
     );
-  const begun = (text, tokens) => tokens.some((token) => says(text.all, token, reader));
+  const begun = (text, tokens) => tokens.some((token) => says(text, 'all', token, reader));
   if (expected.dom && observed.dom === false) {
     problems.push({
       kind: 'page',
@@ -85,7 +100,8 @@ function judge(expected, observed, reader) {
     });
   }
   if (expected.hear) {
-    const text = texts(heard);
+    // A step that hears only a state is about the control that has the focus.
+    const text = texts(heard, nameIn(expected.hear) ?? action.active?.name);
     const lost = missing(text, expected.hear);
     if (lost.length > 0) {
       problems.push({
@@ -97,7 +113,7 @@ function judge(expected, observed, reader) {
   }
   if (expected.never) {
     for (const token of expected.never) {
-      if (says(texts(heard).all, token, reader)) {
+      if (says(texts(heard), 'all', token, reader)) {
         problems.push({
           kind: 'speech',
           text: `expected no ${wordFor(token, reader)}, heard ${quote(heard)}`,
@@ -126,7 +142,7 @@ function judge(expected, observed, reader) {
     }
     const phrases = timed(stop.heard);
     required.push(...phrases);
-    const text = texts(phrases);
+    const text = texts(phrases, name);
     const lost = missing(text, [name, ...tokens]);
     if (lost.length > 0) {
       problems.push({
@@ -141,13 +157,13 @@ function judge(expected, observed, reader) {
     // together with the one after it.
     const lines = last.lines.map(timed);
     required.push(...lines.flat());
-    const windows = lines.map((line, index) => texts([...line, ...(lines[index + 1] ?? [])]));
     for (const tokens of expected.lines) {
+      const windows = lines.map((line, index) =>
+        texts([...line, ...(lines[index + 1] ?? [])], nameIn(tokens))
+      );
       if (!windows.some((text) => missing(text, tokens).length === 0)) {
         const words = tokens.map((token) => wordFor(token, reader)).join(' with ');
-        const cut = windows.some(
-          (text) => missing({ ...text, heard: text.all }, tokens).length === 0
-        );
+        const cut = windows.some((text) => missing(text, tokens, ['all']).length === 0);
         problems.push({
           cut,
           kind: 'speech',

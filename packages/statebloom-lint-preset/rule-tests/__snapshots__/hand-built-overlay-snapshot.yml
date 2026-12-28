@@ -42,6 +42,50 @@ snapshots:
         style: secondary
         start: 4
         end: 29
+  "html`<div class=\"${cls}\" id=\"${id}\" role=\"dialog\">x</div>`;\n":
+    labels:
+      - source: '" role="dialog">x</div>'
+        style: primary
+        start: 34
+        end: 57
+      - source: <div class="
+        style: secondary
+        start: 5
+        end: 17
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<div class="${cls}" id="${id}" role="dialog">x</div>`
+        style: secondary
+        start: 0
+        end: 58
+      - source: '`<div class="${cls}" id="${id}" role="dialog">x</div>`'
+        style: secondary
+        start: 4
+        end: 58
+  "html`<div class=${cls} popover>tip</div>`;\n":
+    labels:
+      - source: ' popover>tip</div>'
+        style: primary
+        start: 22
+        end: 40
+      - source: <div class=
+        style: secondary
+        start: 5
+        end: 16
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<div class=${cls} popover>tip</div>`
+        style: secondary
+        start: 0
+        end: 41
+      - source: '`<div class=${cls} popover>tip</div>`'
+        style: secondary
+        start: 4
+        end: 41
   "html`<div role=\"dialog\" aria-modal=\"true\">x</div>`;\n":
     labels:
       - source: <div role="dialog" aria-modal="true">x</div>
