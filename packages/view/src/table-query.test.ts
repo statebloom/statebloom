@@ -139,6 +139,19 @@ describe('applyTableQuery', () => {
     ];
     expect(applyTableQuery(rows, q({ columnFilters: { team: ['red'] } }), noValue)).toEqual(rows);
   });
+
+  it('ignores a search when no searchable column has a value accessor', () => {
+    const noValue: TableColumn<Row> = { key: 'team', cell: (r) => r.team, searchable: true };
+    const search = q({ globalFilter: 'alp' });
+    expect(applyTableQuery(rows, search, [noValue])).toEqual(rows);
+    // A column that can be searched still filters beside it.
+    expect(applyTableQuery(rows, search, [noValue, ...columns])).toEqual([rows[0]]);
+  });
+
+  it('ignores a search when no column is searchable', () => {
+    const plain = columns.map((column) => ({ ...column, searchable: false }));
+    expect(applyTableQuery(rows, q({ globalFilter: 'alp' }), plain)).toEqual(rows);
+  });
 });
 
 describe('applyTableQuery — NaN sort keys and accessor cost', () => {

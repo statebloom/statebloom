@@ -75,7 +75,8 @@ function compareValues(
  *
  * A column participating in search, a value filter, or the active sort but missing `value` is
  * skipped rather than throwing: that column does not filter or sort, so a partially configured
- * table degrades instead of breaking every render.
+ * table degrades instead of breaking every render. A search has no effect when no column can be
+ * searched, because none is `searchable` or none of those has a `value`.
  *
  * Ties: `Array#sort` has been spec-guaranteed stable since ES2019, so rows that compare equal keep
  * their relative input order; that is the only tiebreak this primitive offers. `applyTableQuery` is
@@ -125,6 +126,7 @@ export function applyTableQuery<Row>(
   const filtered = rows.filter((row) => {
     if (
       needle !== '' &&
+      searchable.length > 0 &&
       !searchable.some((column) => text(column.value(row)).toLowerCase().includes(needle))
     ) {
       return false;
