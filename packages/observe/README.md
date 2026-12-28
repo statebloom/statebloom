@@ -86,7 +86,8 @@ missing map does not change the public API.
   `percentile(boundary, op, p, 'run' | 'queue')`. Buckets are log-linear (8 per power of two, from
   1/16 ms to 2^17 ms), so a percentile is within 12.5% of the recorded value. At most `maxKeys`
   keys (default 256); further keys share one `'‹other›'` key. `export` receives the redacted events
-  in batches of `batchSize` (default 100) and on `flush()`; without it no event is kept.
+  in batches of `batchSize` (default 100) and on `flush()`; without it no event is kept. A gauge
+  sample goes to `export` too, but is not an op and gets no key.
 - **`withPerformanceMeasures(sink, options?)`** — writes every event as
   `performance.measure('<boundary>:<op>')` over its run time (plus `'<boundary>:<op> queued'` over
   its wait), with `{ traceId, spanId, parentId?, ok }` as `detail`, so a Chrome performance
