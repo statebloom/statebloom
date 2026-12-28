@@ -240,6 +240,38 @@ describe('sb-slider touch drag in chromium', () => {
     expect(await valueNow(page, '#range [data-thumb-index="1"]')).toBe(80);
   });
 
+  it('ignores a second finger while the first one drags', async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const track = await box(page, '#single [data-slider-track]');
+    const at = (ratio: number, id: number) => ({
+      id,
+      x: track.left + track.width * ratio,
+      y: track.top + track.height / 2,
+    });
+    const touch = (type: 'touchEnd' | 'touchMove' | 'touchStart', ...points: object[]) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        touchPoints: points as { x: number; y: number }[],
+        type,
+      });
+    const value = (): Promise<number> => valueNow(page, '#single [data-slider-thumb]');
+    await page.$eval('#single', (el) => {
+      const seen: number[] = [];
+      Object.assign(globalThis, { seen });
+      el.addEventListener('input', () => seen.push((el as HTMLElement & { value: number }).value));
+    });
+    // Chromium delivers a move with the next frame, so each value is waited for.
+    await touch('touchStart', at(0.3, 1));
+    await touch('touchMove', at(0.4, 1));
+    await expect.poll(value).toBe(40);
+    await touch('touchStart', at(0.4, 1), at(0.8, 2));
+    await touch('touchMove', at(0.4, 1), at(0.9, 2));
+    await touch('touchMove', at(0.5, 1), at(0.9, 2));
+    await expect.poll(value).toBe(50);
+    await touch('touchEnd');
+    const seen = await page.evaluate(() => (globalThis as unknown as { seen: number[] }).seen);
+    expect(Math.max(...seen)).toBe(50);
+  });
+
   it('still lets a vertical swipe that starts on the track scroll the page', async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const before = await valueNow(page, '#single [data-slider-thumb]');
