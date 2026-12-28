@@ -23,6 +23,13 @@ environment detection, dependency-injection binder) entirely to the host.
 Beyond the `intercept` predicates, `createNavigationApiNavigator` (`navigator.ts`) leaves every
 `reload` navigation to the platform, so `location.reload()` loads a new document.
 
+In a browser without the Navigation API (`window.navigation` is missing),
+`createNavigationApiNavigator()` returns the navigator of `createHistoryNavigator()`, with its
+scroll, focus and state behaviour, and warns once in development. That navigator intercepts no link
+clicks, so without a click handler that calls `navigate()` (see `shouldHandleLinkClick`) a link
+loads a document. A destination for which `isDocumentNavigation` returns `true` still loads as one
+when you `navigate()` to it.
+
 `shouldInterceptNavigateEvent` leaves a navigation to the platform as a fragment navigation only
 when the event reports both `hashChange` and `destination.sameDocument`. The standard defines
 `hashChange` as true only for a same-document navigation, but WebKit reports it for any destination

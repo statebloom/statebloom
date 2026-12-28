@@ -519,6 +519,43 @@ function readPreserveScroll(info: unknown): PreserveScroll | null {
   return preserve?.[PRESERVE_SCROLL] === true ? (preserve as PreserveScroll) : null;
 }
 
+let hasWarnedMissingNavigation = false;
+
+function warnMissingNavigationApi(): void {
+  if (hasWarnedMissingNavigation) return;
+  try {
+    // The bare expression is what a bundler replaces, so a production bundle drops the warning.
+    if (process.env.NODE_ENV === 'production') return;
+  } catch {
+    // No `process`: an unbundled page, which is development.
+  }
+  hasWarnedMissingNavigation = true;
+  console.warn(
+    '@statebloom/router: this browser has no Navigation API, so createNavigationApiNavigator() ' +
+      'returned createHistoryNavigator(). It does not intercept link clicks: without a click ' +
+      'handler that calls navigate(), a link loads a document.'
+  );
+}
+
+/** The History navigator as {@link createNavigationApiNavigator} returns it without the API: a
+ * destination `isDocumentNavigation` names still loads as a document. */
+function createFallbackNavigator({
+  isDocumentNavigation,
+}: NavigationApiNavigatorOptions): RouterNavigator {
+  warnMissingNavigationApi();
+  const history = createHistoryNavigator();
+  if (isDocumentNavigation === undefined) return history;
+  return {
+    ...history,
+    navigate(to, opts) {
+      assertWindowSameOrigin(to);
+      if (!isDocumentNavigation(new URL(to, document.baseURI))) history.navigate(to, opts);
+      else if (opts?.replace) window.location.replace(to);
+      else window.location.assign(to);
+    },
+  };
+}
+
 /** Options of {@link createNavigationApiNavigator}. */
 export interface NavigationApiNavigatorOptions {
   /**
@@ -536,11 +573,17 @@ export interface NavigationApiNavigatorOptions {
  * promises subscribers returned have settled. A reload, and a destination for which
  * `options.isDocumentNavigation` returns `true`, load as a document. `dispose()` removes its
  * `currententrychange` and `navigate` listeners.
+ *
+ * In a browser without the Navigation API it returns {@link createHistoryNavigator}'s navigator,
+ * which intercepts no link clicks, and says so once in development. `isDocumentNavigation` then
+ * applies to `navigate()`.
  */
 export function createNavigationApiNavigator(
   nav: Navigation = window.navigation,
   options: NavigationApiNavigatorOptions = {}
 ): RouterNavigator {
+  // `Navigation` is typed as always there; it is Baseline `newly`.
+  if ((nav as Navigation | undefined) === undefined) return createFallbackNavigator(options);
   const { subscribe, emit } = createEmitter();
 
   const readCurrent = (): Location => {
