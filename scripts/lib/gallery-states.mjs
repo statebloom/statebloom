@@ -36,7 +36,7 @@ const MIDDLE_DAY =
 export const STATES = [
   {
     state: 'its check mark or mixed dash',
-    on: 'sb-checkbox [role="checkbox"]:is([aria-checked="true"], [aria-checked="mixed"])',
+    on: ':is(sb-checkbox, sb-checkbox-group) [role="checkbox"]:is([aria-checked="true"], [aria-checked="mixed"])',
     change: { hide: ':scope > span' },
   },
   {
