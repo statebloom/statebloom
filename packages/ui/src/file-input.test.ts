@@ -170,6 +170,17 @@ describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it.each(['*/*', '*'])('takes a file of any type with accept=%j', async (accept) => {
+    const { el, input, owner } = mount(form, { accept });
+    await userEvent.upload(input, file('photo.png', 1, 'image/png'));
+    await taskEnd();
+    expect(rows(el)).toEqual(['photo.png']);
+    expect(el.querySelector('ul')!.textContent).not.toContain('accepted type');
+    expect(owner.checkValidity()).toBe(true);
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+    expect(spoken).toEqual([]);
+  });
+
   const limits: ReadonlyArray<[string, Options, File[], string]> = [
     [
       'too large',
@@ -317,6 +328,25 @@ describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
     expect(await report([a, { status: 'done' }], [b, { ...failed }])).toEqual([]);
     // Tried again.
     expect(await report([b, { status: 'uploading' }])).toEqual(['Uploading b.txt']);
+  });
+
+  it('formats no size anew for a step of an upload, and looks at the limits once', async () => {
+    const wrongType = vi.fn(() => 'Not a PDF.');
+    const { el } = mount(form, { accept: '.pdf', maxSize: 5, multiple: true });
+    el.messages = { wrongType };
+    const [large, text] = [file('a.pdf', 1500), file('b.txt', 1, 'text/plain')];
+    el.files = [large, text];
+    el.fileStates = new Map([[large, { progress: 1, status: 'uploading' }]]);
+    await taskEnd();
+    const formatter = vi.spyOn(Intl, 'NumberFormat');
+    wrongType.mockClear();
+
+    el.fileStates = new Map([[large, { progress: 2, status: 'uploading' }]]);
+    await taskEnd();
+
+    expect(el.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('2');
+    expect(formatter).not.toHaveBeenCalled();
+    expect(wrongType).toHaveBeenCalledTimes(1);
   });
 
   it('comes back with its files after it was taken out of the page', async () => {

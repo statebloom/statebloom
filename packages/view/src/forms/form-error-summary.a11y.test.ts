@@ -4,6 +4,7 @@
 // empty-errors → `nothing` case, and that multiple concurrent errors all render as one list, not just
 // the first.
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from '../render.js';
 import { formErrorSummary } from './form-error-summary.js';
 
@@ -75,6 +76,42 @@ describe('formErrorSummary — focus-to-field links', () => {
     expect(link.getAttribute('href')).toBe('#f-title');
     expect(link.textContent).toContain('Title');
     expect(link.textContent).toContain('Title is required');
+  });
+
+  it.each([
+    { found: true, what: 'moves focus to the field' },
+    { found: false, what: 'stays on the page when the field is not there' },
+  ])('an activated entry $what, also under a <base href>', async ({ found }) => {
+    const base = document.createElement('base');
+    base.href = '/elsewhere/';
+    const el = mount(
+      formErrorSummary({
+        errors: [{ fieldId: 'f-title', label: 'Title', message: 'Title is required' }],
+      })
+    );
+    const input = document.createElement('input');
+    if (found) input.id = 'f-title';
+    el.append(input);
+    const { href } = location;
+    document.head.append(base);
+    // Runs after the entry's own handler: a navigation it left to the browser would leave this page.
+    let prevented = false;
+    document.addEventListener(
+      'click',
+      (event) => {
+        prevented = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true }
+    );
+    const link = el.querySelector('a')!;
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    base.remove();
+
+    expect(prevented).toBe(true);
+    expect(location.href).toBe(href);
+    expect(document.activeElement).toBe(found ? input : link);
   });
 
   // Multiple concurrent field errors render, not just the first.

@@ -46,6 +46,64 @@ describe('<sb-app-shell>', () => {
     expect(shell.querySelector('nav')).not.toHaveAttribute('popover');
   });
 
+  /** Long enough for the browser to have laid out and reported every size. */
+  async function frames(): Promise<void> {
+    for (let count = 0; count < 3; count += 1) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      requestAnimationFrame(() => resolve());
+      await promise;
+    }
+  }
+  const expectNarrow = (shell: AppShellElement): void => {
+    expect(toggleOf(shell)).toHaveAccessibleName('Menu');
+    expect(shell.querySelector('main')!.getBoundingClientRect().width).toBe(320);
+  };
+
+  it('takes the narrow form when a hidden parent shows it', async () => {
+    const host = document.createElement('div');
+    host.style.cssText = 'display: none; width: 320px';
+    host.innerHTML = `<sb-app-shell>${MARKUP}</sb-app-shell>`;
+    document.body.append(host);
+    await frames();
+    host.style.display = '';
+    await frames();
+    expectNarrow(host.querySelector('sb-app-shell')!);
+  });
+
+  it('takes the narrow form when hidden is taken off its tag', async () => {
+    const host = document.createElement('div');
+    host.style.width = '320px';
+    host.innerHTML = `<sb-app-shell hidden>${MARKUP}</sb-app-shell>`;
+    document.body.append(host);
+    const shell = host.querySelector('sb-app-shell')!;
+    await frames();
+    shell.hidden = false;
+    await frames();
+    expectNarrow(shell);
+  });
+
+  it('takes the form of a width that changed while it was hidden, and keeps its own until then', async () => {
+    const shell = mount(MARKUP, '1000px');
+    const host = shell.parentElement!;
+    await frames();
+    expect(toggleOf(shell)).toBeNull();
+    host.style.display = 'none';
+    await frames();
+    host.style.width = '320px';
+    await frames();
+    expect(toggleOf(shell)).toBeNull();
+    host.style.display = '';
+    await frames();
+    expectNarrow(shell);
+
+    host.style.display = 'none';
+    await frames();
+    expect(toggleOf(shell)).not.toBeNull();
+    host.style.cssText = 'width: 1000px';
+    await frames();
+    expect(toggleOf(shell)).toBeNull();
+  });
+
   it('shows the button in a row of its own without a header', () => {
     const shell = mount('<nav aria-label="Main"></nav><main>Page</main>');
     const button = toggleOf(shell)!.getBoundingClientRect();

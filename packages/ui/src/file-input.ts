@@ -194,6 +194,8 @@ export class FileInputElement
   #customError = '';
   /** The message of the first file that breaks a limit. */
   #limitError = '';
+  /** What {@link #problems} said at the last render. */
+  #shownProblems: ReadonlyArray<string | undefined> = [];
   /** The last status of each file, once there was a render to compare with. */
   #statuses: WeakMap<File, FileState['status']> | undefined;
   /** What the drag entered last. It leaves the field when it leaves that. */
@@ -371,8 +373,8 @@ export class FileInputElement
     });
   }
 
-  #syncLimits(): void {
-    const message = this.#problems().find((problem) => problem !== undefined) ?? '';
+  #syncLimits(problems = this.#problems()): void {
+    const message = problems.find((problem) => problem !== undefined) ?? '';
     if (message === this.#limitError) return;
     this.#limitError = message;
     if (this.#customError === '') super.setCustomValidity(message);
@@ -380,7 +382,7 @@ export class FileInputElement
 
   protected override updated(): void {
     if (this.validatedControl === this.#input) {
-      this.#syncLimits(); // the language can have changed
+      this.#syncLimits(this.#shownProblems); // the language can have changed
     } else {
       this.#syncInput();
     }
@@ -476,6 +478,7 @@ export class FileInputElement
     const id = this.#inputId;
     const { content: notes, errorId, hintId } = fieldNotes(id, this);
     const problems = this.#problems();
+    this.#shownProblems = problems;
     const first = problems.findIndex((problem) => problem !== undefined);
     const folders = this.#folders.map((name) => text.folder(nameInText(name))).join(' ');
     const foldersId = `${id}-folders`;

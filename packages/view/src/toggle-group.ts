@@ -30,8 +30,8 @@
 // Root (the consumer supplies `aria-label`), `role="button"` + `aria-pressed` on each toggle. An
 // author `role` wins, such as `role="group"` for a group inside another toolbar; `aria-orientation`
 // is then not written, because `group` does not support it. Roving tabindex: exactly
-// one toggle has `tabindex="0"` (the pressed one, else the first enabled one); every other toggle
-// has `tabindex="-1"`. Arrows move focus only; they never toggle.
+// one toggle has `tabindex="0"` (the focused one, else the pressed one, else the first enabled one);
+// every other toggle has `tabindex="-1"`. Arrows move focus only; they never toggle.
 //   ArrowRight / ArrowDown   focus the next enabled toggle (wraps)
 //   ArrowLeft / ArrowUp      focus the previous enabled toggle (wraps)
 //   Home / End               focus the first / last enabled toggle
@@ -103,9 +103,9 @@ export interface ToggleGroupContext {
   readonly pressedValues: ReadonlySignal<readonly string[]>;
   /** Register a toggle with the Root; returns an unregister to call on the toggle's disconnect. */
   registerItem(handle: ToggleGroupItemHandle): () => void;
-  /** The value of the toggle that is the group's single roving tab stop (`tabindex="0"`): the (first)
-   * pressed value, or — when nothing is pressed — the first enabled toggle's value. `null` when there is
-   * no enabled toggle yet. */
+  /** The value of the toggle that is the group's single roving tab stop (`tabindex="0"`): the toggle
+   * that has focus, else the (first) pressed one, else the first enabled one. `null` when there is no
+   * enabled toggle yet. */
   readonly tabStopValue: ReadonlySignal<string | null>;
   /** Commit a toggle of `value` (single mode: press it, replacing any other press, or clear it when it
    * was already pressed, since single mode is deselectable; multiple mode: flip its own membership).
@@ -143,6 +143,8 @@ export class ToggleGroupElement extends CompoundHostElement {
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
   readonly #items = new Set<ToggleGroupItemHandle>();
+  /** The toggle that has focus. */
+  #focused: ToggleGroupItemHandle | undefined = undefined;
   #contextProvider: ContextProvider<ToggleGroupContext> | null = null;
 
   readonly #context: ToggleGroupContext = {
@@ -245,12 +247,16 @@ export class ToggleGroupElement extends CompoundHostElement {
       );
     }
     this.addEventListener('keydown', this.#onKeydown);
+    this.addEventListener('focusin', this.#onFocusChange);
+    this.addEventListener('focusout', this.#onFocusChange);
     this.connectHost();
     this.#recomputeTabStop();
   }
 
   public disconnectedCallback(): void {
     this.removeEventListener('keydown', this.#onKeydown);
+    this.removeEventListener('focusin', this.#onFocusChange);
+    this.removeEventListener('focusout', this.#onFocusChange);
     this.disconnectHost();
   }
 
@@ -335,6 +341,12 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #recomputeTabStop(): void {
+    // Tab leaves from the focused toggle, so while another one held the stop, Tab would land on it.
+    const focused = this.#focused;
+    if (focused && this.#items.has(focused) && !focused.disabled()) {
+      this.#tabStopSig.set(focused.value());
+      return;
+    }
     const pressed = this.#pressedSig.peek();
     if (pressed.length > 0) {
       // Prefer the DOM-order-first pressed enabled item so the tab stop is deterministic even when
@@ -400,6 +412,14 @@ export class ToggleGroupElement extends CompoundHostElement {
     const item = edge === 'first' ? items[0] : items.at(-1);
     item?.element.focus();
   }
+
+  /** A `focusout` names the element that focus goes to, so a move inside the group is one change. */
+  readonly #onFocusChange = (event: FocusEvent): void => {
+    const focused = this.#itemAt(event.type === 'focusin' ? event.target : event.relatedTarget);
+    if (focused === this.#focused) return;
+    this.#focused = focused;
+    this.#recomputeTabStop();
+  };
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
     if (this.hasAttribute('disabled') || hasCommandModifier(event)) return;

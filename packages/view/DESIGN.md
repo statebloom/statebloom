@@ -65,12 +65,17 @@ and `opacity` are safe.
 
 A collapsed panel uses `hidden="until-found"`. An accordion is the case `until-found` exists for:
 content the user expects find-in-page (Cmd/Ctrl+F) to reach. Plain `hidden` removes an element from
-find-in-page search; `until-found` keeps it out of assistive-technology exposure and out of paint
-(the user agent applies `content-visibility: hidden`, not `display: none`) while leaving it
-searchable. The browser fires `beforematch` just before revealing the panel, and the panel turns that
-into `context.toggle(value)`, the call the trigger's click handler makes. A find-in-page reveal
-therefore goes through the ordinary Root state path: single-mode exclusivity, `collapsible`,
-controlled `value`/`values` and the `change` event behave as for a click. Writing a boolean
+find-in-page search; `until-found` keeps its content out of assistive-technology exposure and out of
+paint (the user agent applies `content-visibility: hidden`, not `display: none`) while leaving it
+searchable. Only the content: the panel itself keeps its box and stays in the accessibility tree, where
+a role or a name would make it an empty landmark. So the panel has `role="region"` and
+`aria-labelledby` only while it is open. The browser fires `beforematch` just before revealing the panel, and the panel turns that
+into `context.reveal(value)`, which opens the item as a click on its trigger does: single-mode
+exclusivity, controlled `value`/`values` and the `change` event behave the same. It has an entry of its
+own because the browser shows the panel whatever the page does, so a disabled accordion must open the
+item too, or its trigger would say collapsed above visible text. `beforematch` bubbles, so an
+open panel also receives the one of a hidden element inside it, such as the panel of a nested
+accordion; a panel acts only on its own event, and only while it is collapsed. Writing a boolean
 (`this.hidden = !expanded`) sets an empty-string attribute, so it would stop find-in-page from
 reaching collapsed panels.
 
@@ -100,6 +105,12 @@ default `display: inline` it is a no-op and the collapsed content stays painted,
 with `until-found` keeps `display: block`. Even then, size containment collapses only the auto-sized
 content height; a consumer's own padding sits outside the containment and still renders as blank
 space, so `sync()` zeroes the panel's padding while it is collapsed.
+
+Both are inline styles in the slot the author's own `style` uses. The author's padding and display are
+therefore set aside while the panel is collapsed and put back when it opens. They wait in the
+`data-accordion-panel` attribute and not in a field, so that a copy of a collapsed panel (`cloneNode`,
+`innerHTML`) opens with them instead of keeping the zero for good. Only those properties are read back
+from the attribute. A style written while the panel is collapsed is newer and wins.
 
 ## anchor-controller.ts
 
@@ -687,7 +698,10 @@ The handle is looked up with `:scope >` and `:scope > * >` so a consumer may wra
 styling, while a nested `<sb-resizable>` inside a pane can never be mistaken for this one's handle.
 Parts may exist before the host connects (a template clone, a framework that builds children first)
 or arrive afterwards (the HTML parser fires `connectedCallback` at the start tag; Svelte and Solid
-insert the parent first). The observer is disconnected both when wiring succeeds and on removal, so
+insert the parent first). The parser may yield between two parts, so the element waits until the handle
+and both panes are there. Before that it sizes a pane that has arrived and generates no step buttons,
+because the authored ones may still follow.
+The observer is disconnected both when wiring succeeds and on removal, so
 no observer outlives either event, and a host that never receives its parts stays inert rather than
 throwing. Moving the element (a reorder, `cache()`, drag-and-drop) keeps the live value because the
 authored `value` is read on the first connect only.
@@ -708,7 +722,8 @@ so a focusable control nested inside it is invisible to assistive technology and
 `nested-interactive` rule. The buttons therefore go after the handle in the handle's own parent. They read
 decrease, then increase, in DOM and tab order, beside whichever one the consumer authored. At a
 bound a button takes `aria-disabled` rather than `disabled`, which would drop focus from the button
-the user is pressing; the element never overwrites an `aria-disabled` the author wrote.
+the user is pressing; the element never overwrites an `aria-disabled` the author wrote, and a button
+the author marked `aria-disabled="true"` does nothing.
 
 A custom element with no role has the implicit `generic` role, on which `aria-label` is prohibited
 (axe-core `aria-prohibited-attr`), so the natural `<sb-resizable aria-label="…">` authoring would ship
@@ -727,7 +742,10 @@ Only the inline axis is direction-sensitive (design_system_authoring.md §5j rul
 `overlays/menubar-element.ts` follows). Under `dir=rtl` the primary pane renders on the visual right,
 so ArrowLeft grows it. The pointer-to-percentage math reads a physical `clientX`, which CSS cannot
 fix; `ui/slider.ts`'s header describes the same constraint. Direction is resolved per interaction
-because a runtime `dir` flip or a `dir="ltr"` island must take effect immediately.
+because a runtime `dir` flip or a `dir="ltr"` island must take effect immediately. A drag is one
+interaction: direction, border and padding are read when it begins, and a move writes only the pane size,
+the separator's value and the bound state of the step buttons. The host's box is measured on every move,
+because the page may scroll under the pointer.
 `resizable.rtl.test.ts` asserts that ArrowUp/ArrowDown and Home/End never invert.
 
 The element never announces. A splitter emits a continuous stream of values under drag and one per
@@ -878,7 +896,9 @@ sat on a segmented control. As on the accordion, a held Enter or Space toggles o
 `keydown`s are ignored.
 
 The Root defaults to `role="toolbar"` and writes the axis to `aria-orientation`. The group is one Tab
-stop, and `group` would not say that arrow keys move inside it. An author `role` wins, because a
+stop, and `group` would not say that arrow keys move inside it. While focus is in the group the stop is
+the focused toggle, because the browser looks for the next stop from there and would find a second one.
+After focus leaves, it is the pressed toggle again, else the first enabled one. An author `role` wins, because a
 toggle group nested in another toolbar should not be a second toolbar; `role="group"` is the usual
 choice there. `aria-orientation` is written only while the role is `toolbar`, since `group` does not
 support it. The role is read when the group connects and when `orientation` changes; `role` is not

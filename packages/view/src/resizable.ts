@@ -14,7 +14,8 @@
 //   </sb-resizable>
 //
 // The handle is a direct child of the host or of one wrapper, never inside a nested `<sb-resizable>`.
-// Parts may arrive after connect: one `MutationObserver` waits, then disconnects. The `value`
+// Parts may arrive after connect, and in turns: a `MutationObserver` waits until both panes and the
+// handle are there, then disconnects; until then nothing is wired or generated. The `value`
 // attribute seeds the value on first connect only while the `value` property is untouched (a property
 // assigned before connect wins), so a move keeps the live value; a later attribute write still wins.
 //
@@ -42,8 +43,8 @@
 //   ArrowRight / ArrowLeft   grow / shrink the primary pane by `step` (swapped under `dir=rtl`)
 //   Home / End               jump to `min` / `max`
 //   Enter                    collapse to `min`; again to restore (forgotten after any other move)
-// Under RTL the pointer math measures from the host's right edge; direction is read per interaction
-// (`resolveTextDirection(this)`), never cached. Rationale: packages/view/DESIGN.md, `resizable.ts`.
+// Under RTL the pointer math measures from the host's right edge; direction is read per interaction, a
+// key press or a whole drag (`resolveTextDirection(this)`), never cached. Rationale: packages/view/DESIGN.md, `resizable.ts`.
 import { AriaDefaults } from './aria-defaults.js';
 import { CustomStates } from './custom-states.js';
 import { setDefaultDisplay } from './default-display.js';
@@ -82,6 +83,23 @@ const resizableText: MessageSource<ResizableMessages> = /* @__PURE__ */ messageS
   resizable: { decrease: 'Decrease size', increase: 'Increase size' },
 });
 
+/** A drag in progress. Everything a move needs that cannot change under the pointer is read once, when
+ * the drag begins, so a move reads no computed style. */
+interface Drag {
+  /** Where the pointer took the handle (`#distance`). A move adds the distance from here to `start`,
+   * so a press that does not move changes nothing, whatever lies between the pane and the handle. */
+  readonly grabbedAt: number;
+  /** Border and padding of the host along the split axis, both sides. `value` is a percentage of the
+   * content box. */
+  readonly insets: number;
+  /** The captured pointer. */
+  readonly pointerId: number;
+  readonly rtl: boolean;
+  /** The value when the drag began. */
+  readonly start: number;
+  readonly vertical: boolean;
+}
+
 /** Monotonic suffix for generated primary-pane ids (`aria-controls` needs a target with an id).
  * Same shape as `accordion.ts`'s own id sequence. */
 let paneIdSeq = 0;
@@ -113,20 +131,12 @@ export class ResizableElement extends HTMLElementBase {
   readonly #messages = new InstanceMessages(resizableText, () => this.#labelGeneratedSteps());
   /** End the watch that makes each pane a Tab stop while it scrolls; empty while disconnected. */
   #scrollStops: Dispose[] = [];
-  /** Step controls whose `aria-disabled` this element wrote. */
-  readonly #boundSteps = new WeakSet<HTMLElement>();
   #value = DEFAULT_VALUE;
   #decreaseLabel: string | undefined;
   #increaseLabel: string | undefined;
   /** The position to restore on the next `Enter`, or `null` when not collapsed. */
   #collapsedFrom: number | null = null;
-  /** The captured pointer's id while a drag is in progress, else `null`. */
-  #dragPointerId: number | null = null;
-  /** Signed distance from the pointer to the handle's inline/block-start edge, fixed at grab time so
-   * the handle does not jump under the cursor on the first move. */
-  #grabDelta = 0;
-  /** The value when the drag began. */
-  #dragStart: number | null = null;
+  #drag: Drag | null = null;
   #connected = false;
   /** The authored `value` attribute has been read (first connect). */
   #initialised = false;
@@ -329,11 +339,16 @@ export class ResizableElement extends HTMLElementBase {
     const panes = [...this.querySelectorAll<HTMLElement>(':scope > [data-resizable-pane]')];
     this.#primary = panes[0] ?? null;
     this.#secondary = panes[1] ?? null;
-    this.#handle = this.querySelector<HTMLElement>(
-      ':scope > [data-resizable-handle], :scope > * > [data-resizable-handle]'
-    );
-    const handle = this.#handle;
-    if (!handle || !this.#primary) return false; // malformed or not-yet-arrived light DOM: stay inert
+    // Without both panes the parts are malformed or still arriving. The handle stays unknown, and so
+    // inert: step buttons generated now could double authored ones that follow.
+    const handle =
+      panes.length < 2
+        ? null
+        : this.querySelector<HTMLElement>(
+            ':scope > [data-resizable-handle], :scope > * > [data-resizable-handle]'
+          );
+    this.#handle = handle;
+    if (!handle || !this.#primary) return false;
 
     if (this.#primary.id === '') {
       paneIdSeq += 1;
@@ -462,7 +477,7 @@ export class ResizableElement extends HTMLElementBase {
     if (clamped === this.#value) return false;
     if (options.collapse !== true) this.#forgetCollapse();
     this.#value = clamped;
-    this.#sync();
+    this.#syncValue();
     return true;
   }
 
@@ -501,7 +516,6 @@ export class ResizableElement extends HTMLElementBase {
     if (this.#primary) {
       this.#primary.style.flexGrow = '0';
       this.#primary.style.flexShrink = '0';
-      this.#primary.style.flexBasis = `${this.#value}%`;
     }
     if (this.#secondary) {
       this.#secondary.style.flexGrow = '1';
@@ -517,8 +531,6 @@ export class ResizableElement extends HTMLElementBase {
       handle.setAttribute('data-orientation', this.orientation);
       handle.setAttribute('aria-valuemin', String(this.min));
       handle.setAttribute('aria-valuemax', String(this.max));
-      handle.setAttribute('aria-valuenow', String(this.#value));
-      handle.setAttribute('aria-valuetext', `${this.#value}%`);
       if (this.#primary) handle.setAttribute('aria-controls', this.#primary.id);
       handle.style.flexGrow = '0';
       handle.style.flexShrink = '0';
@@ -530,13 +542,22 @@ export class ResizableElement extends HTMLElementBase {
     for (const control of this.#steps) {
       if (this.#primary) control.setAttribute('aria-controls', this.#primary.id);
       this.#applyTargetFloor(control);
-      this.#syncBound(control);
     }
+    this.#syncValue();
+  }
+
+  /** The part of {@link #sync} that follows the value, which a drag runs on every move. */
+  #syncValue(): void {
+    if (this.#primary) this.#primary.style.flexBasis = `${this.#value}%`;
+    this.#handle?.setAttribute('aria-valuenow', String(this.#value));
+    this.#handle?.setAttribute('aria-valuetext', `${this.#value}%`);
+    for (const control of this.#steps) this.#syncBound(control);
   }
 
   /** `aria-disabled`, not `disabled`, so a focused control keeps focus at its bound. An authored
-   * button's own `aria-disabled` is left alone. `data-disabled`, the styling hook, always says whether
-   * the control is at its bound. */
+   * button's own `aria-disabled` is left alone; `data-resizable-bound` marks the one written here, on
+   * the button so that a copy of the markup has it too. `data-disabled`, the styling hook, always says
+   * whether the control is at its bound. */
   #syncBound(control: HTMLElement): void {
     const atBound =
       control.dataset.resizableStep === 'decrease'
@@ -547,12 +568,13 @@ export class ResizableElement extends HTMLElementBase {
     if (atBound) {
       if (!generated && control.hasAttribute('aria-disabled')) return;
       control.setAttribute('aria-disabled', 'true');
-      this.#boundSteps.add(control);
-    } else if (
-      (this.#boundSteps.delete(control) || generated) &&
-      control.getAttribute('aria-disabled') === 'true'
-    ) {
-      control.removeAttribute('aria-disabled');
+      control.dataset.resizableBound = '';
+    } else {
+      const written = generated || control.dataset.resizableBound !== undefined;
+      delete control.dataset.resizableBound;
+      if (written && control.getAttribute('aria-disabled') === 'true') {
+        control.removeAttribute('aria-disabled');
+      }
     }
   }
 
@@ -605,30 +627,45 @@ export class ResizableElement extends HTMLElementBase {
 
   readonly #onStepClick = (event: Event): void => {
     const control = event.currentTarget as HTMLElement;
+    if (control.getAttribute('aria-disabled') === 'true') return;
     const delta = control.dataset.resizableStep === 'decrease' ? -this.step : this.step;
     this.#userSet(this.#value + delta);
   };
 
   // ── Pointer ───────────────────────────────────────────────────────────────────────────────────
 
-  /** The pointer coordinate on the split axis. */
-  #axisPosition(event: PointerEvent): number {
-    return this.orientation === 'vertical' ? event.clientX : event.clientY;
-  }
-
-  /** The edge a growing primary pane advances away from, in physical viewport coordinates: the
-   * host's left edge (ltr) or right edge (rtl) for a vertical separator, its top edge otherwise. */
-  #originOf(rect: DOMRect): number {
-    if (this.orientation !== 'vertical') return rect.top;
-    return resolveTextDirection(this) === 'rtl' ? rect.right : rect.left;
+  /** The pointer's distance along the split axis from the edge a growing primary pane advances away
+   * from: the host's left edge (ltr) or right edge (rtl) for a vertical separator, its top edge
+   * otherwise. */
+  #distance(
+    event: PointerEvent,
+    rect: DOMRect,
+    { rtl, vertical }: Pick<Drag, 'rtl' | 'vertical'>
+  ): number {
+    if (!vertical) return event.clientY - rect.top;
+    return rtl ? rect.right - event.clientX : event.clientX - rect.left;
   }
 
   readonly #onPointerDown = (event: PointerEvent): void => {
     const handle = this.#handle;
     if (!handle || event.button > 0) return;
-    this.#dragStart = this.#value;
-    this.#grabDelta = this.#axisPosition(event) - this.#originOf(handle.getBoundingClientRect());
-    this.#dragPointerId = event.pointerId;
+    const vertical = this.orientation === 'vertical';
+    const rtl = vertical && resolveTextDirection(this) === 'rtl';
+    const style = getComputedStyle(this);
+    let insets = 0;
+    for (const side of vertical ? ['left', 'right'] : ['top', 'bottom']) {
+      for (const name of [`border-${side}-width`, `padding-${side}`]) {
+        insets += Number.parseFloat(style.getPropertyValue(name)) || 0;
+      }
+    }
+    this.#drag = {
+      grabbedAt: this.#distance(event, this.getBoundingClientRect(), { rtl, vertical }),
+      insets,
+      pointerId: event.pointerId,
+      rtl,
+      start: this.#value,
+      vertical,
+    };
     handle.setAttribute('data-dragging', '');
     // Suppress the text selection a drag across the panes would otherwise paint.
     this.style.userSelect = 'none';
@@ -647,15 +684,14 @@ export class ResizableElement extends HTMLElementBase {
   };
 
   readonly #onPointerMove = (event: PointerEvent): void => {
-    if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
-    this.#trackPointer(event);
+    if (event.pointerId !== this.#drag?.pointerId) return;
+    this.#trackPointer(event, this.#drag);
     event.preventDefault();
   };
 
   readonly #onPointerUp = (event: PointerEvent): void => {
-    if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
-    this.#trackPointer(event);
-    this.#endDrag(event);
+    if (event.pointerId !== this.#drag?.pointerId) return;
+    this.#trackPointer(event, this.#drag);
     this.#commitDrag();
   };
 
@@ -663,58 +699,46 @@ export class ResizableElement extends HTMLElementBase {
   // position: the last `pointermove` already committed everything the user asked for, and treating
   // the cancel coordinate as intent would move the separator on a gesture the user did not complete.
   readonly #onPointerCancel = (event: PointerEvent): void => {
-    if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
-    this.#endDrag(event);
-    this.#commitDrag();
+    if (event.pointerId === this.#drag?.pointerId) this.#commitDrag();
   };
 
   // Capture can be lost with no pointerup/pointercancel (the handle re-parented, another
   // element took capture); a drag left running would keep resizing on a later hover move.
-  readonly #onLostPointerCapture = (): void => {
-    this.#endDrag();
-    this.#commitDrag();
-  };
+  readonly #onLostPointerCapture = (): void => this.#commitDrag();
 
   /** The end of a drag commits what its moves set. A disconnect ends a drag and reports nothing. */
   #commitDrag(): void {
-    const start = this.#dragStart;
-    this.#dragStart = null;
-    if (start !== null && start !== this.#value) reportChange(this);
+    const start = this.#drag?.start;
+    this.#endDrag();
+    if (start !== undefined && start !== this.#value) reportChange(this);
   }
 
-  #trackPointer(event: PointerEvent): void {
-    // `value` is a percentage of the content box, so border and padding are excluded from
-    // both the origin and the size.
+  #trackPointer(event: PointerEvent, drag: Drag): void {
     const rect = this.getBoundingClientRect();
-    const style = getComputedStyle(this);
-    const vertical = this.orientation === 'vertical';
-    const px = (name: string): number => Number.parseFloat(style.getPropertyValue(name)) || 0;
-    const [startSide, endSide] = vertical ? ['left', 'right'] : ['top', 'bottom'];
-    const startInset = px(`border-${startSide}-width`) + px(`padding-${startSide}`);
-    const endInset = px(`border-${endSide}-width`) + px(`padding-${endSide}`);
-    const size = (vertical ? rect.width : rect.height) - startInset - endInset;
+    const size = (drag.vertical ? rect.width : rect.height) - drag.insets;
     if (size <= 0) return; // unlaid-out host: no meaningful percentage exists yet
-    const rtl = vertical && resolveTextDirection(this) === 'rtl';
-    const sign = rtl ? -1 : 1;
-    const origin = this.#originOf(rect) + (rtl ? -endInset : startInset);
-    const pixels = (this.#axisPosition(event) - this.#grabDelta - origin) * sign;
-    // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host.
-    if (this.#setValue(Math.round((pixels / size) * 10_000) / 100)) reportInput(this);
+    const { start } = drag;
+    const moved = this.#distance(event, rect, drag) - drag.grabbedAt;
+    // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host. Back at the start the
+    // value is the one it had there, which may be finer.
+    const next = moved === 0 ? start : Math.round((start + (moved / size) * 100) * 100) / 100;
+    if (this.#setValue(next)) reportInput(this);
   }
 
-  #endDrag(event?: PointerEvent): void {
-    if (this.#dragPointerId === null) return;
+  #endDrag(): void {
+    const drag = this.#drag;
+    if (drag === null) return;
+    this.#drag = null;
     const handle = this.#handle;
     if (handle) {
       handle.removeAttribute('data-dragging');
       try {
-        handle.releasePointerCapture(event?.pointerId ?? this.#dragPointerId);
+        handle.releasePointerCapture(drag.pointerId);
       } catch {
         // Capture was never taken (see `#onPointerDown`); nothing to release.
       }
     }
     this.style.userSelect = '';
-    this.#dragPointerId = null;
   }
 }
 

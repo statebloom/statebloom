@@ -6,7 +6,7 @@
 // emission, and the motion-neutral toggle (the primitive never applies a layout/height style). Plain
 // DOM assertions, no @testing-library.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, server, userEvent } from 'vitest/browser';
 import { renderSnapshot } from '@statebloom/testing';
 import { AccordionElement, defineAccordion } from './accordion.js';
 import type { CompoundHostElement } from './compound-host-element.js';
@@ -78,7 +78,7 @@ function mount(options: MountOptions = {}): Mounted {
 
   const items = Array.from(el.querySelectorAll<CompoundHostElement>('[data-accordion-item]'));
   const triggers = Array.from(el.querySelectorAll<CompoundHostElement>('[role="button"]'));
-  const panels = Array.from(el.querySelectorAll<CompoundHostElement>('[role="region"]'));
+  const panels = Array.from(el.querySelectorAll<CompoundHostElement>('[data-accordion-panel]'));
   return { changes, el, items, panels, triggers };
 }
 
@@ -114,7 +114,7 @@ describe('Accordion — `disabled` property of the Root and a trigger', () => {
 
 describe('Accordion — parts + context wiring', () => {
   it('wires role/aria on trigger + panel, paired by id', () => {
-    const { triggers, panels } = mount();
+    const { triggers, panels } = mount({ type: 'multiple', value: 'a,b,c' });
     expect(triggers).toHaveLength(3);
     expect(panels).toHaveLength(3);
     for (const [i, trigger] of triggers.entries()) {
@@ -448,14 +448,14 @@ describe('Accordion — aria-disabled', () => {
       "- <sb-accordion data-accordion="" disabled="" type="single">
       + <sb-accordion data-accordion="" type="single">
         …
-      -     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id2»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id2»" role="button" tabindex="0">
+      -     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id2»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id2»" role="button" tabindex="0">
         …
-      -     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id4»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id4»" role="button" tabindex="0">
+      -     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id4»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id4»" role="button" tabindex="0">
         …
-      -     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id6»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id6»" role="button" tabindex="0">"
+      -     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id6»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id6»" role="button" tabindex="0">"
     `);
   });
 
@@ -569,6 +569,86 @@ describe('Accordion — isolation', () => {
   });
 });
 
+describe('Accordion — the region role follows the open state', () => {
+  const regions = (): (string | null)[] =>
+    page
+      .getByRole('region')
+      .elements()
+      .map((region) => region.textContent);
+
+  interface FrameTree {
+    readonly childFrames?: readonly FrameTree[];
+    readonly frame: { readonly id: string };
+  }
+  interface AxNode {
+    readonly ignored: boolean;
+    readonly name?: { readonly value?: unknown };
+    readonly role?: { readonly value?: unknown };
+  }
+
+  /** Name of each region in the tree Chromium gives to assistive technology. */
+  async function computedRegions(): Promise<unknown[]> {
+    const session = cdp() as unknown as {
+      send(method: 'Page.getFrameTree'): Promise<{ frameTree: FrameTree }>;
+      send(
+        method: 'Accessibility.getFullAXTree',
+        params: { frameId: string }
+      ): Promise<{ nodes: AxNode[] }>;
+    };
+    const { frameTree } = await session.send('Page.getFrameTree');
+    const names: unknown[] = [];
+    // The test page is a frame of the page the session is attached to.
+    for (const { frame } of [frameTree, ...(frameTree.childFrames ?? [])]) {
+      const { nodes } = await session.send('Accessibility.getFullAXTree', { frameId: frame.id });
+      for (const { ignored, name, role } of nodes) {
+        if (!ignored && role?.value === 'region') names.push(name?.value);
+      }
+    }
+    return names;
+  }
+
+  it('only an open panel is a region, named by its trigger', async () => {
+    const { panels, triggers } = mount({ collapsible: true, value: 'b' });
+    expect(regions()).toEqual(['Content B']);
+    expect(page.getByRole('region', { name: 'Section B' }).query()).toBe(panels[1]);
+    expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
+    // A name on an element without a role would still put it in the accessibility tree.
+    expect(panels[0]!.hasAttribute('aria-labelledby')).toBe(false);
+
+    triggers[0]!.click();
+    expect(regions()).toEqual(['Content A']);
+    expect(page.getByRole('region', { name: 'Section A' }).query()).toBe(panels[0]);
+    expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+
+    triggers[0]!.click();
+    expect(regions()).toEqual([]);
+  });
+
+  it.runIf(server.browser === 'chromium')(
+    'the browser computes a region for an open panel only',
+    async () => {
+      const { triggers } = mount({ collapsible: true, value: 'b' });
+      expect(await computedRegions()).toEqual(['Section B']);
+      triggers[1]!.click();
+      expect(await computedRegions()).toEqual([]);
+    }
+  );
+
+  it('a role the author wrote stays on a collapsed panel', () => {
+    document.body.innerHTML = `
+      <sb-accordion collapsible>
+        <sb-accordion-item value="a">
+          <sb-accordion-trigger>A</sb-accordion-trigger>
+          <sb-accordion-panel role="group">Text</sb-accordion-panel>
+        </sb-accordion-item>
+      </sb-accordion>`;
+    const panel = document.querySelector('sb-accordion-panel')!;
+    expect(panel.getAttribute('role')).toBe('group');
+    document.querySelector('sb-accordion-trigger')!.click();
+    expect(panel.getAttribute('role')).toBe('group');
+  });
+});
+
 describe('Accordion — find-in-page (hidden="until-found")', () => {
   it('a closed panel carries hidden="until-found"; an open panel carries no hidden attribute; beforematch expands the closed one through the normal toggle path (one change event)', () => {
     const { panels, triggers, changes } = mount({ value: 'a' });
@@ -611,6 +691,113 @@ describe('Accordion — find-in-page (hidden="until-found")', () => {
     expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
     expect(target.checkVisibility()).toBe(true);
     expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+  });
+});
+
+describe('Accordion — a reveal inside an open panel', () => {
+  function mountNested(content: string): {
+    closed: HTMLElement;
+    outer: AccordionElement;
+    reported: ReturnType<typeof vi.fn>;
+  } {
+    document.body.innerHTML = `
+      <sb-accordion id="outer" type="multiple" value="o1">
+        <sb-accordion-item value="o1">
+          <sb-accordion-trigger>Outer</sb-accordion-trigger>
+          <sb-accordion-panel>${content}</sb-accordion-panel>
+        </sb-accordion-item>
+      </sb-accordion>`;
+    const outer = document.querySelector<AccordionElement>('#outer')!;
+    const reported = vi.fn();
+    for (const type of ['input', 'change']) {
+      outer.addEventListener(type, (event) => {
+        if (event.target === outer) reported(type);
+      });
+    }
+    return { closed: outer.querySelector<HTMLElement>('[hidden]')!, outer, reported };
+  }
+
+  const NESTED = `
+    <sb-accordion id="inner" collapsible>
+      <sb-accordion-item value="i1">
+        <sb-accordion-trigger>Inner</sb-accordion-trigger>
+        <sb-accordion-panel><span id="nested-match">needle</span></sb-accordion-panel>
+      </sb-accordion-item>
+    </sb-accordion>`;
+
+  it('an event that bubbles from a nested accordion opens the inner panel only', () => {
+    const { closed, outer, reported } = mountNested(NESTED);
+    closed.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(document.querySelector<AccordionElement>('#inner')!.values).toEqual(['i1']);
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it('the engine revealing nested content keeps both panels open', async () => {
+    const { closed, outer } = mountNested(NESTED);
+    const url = location.href;
+    try {
+      location.hash = 'nested-match';
+      await vi.waitFor(() => expect(closed.hasAttribute('hidden')).toBe(false));
+    } finally {
+      history.replaceState(history.state, '', url);
+    }
+    expect(document.querySelector<AccordionElement>('#inner')!.values).toEqual(['i1']);
+    expect(outer.values).toEqual(['o1']);
+    expect(document.querySelector('#nested-match')!.checkVisibility()).toBe(true);
+  });
+
+  it("an author's own until-found element leaves the panel open", () => {
+    const { closed, outer, reported } = mountNested('<div hidden="until-found">More</div>');
+    closed.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it('an event on a panel that is open already changes nothing', () => {
+    const { outer, reported } = mountNested('Text');
+    outer.querySelector('sb-accordion-panel')!.dispatchEvent(new Event('beforematch'));
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+});
+
+// The browser shows the panel whatever the page does, so the accordion has to follow.
+describe('Accordion — a reveal in a disabled accordion', () => {
+  it('opens the item, with the exclusivity and the events of a click', () => {
+    const { changes, el, panels, triggers } = mount({ disabled: true, value: 'a' });
+    panels[1]!.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(el.values).toEqual(['b']);
+    expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(panels[1]!.style.padding).toBe('');
+    expect(panels[1]!.hasCustomState('open')).toBe(true);
+    expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
+  });
+
+  it('follows the reveal the engine makes, and its trigger stays disabled', async () => {
+    const { el, panels, triggers } = mount({ collapsible: true, disabled: true });
+    panels[0]!.innerHTML = '<span id="disabled-match">needle</span>';
+    const url = location.href;
+    try {
+      location.hash = 'disabled-match';
+      await vi.waitFor(() => expect(panels[0]!.hasAttribute('hidden')).toBe(false));
+    } finally {
+      history.replaceState(history.state, '', url);
+    }
+    expect(el.values).toEqual(['a']);
+    await expect
+      .element(page.getByRole('button', { disabled: true, expanded: true, name: 'Section A' }))
+      .toBeInTheDocument();
+
+    // `force`: Playwright waits for an `aria-disabled` control to be enabled before it clicks.
+    await userEvent.click(triggers[0]!, { force: true });
+    triggers[0]!.focus();
+    await userEvent.keyboard('{Enter} ');
+    expect(el.values).toEqual(['a']);
   });
 });
 
@@ -669,6 +856,24 @@ describe('Accordion — an engine without hidden="until-found"', () => {
     expect(document.activeElement).toBe(triggers[1]);
   });
 
+  it('a copy of a collapsed panel opens, with the display of the author', () => {
+    const { el, panels } = mountWithButtons();
+    panels[0]!.style.display = 'grid';
+    el.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    el.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    expect(panels[0]!.style.display).toBe('none');
+    const copy = el.cloneNode(true) as AccordionElement;
+    el.remove();
+    document.body.append(copy);
+    for (const trigger of copy.querySelectorAll<HTMLElement>('sb-accordion-trigger')) {
+      trigger.click();
+    }
+    const [first, , third] = copy.querySelectorAll<HTMLElement>('sb-accordion-panel');
+    expect(third!.style.display).toBe('block');
+    copy.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    expect(first!.style.display).toBe('grid');
+  });
+
   it('a trigger still shows and hides its panel', () => {
     const { buttons, panels, triggers } = mountWithButtons();
     triggers[0]!.click();
@@ -678,6 +883,83 @@ describe('Accordion — an engine without hidden="until-found"', () => {
     triggers[0]!.click();
     expect(triggers[0]!.getAttribute('aria-expanded')).toBe('false');
     expect(buttons[0]!.checkVisibility()).toBe(false);
+  });
+});
+
+describe('Accordion — the inline style of the author', () => {
+  const PADDINGS = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+  function mountStyled(style: string, open = false): { panel: HTMLElement; toggle(): void } {
+    const root = document.createElement('sb-accordion');
+    root.setAttribute('collapsible', '');
+    root.innerHTML = `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
+      <sb-accordion-panel style="${style}">Text</sb-accordion-panel></sb-accordion-item>`;
+    if (open) root.setAttribute('value', 'a');
+    document.body.append(root);
+    return {
+      panel: root.querySelector<HTMLElement>('sb-accordion-panel')!,
+      toggle: () => root.querySelector<HTMLElement>('sb-accordion-trigger')!.click(),
+    };
+  }
+
+  const computed = (panel: HTMLElement): string[] => {
+    const style = getComputedStyle(panel);
+    return [style.display, ...PADDINGS.map((side) => style[`padding${side}`])];
+  };
+
+  it.each([
+    ['padding: 16px', ['block', '16px', '16px', '16px', '16px']],
+    ['padding: 1px 2px 3px 4px', ['block', '1px', '2px', '3px', '4px']],
+    ['padding-top: 7px', ['block', '7px', '0px', '0px', '0px']],
+    ['padding-inline: 5px', ['block', '0px', '5px', '0px', '5px']],
+    ['--space: 9px; padding: var(--space)', ['block', '9px', '9px', '9px', '9px']],
+    ['padding: 6px !important', ['block', '6px', '6px', '6px', '6px']],
+    ['padding: 0', ['block', '0px', '0px', '0px', '0px']],
+    ['display: grid', ['grid', '0px', '0px', '0px', '0px']],
+    ['display: flex; padding: 2px', ['flex', '2px', '2px', '2px', '2px']],
+  ])('"%s" shows in an open panel, also after it was closed', (style, expected) => {
+    for (const open of [true, false]) {
+      const { panel, toggle } = mountStyled(style, open);
+      if (!open) toggle();
+      for (let round = 0; round < 2; round += 1) {
+        expect(computed(panel)).toEqual(expected);
+        toggle();
+        expect(panel.getBoundingClientRect().height).toBe(0);
+        expect(panel.getAttribute('hidden')).toBe('until-found');
+        toggle();
+      }
+      expect(computed(panel)).toEqual(expected);
+      expect(panel.style.getPropertyPriority('padding')).toBe(
+        style.includes('!important') ? 'important' : ''
+      );
+      document.body.replaceChildren();
+    }
+  });
+
+  it('a style written while the panel is closed shows when it opens', () => {
+    const { panel, toggle } = mountStyled('padding: 16px; display: grid');
+    panel.style.paddingTop = '3px';
+    toggle();
+    expect(computed(panel)).toEqual(['grid', '3px', '16px', '16px', '16px']);
+    toggle();
+    panel.setAttribute('style', 'padding: 8px');
+    toggle();
+    expect(computed(panel)).toEqual(['block', '8px', '8px', '8px', '8px']);
+  });
+
+  it('a copy of a closed panel opens with it, and takes no other property from the page', () => {
+    const { panel } = mountStyled('padding: 16px; display: grid');
+    const root = panel.closest('sb-accordion')!;
+    const attribute = panel.getAttribute('data-accordion-panel')!;
+    panel.setAttribute('data-accordion-panel', `${attribute}position:fixed;`);
+    const holder = document.createElement('div');
+    holder.innerHTML = root.outerHTML;
+    root.remove();
+    document.body.append(holder);
+    holder.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    const copy = holder.querySelector<HTMLElement>('sb-accordion-panel')!;
+    expect(computed(copy)).toEqual(['grid', '16px', '16px', '16px', '16px']);
+    expect(copy.style.position).toBe('');
   });
 });
 

@@ -264,7 +264,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text.",
+              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none.",
               "fieldName": "label"
             },
             {
@@ -299,7 +299,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text."
+              "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none."
             },
             {
               "kind": "field",
@@ -1074,7 +1074,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "At least one item has to be checked for the form to be valid.",
+              "description": "At least one item has to be checked for the form to be valid. Shows a ` *` after the label, and the group's accessible name ends with the `required` message.",
               "default": "false",
               "fieldName": "required"
             },
@@ -1154,7 +1154,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "At least one item has to be checked for the form to be valid.",
+              "description": "At least one item has to be checked for the form to be valid. Shows a ` *` after the label, and the group's accessible name ends with the `required` message.",
               "default": "false",
               "reflects": true
             },
@@ -3330,7 +3330,7 @@
               "type": {
                 "text": "readonly DeclarativeField[] | undefined"
               },
-              "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws, or is passed to `reportError` when written before the tag is defined."
+              "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws, or is passed to `reportError` when written before the tag is defined. A field that a later write leaves out takes its error along, and its value stays in the draft."
             },
             {
               "kind": "field",
@@ -3480,7 +3480,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by `configure`. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, the first `configure`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by `configure`. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, the first `configure`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, files, buffers, nested objects and arrays), and serialises nothing. A file counts as another one when its name, size, type or date differs. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
               "readonly": true
             }
           ],
@@ -6155,7 +6155,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
+              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive technology and the caller describes the data in adjacent text.",
               "fieldName": "label"
             },
             {
@@ -6197,7 +6197,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted, the drawing is hidden from assistive technology and the caller describes the data in adjacent text."
+              "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive technology and the caller describes the data in adjacent text."
             },
             {
               "kind": "field",

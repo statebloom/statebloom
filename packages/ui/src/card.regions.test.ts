@@ -4,7 +4,7 @@ import './test-setup.js';
 import type {} from '@vitest/browser-playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, server } from 'vitest/browser';
-import { html, render } from '@statebloom/view';
+import { html, nothing, render } from '@statebloom/view';
 import { card, defineCard, type CardSize } from './card.js';
 
 const sheets: HTMLLinkElement[] = [];
@@ -170,6 +170,38 @@ describe('the media region', () => {
 
     expect(style.borderTopLeftRadius).toBe('0px');
     expect(style.borderBottomLeftRadius).toBe(getComputedStyle(surface).borderBottomLeftRadius);
+  });
+});
+
+describe('card() with a region that shows nothing', () => {
+  /** The regions of the card, each with its text. */
+  function regionsOf(...args: Parameters<typeof card>): string[] {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(card(...args), host);
+    const found = host.querySelectorAll(
+      '[data-card-media], [data-card-header], [data-card-body], [data-card-footer]'
+    );
+    return [...found].map(
+      (region) => `${region.getAttributeNames().join()}: ${region.textContent}`
+    );
+  }
+
+  it.each([[null], [''], [false], [true], [undefined], [nothing]])(
+    'leaves out a region and a body of %s',
+    (empty) => {
+      for (const name of ['footer', 'header', 'media']) {
+        expect(regionsOf({ [name]: empty }, 'Body'), name).toEqual([]);
+      }
+      expect(regionsOf({ header: 'Title' }, empty)).toEqual(['data-card-header: Title']);
+    }
+  );
+
+  it('keeps the number 0, and a body with one child that shows', () => {
+    expect(regionsOf({ footer: 0 }, null, 'Body')).toEqual([
+      'data-card-body: Body',
+      'data-card-footer: 0',
+    ]);
   });
 });
 

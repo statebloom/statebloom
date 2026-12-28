@@ -39,7 +39,6 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-  visuallyHiddenClass,
 } from '@statebloom/view';
 import {
   declaredOptions,
@@ -57,7 +56,7 @@ import {
 } from '@statebloom/view/forms';
 import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
-import { fieldLabel, requiredMarker } from '../field-label.js';
+import { fieldLabel, groupRequiredMarker, requiredMarker } from '../field-label.js';
 import { input, type InputElement } from '../input.js';
 import type { DeclarativeFormMessages, NumberInputMessages } from '../messages.js';
 import { numberInput, type NumberInputElement } from '../number-input.js';
@@ -126,6 +125,8 @@ export type DeclarativeField =
     })
   | (FieldBase & {
       kind: 'checkboxes';
+      /** The choices. A ticked value that none of them holds is left out of what `parse` receives. The
+       * draft keeps it, so it is ticked again once an option holds it. */
       options: readonly { label: string; value: string }[];
       /** The word a `required` group's accessible name ends with, since a group has no required state
        * of its own to expose. Default: the `required` message. */
@@ -197,7 +198,8 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
   },
   properties: {
     /** The fields, in order. Each has a `name` of its own; writing one that is empty or used twice
-     * throws, or is passed to `reportError` when written before the tag is defined. */
+     * throws, or is passed to `reportError` when written before the tag is defined. A field that a later
+     * write leaves out takes its error along, and its value stays in the draft. */
     fields: undefined as readonly DeclarativeField[] | undefined,
     /** The value of each field at the start, by name. Other `initialValues` later become what a reset
      * restores, and the fields the user has not edited take them. */
@@ -347,7 +349,7 @@ export class DeclarativeFormElement
   }
 
   protected override optionsChanged(): void {
-    const first = this.configurationOrNull === null;
+    const previous = this.configurationOrNull;
     const {
       body,
       cancelLabel,
@@ -362,6 +364,12 @@ export class DeclarativeFormElement
       testId,
       testIds,
     } = this;
+    if (previous !== null && previous.fields !== fields) {
+      const names = new Set(fields!.map(({ name }) => name));
+      this.dropFieldErrors(
+        previous.fields.map(({ name }) => name).filter((name) => !names.has(name))
+      );
+    }
     this.#writing = true;
     this.configure({
       body,
@@ -379,7 +387,7 @@ export class DeclarativeFormElement
     });
     this.#writing = false;
     // The browser had restored values before there were fields to show them.
-    if (first && this.isDirty) this.draftChanged(this.draft);
+    if (previous === null && this.isDirty) this.draftChanged(this.draft);
   }
 
   // The value is made of the options, so those written in this task count.
@@ -574,14 +582,25 @@ export class DeclarativeFormElement
     };
   }
 
-  /** `draft` with `''` for each select whose value none of its options holds, which is what its
-   * control shows and submits. `draft` itself when there is none. */
+  /** `draft` as its controls show and submit it: `''` for each select whose value none of its options
+   * holds, and for `checkboxes` only the values that are among the options. `draft` itself when that
+   * changes nothing. */
   #shownDraft(draft: DeclarativeDraft): DeclarativeDraft {
     let shown = draft;
     for (const field of this.currentConfiguration.fields) {
-      if (field.kind === 'select' && draft[field.name] && !holdsOption(field, draft)) {
+      const value = draft[field.name];
+      let next = value;
+      if (field.kind === 'select' && value && !holdsOption(field, draft)) {
+        next = '';
+      } else if (field.kind === 'checkboxes' && Array.isArray(value)) {
+        const offered = value.filter((item) =>
+          field.options.some((option) => option.value === item)
+        );
+        if (offered.length < value.length) next = offered;
+      }
+      if (next !== value) {
         if (shown === draft) shown = { ...draft };
-        shown[field.name] = '';
+        shown[field.name] = next!;
       }
     }
     return shown;
@@ -607,8 +626,9 @@ export class DeclarativeFormElement
 
   /** The draft without its secret fields, past ones included: they are submitted, but never handed to the browser as
    * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
-   * a select's value that no option holds, which the submission value leaves out. With neither, this
-   * is the submission value already serialised; otherwise the draft is serialised once more. */
+   * the values that no option of a select or of `checkboxes` holds, which the submission value leaves
+   * out. With neither, this is the submission value already serialised; otherwise the draft is
+   * serialised once more. */
   protected override restorableState(
     draft: DeclarativeDraft,
     formValue: string | null
@@ -1020,13 +1040,10 @@ export class DeclarativeFormElement
       return html`
         <fieldset class="mx-0 space-y-2 border-0 p-0" ?disabled=${disabled}>
           <legend class=${`${formClasses.label} p-0`}>
-            ${field.label}${requiredMarker(field.required)}${
-              field.required === true
-                ? html`<span class=${visuallyHiddenClass()}>
-                    ${field.requiredLabel ?? this.text.required}</span
-                  >`
-                : nothing
-            }
+            ${field.label}${groupRequiredMarker(
+              field.required,
+              field.requiredLabel ?? this.text.required
+            )}
           </legend>
           <div
             class="grid grid-cols-2 gap-2 rounded border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)] p-3"

@@ -57,6 +57,8 @@ function submitButtonText(element: DeclarativeFormElement): string {
 }
 
 afterEach(() => {
+  // Closes the browser's message for a refused submit. Firefox spends the next click on it.
+  (document.activeElement as HTMLElement | null)?.blur();
   document.body.replaceChildren();
 });
 
@@ -985,6 +987,85 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
   });
 });
 
+describe('DeclarativeFormElement — a field that leaves `fields` takes its error along', () => {
+  const reason: DeclarativeField = {
+    kind: 'select',
+    label: 'Reason',
+    name: 'reason',
+    options: [
+      { label: 'Other', value: 'other' },
+      { label: 'Moved', value: 'moved' },
+    ],
+  };
+  const details: DeclarativeField = {
+    kind: 'input',
+    label: 'Details',
+    liveValidate: true,
+    name: 'details',
+  };
+  const contact: DeclarativeField = { kind: 'input', label: 'Contact', name: 'contact' };
+
+  /** Details shows for the reason "other" only, and is invalid while it is empty, as Contact is. */
+  function mountConditional(...others: DeclarativeField[]) {
+    const element = mountForm({
+      fields: [reason, details, ...others],
+      initialValues: { contact: '', details: '', reason: 'other' },
+      onDraftChange: (draft) => {
+        element.fields = [reason, ...(draft.reason === 'other' ? [details] : []), ...others];
+      },
+      parse: (draft) => {
+        const issues = [details, ...others]
+          .filter(({ name }) => draft[name] === '')
+          .map(({ label, name }) => ({ message: `${label} is empty.`, path: [name] }));
+        return issues.length === 0
+          ? { data: draft, success: true }
+          : { error: { issues }, success: false };
+      },
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer);
+    outer.append(element);
+    const summary = () => element.querySelector('[data-validation-summary]')?.textContent!.trim();
+    return { element, outer, summary };
+  }
+
+  it('is valid again, in the form around it too', async () => {
+    const { element, outer, summary } = mountConditional();
+    await userEvent.click(element.querySelector('button[type="submit"]')!);
+    expect(summary()).toBe('Details is empty.');
+    expect(outer.checkValidity()).toBe(false);
+
+    await userEvent.selectOptions(element.querySelector('select')!, 'moved');
+    await element.updateComplete;
+
+    expect(element.querySelector('[name="details"]')).toBeNull();
+    expect(summary()).toBeUndefined();
+    expect(element.validity.valid).toBe(true);
+    expect(element.validationMessage).toBe('');
+    expect(outer.checkValidity()).toBe(true);
+
+    // The field comes back as one the user has not been in.
+    await userEvent.selectOptions(element.querySelector('select')!, 'other');
+    await element.updateComplete;
+    expect(element.querySelector('[name="details"]')).not.toBeNull();
+    expect(element.validity.valid).toBe(true);
+  });
+
+  it('keeps the errors of the fields that stay', async () => {
+    const { element, summary } = mountConditional(contact);
+    await userEvent.click(element.querySelector('button[type="submit"]')!);
+    expect(summary()).toBe('Review the highlighted fields.');
+
+    await userEvent.selectOptions(element.querySelector('select')!, 'moved');
+    await element.updateComplete;
+
+    expect(summary()).toBe('Contact is empty.');
+    expect(element.validationMessage).toBe('Contact is empty.');
+    const input = element.querySelector('[name="contact"] input')!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
 // The browser persists what `ElementInternals.setFormValue` stores as `state` with the session-history
 // entry and hands it back through `formStateRestoreCallback`. A password or one-time code must not be
 // part of it. jsdom's `attachInternals()` has no `setFormValue`, so the internals are recorded.
@@ -1771,6 +1852,56 @@ describe('DeclarativeFormElement — a select follows the draft when its options
 
     await push([a, { label: 'None', value: '' }], { initialValues: { size: '' } });
     expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
+  });
+});
+
+describe('DeclarativeFormElement — a ticked option that leaves the options of `checkboxes`', () => {
+  const option = (value: string) => ({ label: value.toUpperCase(), value });
+  const tagsOf = (...values: string[]): DeclarativeField => ({
+    kind: 'checkboxes',
+    label: 'Tags',
+    name: 'tags',
+    options: values.map(option),
+  });
+
+  it('is not submitted while it is gone, and is ticked again once it is back', async () => {
+    const parse = vi.fn((draft: DeclarativeDraftLike): FormSchemaResult<unknown> => ({
+      data: draft,
+      success: true,
+    }));
+    const commit = vi.fn();
+    const setFormValue = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const element = mountForm({
+      commit,
+      fields: [tagsOf('a', 'b', 'c')],
+      initialValues: { tags: ['a', 'b', 'unlisted'] },
+      parse,
+    });
+    const ticked = () =>
+      [...element.querySelectorAll<HTMLInputElement>('input:checked')].map(({ value }) => value);
+    const save = async (): Promise<void> => {
+      await userEvent.click(element.querySelector('button[type="submit"]')!);
+      await flush();
+    };
+    expect(JSON.parse(element.value)).toEqual({ tags: ['a', 'b'] });
+
+    element.fields = [tagsOf('a', 'c')];
+    await element.updateComplete;
+    expect(ticked()).toEqual(['a']);
+    const [value, state] = setFormValue.mock.lastCall!;
+    expect(JSON.parse(value as string)).toEqual({ tags: ['a'] });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ tags: ['a', 'b', 'unlisted'] });
+    await save();
+    expect(parse).toHaveBeenLastCalledWith({ tags: ['a'] });
+    expect(commit).toHaveBeenLastCalledWith({ tags: ['a'] });
+
+    await userEvent.click(element.querySelector('input[value="c"]')!);
+    element.fields = [tagsOf('a', 'b', 'c')];
+    await element.updateComplete;
+    expect(ticked()).toEqual(['a', 'b', 'c']);
+    await save();
+    expect(commit).toHaveBeenLastCalledWith({ tags: ['a', 'b', 'c'] });
+    setFormValue.mockRestore();
   });
 });
 

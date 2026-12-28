@@ -8,6 +8,7 @@
 // (`data-resizable-pane` / `data-resizable-handle` / `data-resizable-step`) and the full design
 // rationale, including why the step controls are siblings of the separator rather than children.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { capture } from './diagnostics.js';
 import { ResizableElement } from './resizable.js';
 
@@ -441,6 +442,43 @@ describe('resizable step control order and bounds', () => {
     el.value = 50;
     expect(decrease.hasAttribute('aria-disabled')).toBe(false);
   });
+
+  it('a step button the author marked aria-disabled does nothing, by pointer or keyboard', async () => {
+    const el = mountAuthored('decrease', 'increase');
+    const increase = el.querySelectorAll<HTMLElement>('button')[1]!;
+    increase.textContent = '+';
+    increase.setAttribute('aria-disabled', 'true');
+    const changed = vi.fn();
+    el.addEventListener('change', changed);
+    const press = async (): Promise<void> => {
+      // `force`: Playwright waits for an `aria-disabled` control to be enabled before it clicks.
+      await userEvent.click(increase, { force: true });
+      increase.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await press();
+    expect(el.value).toBe(50);
+    expect(changed).not.toHaveBeenCalled();
+
+    increase.setAttribute('aria-disabled', 'false');
+    await press();
+    expect(el.value).toBe(60);
+  });
+
+  it('a copy made at a bound frees the button when it leaves the bound', () => {
+    const el = mountAuthored('decrease', 'increase');
+    el.value = 10;
+    const copy = el.cloneNode(true) as ResizableElement;
+    el.remove();
+    copy.setAttribute('value', '10');
+    document.body.append(copy);
+    const [decrease, increase] = [...copy.querySelectorAll<HTMLElement>('button')];
+    expect(disabled(decrease!, increase!)).toEqual(['true', null]);
+    increase!.click();
+    expect(disabled(decrease!, increase!)).toEqual([null, null]);
+    decrease!.click();
+    expect(copy.value).toBe(10);
+  });
 });
 
 describe('resizable pointer drag', () => {
@@ -647,15 +685,95 @@ describe('resizable drag ends and resolution', () => {
     expect(el.value).toBe(40.25);
     pointer(handle, 'pointerup', 805);
 
-    // 100 px of padding on each side: the content box is 1800 px wide and starts at x = 100. The
+    // 100 px of padding on each side: the content box is 1800 px wide. The
     // padding is the geometry under test, not a styling choice, so it is written from the number.
     const pad = 100;
     el.style.paddingLeft = `${pad}px`;
     el.style.paddingRight = `${pad}px`;
-    stubRect(handle, { bottom: 100, height: 100, left: 820, right: 824, width: 4 });
     pointer(handle, 'pointerdown', 820);
-    pointer(handle, 'pointermove', 1000); // the handle's start lands at 1000 - 100 = 900 px of 1800
-    expect(el.value).toBe(50);
+    pointer(handle, 'pointermove', 1000); // +180 px of 1800 = +10 %
+    expect(el.value).toBe(50.25);
+  });
+});
+
+// What one move costs, counted and not timed. The moves run in one task, so nothing else in the page
+// reads or writes in between.
+describe('resizable work per pointer move', () => {
+  function drag(moves: number): { records: MutationRecord[]; styleReads: number; value: number } {
+    const { el, handle } = mount({ value: '30' });
+    el.style.width = '1000px';
+    const { x, y } = handle.getBoundingClientRect();
+    const pointer = (type: string, clientX: number): void =>
+      void handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY: y,
+          pointerId: 1,
+        })
+      );
+    const styles = vi.spyOn(window, 'getComputedStyle');
+    const observer = new MutationObserver(() => {});
+    pointer('pointerdown', x);
+    observer.observe(el, { attributes: true, childList: true, subtree: true });
+    for (let i = 1; i <= moves; i += 1) pointer('pointermove', x + i * 10);
+    const records = observer.takeRecords();
+    const styleReads = styles.mock.calls.length;
+    observer.disconnect();
+    styles.mockRestore();
+    pointer('pointerup', x + moves * 10);
+    return { records, styleReads, value: el.value };
+  }
+
+  it('reads the computed style as often for thirty moves as for two', () => {
+    const short = drag(2);
+    const long = drag(30);
+    expect([short.value, long.value]).toEqual([32, 60]);
+    expect(long.styleReads).toBe(short.styleReads);
+  });
+
+  it('writes the pane size and the two values of the separator, and nothing else', () => {
+    const { records } = drag(30);
+    const writes = new Map<string, number>();
+    for (const { attributeName, target } of records) {
+      const part =
+        (target as HTMLElement).dataset.resizableHandle === undefined ? 'pane' : 'handle';
+      const name = `${part} ${attributeName}`;
+      writes.set(name, (writes.get(name) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(writes)).toEqual({
+      'handle aria-valuenow': 30,
+      'handle aria-valuetext': 30,
+      'pane style': 30,
+    });
+  });
+});
+
+// Real pointer input on a real layout: a gutter with padding, so the handle starts a few pixels after
+// the pane it sizes.
+describe('resizable press without a drag', () => {
+  it.each([
+    ['vertical', 'ltr'],
+    ['vertical', 'rtl'],
+    ['horizontal', 'ltr'],
+  ])('clicking a %s separator in a padded gutter (%s) keeps the size', async (orientation, dir) => {
+    document.body.innerHTML = `
+      <sb-resizable aria-label="Panes" orientation="${orientation}" dir="${dir}" value="33.333"
+        style="width: 400px; height: 300px; border: 3px solid; padding: 5px">
+        <div data-resizable-pane style="padding: 6px">Left</div>
+        <div data-resizable-gutter style="padding: 4px"><div data-resizable-handle></div></div>
+        <div data-resizable-pane>Right</div>
+      </sb-resizable>`;
+    const el = document.querySelector<ResizableElement>('sb-resizable')!;
+    const reported = vi.fn();
+    el.addEventListener('input', reported);
+    el.addEventListener('change', reported);
+    const handle = el.querySelector<HTMLElement>('[data-resizable-handle]')!;
+    for (let i = 0; i < 4; i += 1) await userEvent.click(handle);
+    expect(document.activeElement).toBe(handle);
+    expect(el.value).toBe(33.333);
+    expect(reported).not.toHaveBeenCalled();
   });
 });
 

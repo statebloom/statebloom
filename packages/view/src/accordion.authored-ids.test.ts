@@ -11,7 +11,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const accordion = (triggerId: string, panelId: string): string => `<sb-accordion>
+const accordion = (triggerId: string, panelId: string): string => `<sb-accordion value="a">
   <sb-accordion-item value="a">
     <sb-accordion-trigger ${triggerId}>Shipping</sb-accordion-trigger>
     <sb-accordion-panel ${panelId}>Two days.</sb-accordion-panel>

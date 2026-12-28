@@ -1480,7 +1480,9 @@ fileInput({
   is not added twice. Without it, the new file replaces the old one.
 - **Limits.** `accept`, `max-size` (bytes) and `max-files` give each file that breaks one a message with its
   name and the limit, however it came in. The file stays in the list and the field is invalid until it is
-  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file.
+  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file. `accept`
+  takes extensions (`.pdf`) and types (`image/png`, `image/*`, or `*/*` for any file). As in a browser, any
+  other entry, such as `pdf` without the dot, has no effect.
 - **The server must check every file again.** The limits help the user and protect nothing. The type the
   browser reports comes from the ending of the name.
 - **Sending.** A form needs `method="post"` and `enctype="multipart/form-data"`; without the second one the
@@ -1660,6 +1662,9 @@ html`${checkboxGroup({
 - **The form.** The element is one form control. It submits `name=value` for each checked, enabled item,
   like native checkboxes with the same name. `value` also holds a checked item that is disabled, which is
   not submitted.
+- **`required`** needs at least one checked item. The legend shows ` *`, and the group's accessible name ends
+  with the `required` message, since a group has no required state that a screen reader could read. A
+  group that a `<label>` outside names has the word in its description.
 - **"Select all"** checks or clears every enabled item and never submits. It fires `input` and `change`
   only when that changes something.
 
@@ -1690,8 +1695,9 @@ form.addEventListener('change', (event) => autosave(event.target));
 
 ## `checkbox`: Enter submits the form
 
-Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
-(through `requestSubmit()`, so validation runs), as a native checkbox does. This holds for the items
+Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form, as a
+native checkbox does. It presses the form's first submit button, so validation runs, `event.submitter` is
+that button, and nothing happens while the button is disabled or `loading`. This holds for the items
 and the select-all box of a checkbox group too. Use Space, or `<sb-switch>` where Enter toggles, to
 change the value from the keyboard.
 
@@ -1763,6 +1769,9 @@ receives `''` for the field, as the native control submits nothing. The draft ke
 choice shows again when a later refresh brings the option back. To offer an explicit empty choice,
 list an option with the value `''`.
 
+`checkboxes` do the same for each value: a ticked one that is not among the `options` is left out of what
+`parse` and `commit` receive, and is ticked again once its option is back.
+
 ## `DeclarativeFormElement`: hints
 
 `hint` on a field of any `kind` shows help text with the field, such as a format rule, and adds it to
@@ -1779,7 +1788,9 @@ A field is validated on submit. An `input` field with `type: 'email'`, or with
 `liveValidate: true`, is also validated when it loses focus, and from then on at every edit, so its
 error clears as soon as the value is fixed. Editing a field clears that field's error and any
 form-level message; the other fields keep their errors until they are edited or the form is
-submitted again.
+submitted again. That holds for an error from `commitError` on such a live field too: only an edit of
+its own field or another submit takes it away. A field that a later `fields` leaves out takes its error
+along. The element is invalid for a form around it exactly while an error shows.
 
 The person filling in the form reads the `message` of each issue `parse` returns: under its field
 (`path[0]`), or above the fields for an empty `path`. Write each one as a sentence that names the
@@ -1938,7 +1949,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
 | `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
 | `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
-| `sb-tabs`          | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                  | **`tabs`**                                                           | `input`, `change`                                                  |
+| `sb-tabs`          | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                           | `input`, `change`                                                  |
 
 A bold option is required: the element renders nothing until it has it. Each element also takes
 `test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
@@ -1966,6 +1977,7 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
   `aria-label` on the tag names nothing.
 - `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
   `announce`, speak as their template functions do. Moving one in the page does not repeat what it said.
+  Taking `hidden` off a spinner, an empty state or a callout does, since it appears again.
 
 ## Headings in `emptyState` and `item`
 
@@ -1980,7 +1992,8 @@ level the outline needs.
 `spinner` speaks its `label` once, politely, when it appears and when the label changes. Several
 spinners with the same label that appear together are spoken once. A spinner inside
 `aria-hidden="true"`, `hidden` or `inert` is not announced, so wrap one in `aria-hidden="true"` when
-other text already says what is loading.
+other text already says what is loading. A spinner that stays in the page while a render hides it, and a
+later one shows it again, is spoken each time it is shown.
 
 `emptyState` is silent unless you pass `announce: true`. Pass it when the empty state answers
 something the user did, such as a filter that matches nothing: its heading and description are then
@@ -2048,7 +2061,7 @@ that answers something the user did. For a load that failed and offers Retry, us
 `errorState({ layout: 'banner' })`, which is always an alert.
 
 The close button fires a cancelable `dismiss` and then sets `hidden` on the tag, so the callout stays closed
-across renders. Set `hidden = false` to show it again. If the focus was inside, or nowhere, it moves to what
+across renders. Set `hidden = false` to show it again, and with `announce` it is spoken again. If the focus was inside, or nowhere, it moves to what
 `returnFocus()` returns, else to the next Tab stop after the callout, else to the one before, else to
 `<main>`. Focus that is elsewhere does not move. `callout()` returns the `<sb-callout>` tag.
 
@@ -2247,6 +2260,10 @@ dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.de
 
 The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
 `--sb-radius-lg`.
+
+An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
+action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
+"Saving…", or whose label is a template you build for each update. After `destroy()` an `update()` does nothing.
 
 `dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
 you open yourself.

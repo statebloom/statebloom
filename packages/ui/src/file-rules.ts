@@ -31,29 +31,41 @@ export function nameInText(name: string): string {
 
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
 
+/** By locale and unit: a list of files is rendered again at each step of an upload. */
+const formatters = new Map<string, Intl.NumberFormat>();
+
 /** `bytes` for people, in steps of 1000: `512 bytes`, `1.2 MB`. */
 export function formatSize(bytes: number, locale: string | undefined): string {
   let step = 0;
   let value = bytes;
-  while (value >= 1000 && step < UNITS.length - 1) {
+  // As it is shown, with one decimal: 999,950 bytes are 1 MB and not 1,000 kB.
+  while (Math.round(value * 10) >= 10_000 && step < UNITS.length - 1) {
     value /= 1000;
     step += 1;
   }
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 1,
-    style: 'unit',
-    unit: UNITS[step]!,
-    unitDisplay: step === 0 ? 'long' : 'short',
-  }).format(value);
+  const unit = UNITS[step]!;
+  const key = `${locale} ${unit}`;
+  let formatter = formatters.get(key);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+      style: 'unit',
+      unit,
+      unitDisplay: step === 0 ? 'long' : 'short',
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(value);
 }
 
-/** The entries of an `accept` list, in lower case. */
+/** The entries of an `accept` list, in lower case. One that is neither an extension nor a `type/subtype`,
+ * such as `*` or `pdf`, is left out, as browsers do: their dialog shows every file for it. */
 export function acceptedTypes(accept: string | undefined): readonly string[] {
   return (accept ?? '')
     .toLowerCase()
     .split(',')
     .map((type) => type.trim())
-    .filter((type) => type !== '');
+    .filter((type) => /^(?:\..|[^/]+\/[^/]+$)/.test(type));
 }
 
 /**
@@ -66,7 +78,7 @@ function isAccepted(file: File, types: readonly string[]): boolean {
   const type = file.type.toLowerCase();
   return types.some((accepted) => {
     if (accepted.startsWith('.')) return name.endsWith(accepted);
-    if (type === '') return true;
+    if (type === '' || accepted === '*/*') return true;
     return accepted.endsWith('/*') ? type.startsWith(accepted.slice(0, -1)) : type === accepted;
   });
 }

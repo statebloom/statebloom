@@ -7,7 +7,8 @@
 //     classes and adds one node, with the button, before the `<header>`: Tab goes in document order.
 //   - One source for the breakpoint: the width of `[data-app-shell-measure]`, which CSS computes from the
 //     shell's width in `rem`. Larger text gives the narrow form as a narrower screen does.
-//     `pre-upgrade.ts` wraps the column at the same width.
+//     `pre-upgrade.ts` wraps the column at the same width. The box has a height, so its size also
+//     changes when a hidden shell is shown.
 //   - Focus inside the `<nav>` goes to the button when the `<nav>` is hidden, and stays when the column
 //     comes back.
 //   - The panel is not modal. It opens below the button and closes on Escape, on a press outside, on a
@@ -164,7 +165,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
 
   #renderBar(besideHeader: boolean): void {
     const bar = this.#bar!;
-    bar.className = besideHeader ? 'relative h-0' : '';
+    bar.className = besideHeader ? 'relative h-0' : 'relative';
     const toggle = (): TemplateResult => {
       const id = this.#nav!.id;
       const popover = hasPopover();
@@ -184,7 +185,10 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
       </button>`;
     };
     render(
-      html`<div class="invisible h-0 w-[calc(100%-48rem+1px)]" data-app-shell-measure></div>
+      html`<div
+          class="invisible absolute h-1 w-[calc(100%-48rem+1px)]"
+          data-app-shell-measure
+        ></div>
         ${this.#narrow && this.#nav !== null ? toggle() : nothing}`,
       bar
     );

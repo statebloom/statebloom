@@ -41,12 +41,11 @@ import {
   MOTION_DURATION_BASE,
   MOTION_EASE_STANDARD,
   resolveTextDirection,
-  tag as resolveTag,
   type TextDirection,
 } from '@statebloom/view';
-import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
+import type { OverlayElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
-import { createOverlayContainers, setOverlayOptions } from './overlay-options.js';
+import { openOverlay } from './overlay-options.js';
 
 /** Edge to slide in from. See packages/ui/DESIGN.md, "drawer.ts", for why this is
  * writing-direction-relative rather than physical `left`/`right`. */
@@ -74,7 +73,7 @@ export interface DrawerHandle {
    * gone now. */
   destroy: () => void;
   /** Merge new options and show them at the end of the current task, without playing the enter
-   * animation again. */
+   * animation again. Does nothing after `destroy()`. */
   update: (partial: Partial<DrawerOptions>) => void;
 }
 
@@ -233,40 +232,20 @@ function playExitAnimation(
 }
 
 function openDrawer(options: DrawerOptions): DrawerHandle {
-  const tag = options.tag ?? resolveTag('overlay');
-  // Caller-invoked (never a module-load side effect), guarded and idempotent; see the file header.
-  defineOverlay(tag);
-
-  let current = options;
-  const containers = createOverlayContainers();
-  const element = document.createElement(tag) as OverlayElement;
   const slideState: SlideState = { animation: undefined };
-  const setOptions = (): void => {
-    setOverlayOptions(element, containers, current);
-    element.placement = current.placement;
-  };
-  setOptions();
-  // Always there: sliding in and then vanishing at once would be a defect. `current.placement` is read at
-  // close time, so an `update({ placement })` slides out through the edge the drawer rests against.
-  element.beforeClose = () => playExitAnimation(element, current.placement, slideState);
-  element.addEventListener('overlay-close', (event) => {
-    // One from an overlay in the body bubbles through this one.
-    if (event.target === element) current.onClose();
+  const { element, handle } = openOverlay(options, (overlay, { placement }) => {
+    overlay.placement = placement;
+    // Always there: sliding in and then vanishing at once would be a defect. Set with the placement, so an
+    // `update({ placement })` slides out through the edge the drawer rests against.
+    overlay.beforeClose = () => playExitAnimation(overlay, placement, slideState);
   });
-  // It opens as it enters the document.
-  element.open = true;
-  document.body.append(element);
-  playEnterAnimation(element, current.placement, slideState);
+  playEnterAnimation(element, options.placement, slideState);
 
   return {
+    ...handle,
     destroy: (): void => {
       slideState.animation?.cancel();
-      // An overlay that leaves the document closes and restores focus.
-      element.remove();
-    },
-    update: (partial: Partial<DrawerOptions>): void => {
-      current = { ...current, ...partial };
-      setOptions();
+      handle.destroy();
     },
   };
 }

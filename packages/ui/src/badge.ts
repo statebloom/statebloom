@@ -12,7 +12,6 @@ import {
 import {
   defineElement,
   html,
-  ifDefined,
   nothing,
   tag as resolveTag,
   type TemplateResult,
@@ -29,7 +28,8 @@ export const badgeDeclaration = /* @__PURE__ */ declareElement({
     tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
     /** Accessible name, for a badge whose visible text alone does not convey full context. It also
      * sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive
-     * technology may ignore the label; the name then replaces the visible text. */
+     * technology may ignore the label; the name then replaces the visible text. An
+     * empty one is none. */
     label: { type: 'string' },
   },
 });
@@ -93,8 +93,8 @@ export function badge(options: BadgeOptions = {}, ...children: unknown[]): Templ
   const { label, testId } = options;
   return html`<span
     class=${badgeClass(options)}
-    role=${ifDefined(label === undefined ? undefined : 'img')}
-    aria-label=${label ?? nothing}
+    role=${label ? 'img' : nothing}
+    aria-label=${label || nothing}
     data-testid=${testId ?? nothing}
     >${children}</span
   >`;
@@ -107,12 +107,12 @@ export function badge(options: BadgeOptions = {}, ...children: unknown[]): Templ
  */
 export class BadgeElement extends /* @__PURE__ */ declaredElement(badgeDeclaration) {
   protected override decorateTag(): Additions {
-    const { label } = this;
+    const label = this.label || undefined;
     return {
       attributes: {
         'aria-label': label,
         'data-testid': this.testId,
-        role: label === undefined ? undefined : 'img',
+        role: label && 'img',
       },
       class: badgeShape(this.tone),
     };

@@ -289,7 +289,7 @@ function suggest(theme, result, name) {
   for (const limits of [fixed, others]) {
     const colour = nearest(wanted, limits);
     if (colour === undefined) continue;
-    // Eight bits per channel can miss by a hair: a little further the same way.
+    // What is derived from this colour can then miss by a hair: a little further the same way.
     const direction = Math.sign(colour[0] - wanted[0]) || (luminance(wanted) > 0.18 ? -1 : 1);
     for (let extra = 0; extra <= 40; extra++) {
       const lightness = colour[0] + direction * extra * 0.001;
