@@ -34,7 +34,8 @@ const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
  * @typedef {{ start: number, end: number }} Range
  * @typedef {{ name: string, at: number, text: string | undefined, values: Range[] }} Attribute
  *   `text` is undefined when one `${…}` is the whole value
- * @typedef {{ name: string, at: number, svg: boolean, attributes: Attribute[] }} Tag
+ * @typedef {{ name: string, at: number, foreign: boolean, attributes: Attribute[] }} Tag
+ *   `foreign`: an element of SVG or MathML
  * @typedef {{ kind: string, name: string, tag: string, at: number, element: number, naming?: boolean }} Origin
  *   `naming`: the call is about the name, so an error means that it is unknown
  * @typedef {{ start: number, end: number, from: number, origin: Origin | undefined, copy: boolean }} Segment
@@ -47,10 +48,10 @@ const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
  * @param {string} source
  * @param {Range} markup
  * @param {readonly Range[]} values
- * @param {boolean} svg whether the markup is inside an `<svg>` already
+ * @param {boolean} foreign whether the markup is inside an `<svg>` or a `<math>` already
  * @returns {Tag[]}
  */
-export function readTags(source, { start, end }, values, svg) {
+export function readTags(source, { start, end }, values, foreign) {
   /** @type {Tag[]} */
   const tags = [];
   let at = start;
@@ -119,10 +120,10 @@ export function readTags(source, { start, end }, values, svg) {
     const nameAt = at;
     const name = match(TAG_NAME)?.toLowerCase();
     if (name === undefined) continue;
-    if (name === 'svg') svg = !closes;
-    if (name === 'foreignobject') svg = closes;
+    if (name === 'svg' || name === 'math') foreign = !closes;
+    if (name === 'foreignobject') foreign = closes;
     /** @type {Tag} */
-    const tag = { name, at: nameAt, svg: svg || name === 'foreignobject', attributes: [] };
+    const tag = { name, at: nameAt, foreign: foreign || name === 'foreignobject', attributes: [] };
     while (at < end && source[at] !== '>') {
       const inTag = valueHere();
       if (inTag !== undefined) {
@@ -154,7 +155,7 @@ export function readTags(source, { start, end }, values, svg) {
 
 /**
  * @param {string} source
- * @param {{ templates: (Range & { svg: boolean })[], strings: Range[], values: Range[], lives: Range[] }} parsed
+ * @param {{ templates: (Range & { foreign: boolean })[], strings: Range[], values: Range[], lives: Range[] }} parsed
  *   `templates` are the tagged calls, `strings` every template literal, `values` every `${…}`, `lives`
  *   the `live` of a `live(…)` that is a whole value
  * @returns {{ text: string, segments: Segment[], tags: Tag[], bindings: (Range & { origin: Origin })[] }}
@@ -183,7 +184,7 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
     if (literal === undefined) continue;
     const own = (valuesOf.get(literal) ?? []).toSorted((a, b) => a.start - b.start);
     const markup = { start: literal.start + 1, end: literal.end - 1 };
-    const found = readTags(source, markup, own, template.svg);
+    const found = readTags(source, markup, own, template.foreign);
     if (found.length === 0) continue;
     const depth =
       2 * strings.filter(({ start, end }) => start < literal.start && end > literal.end).length;
@@ -201,8 +202,8 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
         // lit reads `.`, `?` and `@` only before a value. In static markup they are part of the name.
         const sigil = bound.length === 0 ? undefined : /^[.?@]/.exec(name)?.[0];
         const kind = KINDS.get(sigil);
-        // The DOM types know no attribute of SVG.
-        if (tag.svg && !tag.name.includes('-') && (kind === 'attribute' || kind === 'flag'))
+        // The DOM types know no attribute of SVG or MathML.
+        if (tag.foreign && !tag.name.includes('-') && (kind === 'attribute' || kind === 'flag'))
           continue;
         const known = JSON.stringify(sigil === undefined ? name.toLowerCase() : name.slice(1));
         const its = origin(kind, name, at);

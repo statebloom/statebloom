@@ -21,9 +21,9 @@
 // Generated ids are stabilized by reference, not erased. Each distinct id value gets a token
 // (`«id1»`, `«id2»`, …) by first appearance in document order (attributes in sorted order), and
 // every occurrence is rewritten: the `id` attribute and the ID-reference attributes
-//   for, form, list, aria-controls, aria-activedescendant, aria-details, aria-errormessage
+//   for, form, list, popovertarget, commandfor, aria-activedescendant, aria-details, aria-errormessage
 // plus the space-separated ID-reference lists (tokenized per id, order kept)
-//   headers, aria-labelledby, aria-describedby, aria-owns, aria-flowto
+//   headers, aria-controls, aria-labelledby, aria-describedby, aria-owns, aria-flowto
 // An IDREF naming an id outside the subtree still gets a token. A mis-wired reference shows as a
 // different token. `{ stableIds: false }` keeps literal values.
 //
@@ -88,16 +88,18 @@ const FRAGMENT_NODE = 11;
 /** Single-valued ID-reference attributes: exactly one id, no list syntax. */
 const SINGLE_IDREF_ATTRS: ReadonlySet<string> = new Set([
   'aria-activedescendant',
-  'aria-controls',
   'aria-details',
   'aria-errormessage',
+  'commandfor',
   'for',
   'form',
   'list',
+  'popovertarget',
 ]);
 
 /** Space-separated ID-reference list attributes — tokenize each id independently, list order kept. */
 const LIST_IDREF_ATTRS: ReadonlySet<string> = new Set([
+  'aria-controls',
   'aria-describedby',
   'aria-flowto',
   'aria-labelledby',

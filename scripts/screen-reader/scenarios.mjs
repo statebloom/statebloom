@@ -10,6 +10,7 @@
 // Expectations: `hear` (every token), `never`, `once` (one phrase holds it), `stops` (per Tab stop:
 // its name, then tokens), `lines` (somewhere while reading: every token of the row), `dom` (an
 // expression that must hold in the page, so a key that never arrived is told from a silent one).
+// A list that starts with a name takes a role or state only from what is said besides that name.
 // `unsaid` names what one reader does not say of a plain ARIA control either, as a comparison step
 // showed: `{ <reader>: { tokens, note } }`. The note goes into the record.
 import { say } from './vocabulary.mjs';

@@ -303,6 +303,35 @@ describe('renderSnapshot — id stabilization (stableIds, default true)', () => 
     // order ("b a"), so it renders as the tokens for b then a: id2 id1.
     expect(text).toContain('aria-labelledby="«id2» «id1»"');
   });
+
+  describe('a button that names two sections', () => {
+    const snapshot = (n: number, second = `q-${n}`): string => {
+      const root = el(
+        `<div><button aria-controls="p-${n} ${second}" popovertarget="p-${n}" commandfor="q-${n}">all</button><section id="p-${n}" popover></section><section id="q-${n}"></section></div>`
+      );
+      document.body.append(root);
+      return renderSnapshot(root).text();
+    };
+
+    it('shows the token of each target, whatever number the ids hold', () => {
+      expect(snapshot(1)).toBe(
+        [
+          '<div>',
+          '  <button aria-controls="«id1» «id2»" commandfor="«id2»" popovertarget="«id1»">',
+          '    "all"',
+          '  <section id="«id1»" popover="">',
+          '  <section id="«id2»">',
+        ].join('\n')
+      );
+      expect(snapshot(7)).toBe(snapshot(1));
+    });
+
+    it('shows another token for a wrong second id in aria-controls', () => {
+      const text = snapshot(7, 'q-999');
+      expect(text).toContain('aria-controls="«id1» «id2»"');
+      expect(text).toContain('<section id="«id3»">');
+    });
+  });
 });
 
 describe('renderSnapshot — id token map persists for the VIEW, not per serialize() call', () => {

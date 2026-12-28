@@ -13,4 +13,6 @@ message: >-
   registration of `$TAG` (another file, or a second copy of a package) throws a DOMException when
   customElements.define() runs. Nothing to fix here unless `$TAG` is defined twice.
 rule:
-  pattern: customElements.define($TAG, $CLASS)
+  any:
+    - pattern: customElements.define($TAG, $CLASS)
+    - pattern: customElements.define($TAG, $CLASS, $OPTIONS)

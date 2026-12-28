@@ -41,9 +41,6 @@ export const PUBLIC_PACKAGES = Object.freeze([
  */
 export const REPOSITORY_URL = `git+${PUBLIC_REPO}.git`;
 
-/** The directories whose children are workspace packages (`pnpm-workspace.yaml`). */
-export const WORKSPACE_DIRS = Object.freeze(['packages', 'examples']);
-
 /** Fields an installed package resolves at run time. */
 const RUNTIME_DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'];
 
@@ -71,8 +68,34 @@ const BUILD_DEPENDENCY_FIELDS = [...RUNTIME_DEPENDENCY_FIELDS, 'devDependencies'
  */
 
 /**
- * Read the manifest of every workspace package under `root`, keyed by package name. `dir` is the
- * package directory relative to `root`, with `/` separators (`packages/view`).
+ * The directories that can hold a workspace package: the `packages` list of `pnpm-workspace.yaml`,
+ * with `<dir>/*` as every child directory of `<dir>`. Any other pattern throws, because a package it
+ * adds would escape the release checks.
+ *
+ * @param {string} root
+ * @returns {string[]}
+ */
+function workspaceDirs(root) {
+  const patterns = yamlList(readFileSync(join(root, WORKSPACE_FILE), 'utf8'), 'packages');
+  return patterns.flatMap((pattern) => {
+    const [, parent, children] = /^([^*!{}[\]?]+?)(\/\*)?$/.exec(pattern) ?? [];
+    if (parent === undefined) {
+      throw new Error(
+        `${WORKSPACE_FILE} \`packages\` entry ${JSON.stringify(pattern)} is not \`<dir>\` or ` +
+          '`<dir>/*`, the forms the release checks read (scripts/lib/statebloom-publish.mjs).'
+      );
+    }
+    if (children === undefined) return [parent];
+    return readdirSync(join(root, parent), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `${parent}/${entry.name}`);
+  });
+}
+
+/**
+ * Read the manifest of every workspace package `pnpm-workspace.yaml` lists under `root`, keyed by
+ * package name. `dir` is the package directory relative to `root`, with `/` separators
+ * (`packages/view`).
  *
  * @param {string} root
  * @returns {Map<string, WorkspacePackage>}
@@ -80,20 +103,17 @@ const BUILD_DEPENDENCY_FIELDS = [...RUNTIME_DEPENDENCY_FIELDS, 'devDependencies'
 export function readWorkspaceManifests(root) {
   /** @type {Map<string, WorkspacePackage>} */
   const workspace = new Map();
-  for (const parent of WORKSPACE_DIRS) {
-    for (const entry of readdirSync(join(root, parent), { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      let text;
-      try {
-        text = readFileSync(join(root, parent, entry.name, 'package.json'), 'utf8');
-      } catch (error) {
-        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') continue;
-        throw error;
-      }
-      /** @type {PackageManifest} */
-      const manifest = JSON.parse(text);
-      workspace.set(manifest.name, { dir: `${parent}/${entry.name}`, manifest });
+  for (const dir of workspaceDirs(root)) {
+    let text;
+    try {
+      text = readFileSync(join(root, dir, 'package.json'), 'utf8');
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') continue;
+      throw error;
     }
+    /** @type {PackageManifest} */
+    const manifest = JSON.parse(text);
+    workspace.set(manifest.name, { dir, manifest });
   }
   return workspace;
 }
@@ -591,17 +611,18 @@ function unquoteYaml(scalar) {
 }
 
 /**
- * The packages `minimumReleaseAgeExclude` exempts from the cooldown (inline `[a, b]` or a block
- * list), unquoted; empty when the key is absent or `[]`.
+ * The entries of the top-level list `key` (inline `[a, b]` or a block list), unquoted; empty when
+ * the key is absent or `[]`.
  *
- * @param {string} workspaceYaml
+ * @param {string} yaml
+ * @param {string} key
  * @returns {string[]}
  */
-export function releaseCooldownExclusions(workspaceYaml) {
-  const lines = workspaceYaml.split(/\r?\n/);
-  const at = lines.findIndex((line) => line.startsWith('minimumReleaseAgeExclude:'));
+function yamlList(yaml, key) {
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((line) => line.startsWith(`${key}:`));
   if (at === -1) return [];
-  const inline = yamlScalar(lines[at].slice('minimumReleaseAgeExclude:'.length));
+  const inline = yamlScalar(lines[at].slice(`${key}:`.length));
   const flow = /^\[(.*)\]$/.exec(inline);
   if (flow !== null) {
     return flow[1]
@@ -618,6 +639,16 @@ export function releaseCooldownExclusions(workspaceYaml) {
     entries.push(unquoteYaml(yamlScalar(item[1])));
   }
   return entries;
+}
+
+/**
+ * The packages `minimumReleaseAgeExclude` exempts from the cooldown.
+ *
+ * @param {string} workspaceYaml
+ * @returns {string[]}
+ */
+export function releaseCooldownExclusions(workspaceYaml) {
+  return yamlList(workspaceYaml, 'minimumReleaseAgeExclude');
 }
 
 /**

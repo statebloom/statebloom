@@ -10,6 +10,15 @@ valid:
   # Words that only contain an overlay name.
   - |
     html`<div class="dialog-panel" data-role="menu">x</div>`;
+  # The words in the text of an element, also in the piece after a value.
+  - |
+    html`<sb-popover><button slot="trigger">Open</button><p>This popover closes on Escape.</p></sb-popover>`;
+  - |
+    html`<p>Open the popover</p>`;
+  - |
+    html`<p>Set role = menu in the config.</p>`;
+  - |
+    html`<p class=${cls}>${name} has a popover with aria-modal or role=menu ${more}</p>`;
   # An always-visible listbox is not an overlay.
   - |
     html`<ul role="listbox" aria-label="Members"><li role="option">a</li></ul>`;
@@ -26,6 +35,11 @@ invalid:
   # role="menu" after an interpolation, and the native popover attribute.
   - |
     html`${header}<ul role="menu"><li>a</li></ul><div popover>tip</div>`;
+  # In a tag that an earlier piece opened.
+  - |
+    html`<div class=${cls} popover>tip</div>`;
+  - |
+    html`<div class="${cls}" id="${id}" role="dialog">x</div>`;
   # Inside an svg`` template.
   - |
     svg`<foreignObject><div role="dialog">x</div></foreignObject>`;
