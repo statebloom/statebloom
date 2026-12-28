@@ -55,12 +55,12 @@
 //     into the app's `node_modules` (the one whose Chromium build this machine has; a registry
 //     install could want a build that is not downloaded). No smoke step passes NODE_PATH otherwise.
 import { chromium } from '@playwright/test';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
+import { bootCheck } from './lib/boot-server.mjs';
 import {
   createLocalProject,
   installInApp,
@@ -78,8 +78,6 @@ import {
   parseTemplateFindings,
   readmeFiles,
 } from './lib/template-diagnostics.mjs';
-
-const DEV_SERVER_READY_TIMEOUT_MS = 60_000;
 
 async function buildPackages() {
   for (const pkg of PACKAGES) {
@@ -264,102 +262,6 @@ async function hmrBrowserCheck(projectDir, url) {
     await browser.close();
     await writeFile(counterPath, original, 'utf8');
   }
-}
-
-/**
- * Boots `pnpm run <script> --host --port 0`, for the `dev` or `preview` script (port 0 = OS-assigned free port), parses the bound URL out
- * of Vite's stdout (never assumed or hardcoded), curls it, runs `whileRunning(url)` against the
- * live server, then kills the exact PID `spawn` returned for this process group. It never kills by
- * `pkill -f` pattern: a pattern-matched kill inside a just-invoked script can match its own
- * wrapping shell process, which then looks like the target process failing.
- */
-async function bootCheck(projectDir, script, whileRunning) {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn('pnpm', ['run', script, '--host', '--port', '0'], {
-      cwd: projectDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      detached: true, // own process group, so cleanup can kill Vite's child too, still by exact pid
-    });
-
-    let stdoutBuf = '';
-    let settled = false;
-
-    const killProcessGroup = () => {
-      if (child.pid === undefined) return;
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch {
-        // already dead
-      }
-    };
-
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      killProcessGroup();
-      reject(
-        new Error(
-          `the ${script} server did not print a "Local:" URL within ${DEV_SERVER_READY_TIMEOUT_MS}ms. stdout so far:\n${stdoutBuf}`
-        )
-      );
-    }, DEV_SERVER_READY_TIMEOUT_MS);
-
-    child.stdout.on('data', (chunk) => {
-      const text = chunk.toString('utf8');
-      stdoutBuf += text;
-      process.stdout.write(`[${script}] ${text}`);
-      if (settled) return;
-
-      // Vite colours its banner when `CI` is set, putting escape sequences inside the URL itself.
-      const match = stripVTControlCharacters(stdoutBuf).match(/Local:\s+(https?:\/\/\S+)/);
-      if (!match) return;
-      settled = true;
-      clearTimeout(timer);
-      const url = match[1];
-
-      (async () => {
-        try {
-          const httpCode = execFileSync(
-            'curl',
-            ['-sS', '-o', '/dev/null', '-w', '%{http_code}', url],
-            { encoding: 'utf8' }
-          ).trim();
-          console.log(`\n[boot] curl ${url} -> HTTP ${httpCode}`);
-          if (httpCode !== '200') {
-            throw new Error(`curl ${url} returned HTTP ${httpCode}, expected 200`);
-          }
-          await whileRunning(url);
-          resolvePromise();
-        } catch (error) {
-          reject(error);
-        } finally {
-          killProcessGroup();
-        }
-      })();
-    });
-
-    child.stderr.on('data', (chunk) => {
-      process.stderr.write(`[${script}:stderr] ${chunk.toString('utf8')}`);
-    });
-
-    child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(error);
-    });
-
-    child.on('exit', (code, signal) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(
-        new Error(
-          `the ${script} server exited early (code=${code}, signal=${signal}) before printing a "Local:" URL. stdout so far:\n${stdoutBuf}`
-        )
-      );
-    });
-  });
 }
 
 /**
