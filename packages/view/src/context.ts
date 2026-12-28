@@ -485,7 +485,8 @@ export class ContextConsumer<T> implements ReactiveController {
  * Ergonomic sugar over {@link ContextConsumer}: subscribe to `context` and expose its value as a
  * `ReadonlySignal<T | undefined>` a template can read directly (`undefined` until a provider
  * answers,
- * i.e. before the host connects, or if none matches). Composes with the signal core: reading it in a
+ * i.e. before the host connects, or if none matches, also after the element moved away from the
+ * provider it had). Composes with the signal core: reading it in a
  * `defineView` template subscribes the render effect, so a provider value change re-renders the view.
  * Teardown is handled by the underlying consumer's `hostDisconnected` (attached to `host`).
  *
@@ -502,6 +503,20 @@ export function consume<T>(
   context: Context<T>
 ): ReadonlySignal<T | undefined> {
   const value = signal<T | undefined>(undefined);
-  new ContextConsumer<T>(host, getElement, context, (next) => value.set(next), { subscribe: true });
+  let answered = false;
+  // A connect that no provider answers drops the value of the one the element has left. After the
+  // request, not before it, so a move within reach of a provider never reads `undefined`.
+  class SignalConsumer extends ContextConsumer<T> {
+    override hostConnected(): void {
+      answered = false;
+      super.hostConnected();
+      if (!answered) value.set(undefined);
+    }
+  }
+  const receive = (next: T): void => {
+    answered = true;
+    value.set(next);
+  };
+  new SignalConsumer(host, getElement, context, receive, { subscribe: true });
   return readonly(value);
 }

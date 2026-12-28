@@ -766,7 +766,7 @@ Key points:
   page resolve their own providers independently even when they share a context key.
 - **Signals compose**: provide a `Signal<T>` and every subscribed consumer is re-notified on change,
   with no subscription protocol of its own; `consume()` surfaces that as a signal a template reads
-  directly. Exports: `createContext`, `ContextProvider`, `ContextConsumer`, `consume`,
+  directly, `undefined` while no provider answers, also after a move away from one. Exports: `createContext`, `ContextProvider`, `ContextConsumer`, `consume`,
   `ContextRequestEvent` (see `src/context.ts`). The public docs site's "Where's context?" page has the
   worked React→StateBloom walkthrough.
 

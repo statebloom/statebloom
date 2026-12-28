@@ -755,3 +755,63 @@ describe('a subscriber that throws (#746)', () => {
     expect(seen).toEqual(['light', 'dark']);
   });
 });
+
+describe('consume() after its element moved (#857)', () => {
+  /** A `defineView` consumer of `theme` inside one provider of it, and a second provider. */
+  function setup() {
+    const ctx = createContext<string>(Symbol('theme'));
+    const tag = freshTag();
+    const rendered: string[] = [];
+    defineView({
+      tag,
+      state: (_props, host) => ({ theme: consume(host, () => host, ctx) }),
+      template: ({ theme }) => {
+        rendered.push(String(theme()));
+        return html`${String(theme())}`;
+      },
+    });
+    const provide = (value: string): HTMLElement => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      const host = new MountHost(() => {});
+      new ContextProvider(host, () => container, ctx, signal(value));
+      host.connect();
+      return container;
+    };
+    const first = provide('light');
+    const consumer = document.createElement(tag);
+    first.append(consumer);
+    return { consumer, ctx, first, provide, rendered };
+  }
+
+  it('reads undefined where no provider is an ancestor, until one arrives', async () => {
+    const { consumer, ctx } = setup();
+    expect(consumer.textContent).toBe('light');
+    const plain = document.createElement('div');
+    document.body.append(plain);
+    plain.append(consumer);
+    expect(consumer.textContent).toBe('undefined');
+
+    const late = new MountHost(() => {});
+    new ContextProvider(late, () => plain, ctx, 'late');
+    late.connect();
+    await Promise.resolve();
+    expect(consumer.textContent).toBe('late');
+  });
+
+  it('reads the other provider after a move to it', () => {
+    const { consumer, provide } = setup();
+    provide('dark').append(consumer);
+    expect(consumer.textContent).toBe('dark');
+  });
+
+  it('never reads undefined on a move inside one provider', () => {
+    const { consumer, first, rendered } = setup();
+    rendered.length = 0;
+    const inner = document.createElement('div');
+    first.append(inner);
+    inner.append(consumer);
+    expect(consumer.textContent).toBe('light');
+    expect(rendered).not.toContain('undefined');
+  });
+});
