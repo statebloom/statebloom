@@ -522,13 +522,15 @@ function checkInCopy(config, copy) {
   ]) {
     const source = sources.get(file);
     const lines = source.split('\n');
-    const { line, column } = positionOf(lineStartsOf(source), at);
+    const starts = lineStartsOf(source);
+    const { line, column } = positionOf(starts, at);
     const template = scanned
       .get(file)
       .find(
         ({ kind, start, end }) => (kind === 'template' || kind === 'svg') && start <= at && at < end
       );
-    const above = [line, positionOf(lineStartsOf(source), template.start).line];
+    // A circular type can be reported outside every template: at the name of the template function.
+    const above = template === undefined ? [line] : [line, positionOf(starts, template.start).line];
     if (above.some((number) => lines[number - 2]?.includes(IGNORE))) continue;
     findings.push({ code, column, file, line, message, rule });
   }

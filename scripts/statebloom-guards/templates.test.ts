@@ -379,6 +379,17 @@ describe('a module that is not imported', () => {
   });
 });
 
+it('reports a circular type at the name of a template function as unchecked', () => {
+  const findings = check({
+    'src/a.ts': `import { html, nothing } from '@statebloom/view';
+export const tree = (depth: number) => html\`<p>\${depth > 0 ? tree(depth - 1) : nothing}</p>\`;
+`,
+  });
+  expect(findings.map(({ line, rule }) => ({ line, rule }))).toEqual([
+    { line: 2, rule: 'unchecked' },
+  ]);
+});
+
 it('never passes a project that tsc did not check', () => {
   expect(() =>
     check({ 'src/a.ts': example('<sb-buton></sb-buton>'), 'src/broken.ts': 'export const = 1;\n' })
