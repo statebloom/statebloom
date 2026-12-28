@@ -59,7 +59,12 @@ import { declareElement, type ElementContent } from '../element-declaration.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
 import { focusTransiently } from '../transient-focus.js';
-import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
+import {
+  addOpenModal,
+  notifyOpenModals,
+  removeOpenModal,
+  topmostOpenModal,
+} from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import { messageSource, type MessageSource, type OverlayMessages } from '../messages.js';
 
@@ -620,6 +625,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           this.#closeOwnDialog();
           dialog.showModal();
           target.autofocus = autofocus;
+          notifyOpenModals(true);
         }
         focusTook(target);
       });
