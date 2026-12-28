@@ -3,6 +3,7 @@
 import { asWorkspaceId } from '@statebloom/core';
 import { describe, expect, it } from 'vitest';
 import type { StoreRequest } from '../protocol.js';
+import { channelName, lockScope } from './names.js';
 import type { ChannelLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
 import {
@@ -94,7 +95,10 @@ describe('createMultiTabRuntime and the spelling of a dataDir', () => {
       './notes',
     ];
     const { channels, leaders, tabs } = await bootTabs(dataDirs);
-    expect(channels.sort()).toEqual(dataDirs.map((dataDir) => `statebloom:${dataDir}`).sort());
+    // One in memory is named with its workspace (`runtime.workspace.test.ts`).
+    expect(channels.sort()).toEqual(
+      dataDirs.map((dataDir) => channelName(lockScope(dataDir, WS))).sort()
+    );
     expect(leaders).toBe(dataDirs.length);
     for (const tab of tabs) await tab.runtime.dispose();
   });

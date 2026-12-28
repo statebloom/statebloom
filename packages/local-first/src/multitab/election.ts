@@ -24,11 +24,12 @@ export function electLeader(
   let release = (): void => {};
   void locks.request(lockName(dataDir), { mode: 'exclusive' }, () => {
     if (released) return Promise.resolve();
+    // Hold the lock for the leader's lifetime; resolved by release() (or auto on teardown). Made first,
+    // because onLeader() itself releases when it cannot lead.
+    const { promise, resolve } = Promise.withResolvers<void>();
+    release = resolve;
     onLeader();
-    // Hold the lock for the leader's lifetime; resolved by release() (or auto on teardown).
-    return new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    return promise;
   });
   return {
     release: () => {

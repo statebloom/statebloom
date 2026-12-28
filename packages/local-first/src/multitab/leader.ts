@@ -116,7 +116,7 @@ const BOOT_THREW_EVENT: StoreEvent = {
 // the event is built from a new instance, so nothing of `thrown` is sent. The exception is the
 // message of a `ClientSchemaError`, which names tables of the application's schema and no user
 // data.
-function bootRejectionEvent(thrown: unknown): StoreEvent {
+export function bootRejectionEvent(thrown: unknown): StoreEvent {
   let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError | ClientSchemaError;
   if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
   else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
@@ -188,6 +188,8 @@ export interface LeaderDeps {
    * dropped; the runtime gives up the election lock.
    */
   onEnd?: (wipeFailure?: string) => void;
+  /** What the liveness locks of this store's tabs are named after. Default: the boot's `dataDir`. */
+  scope?: string | undefined;
   /** Absent for a store without an entry in the registry. */
   store?: RegisteredStore | undefined;
 }
@@ -512,9 +514,10 @@ export function createLeader(deps: LeaderDeps): Leader {
   /** Resolves once no tab but `staying` holds a liveness lock of this store, or after
    *  {@link TABS_CLOSE_TIMEOUT_MS}. */
   async function otherTabsClosed(staying: string | undefined): Promise<void> {
-    if (!locks || dataDir === undefined) return;
-    const prefix = clientLockName(dataDir, '');
-    const stayingLock = staying === undefined ? undefined : clientLockName(dataDir, staying);
+    const scope = deps.scope ?? dataDir;
+    if (!locks || scope === undefined) return;
+    const prefix = clientLockName(scope, '');
+    const stayingLock = staying === undefined ? undefined : clientLockName(scope, staying);
     const { held = [] } = await locks.query();
     const freed = held.flatMap(({ name }) =>
       name?.startsWith(prefix) && name !== stayingLock
@@ -558,7 +561,10 @@ export function createLeader(deps: LeaderDeps): Leader {
         end();
         return;
       }
-      if (!userIsOwner || !(await run(from, req))) await run(from, { kind: 'dispose' });
+      // Namespaced as in `serve`, so that a failure finds its way back to the tab that asked.
+      const asked =
+        req.requestId === undefined ? req : { ...req, requestId: prefixSub(from, req.requestId) };
+      if (!userIsOwner || !(await run(from, asked))) await run(from, { kind: 'dispose' });
       if (dataDir !== undefined) {
         try {
           await removeDataDir(dataDir);

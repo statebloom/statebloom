@@ -49,6 +49,12 @@ import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
+  /**
+   * What the browser calls when the worker's script fails to load or throws. `createStore` sets it until
+   * the store is ready, and clears it then.
+   */
+  // From a method signature, as `MessageHandler` is, so that a platform `Worker` is assignable.
+  onerror?: { handle(event: unknown): void }['handle'] | null;
   onmessage: MessageHandler<StoreEvent> | null;
   postMessage(message: TabRequest): void;
   terminate(): void;
@@ -202,6 +208,10 @@ export interface StoreOptions {
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** Liveness-watchdog tuning; omit for the defaults. */
   watchdog?: WatchdogOptions;
+  /**
+   * The worker that runs the store. The handle owns it: {@link StoreAdmin.destroy} and
+   * {@link StoreAdmin.wipe} terminate it, and so does a boot that rejects. Pass a new one to boot again.
+   */
   worker: WorkerLike;
   /**
    * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
@@ -307,7 +317,7 @@ export interface StoreAdmin {
    * Close the store and terminate its worker, once the worker confirms that the engine is closed or
    * after 8 s without an answer. The data stays for the next boot. With several tabs, closing the
    * leader's store passes the lead to a waiting tab, and closing a follower's leaves the others as
-   * they are.
+   * they are. Called again, or after {@link wipe}, it resolves once that first call has closed the store.
    */
   destroy(): Promise<void>;
   /**
@@ -423,6 +433,8 @@ export interface StoreAdmin {
    * because something else still has it open; the worker is terminated either way. After a rejection
    * the data may still be there. The next boot of the store finishes the removal before it opens
    * anything, and rejects if it cannot; for a `dataDir` you named, `removeDataDir` tries again too.
+   * Called again, it settles as the first call does. After {@link destroy} it rejects at once and
+   * deletes nothing.
    */
   wipe(): Promise<void>;
 }
@@ -472,6 +484,14 @@ interface Channel {
   window?: Extract<StoreRequest, { kind: 'setWindow' }>;
 }
 
+/** How the worker answered the request to close. */
+interface ShutDown {
+  /** Whether its `closed` came in time. */
+  readonly closed: boolean;
+  /** The message of a failed wipe. */
+  readonly failure: string | undefined;
+}
+
 const EMPTY: ProjectionDelta<never> = { result: { count: 0, rows: [], start: 0 }, type: 'reset' };
 /** After any of these a page may be painted that has not run for a long time. */
 const WAKE_EVENTS = ['focus', 'pageshow', 'visibilitychange'];
@@ -507,6 +527,21 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   const id = setInterval(tick, intervalMs);
   (id as unknown as { unref?: () => void }).unref?.();
   return () => clearInterval(id);
+}
+
+/** Calls every one of the page's `listeners`. What one throws is reported, and stops nothing else. */
+function tell<Args extends unknown[]>(
+  listeners: Iterable<(...args: Args) => void>,
+  ...args: Args
+): void {
+  // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may change the list
+  for (const listener of [...listeners]) {
+    try {
+      listener(...args);
+    } catch (error) {
+      console.error('[store] a listener failed:', error);
+    }
+  }
 }
 
 /** The default of {@link StoreOptions.schedule}. */
@@ -572,6 +607,9 @@ export function createStore<Table extends string = never>(
   // Set when `destroy()` starts: the worker is terminated next, so a later batch is refused rather
   // than posted where no ack can come from.
   let destroyed = false;
+  // The worker is asked to close once: later calls of `destroy()` and `wipe()` settle on that answer.
+  let closing: Promise<ShutDown> | undefined;
+  let wiping: Promise<void> | undefined;
   // Leadership listeners for multi-tab: the worker emits `role` when it becomes leader or
   // follower (and on promotion). Held outside makeHandle so the latest role survives the boot.
   const roleListeners = new Set<(isLeader: boolean) => void>();
@@ -615,13 +653,7 @@ export function createStore<Table extends string = never>(
       if (consecutiveMisses >= watchdogMissThreshold) {
         consecutiveMisses = 0; // re-arm so a still-hung worker re-reports rather than latching once
         rejectPendingEmits('unresponsive');
-        for (const fn of watchdogMissListeners) {
-          try {
-            fn();
-          } catch {
-            // A listener throwing must not wedge the watchdog loop.
-          }
-        }
+        tell(watchdogMissListeners);
       }
     }
     awaitingPong = true;
@@ -632,18 +664,12 @@ export function createStore<Table extends string = never>(
     }
   }
 
-  function startWatchdog(): void {
-    if (stopWatchdogTimer) return;
-    awaitingPong = false;
-    consecutiveMisses = 0;
-    stopWatchdogTimer = startWatchdogTimer(watchdogTick, watchdogIntervalMs);
-  }
-
-  function stopWatchdog(): void {
+  /** Stops for good what this handle runs beside the worker: the watchdog and the page's wake events. */
+  function stopWatching(): void {
     stopWatchdogTimer?.();
-    stopWatchdogTimer = null;
-    awaitingPong = false;
-    consecutiveMisses = 0;
+    if (typeof removeEventListener === 'function') {
+      for (const type of WAKE_EVENTS) removeEventListener(type, checkAccess);
+    }
   }
 
   /** Post a request, as a span of `boundary` whose context the worker's spans join. */
@@ -768,14 +794,7 @@ export function createStore<Table extends string = never>(
       else {
         enqueue(id, EMPTY, undefined);
         channel.awaitsWhole = true;
-        try {
-          flush(id); // not in the next frame, which a hidden tab does not run
-        } catch (error) {
-          console.error(
-            '[store] a subscriber failed on the empty result of a locked store:',
-            error
-          );
-        }
+        tell([flush], id); // not in the next frame, which a hidden tab does not run
       }
       post({ kind: 'unsubscribe', subscriptionId: id });
     }
@@ -786,7 +805,7 @@ export function createStore<Table extends string = never>(
     if (latestSyncState !== undefined) {
       tellSyncState({ pending: latestSyncState.pending, rejects: [], retrying: [] });
     }
-    tellLocked();
+    tell(lockListeners, isLocked);
   }
 
   function unlock(): void {
@@ -796,12 +815,7 @@ export function createStore<Table extends string = never>(
     if (syncStateSubId !== null) {
       post({ kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
     }
-    tellLocked();
-  }
-
-  function tellLocked(): void {
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: what runs may change the list
-    for (const listener of [...lockListeners]) listener(isLocked);
+    tell(lockListeners, isLocked);
   }
 
   /** Whether the store is locked, which it is from the moment this page's clock says so. */
@@ -857,8 +871,7 @@ export function createStore<Table extends string = never>(
 
   function tellSyncState(state: SyncState<unknown>): void {
     latestSyncState = state;
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may (un)subscribe mid-delivery
-    for (const listener of [...syncStateListeners]) listener(state);
+    tell(syncStateListeners, state);
   }
 
   // The store closed: no state will be delivered, and there is no subscription left to end.
@@ -982,21 +995,35 @@ export function createStore<Table extends string = never>(
   const booted = tracing === null ? null : Promise.withResolvers<BootTiming>();
 
   return new Promise<StoreHandle<Table>>((resolve, reject) => {
-    let bootTimedOut = false;
-    const bootTimer = setTimeout(() => {
-      bootTimedOut = true;
-      const error = new Error('[store] the worker did not report ready in time');
+    let isBooting = true;
+    // The caller gets no handle to close the store with. A worker left running would keep the election
+    // lock, or get it later, and a retry in this page would follow it.
+    const failBoot = (error: unknown): void => {
+      if (!isBooting) return;
+      isBooting = false;
+      clearTimeout(bootTimer);
+      stopWatching();
+      worker.onerror = null;
+      worker.onmessage = null;
+      worker.terminate();
       booted?.reject(error);
       reject(error);
-    }, options.bootTimeoutMs ?? BOOT_TIMEOUT_MS);
+    };
+    const bootTimer = setTimeout(
+      () => failBoot(new Error('[store] the worker did not report ready in time')),
+      options.bootTimeoutMs ?? BOOT_TIMEOUT_MS
+    );
     (bootTimer as unknown as { unref?: () => void }).unref?.();
+    worker.onerror = (event) =>
+      failBoot(new Error('[store] the worker failed to start', { cause: event }));
     worker.onmessage = (e) => {
       const event = e.data;
       if (event.kind === 'ready') {
+        isBooting = false;
         clearTimeout(bootTimer);
-        if (bootTimedOut) return; // the caller was told the boot failed
+        worker.onerror = null;
         booted?.resolve(event.timing);
-        startWatchdog();
+        stopWatchdogTimer ??= startWatchdogTimer(watchdogTick, watchdogIntervalMs);
         resolve(makeHandle(event.created === true));
       } else if (event.kind === 'pong') {
         // Liveness ack: the worker's message loop is alive, so reset the miss counter.
@@ -1033,26 +1060,19 @@ export function createStore<Table extends string = never>(
       } else if (event.kind === 'role') {
         multiTab = true;
         isLeader = event.isLeader;
-        for (const fn of roleListeners) fn(event.isLeader);
+        tell(roleListeners, isLeader);
       } else if (event.kind === 'error') {
-        // Boot-time errors reject the pending boot promise. Post-boot errors reach an already-settled
-        // promise, where `reject` is a no-op, so they are logged to keep worker-side failures (such
-        // as a sync-apply failure that leaves the store empty) visible. Subscription-level routing
-        // stays out of the read seam.
+        // An error while the boot is pending fails it. Every one is logged, to keep
+        // worker-side failures (such as a sync-apply failure that leaves the store empty) visible.
+        // Subscription-level routing stays out of the read seam.
         console.error('[store] worker error:', event.message);
         if (isRejection(event.context)) {
           settleRejectedRequest(event.requestId, event.context);
         }
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
-        for (const fn of workerErrorListeners) {
-          try {
-            fn(event.message, event.context);
-          } catch {
-            // Isolate a throwing listener from the others and from the reject below.
-          }
-        }
-        clearTimeout(bootTimer);
+        tell(workerErrorListeners, event.message, event.context);
+        if (!isBooting) return;
         const failure = event.context?.['failure'];
         let error: Error;
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
@@ -1061,8 +1081,7 @@ export function createStore<Table extends string = never>(
         else if (failure === CLIENT_SCHEMA_FAILURE) error = new ClientSchemaError(event.message);
         else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
         else error = new Error(event.message);
-        booted?.reject(error);
-        reject(error);
+        failBoot(error);
       }
     };
     const bootRequest: TabBootRequest = {
@@ -1085,7 +1104,7 @@ export function createStore<Table extends string = never>(
           await recordBootPhases(tracing, await booted.promise, ctx);
         },
         spanOptions(tracing)
-      ).catch(reject);
+      ).catch(failBoot);
     }
   });
 
@@ -1393,14 +1412,20 @@ export function createStore<Table extends string = never>(
         await ask({ kind: 'evict-project', scope: { projectId } });
       },
       async destroy() {
-        await shutDown({ kind: 'dispose' });
+        await (closing ??= shutDown({ kind: 'dispose' }));
       },
       wipe,
     };
   }
 
-  async function wipe(): Promise<void> {
-    const { closed, failure } = await shutDown({ kind: 'wipe', userId: options.userId });
+  function wipe(): Promise<void> {
+    return (wiping ??= runWipe());
+  }
+
+  async function runWipe(): Promise<void> {
+    if (closing !== undefined) throw new Error('[store] wipe called after destroy');
+    closing = shutDown({ kind: 'wipe', userId: options.userId });
+    const { closed, failure } = await closing;
     // The multi-tab leader removed the directory before `closed`, while it held the election
     // lock. Doing it here as well could remove the store a new tab has booted since.
     if (closed && !multiTab && options.dataDir !== undefined) {
@@ -1412,18 +1437,13 @@ export function createStore<Table extends string = never>(
 
   /**
    * Post `req` (a `dispose` or a `wipe`), wait for the worker's `closed` ack, then terminate the
-   * worker. Reports whether the ack came and the message of a failed wipe.
+   * worker.
    */
-  async function shutDown(
-    req: StoreRequest
-  ): Promise<{ closed: boolean; failure: string | undefined }> {
+  async function shutDown(req: StoreRequest): Promise<ShutDown> {
     destroyed = true;
     // Stop pinging before `worker.onmessage` is repurposed for the handshake below: no more pongs
     // will be read, so the watchdog must not keep counting them as misses.
-    stopWatchdog();
-    if (lockAt !== undefined && typeof removeEventListener === 'function') {
-      for (const type of WAKE_EVENTS) removeEventListener(type, checkAccess);
-    }
+    stopWatching();
     channels.clear();
     stopSyncState();
     // `channels` is gone, so no pending read can be answered now.

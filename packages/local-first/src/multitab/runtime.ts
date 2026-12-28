@@ -21,9 +21,9 @@
 // in an ended tab, but not before the core has closed: the tab terminates the worker on `closed`.
 //
 // A tab ends when its user is refused (as a follower, or as a leader whose own boot the core
-// refused) or when the store is wiped: it gives up the election lock, so it never leads this
-// dataDir again, closes its channel, and from then on answers only what a handle waits on: `ping`
-// with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict`,
+// refused), when `createCore` throws or when the store is wiped: it gives up the election lock, so it
+// never leads this dataDir again, closes its channel, and from then on answers only what a handle waits
+// on: `ping` with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict`,
 // `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
 // `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
 // there.
@@ -38,11 +38,11 @@ import type {
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
 import { claimMarkedStore, removeMarkedStore } from './marked-store.js';
-import { channelName, clientLockName } from './names.js';
+import { channelName, clientLockName, lockScope } from './names.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { channelMessageSchema } from './protocol.js';
 import { electLeader, type Election } from './election.js';
-import { createLeader, type Leader } from './leader.js';
+import { bootRejectionEvent, createLeader, type Leader } from './leader.js';
 import { createFollower, type Follower } from './follower.js';
 import { WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
 
@@ -55,6 +55,7 @@ interface BootedStore {
 }
 
 const STORE_CLOSED = 'the local store is closed in this tab';
+const NO_CORE = '[store] the store was not wiped: its store core could not be created';
 
 /** What {@link createMultiTabRuntime} needs from the worker it runs in. */
 export interface MultiTabRuntimeOptions {
@@ -120,6 +121,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   let ended = false;
   let wipeFailure: string | undefined;
   let dataDir = deps.dataDir ?? 'memory://';
+  let scope = dataDir; // what the locks and the channel are named after
   let bootRequest: StoreBoot | undefined;
   let store: BootedStore | undefined; // none for a store without an entry, such as one in memory
   // Set while the tab holds the election lock and looks its store up again.
@@ -174,25 +176,36 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   const becomeLeader = (): void => {
     if (disposing) return; // the lock can be granted to a tab that already tore down; ignore it
     const prior = follower;
-    follower = null;
     const { locks } = deps;
-    leader = createLeader({
-      clientId,
-      channel: activeChannel,
-      emitToTab,
-      createCore,
-      locks,
-      onEnd: end,
-      store: store && {
-        entry: {
-          ...store.entry,
-          ownerKey: store.ownerKey,
-          workspaceId: bootRequest?.workspaceId ?? store.entry.workspaceId,
+    try {
+      leader = createLeader({
+        clientId,
+        channel: activeChannel,
+        emitToTab,
+        createCore,
+        locks,
+        onEnd: end,
+        scope,
+        store: store && {
+          entry: {
+            ...store.entry,
+            ownerKey: store.ownerKey,
+            workspaceId: bootRequest?.workspaceId ?? store.entry.workspaceId,
+          },
+          isOwned: store.entry.ownerKey === store.ownerKey,
+          registry,
         },
-        isOwned: store.entry.ownerKey === store.ownerKey,
-        registry,
-      },
-    });
+      });
+    } catch (error) {
+      // `createCore` threw. The page hears of it as of a boot that throws, and another tab may lead.
+      console.error('[multitab] the store core was not created:', error);
+      emitToTab(bootRejectionEvent(error));
+      prior?.failInFlightSyncs();
+      if (prior?.pendingWipe()) emitToTab(wipeFailedEvent(NO_CORE));
+      end(NO_CORE); // which closes `prior`, still the follower
+      return;
+    }
+    follower = null;
     emitToTab({ kind: 'role', isLeader: true });
     for (const req of buffer.splice(0)) leader.handleTabRequest(req);
     if (prior) {
@@ -264,11 +277,12 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   const start = (channel: ChannelLike | undefined): void => {
     started = true;
     activeChannel = channel;
-    election = electLeader(dataDir, deps.locks, elected);
+    election = electLeader(scope, deps.locks, elected);
+    if (ended) return; // elected at once, without Web Locks, and no core could be created
     if (!leader && channel) {
       // Election did not resolve synchronously: relay as a follower until we (maybe) acquire it.
       const liveness = deps.locks && {
-        lockName: clientLockName(dataDir, clientId),
+        lockName: clientLockName(scope, clientId),
         locks: deps.locks,
       };
       follower = createFollower({
@@ -347,7 +361,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       if (disposing) return;
       bootRequest = { ...req, dataDir };
       buffer.splice(position, 0, bootRequest);
-      start(deps.openChannel?.(channelName(dataDir)));
+      scope = lockScope(dataDir, req.workspaceId);
+      start(deps.openChannel?.(channelName(scope)));
     };
     if (req.dataDir !== undefined && !isBrowserStorage(req.dataDir)) {
       dataDir = req.dataDir;

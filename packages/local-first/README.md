@@ -712,6 +712,11 @@ through `handle`, in two lanes (see "What a sync holds up"). The runtime answers
 once the tab leads; a tab that leads does so until it closes. Without the runtime no role is
 reported and `onRole` stays at `false`, so do not wait for it there.
 
+`createStore` rejects at once when the worker's script fails to load or throws, with the browser's event
+as the error's `cause`. A `createStore` that rejects, for that, for an `error` of the store or after
+`bootTimeoutMs`, terminates its worker. To try again, call it with a new worker: that one can lead, in
+the same page too (`client.boot-failure.test.ts`).
+
 Call `destroy()` when a tab is done with the store. On the leader it closes the store core, resolves
 on its `closed`, and a waiting tab then leads (`multitab/runtime.leader-change.test.ts`, suite
 "destroy() on the leader tab"). A tab that closes without it, or crashes, frees its locks, so a
@@ -721,7 +726,10 @@ The worker that holds the Web Lock for the `dataDir` leads and runs the store co
 their requests to it, and receive its events, over a `BroadcastChannel` named
 `statebloom:<dataDir>` (`multitab/`). Spellings of one browser directory, such as `idb://notes` and
 `idb://./notes`, share the lock and the channel, which the path without empty, `.` and `..` segments
-names (`multitab/runtime.data-dir.test.ts`). The channel has no authentication. Every script on the
+names (`multitab/runtime.data-dir.test.ts`). For a store in memory the name also has the workspace id,
+as `statebloom:<workspaceId>:memory://`. So a tab that opens another workspace on `memory://` leads a
+store core of its own, and tabs of one workspace share theirs (`multitab/runtime.workspace.test.ts`).
+The channel has no authentication. Every script on the
 same origin that knows the data directory name can read the deltas and acks sent to the other tabs and
 post requests, evictions included, as if it were one of them.
 
@@ -766,8 +774,8 @@ entry.
   rejects with `StoreRegistryError` (`failure` `'store-registry'`) and opens nothing, also for a
   `dataDir` of your own in browser storage. The library does not go on without the registry, because
   a signed-out user's store could then be opened again. The application chooses what follows: tell the
-  user, or boot with `memory://`. A wipe whose mark cannot be written deletes nothing, and `wipe()`
-  rejects.
+  user, or boot with `memory://`, where a tab of another workspace has a store of its own. A wipe whose
+  mark cannot be written deletes nothing, and `wipe()` rejects.
 
 A worker that drives its core without `createMultiTabRuntime` does not use the registry: its stores
 have no entry and none of these checks.
@@ -1060,14 +1068,18 @@ one data directory"):
   `onWorkerError` and closes: `emit()`, `query()`, `inspect()` and `applyChanges` reject, and
   `wipe()` resolves, since its user's store is gone. The store of the other user is untouched.
 - When the leader's own boot fails for another reason, every follower waiting for an answer, and
-  every later one, receives the same `error` and its `createStore` rejects; the leader stays ("gives
-  the waiting and the later followers the same error, and stays the leader"). When a core throws on
-  boot instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
+  every later one, receives the same `error` and its `createStore` rejects ("gives the waiting and the
+  later followers the same error, and stays the leader"). The leader stays only while its worker runs,
+  and its own `createStore` terminates the worker as it rejects (see "Several tabs on one data
+  directory"). The next tab whose worker still runs then leads. When a core throws on boot
+  instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
   followers: a `WasmBlockedError` or a `ClientSchemaError` by its `failure`, and an error that is
   not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
   waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
   the waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated
-  as one that reports it: the leader steps down, as below. A leader that never answers is bounded by
+  as one that reports it: the leader steps down, as below. When `createCore` itself throws, the tab gets
+  the same `error`, its store closes and another tab may lead
+  (`multitab/runtime.core-failure.test.ts`). A leader that never answers is bounded by
   `createStore`'s `bootTimeoutMs` (default 60 s), after which the boot rejects
   (`client.owner.test.ts`, "rejects when no ready arrives in time, as for a follower whose leader
   never answers").
@@ -1978,8 +1990,9 @@ stamps, owner and intent log, and all of the above applies to it again.
   in memory and keeps every durable row, unsent writes included"). Use `'teardown'` for a workspace
   switch or an application dispose. Pass `'revoked'` only for a confirmed access withdrawal: it also
   deletes the workspace's rows, its `intents` rows and the intent quarantine from the engine, which
-  matters when the engine stays open afterwards. Tabs share a `memory://` engine only when they
-  share a store core through `createMultiTabRuntime`, whose leader skips a `'teardown'` while another
+  matters when the engine stays open afterwards. Tabs share a `memory://` engine only when they open
+  the same workspace and share a store core through `createMultiTabRuntime`. A tab of another workspace
+  gets an engine of its own, and syncs it itself. The leader skips a `'teardown'` while another
   tab is attached and always honours `'revoked'` (`multitab/leader.ts`). The `'revoked'` delete is a
   mistake on a workspace the user can still read, since it removes data other tabs are using.
 
