@@ -687,7 +687,10 @@ The handle is looked up with `:scope >` and `:scope > * >` so a consumer may wra
 styling, while a nested `<sb-resizable>` inside a pane can never be mistaken for this one's handle.
 Parts may exist before the host connects (a template clone, a framework that builds children first)
 or arrive afterwards (the HTML parser fires `connectedCallback` at the start tag; Svelte and Solid
-insert the parent first). The observer is disconnected both when wiring succeeds and on removal, so
+insert the parent first). The parser may yield between two parts, so the element waits until the handle
+and both panes are there. Before that it sizes a pane that has arrived and generates no step buttons,
+because the authored ones may still follow.
+The observer is disconnected both when wiring succeeds and on removal, so
 no observer outlives either event, and a host that never receives its parts stays inert rather than
 throwing. Moving the element (a reorder, `cache()`, drag-and-drop) keeps the live value because the
 authored `value` is read on the first connect only.
