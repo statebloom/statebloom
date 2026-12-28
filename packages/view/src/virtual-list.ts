@@ -420,7 +420,7 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   // selection or what it reports changed. The selection also depends on the result size (a window
   // that now holds the whole result drops the selected ids it lacks), so a field edit skips it only
   // when the count is unchanged too.
-  if (prevRows && movesRows && (delta.type === 'patch' || delta.type === 'reset')) {
+  if (prevRows && movesRows && delta.type !== 'count') {
     remapCursorByIdentity(s, prevRows, prevStart);
     remapEditingByIdentity(s, prevRows, prevStart);
   }

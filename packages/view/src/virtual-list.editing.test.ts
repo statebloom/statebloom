@@ -6,6 +6,7 @@
 // provisional: a closed, focused <select> fires `change` per arrow keystroke on
 // Windows/Linux, so it must never close the editor on its own.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
 
@@ -317,6 +318,36 @@ describe('VirtualList — identity-keyed inline editor under live sync', () => {
     list.selectIndex(2);
     list.beginEdit();
     expect(editorOf(2)?.value).toBe('todo');
+  });
+
+  it('a window delta that moves rows takes the cursor and the open editor along', async () => {
+    const onEditCommit = vi.fn();
+    const list = mount({ rowId, onEditCommit });
+    list.apply(reset(0, mkRows(0, 3), 50));
+    list.beginEdit();
+    await userEvent.selectOptions(editorOf(0)!, 'completed');
+
+    const above: Row = { id: 'new', title: 'New', status: 'todo' };
+    list.apply({ type: 'window', start: 0, rows: [above, ...mkRows(0, 2)] });
+    expect(list.selectedRank).toBe(1);
+    expect(list.editing).toEqual({ rank: 1, columnKey: 'status' });
+    await userEvent.keyboard('{Enter}');
+    expect(onEditCommit).toHaveBeenCalledExactlyOnceWith({
+      rank: 1,
+      row: mkRows(0, 1)[0],
+      columnKey: 'status',
+      value: 'completed',
+    });
+  });
+
+  it('a window delta that only scrolls leaves the cursor at its rank', () => {
+    const list = mount({ rowId });
+    list.apply(reset(0, mkRows(0, 10), 50));
+    list.selectIndex(4);
+    list.apply({ type: 'window', start: 2, rows: mkRows(2, 10) });
+    expect(list.selectedRank).toBe(4);
+    list.apply({ type: 'window', start: 30, rows: mkRows(30, 10) });
+    expect(list.selectedRank).toBe(4);
   });
 
   it('without rowId, the editor stays rank-based across a re-rank (documented fallback)', () => {
