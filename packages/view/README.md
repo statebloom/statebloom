@@ -1189,6 +1189,10 @@ selection is always of whole rows. The keys that extend, toggle or clear a selec
 | Escape, F2 (in a cell's control) | Return to the grid, on that cell.                                                                                                 |
 | Arrow Up on the first row        | Move to the header row, when it has a sortable header or a checkbox (see below).                                                  |
 
+In a row that is higher than the grid, Page Down and Page Up first scroll through that row, a little less than a
+grid at a time, and move the cursor when its end or its start is in view. Page Up comes to such a row at its
+end.
+
 To select rows that are not next to each other, select one, move with Ctrl/Cmd + Arrow, and press
 Space on each further row. While nothing is selected the cursor row counts as selected, so the first
 Ctrl/Cmd + Arrow writes that row into the selection rather than dropping it.
@@ -1503,7 +1507,8 @@ for an environment without layout; leave it out in a page.
 The header stays in view while the rows scroll below it. When it would take more than half of the grid's
 height, in a low grid, with labels that wrap or at 200% text size, it scrolls away above the first row
 instead, so that every row can come wholly into view. It stays in view again once the grid is high enough. Arrow
-Up from the first row brings a header that can be operated back into view.
+Up from the first row brings a header that can be operated back into view, and Page Up on the first row any
+header.
 
 ## Rows that grow with their text
 
@@ -1544,12 +1549,13 @@ What it does:
 - The heights belong to the rows by `rowId`. When the width of a column or the font changes, they are
   dropped and the rows in view are measured again.
 - Content that arrives late or changes, and an open editor, change the height of their row.
-- Page Down and Page Up move by the rows that fit, and at least by one.
+- Page Down and Page Up move by the rows that fit. In a row higher than the grid they scroll through it first.
 
 A row is at least one line and 24 px high. Give the cells vertical padding in your own styles. The header
 wraps as well, so keep its labels short: one that takes more than half of the grid
-[scrolls away with the rows](#a-grid-that-is-low-for-its-header). A row higher than the grid is shown from its start, and the arrow keys go to the next row and not
-through it, so make the grid higher than its longest text.
+[scrolls away with the rows](#a-grid-that-is-low-for-its-header). A row higher
+than the grid is shown from its start and [read with Page Down](#grid-keyboard); the arrow keys go to the next
+row and not through it.
 
 The rows need a `rowId`, and there can be at most 1,000,000. Without one of these, or without
 `enableGrowingRows()`, the rows are `calc(1lh + 0.75rem)` high, and development builds say so once

@@ -1128,6 +1128,11 @@ the position counts from changes, and no row moves on the screen. The size is co
 height of the container, so no caller has to remember it. A list at its start stays at its start when the header
 gets too high: a reader who made the text larger still sees the header.
 
+Page Down and Page Up read on through a cursor row that is higher than the grid. Page Down was chosen over the
+arrow keys, which go from row to row in every grid a screen reader user knows. `aria-activedescendant` does not
+change meanwhile. A page repeats up to 64 px of the one before, since a line that the edge cuts is not whole on
+either page otherwise.
+
 `ScrollPosition` is how far the rows are scrolled, for every module and for `GridView`. The spacer ends at
 4,000,000 px, below what each browser can lay out; the measured limits stand beside the constant. Rows that
 are higher together get a position of their own, and `shift`, which is what that position is ahead of

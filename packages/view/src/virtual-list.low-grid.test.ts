@@ -177,6 +177,121 @@ describe('a header of 300 px in a grid of 200 px', () => {
   });
 });
 
+describe('Page Down and Page Up in a row that is higher than the grid', () => {
+  const HIGH = 30; // lines, in a grid of ten with the header
+  const rows = Array.from({ length: 9 }, (_, i) => task(i, i === 4 ? HIGH : 1));
+  const cursor = (): number => list!.selectedRank;
+  const active = (): Element | null =>
+    document.getElementById(container.getAttribute('aria-activedescendant') ?? '');
+  const rowOf = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
+
+  /** The lines of the row at `rank` that are wholly in view, numbered from its upper edge. */
+  function lines(rank: number, height: number): number[] {
+    const { rows: shown, start } = layout();
+    const { top } = shown.find((row) => row.rank === rank)!;
+    return Array.from({ length: height / LINE }, (_, i) => i).filter(
+      (i) => top + i * LINE >= start - 1 && top + (i + 1) * LINE <= container.clientHeight + 1
+    );
+  }
+  /** Press `key` until the cursor leaves the row, and return the lines seen on the way. */
+  async function read(key: string, height: number): Promise<number[]> {
+    const rank = cursor();
+    const seen = new Set<number>();
+    for (let i = 0; i < 10 && cursor() === rank; i++) {
+      for (const line of lines(rank, height)) seen.add(line);
+      await userEvent.keyboard(key);
+      await frames();
+    }
+    return [...seen].toSorted((a, b) => a - b);
+  }
+  const every = Array.from({ length: HIGH }, (_, i) => i);
+
+  it('read all of it before the cursor moves on, down and up', async () => {
+    mount({}, rows);
+    container.focus();
+    list!.selectIndex(4);
+    const row = rowOf(4);
+    await userEvent.keyboard('{PageDown}');
+    expect(cursor()).toBe(4);
+    expect(active()).toBe(row);
+    expect(row.getBoundingClientRect().top).toBeLessThan(container.getBoundingClientRect().top);
+    list!.selectIndex(4);
+    expect(await read('{PageDown}', HIGH * LINE)).toEqual(every);
+    expect(cursor()).toBeGreaterThan(4);
+    expect(whole()).toContain(cursor());
+    expect(active()).toBe(rowOf(cursor()));
+
+    list!.selectIndex(5);
+    await userEvent.keyboard('{PageUp}');
+    expect(cursor()).toBe(4);
+    expect(lines(4, HIGH * LINE)).toContain(HIGH - 1);
+    expect(await read('{PageUp}', HIGH * LINE)).toEqual(every);
+    expect(cursor()).toBeLessThan(4);
+    expect(whole()).toContain(cursor());
+  });
+
+  it('keep the active cell, and leave the arrow keys and Shift as they are', async () => {
+    mount({ multiselectable: true }, rows);
+    container.focus();
+    list!.selectIndex(4);
+    await userEvent.keyboard('{ArrowRight}{PageDown}');
+    expect(active()).toBe(rowOf(4).children[0]);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cursor()).toBe(5);
+    await userEvent.keyboard('{ArrowUp}{Shift>}{PageDown}{/Shift}');
+    expect(cursor()).toBeGreaterThan(4);
+    expect(list!.selectedRanks[0]).toBe(4);
+  });
+
+  it('stop at the end of the last row and at the start of the first', async () => {
+    mount({}, [task(0, HIGH), task(1), task(2, HIGH)]);
+    container.focus();
+    await userEvent.keyboard('{End}');
+    for (let i = 0; i < 6; i++) await userEvent.keyboard('{PageDown}');
+    await frames();
+    expect(lines(2, HIGH * LINE)).toContain(HIGH - 1);
+    await userEvent.keyboard('{Home}{PageDown}');
+    for (let i = 0; i < 6; i++) await userEvent.keyboard('{PageUp}');
+    await frames();
+    expect(cursor()).toBe(0);
+    expect(lines(0, HIGH * LINE)).toContain(0);
+  });
+
+  it('read rows of one height, and the header that scrolls away above the first', async () => {
+    mount({ rowHeight: 400 }, tasks(4));
+    container.focus();
+    expect(layout().header.top).toBe(0);
+    for (const rank of [0, 1, 2]) {
+      expect(cursor()).toBe(rank);
+      expect(await read('{PageDown}', 400)).toEqual(every.slice(0, 20));
+    }
+    for (const rank of [3, 2, 1]) {
+      expect(cursor()).toBe(rank);
+      await read('{PageUp}', 400);
+    }
+    for (let i = 0; i < 8; i++) await userEvent.keyboard('{PageUp}');
+    await frames();
+    expect(cursor()).toBe(0);
+    expect(layout().header.top).toBe(0);
+  });
+
+  it('go to the row first when it is out of view and its height was forgotten', async () => {
+    mount(
+      {},
+      tasks(200).map((row, i) => (i === 50 ? task(i, HIGH) : row))
+    );
+    container.focus();
+    list!.selectIndex(50);
+    container.scrollTop = 0;
+    await frames();
+    container.style.width = '100px';
+    await frames();
+    await userEvent.keyboard('{PageDown}');
+    expect(cursor()).toBe(50);
+    expect(lines(50, HIGH * LINE)).toContain(0);
+  });
+});
+
 describe('the limit', () => {
   it.each([
     [100, true],

@@ -234,21 +234,22 @@ describe('Page Down and Page Up in rows that grow', () => {
     }
   });
 
-  it('move past a row higher than the grid', async () => {
+  it('move past a row higher than the grid from its end and its start', async () => {
     const rows = tasks(60).map((row, i) => (i === 20 ? task(i, 40) : row));
     const { container, list } = mount({}, rows);
     container.focus();
     list.selectIndex(20);
     expect(inView(container)).toMatchObject([{ rank: 20, top: 0 }]);
-    await userEvent.keyboard('{PageDown}');
-    expect(cursor(container)).toBe(21);
-    expectShown(container, 21);
-    await userEvent.keyboard('{PageUp}');
-    expect(cursor(container)).toBeLessThan(21);
-    list.selectIndex(20);
     await userEvent.keyboard('{PageUp}');
     expect(cursor(container)).toBe(19);
     expectShown(container, 19);
+    list.selectIndex(21);
+    await userEvent.keyboard('{PageUp}');
+    expect(cursor(container)).toBe(20);
+    expect(inView(container).at(-1)).toMatchObject({ bottom: height(container), rank: 20 });
+    await userEvent.keyboard('{PageDown}');
+    expect(cursor(container)).toBe(21);
+    expectShown(container, 21);
   });
 });
 
