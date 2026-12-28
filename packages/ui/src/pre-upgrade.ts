@@ -23,6 +23,9 @@ const inline = (height: string): readonly string[] => [
   `min-height: ${height}`,
 ];
 
+/** An inline tag that is empty, or may be: on the baseline a line would add the room for descenders under it. */
+const TOP = 'vertical-align: top';
+
 const square = (units: number): readonly string[] => [
   `width: calc(var(--sb-unit) * ${units})`,
   `height: calc(var(--sb-unit) * ${units})`,
@@ -112,7 +115,7 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { part: '> nav + *', style: ['flex: 9999 1 33rem'] },
   ],
   avatar: [
-    { style: ['display: block', ...square(10)] },
+    { style: ['display: inline-block', TOP, ...square(10)] },
     { at: "[size='sm']", style: square(8) },
     { at: "[size='lg']", style: square(12) },
   ],
@@ -151,8 +154,10 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   // Its options are data that a script sets.
   'checkbox-group': [],
   checkbox: [
-    { style: ['display: block', `min-height: ${row(5)}`] },
+    { style: [...inline(row(5)), TOP] },
     targetRow,
+    // The card fills its row.
+    { at: "[layout='card']", style: ['display: block'] },
     {
       at: `[layout='card']${ATTRIBUTE_FORM}`,
       style: block('calc(1.25rem + var(--sb-unit) * 6 + 2px)'),
@@ -238,7 +243,7 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='sm']", style: square(4) },
     { at: "[size='lg']", style: square(12) },
   ],
-  switch: [{ style: ['display: block', `min-height: ${row(6)}`] }, targetRow],
+  switch: [{ style: [...inline(row(6)), TOP] }, targetRow],
   // It shows nothing while there is nothing to report.
   'sync-status': [],
   // The tabs and the data list hold data that a script sets.

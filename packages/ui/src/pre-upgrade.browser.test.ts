@@ -80,7 +80,8 @@ function holdDefinitions(): void {
 /** What the measurement leaves out: see the top of this file. */
 const measureCss = `${UNRESERVED} { display: none !important; }
 :is(sb-date-picker, sb-file-input, sb-input, sb-input-otp, sb-number-input, sb-textarea) p { margin-block-end: 0; }
-sb-file-input ul { display: none; }`;
+sb-file-input ul { display: none; }
+#lines { width: 600px; }`;
 
 /** Writes the options a script set on the pending elements as the attributes of a static page. */
 function writeAttributes(): void {
@@ -116,6 +117,18 @@ const POPUPS = `<!doctype html>
   <sb-select-content><sb-select-item value="a">Alpha</sb-select-item></sb-select-content></sb-select>
 <sb-input><label>Name <input></label></sb-input>`;
 
+const pair = (element: string): string => `${element} ${element}`;
+
+/** What shares a line once it is defined, each in a block of its own. */
+const INLINE_LINES = [
+  pair('<sb-switch label="Alerts"></sb-switch>'),
+  pair('<sb-switch><label>Alerts <input type="checkbox"></label></sb-switch>'),
+  pair('<sb-checkbox label="Alerts"></sb-checkbox>'),
+  pair('<sb-checkbox><label>Alerts <input type="checkbox"></label></sb-checkbox>'),
+  pair('<sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar>'),
+  'Send alerts <sb-switch aria-label="Alerts"></sb-switch> for every message',
+];
+
 const engines: readonly (readonly [string, BrowserType])[] = [
   ['chromium', chromium],
   ['firefox', firefox],
@@ -142,7 +155,10 @@ beforeAll(async () => {
       files[`/${file.fileName}`] = file.type === 'chunk' ? file.code : file.source;
     }
   }
-  server = await servePolicyPage({ ...files, '/': files['/index.html']! });
+  const index = String(files['/index.html']);
+  const lines = INLINE_LINES.map((line) => `<div>${line}</div>`).join('');
+  const withLines = index.replace('<body>', `<body><div id="lines">${lines}</div>`);
+  server = await servePolicyPage({ ...files, '/': index, '/lines.html': withLines });
 }, scaled(60_000));
 
 afterAll(() => server?.close());
@@ -189,6 +205,41 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
         .filter(([, shift]) => Math.abs(shift) > LIMIT);
       expect(Object.keys(after).length).toBeGreaterThan(30);
       expect(Object.fromEntries(shifts)).toEqual({});
+    },
+    scaled(60_000)
+  );
+
+  it(
+    'keeps switches, checkboxes and avatars in their line, side by side and in a sentence',
+    async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(holdDefinitions);
+      await page.goto(`${server.url}lines.html`);
+      await page.waitForSelector('main section[id="virtual-list"] sb-virtual-list', {
+        state: 'attached',
+      });
+      await page.addStyleTag({ url: '/pre-upgrade.css' });
+      await page.addStyleTag({ url: '/measure.css' });
+      const heights = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('#lines > div')].map(
+            (line) => line.getBoundingClientRect().height
+          )
+        );
+      const before = await heights();
+      await page.evaluate(() => {
+        const heldWindow = window as unknown as HeldWindow; // set by `holdDefinitions`
+        heldWindow.releaseElements();
+      });
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('#lines *')].every((element) => element.matches(':defined'))
+      );
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+      const after = await heights();
+      await page.close();
+
+      const shifts = INLINE_LINES.map((line, i) => [line, after[i]! - before[i]!] as const);
+      expect(shifts.filter(([, shift]) => Math.abs(shift) > LIMIT)).toEqual([]);
     },
     scaled(60_000)
   );

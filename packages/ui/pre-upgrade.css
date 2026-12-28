@@ -69,7 +69,8 @@
     }
 
     :where(sb-avatar:not(:defined):not([hidden])) {
-      display: block;
+      display: inline-block;
+      vertical-align: top;
       width: calc(var(--sb-unit) * 10);
       height: calc(var(--sb-unit) * 10);
     }
@@ -159,8 +160,13 @@
     }
 
     :where(sb-checkbox:not(:defined):not([hidden])) {
-      display: block;
+      display: inline-block;
       min-height: max(1lh, calc(var(--sb-unit) * 5));
+      vertical-align: top;
+    }
+
+    :where(sb-checkbox[layout='card']:not(:defined):not([hidden])) {
+      display: block;
     }
 
     :where(sb-checkbox[layout='card']:not(:has(> *)):not(:defined):not([hidden])) {
@@ -429,8 +435,9 @@
     }
 
     :where(sb-switch:not(:defined):not([hidden])) {
-      display: block;
+      display: inline-block;
       min-height: max(1lh, calc(var(--sb-unit) * 6));
+      vertical-align: top;
     }
 
     :where(sb-textarea:not([rows]):not(:has(textarea[rows])):is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
