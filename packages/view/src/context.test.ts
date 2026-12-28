@@ -366,6 +366,77 @@ describe('teardown', () => {
   });
 });
 
+describe('a subscriber answered before the provider connects (#923)', () => {
+  /** A consumer that connected before the host of its provider, whose value is a signal. */
+  function early() {
+    const ctx = createContext<string>(Symbol('theme'));
+    const theme = signal('light');
+    const { child, container } = tree();
+    const calls: string[] = [];
+    const provider = new MountHost(() => {});
+    new ContextProvider(provider, () => container, ctx, theme);
+    const consumer = new MountHost(() => {});
+    new ContextConsumer(
+      consumer,
+      () => child,
+      ctx,
+      (value) => calls.push(value),
+      { subscribe: true }
+    );
+    consumer.connect();
+    return { calls, provider, theme };
+  }
+
+  it('is not called again when the provider connects', () => {
+    const { calls, provider, theme } = early();
+    provider.connect();
+    expect(calls).toEqual(['light']);
+    theme.set('dark');
+    expect(calls).toEqual(['light', 'dark']);
+  });
+
+  it('gets a value that changed before the provider connected', () => {
+    const { calls, provider, theme } = early();
+    theme.set('dark');
+    provider.connect();
+    expect(calls).toEqual(['light', 'dark']);
+  });
+
+  it('is called once when the template of its own provider renders it', () => {
+    const ctx = createContext<string>(Symbol('theme'));
+    const theme = signal('light');
+    const calls: string[] = [];
+    const consumerTag = freshTag();
+    const providerTag = freshTag();
+    defineView({
+      tag: consumerTag,
+      state: (_props, host) => {
+        new ContextConsumer(
+          host,
+          () => host,
+          ctx,
+          (value) => calls.push(value),
+          { subscribe: true }
+        );
+        return {};
+      },
+      template: () => html``,
+    });
+    defineView({
+      tag: providerTag,
+      state: (_props, host) => {
+        new ContextProvider(host, () => host, ctx, theme);
+        return { consumer: document.createElement(consumerTag) };
+      },
+      template: ({ consumer }) => html`<div>${consumer}</div>`,
+    });
+    document.body.append(document.createElement(providerTag));
+    expect(calls).toEqual(['light']);
+    theme.set('dark');
+    expect(calls).toEqual(['light', 'dark']);
+  });
+});
+
 describe('provider re-parent (disconnect + reconnect) survives', () => {
   it('keeps delivering to a subscribed consumer after the PROVIDER reconnects elsewhere in the DOM', () => {
     const ctx = createContext<string>(Symbol('theme'));
