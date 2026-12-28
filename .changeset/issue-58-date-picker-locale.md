@@ -6,7 +6,7 @@
 locale is resolved once and used for the month and day names, the first day of the week and the order
 typed dates are read in, so a German browser gets a Monday-first grid. Text entry accepts the
 all-numeric date in the locale's order (`20/06/2026` for `fr-FR`) as well as `YYYY-MM-DD`, in any
-Unicode decimal digits (`٢٠٢٦-٠٦-٢٠`); locales with a non-Gregorian calendar read `YYYY-MM-DD` only. A
+Unicode decimal digits (`٢٠٢٦-٠٦-٢٠`). A
 new `parse: (text) => Date | null` option replaces the built-in reading for other formats.
 The `outOfRange` message is a function that receives the bounds formatted for the locale (#58).
 

@@ -1118,6 +1118,18 @@ Each day is a focusable `gridcell` (`[data-dp-day]`), as in the APG example. Tod
 `aria-selected`. A range grid is `aria-multiselectable` and every day from start to end is
 `aria-selected`; `data-selected` marks the two ends and `data-in-range` the days between.
 
+**The months are those of the locale.** The picker shows the calendar that
+`new Intl.DateTimeFormat(locale).resolvedOptions().calendar` names: Persian months for `fa-IR`, Buddhist
+years for `th-TH`. The heading, the day numbers, the labels, the date on the trigger, the steps by month
+and year and the default "This month" all use it, with the digits of the locale. A step into a shorter
+month takes its last day, and a year step from a leap month takes the month of the same name
+(Hebrew Adar I to Adar). For another calendar, name it in the locale: `fa-IR-u-ca-gregory` keeps the
+language and shows Gregorian months. Browsers do not agree on every default: `ar-SA` is Islamic in
+WebKit and Gregorian in Chromium and Firefox, so name the calendar where it matters.
+
+`value`, `min`, `max`, the presets you pass and the submitted text stay Gregorian `YYYY-MM-DD` in every
+locale.
+
 An `invalid` picker-only trigger is a button, so it takes no `aria-invalid`. It renders
 `errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedby`.
 With no `errorMessage` it is described by the visually hidden `invalidValue` message ("Invalid").
@@ -1146,13 +1158,22 @@ digits, and the day must exist in the month. Any Unicode decimal digits count as
 (Arabic-Indic, Devanagari, full-width), so `٢٠٢٦-٠٦-٢٠` and `٢٠/٠٦/٢٠٢٦` (`ar-EG`) are read. With no
 `locale`, `messageLocale` of the message catalog, or the runtime default locale
 (`new Intl.DateTimeFormat().resolvedOptions().locale`, resolved once) while that is not set, is used
-for the typed order, the month and day names and the first day of the week alike. A locale whose
-default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
-`YYYY-MM-DD`, because its typed years are not Gregorian years. The default hint and placeholder
-still name `YYYY-MM-DD`; the messages `formatHint` and `placeholder` name the locale's own order. The hint
+for the typed order, the calendar, the month and day names and the first day of the week alike. The
+default hint and placeholder name `YYYY-MM-DD`; set the messages `formatHint` and `placeholder` to name
+the locale's own order. The hint
 (`[data-dp-hint]`) is always visible and wired into the field's `aria-describedby`, alongside any
 error id, through [`composeDescribedBy`](./src/aria.ts), so a hint and an error are announced
 together and neither silently replaces the other.
+
+**Another calendar.** `YYYY-MM-DD` is Gregorian in every locale. The numeric date is in the calendar of the
+locale: `1404/10/25` for `fa-IR` and `15/1/2569` for `th-TH` are both `2026-01-15`. After the commit the
+field shows the value, `2026-01-15`. A year is never read as one of the wrong calendar. A numeric date
+whose year is within 200 years of the present Gregorian one is refused (`2026/01/15` for `fa-IR`), and so is a
+`YYYY-MM-DD` whose year is that near to the present only in the locale's calendar (`1404-10-25`). The year
+needs as many digits as the present one has in that calendar, and at least three. Some calendars
+therefore read `YYYY-MM-DD` only: the Japanese one, whose years start again with each era; the Chinese,
+Ethiopic and Indian ones, whose years are too near to the Gregorian ones; and the Hebrew one, whose months
+have names and no agreed numbers. The `parse` hook can read more.
 
 **The order comes from the locale, never from a guess.** `03/04/2026` is March 4 in `en-US` and 4
 March in `en-GB`. The field reads it the way its `locale` writes it, taken from the

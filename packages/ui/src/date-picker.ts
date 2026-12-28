@@ -49,8 +49,10 @@
 // buttons are retrospective or relative shortcuts, never deadlines.
 // Timezone safety. Values never pass through a local `Date`: arithmetic runs on a UTC epoch and
 // formatting pins `timeZone: 'UTC'`. `new Date(string)` is never called.
-// Text entry (`text-entry`) accepts `YYYY-MM-DD` and the all-numeric date in the order the
-// locale writes it (`20/06/2026` for `fr-FR`, `6/20/2026` for `en-US`), in any Unicode decimal
+// Calendars. Every date the picker holds, takes and gives is Gregorian. What it shows, and its month and
+// year steps, are in the calendar of the locale (`local-calendar.ts`).
+// Text entry (`text-entry`) accepts `YYYY-MM-DD` and the all-numeric date in the order and the calendar
+// the locale writes it in (`20/06/2026` for `fr-FR`, `1405/3/30` for `fa-IR`), in any Unicode decimal
 // digits, and rejects anything else inline; a `parse` hook replaces both. In
 // range mode: [D1] two fields, one per endpoint; [D2] no separator is parsed; [D3] a partial range
 // never commits; [D4] a reversed typed range is rejected, a reversed calendar pick is swapped;
@@ -85,9 +87,11 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
+import { addDays, type CalendarDate, daysInMonth, todayCivil, utcInstant } from './civil-date.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
+import { isPresentYear, monthCalendar, type MonthCalendar } from './local-calendar.js';
 import { controlLocale, isLocale } from './locale.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import { submitImplicitly } from './implicit-submit.js';
@@ -136,15 +140,6 @@ export interface DatePickerPreset {
   readonly range: DateRange;
 }
 
-/** A civil (calendar) date as plain integers. `month` is 0-indexed (matching `Date`'s month). This is
- * the only representation the picker computes on; a value never becomes a local `Date` (see
- * "Timezone safety" in the file header). */
-interface CalendarDate {
-  readonly day: number;
-  readonly month: number;
-  readonly year: number;
-}
-
 /** A range as two `CalendarDate`s, the internal counterpart of {@link DateRange}. Always `start <= end`
  * by construction (every site that builds one enforces it). */
 interface CivilRange {
@@ -152,7 +147,6 @@ interface CivilRange {
   readonly start: CalendarDate;
 }
 
-// ── Timezone-safe civil-date helpers (all arithmetic on a UTC epoch; never a local Date) ───────────
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
@@ -179,46 +173,6 @@ function toISO(date: CalendarDate): string {
   return `${String(date.year).padStart(4, '0')}-${pad(date.month + 1)}-${pad(date.day)}`;
 }
 
-/** A UTC `Date` positioned exactly at this civil date's midnight: the single conversion point, always
- * paired with `timeZone: 'UTC'` formatting so no offset is reintroduced. Built with
- * `setUTCFullYear`, never `Date.UTC(year, …)`: the latter maps years 0-99 onto 1900-1999. */
-function utcInstant(date: CalendarDate): Date {
-  return utcInstantOf(date.year, date.month, date.day);
-}
-
-function utcInstantOf(year: number, month: number, day: number): Date {
-  const instant = new Date(0);
-  instant.setUTCFullYear(year, month, day);
-  return instant;
-}
-
-function fromInstant(instant: Date): CalendarDate {
-  return {
-    day: instant.getUTCDate(),
-    month: instant.getUTCMonth(),
-    year: instant.getUTCFullYear(),
-  };
-}
-
-const DAY_MS = 86_400_000;
-
-function addDays(date: CalendarDate, delta: number): CalendarDate {
-  return fromInstant(new Date(utcInstant(date).getTime() + delta * DAY_MS));
-}
-
-function daysInMonth(year: number, month: number): number {
-  // Day 0 of the next month is the last day of this month (UTC-anchored, no local shift).
-  return utcInstantOf(year, month + 1, 0).getUTCDate();
-}
-
-function addMonths(date: CalendarDate, delta: number): CalendarDate {
-  const total = date.year * 12 + date.month + delta;
-  const year = Math.floor(total / 12);
-  const month = ((total % 12) + 12) % 12;
-  const day = Math.min(date.day, daysInMonth(year, month));
-  return { day, month, year };
-}
-
 /** Weekday of a civil date, 0 = Sunday … 6 = Saturday (read in UTC to avoid a local-timezone shift). */
 function weekday(date: CalendarDate): number {
   return utcInstant(date).getUTCDay();
@@ -228,13 +182,7 @@ function sameDate(a: CalendarDate, b: CalendarDate): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
-function todayCivil(): CalendarDate {
-  // "Today" in the user's own local calendar: the civil date they would name looking at a wall clock.
-  const now = new Date();
-  return { day: now.getDate(), month: now.getMonth(), year: now.getFullYear() };
-}
-
-// ── Range-mode helpers: the same UTC-anchored arithmetic as the block above; a range endpoint never
+// ── Range-mode helpers: the UTC-anchored arithmetic of `civil-date.ts`; a range endpoint never
 // round-trips through a local `Date` any more than a single value does. ───────────────────────────
 /** Chronological comparison of two civil dates: negative if `a` is before `b`, positive if after, `0`
  * if equal. Backs the reversed-pick swap (never a `start > end` range) at every mutation site. */
@@ -255,33 +203,39 @@ function parseRange(value: unknown): CivilRange | null {
 // ── Typed-entry parsing + bounds ───────────────────────────────────────────────────────────────────
 type DateField = 'day' | 'month' | 'year';
 
-const entryOrders = new Map<string, ReadonlyArray<DateField> | null>();
+/** How `locale` writes a numeric date. */
+interface EntryForm {
+  readonly calendar: MonthCalendar;
+  /** The order of the fields (`['day', 'month', 'year']` for `fr-FR`), or `null` for a date without the
+   * three, such as a Chinese one, whose year is the Gregorian one it begins in. */
+  readonly order: ReadonlyArray<DateField> | null;
+}
 
-/** The order `locale` writes the numeric day, month and year in (`['day', 'month', 'year']` for
- * `fr-FR`), from `Intl.DateTimeFormat` parts, so no per-locale table is kept here. `null` for a
- * locale whose default calendar is not Gregorian (Thai Buddhist, Persian, Islamic …): its typed years
- * are not Gregorian years, so only `YYYY-MM-DD` is read for it. */
-function entryOrder(locale: string): ReadonlyArray<DateField> | null {
-  const known = entryOrders.get(locale);
+const entryForms = new Map<string, EntryForm>();
+
+/** The calendar and the field order of `locale`, from `Intl.DateTimeFormat` parts, so no per-locale table
+ * is kept here. */
+function entryForm(locale: string): EntryForm {
+  const known = entryForms.get(locale);
   if (known !== undefined) return known;
-  let order: ReadonlyArray<DateField> | null = null;
   const format = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'numeric',
     timeZone: 'UTC',
     year: 'numeric',
   });
-  if (format.resolvedOptions().calendar === 'gregory') {
-    const fields: DateField[] = [];
-    for (const part of format.formatToParts(0)) {
-      if (part.type === 'day' || part.type === 'month' || part.type === 'year') {
-        fields.push(part.type);
-      }
+  const fields: DateField[] = [];
+  for (const part of format.formatToParts(0)) {
+    if (part.type === 'day' || part.type === 'month' || part.type === 'year') {
+      fields.push(part.type);
     }
-    if (new Set(fields).size === 3) order = fields;
   }
-  entryOrders.set(locale, order);
-  return order;
+  const form: EntryForm = {
+    calendar: monthCalendar(format.resolvedOptions().calendar),
+    order: new Set(fields).size === 3 ? fields : null,
+  };
+  entryForms.set(locale, form);
+  return form;
 }
 
 // Three digit groups split by anything that is neither a letter nor a number: `/`, `.`, `-`, spaces,
@@ -292,31 +246,30 @@ const NUMERIC_DATE = /^[^\p{L}\p{N}]*(\d+)[^\p{L}\p{N}]+(\d+)[^\p{L}\p{N}]+(\d+)
 const DIRECTION_MARKS = /[\u200e\u200f\u061c]/g;
 
 /**
- * Read typed text as a date: `YYYY-MM-DD`, else an all-numeric day, month and year in the order
- * `locale` writes them (`20/06/2026` for `fr-FR`, `6/20/2026` for `en-US`). Unicode decimal digits
- * count as their ASCII digits. The year must have four digits and the day must exist in the month: a
- * date that does not is a rejection, never a rollover or a guess. `null` for anything else.
+ * Read typed text as a date: a Gregorian `YYYY-MM-DD`, else an all-numeric day, month and year in the
+ * order and the calendar `locale` writes them in (`20/06/2026` for `fr-FR`, `6/20/2026` for `en-US`,
+ * `1405/3/30` for `fa-IR`). Unicode decimal digits count as their ASCII digits. The year must be written
+ * in full and the day must exist in the month: a date that does not is a rejection, never a rollover or a
+ * guess. So is a year of the wrong calendar: `1405-03-30` and `2026/06/20` for `fa-IR`. `null` for
+ * anything else.
  */
 function parseEntryText(raw: string, locale: string): CalendarDate | null {
   const text = normalizeDigits(raw).replaceAll(DIRECTION_MARKS, '').trim();
   const iso = parseISO(text);
-  if (iso) return iso;
-  const order = entryOrder(locale);
+  if (iso && isPresentYear(iso.year)) return iso;
+  const { calendar, order } = entryForm(locale);
+  if (iso) return calendar.claimsYear(iso.year) ? null : iso;
   const match = order ? NUMERIC_DATE.exec(text) : null;
   if (!order || !match) return null;
-  const parts = { day: 0, month: 0, year: 0 };
+  const parts = { day: '', month: '', year: '' };
   for (let i = 0; i < 3; i += 1) {
     const field = order[i];
     const digits = match[i + 1];
     if (field === undefined || digits === undefined) return null;
-    if (digits.length > (field === 'year' ? 4 : 2) || (field === 'year' && digits.length < 4)) {
-      return null;
-    }
-    parts[field] = Number(digits);
+    if (field !== 'year' && digits.length > 2) return null;
+    parts[field] = digits;
   }
-  if (parts.month < 1 || parts.month > 12 || parts.day < 1) return null;
-  if (parts.day > daysInMonth(parts.year, parts.month - 1)) return null;
-  return { day: parts.day, month: parts.month - 1, year: parts.year };
+  return calendar.read(parts.year, Number(parts.month), Number(parts.day));
 }
 
 /** The civil date a hook's `Date` stands for, read in the local time zone as `todayCivil` reads
@@ -350,10 +303,13 @@ function rangeOutOfBounds(range: CivilRange | null, bounds: DateBounds): boolean
 /** The default preset set (see "Range mode" in the file header): calm, retrospective/relative labels
  * only, pinned by `date-picker.a11y.test.ts`. Computed at render time (like
  * every other `todayCivil()` call in this file) so "today" is always current, never a stale value
- * captured once at module load. */
-function defaultDateRangePresets(text: DatePickerMessages): ReadonlyArray<DatePickerPreset> {
+ * captured once at module load. "This month" is the month the calendar of `locale` shows. */
+function defaultDateRangePresets(
+  text: DatePickerMessages,
+  locale: string
+): ReadonlyArray<DatePickerPreset> {
   const today = todayCivil();
-  const monthStart: CalendarDate = { day: 1, month: today.month, year: today.year };
+  const monthStart = formattersFor(locale).calendar.monthStart(today);
   return [
     { label: text.today, range: [toISO(today), toISO(today)] },
     { label: text.lastDays(7), range: [toISO(addDays(today, -6)), toISO(today)] },
@@ -403,6 +359,8 @@ function resolveFirstDayOfWeek(locale: string): number {
 // needs are built once and reused: an open calendar formats ~46 strings per grid keystroke or month
 // change. The cache is keyed by the locale string, so changing `locale` re-localizes.
 interface LocaleFormatters {
+  /** The calendar the formatters write in. */
+  readonly calendar: MonthCalendar;
   readonly full: Intl.DateTimeFormat;
   readonly medium: Intl.DateTimeFormat;
   readonly monthYear: Intl.DateTimeFormat;
@@ -415,14 +373,16 @@ const formattersByLocale = new Map<string, LocaleFormatters>();
 function formattersFor(locale: string): LocaleFormatters {
   const cached = formattersByLocale.get(locale);
   if (cached) return cached;
+  const full = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+    weekday: 'long',
+    year: 'numeric',
+  });
   const formatters: LocaleFormatters = {
-    full: new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'long',
-      timeZone: 'UTC',
-      weekday: 'long',
-      year: 'numeric',
-    }),
+    calendar: monthCalendar(full.resolvedOptions().calendar),
+    full,
     medium: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
     monthYear: new Intl.DateTimeFormat(locale, {
       month: 'long',
@@ -442,6 +402,18 @@ function formatMonthYear(date: CalendarDate, locale: string): string {
 
 function formatFull(date: CalendarDate, locale: string): string {
   return formattersFor(locale).full.format(utcInstant(date));
+}
+
+/** The label of a day's cell and the day number in it, from one formatting, so that both have the same
+ * calendar and the same digits. */
+function formatDay(date: CalendarDate, locale: string): { label: string; number: string } {
+  let label = '';
+  let number = '';
+  for (const { type, value } of formattersFor(locale).full.formatToParts(utcInstant(date))) {
+    label += value;
+    if (type === 'day') number = value;
+  }
+  return { label, number };
 }
 
 function formatMedium(date: CalendarDate, locale: string): string {
@@ -470,11 +442,10 @@ function weekdayHeaders(
   return headers;
 }
 
-/** Build the 6×7 (42-cell) grid of civil dates covering the displayed month, starting from the
- * first-day-of-week on or before the 1st. A fixed 6-week height keeps the dialog from resizing as the
+/** Build the 6×7 (42-cell) grid of civil dates covering the month that starts on `first`, starting from
+ * the first-day-of-week on or before it. A fixed 6-week height keeps the dialog from resizing as the
  * month changes. */
-function monthGrid(year: number, month: number, firstDay: number): CalendarDate[] {
-  const first: CalendarDate = { day: 1, month, year };
+function monthGrid(first: CalendarDate, firstDay: number): CalendarDate[] {
   const lead = (weekday(first) - firstDay + 7) % 7;
   const start = addDays(first, -lead);
   const cells: CalendarDate[] = [];
@@ -714,8 +685,10 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
     min: { type: 'string' },
     /** The last date that can be chosen; see `min`. */
     max: { type: 'string' },
-    /** The language of month and day names, the first day of the week and the order typed dates are read
-     * in. Default: `messageLocale` of the message catalog, else the browser's. */
+    /** The language of month and day names, the calendar, its digits, the first day of the week and the
+     * order typed dates are read in. `fa-IR` shows Persian months and `fa-IR-u-ca-gregory` Gregorian ones;
+     * the value is Gregorian in both. Default: `messageLocale` of the message catalog, else the
+     * browser's. */
     locale: { type: 'string', validate: isLocale },
     /** Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
@@ -726,7 +699,8 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
      * payment card token also leaves the picker empty after the user goes Back. */
     autocomplete: { type: 'string' } as TextOption<AutocompleteToken>,
     /** Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the
-     * numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits. */
+     * numeric date in the order and the calendar `locale` writes it in (`20/06/2026` for `fr-FR`), in any
+     * decimal digits. */
     textEntry: false,
     /** The label of the start field of a range. Default: the `start` message. */
     startLabel: { type: 'string' },
@@ -962,7 +936,7 @@ export class DatePickerElement
   }
 
   /** A typed date's meaning: the `parse` hook's answer when there is one (its `Date` read in the
-   * local time zone), else `YYYY-MM-DD` or the numeric date in the locale's order. */
+   * local time zone), else `YYYY-MM-DD` or the numeric date in the locale's order and calendar. */
   #parseEntry(raw: string): CalendarDate | null {
     const { parse } = this;
     if (parse) {
@@ -1334,7 +1308,7 @@ export class DatePickerElement
    * the new month). lit patches the stable grid in place, so nav-button focus survives the re-render. */
   #shiftMonth(delta: number): void {
     if (!this.#focused) return;
-    this.#focused = addMonths(this.#focused, delta);
+    this.#focused = formattersFor(this.#locale()).calendar.addMonths(this.#focused, delta);
     this.requestUpdate();
   }
 
@@ -1449,7 +1423,8 @@ export class DatePickerElement
       !event.metaKey &&
       (event.key === 'PageUp' || event.key === 'PageDown');
     if (!yearChord && hasCommandModifier(event)) return;
-    const firstDay = firstDayOfWeek(this.#locale());
+    const locale = this.#locale();
+    const firstDay = firstDayOfWeek(locale);
     // The grid's columns mirror under `dir=rtl`, so the horizontal pair inverts too: the
     // visually-left cell is the next day. Read per keystroke (never cached, never an option) so a
     // runtime direction change takes effect immediately, as in `tabs.ts`. Every other key below is
@@ -1479,12 +1454,17 @@ export class DatePickerElement
         break;
       }
       case 'PageUp':
-        // Ctrl, or Shift (APG alias): previous year; otherwise previous month.
-        this.#moveFocus(addMonths(focused, event.ctrlKey || event.shiftKey ? -12 : -1));
+      case 'PageDown': {
+        const { calendar } = formattersFor(locale);
+        const delta = event.key === 'PageUp' ? -1 : 1;
+        // Ctrl, or Shift (APG alias): a year; otherwise a month.
+        this.#moveFocus(
+          event.ctrlKey || event.shiftKey
+            ? calendar.addYears(focused, delta)
+            : calendar.addMonths(focused, delta)
+        );
         break;
-      case 'PageDown':
-        this.#moveFocus(addMonths(focused, event.ctrlKey || event.shiftKey ? 12 : 1));
-        break;
+      }
       case 'Enter':
       case ' ':
         this.#selectDay(focused);
@@ -1952,7 +1932,10 @@ export class DatePickerElement
     const captionId = `${this.#baseId}-caption`;
     const caption = formatMonthYear(focused, locale);
     const headers = weekdayHeaders(locale, firstDay);
-    const cells = monthGrid(focused.year, focused.month, firstDay);
+    const { calendar } = formattersFor(locale);
+    const monthStart = calendar.monthStart(focused);
+    const nextMonthStart = calendar.addMonths(monthStart, 1);
+    const cells = monthGrid(monthStart, firstDay);
     const today = todayCivil();
     const isRange = this.#isRange;
     const chosen = this.#date;
@@ -2053,17 +2036,19 @@ export class DatePickerElement
                       committedRange !== null &&
                       compareDate(date, committedRange.start) > 0 &&
                       compareDate(date, committedRange.end) < 0;
-                    const isOutside = date.month !== focused.month;
+                    const isOutside =
+                      compareDate(date, monthStart) < 0 || compareDate(date, nextMonthStart) >= 0;
                     const isToday = sameDate(date, today);
                     const isFocusable = sameDate(date, focused);
                     // Out-of-bounds days stay in the grid and stay roving-focusable (the APG
                     // pattern keeps disabled dates reachable so a keyboard user can read why the
                     // window ends where it does); they refuse to commit, in `#selectDay`.
                     const isDisabled = outOfBounds(date, bounds);
+                    const { label, number } = formatDay(date, locale);
                     return html`<td
                       aria-current=${ifDefined(isToday ? 'date' : undefined)}
                       aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
-                      aria-label=${formatFull(date, locale)}
+                      aria-label=${label}
                       aria-selected=${isSelected || isInRange ? 'true' : 'false'}
                       class=${dayBase}
                       data-date=${toISO(date)}
@@ -2077,7 +2062,7 @@ export class DatePickerElement
                       tabindex=${isFocusable ? '0' : '-1'}
                       @click=${(): void => this.#selectDay(date)}
                     >
-                      ${date.day}
+                      ${number}
                     </td>`;
                   })}
                 </tr>`
@@ -2115,7 +2100,7 @@ export class DatePickerElement
    * semantics), rendered below the grid. Defaults to `defaultDateRangePresets()`; a caller passing
    * `presets: []` gets no column at all. */
   #presetsTemplate(): TemplateResult {
-    const presets = this.presets ?? defaultDateRangePresets(this.text);
+    const presets = this.presets ?? defaultDateRangePresets(this.text, this.#locale());
     if (presets.length === 0) return html`${nothing}`;
     const bounds = this.#bounds;
     return html`
