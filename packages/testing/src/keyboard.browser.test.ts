@@ -21,9 +21,10 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 60_000);
 
+// Closing Chromium can outlast the shared 10 s hook limit on a loaded machine, as launching it can.
 afterAll(async () => {
   await browser?.close();
-});
+}, 60_000);
 
 beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 800, height: 600 } });
