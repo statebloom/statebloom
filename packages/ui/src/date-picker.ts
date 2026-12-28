@@ -806,6 +806,8 @@ export class DatePickerElement
   #rangeEndDraft: string | null = null;
   /** The refusal state of the last typed-range commit attempt, or `null` when there is none. */
   #rangeEntryError: RangeEntryError | null = null;
+  /** Whether `min` or `max` changed, so that a date refused for them has to be read again. */
+  #limitsChanged = false;
   readonly #press = new PressGuard(this);
   /** Whether the message of a new error waits for a press to end. The validity has it at once. */
   #hushed = false;
@@ -871,6 +873,7 @@ export class DatePickerElement
       this.#dropEntry();
       this.#closeDialog(false);
     }
+    if (name === 'min' || name === 'max') this.#limitsChanged = true;
     if (this.isActive) this.syncForm();
   }
 
@@ -892,6 +895,19 @@ export class DatePickerElement
         day.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
+    // After the render and not in the write of `min`: the page may be in the middle of its own render, and
+    // a commit fires events. Until then the refusal stands, so nothing older is submitted.
+    if (this.#limitsChanged && !this.isDisabled()) {
+      this.#limitsChanged = false;
+      this.#retryRefusedDate();
+    }
+  }
+
+  /** Commit the typed text again when it was refused for limits that have changed. */
+  #retryRefusedDate(): void {
+    const kinds = [this.#rangeEntryError?.start, this.#rangeEntryError?.end];
+    if (this.#entryError === 'range') this.#commitEntry();
+    else if (kinds.includes('range')) this.#commitRangeEntry(kinds.includes('missing'));
   }
 
   /** Forget what the user has not finished: typed text and its errors, and a first pick of a range. */
