@@ -561,7 +561,10 @@ export function createLeader(deps: LeaderDeps): Leader {
         end();
         return;
       }
-      if (!userIsOwner || !(await run(from, req))) await run(from, { kind: 'dispose' });
+      // Namespaced as in `serve`, so that a failure finds its way back to the tab that asked.
+      const asked =
+        req.requestId === undefined ? req : { ...req, requestId: prefixSub(from, req.requestId) };
+      if (!userIsOwner || !(await run(from, asked))) await run(from, { kind: 'dispose' });
       if (dataDir !== undefined) {
         try {
           await removeDataDir(dataDir);
