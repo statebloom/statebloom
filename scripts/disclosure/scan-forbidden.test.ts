@@ -147,6 +147,31 @@ describe('scan-forbidden private rules', () => {
     expect(result.out).not.toContain('acme-1');
   });
 
+  it('prints no text of a line a private rule matches too, only the place', () => {
+    // The match lies past the 140 characters a printed line is trimmed to, and the rest before it.
+    const line = `${HOME_PATH}/${PRIVATE_TERM} ${'x'.repeat(300)}`;
+    const root = fixture({
+      'a.md': `${line}\n`,
+      'b.md': `${'x'.repeat(300)} ${EMAIL} ${PRIVATE_TERM}\n`,
+    });
+    const result = scan([root], PATTERNS);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe(`a.md:1: [local-path]\nb.md:1: [email]\n${MATCHED}`);
+    expect(result.out).not.toContain('acme');
+  });
+
+  it('withholds a path and an allowlist reason that a private rule matches', () => {
+    const root = fixture({
+      [`${PRIVATE_TERM}/a.md`]: `${EMAIL}\n`,
+      'b.md': `${EMAIL}\n`,
+      'scripts/disclosure/allow.tsv': `b.md\temail\t${PRIVATE_TERM} asked for it\n${PRIVATE_TERM}/gone.md\temail\tgone\n`,
+    });
+    const result = scan([root], PATTERNS);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('<withheld>:1: [email]');
+    expect(result.out).not.toContain(PRIVATE_TERM);
+  });
+
   it('shows a private match in full with --show-private, never the pattern', () => {
     const root = fixture({ ...CLEAN, 'src/a.ts': `const x = '${PRIVATE_TERM}';\n` });
     const result = scan(['--show-private', root], PATTERNS);

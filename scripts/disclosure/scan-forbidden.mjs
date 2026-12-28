@@ -19,9 +19,11 @@
 // Exit: 0 clean; 1 findings or a stale allowlist row; 2 bad usage or configuration.
 //
 // Output: one `path:line: [rule-id] text` line per finding of a built-in rule, the line trimmed to
-// 140 characters. For the private rules it says at most that one matched, or that an allowlist row
-// for a private or unknown one is stale: never the text, the place, the id, or how many findings or rules there are. A
-// rule's pattern is never printed, and neither is the content of a malformed line.
+// 140 characters. Where a private rule matches the same line the text is left out, and a path or an
+// allowlist reason it matches is printed as `<withheld>`, unless --show-private is set. For the
+// private rules it says at most that one matched, or that an allowlist row for a private or unknown
+// one is stale: never the text, the place, the id, or how many findings or rules there are. A rule's
+// pattern is never printed, and neither is the content of a malformed line.
 //
 // FORBIDDEN_PATTERNS holds one rule per line, `<id><TAB>/<regex>/<flags>`; blank lines and lines
 // starting with `#` are ignored. A malformed line exits 2 naming its line number only. The rules
@@ -181,20 +183,31 @@ export function main(argv, env = process.env) {
 
   const { reported, stale: unmatched, accepted } = applyAllowlist(judged, findings);
   const shown = (key) => showPrivate || builtIn.has(key);
+  // What a private rule matches is not printed beside a built-in finding either.
+  const hidden = showPrivate ? [] : rules.filter((rule) => !builtIn.has(rule.id));
+  const masked = (text) => (hidden.some((rule) => rule.pattern.test(text)) ? '<withheld>' : text);
+  const privateLines = new Set(
+    findings.filter((f) => !shown(f.key)).map((f) => `${f.path}:${f.line}`)
+  );
   const shownReported = reported.filter((f) => shown(f.key));
-  for (const f of shownReported) console.log(`${f.path}:${f.line}: [${f.key}] ${f.text}`);
+  for (const f of shownReported) {
+    const text = privateLines.has(`${f.path}:${f.line}`) ? '' : ` ${f.text}`;
+    console.log(`${masked(f.path)}:${f.line}: [${f.key}]${text}`);
+  }
   const staleFails = values['allow-stale'] !== true;
   const stale = staleFails ? unmatched : [];
   const shownStale = stale.filter((row) => shown(row.key));
   for (const row of unmatched) {
     if (!shown(row.key)) continue;
-    const message = `${allow.name}:${row.line}: [stale-allow] ${row.path} [${row.key}] has no finding`;
+    const message = `${allow.name}:${row.line}: [stale-allow] ${masked(row.path)} [${row.key}] has no finding`;
     if (staleFails) console.log(`${message}; delete the row`);
     else console.error(`${message} in this tree (not an error with --allow-stale)`);
   }
   for (const { row, count } of accepted) {
     if (!shown(row.key)) continue;
-    console.error(`allowed: ${row.path} [${row.key}] ${count} line(s): ${row.reason}`);
+    console.error(
+      `allowed: ${masked(row.path)} [${row.key}] ${count} line(s): ${masked(row.reason)}`
+    );
   }
 
   if (shownReported.length < reported.length) {
