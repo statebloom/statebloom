@@ -1077,15 +1077,29 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
 /**
  * Coalesce all signal writes made synchronously inside `fn` into a single effect flush at the end.
  * Nests: the flush fires only when the outermost batch exits. Outside a batch, writes stay eager.
+ *
+ * When `fn` throws, the effects of the writes it made still run, then its error is rethrown. When one
+ * of those effects throws too, both errors arrive as an `AggregateError`, the one of `fn` first.
  */
 export function batch<T>(fn: () => T): T {
   batchDepth++;
+  let result: T;
   try {
-    return fn();
-  } finally {
+    result = fn();
+  } catch (err) {
     batchDepth--;
-    if (batchDepth === 0) flush();
+    if (batchDepth === 0) {
+      try {
+        flush();
+      } catch (flushErr) {
+        throw new AggregateError([err, flushErr], 'batch() and an effect of its writes threw');
+      }
+    }
+    throw err;
   }
+  batchDepth--;
+  if (batchDepth === 0) flush();
+  return result;
 }
 
 /** Run `fn` without subscribing the running effect/computed to any signal read inside it. Only

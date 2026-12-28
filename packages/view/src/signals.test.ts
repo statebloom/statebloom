@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Computed, ReadonlySignal } from './signals.js';
+import type { Computed, ReadonlySignal, Signal } from './signals.js';
 import {
   ReactiveCycleError,
   batch,
@@ -3034,5 +3034,67 @@ describe('a cleanup run from inside another reaction is not part of that reactio
     expect(runs).toBe(1);
     stop();
     stopInner();
+  });
+});
+
+describe('batch() whose body throws', () => {
+  const bodyError = new Error('body');
+  const effectError = new Error('effect');
+
+  /** What `batch()` throws when its body writes `s` and then runs `after`. */
+  const thrownBy = (s: Signal<number>, after: () => void): unknown => {
+    try {
+      batch(() => {
+        s.set(1);
+        after();
+      });
+    } catch (err) {
+      return err;
+    }
+    return undefined;
+  };
+  const failBody = (): never => {
+    throw bodyError;
+  };
+
+  it('reports both errors, the body first, when an effect of its writes also throws', () => {
+    const s = signal(0);
+    const stop = effect(() => {
+      if (s() === 1) throw effectError;
+    });
+    const caught = thrownBy(s, failBody);
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors).toEqual([bodyError, effectError]);
+    stop();
+  });
+
+  it('throws a lone body error unchanged, after the effects of its writes ran', () => {
+    const s = signal(0);
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(s()));
+    expect(thrownBy(s, failBody)).toBe(bodyError);
+    expect(seen).toEqual([0, 1]);
+    stop();
+  });
+
+  it('throws a lone effect error unchanged', () => {
+    const s = signal(0);
+    const stop = effect(() => {
+      if (s() === 1) throw effectError;
+    });
+    expect(thrownBy(s, () => {})).toBe(effectError);
+    stop();
+  });
+
+  it('a nested batch passes its body error on and leaves the flush to the outer one', () => {
+    const s = signal(0);
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(s()));
+    batch(() => {
+      expect(thrownBy(s, failBody)).toBe(bodyError);
+      expect(seen).toEqual([0]);
+    });
+    expect(seen).toEqual([0, 1]);
+    stop();
   });
 });
