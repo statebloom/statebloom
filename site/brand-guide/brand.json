@@ -2,7 +2,7 @@
   "color": {
     "$type": "color",
     "brand": {
-      "primary": { "$value": "#7c4dcc" }
+      "primary": { "$value": "#7c4fcc" }
     }
   },
   "font": {
