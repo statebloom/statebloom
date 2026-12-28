@@ -1,0 +1,36 @@
+# Compares the newest Baseline data with the pinned `web-features` for the features StateBloom has
+# decided something about (scripts/statebloom-guards/baseline-changes.mjs), and fails with the list of
+# changes: a feature that became `newly` or `widely`, such as the one a replacement waits for. The
+# newest package is downloaded and only its data.json is read; nothing in it is installed or run, so
+# the release-age cooldown does not apply. It gates nothing.
+name: Baseline data
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Baseline status changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch the newest data
+        run: |
+          mkdir newest
+          npm pack web-features@latest --pack-destination newest
+          tar -xzf newest/web-features-*.tgz -C newest package/data.json
+      - run: node scripts/statebloom-guards/baseline-changes.mjs --newest newest/package/data.json

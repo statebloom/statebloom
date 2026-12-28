@@ -11,7 +11,7 @@
     "lint": "oxlint . --disable-nested-config",
     "lint:fix": "oxlint . --fix --disable-nested-config",
     "fmt:check": "oxfmt --check .",
-    "check": "pnpm run fmt:check && pnpm run lint && pnpm run check:prose && pnpm run check:generated && pnpm run check:baseline-expiries && pnpm run check:audit && pnpm run check:design-tokens && pnpm run check:doc-examples && pnpm run check:element-registration && pnpm run check:component-elements && pnpm run check:component-contract && pnpm run check:layout-animations && pnpm run check:templates && pnpm run check:aria-styling && pnpm run check:built-in-text && pnpm run check:inline-style-attributes && pnpm run check:parse-once && pnpm run check:ui-styles-drift && pnpm run check:benchmark-baselines && pnpm run check:benchmark-published && pnpm run check:conformance && pnpm run check:accessibility-claims && pnpm run check:disclosure && pnpm run check:imports && pnpm run test:guards && pnpm test && pnpm run pack:check",
+    "check": "pnpm run fmt:check && pnpm run lint && pnpm run check:prose && pnpm run check:generated && pnpm run check:baseline-expiries && pnpm run check:baseline-usage && pnpm run check:audit && pnpm run check:design-tokens && pnpm run check:doc-examples && pnpm run check:element-registration && pnpm run check:component-elements && pnpm run check:component-contract && pnpm run check:layout-animations && pnpm run check:templates && pnpm run check:aria-styling && pnpm run check:built-in-text && pnpm run check:inline-style-attributes && pnpm run check:parse-once && pnpm run check:ui-styles-drift && pnpm run check:benchmark-baselines && pnpm run check:benchmark-published && pnpm run check:conformance && pnpm run check:accessibility-claims && pnpm run check:disclosure && pnpm run check:imports && pnpm run test:guards && pnpm test && pnpm run pack:check",
     "fmt:fix": "oxfmt --write .",
     "gen:docs": "node scripts/check-statebloom-generated.mjs --write",
     "check:generated": "node scripts/check-statebloom-generated.mjs",
@@ -28,6 +28,7 @@
     "check:native-upgrade": "node scripts/check-native-upgrade-conformance.mjs",
     "check:ui-styles-cascade": "node scripts/check-ui-styles-cascade.mjs",
     "check:baseline-expiries": "node scripts/statebloom-guards/baseline-expiries.mjs",
+    "check:baseline-usage": "node scripts/statebloom-guards/baseline-usage.mjs",
     "check:audit": "node scripts/statebloom-guards/dependency-audit.mjs --project workspace",
     "check:audit:site": "node scripts/statebloom-guards/dependency-audit.mjs --project site",
     "check:types:site": "npm --prefix site run check:types",
@@ -90,6 +91,7 @@
     "tailwindcss": "4.3.3",
     "typescript": "^7.1.2",
     "vite": "^8.3.7",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "web-features": "3.51.0"
   }
 }

@@ -16,12 +16,16 @@
 #   4. A malformed row is a hard error, never a skipped line, and a feature has at most one row.
 #   5. Active rows print on every run: a green check still states what scaffolding is outstanding.
 #
-# A row is NOT a way to adopt a Baseline `limited` feature; those are not adopted (ADR-0011 §6). The one
-# exception, `hidden-until-found`, has no low date and so no row: see ADR-0011 §6.
+# A row is NOT a way to adopt a Baseline `limited` feature; those are not adopted (ADR-0011 §6). What
+# §6 allows of them has no low date and so no row: it is listed in baseline-exceptions.tsv.
 #
-# Both dates come from the WebDX Baseline dataset when the row is written, never from memory:
+# Both dates come from the WebDX Baseline dataset when the row is written, never from memory: the
+# pinned `web-features` package, or
 #
 #   curl -s https://api.webstatus.dev/v1/features/<feature-id> | jq .baseline
+#
+# scripts/statebloom-guards/baseline-usage.mjs fails on a `newly` use without a row here, and on a row
+# that nothing uses.
 #
 # FORMAT (tab-separated, 5 fields). Lines starting with # and blank lines are ignored.
 #
@@ -31,3 +35,11 @@
 invoker-commands	2025-12-12	2028-06-12	packages/view/src/overlays/popover-element.ts	The imperative `trigger.addEventListener('click', this.toggle)` fallback (and the `supportsInvokerCommands()` branch that selects it): the declarative `popovertarget` attribute and the native `toggle`-event listener become the only path once every supported engine has `command`/`commandfor`.
 popover	2025-01-27	2027-07-27	packages/view/src/overlays/popover-visibility.ts|packages/view/src/overlays/toaster-element.ts|packages/ui/src/app-shell.ts	Three capability checks, all deleted at expiry. (1) `isShowable()` in `popover-visibility.ts`, which makes `togglePlatformPopover()` (and so `setPopoverVisible()`) skip the platform `showPopover`/`hidePopover` call when the element lacks them and leaves visibility to the `hidden` attribute: the platform call becomes unconditional. (2) The `typeof stack.showPopover !== 'function'` early return in `ToasterElement.syncTopLayer()` (`packages/view/src/overlays/toaster-element.ts`), which leaves a toast stack hosted in a modal dialog as a plain fixed element inside the dialog: the hosted stack is always shown as a `popover="manual"` in the top layer once every supported engine has the Popover API. (3) `hasPopover()` in `packages/ui/src/app-shell.ts` (`<sb-app-shell>`), without which the open navigation is a part of the page under the header: at expiry the function, `#toggleInPage`, `#escaped` and the class that hides the closed `<nav>` go, and the panel is always a `popover`.
 scrollbar-gutter	2024-12-11	2027-06-11	packages/view/src/overlays/overlay-element.ts	The `'scrollbarGutter' in root.style` condition in `acquireScrollLock()`: an engine without it keeps the pre-existing behaviour, where the modal scroll lock removes a classic scrollbar and the page shifts sideways. At expiry the condition is deleted and the lock writes `scrollbar-gutter: stable` whenever the page shows a classic scrollbar.
+navigation	2026-01-13	2028-07-13	packages/router/src/navigator.ts	`createNavigationApiNavigator()` does not check for `window.navigation`: an application picks `createHistoryNavigator()` for a browser without it. At expiry the row goes; the History navigator stays as a choice of its own.
+intl-locale-info	2026-07-21	2029-01-21	packages/ui/src/date-picker.ts	`resolveFirstDayOfWeek()` asks `getWeekInfo()` or `weekInfo` and starts the week on Sunday without them. At expiry the optional call and the catch for a missing value go; `LocaleWithWeek` stays while TypeScript lacks the types.
+user-select	2026-12-14	2029-06-14	packages/ui/styles.css|packages/view/src/resizable.ts	Tailwind writes `-webkit-user-select` beside `user-select`. A resize drag sets `user-select` alone, so an engine without it may highlight text while dragging. At expiry the prefixed declarations go if Tailwind still writes them; nothing to delete in the resizable.
+trusted-types	2026-02-24	2028-08-24	packages/view/src/script-sinks.ts	`platformTypes()` returns `undefined` without `trustedTypes`, and no value counts as a trusted type object. At expiry the optional lookup becomes a direct read.
+event-timing	2025-12-12	2028-06-12	packages/observe/src/performance.ts	The observer subscribes to `event` entries only when `supportedEntryTypes` lists them. At expiry the filter and the `?? 0` for `interactionId` go.
+registered-custom-properties	2024-07-09	2027-01-09	packages/ui/styles.css	Tailwind registers its variables with `@property` and writes their initial values in `@layer properties` behind `@supports` for engines without it. Tailwind writes both: at expiry the row goes, and the fallback block stays until Tailwind drops it.
+open-pseudo	2026-05-11	2028-11-11	packages/ui/styles.css	Tailwind's `open:` variant lists `[open]`, `:popover-open` and `:open` in a forgiving `:is()`, so an engine without `:open` matches the others. Tailwind writes it: at expiry the row goes.
+input-file-webkitdirectory	2025-08-19	2028-02-19	packages/ui/src/file-rules.ts	Two files are the same also when both lack `webkitRelativePath`, so nothing has to be detected. At expiry the row goes.

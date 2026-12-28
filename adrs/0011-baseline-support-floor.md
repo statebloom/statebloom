@@ -5,6 +5,9 @@
 - Amended: 2026-08-04: §2 gained one exception, for a fallback that would reinstate the defect its
   feature fixes (first case: `:state()`).
 - Amended: 2026-12-22: §6 gained one named exception, `hidden="until-found"` on the accordion panel.
+- Amended: 2026-12-27: §5 gained a check of the source and a weekly comparison of the data, §6 gained a
+  class for CSS a browser ignores and a named exception for wheel and touch listeners, and §7 dates
+  the replacement of `@floating-ui/dom`.
 - Scope: which browsers StateBloom supports, how it adopts newer web platform features, and when each
   fallback for one is deleted.
 - Related: ADR-0008 (the state-exposure styling contract, whose `data-*` attributes `:state()`
@@ -14,8 +17,8 @@
 > adopted only behind an `@supports` or capability check **and** a row in
 > `scripts/statebloom-guards/baseline-fallback-expiries.tsv` recording the date the fallback is
 > deleted: the feature's `baseline.low_date + 30 months`, when it becomes `widely`. The one exception
-> to the fallback is in §2. Baseline `limited` features are not adopted, with one named exception
-> (§6).
+> to the fallback is in §2. Baseline `limited` features are not adopted, except for CSS a browser
+> ignores with no loss of function and the named exceptions (§6).
 
 ## Context
 
@@ -140,13 +143,57 @@ it, offline and with no dependencies. CI and `pnpm check` run it.
   outstanding.
 - A missing ledger file **fails**. One with zero rows passes and says so.
 
-An empty ledger is the goal state. It does not show that the check is unused. As of 2026-12-25 it holds three
-rows: `invoker-commands`, `popover` and `scrollbar-gutter`.
+An empty ledger is the goal state. It does not show that the check is unused.
+
+#### The source is checked against the data
+
+The ledger check reads only the ledger, so a use without a row went unnoticed: the Navigation API and
+the week information of `Intl.Locale` shipped that way, and CSS anchor positioning became `newly`
+without a report. `node scripts/statebloom-guards/baseline-usage.mjs` (`pnpm run check:baseline-usage`)
+therefore judges each use in shipping code by the status of its feature in the pinned `web-features`
+package: TypeScript by type, CSS in the stylesheets, elements and attributes in templates. What none of
+these shows is found by text, from `scripts/statebloom-guards/baseline-watch.tsv`. It runs offline in
+CI and `pnpm check`.
+
+- A feature that is not `widely` **fails** unless it is `newly` and has a ledger row, or
+  `scripts/statebloom-guards/baseline-exceptions.tsv` lists it for that file under §6.
+- A ledger row, watch entry or exception that matches no use **fails**, so none outlives its code.
+- The status is the feature's. One case goes by the key in the compatibility data: a `limited` feature
+  whose key is `widely` passes, because what keeps the feature `limited` is a part the code does not use.
+
+A new version of the data is adopted like any dependency, so the pinned one ages.
+`.github/workflows/baseline-data.yml` compares the newest data with it each week, for the features in
+the ledger, the watch list, the exceptions and this ADR, and fails with the list of changes. It only
+reads: what a change asks for is decided by a person.
 
 ### 6. `limited` is not adopted
 
 Baseline `limited` features are not used in shipping code under any fallback arrangement. They stay
-on a watch-list, each with an explicit re-check trigger. There is one named exception.
+on a watch-list, each with an explicit re-check trigger. There is one class of CSS and there are named
+exceptions. (The file `baseline-watch.tsv` of §5 is something else: it tells the check where to look.)
+
+#### Class: CSS that a browser ignores with no loss of function
+
+**A CSS declaration or selector that a browser without it ignores, with no loss of function, may be
+used.** Each use is a row of class `ignored-css` in
+`scripts/statebloom-guards/baseline-exceptions.tsv`, by feature and file, with what is lost. No
+`@supports` rule and no ledger row are needed. The class covers no API, element or attribute, and no
+declaration whose absence hides content, moves a control or takes information from assistive
+technology. (Issue #609.)
+
+The reason: CSS drops what it does not know and keeps the rest of the rule, so the browser's default is
+the fallback and there is nothing to delete later. Removing the accent colour of a range input,
+`overscroll-behavior`, `resize` or `::selection` would cost every user a working detail to protect
+none, and an exception for each would need an amendment for every later case. The price is a judgement
+in review: whether a use loses function.
+
+#### Exception: listeners for wheel and touch events
+
+**`packages/view/src/vlist-scroll.ts` listens for `wheel` and touch events although Baseline lists
+`wheel-events` and `touch-events` as `limited`.** A browser lacks them where it lacks the hardware:
+there is no wheel on iOS and no touch screen under desktop Safari. The listeners only tell the list
+that the user is scrolling, so where the events do not exist, neither does the input they report.
+Re-check when the list takes anything else from them.
 
 #### Exception: `hidden="until-found"` on the accordion panel
 
@@ -182,6 +229,20 @@ computes, and delete this entry.
 
 This exception is not a precedent. Another one needs its own owner decision and its own amendment
 here, with the verified status, what an unsupported engine loses, and a re-check trigger.
+
+### 7. Anchor positioning replaces `@floating-ui/dom` on 2029-06-08
+
+CSS anchor positioning (`anchor-positioning`) has been `newly` since 2026-12-08 and is `widely` on
+**2029-06-08** (verified 2026-12-27). On that date it replaces `@floating-ui/dom` inside
+`packages/view/src/anchor-controller.ts`, its only importer, and the dependency goes in one step.
+
+Not before: a `newly` adoption needs the old path as its fallback, so two positioning engines with
+different edge cases would ship for 30 months and save no byte. CSS also lacks three things the
+controller does, which the replacement has to solve:
+
+- the context menu anchors to a point, and a point has no element to be an anchor;
+- the height limit keeps the active item of a list in view;
+- a popup may cover its trigger when neither side has room for it.
 
 ## The worked example: `:state()`
 

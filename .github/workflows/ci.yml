@@ -140,6 +140,7 @@ jobs:
       - run: pnpm run fmt:check
       - run: pnpm run lint
       - run: pnpm run check:baseline-expiries
+      - run: pnpm run check:baseline-usage
       - run: pnpm run check:audit
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples

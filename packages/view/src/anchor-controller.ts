@@ -1,7 +1,7 @@
 // The single import site for `@floating-ui/dom` in the codebase. Every floating primitive (tooltip,
 // menu, combobox, popover) anchors its floating element through this controller, so no primitive
-// imports floating-ui directly. When CSS Anchor Positioning is available across the supported
-// browsers (notably Firefox), the replacement happens inside this file and no primitive changes.
+// imports floating-ui directly. CSS anchor positioning replaces floating-ui on 2029-06-08, when it is
+// Baseline `widely`, inside this file, and no primitive changes (ADR-0011 §7).
 //
 // It is a `ReactiveController` per ADR-0006 (member names match Lit's for structural interop): attach
 // it to a `ReactiveControllerHost` and its `hostDisconnected` releases the positioning
@@ -14,7 +14,7 @@
 //
 // Why floating-ui rather than an owned engine or anchor-positioning-first: collision-aware
 // anchoring (flip/shift/scroll-reposition) is a long tail of edge cases that differentiates
-// nothing, and anchor-positioning-first would ship broken popovers to Firefox users.
+// nothing, and anchor-positioning-first would need floating-ui as its fallback until that date.
 
 import {
   autoUpdate,
