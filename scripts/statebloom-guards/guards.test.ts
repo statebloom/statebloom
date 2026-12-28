@@ -1431,6 +1431,33 @@ describe('docs-site-build-output', () => {
     expect(over.out).toContain('api/view/functions-1.md: 5001 words');
   });
 
+  it.each([
+    ['tokens', 'as ADR-0041 says'],
+    ['theming', 'checked by `tokens.node.test.ts`'],
+    ['overrides', 'see packages/ui/README.md'],
+    ['override-contract', 'run `pnpm check:gallery`'],
+  ])('fails a maintainer note on the %s page', (slug, note) => {
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture({ ...built(), [`site/dist/${slug}.md`]: `${note}\n\n${COPYRIGHT_MARKDOWN}\n` }),
+    ]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`${slug}.md: names`);
+  });
+
+  it('lets the override contract link the decision behind the state hooks', () => {
+    const link =
+      '[the decision](https://github.com/statebloom/statebloom/blob/main/adrs/0008-headless-state-exposure-styling-contract.md)';
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture({
+        ...built(),
+        'site/dist/override-contract.md': `${link}\n\n${COPYRIGHT_MARKDOWN}\n`,
+      }),
+    ]);
+    expect(result.status).toBe(0);
+  });
+
   it.each(['tokens', 'override-contract'])(
     'fails when the generated %s page is not in the build',
     (slug) => {

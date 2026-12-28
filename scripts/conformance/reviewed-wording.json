@@ -241,11 +241,6 @@
   },
   {
     "file": "site/src/pages/theming.astro",
-    "text": "There's no independent \"dark mode\" toggle layered on top; picking a dark-flavored theme is picking dark mode, and every token resolves to a value with sufficient contrast in that theme (WCAG 2 AA, checked for the token pairs the primitives combine, by packages/ui/src/catppuccin-contrast.node.test.ts , which covers the themes in tokens.css and the Catppuccin flavors).",
-    "reason": "Text contrast of token pairs, checked by the test the sentence names."
-  },
-  {
-    "file": "site/src/pages/theming.astro",
     "text": "The colors are Catppuccin's published palette, with lightness adjusted where a token pair would miss WCAG 2 AA; Latte's accents are darkened the most, since they are published too light for text on its light surfaces.",
     "reason": "Says why palette colours were changed; the ratios are tested per token pair."
   },

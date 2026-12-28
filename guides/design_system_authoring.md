@@ -153,20 +153,24 @@ for every one, emitting `@theme`-bridged utilities:
 ```ts
 button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
 badge({ tone: 'info' }, '3 pending');
-button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project'); // generic layer HAS destructive
+button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project');
 card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`);
 ```
 
-Template functions (not custom elements) for the stateless case because they tree-shake cleanly, carry no
-registration lifecycle, and move into the StateBloom styled-layer package unchanged. A primitive that
-is genuinely stateful (e.g. `input`, a form control through `formControl()`) is an element, and its
-function writes the tag. Elements register via ADR-0006's guarded/prefixed path, never a bare
-`customElements.define`.
+A primitive that is stateful (e.g. `input`) is an element, and its function writes the tag.
 
 Every template function also ships an element that renders it, in the same module, so that a page or
 framework without lit templates can use the component (`<sb-button>` for `button()`). The element calls
 the template function and writes no markup of its own. In a lit template, keep using the function: it
 has no registration and no extra node.
+
+<!-- site:omit -->
+
+> **Contributors only.** How an element is declared and registered.
+
+Template functions (not custom elements) for the stateless case because they tree-shake cleanly and carry no
+registration lifecycle. A primitive that is genuinely stateful is a form control through `formControl()`.
+Elements register via ADR-0006's guarded/prefixed path, never a bare `customElements.define`.
 
 ### An element is one declaration
 
@@ -224,13 +228,15 @@ html`${button({ variant: 'primary', size: 'sm', onClick: save }, 'Save')}`;
 
 Net change per site: **the constants go, the tokens-in-template coupling goes, one legible call remains.**
 
+<!-- /site:omit -->
+
 ### The override contract (the escape hatch)
 
 Every stateless primitive (and the stateful `input`) takes a **`class` passthrough**, and this is the
 one sanctioned way to bend a primitive at a call site. It is a genuine contract, not just a string
 append:
 
-- The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; the host loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
+- The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; your app loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
   consumer utility **deterministically beats** the primitive's own default: `button({ class: 'px-8' })`
   drops the built-in `px-4`, rather than emitting both and leaving the winner to fragile generated-CSS
   source order. Non-conflicting extras are simply appended.
@@ -243,28 +249,32 @@ append:
   `data-[state=checked]:bg-…` default (specificity 0-2-0) still beats a plain consumer class (0-1-0)
   while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). An
   application may also declare its own order, such as `@layer tokens, base, primitives, app, overrides`
-  (`overrides` last, §2 tenet 3); a scaffolded project declares no layers of its own.
+  (`overrides` last); a scaffolded project declares no layers of its own.
 - The island stylesheet's override path is plain CSS. Its utilities sit in `@layer
   statebloom.components`, so any unlayered adopter rule on a hook the primitive renders (its element
   name, a `data-*` attribute, a `:state()`, or the adopter's own class passed through `class`) wins,
-  whatever its specificity and whatever the load order. `packages/ui/README.md`, "Overriding the island
+  whatever its specificity and whatever the load order. The `@statebloom/ui` README, "Overriding the island
   with plain CSS", lists the hooks.
+- Need more than an override? Fork the primitive: copy its small template function. That is the last
+  resort.
+
+This `class` passthrough bends one primitive at one call site. To recolor the whole theme instead, see
+[A theme from your brand](https://docs.statebloom.dev/brand-theme/).
+
+<!-- site:omit -->
+
+> **Contributors only.** What holds the contract.
+
 - It is an _instance_ escape hatch. It is **out of scope** for the design-token guardrail
   (`pnpm run check:design-tokens`), which flags only shared `BTN_*/CARD_*/BADGE_*` token-constant
   hardcoding (the anti-pattern §3 replaces) and raw palette colours (`bg-red-500`: banned, even inside an
   override). Standard, arbitrary (`bg-[color:var(--token)]`), and semantic utilities passed as `class` are
   fine.
-- Need more than an override? Fork the primitive: copy its small template function. That is the last
-  resort.
 
 Enforced by `packages/ui/src/override-contract.node.test.ts` (conflict resolution with the merge entry
 loaded, no `!important`), `packages/ui/src/override-cascade.browser.test.ts` (an unlayered adopter rule
 beats the island stylesheet in both load orders), `pnpm run check:design-tokens` (guardrail scope) and
 each primitive's `*.a11y.test.ts`. No test in this repository checks a consumer's own `@layer` order.
-
-This `class` passthrough bends one primitive at one call site. To recolor the whole theme instead
-(which tokens a `@statebloom/ui` adopter overrides, or how to add a registered theme inside this app),
-see the custom-theme authoring recipe.
 
 ### Form ergonomics: error summary & field arrays
 
@@ -380,11 +390,13 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 ---
 
+<!-- /site:omit -->
+
 ## 4. One state idiom
 
 A headless primitive **never ships a hardcoded selected/open/disabled look.** It exposes state on the node that
 has it: a `data-*` attribute on a plain node, or a custom state (`:state()`) when a custom element exposes its
-own state ([ADR-0008](../adrs/0008-headless-state-exposure-styling-contract.md) §6). The consumer styles
+own state ([the decision behind these hooks](../adrs/0008-headless-state-exposure-styling-contract.md)). The consumer styles
 either with variants over `@theme` utilities. The `data-*` idiom:
 
 ```ts
@@ -402,9 +414,20 @@ html`<div
 The state a screen reader consumes (`role`, `aria-selected`) and the state CSS consumes (`data-*`) are emitted
 **together** by the primitive, so they can't drift: neither says "selected" without the other.
 
+### The hooks
+
+- A yes-or-no state is a bare attribute that is there or not: `data-selected`, `data-cursor`,
+  `data-disabled`, `data-loading`. Style `[data-selected]`. No attribute has the value `"false"`.
+- A state with exclusive values is one `data-state`, such as `open` or `closed` on a menu trigger.
+- Validity is `data-invalid`. Do not style `aria-invalid`: some controls tell screen readers without
+  writing that attribute.
+- A custom element shows its own state as a custom state, such as `sb-toggle:state(on)`,
+  `sb-accordion-item:state(open)` or `sb-select-item:state(selected)`. Writing an attribute cannot set one.
+- The READMEs of `@statebloom/ui` and `@statebloom/view` have a table of the hooks of each component.
+
 ### Reference recipe: `tabClass`
 
-`sb-tabs` (`ui/tabs.ts`) is the same shape: a headless `role="tablist"`/`role="tab"` strip that ships
+`sb-tabs` is the same shape: a headless `role="tablist"`/`role="tab"` strip that ships
 **no default look at all**: every consumer supplies its own tab styling, keyed off the `data-selected`/
 `aria-selected` pair the primitive emits together. Without a documented reference, each consumer would
 reinvent a near-identical but subtly different tab strip. This recipe is the canonical, token-only starting
@@ -433,12 +456,11 @@ html`<div role="tablist" class=${trackClass}>
 </div>`;
 ```
 
-Uses only `@theme`-bridged tokens (`bg-surface-muted`/`bg-surface`/`shadow-raised`/`text-text-muted`, the last
-citing the actual bridged utility name for the `--color-text-muted` token (not the shorthand "muted" wording)
-plus the `data-[selected]:`/`aria-selected` idiom above) no new tokens, no primitive-owned styling. A selected
-tab reads as a raised, surface-colored chip (`shadow-raised`, the `raised` elevation tier); an inactive tab is
-plain muted text that brightens on hover; the same low-emphasis-vs-emphasis language `button.ts`'s `ghost`/
-`ghost`-adjacent variants use elsewhere in this design system.
+Uses only `@theme`-bridged tokens (`bg-surface-muted`, `bg-surface`, `shadow-raised`, `text-text-muted`) and the
+`data-[selected]:`/`aria-selected` idiom above: no new tokens and no styling the primitive owns. A selected
+tab reads as a raised, surface-colored chip; an inactive tab is plain muted text that brightens on hover.
+
+<!-- site:omit -->
 
 ---
 
@@ -468,6 +490,8 @@ replacing it; see `site/src/pages/announcements.astro`'s "Toasts and errors that
 consumer-facing version of this guidance, and packages/view/DESIGN.md (`overlays/toast.ts`, `overlays/toaster-element.ts`)
 for the full design rationale, including how the toast's own announcement avoids
 double-speaking a paired durable surface.
+
+<!-- /site:omit -->
 
 ---
 

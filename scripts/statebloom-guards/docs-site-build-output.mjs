@@ -72,6 +72,11 @@
 // Wording. No built page outside gallery/ may contain `WITHDRAWN_TERMS`: names of the application
 // StateBloom was extracted from and of its internal design documents, which a reader cannot open.
 //
+// Adopter pages. The Markdown mirrors of `ADOPTER_PAGES` (the pages about tokens, theming and
+// overrides) name no decision record by number, no test or check and no path of this repository:
+// what is for maintainers stays in guides/, behind `site:omit` markers. The one exception is the link
+// to the decision behind the state hooks.
+//
 // Usage: node scripts/statebloom-guards/docs-site-build-output.mjs [--root <dir>]
 //   (pnpm run check:docs-site-build-output, after pnpm run build:site)
 // Exit: 0 every expected file is present and non-empty and the headers cover the pages; 1 a file is
@@ -92,6 +97,7 @@ import {
   NOTICE_URL,
 } from '../../site/scripts/lib/copyright.mjs';
 import { loadGallerySections } from '../../site/scripts/lib/gallery-keys.mjs';
+import { PUBLIC_REPO, publicSourceUrl } from '../../site/scripts/lib/public-repo.mjs';
 import { SITE_URL } from '../../site/scripts/lib/site-url.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, rootFrom, runGuard } from './lib.mjs';
@@ -171,6 +177,24 @@ const WITHDRAWN_TERMS = [
   [/\bhost app\b/i, '"host app" (name the application or say "an application")'],
   [/\bAC2\b/, '"AC2" (an internal acceptance-criterion label)'],
   [/§\s?5\.2\b/, '"§5.2" (a section of an internal design document)'],
+];
+
+const ADOPTER_PAGES = ['tokens', 'theming', 'overrides', 'override-contract'];
+const STATE_HOOKS_DECISION = publicSourceUrl(
+  'adrs/0008-headless-state-exposure-styling-contract.md'
+);
+const OTHER_SITE_URL = new RegExp(
+  `https?://(?!${PUBLIC_REPO.slice('https://'.length)})[^\\s)]+`,
+  'g'
+);
+/** What an adopter page may not contain, each with its name. */
+const MAINTAINER_NOTES = [
+  [/\bADR[- ]?\d+/, 'a decision record by number'],
+  [/[\w*-]\.(?:test|spec)\.[cm]?[jt]sx?\b|\bcheck:[a-z][\w-]*/, 'a test or check'],
+  [
+    /(?<![\w@.-])(?:adrs|benchmarks|examples|guides|packages|scripts|site)\/[\w*-][\w.*-]*/,
+    'a path',
+  ],
 ];
 
 /** The longest an API page may be, in words (runs of non-whitespace characters). */
@@ -393,6 +417,28 @@ function apiPageLengthProblems(dist) {
           `${file.slice(dist.length + 1)}: ${words} words; an API page is at most ${MAX_API_PAGE_WORDS} (site/scripts/gen-api-reference.mjs splits an entry point by export kind).`,
         ]
       : [];
+  });
+}
+
+/** What the Markdown mirrors of `ADOPTER_PAGES` under `dist` say that only a maintainer needs, as messages. */
+function adopterPageProblems(dist) {
+  return ADOPTER_PAGES.flatMap((slug) => {
+    const file = join(dist, `${slug}.md`);
+    if (!existsSync(file)) return [];
+    // The copyright line links the repository, and is checked on its own. A path in the address of
+    // another site is not a path of this repository.
+    const text = readFileSync(file, 'utf8')
+      .replace(COPYRIGHT_MARKDOWN, '')
+      .replaceAll(STATE_HOOKS_DECISION, '')
+      .replaceAll(OTHER_SITE_URL, '');
+    return MAINTAINER_NOTES.flatMap(([pattern, name]) => {
+      const found = pattern.exec(text);
+      return found === null
+        ? []
+        : [
+            `${slug}.md: names ${name} of this repository ("${found[0]}"); a reader of the page cannot use it. Keep it in guides/ behind site:omit.`,
+          ];
+    });
   });
 }
 
@@ -775,13 +821,14 @@ function main(argv) {
     ...searchIndexProblems(dist),
     ...mirrorProblems(dist),
     ...apiPageLengthProblems(dist),
+    ...adopterPageProblems(dist),
     ...linkProblems(dist),
     ...shippedLinkProblems(root, dist),
   ];
   for (const problem of problems) console.log(`FAIL ${problem}`);
   if (failed > 0 || problems.length > 0) {
     console.log(
-      `FAIL docs-site-build-output: ${failed} expected file(s) missing or empty, ${problems.length} header, inline-content, skip-link, code block, code contrast, example marker, Markdown mirror, copyright notice, search index, page length, wording or link problem(s).`
+      `FAIL docs-site-build-output: ${failed} expected file(s) missing or empty, ${problems.length} header, inline-content, skip-link, code block, code contrast, example marker, Markdown mirror, copyright notice, search index, page length, wording, adopter page or link problem(s).`
     );
     return 1;
   }

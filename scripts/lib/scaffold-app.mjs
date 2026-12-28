@@ -10,6 +10,8 @@
 //   - a failed save keeps the dialog and the typed text and is said once, and a second try saves;
 //   - a link moves focus to the heading of the new page and sets its title;
 //   - nothing is cut and only the table scrolls sideways at 320 px, at 200% text and right to left.
+//
+// `checkBrandedApp` is for the application after the steps of the brand guide (site/brand-guide/).
 import AxeBuilder from '@axe-core/playwright';
 import { recordViolations, requestedEngines, ENGINES } from './scaffold-policy.mjs';
 
@@ -248,6 +250,111 @@ async function checkLayout(browser, name, url, { direction, scale, width }) {
     await app.reflow(`the empty result at ${where}`);
     await app.done(`${name}, ${where}`);
   });
+}
+
+/** Runs in the page: a color of an element as the hex the screen shows, whatever space it is written in. */
+function paintedColor(element, property) {
+  const canvas = element.ownerDocument.createElement('canvas');
+  const context = canvas.getContext('2d');
+  context.fillStyle = globalThis.getComputedStyle(element)[property];
+  context.fillRect(0, 0, 1, 1);
+  return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+}
+
+/** Runs in the page: resolves when no color is still on its way, as in a button that has just upgraded. */
+const settled = () =>
+  Promise.all(globalThis.document.getAnimations().map((animation) => animation.finished));
+
+/** Within one step per channel: the theme writes OKLCH rounded to four places. */
+const isColor = (painted, hex) =>
+  painted.every(
+    (channel, i) => Math.abs(channel - Number.parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)) <= 1
+  );
+
+/** The application of the brand guide in one theme: the brand is on the page and axe finds nothing. */
+async function checkBrand(browser, name, url, theme, { accent, font, radius }) {
+  await withPage(browser, url, { viewport: { height: 900, width: 1280 } }, async (app) => {
+    await app.open();
+    await app.setTheme(theme);
+    // Loaded again, so that the page starts in the theme.
+    await app.page.reload({ waitUntil: 'load' });
+    await app.page.locator('h1').waitFor();
+
+    const card = app.page.locator('.brand-card');
+    const button = card.getByRole('button', { name: 'Read the plan' });
+    const expectColor = async (locator, property, what) => {
+      await app.page.evaluate(settled);
+      const painted = await locator.evaluate(paintedColor, property);
+      app.expect(isColor(painted, accent), `${what} is rgb(${painted}), the brand is ${accent}`);
+    };
+    const expectStyle = async (locator, property, holds, what) => {
+      const value = await locator.evaluate(
+        (element, key) => globalThis.getComputedStyle(element)[key],
+        property
+      );
+      app.expect(holds(value), `${what} is ${value}`);
+    };
+
+    await expectColor(button, 'backgroundColor', 'the button of the card');
+    await expectColor(card, 'borderTopColor', 'the top line of the card');
+    const inFont = (value) => value.replaceAll(/["']/g, '').startsWith(`${font},`);
+    for (const locator of [app.page.locator('h1'), card.locator('h2'), button]) {
+      await expectStyle(locator, 'fontFamily', inFont, `the font, not ${font},`);
+    }
+    for (const locator of [button, app.page.getByRole('searchbox')]) {
+      await expectStyle(
+        locator,
+        'borderTopLeftRadius',
+        (value) => value === `${radius}px`,
+        `the radius, not ${radius}px,`
+      );
+    }
+    await expectStyle(
+      app.page.locator('html'),
+      'colorScheme',
+      (value) => value === theme,
+      `the color scheme in ${theme}`
+    );
+    // The production build writes `.2rem`.
+    const spacing = await app.page.evaluate(() =>
+      globalThis
+        .getComputedStyle(globalThis.document.documentElement)
+        .getPropertyValue('--spacing')
+        .trim()
+    );
+    app.expect(
+      Number.parseFloat(spacing) === 0.2,
+      `the compact density is not on: --spacing is ${spacing}`
+    );
+
+    await app.scan('the tasks');
+    await app.openDialog();
+    await expectColor(
+      app.dialog.getByRole('button', { name: 'Save' }),
+      'backgroundColor',
+      'the Save button'
+    );
+    await app.scan('the open dialog');
+    await app.page.keyboard.press('Escape');
+    await app.dialog.waitFor({ state: 'detached' });
+    await app.follow('Summary', 'Summary');
+    await app.page.evaluate(settled);
+    await app.scan('the summary');
+    await app.done(`${name}, brand, ${theme}`);
+  });
+}
+
+/** Checks the application at `url`, after the steps of the brand guide, against the guide's brand file:
+ * `accent` as a hex string, the first `font` name and the `radius` of a control in px. */
+export async function checkBrandedApp(url, brand, { engines = requestedEngines() } = {}) {
+  for (const name of engines) {
+    const browser = await ENGINES[name].launch();
+    try {
+      for (const theme of ['light', 'dark']) await checkBrand(browser, name, url, theme, brand);
+    } finally {
+      await browser.close();
+    }
+  }
 }
 
 /** Uses the application at `url` in each engine and throws on anything that is wrong. `quick` leaves out

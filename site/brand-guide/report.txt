@@ -1,0 +1,19 @@
+light
+  accent: #7c4dcc is --sb-accent-strong as it is. Lowest contrast 4.80:1 on --sb-surface-muted, needs 3:1
+  contrast: all 56 pairs pass
+dark
+  accent: #7c4dcc is --sb-accent-strong as it is. Lowest contrast 3.00:1 on --sb-app-bg, needs 3:1
+  contrast: all 56 pairs pass
+high-contrast
+  accent: #7c4dcc is changed to #6b3ab8 for --sb-accent-strong. With --sb-accent-contrast it has 5.38:1, the aim is 7:1, and now has 7.00:1
+  contrast: all 56 pairs pass, and reach the aims of 7:1 for text and 4.5:1 for the rest
+dark-high-contrast
+  accent: #7c4dcc is changed to #ac84ff for --sb-accent-strong. With --sb-accent-contrast it has 3.55:1, the aim is 7:1, and now has 7.00:1 (3 more pairs missed too)
+  contrast: all 56 pairs pass, and reach the aims of 7:1 for text and 4.5:1 for the rest
+every mode
+  --sb-font-body: 'Georgia', serif
+  --sb-radius-sm: 2.4px
+  --sb-radius-md: 4px
+  --sb-radius-lg: 6.4px
+  --sb-radius-xl: 9.6px
+Wrote src/theme.css. Load it after @statebloom/ui/styles.css or tokens.css.

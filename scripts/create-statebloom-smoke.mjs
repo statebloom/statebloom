@@ -22,7 +22,9 @@
 // Steps: build -> pack, then for each project: scaffold -> pin-tarballs -> install -> strict-layout ->
 // typecheck -> lint -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot. The minimal
 // project also has template-diagnostics, planted mistakes in verify, and hmr-browser: they check the
-// tools both projects share, on the smaller one.
+// tools both projects share, on the smaller one. The application then follows the docs page "From a
+// brand to an app" with the files that page prints (site/brand-guide/): guide-theme -> guide-edits ->
+// guide-verify -> guide-build -> guide-preview.
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
@@ -66,7 +68,7 @@ import {
   repoRoot,
   runInherit,
 } from './lib/create-local.mjs';
-import { checkScaffoldApp } from './lib/scaffold-app.mjs';
+import { checkBrandedApp, checkScaffoldApp } from './lib/scaffold-app.mjs';
 import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import {
@@ -606,6 +608,81 @@ async function verifyCheck(projectDir, seeds) {
   }
 }
 
+const BRAND_GUIDE_DIR = join(repoRoot, 'site/brand-guide');
+
+/** Replaces `find` in a file of the project with `replacement`, and fails when `find` is not there. */
+async function editProject(projectDir, path, find, replacement) {
+  const file = join(projectDir, path);
+  const source = await readFile(file, 'utf8');
+  if (!source.includes(find))
+    throw new Error(`the guide edits ${path} at "${find}", which is gone`);
+  await writeFile(
+    file,
+    source.replace(find, () => replacement),
+    'utf8'
+  );
+}
+
+/**
+ * Follows the docs page "From a brand to an app" on the new application: each command it prints and
+ * each file it has the reader write, then the application in real browsers against the brand file.
+ */
+async function brandGuide(projectDir, onStep) {
+  const read = (name) => readFile(join(BRAND_GUIDE_DIR, name), 'utf8');
+
+  onStep('guide-theme');
+  const brandFile = await read('brand.json');
+  await writeFile(join(projectDir, 'brand.json'), brandFile, 'utf8');
+  const [command, ...args] = (await read('theme-command.sh')).trim().split(' ');
+  console.log(`\n[guide-theme] ${command} ${args.join(' ')}`);
+  const run = spawnSync(command, args, { cwd: projectDir, encoding: 'utf8' });
+  if (run.error) throw run.error;
+  process.stdout.write(`${run.stdout}${run.stderr}`);
+  if (run.status !== 0) throw new Error(`the theme command exited with code ${run.status}`);
+  if (run.stdout.trim() !== (await read('report.txt')).trim()) {
+    throw new Error(
+      'the theme command printed another report than the guide shows (site/brand-guide/report.txt)'
+    );
+  }
+
+  onStep('guide-edits');
+  await writeFile(join(projectDir, 'src/brand-card.ts'), await read('brand-card.ts'), 'utf8');
+  const themeSwitch = "import './theme-switch';\n";
+  await editProject(
+    projectDir,
+    'src/app.ts',
+    themeSwitch,
+    `${themeSwitch}${await read('app-import.ts')}`
+  );
+  const css = await readFile(join(projectDir, 'src/app.css'), 'utf8');
+  await writeFile(join(projectDir, 'src/app.css'), `${css}${await read('brand-card.css')}`, 'utf8');
+  await editProject(
+    projectDir,
+    'index.html',
+    '<html lang="en">',
+    (await read('html-tag.html')).trim()
+  );
+  const page = '<div id="page"></div>';
+  await editProject(projectDir, 'index.html', page, `${page}\n${await read('brand-card.html')}`);
+
+  onStep('guide-verify');
+  console.log('\n[guide-verify] pnpm run verify');
+  runInherit('pnpm', ['run', 'verify'], projectDir);
+
+  onStep('guide-build');
+  console.log('\n[guide-build] pnpm run build');
+  runInherit('pnpm', ['run', 'build'], projectDir);
+
+  onStep('guide-preview');
+  const { color, font, radius } = JSON.parse(brandFile);
+  const brand = {
+    accent: color.brand.primary.$value,
+    font: font.body.$value[0],
+    radius: radius.control.$value.value,
+  };
+  await bootCheck(projectDir, 'preview', (url) => checkBrandedApp(url, brand));
+}
+
 /** What is checked on one of the two projects only. */
 const PROJECTS = {
   app: {
@@ -613,6 +690,7 @@ const PROJECTS = {
     seeds: [],
     preview: (url) => checkScaffoldApp(url),
     dev: (url) => checkScaffoldApp(url, { quick: true }),
+    then: brandGuide,
   },
   minimal: {
     minimal: true,
@@ -683,6 +761,9 @@ async function checkProject(projectDir, project, onStep) {
   onStep('boot');
   console.log('\n[boot] pnpm run dev --host --port 0');
   await bootCheck(projectDir, 'dev', (url) => project.dev(url, projectDir, onStep));
+
+  // Last, because it changes the project.
+  await project.then?.(projectDir, onStep);
 }
 
 const SCRATCH_PREFIX = 'create-statebloom-smoke-';

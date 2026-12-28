@@ -2,13 +2,9 @@
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 
-// Theming & Tokens. Hand-authored framing page, the same shape as
-// api-reference.astro/getting-started.astro: a short intro plus links out, with the actual token
-// grammar sourced from (never re-transcribed from) guides/design_system_tokens.md via the
-// generated /tokens/ page (site/scripts/gen-designer-docs.mjs). The "theme switcher as the live
-// demo" framing below is this page's own words (not copied from any contributor doc), so it is fine
-// to hand-author; the full token grammar itself is only named at a high level here, since /tokens/
-// covers it in full, verbatim.
+// Theming & Tokens. Hand-authored framing page: a short intro plus links out. The token names and
+// values are on the generated /tokens/ page (site/scripts/gen-designer-docs.mjs) and are not repeated
+// here.
 ---
 <DocsLayout
   title="Theming & Tokens"
@@ -17,12 +13,15 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <h1>Theming & Tokens</h1>
 
   <p>
-    Every StateBloom primitive draws its color, spacing, typography, and elevation from one shared
-    token grammar — never a hand-picked hex value or a magic-number pixel count. Because the
-    runtime is <strong><a href="/glossary/#light-dom">light DOM</a></strong> (no Shadow DOM walls), a consumer's own CSS or
-    Tailwind config reaches every primitive directly, and switching a theme is nothing more than
-    rewriting a handful of CSS custom properties on <code>&lt;html&gt;</code> — no re-render, no
-    JS-side re-computation of styles.
+    The look of a StateBloom component comes from tokens: colors, radius, focus ring, fonts, control
+    heights and shadows under names that start with <code>--sb-</code> or are keys of Tailwind's theme,
+    and spacing, type sizes and weights under Tailwind's own names. The components render in the
+    <strong><a href="/glossary/#light-dom">light DOM</a></strong>, so your CSS or Tailwind config
+    reaches them, and switching a theme only changes CSS custom properties, with no re-render.
+  </p>
+
+  <p>
+    To give an app your brand from a design tool, follow <a href="/brand-to-app/">From a brand to an app</a>.
   </p>
 
   <h2>See it live: the theme switcher</h2>
@@ -51,12 +50,13 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     changes the <code>data-theme</code> attribute on <code>&lt;html&gt;</code> (or on any element,
     for its subtree), and the <code>system</code> choice is resolved by
     <code>prefers-color-scheme</code> / <code>prefers-contrast</code> media queries, tracking OS
-    changes live. The package ships no helper to set the attribute. Typography and motion
-    tokens do <strong>not</strong> vary per theme, so they're declared once, statically, in a
-    Tailwind v4 <code>@theme</code> block. A second <code>@theme inline</code> block is the
-    <strong>token↔utility bridge</strong> that makes the token name <em>be</em> the utility name
-    (<code>--color-success-soft</code> → <code>bg-success-soft</code>). The color tokens
-    in <code>tokens.css</code> are authored in <strong>OKLCH</strong>, and the industry-norm tone set
+    changes live. The package ships no helper to set the attribute. The other tokens have one value in
+    every theme. Fonts, radius, focus width and control heights are <code>--sb-</code> properties you
+    can set, and motion and shadows are keys of a Tailwind <code>@theme</code> block. A second
+    <code>@theme inline</code> block is the <strong>token↔utility bridge</strong> that makes the token
+    name <em>be</em> the utility name (<code>--color-success-soft</code> →
+    <code>bg-success-soft</code>). The color tokens in <code>tokens.css</code> are authored in
+    <strong>OKLCH</strong>, and the industry-norm tone set
     (<code>neutral</code>/<code>info</code>/<code>success</code>/<code>warning</code>/<code>destructive</code>)
     is what every primitive's <code>tone</code> prop resolves against. <code>button</code> also takes
     <code>accent</code>, the brand colour and the default of its <code>primary</code> variant. The tone, size and variant
@@ -72,10 +72,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     and <code>mocha</code> are dark, and <code>system</code> follows the OS, picking
     <code>dark-high-contrast</code> when the OS asks for both dark and more contrast. There's no
     independent "dark mode" toggle layered on top;
-    picking a dark-flavored theme <em>is</em> picking dark mode, and every token resolves to a value
-    with sufficient contrast in that theme (WCAG 2 AA, checked for the token pairs the primitives
-    combine, by <code>packages/ui/src/catppuccin-contrast.node.test.ts</code>, which covers the themes in
-    <code>tokens.css</code> and the Catppuccin flavors). This docs site's own chrome
+    picking a dark-flavored theme <em>is</em> picking dark mode. In the themes of
+    <code>tokens.css</code> and the Catppuccin flavors, the color pairs the components combine have at
+    least 4.5:1 for text and 3:1 for controls. This docs site's own chrome
     (this page included) follows the reader's OS-level <code>prefers-color-scheme</code> the same
     way, independently of the gallery's theme.
   </p>
@@ -124,17 +123,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <h2>The full token grammar</h2>
 
   <p>
-    <a href="/tokens/">Tokens — Design System — Token Implementation Record</a> is the reference for
-    what <code>@statebloom/ui</code> ships: how a token is named and generated, the token-to-utility
-    bridge, the type, layer and elevation scales, the cascade layers of the island stylesheet, the
-    forced-colors policy and the WCAG contrast of the pairs the primitives paint. The guide it comes
-    from also describes the application StateBloom was extracted from (named themes and 12-step
-    ramps), which the package does not ship, and how this repository checks its own tokens;
-    those sections are left out of the page. <a href="/token-swatches/">Token swatches</a> shows every
-    colour in every theme, built from <code>tokens.json</code>. For what the package ships, read
-    "Theming: the token companion" in the <code>@statebloom/ui</code> README. The reference is
-    generated from <code>guides/design_system_tokens.md</code> at build time
-    (<code>site/scripts/gen-designer-docs.mjs</code>), so this page frames it and does not duplicate it.
+    The <a href="/tokens/">Token reference</a> lists what <code>@statebloom/ui</code> ships: every name
+    and value, the token-to-utility bridge, the type, layer and elevation scales, the cascade layers of
+    the island stylesheet, the forced-colors policy and the WCAG contrast of the pairs the components
+    paint. <a href="/token-swatches/">Token swatches</a> shows every colour in every theme. For what the
+    package ships, read "Theming: the token companion" in the <code>@statebloom/ui</code> README.
   </p>
 
   <p>
