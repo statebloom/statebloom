@@ -61,6 +61,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
@@ -386,24 +387,11 @@ export class ToggleGroupElement extends CompoundHostElement {
     reportChoice(this);
   }
 
-  /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is
-   * relative to: the currently DOM-focused toggle if there is one, else the current tab stop. Returns -1
-   * when neither resolves to a member of `items`. */
-  #currentFocusIndex(items: readonly ToggleGroupItemHandle[]): number {
-    const focused = this.#itemAt(document.activeElement);
-    const current = focused?.value() ?? this.#tabStopSig.peek();
-    return items.findIndex((item) => item.value() === current);
-  }
-
-  /** Move DOM focus by `delta` (±1) among the enabled toggles, wrapping at the ends. APG toolbar: this
-   * only moves focus; it does not toggle anything (unlike RadioGroup's arrow-selects-in-one-stroke). */
-  #moveFocus(delta: number): void {
-    const items = this.#enabledItems();
-    if (items.length === 0) return;
-    const currentIndex = this.#currentFocusIndex(items);
-    const start = currentIndex < 0 ? 0 : currentIndex;
-    const next = (((start + delta) % items.length) + items.length) % items.length;
-    items[next]?.element.focus();
+  /** Move DOM focus from `origin` to the next enabled toggle in `direction`, wrapping at the ends. APG
+   * toolbar: this only moves focus; it does not toggle anything (unlike RadioGroup's
+   * arrow-selects-in-one-stroke). */
+  #moveFocus(origin: ToggleGroupItemHandle, direction: -1 | 1): void {
+    enabledNeighbor(this.#orderedItems(), origin, direction)?.element.focus();
   }
 
   #focusEdge(edge: 'first' | 'last'): void {
@@ -438,22 +426,22 @@ export class ToggleGroupElement extends CompoundHostElement {
       case 'ArrowDown':
         if (!vertical) break;
         event.preventDefault();
-        this.#moveFocus(1);
+        this.#moveFocus(origin, 1);
         break;
       case 'ArrowUp':
         if (!vertical) break;
         event.preventDefault();
-        this.#moveFocus(-1);
+        this.#moveFocus(origin, -1);
         break;
       case 'ArrowRight':
         if (vertical) break;
         event.preventDefault();
-        this.#moveFocus(inline);
+        this.#moveFocus(origin, inline);
         break;
       case 'ArrowLeft':
         if (vertical) break;
         event.preventDefault();
-        this.#moveFocus(-inline);
+        this.#moveFocus(origin, inline === 1 ? -1 : 1);
         break;
       case 'Home':
         event.preventDefault();
