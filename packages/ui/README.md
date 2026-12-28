@@ -1452,6 +1452,9 @@ Write `value = ''` to clear the code, for example after a refused one. In a temp
 the code from `onInput` to drive the field; without `value` a render leaves the typed code alone. A smaller
 `length` trims the code, so the element never submits more digits than it has boxes.
 
+A code with fewer digits than `length` is invalid (`validity.patternMismatch`), so the browser does not submit
+the form. An empty field is valid unless it is `required`.
+
 ## `file-input`: files, limits and progress
 
 ```ts
