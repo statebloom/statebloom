@@ -672,6 +672,16 @@ describe('element-registration', () => {
     expect(result.out).toContain('tag sb-alpha registered in');
     expect(result.out).toContain(rel);
   });
+
+  it.each([
+    ['two calls with options', "defineElement('x-foo', B, { force: true });\n"],
+    ['one call with options and one without', "defineElement('x-foo', B);\n"],
+  ])('fails on a tag registered twice by %s', (_, second) => {
+    const root = fixture({ 'a.ts': `defineElement('x-foo', A, { force: true });\n${second}` });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain('tag x-foo registered in: a.ts');
+    expect(result.status).toBe(1);
+  });
 });
 
 describe('component-elements', () => {

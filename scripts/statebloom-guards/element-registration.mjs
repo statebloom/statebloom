@@ -45,16 +45,9 @@ function scans() {
   return [
     ['scan', '-r', join(RULES, 'custom-element-registration.yml'), '--json', ...globs, '.'],
     ['scan', '-r', join(RULES, 'custom-element-registration.tsx.yml'), '--json', ...globs, '.'],
-    ...['ts', 'tsx'].map((lang) => [
-      'run',
-      '-p',
-      'defineElement($TAG, $CLASS)',
-      '--lang',
-      lang,
-      '--json',
-      ...globs,
-      '.',
-    ]),
+    ...['defineElement($TAG, $CLASS)', 'defineElement($TAG, $CLASS, $OPTIONS)'].flatMap((pattern) =>
+      ['ts', 'tsx'].map((lang) => ['run', '-p', pattern, '--lang', lang, '--json', ...globs, '.'])
+    ),
   ];
 }
 
