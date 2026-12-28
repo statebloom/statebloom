@@ -1514,7 +1514,8 @@ call `setRowHeight()` on the handle of `createVirtualList` or on the `list` of `
 get lower at the end of the list, the last row stays at the bottom edge instead. A grid that is hidden
 gets its height when it is shown.
 
-A percentage, a keyword other than `auto` and a misspelled unit have no height to measure. The rows are then
+A percentage, a keyword other than `auto` and a misspelled unit have no height to measure, and a height has to be
+above zero, as a number too. With any of these the rows are
 `calc(1lh + 0.75rem)` high, and development builds say so once
 ([SB410](https://docs.statebloom.dev/diagnostics/#row-height-length)).
 

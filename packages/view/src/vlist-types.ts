@@ -222,7 +222,8 @@ export interface VirtualListOptions<Row> {
    * text and `rem` the root font size, so with `calc(1lh + 0.75rem)` a line is never cut in its height,
    * whatever the reader's text size and spacing. The list measures it on the header row, rounds it up to
    * a whole pixel, and lays its rows out again in place when it changes. Choose a number when the content
-   * has a size in pixels of its own. A percentage or a keyword is no length (SB410).
+   * has a size in pixels of its own. A percentage or a keyword is no length, and a height has to be above
+   * zero (SB410).
    *
    * `'auto'` lets the text of the cells and headers wrap, and each row be as high as its content, for a
    * grid where the full text matters. It needs `enableGrowingRows()` from `@statebloom/view/growing-rows`,

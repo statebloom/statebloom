@@ -545,13 +545,13 @@ export const SELECTION_COLUMN_SETUP = {
   url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
 } as const satisfies DiagnosticEntry;
 
-/** SB410: a row height that is text and no CSS length above zero. */
+/** SB410: a row height that is neither a number of pixels nor a CSS length above zero. */
 export const ROW_HEIGHT_LENGTH = {
   anchor: 'row-height-length',
   code: 'SB410',
   name: 'ROW_HEIGHT_LENGTH',
   rewrite:
-    "Set rowHeight to a number of pixels, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
+    "Set rowHeight to a number of pixels above zero, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
   sources: ['packages/view/src/vlist-row-height.ts'],
   title: 'Row height that cannot be measured',
   url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',

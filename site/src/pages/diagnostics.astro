@@ -926,11 +926,11 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     The <code>rowHeight</code> of a list or table is text and no CSS length above zero: the unit is
     misspelled (<code>2.25rm</code>), or it is a percentage, a keyword such as <code>min-content</code>, or a
-    length that comes to nothing. The rows are then <code>calc(1lh + 0.75rem)</code> high. Development
+    length that comes to nothing. A number that is not above zero is reported as well. The rows are then <code>calc(1lh + 0.75rem)</code> high. Development
     builds warn once per grid.
   </p>
   <p>
-    <strong>Fix:</strong> write a number of pixels, or a length with a unit and no percentage. One line of
+    <strong>Fix:</strong> write a number of pixels above zero, or a length with a unit and no percentage. One line of
     the grid's text and some room follows the reader's font size and spacing:
   </p>
   <CodeBlock lang="html" code={relativeRows} />
