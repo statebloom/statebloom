@@ -221,6 +221,54 @@ describe('repeated query keys', () => {
       'closed',
     ]);
   });
+
+  const single = urlCodec<{ page: number; status: 'all' | 'closed' | 'open' }>({
+    page: {
+      key: 'page',
+      schema: z.coerce.number().int().min(1).catch(1),
+      encode: (page) => (page === 1 ? null : String(page)),
+      samples: [1, 2],
+    },
+    status: {
+      key: 'status',
+      schema: z.enum(['all', 'closed', 'open']).catch('all'),
+      encode: (value) => (value === 'all' ? null : value),
+      samples: ['all', 'open'],
+    },
+  });
+  const REPEATED = 'status=open&status=closed&x=1';
+
+  it('patch() leaves the repeated values of a key it does not name alone', () => {
+    expect(single.patch({ page: 2 }, REPEATED).toString()).toBe(`${REPEATED}&page=2`);
+    expect(single.patch({}, REPEATED).toString()).toBe(REPEATED);
+  });
+
+  it.each([
+    ['removes them for the default', 'all', 'x=1'],
+    ['replaces them with another value', 'closed', 'status=closed&x=1'],
+    ['replaces them with the value of the first one', 'open', 'status=open&x=1'],
+  ] as const)('patch() of the repeated key itself %s', (_what, status, expected) => {
+    expect(single.patch({ status }, REPEATED).toString()).toBe(expected);
+  });
+
+  it('patch() still writes the other fields it does not name in canonical form', () => {
+    expect(single.patch({ page: 2 }, 'status=bogus&x=1').toString()).toBe('x=1&page=2');
+  });
+
+  it('update() changes the key it names and keeps the repeated values of another', () => {
+    const nav = createMemoryNavigator([`/t?${REPEATED}#frag`]);
+    const bound = bindUrlCodec(single, nav);
+    bound.update({ page: 2 });
+    expect(nav.getLocation()).toMatchObject({ hash: '#frag', search: `?${REPEATED}&page=2` });
+    bound.update({ status: 'open' });
+    expect(nav.getLocation().search).toBe('?status=open&x=1&page=2');
+  });
+
+  it('unparse() and href() take a whole state, so they replace the repeated values of every key', () => {
+    const { state } = single.parse(REPEATED);
+    expect(single.unparse(state, REPEATED).toString()).toBe('status=open&x=1');
+    expect(single.href('/t', state, REPEATED)).toBe('/t?status=open&x=1');
+  });
 });
 
 // A schema that is not total over `null` still decodes to a value of its declared type.

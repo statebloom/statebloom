@@ -293,8 +293,12 @@ is no retry or polling. Pinned by
 `urlCodec` (`urlCodec.ts`) pairs each query key's Zod schema with its `encode`, so `parse` and
 `unparse` are inverses, and `bindUrlCodec(...).canonicalize()` replaces a non-canonical URL with its
 canonical form. A field is single-valued by default: it reads the first occurrence of its key, and
-a URL that repeats the key (`?status=open&status=closed`) is left exactly as it is — `canonicalize()`
-never drops the extra values. Declare `multiple: true` on a field to model the repeated shape: its
+a URL that repeats the key (`?status=open&status=closed`) is left exactly as it is by `canonicalize()`,
+and by a `patch()` or `update()` of another field: `update({ page: 2 })` keeps both `status` values. A
+patch that names the field replaces all of them, also with the value the first one has: after
+`update({ status: 'open' })` there is one. `unparse(state, base)` and `href(pathname, state, base)` take a
+whole state, which names every field, so they replace every value of each key the codec owns. Declare
+`multiple: true` on a field to model the repeated shape: its
 schema receives every raw value as a `string[]` (`[]` when absent) and `encode` returns the values to
 write back, in order. Foreign keys always pass through untouched.
 
