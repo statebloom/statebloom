@@ -11,6 +11,7 @@ An ADR records a decision, the reasons for it and the alternatives that were rej
 | [0017](0017-progressive-custom-element-ownership.md)              | Which party owns which DOM                                   |
 | [0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) | Changelogs and breaking changes before 1.0                   |
 | [0041](0041-component-contract.md)                                | The interface every published element shares                 |
+| [0042](0042-online-first-store.md)                                | The synced store is online-first and keeps nothing on disk   |
 
 The numbers are identifiers and are not consecutive: only the records that apply to this repository
 are published here.
