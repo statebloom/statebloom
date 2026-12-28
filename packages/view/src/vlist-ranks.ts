@@ -33,6 +33,13 @@ export function listRanks(ranges: RankRanges): number[] {
   return ranks;
 }
 
+/** The ranks of the set that are lower than `end`; the set itself when all are. */
+export function ranksBefore(ranges: RankRanges, end: number): RankRanges {
+  if ((ranges.at(-1) ?? 0) <= end) return ranges;
+  const edges = ranges.filter((edge) => edge < end);
+  return edges.length % 2 === 0 ? edges : [...edges, end];
+}
+
 /** The set with `rank` put in, or taken out when it was in: each of its two edges appears or goes. */
 export function toggleRank(ranges: RankRanges, rank: number): RankRanges {
   const own = [rank, rank + 1];

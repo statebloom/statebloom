@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { countRanks, hasRank, listRanks, type RankRanges, toggleRank } from './vlist-ranks.js';
+import {
+  countRanks,
+  hasRank,
+  listRanks,
+  type RankRanges,
+  ranksBefore,
+  toggleRank,
+} from './vlist-ranks.js';
 
 describe('a set of ranks as ranges', () => {
   it('holds what a Set does after any toggles, and no edge twice', () => {
@@ -25,5 +32,19 @@ describe('a set of ranks as ranges', () => {
     expect(toggleRank([2, 5, 6, 9], 5)).toEqual([2, 9]);
     expect(toggleRank([2, 9], 5)).toEqual([2, 5, 6, 9]);
     expect(toggleRank([5, 6], 5)).toEqual([]);
+  });
+
+  it('ends before a rank, inside a range, between two and at an edge', () => {
+    const ranges: RankRanges = [2, 5, 8, 9];
+    expect([1, 2, 3, 5, 6, 8].map((end) => ranksBefore(ranges, end))).toEqual([
+      [],
+      [],
+      [2, 3],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+    ]);
+    expect(ranksBefore(ranges, 9)).toBe(ranges);
+    expect(ranksBefore([], 0)).toEqual([]);
   });
 });

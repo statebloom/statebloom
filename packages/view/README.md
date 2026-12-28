@@ -1097,6 +1097,8 @@ row stays selected (as itself) while it is out of view, through any insert, dele
 leaves the selection only when a delta delivers the whole result without it. `onSelectionChange`'s
 `ids` is therefore the selection; `ranks` and `rows` cover only the selected rows whose position the
 list knows (in the current window, or last seen at a rank nothing has shown to have shifted).
+Without `rowId` the selection is a set of ranks: it does not follow a row, and a rank leaves it when the
+result no longer reaches that far.
 
 `selectAll()` is a flag plus the rows deselected since: every row of the result is selected,
 including rows that join it later, and its cost does not grow with the result. While it holds,

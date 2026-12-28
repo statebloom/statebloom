@@ -252,8 +252,9 @@ export interface VirtualListOptions<Row> {
    *     picked but has not committed yet, rather than silently adopting whatever row now sits
    *     at the old rank; if that row leaves the window the editor closes instead of guessing.
    * Without this option no slide is attempted, and selection/cursor/anchor/editing stay purely
-   * rank-based: a delta moves them only where an explicit user gesture already put them (they never
-   * track content across a reorder).
+   * rank-based: they stay where a user gesture put them and never track content across a reorder. A
+   * delta changes them only when the result gets too short to have the rank: the cursor and the anchor
+   * then go to the last row, and a selected rank leaves the selection.
    */
   rowId?: (row: Row) => string;
   /**

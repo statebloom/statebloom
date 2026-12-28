@@ -16,6 +16,7 @@ import type { SelectionModel } from './vlist-identity.js';
 import type { SelectionColumn } from './vlist-selection-column.js';
 import { columnOf } from './vlist-shown.js';
 import type { Column, VirtualListOptions, VirtualListSnapshot } from './vlist-types.js';
+import type { WindowState } from './window-state.js';
 
 /** One recycled row host and the signals its render effect reads. */
 export interface PoolEntry<Row> {
@@ -129,13 +130,17 @@ export interface VListState<Row> {
    * so it is finished early when a newer re-rank replaces it, when the window moves, and on destroy.
    */
   reorderAnimations: Animation[];
+  /** The window as the deltas made it. A count below it leaves its rows here, so that a count that comes back
+   * shows them, as it does when both arrive as one coalesced delta. */
+  received: WindowState<Row>;
   /** The scroll position of the list this one replaces, until there are rows to scroll. */
   restoresScroll: VirtualListSnapshot['place'] | null;
   /** The per-instance row DOM id, also what `aria-activedescendant` names. */
   readonly rowDomId: (pos: number) => string;
   /** What every row and cell id of this list starts with. */
   readonly rowIdPrefix: string;
-  rows: (Row | null)[];
+  /** The loaded rows within the result: those of {@link received} up to {@link count}. */
+  rows: ReadonlyArray<Row | null>;
   /** Whether the header row carries a CSS length that every row's height is measured from. */
   rowsMeasured: boolean;
   /** How far the rows are scrolled, and where they are drawn for it (vlist-scroll.ts). */
