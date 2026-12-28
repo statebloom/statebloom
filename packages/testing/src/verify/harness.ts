@@ -76,12 +76,15 @@ async function importOptional(specifier) {
   }
 }
 
+// An address with a scheme or a leading //, which names no file of the app.
+const isElsewhere = (src) => /^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(src);
+
 // The app's file behind a classic script, where the dev server finds it: in public/, else beside
 // index.html. Undefined for an inline script, data in a <script> and another origin's script.
 function classicScriptFile(script) {
   const src = script.getAttribute('src');
   if (src === null || !['', 'text/javascript'].includes(script.type)) return undefined;
-  if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(src)) return undefined;
+  if (isElsewhere(src)) return undefined;
   return ['public', '.'].map((dir) => join(root, dir, src.split('?')[0])).find((file) => existsSync(file));
 }
 
@@ -131,7 +134,7 @@ test('statebloom-verify boot', async () => {
     const modules = [];
     for (const script of scripts) {
       const src = script.getAttribute('src');
-      if (script.type === 'module' && src !== null) {
+      if (script.type === 'module' && src !== null && !isElsewhere(src)) {
         modules.push(src);
         continue;
       }

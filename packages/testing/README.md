@@ -180,8 +180,10 @@ inspection inside the page, so the package still depends on nothing.
 
 - **`tabWalk(page, { group?, indicator?, key?, maxStops? })`** presses Tab from where focus is (on
   `<body>` after a page load) until focus has passed the last stop, and resolves with
-  `{ stops, problems }`. Each stop is a `FocusStop` (`label`, `selector`, `group`, `outline`,
-  `indicator`, `inViewport`, `composite`). A problem is one of: `indicator`, a stop whose outline,
+  `{ stops, problems }`. A walk from a focused element goes once round the page: its first stop is
+  the one after that element, which is itself the last stop when Tab reaches it. Each stop is a
+  `FocusStop` (`label`, `selector`, `group`, `outline`, `indicator`, `inViewport`, `composite`). A
+  problem is one of: `indicator`, a stop whose outline,
   box-shadow, border, background, text colour and text decoration (and those of its two nearest
   ancestors) look the same focused and unfocused, or, with `indicator: 'outline'`, a stop with no
   focus outline (what survives forced colors); `viewport`, a stop outside the viewport; `composite`,
@@ -214,8 +216,9 @@ await browser.close();
 ```
 
 The walk ends when Tab comes back to its first stop. In Chromium focus passes through `<body>`
-after the last stop; the walk tells that apart from focus falling to `<body>` midway by pressing Tab
-once more, which at the end of the page reaches the first stop again. In this repository
+after the last stop of the page; the walk tells that apart from focus falling to `<body>` midway by
+pressing Tab once more, which at the end of the page reaches the first stop again or, on a walk from
+a focused element, a stop earlier in the Tab order. In this repository
 `pnpm check:gallery` runs both helpers over the component gallery.
 
 ## Worked example (`defineView`)
@@ -362,12 +365,20 @@ The package's `bin` runs one ladder over an app and stops at the first rung that
 
 | Rung        | Runs                                                                                                     | Fails on                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `typecheck` | `tsc --noEmit`                                                                                           | any type error                                                                             |
+| `typecheck` | `tsc --noEmit`; `tsc -b --noEmit` when `tsconfig.json` lists no file of its own, only `references`       | any type error                                                                             |
 | `template`  | `statebloom-templates` from `statebloom-lint-preset`                                                     | an unknown tag, attribute, property or event, or a value of the wrong type in a template   |
 | `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules   | an error-severity finding (warnings are printed as notes)                                  |
 | `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element |
 | `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                      | an axe violation or a failing test                                                         |
 | `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe | the same console problems, a page error, an axe violation including colour contrast        |
+
+A rung reads `pass` only when its check ran. The `a11y` rung reads `skip` when the page was not
+scanned and no test ran, and whatever a passing rung left out, such as the axe scan of `--browser`
+without `axe-core`, is listed under "Not exercised".
+
+Each tool has five minutes. One that takes longer, or is ended by a signal, is killed with every
+process it started and fails the rung that ran it; so does a `--browser` page check that does not
+finish in that time.
 
 Every tool is the app's own installed copy, so this package still depends on nothing. Tools are
 found only in the `node_modules` directories from the app's directory up to the filesystem root

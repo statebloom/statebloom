@@ -24,6 +24,10 @@ snapshots:
         style: primary
         start: 21
         end: 26
+      - source: <li class=
+        style: secondary
+        start: 5
+        end: 15
       - source: html
         style: secondary
         start: 0
@@ -36,6 +40,28 @@ snapshots:
         style: secondary
         start: 4
         end: 39
+  "html`<li class=${cls} title=${title} key=${id}>x</li>`;\n":
+    labels:
+      - source: ' key='
+        style: primary
+        start: 36
+        end: 41
+      - source: <li class=
+        style: secondary
+        start: 5
+        end: 15
+      - source: html
+        style: secondary
+        start: 0
+        end: 4
+      - source: html`<li class=${cls} title=${title} key=${id}>x</li>`
+        style: secondary
+        start: 0
+        end: 54
+      - source: '`<li class=${cls} title=${title} key=${id}>x</li>`'
+        style: secondary
+        start: 4
+        end: 54
   "html`<ul>${todos().map((t) => html`<li key=${t.id}>${t.title}</li>`)}</ul>`;\n":
     labels:
       - source: <li key=
@@ -72,3 +98,21 @@ snapshots:
         style: secondary
         start: 3
         end: 28
+  "svg`<g key=${id}></g>`;\n":
+    labels:
+      - source: <g key=
+        style: primary
+        start: 4
+        end: 11
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<g key=${id}></g>`
+        style: secondary
+        start: 0
+        end: 22
+      - source: '`<g key=${id}></g>`'
+        style: secondary
+        start: 3
+        end: 22

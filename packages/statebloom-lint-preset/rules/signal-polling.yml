@@ -26,6 +26,23 @@ utils:
     any:
       - pattern: signal($$$)
       - pattern: computed($$$)
+  # A declaration of `$X` from signal()/computed() that is a statement of the scope itself, exported or
+  # not. One inside a function or block of that scope is not visible to the read.
+  declares-signal:
+    any:
+      - &declaration
+        any: [{ kind: lexical_declaration }, { kind: variable_declaration }]
+        has:
+          kind: variable_declarator
+          all:
+            - has: { field: name, pattern: $X }
+            - has: { field: value, matches: signal-call }
+      - kind: export_statement
+        has: *declaration
+  # A block, function body or the module that declares `$X` itself.
+  scope-with-signal:
+    any: [{ kind: program }, { kind: statement_block }]
+    has: { matches: declares-signal }
   # `$X()` with no arguments, where `$X` is initialized from signal()/computed() in an enclosing
   # scope. The declaration test sits inside this util so the search for a read keeps looking past a
   # call that is not a signal (`render(count())` finds `count()`).
@@ -36,12 +53,7 @@ utils:
       - has: { field: arguments, not: { has: { kind: identifier } } }
       - inside:
           stopBy: end
-          has:
-            stopBy: end
-            kind: variable_declarator
-            all:
-              - has: { field: name, pattern: $X }
-              - has: { field: value, matches: signal-call }
+          matches: scope-with-signal
 rule:
   all:
     - kind: call_expression

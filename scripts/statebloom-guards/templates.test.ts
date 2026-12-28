@@ -38,7 +38,8 @@ afterEach(() => {
 /** The findings in a project of `files`, as `line rule` per file, or with their message. */
 function check(
   files: Readonly<Record<string, string>>,
-  paths?: Readonly<Record<string, string[]>>
+  paths?: Readonly<Record<string, string[]>>,
+  options: Readonly<Record<string, unknown>> = {}
 ) {
   for (const [path, source] of Object.entries(files)) {
     mkdirSync(dirname(join(project, path)), { recursive: true });
@@ -47,7 +48,7 @@ function check(
   writeFileSync(
     join(project, 'tsconfig.json'),
     JSON.stringify({
-      compilerOptions: paths === undefined ? {} : { paths },
+      compilerOptions: paths === undefined ? options : { ...options, paths },
       exclude: [],
       extends: relative(
         project,
@@ -161,6 +162,27 @@ export class View {
 `,
       })
     ).toEqual([]);
+  });
+
+  it.each([
+    ['an event handler', '<button @click=${() => String(html`<p>Saved</p>`)}>Save</button>'],
+    ['a property', '<sb-empty-state .action=${html`<sb-button></sb-button>`}></sb-empty-state>'],
+    [
+      'a ternary in a property',
+      '<sb-empty-state .action=${Math.random() ? html`<b>x</b>` : nothing}></sb-empty-state>',
+    ],
+  ])('can hold a template, in %s', (_place, template) => {
+    expect(rulesOf(template)).toEqual([]);
+  });
+
+  it('has a wrong binding in a template inside it reported once, at its own place', () => {
+    expect(
+      check({
+        'src/a.ts': example(
+          '<sb-empty-state .action=${html`\n<sb-button zz="x"></sb-button>`}></sb-empty-state>'
+        ),
+      }).map(({ line, message }) => ({ line, message }))
+    ).toEqual([{ line: 8, message: "Unknown attribute 'zz' on <sb-button>." }]);
   });
 
   it('can be nothing, a directive, or live() around a value of the right type', () => {
@@ -349,6 +371,39 @@ export const b = html\`<host-widget></host-widget>\`;
   });
 });
 
+describe('a line end other than a line feed', () => {
+  const wrong = 'export const a = html`<sb-button zz="x"></sb-button>`;\n';
+  const head = "import { html } from '@statebloom/view';\nimport '@statebloom/ui';\n";
+
+  it.each([
+    ['a U+2028 in a string', `export const s = '\u2028';\n${wrong}`, 5],
+    ['a U+2029 in a comment', `// a\u2029b\n${wrong}`, 5],
+    ['a lone carriage return', `export const s = 'x';\r${wrong}`, 4],
+  ])('does not hide what is below %s', (_what, body, line) => {
+    expect(
+      check({ 'src/a.ts': head + body }).map((finding) => [finding.line, finding.rule])
+    ).toEqual([[line, 'unknown-attribute']]);
+  });
+
+  it('keeps the ignore comment on the line above its finding', () => {
+    expect(
+      check({
+        'src/a.ts': `${head}export const s = '\u2028';\n// statebloom-templates-ignore\n${wrong}`,
+      })
+    ).toEqual([]);
+  });
+
+  it('counts a carriage return with a line feed once, and keeps the column', () => {
+    check({ 'src/a.ts': (head + wrong).replaceAll('\n', '\r\n') });
+    expect(
+      checkTemplates(join(project, 'tsconfig.json')).findings.map(({ column, line }) => ({
+        column,
+        line,
+      }))
+    ).toEqual([{ column: wrong.indexOf('zz') + 1, line: 3 }]);
+  });
+});
+
 describe('a module that is not imported', () => {
   const card = `declare global { interface HTMLElementTagNameMap { 'my-card': HTMLElement } }\nexport const card = 1;\n`;
   const use = (line: string) => ({
@@ -362,6 +417,20 @@ describe('a module that is not imported', () => {
   it.each([
     ['nothing', '', ['missing-import']],
     ['only its types', "import type { card } from './card.js';", ['missing-import']],
+    [
+      'only a type, by name',
+      "import { type card } from './card.js';\nexport type C = typeof card;",
+      ['missing-import'],
+    ],
+    ['a type and a value', "import { type card, card as c } from './card.js';\nvoid c;", []],
+    ['a value named type', "import { type as t } from './card.js';", []],
+    ['a re-export of its types', "export type { card } from './card.js';", ['missing-import']],
+    [
+      'a re-export of a type, by name',
+      "export { type card } from './card.js';",
+      ['missing-import'],
+    ],
+    ['a re-export', "export { card } from './card.js';", []],
     ['the module', "import './card.js';", []],
     ['a module that exports it', "import './index';", []],
     ['the module, later', "export const load = () => import('./card.js');", []],
@@ -377,6 +446,28 @@ describe('a module that is not imported', () => {
       rules
     );
   });
+
+  it.each([
+    ["import { type card } from './card.js';\nexport type C = typeof card;"],
+    ["export { type card } from './card.js';"],
+  ])('keeps %s as an import under verbatimModuleSyntax', (line) => {
+    const packages = JSON.parse(CONFIG).compilerOptions.paths as Record<string, string[]>;
+    const paths = Object.fromEntries(
+      Object.entries(packages).map(([name, [target]]) => [name, [join(CONFIG_DIR, target!)]])
+    );
+    expect(check(use(line), paths, { verbatimModuleSyntax: true })).toEqual([]);
+  });
+});
+
+it('reports a circular type at the name of a template function as unchecked', () => {
+  const findings = check({
+    'src/a.ts': `import { html, nothing } from '@statebloom/view';
+export const tree = (depth: number) => html\`<p>\${depth > 0 ? tree(depth - 1) : nothing}</p>\`;
+`,
+  });
+  expect(findings.map(({ line, rule }) => ({ line, rule }))).toEqual([
+    { line: 2, rule: 'unchecked' },
+  ]);
 });
 
 it('never passes a project that tsc did not check', () => {

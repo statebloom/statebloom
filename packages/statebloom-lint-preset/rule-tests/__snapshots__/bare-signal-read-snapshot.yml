@@ -34,12 +34,104 @@ snapshots:
         style: secondary
         start: 6
         end: 23
+      - source: const count = signal(0);
+        style: secondary
+        start: 0
+        end: 24
       - source: |
           const count = signal(0);
           html`<p>Count: ${count}</p>`;
         style: secondary
         start: 0
         end: 55
+  "const count = signal(0);\nmathml`<mn>${count}</mn>`;\n":
+    labels:
+      - source: count
+        style: primary
+        start: 38
+        end: 43
+      - source: mathml
+        style: secondary
+        start: 25
+        end: 31
+      - source: mathml`<mn>${count}</mn>`
+        style: secondary
+        start: 25
+        end: 50
+      - source: '`<mn>${count}</mn>`'
+        style: secondary
+        start: 31
+        end: 50
+      - source: ${count}
+        style: secondary
+        start: 36
+        end: 44
+      - source: count
+        style: secondary
+        start: 6
+        end: 11
+      - source: signal(0)
+        style: secondary
+        start: 14
+        end: 23
+      - source: count = signal(0)
+        style: secondary
+        start: 6
+        end: 23
+      - source: const count = signal(0);
+        style: secondary
+        start: 0
+        end: 24
+      - source: |
+          const count = signal(0);
+          mathml`<mn>${count}</mn>`;
+        style: secondary
+        start: 0
+        end: 52
+  "const count = signal(0);\nsvg`<text>${count}</text>`;\n":
+    labels:
+      - source: count
+        style: primary
+        start: 37
+        end: 42
+      - source: svg
+        style: secondary
+        start: 25
+        end: 28
+      - source: svg`<text>${count}</text>`
+        style: secondary
+        start: 25
+        end: 51
+      - source: '`<text>${count}</text>`'
+        style: secondary
+        start: 28
+        end: 51
+      - source: ${count}
+        style: secondary
+        start: 35
+        end: 43
+      - source: count
+        style: secondary
+        start: 6
+        end: 11
+      - source: signal(0)
+        style: secondary
+        start: 14
+        end: 23
+      - source: count = signal(0)
+        style: secondary
+        start: 6
+        end: 23
+      - source: const count = signal(0);
+        style: secondary
+        start: 0
+        end: 24
+      - source: |
+          const count = signal(0);
+          svg`<text>${count}</text>`;
+        style: secondary
+        start: 0
+        end: 53
   "const name = signal('');\nraw`<ul>${items.map(() => html`<li>${name}</li>`)}</ul>`;\n":
     labels:
       - source: name
@@ -74,6 +166,10 @@ snapshots:
         style: secondary
         start: 6
         end: 23
+      - source: const name = signal('');
+        style: secondary
+        start: 0
+        end: 24
       - source: |
           const name = signal('');
           raw`<ul>${items.map(() => html`<li>${name}</li>`)}</ul>`;
@@ -114,6 +210,10 @@ snapshots:
         style: secondary
         start: 6
         end: 31
+      - source: const total = computed(() => 1);
+        style: secondary
+        start: 0
+        end: 32
       - source: |
           const total = computed(() => 1);
           html`<p class=${total}></p>`;
@@ -226,3 +326,97 @@ snapshots:
         style: secondary
         start: 11
         end: 123
+  "export const total = signal(0);\nexport const view = () => html`<p>${total}</p>`;\n":
+    labels:
+      - source: total
+        style: primary
+        start: 68
+        end: 73
+      - source: html
+        style: secondary
+        start: 58
+        end: 62
+      - source: html`<p>${total}</p>`
+        style: secondary
+        start: 58
+        end: 79
+      - source: '`<p>${total}</p>`'
+        style: secondary
+        start: 62
+        end: 79
+      - source: ${total}
+        style: secondary
+        start: 66
+        end: 74
+      - source: total
+        style: secondary
+        start: 13
+        end: 18
+      - source: signal(0)
+        style: secondary
+        start: 21
+        end: 30
+      - source: total = signal(0)
+        style: secondary
+        start: 13
+        end: 30
+      - source: const total = signal(0);
+        style: secondary
+        start: 7
+        end: 31
+      - source: export const total = signal(0);
+        style: secondary
+        start: 0
+        end: 31
+      - source: |
+          export const total = signal(0);
+          export const view = () => html`<p>${total}</p>`;
+        style: secondary
+        start: 0
+        end: 81
+  "function list() {\n  const count = signal(0);\n  return () => html`<ul>${items.map(() => html`<li>${count}</li>`)}</ul>`;\n}\n":
+    labels:
+      - source: count
+        style: primary
+        start: 98
+        end: 103
+      - source: html
+        style: secondary
+        start: 87
+        end: 91
+      - source: html`<li>${count}</li>`
+        style: secondary
+        start: 87
+        end: 110
+      - source: '`<li>${count}</li>`'
+        style: secondary
+        start: 91
+        end: 110
+      - source: ${count}
+        style: secondary
+        start: 96
+        end: 104
+      - source: count
+        style: secondary
+        start: 26
+        end: 31
+      - source: signal(0)
+        style: secondary
+        start: 34
+        end: 43
+      - source: count = signal(0)
+        style: secondary
+        start: 26
+        end: 43
+      - source: const count = signal(0);
+        style: secondary
+        start: 20
+        end: 44
+      - source: |-
+          {
+            const count = signal(0);
+            return () => html`<ul>${items.map(() => html`<li>${count}</li>`)}</ul>`;
+          }
+        style: secondary
+        start: 16
+        end: 121

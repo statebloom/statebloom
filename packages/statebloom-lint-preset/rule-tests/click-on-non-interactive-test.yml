@@ -84,3 +84,6 @@ invalid:
   # raw``.
   - |
     raw`<td @click=${run}>x</td>`;
+  # svg``.
+  - |
+    svg`<g @click=${run}></g>`;

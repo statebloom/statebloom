@@ -66,3 +66,21 @@ snapshots:
         style: primary
         start: 0
         end: 17
+  "svg`<foreignObject><div role=\"dialog\">x</div></foreignObject>`;\n":
+    labels:
+      - source: <foreignObject><div role="dialog">x</div></foreignObject>
+        style: primary
+        start: 4
+        end: 61
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<foreignObject><div role="dialog">x</div></foreignObject>`
+        style: secondary
+        start: 0
+        end: 62
+      - source: '`<foreignObject><div role="dialog">x</div></foreignObject>`'
+        style: secondary
+        start: 3
+        end: 62

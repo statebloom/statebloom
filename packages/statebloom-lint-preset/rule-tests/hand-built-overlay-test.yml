@@ -26,6 +26,9 @@ invalid:
   # role="menu" after an interpolation, and the native popover attribute.
   - |
     html`${header}<ul role="menu"><li>a</li></ul><div popover>tip</div>`;
+  # Inside an svg`` template.
+  - |
+    svg`<foreignObject><div role="dialog">x</div></foreignObject>`;
   # Imperative modal.
   - |
     panel.showModal();

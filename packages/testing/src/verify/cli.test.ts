@@ -3,6 +3,7 @@
 // a plan that let the root reach a shell would split or reinterpret it.
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -368,6 +369,7 @@ describe("resolving the app's own packages", () => {
       "const { writeFileSync } = require('node:fs');",
       'const nodePath = Object.keys(process.env).filter((key) => /^node_path$/i.test(key));',
       "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.SB_VERIFY_MARKER ?? null }));",
+      "console.log('{}'); // what `tsc --showConfig` prints for an empty config",
       '',
     ].join('\n');
 
@@ -497,6 +499,226 @@ describe("resolving the app's own packages", () => {
   });
 });
 
+/** Puts the repository's own copy of package `name` into the app at `target`. */
+function linkInstalled(target: string, name: string): void {
+  const link = join(target, 'node_modules', name);
+  mkdirSync(dirname(link), { recursive: true });
+  // The package's own devDependencies, else the repository root's.
+  const [own, hoisted] = ['../../node_modules/', '../../../../node_modules/'].map((dir) =>
+    fileURLToPath(new URL(`${dir}${name}`, import.meta.url))
+  ) as [string, string];
+  symlinkSync(realpathSync(existsSync(own) ? own : hoisted), link, 'dir');
+}
+
+describe('the lint rung over ast-grep', () => {
+  const lintApp = (ruleDirs: string): string => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, '@ast-grep/cli');
+    writeFileSync(join(app, 'sgconfig.yml'), ruleDirs);
+    return app;
+  };
+
+  it('fails when ast-grep cannot read its rule directory', async () => {
+    const app = lintApp('ruleDirs:\n  - node_modules/statebloom-lint-preset/rules\n');
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'a.ts'), 'export const a = 1;\n');
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    expect(await runVerify({ browser: false, root: app }, io)).toBe(1);
+    expect(out.join('\n')).toContain('  FAIL  lint');
+  });
+
+  it('does not pass over an app that has no src directory', async () => {
+    const output = await verifyOutput(lintApp('ruleDirs: []\n'), false);
+    expect(output).toContain('  skip  lint\n');
+    expect(output).toContain('ast-grep rules did not run, there is no src directory');
+  });
+});
+
+describe('a check that did not run', () => {
+  it('leaves the a11y rung skipped when neither a scan nor a test ran', async () => {
+    const output = await verifyOutput(root, false);
+    expect(output).toContain('  skip  a11y\n');
+    expect(output).toContain('a11y: the page was not scanned, because it was not booted');
+  });
+
+  it('lists the missing axe scan of the browser rung', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    installPackage(
+      join(app, 'node_modules', 'playwright'),
+      { name: 'playwright', main: 'index.js' },
+      {
+        'index.js': `const page = { on() {}, goto: async () => {}, waitForTimeout: async () => {} };
+exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
+      }
+    );
+    installPackage(
+      join(app, 'node_modules', 'vite'),
+      { name: 'vite', main: 'index.js' },
+      {
+        'index.js': `exports.createServer = async () => ({
+  listen: async () => {},
+  resolvedUrls: { local: ['http://127.0.0.1:1/'] },
+  close: async () => {},
+});\n`,
+      }
+    );
+    const output = await verifyOutput(app, true);
+    expect(output).toContain('  pass  browser');
+    expect(output).toContain('browser: axe-core is not installed, so the page was not scanned');
+  });
+
+  it('type-checks the projects a solution tsconfig.json only references', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, 'typescript');
+    writeFileSync(
+      join(app, 'tsconfig.json'),
+      '{"files":[],"references":[{"path":"./tsconfig.app.json"}]}'
+    );
+    writeFileSync(
+      join(app, 'tsconfig.app.json'),
+      '{"compilerOptions":{"noEmit":true,"strict":true,"types":[]},"include":["src"]}'
+    );
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'a.ts'), "export const n: number = 'x';\n");
+    const output = await verifyOutput(app, false);
+    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no tsc -b --noEmit)');
+    expect(output).toContain('src/a.ts:1  TS2322');
+  });
+});
+
+describe('a tool that never exits', () => {
+  /** Records its pid and that of a child of its own, then spins without reading any signal. */
+  const HANG = `${NODE_SCRIPT}
+const { spawn } = require('node:child_process');
+const { writeFileSync } = require('node:fs');
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+writeFileSync('pids.json', JSON.stringify([process.pid, child.pid]));
+for (;;) {}
+`;
+
+  const isAlive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // A real child and a real deadline: fake timers cannot make another process run out of time.
+  async function verifyWithTimeout(app: string): Promise<{ code: number; output: string }> {
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    const code = await runVerify({ browser: false, root: app, timeoutMs: 1500 }, io);
+    return { code, output: out.join('\n') };
+  }
+
+  async function expectAllGone(app: string): Promise<void> {
+    const pids = JSON.parse(readFileSync(join(app, 'pids.json'), 'utf8')) as number[];
+    try {
+      await expect.poll(() => pids.filter(isAlive)).toEqual([]);
+    } finally {
+      for (const pid of pids.filter(isAlive)) process.kill(pid, 'SIGKILL');
+    }
+  }
+
+  it('fails the running rung and is killed with its children', async () => {
+    installPackage(
+      join(root, 'node_modules', 'typescript'),
+      { name: 'typescript', bin: { tsc: './tsc.cjs' } },
+      { 'tsc.cjs': HANG }
+    );
+    const { code, output } = await verifyWithTimeout(root);
+    expect(code).toBe(1);
+    expect(output).toContain('  FAIL  typecheck');
+    expect(output).toContain('tsc timed out after 1.5 s and was killed');
+    await expectAllGone(root);
+  }, 10_000);
+
+  it('fails the boot rung when the app never finishes starting', async () => {
+    installPackage(join(root, 'node_modules', 'vitest'), FAKE_VITEST, { 'vitest.mjs': '' });
+    writeFileSync(
+      join(root, 'node_modules', 'vitest', 'vitest.mjs'),
+      `${NODE_SCRIPT}import { writeFileSync } from 'node:fs';
+writeFileSync('pids.json', JSON.stringify([process.pid]));
+while (true) {}
+`
+    );
+    installPackage(join(root, 'node_modules', 'happy-dom'), { name: 'happy-dom' }, FAKE_FILES);
+    writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
+    const { code, output } = await verifyWithTimeout(root);
+    expect(code).toBe(1);
+    expect(output).toContain('  FAIL  boot');
+    expect(output).toContain('the boot run timed out after 1.5 s and was killed');
+    await expectAllGone(root);
+  }, 10_000);
+
+  it('fails the browser rung when the page never answers', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    installPackage(
+      join(app, 'node_modules', 'playwright'),
+      { name: 'playwright', main: 'index.js' },
+      {
+        'index.js': `const page = { on() {}, goto: () => new Promise(() => {}) };
+exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
+      }
+    );
+    installPackage(
+      join(app, 'node_modules', 'vite'),
+      { name: 'vite', main: 'index.js' },
+      {
+        'index.js': `exports.createServer = async () => ({
+  listen: async () => {},
+  resolvedUrls: { local: ['http://127.0.0.1:1/'] },
+  close: async () => {},
+});\n`,
+      }
+    );
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    expect(await runVerify({ browser: true, root: app, timeoutMs: 100 }, io)).toBe(1);
+    expect(out.join('\n')).toContain('the page check timed out after 0.1 s');
+  });
+});
+
+describe('the boot rung over a real DOM', () => {
+  const bootApp = (appModule: string): string => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, 'vitest');
+    linkInstalled(app, 'happy-dom');
+    writeFileSync(
+      join(app, 'index.html'),
+      `<!doctype html><html lang="en"><head><title>t</title>
+<script type="module" src="https://cdn.example.com/widget.js"></script>
+<script type="module" src="//cdn.example.com/relative.js"></script>
+<script src="https://cdn.example.com/classic.js"></script>
+</head><body><main><h1>App</h1></main><script type="module" src="/src/app.js"></script></body></html>`
+    );
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'app.js'), appModule);
+    return app;
+  };
+
+  it("does not load another origin's scripts, module or classic", async () => {
+    const output = await verifyOutput(bootApp('export {};\n'), false);
+    expect(output).toContain('  pass  boot');
+    for (const src of [
+      'https://cdn.example.com/widget.js',
+      '//cdn.example.com/relative.js',
+      'https://cdn.example.com/classic.js',
+    ]) {
+      expect(output).toContain(`boot: ${src} was not loaded`);
+    }
+  }, 30_000);
+
+  it("still imports the app's own module and fails on what it throws", async () => {
+    const output = await verifyOutput(bootApp("throw new Error('broken app');\n"), false);
+    expect(output).toContain('  FAIL  boot');
+    expect(output).toContain('loading /src/app.js threw: Error: broken app');
+  }, 30_000);
+});
+
 describe('the commands the report prints', () => {
   /** A line that tells the reader to run `npx` without `--no`, which would fetch from the registry. */
   const BARE_NPX = /\bnpx (?!--no )/;
@@ -522,7 +744,8 @@ describe('the commands the report prints', () => {
     installLadder();
     const modules = join(root, 'node_modules');
     const scripts: Record<string, string> = {
-      'typescript/bin/tsc': '',
+      // `--showConfig` prints a JSON object.
+      'typescript/bin/tsc': "console.log('{}');",
       'statebloom-lint-preset/bin/statebloom-templates.mjs': '',
       'oxlint/bin/oxlint': '',
       '@ast-grep/cli/ast-grep': "console.log('[]');",

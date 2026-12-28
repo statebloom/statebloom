@@ -37,7 +37,8 @@ const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
  * @typedef {{ name: string, at: number, svg: boolean, attributes: Attribute[] }} Tag
  * @typedef {{ kind: string, name: string, tag: string, at: number, element: number, naming?: boolean }} Origin
  *   `naming`: the call is about the name, so an error means that it is unknown
- * @typedef {{ start: number, end: number, from: number, origin: Origin | undefined }} Segment
+ * @typedef {{ start: number, end: number, from: number, origin: Origin | undefined, copy: boolean }} Segment
+ *   `copy`: the text is the source's own, at `from`; otherwise it was inserted there
  */
 
 /**
@@ -248,16 +249,16 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
   const segments = [];
   let text = '';
   let copied = 0;
-  const append = (piece, from, origin) => {
+  const append = (piece, from, origin, copy) => {
     if (piece === '') return;
-    segments.push({ start: text.length, end: text.length + piece.length, from, origin });
+    segments.push({ start: text.length, end: text.length + piece.length, from, origin, copy });
     text += piece;
   };
   for (const edit of edits) {
-    append(source.slice(copied, edit.at), copied, undefined);
+    append(source.slice(copied, edit.at), copied, undefined, true);
     copied = edit.at;
-    append(edit.text, edit.at, edit.origin);
+    append(edit.text, edit.at, edit.origin, false);
   }
-  append(source.slice(copied), copied, undefined);
+  append(source.slice(copied), copied, undefined, true);
   return { text, segments, tags, bindings };
 }

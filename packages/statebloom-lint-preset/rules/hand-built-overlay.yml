@@ -8,7 +8,7 @@
 # `<sb-command>`.
 #
 # The rule fires on:
-#   - template text (a `string_fragment` of an `html`/`raw` template, matched by regex because
+#   - template text (a `string_fragment` of an `html`/`svg`/`mathml`/`raw` template, matched by regex because
 #     ast-grep does not parse the markup) that opens a `<dialog>`, declares `role="dialog"`,
 #     `alertdialog`, `menu`, `menubar` or `tooltip`, sets `aria-modal`, or uses the native
 #     `popover` attribute;
@@ -36,6 +36,6 @@ rule:
         kind: template_string
         inside:
           kind: call_expression
-          has: { field: function, regex: ^(html|raw)$ }
+          has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
     - pattern: $EL.showModal()
     - pattern: document.createElement('dialog')

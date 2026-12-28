@@ -36,7 +36,9 @@ npx --no statebloom-templates -p app  # reads app/tsconfig.json
 ```
 
 It reports an unknown tag, attribute, property or event, a value or an attribute text of the wrong type,
-a listener for another event type, and a tag whose declaring module the file does not import. A finding
+a listener for another event type, and a tag whose declaring module the file does not import. An import
+that TypeScript erases does not count: `import type`, `export type … from` and, without
+`verbatimModuleSyntax`, an import or re-export whose names all carry `type`. A finding
 has the form `file(line,column): error <rule>: <message>`. The exit status is 0 without a finding, 1 with
 one, and 2 when the check could not run. It needs `typescript` 6 or later, `@ast-grep/cli` and
 `@statebloom/view` in the project. A comment with `statebloom-templates-ignore` on the line above a
@@ -193,7 +195,7 @@ the accessibility guide, and WCAG 2.1.1 (Keyboard).
 
 A `@click` binding on a `<div>`, `<li>`, `<span>`, `<article>` or any other element that is not
 focusable does nothing for a keyboard or switch user: the element takes no focus and no Enter or Space
-press. The rule reports an `@click=` in an `html`/`raw` template whose opening tag
+press. The rule reports an `@click=` in an `html`/`svg`/`mathml`/`raw` template whose opening tag
 
 - is not natively interactive (`button`, `input`, `select`, `textarea`, `summary`, `label`, `details`,
   `option`, `optgroup`, `audio`, `video`, `iframe`, `embed`, `object`, `datalist`), and
@@ -227,13 +229,13 @@ mistake's stable `SB` code, names the fix, and links the page section for that c
 link come from `@statebloom/view`'s diagnostic registry (`diagnostic-registry.ts`), which lists each
 rule file among the code's sources.
 
-| Rule                  | Code  | Severity | Reports                                                                                        | Fix                                                                       |
-| --------------------- | ----- | -------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
-| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
-| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                     | read it in `effect()`, or derive with `computed()`                        |
-| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`         | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
-| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                     | type the store (`createLocalStore<Todo>`) or parse the value              |
+| Rule                  | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
+| --------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
+| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
+| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
+| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
+| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
 
 **Errors and warnings.** A rule is an error when a match is wrong every time it occurs (a bare signal
 renders the function, a `key=` reconciles nothing, the store read already has a type). It is a
@@ -249,7 +251,9 @@ template, so each rule trades some reach for precision:
   `signal()` or `computed()` in an enclosing scope, or a `defineView` `state` member. A signal that
   arrives as a prop, an import or a store field is left to the runtime check
   (`SignalStringifiedError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
-  which pass the signal on purpose. A non-signal that shadows a signal's name is a false positive.
+  which pass the signal on purpose. The one false positive left, also of `signal-polling`, is a
+  shadowed name: a parameter or variable that is no signal and reuses the name of a signal declared in
+  a scope that encloses it.
 - `inert-key-attribute` and `hand-built-overlay` match the template's literal text pieces
   (`string_fragment`) with a regex: `key` must start an attribute name inside an open tag. A `key=`
   inside a quoted attribute value is a false positive.
