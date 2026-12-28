@@ -368,6 +368,7 @@ describe("resolving the app's own packages", () => {
       "const { writeFileSync } = require('node:fs');",
       'const nodePath = Object.keys(process.env).filter((key) => /^node_path$/i.test(key));',
       "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.SB_VERIFY_MARKER ?? null }));",
+      "console.log('{}'); // what `tsc --showConfig` prints for an empty config",
       '',
     ].join('\n');
 
@@ -530,6 +531,58 @@ describe('the lint rung over ast-grep', () => {
   });
 });
 
+describe('a check that did not run', () => {
+  it('leaves the a11y rung skipped when neither a scan nor a test ran', async () => {
+    const output = await verifyOutput(root, false);
+    expect(output).toContain('  skip  a11y\n');
+    expect(output).toContain('a11y: the page was not scanned, because it was not booted');
+  });
+
+  it('lists the missing axe scan of the browser rung', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    installPackage(
+      join(app, 'node_modules', 'playwright'),
+      { name: 'playwright', main: 'index.js' },
+      {
+        'index.js': `const page = { on() {}, goto: async () => {}, waitForTimeout: async () => {} };
+exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
+      }
+    );
+    installPackage(
+      join(app, 'node_modules', 'vite'),
+      { name: 'vite', main: 'index.js' },
+      {
+        'index.js': `exports.createServer = async () => ({
+  listen: async () => {},
+  resolvedUrls: { local: ['http://127.0.0.1:1/'] },
+  close: async () => {},
+});\n`,
+      }
+    );
+    const output = await verifyOutput(app, true);
+    expect(output).toContain('  pass  browser');
+    expect(output).toContain('browser: axe-core is not installed, so the page was not scanned');
+  });
+
+  it('type-checks the projects a solution tsconfig.json only references', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, 'typescript');
+    writeFileSync(
+      join(app, 'tsconfig.json'),
+      '{"files":[],"references":[{"path":"./tsconfig.app.json"}]}'
+    );
+    writeFileSync(
+      join(app, 'tsconfig.app.json'),
+      '{"compilerOptions":{"noEmit":true,"strict":true,"types":[]},"include":["src"]}'
+    );
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'a.ts'), "export const n: number = 'x';\n");
+    const output = await verifyOutput(app, false);
+    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no tsc -b --noEmit)');
+    expect(output).toContain('src/a.ts:1  TS2322');
+  });
+});
+
 describe('the commands the report prints', () => {
   /** A line that tells the reader to run `npx` without `--no`, which would fetch from the registry. */
   const BARE_NPX = /\bnpx (?!--no )/;
@@ -555,7 +608,8 @@ describe('the commands the report prints', () => {
     installLadder();
     const modules = join(root, 'node_modules');
     const scripts: Record<string, string> = {
-      'typescript/bin/tsc': '',
+      // `--showConfig` prints a JSON object.
+      'typescript/bin/tsc': "console.log('{}');",
       'statebloom-lint-preset/bin/statebloom-templates.mjs': '',
       'oxlint/bin/oxlint': '',
       '@ast-grep/cli/ast-grep': "console.log('[]');",

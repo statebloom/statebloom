@@ -335,12 +335,34 @@ function helpLookup(root: string): HelpLookup {
   };
 }
 
+/**
+ * True when `tsc --showConfig` describes a solution-style `tsconfig.json` (`"files": []` beside
+ * `references`, as create-vite writes it): plain `tsc --noEmit` checks no file of it and exits 0.
+ */
+function onlyReferences(showConfig: string): boolean {
+  const config = JSON.parse(showConfig) as {
+    files?: readonly string[];
+    references?: readonly unknown[];
+  };
+  return (config.files?.length ?? 0) === 0 && (config.references?.length ?? 0) > 0;
+}
+
 function typecheck(root: string): RungResult {
-  const rerun = 'npx --no tsc --noEmit';
-  const tsc = tool(root, 'tsc', ['--noEmit', '--pretty', 'false']);
+  const tsc = tool(root, 'tsc', []);
   if (tsc === undefined)
     return skipped('typecheck', '', 'TypeScript is not installed (npm install -D typescript)');
-  const result = run(root, tsc);
+  const compile = (...args: string[]) => run(root, { ...tsc, args: [...tsc.args, ...args] });
+  let rerun = 'npx --no tsc --noEmit';
+  let result = compile('--noEmit', '--pretty', 'false');
+  if (result.status === 0) {
+    const config = compile('--showConfig');
+    if (config.status !== 0) result = config;
+    else if (onlyReferences(config.stdout)) {
+      rerun = 'npx --no tsc -b --noEmit';
+      // `-b` is accepted only as the first argument.
+      result = compile('-b', '--noEmit', '--pretty', 'false');
+    }
+  }
   if (result.status === 0) return rung('typecheck', rerun, []);
   const findings = parseTscOutput(result.output);
   return rung(
@@ -527,6 +549,7 @@ function a11yTestFiles(dir: string, found: string[] = []): string[] {
 function a11y(root: string, report: BootReport | undefined): RungResult {
   const findings: Finding[] = [];
   const notExercised: string[] = [];
+  let ran = report?.axe === true;
   if (report === undefined)
     notExercised.push('a11y: the page was not scanned, because it was not booted');
   else if (!report.axe)
@@ -544,7 +567,7 @@ function a11y(root: string, report: BootReport | undefined): RungResult {
   const files = a11yTestFiles(join(root, 'src')).map((file) => file.slice(root.length + 1));
   const vitest = tool(root, 'vitest', ['run', ...files]);
   const rerun = [
-    'axe over the booted page',
+    ...(ran ? ['axe over the booted page'] : []),
     ...(files.length > 0 && vitest !== undefined ? [`npx --no vitest run ${files.join(' ')}`] : []),
   ].join('; ');
   if (files.length === 0) {
@@ -553,6 +576,7 @@ function a11y(root: string, report: BootReport | undefined): RungResult {
     notExercised.push(`a11y: ${files.join(', ')} did not run (vitest is not installed)`);
   } else if (findings.length === 0) {
     const result = run(root, vitest);
+    ran = true;
     if (result.status !== 0) {
       const failed = result.output
         .split('\n')
@@ -564,6 +588,8 @@ function a11y(root: string, report: BootReport | undefined): RungResult {
       });
     }
   }
+  if (!ran)
+    return { name: 'a11y', rerun: '', findings, notes: [], notExercised, status: 'skipped' };
   return rung('a11y', rerun, findings, { notExercised });
 }
 
@@ -633,6 +659,7 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
   });
   const findings: Finding[] = [];
   const notes: string[] = [];
+  const notExercised: string[] = [];
   try {
     await server.listen();
     const url = server.resolvedUrls?.local[0];
@@ -669,7 +696,11 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
       findings.push(...fromConsole.findings);
       notes.push(...fromConsole.notes);
       const axePath = resolveOptional('axe-core/axe.min.js');
-      if (axePath !== undefined) {
+      if (axePath === undefined) {
+        notExercised.push(
+          'browser: axe-core is not installed, so the page was not scanned (npm install -D axe-core)'
+        );
+      } else {
         // Evaluated, not added as a <script>: the page's Content-Security-Policy refuses an inline one.
         await page.evaluate(`${readFileSync(axePath, 'utf8')}\n;undefined`);
         findings.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
@@ -680,7 +711,7 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
   } finally {
     await server.close();
   }
-  return rung('browser', rerun, findings, { notes });
+  return rung('browser', rerun, findings, { notes, notExercised });
 }
 
 /** Runs the ladder against `options.root` and prints the report. Returns the exit code. */
