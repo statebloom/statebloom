@@ -400,7 +400,7 @@ describe('<sb-virtual-list> events', () => {
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
     expect(heard.at(-1)).toEqual([
       'selection-change',
-      { ids: ['t1', 't2'], ranks: [1, 2], rows: [rows[1], rows[2]] },
+      { ids: ['t1', 't2'], pending: [], ranks: [1, 2], rows: [rows[1], rows[2]] },
     ]);
   });
 });

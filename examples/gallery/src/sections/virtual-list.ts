@@ -4,6 +4,7 @@ import { html, signal, type TemplateResult } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
+import { selectionText } from '../selection.js';
 import { makeTasks, TASK_STATUSES, type Task } from '../tasks.js';
 
 /** The rows left out of a select-all, for the readout. */
@@ -41,6 +42,7 @@ function elementDemo(): TemplateResult {
     rows = rows.with(detail.rank, { ...(detail.row as Task), status });
     element.rows = rows;
   });
+  // Every row is loaded, so each selected one is in `ids` and `detail.pending` is empty.
   element.addEventListener('selection-change', ({ detail }) => {
     chosen.set(detail.all === undefined ? detail.ids : ['every row', ...excepted(detail.all)]);
   });
@@ -143,8 +145,7 @@ export const section: GallerySection = {
           edited.set(`${next.title} is now ${value}`);
           list.apply({ changes: [{ pos: rank, row: next }], count: rows.length, type: 'patch' });
         },
-        onSelectionChange: (ranks, _rows, _ids, all) =>
-          selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),
+        onSelectionChange: (...report) => selected.set(selectionText(...report)),
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
         rowHeight: 'calc(1lh + 0.75rem)',

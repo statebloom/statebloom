@@ -10,6 +10,7 @@ import { html, signal } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
+import { selectionText } from '../selection.js';
 import { makeTasks, type Task } from '../tasks.js';
 
 /** `rows` in the order `direction` asks for on `key`; `'none'` is the order the rows came in. */
@@ -160,8 +161,7 @@ export const section: GallerySection = {
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
         multiselectable: true,
         onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
-        onSelectionChange: (ranks, _rows, _ids, all) =>
-          selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),
+        onSelectionChange: (...report) => selected.set(selectionText(...report)),
         onSort: (key, direction) => {
           order.set(direction === 'none' ? 'unsorted' : `${key} ${direction}`);
           const rows = sorted(original, key as keyof Task, direction);

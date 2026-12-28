@@ -95,6 +95,7 @@ export type {
   CellEditor,
   Column,
   EditCommit,
+  SelectedRange,
   VirtualList,
   VirtualListKeymap,
   VirtualListOptions,
