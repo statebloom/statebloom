@@ -14,8 +14,8 @@
 //   3. a Tailwind `transition-[<layout property>]` utility in a .ts/.tsx file;
 //   4. an object literal in the arguments of an `animate(` call (`el.animate(…)`, Motion's
 //      `animate(…)`, `AnimationController.animate(…)`) with a layout property as a key, in camelCase
-//      (`maxHeight`) or quoted kebab-case (`'max-height'`). Keyframes built elsewhere and passed by
-//      name are not seen.
+//      (`maxHeight`) or quoted kebab-case (`'max-height'`), written with a value or as a shorthand
+//      (`{ height }`). Keyframes built elsewhere and passed by name are not seen.
 // The layout properties: `width`, `height`, `inline-size`, `block-size` and their `max-` forms,
 // `top`/`left`/`right`/`bottom`, `inset`, `margin` and `padding` with their longhands, and
 // `grid-template` with its longhands. `min-` sizes are not flagged, and neither is
@@ -113,6 +113,22 @@ function blankComments(source) {
   );
 }
 
+/** The names that stand alone as properties of an object literal in `args`: `{ height, width }`. */
+function shorthandKeys(args) {
+  // A string or template literal holds no property, whatever braces it spells.
+  const code = args.replaceAll(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, '""');
+  const open = [];
+  const keys = [];
+  for (const [token] of code.matchAll(
+    /[([{\])}]|(?<=[{,]\s*)(?<![\w$])[A-Za-z_$][\w$]*(?=\s*[,}])/g
+  )) {
+    if ('([{'.includes(token)) open.push(token);
+    else if (')]}'.includes(token)) open.pop();
+    else if (open.at(-1) === '{') keys.push(token);
+  }
+  return keys;
+}
+
 /** Each `animate(` call whose argument list holds an object key naming a layout property. */
 function animateKeyframes(source) {
   const code = blankComments(source);
@@ -128,14 +144,15 @@ function animateKeyframes(source) {
       }
     }
     const args = code.slice(m.index + m[0].length, end);
-    const keys = args.matchAll(/(?:^|[{,\s])['"]?([a-zA-Z][a-zA-Z-]*)['"]?\s*:/g);
-    const layout = keys.find(([, key]) =>
+    const written = args.matchAll(/(?:^|[{,\s])['"]?([a-zA-Z][a-zA-Z-]*)['"]?\s*:/g);
+    const keys = [...Array.from(written, ([, key]) => key), ...shorthandKeys(args)];
+    const layout = keys.find((key) =>
       LAYOUT_PROPERTY.test(key.replaceAll(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))
     );
     if (layout !== undefined) {
       hits.push({
         line: lineOf(source, m.index),
-        snippet: `${m[0]}${args}) sets ${layout[1]}`.replaceAll(/\s+/g, ' ').trim(),
+        snippet: `${m[0]}${args}) sets ${layout}`.replaceAll(/\s+/g, ' ').trim(),
       });
     }
   }

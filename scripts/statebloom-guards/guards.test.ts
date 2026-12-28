@@ -225,6 +225,19 @@ describe('layout-animations', () => {
     'packages/ui/styles.css': '.w { transition-property: width; }\n',
   };
 
+  it('passes a layout name that is a variable, a value or a template placeholder', () => {
+    const root = fixture({
+      'packages/ui/src/x.ts': [
+        'el.animate(height, width);',
+        'animate(el, [height, 0], { duration: height });',
+        'animate(el, { transform: `translateY(${height})` }, { delay: f(a, width, b) });',
+        "animate(el, { opacity: [0, 1] }, { id: '{ height }' });",
+        '',
+      ].join('\n'),
+    });
+    expect(guard('layout-animations', ['--root', root]).status).toBe(0);
+  });
+
   it('passes composited transitions and keyframes, min sizes and the generated stylesheet', () => {
     expect(guard('layout-animations', ['--root', fixture(ok)]).status).toBe(0);
   });
@@ -284,6 +297,16 @@ describe('layout-animations', () => {
       'a quoted kebab-case key in an animate( call',
       'packages/view/src/x.ts:1',
       "animate(\n  el,\n  { 'block-size': ['0px', '10px'] },\n  { duration: 0.2 }\n);\n",
+    ],
+    [
+      'shorthand keys in a keyframe object',
+      'packages/ui/src/x.ts:1',
+      'el.animate({ height, width }, 200);\n',
+    ],
+    [
+      'a shorthand key in an animate( call',
+      'packages/view/src/x.ts:1',
+      'animate(el, { height });\n',
     ],
   ])('fails on %s animating a layout property', (_label, at, content) => {
     const result = guard('layout-animations', [
