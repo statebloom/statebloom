@@ -246,7 +246,7 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, launch, ratio, typ
         await page.keyboard.press('Home');
         await expectShown(page, 0);
         await page.keyboard.press('PageDown');
-        const rowsPerPage = Math.ceil(height / ROW);
+        const rowsPerPage = Math.floor(height / ROW - 1); // one is the header
         await expectShown(page, rowsPerPage);
         await select(page, MIDDLE);
         await page.keyboard.press('PageDown');

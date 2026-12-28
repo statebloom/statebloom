@@ -307,7 +307,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   if (e.key === 'PageDown' || e.key === 'PageUp') {
     page =
       s.growth?.page(e.key === 'PageDown') ??
-      Math.max(1, s.layout.rowsIn(viewportHeight(s), s.selected.peek()));
+      Math.max(1, Math.floor((viewportHeight(s) - s.headerHeight) / s.layout.heightOf(0)));
   }
   const moves: Record<string, number> = {
     ArrowDown: 1,
