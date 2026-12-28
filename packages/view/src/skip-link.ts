@@ -21,7 +21,7 @@
 //
 // Rationale and trade-offs: packages/view/DESIGN.md, `skip-link.ts`.
 import { safeUrl } from './safe-url.js';
-import { focusTransiently } from './transient-focus.js';
+import { focusFragment } from './transient-focus.js';
 import { visuallyHiddenClass } from './visually-hidden.js';
 
 /** The focus-indicator utilities every other StateBloom control uses (button/checkbox/switch/
@@ -92,14 +92,7 @@ export function skipLink(options: SkipLinkOptions): HTMLAnchorElement {
   if (href === undefined) return link;
   link.href = href;
   link.addEventListener('click', (event) => {
-    const id = href.startsWith('#') ? href.slice(1) : href;
-    const target = document.getElementById(id);
-    if (!target) return;
-    event.preventDefault();
-    target.focus();
-    if (document.activeElement === target) return;
-    focusTransiently(target);
-    target.scrollIntoView();
+    if (focusFragment(href.startsWith('#') ? href.slice(1) : href)) event.preventDefault();
   });
   return link;
 }

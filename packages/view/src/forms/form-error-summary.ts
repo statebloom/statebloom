@@ -17,10 +17,10 @@
 //     lands on the summary immediately. This is the same "focus moves to the thing that needs
 //     attention" contract `internals.reportValidity()`'s native anchor argument gives a single field,
 //     generalized here to every invalid field at once.
-//   - Each entry is a plain `<a href="#fieldId">`: activating it (click or Enter, since it is a real
-//     anchor, not a synthetic click handler) is native browser fragment navigation, which moves focus to
-//     the element carrying that `id`, the same `id` `field()` (field.ts) assigns the control it wraps.
-//     The caller needs no JS click handler and no manual `.focus()` wiring.
+//   - Each entry is an `<a href="#fieldId">` whose click (Enter gives one too) moves focus to the element
+//     carrying that `id`, the same `id` `field()` (field.ts) assigns the control it wraps. The link never
+//     navigates, also when there is no such element: under a `<base href>`, or with routes in the hash,
+//     that would leave the page and lose the draft. The caller wires nothing.
 //
 // No application coupling: imports only `lit-html` and reuses
 // the sibling `formClasses.error` token string for error styling, so no new colors are defined here.
@@ -32,12 +32,13 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 import { type FormErrorSummaryMessages, messageSource, type MessageSource } from '../messages.js';
+import { focusFragment } from '../transient-focus.js';
 import { formClasses } from './form-associated-element.js';
 
 /** One invalid field's entry in a {@link formErrorSummary} list: its target `id`, label, and message. */
 export interface FormErrorSummaryEntry {
   /** The invalid control's `id` — the `#fieldId` anchor target. Must match the `id` `field()` assigned
-   * the control (field.ts's `FieldOptions.id`), or fragment navigation has nothing to focus. */
+   * the control (field.ts's `FieldOptions.id`), or the entry has nothing to focus. */
   readonly fieldId: string; // parse-once-exempt: DOM element id (HTML `id`/`#fragment` target), not an application domain identifier — branded ID types don't apply.
   /** The field's accessible label — normally the same string passed as `field()`'s own `label` option. */
   readonly label: string;
@@ -102,6 +103,10 @@ export function formErrorSummary(
               <a
                 class="underline underline-offset-2 hover:no-underline"
                 href=${`#${entry.fieldId}`}
+                @click=${(event: Event) => {
+                  event.preventDefault();
+                  focusFragment(entry.fieldId);
+                }}
               >
                 ${entry.label}: ${entry.message}
               </a>
