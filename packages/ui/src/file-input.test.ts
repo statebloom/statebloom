@@ -170,6 +170,17 @@ describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it.each(['*/*', '*'])('takes a file of any type with accept=%j', async (accept) => {
+    const { el, input, owner } = mount(form, { accept });
+    await userEvent.upload(input, file('photo.png', 1, 'image/png'));
+    await taskEnd();
+    expect(rows(el)).toEqual(['photo.png']);
+    expect(el.querySelector('ul')!.textContent).not.toContain('accepted type');
+    expect(owner.checkValidity()).toBe(true);
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+    expect(spoken).toEqual([]);
+  });
+
   const limits: ReadonlyArray<[string, Options, File[], string]> = [
     [
       'too large',
