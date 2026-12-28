@@ -129,6 +129,11 @@ describe('refused bindings in development', () => {
       '<a href>',
     ],
     [
+      'a value that lit-html moves to a link, after a comment the browser ends',
+      () => asWritten`<!-- a --!> ${1} <!-- b --><a title=${JS} href=${'/x'}></a>`,
+      '<a href>',
+    ],
+    [
       'after a comment and raw text',
       () => asWritten`<!-- <b ${1}> --><style>${''}</style><a href=${JS}></a>`,
       'href',
@@ -137,23 +142,6 @@ describe('refused bindings in development', () => {
     expect(() => render(template(), c)).toThrow(/^\[SB209\] /);
     expect(() => render(template(), c)).toThrow(position);
     expect(c.childElementCount).toBe(0);
-  });
-
-  it.each([
-    ['--!> as the end of a comment', () => asWritten`<!-- a --!><a title=${'x'}></a>`],
-    ['--!> after a value', () => asWritten`<!-- ${1}--!>${2}`],
-    ['<!-->', () => asWritten`<!-->${1}`],
-    ['<!--->', () => asWritten`<!--->${1}`],
-    ['</>', () => asWritten`</>${1}`],
-    ['a tag in <!…>', () => asWritten`<!- <b title=${1}>`],
-    ['a tag in <?…>', () => asWritten`<?a <b title=${1}>`],
-    ['CDATA', () => svg`<![CDATA[ a ]]>${1}`],
-    ['an end tag in another case', () => asWritten`<TITLE></title>${1}`],
-    ['an end tag with more letters', () => asWritten`<title></titles>${1}`],
-    ['an attribute in the text of a frame', () => html`<iframe><b title=${1}></b></iframe>`],
-  ])('refuses a template that the browser reads differently: %s', (_name, template) => {
-    expect(() => render(template(), c)).toThrow(/^\[SB209\] .*read differently/);
-    expect(c.childNodes).toHaveLength(0);
   });
 
   it('does not print the value', () => {
@@ -172,14 +160,25 @@ describe('refused bindings in development', () => {
 });
 
 describe('bindings that stay', () => {
-  it('takes a comment as the browser does', () => {
-    render(
-      asWritten`<!----><!--!> - --> --><!-- <!-- --><!---!> ${1} --${2}-- ><b title=${3}> --><!doctype html><style>a {}</style ><a title=${JS} href=${'/x'}>${4}</a><!-- b --!>`,
-      c
-    );
+  it('writes a value that lit-html moves, when it is harmless there', () => {
+    render(asWritten`<!-- a --!> ${1} <!-- b --><a title=${'/x'} href=${JS}></a>`, c);
     const link = c.querySelector('a')!;
-    expect([link.title, link.getAttribute('href'), link.textContent]).toEqual([JS, '/x', '4']);
-    expect(c.querySelector('b')).toBeNull();
+    expect([link.title, link.getAttribute('href')]).toEqual(['1', '/x']);
+  });
+
+  it('reads a template without making its elements or loading what is in it', () => {
+    const made = vi.fn();
+    customElements.define(
+      'x-made-once',
+      class extends HTMLElement {
+        constructor() {
+          super();
+          made();
+        }
+      }
+    );
+    render(html`<x-made-once title=${'x'}></x-made-once>`, c);
+    expect(made).toHaveBeenCalledOnce();
   });
 
   it('keeps URLs of every other scheme, in one value or several', () => {

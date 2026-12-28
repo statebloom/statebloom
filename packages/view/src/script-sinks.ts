@@ -2,14 +2,20 @@
 // there. `render.ts` walks the templates; this module knows what a position is and whether a value may
 // go there.
 //
-// A template is read once and the result is kept with its `strings`. The reader follows lit-html's own
-// scanner (`getTemplateHtml`, lit-html@3.3.3) state by state, with the same expressions, so the name
-// it finds for a value is the name lit-html writes. It adds what lit-html does not keep: the element,
-// and the static text around each value of an attribute.
+// lit-html says itself where each value goes: a template is rendered once, before its first use, with a
+// directive in place of every value, and the directives keep the parts they are given.
 //
 // Limits and rejected designs: packages/view/DESIGN.md, `script-sinks.ts`.
-import { noChange, nothing } from 'lit-html';
-import { Directive, directive, type DirectiveResult } from 'lit-html/directive.js';
+import { noChange, nothing, render } from 'lit-html';
+import {
+  type AttributePart,
+  type ChildPart,
+  Directive,
+  directive,
+  type DirectiveResult,
+  type Part,
+  PartType,
+} from 'lit-html/directive.js';
 import { SCRIPT_BINDING_REFUSED } from './diagnostic-registry.js';
 import { couldBecomeScriptUrl, runsScript, urlStart } from './safe-url.js';
 
@@ -34,9 +40,9 @@ export interface Sink {
 /** A sink of a template: the values `first` to `last` make up one attribute, between `texts`. */
 export interface BoundSink extends Sink {
   readonly first: number;
-  last: number;
+  readonly last: number;
   /** The static text before the first value, then after each value. */
-  readonly texts: string[];
+  readonly texts: readonly string[];
 }
 
 /** A value between tags. */
@@ -45,8 +51,6 @@ export const CHILD = 'child';
 export const EVENT = 'event';
 /** What a value's position is; `undefined` for one with nothing to check. */
 export type Slot = BoundSink | typeof CHILD | typeof EVENT | undefined;
-/** A value after markup that lit-html and the browser read differently: it can end up anywhere. */
-export const MISREAD = 'misread';
 
 // Both are matched against `<element> <name>`. MathML makes a link of any element with an `href`, so
 // that attribute is checked on all of them. `a.protocol` turns an address the page already has into a
@@ -64,8 +68,9 @@ export const HTML_PROPERTY =
   /^(?:\S+ (?:inner|outer)HTML|iframe srcdoc|script (?:text|textContent|innerText))$/;
 export const HTML_ATTRIBUTE = /^iframe srcdoc$/;
 
-/** The sink that `name` is on a `tag` element, if it is one. `name` has lit-html's `.` for a property. */
-function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined {
+/** The sink that `name` is on `element`, if it is one. `name` has lit-html's `.` for a property. */
+function sinkOf(element: Element, name: string): Sink | undefined {
+  const tag = element.localName.toLowerCase();
   if (name.startsWith('.')) {
     const property = `${tag} ${name.slice(1)}`;
     if (HTML_PROPERTY.test(property)) return { kind: 'html', name, neutral: '', tag };
@@ -76,7 +81,10 @@ function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined 
   }
   const attribute = name.toLowerCase();
   // A custom element decides what its own attributes mean. MathML has none.
-  const custom = tag.includes('-') && !inMathML && tag !== 'annotation-xml';
+  const custom =
+    tag.includes('-') &&
+    element.namespaceURI !== 'http://www.w3.org/1998/Math/MathML' &&
+    tag !== 'annotation-xml';
   if (/^on[a-z]/.test(attribute) && (!custom || attribute in HTMLElement.prototype)) {
     return { kind: 'handler', name, neutral: nothing, tag };
   }
@@ -87,173 +95,61 @@ function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined 
   return { kind: 'url', name, neutral: key.endsWith('action') ? INERT_URL : nothing, tag };
 }
 
-// lit-html's scanner states. Each expression finds the end of its state.
-//
-// The first group of `TEXT` is what lit-html reads otherwise than the browser: a comment that ends as
-// it starts (`<!-->`), `</>`, markup in a `<!…>` or `<?…>`, which the browser takes for a comment, and
-// CDATA, which is text in SVG and a comment in HTML.
-const TEXT =
-  /<(?:(!---?>|\/>|!\[CDATA\[|(?:!(?!--)|\?)[^<>]*<(?:[a-zA-Z/!]|$))|(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
-// The browser ends a comment at `--!>` too, and lit-html does not.
-const COMMENT = /--!?>/g;
-const OTHER_COMMENT = />/g;
-const TAG =
-  />|[ \t\n\f\r](?:([^\s"'>=/]+)([ \t\n\f\r]*=[ \t\n\f\r]*(?:[^ \t\n\f\r"'`<>=]|("|')|))|$)/g;
-const SINGLE_QUOTED = /'/g;
-const DOUBLE_QUOTED = /"/g;
-const RAW_TEXT_ELEMENT = /^(?:script|style|textarea|title)$/i;
-// Their content is text to the HTML parser, which lit-html does not know.
-const HIDDEN_CONTENT = /^(?:iframe|xmp|noembed|noframes)$/;
-const MATHML_RESULT = 3;
-
-/** Resolves the character references that can be part of a URL's scheme. */
-function decoded(source: string): string {
-  return source.replaceAll(
-    /&(?:#x([\da-f]+)|#(\d+)|(colon|tab|newline));?/gi,
-    (_match, hex?: string, decimal?: string, name?: string) => {
-      if (name !== undefined) return /^c/i.test(name) ? ':' : '\n';
-      return String.fromCharCode(hex === undefined ? Number(decimal) : Number.parseInt(hex, 16));
+/** Keeps the part it is given as the one of the value `index`, and writes nothing. */
+const probe = /* @__PURE__ */ directive(
+  class extends Directive {
+    override render(_parts: Part[], _index: number): unknown {
+      return nothing;
     }
-  );
-}
-
-/** The static text after a value, up to the end of its attribute or the next value. */
-function textAfter(source: string, quote: string | undefined): string {
-  return decoded(quote === undefined ? /^[^\s>]*/.exec(source)![0] : source.split(quote, 1)[0]!);
-}
-
-/** `slots` with every value that is left marked as misread. */
-function misreadFrom(slots: (Slot | typeof MISREAD)[], strings: readonly string[]): typeof slots {
-  while (slots.length < strings.length - 1) slots.push(MISREAD);
-  return slots;
-}
-
-/** Reads the position of each value of a template. */
-function readSlots(strings: readonly string[], type: unknown): (Slot | typeof MISREAD)[] {
-  const slots: (Slot | typeof MISREAD)[] = [];
-  let state = TEXT;
-  let rawTextEnd: RegExp | undefined;
-  // How lit-html, which compares the case, looks for that end.
-  let rawTextClose = '';
-  let tag = '';
-  // The open element of `HIDDEN_CONTENT`.
-  let hiddenIn: string | undefined;
-  let inMathML = type === MATHML_RESULT;
-  // The attribute the last value was in, and its quote.
-  let slot: Slot;
-  let quote: string | undefined;
-  let unquoted = false;
-  for (let i = 0; i < strings.length - 1; i++) {
-    const text = strings[i]!;
-    let end = 0;
-    let attribute: { readonly name: string; readonly valueAt: number } | undefined;
-    let elementPosition = false;
-    while (end < text.length) {
-      state.lastIndex = end;
-      const match = state.exec(text);
-      if (match === null) break;
-      end = state.lastIndex;
-      if (state === TEXT) {
-        if (match[1] !== undefined) return misreadFrom(slots, strings);
-        if (match[2] === undefined) {
-          const found = match[3] ?? '';
-          if (RAW_TEXT_ELEMENT.test(found)) {
-            rawTextClose = `</${found}`;
-            // The browser ignores the case, and needs one of these characters after the name.
-            rawTextEnd = new RegExp(`${rawTextClose}(?=([\\s/>])?)`, 'gi');
-          }
-          tag = found.split('/', 1)[0]!.toLowerCase();
-          if (hiddenIn !== undefined && found.toLowerCase() === `/${hiddenIn}`)
-            hiddenIn = undefined;
-          if (tag === 'math') inMathML = true;
-          else if (/^\/math$/i.test(found)) inMathML = type === MATHML_RESULT;
-          state = TAG;
-        } else {
-          state = match[2] === '!--' ? COMMENT : OTHER_COMMENT;
-        }
-      } else if (state === TAG) {
-        attribute = undefined;
-        elementPosition = false;
-        if (match[0] === '>') {
-          state = rawTextEnd ?? TEXT;
-          if (HIDDEN_CONTENT.test(tag)) hiddenIn = tag;
-        } else if (match[1] === undefined) {
-          elementPosition = !/=\s*$/.test(text);
-        } else {
-          attribute = { name: match[1], valueAt: end - match[2]!.length };
-          quote = match[3];
-          if (quote !== undefined) state = quote === '"' ? DOUBLE_QUOTED : SINGLE_QUOTED;
-        }
-      } else if (state === SINGLE_QUOTED || state === DOUBLE_QUOTED) {
-        state = TAG;
-      } else if (state === COMMENT || state === OTHER_COMMENT) {
-        if (match[0] === '--!>') return misreadFrom(slots, strings);
-        state = TEXT;
-      } else {
-        if (match[0] !== rawTextClose || match[1] === undefined) return misreadFrom(slots, strings);
-        state = TAG;
-        rawTextEnd = undefined;
-      }
-    }
-
-    const continues =
-      state === SINGLE_QUOTED ||
-      state === DOUBLE_QUOTED ||
-      (state === TAG && unquoted && !/\s/.test(text));
-    unquoted = false;
-    // The browser sees text here. lit-html keeps the name of the attribute for the next one it finds.
-    if (hiddenIn !== undefined && state !== TEXT) return misreadFrom(slots, strings);
-    if (state === TEXT) {
-      // lit-html binds nothing in there, and the next binding takes the value.
-      if (hiddenIn === undefined) slots.push(CHILD);
-    } else if (attribute !== undefined) {
-      const { name, valueAt } = attribute;
-      unquoted = quote === undefined;
-      slot = name.startsWith('@') ? EVENT : undefined;
-      const sink = slot === undefined ? sinkOf(tag, name, inMathML) : undefined;
-      if (sink !== undefined) {
-        const before = decoded(text.slice(valueAt).replace(/^\s*=\s*["']?/, ''));
-        // `href="/users/${id}"`: the static text settled that this is no script URL.
-        if (sink.kind !== 'url' || isList(sink) || couldBecomeScriptUrl(before)) {
-          const texts = [before, textAfter(strings[i + 1]!, quote)];
-          slot = { ...sink, first: slots.length, last: slots.length, texts };
-        }
-      }
-      slots.push(slot);
-    } else if (elementPosition || state === COMMENT || state === OTHER_COMMENT) {
-      slots.push(undefined);
-    } else if (continues) {
-      unquoted = state === TAG;
-      if (typeof slot === 'object') {
-        slot.last = slots.length;
-        slot.texts.push(textAfter(strings[i + 1]!, quote));
-      }
-      slots.push(slot);
-    } else if (state === TAG) {
-      // Right after a closing quote, as in `title="…"${ref(x)}`, is an element position. Anywhere else
-      // (`<p${x}>`, or an attribute with no space before its name) lit-html binds nothing here, and
-      // the next binding takes this value.
-      if (/["'/]$/.test(text) && !/=\s*["']$/.test(text)) slots.push(undefined);
-    } else {
-      // The text of a script, style, textarea or title element.
-      const at = slots.length;
-      slots.push(
-        tag === 'script'
-          ? { first: at, kind: 'html', last: at, name: 'text', neutral: '', tag, texts: ['', ''] }
-          : CHILD
-      );
+    override update(part: Part, [parts, index]: [Part[], number]): unknown {
+      parts[index] = part;
+      return nothing;
     }
   }
+);
+
+// The copy of a template stays in the document of its `<template>`, which has no custom elements, runs
+// no script and loads nothing.
+const INERT_SCOPE = { importNode: <T extends Node>(node: T): T => node.cloneNode(true) as T };
+
+/**
+ * The position of each value of a template, from the parts lit-html makes for it. One that lit-html
+ * writes nowhere has none. lit-html keeps the template it prepares here for the render that follows.
+ */
+function readSlots(strings: TemplateStringsArray, type: unknown): readonly Slot[] {
+  const parts: Part[] = [];
+  const values = strings.slice(1).map((_, index) => probe(parts, index));
+  render({ ['_$litType$']: type, strings, values }, document.createElement('template').content, {
+    creationScope: INERT_SCOPE,
+  });
+  const slots: Slot[] = [];
+  // `forEach` leaves out the values without a part.
+  parts.forEach((part, index) => {
+    // A later value of an attribute shares the part, and the slot, of the first.
+    slots[index] = part === parts[index - 1] ? slots[index - 1] : slotOf(part, index);
+  });
   return slots;
 }
 
-const slotsOf = new WeakMap<readonly string[], readonly (Slot | typeof MISREAD)[]>();
+function slotOf(part: Part, first: number): Slot {
+  if (part.type === PartType.EVENT) return EVENT;
+  if (part.type === PartType.CHILD) {
+    const tag = (part as ChildPart).parentNode.nodeName.toLowerCase();
+    if (tag !== 'script') return CHILD;
+    return { first, kind: 'html', last: first, name: 'text', neutral: '', tag, texts: ['', ''] };
+  }
+  if (part.type !== PartType.ATTRIBUTE && part.type !== PartType.PROPERTY) return undefined;
+  const { element, name, strings: texts = ['', ''] } = part as AttributePart;
+  const sink = sinkOf(element, part.type === PartType.PROPERTY ? `.${name}` : name);
+  // `href="/users/${id}"`: the static text settled that this is no script URL.
+  if (sink?.kind === 'url' && !isList(sink) && !couldBecomeScriptUrl(texts[0]!)) return undefined;
+  return sink && { ...sink, first, last: first + texts.length - 2, texts };
+}
+
+const slotsOf = new WeakMap<TemplateStringsArray, readonly Slot[]>();
 
 /** The position of each value of the template with these `strings`, read on the first call. */
-export function templateSlots(
-  strings: readonly string[],
-  type: unknown
-): readonly (Slot | typeof MISREAD)[] {
+export function templateSlots(strings: TemplateStringsArray, type: unknown): readonly Slot[] {
   let slots = slotsOf.get(strings);
   if (slots === undefined) {
     slots = readSlots(strings, type);
@@ -352,18 +248,7 @@ function isScriptIn(sink: Sink, text: string): boolean {
   return runsScript(sink.name === '.protocol' ? `${text}:` : text);
 }
 
-/** The error for a value at a sink, or for the `strings` of a template with values that are misread. */
-function refusal(refused: Sink | readonly string[]): Error {
-  if (!('kind' in refused)) {
-    return new Error(
-      `[${SCRIPT_BINDING_REFUSED.code}] render() refused a template that lit-html and the browser ` +
-        'read differently: its values would move to other places, where one could run as script. End ' +
-        'a comment with "-->", spell an end tag as its start tag, and leave out "</>", CDATA, and ' +
-        `tags in "<!…>", "<?…>" or an <iframe>. The template: ${refused.join('${…}')} ` +
-        `See: ${SCRIPT_BINDING_REFUSED.url}.`
-    );
-  }
-  const sink = refused;
+function refusal(sink: Sink): Error {
   const position =
     sink.name === 'text' ? `the text of <${sink.tag}>` : `<${sink.tag} ${sink.name}>`;
   // The value is untrusted and may hold private data, so it is not printed.
@@ -380,30 +265,16 @@ function refusal(refused: Sink | readonly string[]): Error {
   );
 }
 
-/** Throws in development. */
-function report(refused: Sink | readonly string[]): void {
+function refuse(sink: Sink, before: string): unknown {
   // A bare `process.env.NODE_ENV` read in a `try`, as in `safeUrl`: a production bundle drops the
   // message, and a page with no `process` (an import map) gets the production behavior.
   try {
-    if (process.env.NODE_ENV !== 'production') throw refusal(refused);
+    if (process.env.NODE_ENV !== 'production') throw refusal(sink);
   } catch (error) {
     if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
       throw error;
     }
   }
-}
-
-/**
- * What a value at a `MISREAD` position becomes: nothing is written, whatever the value is, because it
- * is not known where lit-html would write it. Throws in development.
- */
-export function refuseMisread(strings: readonly string[]): typeof noChange {
-  report(strings);
-  return noChange;
-}
-
-function refuse(sink: Sink, before: string): unknown {
-  report(sink);
   if (sink.neutral !== INERT_URL) return sink.neutral;
   // The text before the value stays. It is the start of a script scheme, so this value completes the
   // inert address; or it is a whole script URL already, and what follows is left out of it.
@@ -439,8 +310,7 @@ export function admit(sink: Sink, value: unknown, before = '', after = ''): unkn
 
 /** `element.setAttribute(name, value)` with the check `render()` makes, for a name chosen at run time. */
 export function setCheckedAttribute(element: Element, name: string, value: string): void {
-  const inMathML = element.namespaceURI === 'http://www.w3.org/1998/Math/MathML';
-  const sink = sinkOf(element.localName.toLowerCase(), name, inMathML);
+  const sink = sinkOf(element, name);
   const checked = sink === undefined ? value : admit(sink, value);
   if (checked === nothing) element.removeAttribute(name);
   else element.setAttribute(name, textOf(checked));

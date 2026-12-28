@@ -912,10 +912,24 @@ refusal in development leaves the DOM as it was.
 
 lit-html has a hook for this, `setSanitizer`, but only in its development build. A check of the text
 before each value cannot work either: in `href="${a}${b}"` the text before `b` names no attribute, and
-a directive (`href=${live(url)}`) gives its value only during the commit. So each template is read once
-by a scanner that follows lit-html's own, and a directive at a checked position is replaced by a
-subclass that passes its results through the check. Class-based directives are lit-html's public API,
-and `repeat.ts` derives a class in the same way.
+a directive (`href=${live(url)}`) gives its value only during the commit. So the positions of a template
+are found once, before its first render, and a directive at a checked position is replaced by a subclass
+that passes its results through the check. Class-based directives are lit-html's public API, and
+`repeat.ts` derives a class in the same way.
+
+The positions come from lit-html itself. The guard first had a scanner of its own that followed the one
+in lit-html. But lit-html finds the attribute names in the text of the template and the places in what
+the browser parsed, and pairs the two by their order. Where the two disagree, a value goes to another
+attribute or element than the text says: after a comment ended by `--!>`, a repeated attribute, a tag
+the parser drops, or content it moves out of a `<table>`. No list of such markup was complete. So the
+guard renders each template once with a directive in place of every value. Each directive keeps the
+part it is given, which has the element, the attribute and the static text around the value, and
+writes nothing. A value that gets no part is written nowhere.
+
+That render goes to a copy in the inert document of a `<template>` (`creationScope`), so it makes no
+custom element, runs no script and loads nothing. lit-html parses the markup of a template once and
+keeps it, so the real render does not parse again. `generated()` in the browser test compares
+`render()` with lit-html alone on random broken markup in three engines.
 
 What a refused value becomes in production depends on the position:
 
@@ -935,22 +949,8 @@ Out of reach, and listed on the Security page: an element directive such as `ref
 `unsafeStatic`, a directive that commits templates itself (`asyncAppend`, and the updates of lit-html's
 `repeat`), and a template compiled ahead of time, which has no `strings`.
 
-lit-html finds the positions of the values with its own scanner and then looks for its markers in what
-the browser parsed. Where the two disagree on what is markup, a marker is lost and every later value
-moves: the browser ends a comment at `--!>`, `<!-->` and `<!--->`, lit-html only at `-->`, so
-`<!-- a --!> ${x} <!-- b --><a title=${name} href=${url}>` writes `name` to `href`. The guard would have
-checked `url` there. It does not work out where the values go. It refuses the ones after such a place,
-whatever they are and whether they are marked as trusted: development throws, production writes none of
-them. The mistake is in the text of the template and not in the data, so the first render in development
-shows it. The places are a comment that ends in one of these ways, `</>`, CDATA, a tag inside `<!…>` or
-`<?…>`, an end tag of raw text in another case or with more letters, and a bound attribute or comment
-in the text of an `<iframe>`, `<xmp>`, `<noembed>` or `<noframes>`.
-
-A template that binds the same attribute twice shifts its values too. lit-html's development build
-throws for that one.
-
 The cost of a render is one `WeakMap` lookup per template that has values, and one check per bound URL.
-A template is read again only when its `strings` are new.
+The first render of a template copies it once more.
 
 ## index.ts
 

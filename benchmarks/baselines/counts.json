@@ -1,11 +1,11 @@
 {
-  "bytes": 17121,
+  "bytes": 16427,
   "operations": {
     "create": {
       "dom": {
         "calls": {
-          "create": 5001,
-          "insert": 5000,
+          "create": 5004,
+          "insert": 5002,
           "remove": 0,
           "attribute": 1003,
           "text": 1,
@@ -148,8 +148,8 @@
     "createMany": {
       "dom": {
         "calls": {
-          "create": 50001,
-          "insert": 50000,
+          "create": 50004,
+          "insert": 50002,
           "remove": 0,
           "attribute": 10003,
           "text": 1,

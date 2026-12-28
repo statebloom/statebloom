@@ -367,7 +367,7 @@ const cases: readonly Case[] = [
 
 /**
  * Markup that lit-html and the browser read differently. The value is bound to a harmless attribute,
- * and lit-html alone writes it to the next or the last one it knows of.
+ * and lit-html writes it to the next one it knows of. `generated()` tries many more.
  */
 const misread: readonly Case[] = [
   {
@@ -413,30 +413,6 @@ const misread: readonly Case[] = [
     ns: 'svg',
     runsIn: ['webkit'],
     template: (v) => asWrittenSvg`<!-- a --!><script>${v}</script>`,
-  },
-  {
-    kind: 'url',
-    name: 'after an end tag with more letters',
-    template: (v) =>
-      asWritten`<style></styles><b src=${'x'}></b></style><iframe title=${v}></iframe>`,
-  },
-  {
-    kind: 'url',
-    name: 'after a tag in <!…>',
-    template: (v) => asWritten`<!- <b src=${'x'}> --><iframe title=${v}></iframe>`,
-  },
-  {
-    kind: 'url',
-    name: 'an attribute in the text of a frame',
-    template: (v) => asWritten`<iframe><b src=${v}></b></iframe><iframe title=${'x'}></iframe>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'a tag in CDATA',
-    ns: 'svg',
-    template: (v) =>
-      asWrittenSvg`<desc><![CDATA[ > <b to=${v}></b> ]]></desc><a><text>x</text><set attributeName="href" title=${'x'} /></a>`,
   },
 ];
 const allCases = [...cases, ...misread];
@@ -655,7 +631,126 @@ function underTrustedTypes(): Record<string, string> {
   };
 }
 
+/** Markup that opens, closes and breaks what a parser keeps track of. `$` is a value. */
+const PIECES = [
+  ...(
+    'svg math title style textarea xmp noscript script template desc foreignObject mtext ' +
+    'annotation-xml select table noframes iframe a'
+  )
+    .split(' ')
+    .flatMap((name) => [`<${name}>`, `</${name}>`, `<${name} title=$>`]),
+  '<!--',
+  '-->',
+  '--!>',
+  '<!-->',
+  '<!-- $ -->',
+  '</>',
+  '<!x ',
+  '<?x ',
+  '<![CDATA[',
+  ']]>',
+  '>',
+  '"',
+  "'",
+  '<STYLE>',
+  '</STYLE>',
+  '</styles>',
+  '<tr title=$>',
+  '<td>',
+  '<plaintext>',
+  '<p title="$ $">',
+  '<b title=$ title=$>',
+  '$',
+  '$',
+];
+const TARGETS = [
+  '<a title=$ href=$>x</a>',
+  '<a href="$$">x</a>',
+  '<iframe title=$ srcdoc=$></iframe>',
+  '<b title=$ onclick=$></b>',
+  '<script>$</script>',
+];
+/** The attributes among those of `PIECES` and `TARGETS` that take no script. */
+const refusedAt = (element: Element, name: string): boolean =>
+  name === 'href' ||
+  name === 'onclick' ||
+  (name === 'srcdoc' && element.localName.toLowerCase() === 'iframe');
+
+/**
+ * Renders `count` random templates with script URLs, by lit-html alone and by `render()`. `render()`
+ * must write what lit-html does, without the values that land where one could run. `moved` counts the
+ * templates in which lit-html writes a value to another attribute than the template does, and
+ * `refused` those of them in which a value lands where one could run.
+ */
+function generated(
+  seed: number,
+  count: number
+): { moved: number; refused: number; rendered: number; wrong: string[] } {
+  let state = seed;
+  const pick = (items: readonly string[]): string => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return items[Math.floor((state / 2 ** 32) * items.length)]!;
+  };
+  const payloadAt = (i: number): string => `javascript:hit(${i})`;
+  const found = { moved: 0, refused: 0, rendered: 0, wrong: [] as string[] };
+  for (let n = 0; n < count; n++) {
+    const source = Array.from({ length: 5 }, () => pick(PIECES)).join('') + pick(TARGETS);
+    const markup = source + pick(PIECES) + pick(TARGETS);
+    const strings = markup.split('$');
+    const template = pick(['html', 'html', 'svg', 'math']);
+    const tag = template === 'html' ? html : template === 'svg' ? svg : mathml;
+    const result = (): TemplateResult =>
+      tag(
+        Object.assign([...strings], { raw: strings }) as unknown as TemplateStringsArray,
+        ...strings.slice(1).map((_, i) => payloadAt(i))
+      ) as TemplateResult;
+    // In a document of its own, nothing loads or runs.
+    const root = (): HTMLElement => document.implementation.createHTMLDocument('').body;
+    const control = root();
+    const checked = root();
+    try {
+      litRender(result(), control);
+    } catch {
+      // lit-html found no place for a value and gave up.
+      continue;
+    }
+    found.rendered++;
+    let moved = false;
+    let refused = false;
+    for (const element of control.querySelectorAll('*')) {
+      for (const { name, value } of Array.from(element.attributes)) {
+        for (const [, index] of value.matchAll(/javascript:hit\((\d+)\)/g)) {
+          moved ||= !new RegExp(`\\s${name}=["']?$`, 'i').test(strings[Number(index)]!);
+          if (!refusedAt(element, name)) continue;
+          refused = true;
+          element.removeAttribute(name);
+        }
+      }
+      if (element.localName !== 'script') continue;
+      for (const child of element.childNodes) {
+        if (child.nodeType !== Node.TEXT_NODE || !child.nodeValue!.startsWith('javascript:'))
+          continue;
+        refused = true;
+        child.nodeValue = '';
+      }
+    }
+    if (moved) found.moved++;
+    if (moved && refused) found.refused++;
+    try {
+      render(result(), checked);
+    } catch (error) {
+      found.wrong.push(`${template}: ${markup}: ${(error as Error).message}`);
+      continue;
+    }
+    if (checked.innerHTML !== control.innerHTML) {
+      found.wrong.push(`${template}: ${markup}\n  ${control.innerHTML}\n  ${checked.innerHTML}`);
+    }
+  }
+  return found;
+}
+
 export const page = {
+  generated,
   quietIn: (engine: Engine): string[] =>
     allCases.filter((c) => c.runsIn?.includes(engine) === false).map((c) => c.name),
   run,

@@ -95,10 +95,9 @@ afterAll(() => {
 type PageGlobal = { page: typeof pageSide };
 
 it('a production bundle has no message', () => {
-  for (const message of ['refused the value of', 'refused a template']) {
-    expect(code.get('/production.js')!.includes(message)).toBe(false);
-    expect(code.get('/development.js')!.includes(message)).toBe(true);
-  }
+  const message = 'refused the value of';
+  expect(code.get('/production.js')!.includes(message)).toBe(false);
+  expect(code.get('/development.js')!.includes(message)).toBe(true);
 });
 
 describe.each([
@@ -169,6 +168,18 @@ describe.each([
     expect(new Set(errors.filter((message) => message.includes('[SB209]'))).size).toBe(
       mode === 'production' ? 0 : 1
     );
+  });
+
+  it('checks each value where lit-html writes it, whatever the markup', async () => {
+    const { page } = await open('production');
+    const found = await page.evaluate(() =>
+      (globalThis as unknown as PageGlobal).page.generated(573, 4000)
+    );
+    await page.close();
+    expect(found.wrong).toEqual([]);
+    // lit-html does move values, also to where one could run.
+    expect(found.rendered).toBeGreaterThan(2000);
+    expect(found.refused).toBeGreaterThan(50);
   });
 
   it('production writes something inert in each place', async () => {
