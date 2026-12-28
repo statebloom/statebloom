@@ -728,8 +728,7 @@ function generated(
       }
       if (element.localName !== 'script') continue;
       for (const child of element.childNodes) {
-        if (child.nodeType !== Node.TEXT_NODE || !child.nodeValue!.startsWith('javascript:'))
-          continue;
+        if (child.nodeType !== Node.TEXT_NODE || !/\bhit\(\d+\)/.test(child.nodeValue!)) continue;
         refused = true;
         child.nodeValue = '';
       }

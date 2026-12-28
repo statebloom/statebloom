@@ -494,10 +494,17 @@ const INLINE_TAG = /^(?:a|abbr|b|code|em|i|mark|small|span|strong)$/i;
  * removed without a gap and other tags replaced by a space, character references decoded, whitespace
  * collapsed. The markup is read once, so what is left of it cannot join to a tag.
  */
-const textOf = (html) =>
-  decodeEntities(html.replaceAll(MARKUP, (_markup, _raw, tag) => (INLINE_TAG.test(tag) ? '' : ' ')))
+function textOf(html) {
+  let text = '';
+  let from = 0;
+  for (const { 0: markup, 2: tag, index } of html.matchAll(MARKUP)) {
+    text += html.slice(from, index) + (INLINE_TAG.test(tag) ? '' : ' ');
+    from = index + markup.length;
+  }
+  return decodeEntities(text + html.slice(from))
     .replaceAll(/\s+/g, ' ')
     .trim();
+}
 
 /** The built HTML pages under `dist` (gallery/index.html included) that do not show the copyright notice, as messages. */
 function htmlCopyrightProblems(dist) {
