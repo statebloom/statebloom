@@ -1480,7 +1480,9 @@ fileInput({
   is not added twice. Without it, the new file replaces the old one.
 - **Limits.** `accept`, `max-size` (bytes) and `max-files` give each file that breaks one a message with its
   name and the limit, however it came in. The file stays in the list and the field is invalid until it is
-  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file.
+  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file. `accept`
+  takes extensions (`.pdf`) and types (`image/png`, `image/*`, or `*/*` for any file). As in a browser, any
+  other entry, such as `pdf` without the dot, has no effect.
 - **The server must check every file again.** The limits help the user and protect nothing. The type the
   browser reports comes from the ending of the name.
 - **Sending.** A form needs `method="post"` and `enctype="multipart/form-data"`; without the second one the

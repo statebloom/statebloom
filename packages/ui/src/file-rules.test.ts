@@ -44,6 +44,13 @@ describe('brokenLimit', () => {
     ['image/*', file('a.webp', 'image/webp'), undefined],
     ['image/*', file('a.txt', 'text/plain'), 'type'],
     ['image/png', file('a.jpg', 'image/jpeg'), 'type'],
+    ['*/*', file('photo.png', 'image/png'), undefined],
+    ['*/*', file('data.xyz'), undefined],
+    ['.pdf, */*', file('photo.png', 'image/png'), undefined],
+    // No extension and no type: the browser leaves such an entry out of its filter.
+    ['*', file('photo.png', 'image/png'), undefined],
+    ['pdf, ., image/, /png', file('photo.png', 'image/png'), undefined],
+    ['*, image/png', file('a.txt', 'text/plain'), 'type'],
     // The browser does not know the extension, so nothing says that the file is wrong.
     ['image/heic', file('a.heic'), undefined],
   ])('accept=%j', (accept, chosen, broken) => {

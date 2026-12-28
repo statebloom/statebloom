@@ -47,13 +47,14 @@ export function formatSize(bytes: number, locale: string | undefined): string {
   }).format(value);
 }
 
-/** The entries of an `accept` list, in lower case. */
+/** The entries of an `accept` list, in lower case. One that is neither an extension nor a `type/subtype`,
+ * such as `*` or `pdf`, is left out, as browsers do: their dialog shows every file for it. */
 export function acceptedTypes(accept: string | undefined): readonly string[] {
   return (accept ?? '')
     .toLowerCase()
     .split(',')
     .map((type) => type.trim())
-    .filter((type) => type !== '');
+    .filter((type) => /^(?:\..|[^/]+\/[^/]+$)/.test(type));
 }
 
 /**
@@ -66,7 +67,7 @@ function isAccepted(file: File, types: readonly string[]): boolean {
   const type = file.type.toLowerCase();
   return types.some((accepted) => {
     if (accepted.startsWith('.')) return name.endsWith(accepted);
-    if (type === '') return true;
+    if (type === '' || accepted === '*/*') return true;
     return accepted.endsWith('/*') ? type.startsWith(accepted.slice(0, -1)) : type === accepted;
   });
 }
