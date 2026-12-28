@@ -224,12 +224,15 @@ function rewriteRelativeLinks(markdown, baseDir) {
  * this script has not checked resolves anywhere, and a same-page anchor slug is not reliably
  * predictable without re-parsing Astro's own heading-id output). Multi-paragraph text (a blank
  * comment line in the source) is preserved as real markdown paragraph breaks, so the comment is
- * rendered in full and never truncated to a summary line. */
+ * rendered in full and never truncated to a summary line. A tag named outside code marks is text: in
+ * markdown it would be an element, and an unclosed `<button>` takes in the rest of the page. */
 function formatDocComment(text) {
   if (!text) return '';
-  return text.replace(/\{@link\s+([^\s}]+)(?:\s+([^}]+))?\}/g, (whole, target, label) => {
-    return `\`${label ?? target}\``;
-  });
+  return text
+    .replace(/\{@link\s+([^\s}]+)(?:\s+([^}]+))?\}/g, (whole, target, label) => {
+      return `\`${label ?? target}\``;
+    })
+    .replace(/(```[\s\S]*?```|`[^`]*`)|<(?=[a-z/!])/gi, (whole, code) => code ?? '&lt;');
 }
 
 // ── Per-export markdown rendering ────────────────────────────────────────────
