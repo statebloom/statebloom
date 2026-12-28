@@ -2055,6 +2055,8 @@ async function checkRtl(browser, baseUrl, checked) {
     }
 
     await page.setViewportSize(REFLOW_VIEWPORT);
+    // What follows its own width, as sb-app-shell does, changes its form a frame after the resize.
+    await page.evaluate(inPage.settled);
     await skipLink(320);
     const measureReflow = async (section, where) => {
       for (const found of await page.evaluate(inPage.overflow, {
