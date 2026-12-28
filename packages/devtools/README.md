@@ -93,6 +93,11 @@ nothing. A source you write yourself for a local log (`fidelity: 'full'`) provid
 
 ## Keyboard
 
+A shortcut is the letter you type, on any keyboard layout, so ⌥⇧I is Alt+Shift with the key that
+types I. On macOS, Option turns the letter into another character, and on a layout for another script
+the key types none, so there the key in that place on a US keyboard counts: with Dvorak on macOS,
+⌥⇧I is the key that types C.
+
 The inspector (⌥⇧I), the signal graph (⌥⇧G) and the time-travel panel (⌥⇧T) move focus into
 themselves when they open and return it to the element that had it when they close. Escape closes the
 panel that was opened last, wherever focus is on the page, because the panels are not modal and focus

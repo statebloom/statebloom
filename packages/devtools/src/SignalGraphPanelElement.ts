@@ -24,6 +24,7 @@ import {
   type NodeInspection,
   type NodeRef,
 } from '@statebloom/view/signals';
+import { isPanelShortcut } from './modifier-keys.js';
 import { pushOpenPanel, removeOpenPanel } from './open-panels.js';
 import { ensureSignalGraphStyles } from './styles.js';
 
@@ -169,11 +170,7 @@ export class SignalGraphPanelElement extends HTMLElementBase {
   };
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (
-      event.altKey &&
-      event.shiftKey &&
-      (event.code === 'KeyG' || event.key.toLowerCase() === 'g')
-    ) {
+    if (isPanelShortcut(event, 'g')) {
       event.preventDefault();
       this.toggle();
     }

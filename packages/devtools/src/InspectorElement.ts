@@ -31,7 +31,7 @@ import { InspectionSnapshot, StoreHandle, TraceEvent } from '@statebloom/local-f
 import { resourceUsage } from '@statebloom/observe';
 import type { StoreSource } from './store-source.js';
 import { createInspectionStore, type InspectionStore } from './createInspectionStore.js';
-import { hasCommandModifier } from './modifier-keys.js';
+import { hasCommandModifier, isPanelShortcut } from './modifier-keys.js';
 import { pushOpenPanel, removeOpenPanel } from './open-panels.js';
 import { ensureInspectorStyles } from './styles.js';
 
@@ -153,11 +153,7 @@ export class InspectorElement extends HTMLElementBase {
   }
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (
-      event.altKey &&
-      event.shiftKey &&
-      (event.code === 'KeyI' || event.key.toLowerCase() === 'i')
-    ) {
+    if (isPanelShortcut(event, 'i')) {
       event.preventDefault();
       this.toggle();
     }

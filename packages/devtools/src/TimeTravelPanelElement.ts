@@ -31,7 +31,7 @@ import {
   type IntentLogSource,
   type RedactedIntentLogSource,
 } from './intent-log-source.js';
-import { hasCommandModifier } from './modifier-keys.js';
+import { hasCommandModifier, isPanelShortcut } from './modifier-keys.js';
 import { pushOpenPanel, removeOpenPanel } from './open-panels.js';
 import { ensureTimeTravelStyles } from './styles.js';
 
@@ -135,11 +135,7 @@ export class TimeTravelPanelElement extends HTMLElementBase {
 
   /** ⌥⇧T toggles the panel — the time-travel analogue of the inspector's ⌥⇧I and the HUD's ⌥⇧P. */
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (
-      event.altKey &&
-      event.shiftKey &&
-      (event.code === 'KeyT' || event.key.toLowerCase() === 't')
-    ) {
+    if (isPanelShortcut(event, 't')) {
       event.preventDefault();
       this.toggle();
     }
