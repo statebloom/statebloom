@@ -113,7 +113,7 @@ interface FieldBase {
    * a `select` whose value none of its options holds: it shows no choice, so it is refused.
    */
   required?: boolean;
-  testId?: string;
+  testId?: string; // parse-once-exempt: a test id (data-testid)
 }
 
 /** One field's declarative shape for {@link DeclarativeFormElement}: its `kind` (checkbox, checkboxes,

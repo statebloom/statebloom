@@ -62,7 +62,7 @@ export interface MultiTabRuntimeOptions {
   /** For tests: a channel that is already open, used at once instead of `openChannel` at the boot. */
   channel?: ChannelLike;
   /** For tests: this tab's id on the channel. Default: a random UUID. */
-  clientId?: string;
+  clientId?: string; // parse-once-exempt: transport id (uuid for cross-tab routing), not a domain entity
   /**
    * Creates the application's store core, which posts its events through `emit`. Called when this
    * tab becomes the leader, and not at all in a tab that never leads.

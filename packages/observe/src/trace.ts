@@ -18,7 +18,7 @@ export interface TraceEventBase {
   /** Redacted params — PII is stripped by construction (see ./redact). */
   params: Redacted;
   /** Parent span id within the same trace; absent on a root span. */
-  parentId?: string | undefined;
+  parentId?: string | undefined; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   /** Time the op waited before it started running (enqueue → start), in ms. Absent when the op
    * was not queued or the enqueue time was not recorded. The op's full interval is
    * `[t - queuedMs, t + durationMs]`; `durationMs` is run time only. */

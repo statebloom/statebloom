@@ -36,7 +36,7 @@ export interface PerformanceMeasureOptions {
 /** The `detail` of every measure {@link withPerformanceMeasures} writes. */
 export interface TraceMeasureDetail {
   ok: boolean;
-  parentId?: string;
+  parentId?: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   spanId: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   traceId: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
 }

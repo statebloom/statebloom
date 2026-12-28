@@ -26,7 +26,7 @@ export interface BudgetReport {
   readonly name: string;
   /** Trace of this run, when a {@link BudgetOptions.span} recorded one: pass it to the trace
    *  buffer's `criticalPath` to see where an overrun spent its time. */
-  readonly traceId?: string;
+  readonly traceId?: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   /** `true` when `durationMs <= budgetMs`. */
   readonly withinBudget: boolean;
 }

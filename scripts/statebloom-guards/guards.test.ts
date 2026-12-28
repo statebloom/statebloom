@@ -616,6 +616,26 @@ describe('parse-once', () => {
     expect(result.status).toBe(1);
     expect(result.out).toContain(`${rel}:1`);
   });
+
+  it.each([
+    'fooId: string',
+    'fooId?: string',
+    'fooId?: string | undefined',
+    'fooIds: string[]',
+    'fooIds?: readonly string[]',
+    'fooIds: ReadonlyArray<string>',
+    'fooIds: Array<string>',
+    'fooIds: ReadonlySet<string>',
+    'FOO_ID: string',
+    'FOO_ID?: string',
+    'FOO_IDS: readonly string[]',
+  ])('reports %s', (declaration) => {
+    const rel = 'packages/view/src/b.ts';
+    const source = `export type T = { ${declaration} };\n`;
+    const result = guard('parse-once', ['--root', fixture({ ...ok, [rel]: source })]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`${rel}:1`);
+  });
 });
 
 describe('baseline-expiries', () => {

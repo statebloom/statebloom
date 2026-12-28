@@ -150,7 +150,7 @@ export interface DialogOptions {
    */
   readonly tag?: `${string}-${string}`;
   /** `data-testid` placed on the `<dialog>`, the E2E/unit selection hook. */
-  readonly testId?: string;
+  readonly testId?: string; // parse-once-exempt: a test id (data-testid)
 }
 
 /**

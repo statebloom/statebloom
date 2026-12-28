@@ -108,7 +108,7 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
   readonly returnFocus?: (() => HTMLElement | null | undefined) | undefined;
   readonly store: RejectNoticeStore;
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string | undefined;
+  readonly testId?: string | undefined; // parse-once-exempt: a test id (data-testid)
 }
 
 /** What `<sb-reject-notice>` takes: its properties and the shared options of `rejectNotice()`. */

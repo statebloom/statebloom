@@ -4,8 +4,13 @@ import type { StoreEvent, StoreRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
 import { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
 
+/** A request, or an answer to one, as far as the id that pairs them. */
+interface Paired {
+  requestId?: string; // parse-once-exempt: worker-protocol request id, compared for equality only
+}
+
 /** The `requestId` field of an answer to `req`: empty when the request has none. */
-export function answering(req: { readonly requestId?: string }): { requestId?: string } {
+export function answering(req: Readonly<Paired>): Paired {
   return req.requestId === undefined ? {} : { requestId: req.requestId };
 }
 

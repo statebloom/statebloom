@@ -194,7 +194,10 @@ export function createFollower(deps: FollowerDeps): Follower {
     }
   };
 
-  const forward = (req: StoreRequest, reqId?: string): void => {
+  const forward = (
+    req: StoreRequest,
+    reqId?: string // parse-once-exempt: worker-protocol request id, compared for equality only
+  ): void => {
     if (leaderEpoch === undefined) return;
     channel.postMessage({
       type: 'req',

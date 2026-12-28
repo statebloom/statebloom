@@ -58,7 +58,7 @@ export interface CheckboxGroupItem {
   readonly disabled?: boolean;
   readonly label: string;
   /** The `data-testid` of the box. */
-  readonly testId?: string;
+  readonly testId?: string; // parse-once-exempt: a test id (data-testid)
   /** Names the item in the group's `value`, and what the form gets when it is checked. Unique. */
   readonly value: string;
 }
