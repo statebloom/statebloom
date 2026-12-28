@@ -50,6 +50,7 @@
   onchange={onEvent}
   onclick={onEvent}
   oncursor-change={onEvent}
+  ondismiss={onEvent}
   ondraft-change={onEvent}
   onedit-commit={onEvent}
   onform-cancel={onEvent}
