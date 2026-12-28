@@ -74,9 +74,9 @@ Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@sta
 ## In-memory store: `createLocalStore`
 
 `createLocalStore<V>(options)` keeps an intent log in memory, with no worker, database or sync, and
-reconciles it with `project(entityId)`. It keeps the log in a reactive cell that `signalFactory`
-creates, and `signalFactory` is required. This package does not depend on `@statebloom/view`, so it
-cannot create the signal itself:
+reconciles it with `project(entityId)`. Its readers subscribe to reactive cells that
+`signalFactory` creates, and `signalFactory` is required. This package does not depend on
+`@statebloom/view`, so it cannot create a signal itself:
 
 ```ts
 import { createLocalStore } from '@statebloom/local-first';
@@ -87,8 +87,10 @@ const title = computed(() => store.project(id)?.value.title);
 store.update(id, { title: 'Write the docs' }); // `title` and any template reading it re-run
 ```
 
-With `signal`, a `computed`, an `effect` or a `defineView` template that reads `project()`,
-`projectionAt()` or `log` re-runs after each write. Without signals, pass `plainSignalFactory`,
+With `signal`, a `computed`, an `effect` or a `defineView` template that reads `project(id)`
+re-runs after each write to that entity. One that reads `log`, `logAt()`, `projectionAt()` or
+`stepCount()` re-runs after every write. An effect that reads both runs once for each, unless the
+write is inside `batch()`. Without signals, pass `plainSignalFactory`,
 which this package exports: it holds the log without tracking reads, so read the store through
 `subscribe(listener)`, which every store has. A `computed` over a `plainSignalFactory` store never
 re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing.
@@ -97,6 +99,16 @@ Other options: `base` seeds authoritative rows, `historyLimit` caps the time-tra
 (`stepCount()`, `logAt()`, `projectionAt()`), and `entityTable` is the table the store's intents
 name (default `'local'`). Set it to a table of your schema when the intents move on to the worker
 store, which refuses any other.
+
+**A store without a server should call `resolve`** for each write, with an `ack`:
+`store.resolve(id, { type: 'ack', serverRevision, rebaseSiblings: true })`, where `serverRevision`
+counts up for each entity. The write is then folded into the entity's row and leaves `log`. A write
+that nothing answers stays in the log and in memory.
+
+The work of `update`, `resolve` and `project` grows with the unsettled writes of their entity alone.
+The number of other entities does not add to it. `log` and the argument of `subscribe` list every entity, so they are built
+when they are read, once per write. `historyLimit` unset keeps that true: with a limit, a write may
+search the history for the step to drop.
 
 ## Tracing across the worker boundary
 

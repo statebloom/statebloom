@@ -37,11 +37,14 @@ export function createTodoStore(): TodoStore {
   const store = createLocalStore<Todo>({ signalFactory: signal });
   const todo = asEntityId('todo-write-docs');
 
-  // Each `update` is an optimistic write: `project` shows it at once, over the earlier writes in the
-  // order they were made. The first write to an id the store has no row for is the create. Nothing
-  // answers these writes here; `store.resolve` applies a server's answer to one.
-  store.update(todo, { title: 'Write the docs', done: false }); // create (one line, auto id/ts)
-  store.update(todo, { title: 'Write the docs', done: true }); // mark done (latest intent wins)
+  // Each `update` is an optimistic write: `project` shows it at once, over the earlier writes. The
+  // first write to an id the store has no row for is the create.
+  const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
+  // There is no server here, so the app answers its own writes with `resolve`, as a server would.
+  // A write that nothing answers stays in `store.log` for good, and the log grows with the session.
+  store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+  const markDone = store.update(todo, { title: 'Write the docs', done: true });
+  store.resolve(markDone, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
 
   const title = computed(() => store.project(todo)?.value.title ?? '(none)');
   const done = computed(() => store.project(todo)?.value.done ?? false);

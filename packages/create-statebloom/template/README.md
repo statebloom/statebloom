@@ -108,8 +108,9 @@ required option: passing `@statebloom/view`'s `signal` makes every projection si
 const store = createLocalStore<Todo>({ signalFactory: signal });
 const todo = asEntityId('todo-write-docs');
 
-store.update(todo, { title: 'Write the docs', done: false }); // create (one line, auto id/ts)
-store.update(todo, { title: 'Write the docs', done: true }); // mark done (latest intent wins)
+const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
+// There is no server here, so the app answers its own writes, or each one stays in the log for good.
+store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
 
 const title = computed(() => store.project(todo)?.value.title ?? '(none)');
 const done = computed(() => store.project(todo)?.value.done ?? false);
@@ -119,8 +120,8 @@ const done = computed(() => store.project(todo)?.value.done ?? false);
 `state()` factory is `() => createTodoStore()` and whose `template()` reads `title()`/`done()` —
 the same subscribe-on-read behavior as the counter's `count()` above, just sourced from a store
 round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavior it's tested
-against, including time-travel (`store.projectionAt(todo, step)`) over the same intent log and a
-conflict: `store.resolve` answers the writes as a server would, and the refused write is listed by
+against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
+conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
 `listConflicts(store.log)`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
 [Local-first data guide](https://docs.statebloom.dev/local-first-data/) walks through these files
 and says where a server plugs in.

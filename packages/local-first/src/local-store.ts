@@ -13,17 +13,19 @@
 //   - `stepCount` / `logAtStep`: time-travel over the store's step history (time-travel.ts).
 // The only thing this module adds is a thin stateful shell: it holds the current `IntentLog<V>`,
 // auto-assigns intent ids / monotonic timestamps so a caller can `update(entityId, change)` in one
-// line, and makes the current projection reactive. With no sync, it is also the tier's handoff: an
+// line, and makes the current projection reactive. It keeps the writes apart by entity and hands the
+// machine one entity's log at a time, so a write costs what that entity's writes cost, however many
+// other entities there are; the whole `log` is put together when somebody reads it. With no sync, it is also the tier's handoff: an
 // acknowledged write folds into base and a superseded one leaves the live log, which therefore holds
 // only unsettled writes; time travel reads a step history kept apart from it.
 //
 // Reactivity without a `@statebloom/view` dependency. Signals live only in `@statebloom/view`, which
 // `@statebloom/local-first` must not depend on (it would invert the layering and pull
-// lit-html/motion into the zero-infrastructure tier). So the store inverts the dependency: it holds
-// its current log in one injected `WritableSignal`, created via the required `SignalFactory` the
-// caller supplies. A consumer that injects `@statebloom/view`'s `signal` gets signals-reactive
-// projections: a `computed`/`effect` that calls `store.project(id)` reads that signal and re-runs on
-// the next `update`, because `project` reads through the same signal `update` writes to.
+// lit-html/motion into the zero-infrastructure tier). So the store inverts the dependency: its
+// readers subscribe to injected `WritableSignal`s, created via the required `SignalFactory` the
+// caller supplies, one for the log and one for each entity somebody reads. A consumer that injects
+// `@statebloom/view`'s `signal` gets signals-reactive projections: a `computed`/`effect` that calls
+// `store.project(id)` reads that entity's signal and re-runs on the next write to it.
 // `@statebloom/local-first` itself stays signal-library-agnostic: the structural
 // `WritableSignal`/`SignalFactory` types below are defined here and match `@statebloom/view`'s
 // `signal`. The factory is required, not defaulted: a default non-tracking holder made a store whose
@@ -34,7 +36,7 @@
 
 import { asIntentId, type EntityId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
-import { entityKey } from './id-key.js';
+import { entityKey, rowKey } from './id-key.js';
 import {
   acknowledgeReject as acknowledgeRejectTx,
   applyServerResult,
@@ -46,8 +48,12 @@ import {
   submit,
   syncBase,
   syncBaseBatch,
+  syncOutcome,
+  writeOutcome,
   type BaseRow,
+  type IntentConflict,
   type IntentLog,
+  type IntentReject,
   type NewIntent,
   type ProjectedEntity,
   type ServerResult,
@@ -104,8 +110,9 @@ export interface LocalStoreOptions<V extends object> {
    *  as for an edit queued behind a create, the history stays over the limit until one settles.
    *  Default: every step is kept. */
   readonly historyLimit?: number;
-  /** The reactive-cell factory the store keeps its log in. Pass `@statebloom/view`'s `signal` so a
-   *  `computed`, `effect` or `defineView` template that reads `project()` re-runs on the next write.
+  /** The reactive-cell factory for the store's signals. Pass `@statebloom/view`'s `signal` so a
+   *  `computed`, `effect` or `defineView` template that reads `project()` re-runs on the next write
+   *  to that entity.
    *  Without signals, pass {@link plainSignalFactory} and react through `subscribe`. */
   readonly signalFactory: SignalFactory;
 }
@@ -128,12 +135,15 @@ export interface LocalStore<V extends object> {
   /** Append + submit an already-built intent spec (the escape hatch that shares the synced tier's own
    *  `NewIntent` builders verbatim). Returns the intent id. */
   dispatch(spec: NewIntent<V>): IntentId;
-  /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base. This
+  /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base, put
+   *  together when it is read (once per write; a reader of `log` re-runs on every write). This
    *  is the seam into the synced tier: the same intents recorded here plug into
    *  `createWritePathCoordinator` unchanged (moving from tier 2 to tier 3 adds transport without
    *  rewriting intents). Settled intents leave it: an acknowledged write is folded into `base` (see
-   *  `resolve`) and a superseded one is dropped, so its size, and the cost of `project`/`update`,
-   *  follow the unsettled writes rather than the session. The full step history is
+   *  `resolve`) and a superseded one is dropped, so its size follows the unsettled writes rather than
+   *  the session. A store without a server settles them by calling `resolve`. The cost of
+   *  `project`/`update`/`resolve` follows the unsettled writes of their entity alone, as long as
+   *  `log` is unread, nothing subscribes and `historyLimit` is unset. The full step history is
    *  `logAt(stepCount())`. */
   readonly log: IntentLog<V>;
   /** The step history truncated to its first `step` intents (pure; `logAtStep`), each intent with its
@@ -142,7 +152,8 @@ export interface LocalStore<V extends object> {
    *  shows its change, as the live projection does. `step` is clamped to range. */
   logAt(step: number): IntentLog<V>;
   /** Reconcile `entityId` through the current log (base overlaid by its active intent). Reads the
-   *  backing signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next `update`.
+   *  entity's signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next write
+   *  to this entity, and on no other.
    *  `entityTable` defaults to the store's; name it for an intent `dispatch` recorded for another. */
   project(entityId: EntityId, entityTable?: string): ProjectedEntity<V> | undefined;
   /** `entityId`'s reconciled value as of step `step` (`project` over `logAt(step)`): time travel. */
@@ -156,7 +167,7 @@ export interface LocalStore<V extends object> {
    *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
    *  ack is its handoff: the change is applied to the entity's base at the acknowledged
    *  revision (or the held one, if higher) and the confirmed intent leaves the live log. Afterwards
-   *  every queued intent that is no longer held behind an unacknowledged insert is submitted: a
+   *  every queued intent of the entity that is no longer held behind an unacknowledged insert is submitted: a
    *  write waiting on a create goes pending once the create acks, and a `retry` verdict's intent
    *  goes pending again, so both can be resolved in turn. A reject records an observable
    *  `IntentReject` in `log.rejects` (the "no silent revert" record) and the overlay drops. This is
@@ -166,7 +177,8 @@ export interface LocalStore<V extends object> {
   /** Steps in the history: one per appended intent, up to `historyLimit`. A time-travel slider
    *  ranges over `[0, stepCount()]`. */
   stepCount(): number;
-  /** Subscribe to log changes (fires after every `update`/`dispatch` with the new log). Returns an
+  /** Subscribe to log changes (fires after every `update`/`dispatch` with the new log, which is then
+   *  put together over every entity). Returns an
    *  unsubscribe. Works with any `signalFactory`, including {@link plainSignalFactory}. */
   subscribe(listener: (log: IntentLog<V>) => void): () => void;
   /** The one-line ergonomic path: append + submit an optimistic change to `entityId`, auto-assigning a
@@ -212,6 +224,20 @@ function acknowledgedRow<V extends object>(
   };
 }
 
+/** Changes `held` as one entity's list changed from `prev` to `next`: the items that left it go, and
+ *  the others are set, each in its place. */
+function replace<Item>(
+  held: Map<IntentId, Item>,
+  prev: ReadonlyArray<Item>,
+  next: ReadonlyArray<Item>,
+  idOf: (item: Item) => IntentId
+): void {
+  if (prev === next) return;
+  const kept = new Set(next.map(idOf));
+  for (const item of prev) if (!kept.has(idOf(item))) held.delete(idOf(item));
+  for (const item of next) held.set(idOf(item), item);
+}
+
 /**
  * Create an in-memory intent-log store. Packages the pure machine (`createLog`/`createIntent`/
  * `submit`/`project`) and time-travel (`stepCount`/`logAtStep`) behind a thin stateful shell, with
@@ -229,18 +255,76 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   }
   const ownTable = options.entityTable ?? 'local';
   const initial = createLog<V>({ [ownTable]: options.base ?? {} });
-  // The store's one piece of reactive state: the current log. `project` reads it (so a real signal
-  // tracks); `dispatch` writes it via `.set` (so a real signal notifies).
-  const state: WritableSignal<IntentLog<V>> = options.signalFactory(initial);
-  // The same log, untracked. The write paths read this one, so `update`/`dispatch` called inside an
-  // `effect`, a `computed` or a `defineView` `state()` neither subscribes it to the log nor reports
-  // a top-level signal read (SB203). `commit` sets both.
-  let latest = initial;
+  const createSignal = options.signalFactory;
+
+  // The state, by `rowKey`: each entity's row, and the log of each entity that has writes, conflicts
+  // or rejects, which is what the machine works on. Writes read these, never a signal, so
+  // `update`/`dispatch` called inside an `effect`, a `computed` or a `defineView` `state()` neither
+  // subscribes it to the store nor reports a top-level signal read (SB203).
+  const rows = new Map(initial.base);
+  const logs = new Map<string, IntentLog<V>>();
+  // The same intents, conflicts and rejects over all entities, in the order they appeared, which
+  // the whole `log` lists them in. A `set` of a held key keeps its place.
+  const intents = new Map<IntentId, Intent<Partial<V>>>();
+  const conflicts = new Map<IntentId, IntentConflict<V>>();
+  const rejects = new Map<IntentId, IntentReject<V>>();
+
+  // Each change bumps `version` and writes it to the signals of its readers: the entity's, made
+  // when the entity is first read, and the log's, read by `log`, `logAt` and `stepCount`.
+  let version = 0;
+  const changes: WritableSignal<number> = createSignal(version);
+  const entityChanges = new Map<string, WritableSignal<number>>();
+  // The whole log, from its first read after a change.
+  let whole: IntentLog<V> | undefined;
+
+  function wholeLog(): IntentLog<V> {
+    return (whole ??= {
+      base: new Map(rows),
+      intents: [...intents.values()],
+      conflicts: [...conflicts.values()],
+      rejects: [...rejects.values()],
+    });
+  }
+
+  // One entity's log, over its own row only: the machine copies the base it changes.
+  function entityLog(key: string): IntentLog<V> {
+    const held = logs.get(key);
+    if (held !== undefined) return held;
+    const row = rows.get(key);
+    return {
+      base: new Map(row === undefined ? [] : [[key, row]]),
+      intents: [],
+      conflicts: [],
+      rejects: [],
+    };
+  }
+
+  // The same for `project`, which only looks its row up and so takes the rows of all entities.
+  function view(key: string): IntentLog<V> {
+    return {
+      base: rows,
+      intents: logs.get(key)?.intents ?? [],
+      conflicts: [],
+      rejects: [],
+    };
+  }
 
   const listeners = new Set<(log: IntentLog<V>) => void>();
   // Monotonic counters for auto-assigned ids/timestamps. `clock` tracks the highest `ts` seen (explicit
   // or auto) so an auto `ts` is always strictly greater than every prior intent's; later update wins.
   let clock = 0;
+  // Ids in the order appended. The machine keeps a `ts` above every unsettled write's, and the last
+  // id here that is still unsettled holds the highest.
+  let appendOrder: IntentId[] = [];
+
+  function newestTs(): number {
+    let last = appendOrder.at(-1);
+    while (last !== undefined && !intents.has(last)) {
+      appendOrder.pop();
+      last = appendOrder.at(-1);
+    }
+    return (last === undefined ? undefined : intents.get(last)?.ts) ?? Number.NEGATIVE_INFINITY;
+  }
 
   // The step history time travel reads, kept apart from the live log so that log can let go
   // of settled intents: one cell per appended intent, in append order, holding its latest status, over
@@ -248,7 +332,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // compacted, so a write keeps its last status here after it leaves the live log. `replaced` marks a
   // confirmed step whose change a server row adopted since took the place of: it no longer shows.
   const historyLimit = options.historyLimit ?? Number.POSITIVE_INFINITY;
-  let historyBase = initial.base;
+  const historyBase = new Map(initial.base);
   const steps: Step<V>[] = [];
   const stepOf = new Map<IntentId, Step<V>>();
 
@@ -256,14 +340,32 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // with the newer log; the outer loop then stops so no listener's last call carries a superseded log.
   let generation = 0;
 
-  function commit(next: IntentLog<V>): void {
+  // Keep `next` as the log of the entity `key`, in place of `prev`, and wake its readers.
+  function commit(key: string, prev: IntentLog<V>, next: IntentLog<V>): void {
     const mine = ++generation;
-    latest = next;
-    state.set(next);
-    for (const listener of listeners) {
-      listener(next);
-      if (generation !== mine) return;
+    if (next !== prev) {
+      replace(intents, prev.intents, next.intents, (it) => it.id);
+      replace(conflicts, prev.conflicts, next.conflicts, (it) => it.intentId);
+      replace(rejects, prev.rejects, next.rejects, (it) => it.intentId);
+      const row = next.base.get(key);
+      if (row !== undefined) rows.set(key, row);
+      if (next.intents.length + next.conflicts.length + next.rejects.length === 0) logs.delete(key);
+      else logs.set(key, next);
+      whole = undefined;
+      version += 1;
+      // A reader that writes from here re-enters; the later `set` then carries its version.
+      entityChanges.get(key)?.set(version);
+      changes.set(version);
     }
+    for (const listener of listeners) {
+      if (generation !== mine) return;
+      listener(wholeLog());
+    }
+  }
+
+  // A call that names no intent of the store changes nothing and still tells the listeners.
+  function commitNothing(): void {
+    commit('', initial, initial);
   }
 
   // Submit every queued intent that is not held behind an unacknowledged insert. The
@@ -281,14 +383,14 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // that is higher (nothing else advances this base), which lets the confirmed intent go
   // (`syncBaseBatch`). Superseded intents go too (`collectGarbage`): neither overlays any more.
   function compact(log: IntentLog<V>): IntentLog<V> {
-    const rows = new Map<string, SyncBaseRow<V>>();
+    const acknowledged = new Map<string, SyncBaseRow<V>>();
     for (const it of log.intents) {
       if (it.status !== 'confirmed') continue;
       const key = entityKey(it);
-      const row = acknowledgedRow(rows.get(key) ?? log.base.get(key), it);
-      if (row !== undefined) rows.set(key, row);
+      const row = acknowledgedRow(acknowledged.get(key) ?? log.base.get(key), it);
+      if (row !== undefined) acknowledged.set(key, row);
     }
-    const folded = syncBaseBatch(log, [...rows.values()]);
+    const folded = syncBaseBatch(log, [...acknowledged.values()]);
     const collected = new Set(collectGarbage(folded));
     return collected.size === 0
       ? folded
@@ -309,7 +411,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         // Folded as `compact` folds it into the live base.
         const key = entityKey(oldest.intent);
         const row = acknowledgedRow(historyBase.get(key), oldest.intent);
-        if (row !== undefined) historyBase = new Map(historyBase).set(key, Object.freeze(row));
+        if (row !== undefined) historyBase.set(key, Object.freeze(row));
       }
       const [dropped] = steps.splice(index, 1);
       if (dropped !== undefined) stepOf.delete(dropped.intent.id);
@@ -332,6 +434,15 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     trimHistory();
   }
 
+  // A rejected intent that was acknowledged, or whose conflict was cleared, leaves the history as it
+  // leaves the live log.
+  function dropStep(intentId: IntentId): void {
+    const step = stepOf.get(intentId);
+    if (step === undefined) return;
+    steps.splice(steps.indexOf(step), 1);
+    stepOf.delete(intentId);
+  }
+
   // A step's intent as `project` must read it over the history's base. `project` lets a confirmed
   // write go once base has its revision, which holds for a base a server feeds. This tier's acks may
   // repeat or go below the held revision, and the step's change is still not in that base.
@@ -344,11 +455,13 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       : { ...intent, serverRevision: held + 1 };
   }
 
-  // The history as one log, with the live log's conflicts and rejects. Reads `state`, so a reactive
-  // caller tracks it: every step lands with a commit.
+  // The history as one log, with the live log's conflicts and rejects. Reads the log's signal, so a
+  // reactive caller tracks it: every step lands with a commit.
   function history(): IntentLog<V> {
-    const { conflicts, rejects } = state();
-    return { base: historyBase, intents: steps.map(overHistoryBase), conflicts, rejects };
+    changes();
+    const { conflicts, rejects } = wholeLog();
+    // A copy: the caller keeps the log, and the history's base goes on changing.
+    return { base: new Map(historyBase), intents: steps.map(overHistoryBase), conflicts, rejects };
   }
 
   // Clear a surfaced conflict, first adopting its server row into base when `adopt`. The conflict's
@@ -356,26 +469,22 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // has no step, so it goes into the history's base too (under the same no-regress rule), and
   // `projectionAt(entity, stepCount())` agrees with `project(entity)`.
   function dropConflict(intentId: IntentId, adopt: boolean): void {
-    const conflict = latest.conflicts.find((c) => c.intentId === intentId);
+    const conflict = conflicts.get(intentId);
     if (conflict === undefined) return;
     // A custom submit port can report a conflict without a server row: there is none to adopt.
     const row: unknown = conflict.serverValue;
     adopt &&= typeof row === 'object' && row !== null && !Array.isArray(row);
     const key = entityKey(conflict);
+    const prev = entityLog(key);
     // Nor is a row older than the live base's: the history must not take what the live base refuses.
-    adopt &&= conflict.serverRevision >= (latest.base.get(key)?.revision ?? 0);
+    adopt &&= conflict.serverRevision >= (prev.base.get(key)?.revision ?? 0);
     const { entityId, entityTable, serverRevision, serverValue } = conflict;
     const adopted = adopt
-      ? syncBase(latest, entityTable, entityId, serverValue, serverRevision)
-      : latest;
+      ? syncBase(prev, entityTable, entityId, serverValue, serverRevision)
+      : prev;
     if (adopt) {
-      historyBase = syncBase(
-        { base: historyBase, intents: [], conflicts: [], rejects: [] },
-        entityTable,
-        entityId,
-        serverValue,
-        serverRevision
-      ).base;
+      const entry = { entityId, entityTable, value: serverValue, revision: serverRevision };
+      writeOutcome(historyBase, syncOutcome(historyBase, [entry]));
       for (const step of steps) {
         if (step.intent.status === 'confirmed' && entityKey(step.intent) === key) {
           step.replaced = true;
@@ -383,13 +492,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       }
     }
     const next = clearConflictTx(adopted, intentId);
-    const step = stepOf.get(intentId);
-    if (step !== undefined) {
-      steps.splice(steps.indexOf(step), 1);
-      stepOf.delete(intentId);
-    }
+    dropStep(intentId);
     record(next);
-    commit(next);
+    commit(key, prev, next);
   }
 
   // Defined as a closure (not a `this`-bound method) so it stays correct under destructuring.
@@ -401,24 +506,44 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         `intent for ${spec.entityId} has a non-semantic auditLabel: "${spec.auditLabel}"`
       );
     }
+    // Every later call names an intent by its id alone.
+    if (intents.has(spec.id)) {
+      throw new Error(`an intent with id ${spec.id} is already in the log`);
+    }
     clock = Math.max(clock, spec.ts);
-    const next = submitReleased(createIntent(latest, spec));
+    const key = rowKey(spec.entityTable, spec.entityId);
+    const prev = entityLog(key);
+    const ts = Math.max(spec.ts, newestTs() + 1);
+    const next = submitReleased(createIntent(prev, { ...spec, ts }));
     record(next, spec.id);
-    commit(compact(next));
+    if (appendOrder.length > 2 * intents.size + 8) {
+      appendOrder = appendOrder.filter((id) => intents.has(id));
+    }
+    // Before the commit: a reader that writes from there must find this id.
+    appendOrder.push(spec.id);
+    commit(key, prev, compact(next));
     return spec.id;
   }
 
   return {
     get log() {
-      return state();
+      changes();
+      return wholeLog();
     },
 
     project(entityId, entityTable = ownTable) {
-      return project(state(), entityTable, entityId);
+      const key = rowKey(entityTable, entityId);
+      let changed = entityChanges.get(key);
+      if (changed === undefined) {
+        changed = createSignal(version);
+        entityChanges.set(key, changed);
+      }
+      changed();
+      return project(view(key), entityTable, entityId);
     },
 
     stepCount() {
-      state(); // tracked like every other read: a step lands with the commit that writes the log
+      changes(); // tracked like every other read: a step lands with the commit that writes the log
       return steps.length;
     },
 
@@ -446,7 +571,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       // that is the first stored revision, 1 (`project`), so the edit is not itself taken for a
       // create; a wholly unknown entity's first write is the create (0).
       const expectedRevision =
-        meta.expectedRevision ?? project(latest, ownTable, entityId)?.revision ?? 0;
+        meta.expectedRevision ??
+        project(view(rowKey(ownTable, entityId)), ownTable, entityId)?.revision ??
+        0;
       return dispatch({
         id,
         entityTable: ownTable,
@@ -459,9 +586,13 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     },
 
     resolve(intentId, result) {
-      const next = submitReleased(applyServerResult(latest, intentId, result));
+      const intent = intents.get(intentId);
+      if (intent === undefined) return commitNothing();
+      const key = entityKey(intent);
+      const prev = entityLog(key);
+      const next = submitReleased(applyServerResult(prev, intentId, result));
       record(next);
-      commit(compact(next));
+      commit(key, prev, compact(next));
     },
 
     clearConflict(intentId) {
@@ -473,15 +604,12 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     },
 
     acknowledgeReject(intentId) {
-      const current = latest;
-      const next = acknowledgeRejectTx(current, intentId);
-      // The acknowledged reject's intent leaves the history with it, as it leaves the live log.
-      const step = next === current ? undefined : stepOf.get(intentId);
-      if (step !== undefined) {
-        steps.splice(steps.indexOf(step), 1);
-        stepOf.delete(intentId);
-      }
-      commit(next);
+      const reject = rejects.get(intentId);
+      if (reject === undefined) return commitNothing();
+      const key = entityKey(reject);
+      const prev = entityLog(key);
+      dropStep(intentId);
+      commit(key, prev, acknowledgeRejectTx(prev, intentId));
     },
   };
 }

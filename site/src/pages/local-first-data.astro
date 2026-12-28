@@ -79,7 +79,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       <code>signalFactory</code> is required. Pass <code>signal</code> from
       <code>@statebloom/view</code>, and a <a href="/glossary/#computed"><code>computed</code></a>,
       an <a href="/glossary/#effect">effect</a> or a <code>defineView</code> template that reads the
-      store runs again after each write. Without <a href="/glossary/#signal">signals</a>, pass
+      store runs again after each write to what it reads. Without <a href="/glossary/#signal">signals</a>, pass
       <code>plainSignalFactory</code> and
       read the store through <code>store.subscribe(listener)</code>; a <code>computed</code> over that
       store never runs again. <code>createLocalStore</code> throws a <code>TypeError</code> that names
@@ -103,9 +103,9 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     <code>store.project(id)</code> returns the <a href="/glossary/#projection">projection</a> of one
     row: <code>value</code> (the server's row with the waiting writes applied in order),
     <code>revision</code>, and <code>optimistic</code>, which is true while a waiting write changes
-    what you see. It returns <code>undefined</code> for an id with no row and no create. Because the
-    store holds its log in a signal, a <code>computed</code> over
-    <code>project</code> runs again after the next write.
+    what you see. It returns <code>undefined</code> for an id with no row and no create. Because each
+    row has a signal, a <code>computed</code> over <code>project</code> runs again after the next
+    write to that row.
     <a href={publicSourceUrl(TODO_STORE_TEST)}><code>src/todo-store.test.ts</code></a>:
   </p>
 
@@ -115,7 +115,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
 
   <p>
     Create the store in a view's <code>state()</code> and read it in the template. The element then
-    renders again after each write.
+    renders again after each write to what it read.
     <a href={publicSourceUrl(APP)}><code>src/app.ts</code></a>:
   </p>
 
@@ -135,8 +135,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     result)</code> applies it: <code>ack</code> confirms the write at the revision the server stored,
     <code>reject</code> refuses it, <code>conflict</code> refuses it because the row changed since the
     write was made and carries the server's row, and <code>retry</code> sends it again later.
-    Nothing answers the in-memory store of <code>createLocalStore</code>, so a test calls
-    <code>resolve</code> in the server's place:
+    With no server, your code calls <code>resolve</code>: the store above acknowledges its writes,
+    and a test refuses one:
   </p>
 
   <CodeBlock lang="ts" code={conflictSample} />
