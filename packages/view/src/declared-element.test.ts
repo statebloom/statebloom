@@ -65,6 +65,17 @@ describe('options', () => {
     expect(early.label).toBe('Later');
   });
 
+  it('leaves an attribute alone that the host wrote after a property from before the upgrade', () => {
+    const template = document.createElement('template');
+    template.innerHTML = '<zz-field defer-hydration></zz-field>';
+    const element = template.content.firstElementChild as FieldElement; // not upgraded in there
+    element.disabled = true;
+    document.body.append(element);
+    element.setAttribute('disabled', 'disabled');
+    element.removeAttribute('defer-hydration');
+    expect([element.renders, element.getAttribute('disabled')]).toEqual([1, 'disabled']);
+  });
+
   it('keeps an empty number apart from one that was never set', () => {
     const element = mount('<zz-field amount="5"></zz-field>');
     expect([element.amount, element.defaultAmount]).toEqual([5, 5]);
@@ -448,6 +459,36 @@ describe('an authored control', () => {
     control.name = 'late';
     expect([element.name, element.disabled, control.disabled]).toEqual(['late', false, false]);
     expect(codes()).toEqual([]);
+  });
+
+  it.each(['', 'disabled', 'true'])(
+    'leaves a boolean attribute of the tag as the host wrote it (%j) (#861)',
+    async (text) => {
+      const element = mount(`<zz-field disabled="${text}"><input aria-label="City"></zz-field>`);
+      await task();
+      expect([element.getAttribute('disabled'), input(element).disabled]).toEqual([text, false]);
+      expect(codes()).toEqual(['SB311']);
+
+      const rendered = mount(`<zz-field disabled="${text}" label="L"></zz-field>`);
+      expect([rendered.getAttribute('disabled'), rendered.disabled]).toEqual([text, true]);
+      document.body.append(rendered); // a move
+      expect([rendered.getAttribute('disabled'), rendered.disabled]).toEqual([text, true]);
+    }
+  );
+
+  it('is found at the end of a shadow tree once a node follows the host, while the page loads', async () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const element = document.createElement('zz-field') as FieldElement;
+    host.attachShadow({ mode: 'open' }).append(element);
+    const control = document.createElement('input');
+    control.setAttribute('aria-label', 'City');
+    element.append(control);
+    expect(element.renders).toBe(0); // the parser may still be in the host
+    document.body.append(document.createElement('p'));
+    await Promise.resolve();
+    expect([element.renders, control.className]).toEqual([1, 'field field-md']);
   });
 
   it('reports options that belong to the control, and a role it cannot work with', async () => {

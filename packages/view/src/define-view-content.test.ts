@@ -8,6 +8,8 @@ import {
   installDefineViewHotReload,
   uninstallDefineViewHotReload,
 } from './define-view-hmr.js';
+import { surfaceReactionErrors } from './reaction-errors.test.support.js';
+import { signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
 
@@ -272,6 +274,139 @@ describe('defineView — declarative content projection', () => {
     expect(el.querySelector('.roomy p')).toBe(child); //
   });
 
+  // The capture takes a focused child out of the document, which moves the focus to `body`.
+  describe('a child that has the focus when the view is defined', () => {
+    /** A `<tag>` with a focused input as its content, not yet defined. */
+    function mountFocused(tag: string): { readonly el: HTMLElement; readonly input: HTMLElement } {
+      const el = document.createElement(tag);
+      const input = document.createElement('input');
+      el.append(input);
+      mountElement(el, { parent: document.body });
+      input.focus();
+      expect(document.activeElement).toBe(input);
+      return { el, input };
+    }
+
+    /** Define `tag` with a scheduler that queues its commits here. */
+    function defineScheduled(tag: `${string}-${string}`): Array<() => void> {
+      const flushes: Array<() => void> = [];
+      defineView({
+        tag,
+        schedule: (flush) => flushes.push(flush),
+        state: () => ({}),
+        template: (_s, { content }) => html`<section>${content}</section>`,
+      });
+      return flushes;
+    }
+
+    it('keeps it over the synchronous first commit, and its listener can write what the view reads', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const focused = signal(false);
+      defineView({
+        tag,
+        state: () => ({}),
+        template: (_s, { content }) =>
+          html`<section data-focused=${focused()} @focusin=${() => focused.set(true)}>
+            ${content}
+          </section>`,
+      });
+      expect(document.activeElement).toBe(input);
+      expect(el.querySelector('section')!.dataset['focused']).toBe('true');
+    });
+
+    it('gets it back at a deferred first commit, and only at that one (#752)', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const flushes = defineScheduled(tag);
+      expect(document.activeElement).toBe(document.body);
+      flushes.shift()!();
+      expect(document.activeElement).toBe(input);
+
+      input.blur();
+      (el as HTMLElement & { requestUpdate(): void }).requestUpdate();
+      flushes.shift()!();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('does not take the focus from what the user focused meanwhile', () => {
+      const tag = freshTag();
+      mountFocused(tag);
+      const other = document.createElement('button');
+      mountElement(other, { parent: document.body });
+      const flushes = defineScheduled(tag);
+      other.focus();
+      flushes.shift()!();
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('does not get it back once the view was removed before its first commit', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const flushes = defineScheduled(tag);
+      el.remove();
+      document.body.append(el);
+      flushes.shift()!();
+      expect(el.contains(input)).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('gets it back at the first commit that works, after a first render that threw', async () => {
+      const tag = freshTag();
+      const { input } = mountFocused(tag);
+      const broken = signal(true);
+      expect(() =>
+        surfaceReactionErrors(() =>
+          defineView({
+            tag,
+            state: () => ({}),
+            template: (_s, { content }) => {
+              if (broken()) throw new Error('not yet');
+              return html`<section>${content}</section>`;
+            },
+          })
+        )
+      ).toThrow('not yet');
+      expect(document.activeElement).toBe(document.body);
+      broken.set(false);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  it('leaves the children and the focus in place when state() throws, and projects them on a retry (#749)', () => {
+    const tag = freshTag();
+    const el = document.createElement(tag);
+    el.innerHTML = 'Text <button>Go</button><p>Server-rendered</p>';
+    const nodes = [...el.childNodes];
+    mountElement(el, { parent: document.body });
+    const button = el.querySelector('button')!;
+    button.focus();
+    let fail = true;
+    expect(() =>
+      surfaceReactionErrors(() =>
+        defineView({
+          tag,
+          state: (inputs) => {
+            const { content } = inputs;
+            if (fail) throw new Error('storage is blocked');
+            return { content };
+          },
+          template: ({ content }) => html`<section>${content}</section>`,
+        })
+      )
+    ).toThrow('storage is blocked');
+    expect([...el.childNodes]).toEqual(nodes);
+    expect(document.activeElement).toBe(button);
+
+    fail = false;
+    el.remove();
+    document.body.append(el);
+    const section = el.querySelector('section')!;
+    expect(el.querySelectorAll('section, button, p')).toHaveLength(3);
+    expect(nodes.every((node) => node.parentNode === section)).toBe(true);
+  });
+
   // A definition registered before the parser reaches the element (a classic/async script in
   // <head>, a cached bundle): the parser fires `connectedCallback` at the start tag, before any child
   // exists, and appends the children afterwards. A test cannot pause the parser, so this
@@ -332,6 +467,63 @@ describe('defineView — declarative content projection', () => {
       vi.restoreAllMocks(); // parsing finished
       document.dispatchEvent(new Event('DOMContentLoaded'));
       expect(el.querySelector('section.card')?.contains(paragraph)).toBe(true);
+    });
+
+    it('connects an element once when a parent that waited with it projects it (#721)', async () => {
+      const outside = signal(0);
+      let runs = 0;
+      const innerTag = freshTag();
+      defineView({
+        tag: innerTag,
+        props: { label: 'x' },
+        state: () => ({}),
+        template: (_s, { label }) => {
+          runs += 1;
+          return html`<i>${label()}${outside()}</i>`;
+        },
+      });
+      const outer = document.createElement(defineCard());
+      const inner = document.createElement(innerTag) as HTMLElement & { label: string };
+      simulateLoading();
+      const container = document.createElement('div');
+      mountElement(container, { parent: document.body });
+      container.append(outer); // both start tags, then the node after the outer end tag
+      outer.append(inner);
+      expect(runs).toBe(0);
+      container.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(outer.querySelector('section')?.contains(inner)).toBe(true);
+      expect(runs).toBe(1);
+
+      inner.label = 'y';
+      expect(runs).toBe(2);
+      expect(inner.textContent).toBe('y0');
+
+      outer.remove();
+      outside.set(1);
+      expect(runs).toBe(2);
+    });
+
+    // A script-made root: the parser never appends to it, and what it inserts next is outside it.
+    it('renders the last element of a shadow tree once a node follows its host (#858)', async () => {
+      const tag = defineCard();
+      simulateLoading();
+      const container = document.createElement('div');
+      mountElement(container, { parent: document.body });
+      const host = document.createElement('div');
+      container.append(host);
+      const waiting = document.createElement(tag);
+      host.attachShadow({ mode: 'open' }).append(waiting);
+      expect(waiting.querySelector('section')).toBeNull(); // the parser may still be in the host
+      container.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(waiting.querySelector('section')).not.toBeNull();
+
+      // A node already follows an ancestor of the host.
+      const second = document.createElement(tag);
+      waiting.remove();
+      host.shadowRoot!.append(second);
+      expect(second.querySelector('section')).not.toBeNull();
     });
 
     it('does not wait when the document has finished parsing', () => {

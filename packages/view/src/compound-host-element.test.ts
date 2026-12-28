@@ -76,6 +76,14 @@ describe('CompoundHostElement controller lifecycle isolation', () => {
   });
 });
 
+describe('CompoundHostElement updateComplete', () => {
+  it('is one settled promise for every element (#798)', async () => {
+    const first = new TestCompound();
+    expect(new TestCompound().updateComplete).toBe(first.updateComplete);
+    await expect(first.updateComplete).resolves.toBe(true);
+  });
+});
+
 describe('CompoundHostElement controller membership mutated from a hook', () => {
   it('a controller added during connect acquires and releases once', () => {
     const log: string[] = [];

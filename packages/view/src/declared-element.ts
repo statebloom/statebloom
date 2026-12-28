@@ -172,6 +172,9 @@ export abstract class DeclaredElement<
   readonly #values = new Map<string, unknown>();
   /** The options whose attribute this element wrote, for a property, and no host since. */
   readonly #reflected = new Set<string>();
+  /** The options written before the upgrade, when nothing could reflect them, until their attribute is
+   * written. */
+  readonly #unreflected = new Set<string>();
   #active = false;
   #checking = false;
   #pending = false;
@@ -202,6 +205,7 @@ export abstract class DeclaredElement<
       const value = acceptOption(this, option, takeOwnProperty(this, name));
       if (value === undefined) continue;
       this.#values.set(name, value);
+      if (option.reflect) this.#unreflected.add(name);
       if (option.attribute !== undefined && this.hasAttribute(option.attribute)) {
         skipUpgradeAttributeReplay(this, option.attribute);
       }
@@ -370,6 +374,7 @@ export abstract class DeclaredElement<
       return;
     }
     this.#reflected.delete(option.name);
+    this.#unreflected.delete(option.name);
     let next = parseOption(this, option, name, value);
     if (option.pair?.includes(name) === true) {
       // Kept under the attribute's name, which no option can have: it has a dash.
@@ -492,11 +497,7 @@ export abstract class DeclaredElement<
       });
       return;
     }
-    for (const option of byName.values()) {
-      // Written before the upgrade, when there was nothing to reflect it.
-      const value = option.reflect ? this.#values.get(option.name) : undefined;
-      if (value !== undefined) this.#reflect(option, value);
-    }
+    for (const name of this.#unreflected) this.#reflect(byName.get(name)!, this.#values.get(name));
     this.#active = true;
     this.#part?.setConnected(true);
     this.#unsubscribe = declaration.messages?.subscribe(() => this.requestUpdate());

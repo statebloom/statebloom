@@ -141,6 +141,20 @@ interface RenderFailure {
   readonly error: unknown;
 }
 
+/**
+ * Elements whose connect is running application code before there is anything to release: `state()` and
+ * the first render. That code can remove or move the element, so meanwhile its connect and disconnect
+ * callbacks do nothing. A move then keeps the one state and the one render effect, and `connectView`
+ * disconnects an element that ended outside the document, which disposes what it made. Module-private
+ * rather than an instance field, so it adds no reserved input name (`RESERVED_VIEW_FIELDS`).
+ */
+const connecting = new WeakSet<object>();
+
+/** The descendant of each element that had the focus when the capture took it out of the document,
+ * until the first commit has put it back (see `restoreFocus`) or the element disconnects.
+ * Module-private for the same reason. */
+const focusedContent = new WeakMap<object, HTMLElement>();
+
 /** The disposer of the reaction tracking each element's last deferred commit (see
  * `trackDeferredCommit`). Module-private rather than an instance field, so it adds no reserved
  * input name (`RESERVED_VIEW_FIELDS`). */
@@ -163,7 +177,7 @@ interface ViewElement<
   ariaDefaultsWriter: AriaDefaults | undefined;
   /**
    * The one-time captured light-DOM children backing `inputAccessors.content`. `undefined` means
-   * "not yet captured"; set exactly once, on the element's first connect, with the same "set once,
+   * "not yet captured"; set once, on the first connect whose `state()` returns, with the same "set once,
    * survives disconnect/reconnect" guard shape as `viewState`. See the capture block in
    * `connectView` for the rationale. An array of the nodes is used instead of a `DocumentFragment`: lit-html
    * re-inserts live `Node` values on every commit, whereas a fragment is emptied by its first
@@ -495,14 +509,17 @@ function connectView<
   E extends ViewEvents,
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
+  // One render effect per connection. An element can be out of the document again by the time its
+  // callback runs, and one that waited for the parser can have connected meanwhile, when a parent
+  // that waited with it took it out and put it back.
+  if (el.connected || !el.isConnected || connecting.has(el)) return;
+  const captures = el.capturedContent === undefined;
   // The parser runs `connectedCallback` at the start tag when the definition already exists
   // (registered from a classic/async script in <head>, a cached bundle), before any child has been
   // parsed; capturing then would project nothing, and the parser would append the children after
   // the rendered template. Wait until parsing has passed the element, then connect.
-  if (el.capturedContent === undefined && isBeingParsed(el)) {
-    waitForParser(el, () => {
-      if (el.isConnected) connectView(el, def);
-    });
+  if (captures && isBeingParsed(el)) {
+    waitForParser(el, () => connectView(el, def));
     return;
   }
   // Design decision: capture-and-relocate light-DOM content into `inputAccessors.content`, once, on
@@ -523,7 +540,7 @@ function connectView<
   // Reconnect: because capture is one-time and the captured nodes, once placed by a template
   // render, are literal descendants of `this`, an ordinary reconnect (the whole element subtree,
   // captured content included, moving as one unit) needs no special handling and does not
-  // re-capture; the guard (`capturedContent === undefined`) is false by then.
+  // re-capture; `captures` is false by then.
   //
   // Conditional rendering: `inputs.content` is the array of captured nodes, so a template that
   // drops `${content}` (a collapsed panel) and renders it again, or switches between two wrappers,
@@ -535,101 +552,105 @@ function connectView<
   // never this capture block), so a hot-swapped generation renders the original projected content
   // rather than an empty recapture (by then the light DOM has been drained into the template's
   // rendered output, so recapturing would find nothing to move).
-  const focusedContentDescendant = captureContent(el);
-  // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
-  // teardown that ran while the element was detached ended the previous one; a disposer registered
-  // from here on (by a controller's `hostConnected`, by the generation a hot swap derives) waits
-  // for the next removal instead of running at registration.
-  el.disposersRan = false;
-  // `el` satisfies `ReactiveControllerHost & HTMLElement` structurally (the class both extends
-  // HTMLElement and implements the host interface), and is passed as `host` so state() can
-  // self-attach a controller. Any controller it constructs calls `host.addController(...)`
-  // synchronously here, which only pushes to `el.controllers` (still `connected === false` at this
-  // point); the acquire edge fires from the `controllers.connect()` call below, as for an
-  // externally attached controller, so ordering is the same either way. Whether `state()` has
-  // produced this element's state is tracked in `stateDerived`, not read off
-  // `viewState === undefined`: `undefined` is a legal `state()` result (a view that only attaches
-  // controllers), and using it as the sentinel would re-run `state()`, stacking controllers, on
-  // every
-  // reconnect. A `state()` that threw never lands in the set, so the next connect retries it. In
-  // development, a hot swap that happened while this element was detached is caught up first, so
-  // the render below never pairs the new template with the previous generation's state.
-  if (!stateDerived.has(el)) el.viewState = el.deriveState();
-  else viewHotReload?.refresh(el, def);
-  el.connected = true;
-  // A throw from this first render leaves the render effect alive (see `installRenderEffect`);
-  // finish connecting below, then rethrow it.
-  const firstRenderFailure = el.installRenderEffect(el.viewState as S);
-  // `disconnectView` left `updatePromise` settled `false`; this connect's render has committed, so
-  // with no update open the element is up to date. A later `requestUpdate()` opens its own promise.
-  if (el.resolveUpdate === undefined) el.updatePromise = settledUpdate;
-  // Restore focus after the synchronous render above has committed the captured content (this same
-  // node, per `captureContent`'s comment) back into the document. A no-op whenever nothing was
-  // focused before capture (the common case), and safe for a template that does not render the
-  // captured content at all (`el.contains` is re-checked here, not assumed from the capture-time
-  // check).
-  if (
-    focusedContentDescendant !== null &&
-    el.contains(focusedContentDescendant) &&
-    document.activeElement !== focusedContentDescendant
-  ) {
-    focusedContentDescendant.focus();
+  let firstRenderFailure: RenderFailure | undefined;
+  connecting.add(el);
+  try {
+    if (captures) {
+      // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
+      // every commit of `inputs.content` re-inserts them. They leave the element after `state()`: when
+      // that throws, they are still on the page, with the focus.
+      el.capturedContent = [...el.childNodes];
+      (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
+    }
+    // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
+    // teardown that ran while the element was detached ended the previous one; a disposer registered
+    // from here on (by a controller's `hostConnected`, by the generation a hot swap derives) waits
+    // for the next removal instead of running at registration.
+    el.disposersRan = false;
+    // `el` satisfies `ReactiveControllerHost & HTMLElement` structurally (the class both extends
+    // HTMLElement and implements the host interface), and is passed as `host` so state() can
+    // self-attach a controller. Any controller it constructs calls `host.addController(...)`
+    // synchronously here, which only pushes to `el.controllers` (still `connected === false` at this
+    // point); the acquire edge fires from the `controllers.connect()` call below, as for an
+    // externally attached controller, so ordering is the same either way. Whether `state()` has
+    // produced this element's state is tracked in `stateDerived`, not read off
+    // `viewState === undefined`: `undefined` is a legal `state()` result (a view that only attaches
+    // controllers), and using it as the sentinel would re-run `state()`, stacking controllers, on
+    // every reconnect. A `state()` that threw never lands in the set, so the next connect retries it. In
+    // development, a hot swap that happened while this element was detached is caught up first, so
+    // the render below never pairs the new template with the previous generation's state.
+    if (!stateDerived.has(el)) el.viewState = el.deriveState();
+    else viewHotReload?.refresh(el, def);
+    if (captures) detachContent(el, el.capturedContent!);
+    // Unless its own `state()` removed it.
+    if (el.isConnected) {
+      el.connected = true;
+      // A throw from this first render leaves the render effect alive (see `installRenderEffect`);
+      // finish connecting below, then rethrow it.
+      firstRenderFailure = el.installRenderEffect(el.viewState as S);
+    }
+  } finally {
+    connecting.delete(el);
+    // `state()` threw: the next connect captures the children again. The development check of the
+    // children may have made `content` a getter, which that could not assign.
+    if (captures && !stateDerived.has(el)) {
+      el.capturedContent = undefined;
+      delete (el.inputAccessors as { content?: Renderable }).content;
+    }
+    if (!el.isConnected) disconnectView(el, def);
   }
-  // hostConnected fires after the first render: unlike a shadow-DOM Lit element, this element's
-  // controllers manage its freshly rendered light-DOM children (RovingTabindex reads its items in
-  // hostConnected), so the nodes must exist by then. Controllers attached later get their acquire
-  // edge from `addController` directly.
-  el.controllers.connect();
-  // Dev-only HMR: register a narrow controls handle so a compatible hot update can refresh this
-  // live instance in place (preserving its state). `viewHotReload` is `undefined` in a production
-  // build, which compiles this step out.
-  viewHotReload?.register(el, def);
-  if (firstRenderFailure !== undefined) throw firstRenderFailure.error;
+  if (el.connected) {
+    // `disconnectView` left `updatePromise` settled `false`; this connect's render has committed, so
+    // with no update open the element is up to date. A later `requestUpdate()` opens its own promise.
+    if (el.resolveUpdate === undefined) el.updatePromise = settledUpdate;
+    // Dev-only HMR: register a narrow controls handle so a compatible hot update can refresh this
+    // live instance in place (preserving its state). `viewHotReload` is `undefined` in a production
+    // build, which compiles this step out. Before the controllers, whose `hostConnected` can remove
+    // the element: its disconnect then finds the handle to take back.
+    viewHotReload?.register(el, def);
+    // hostConnected fires after the first render: unlike a shadow-DOM Lit element, this element's
+    // controllers manage its freshly rendered light-DOM children (RovingTabindex reads its items in
+    // hostConnected), so the nodes must exist by then. Controllers attached later get their acquire
+    // edge from `addController` directly.
+    el.controllers.connect();
+    // Last, because a focus listener can remove the element. A commit that `schedule` deferred, or the
+    // first one that works after a failure, restores the focus itself.
+    if (!firstRenderFailure && !el.commitScheduled) restoreFocus(el);
+  }
+  if (firstRenderFailure) throw firstRenderFailure.error;
 }
 
 /**
- * On the element's first ever connect, detach its light-DOM children into the `inputs.content`
- * node array, and return the captured descendant that held document focus, if any.
+ * Take the captured children out of the element, for the template to put back, and remember the one that
+ * held document focus, if any. A child that `state()` has put somewhere else stays there.
  *
- * A captured descendant that held document focus at this moment (the pre-upgrade case: a user or
- * assistive technology focused it before the defining module loaded) is blurred by the detach
- * below: it leaves the document until the first render re-inserts it, and the DOM spec blurs a
- * focused element as soon as it is disconnected. The blur is not visible to a user (the whole
- * capture-through-first-render sequence is one synchronous call stack under the default synchronous
- * scheduler), but leaving focus wherever the browser's blur handling puts it (`document.body`)
- * would be a real regression. A real-browser suite covers this; happy-dom has no focus-management
- * model to blur against. The focused node is captured here, before the move, and `connectView`
- * restores focus after the first render has placed this same node back into the element. The node
- * is never cloned, so focus returns to the element the user or assistive technology had focused.
+ * A child that held the focus at this moment (the pre-upgrade case: a user or assistive technology
+ * focused it before the defining module loaded) is blurred: it leaves the document until the first
+ * commit re-inserts it, and the DOM spec blurs a focused element as soon as it is disconnected. Leaving
+ * the focus wherever the browser puts it (`document.body`) would be a real regression, so
+ * {@link restoreFocus} gives it back once that commit has placed this same node. The node is never
+ * cloned, so focus returns to the element the user or assistive technology had focused.
  */
-function captureContent<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): HTMLElement | null {
-  if (el.capturedContent !== undefined) return null;
-  let focusedContentDescendant: HTMLElement | null = null;
-  const { activeElement } = document;
+function detachContent(el: HTMLElement, nodes: readonly Node[]): void {
+  const activeElement = document.activeElement as HTMLElement;
   // Duck-typed rather than `instanceof HTMLElement` (the repo's `@nkzw/no-instanceof` rule, same
   // rationale as `define-unregistered-element-check.ts`'s `asElementNode`): a plain `Element` has
   // no `.focus()`, so checking for the method narrows exactly as far as this code needs without an
-  // `instanceof` check that also breaks across realms/iframes.
-  if (
-    activeElement !== null &&
-    el.contains(activeElement) &&
-    typeof (activeElement as Partial<HTMLElement>).focus === 'function'
-  ) {
-    focusedContentDescendant = activeElement as HTMLElement;
+  // `instanceof` check that also breaks across realms/iframes. `contains(null)` is false.
+  if (el.contains(activeElement) && typeof activeElement.focus === 'function') {
+    focusedContent.set(el, activeElement);
   }
-  // Keep the nodes themselves (not a one-shot `DocumentFragment`, which its first commit empties)
-  // so every commit of `inputs.content` re-inserts them.
-  const nodes: readonly Node[] = Array.from(el.childNodes);
-  el.replaceChildren();
-  el.capturedContent = nodes;
-  (el.inputAccessors as unknown as { content: Renderable }).content = nodes;
-  return focusedContentDescendant;
+  for (const node of nodes) if (node.parentNode === el) el.removeChild(node);
+}
+
+/** Focus the captured child that lost the focus to the capture, now that a commit has put it back. Only
+ * if nothing else took the focus since, and never for a template that leaves the child out. */
+function restoreFocus(el: HTMLElement): void {
+  const child = focusedContent.get(el);
+  if (child === undefined) return;
+  focusedContent.delete(el);
+  const { activeElement, body } = document;
+  if (el.contains(child) && (activeElement ?? body) === body) child.focus();
 }
 
 /**
@@ -706,7 +727,8 @@ function refreshStaleGeneration<
   restoreStateSignals(el.viewState, carried);
 }
 
-/** Register this live instance's HMR controls. A no-op until the HMR hook is installed. */
+/** Register this live instance's HMR controls. A no-op until the HMR hook is installed, and for the
+ * connect that ends a hot swap, whose instance is registered. */
 function registerHotControls<
   S,
   P extends ViewProps,
@@ -714,7 +736,7 @@ function registerHotControls<
   E extends ViewEvents,
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  if (hotReloadHook === null) return;
+  if (hotReloadHook === null || hotControlsByInstance.has(el)) return;
   const controls: HotReloadInstanceControls = {
     snapshotState: () => snapshotStateSignals(el.viewState),
     stateKeys: () => stateSignalKeys(el.viewState),
@@ -726,14 +748,8 @@ function registerHotControls<
       // acquire edge from `rebuild`'s fan with the externals, not here).
       el.viewState = el.deriveState();
     },
-    rebuild: () => {
-      untrack(() => {
-        el.connected = true;
-        const failure = el.installRenderEffect(el.viewState as S);
-        el.controllers.connect();
-        if (failure !== undefined) throw failure.error;
-      });
-    },
+    // Nothing when the new `state()` removed the element, or moved it, which connected it again.
+    rebuild: () => untrack(() => connectView(el, def)),
   };
   hotControlsByInstance.set(el, controls);
   hotInstancesOf(def).add(controls);
@@ -1048,9 +1064,11 @@ function disconnectView<
   E extends ViewEvents,
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  // Disconnected while still waiting for the parser: nothing was set up, so nothing to undo.
-  if (cancelParserWait(el)) return;
+  // Removed by its own connect, which looks at the outcome when it ends (see `connecting`), or
+  // while still waiting for the parser: nothing was set up, so nothing to undo.
+  if (connecting.has(el) || cancelParserWait(el)) return;
   el.connected = false;
+  focusedContent.delete(el);
   // Each teardown stage below can throw (a render effect's cleanup, a controller's
   // `hostDisconnected`). One throwing stage must not skip the later ones, above all the terminal
   // teardown scheduling and the HMR instance cleanup, so every stage is isolated, and the collected
@@ -1169,8 +1187,16 @@ function commitRender<
   try {
     // Inside the render effect's run (the synchronous scheduler), the effect tracks what lit-html
     // reads while committing; a commit the scheduler deferred tracks it in a reaction of its own.
-    if (!el.flushing) trackDeferredCommit(el, template, runCommit);
-    else commitTemplate(el, template, runCommit);
+    if (!el.flushing) {
+      trackDeferredCommit(el, template, runCommit);
+      // The scheduler can fire inside another reaction, which a focus listener must not subscribe.
+      untrack(() => restoreFocus(el));
+    } else {
+      commitTemplate(el, template, runCommit);
+      // Not here: a focus listener may write what the template reads. The connect restores the focus
+      // when it is done, unless this is the first commit that works after a render that threw.
+      if (focusedContent.has(el)) queueMicrotask(() => restoreFocus(el));
+    }
     el.controllers.run('hostUpdated');
     committed = true;
     viewRenderCheck?.(el);
@@ -1213,6 +1239,7 @@ function trackDeferredCommit<
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, template: Renderable, runCommit: RunCommit | undefined): void {
   releaseCommitTracking(el);
+  const { disposeEffect } = el;
   let committed = false;
   let failure: RenderFailure | undefined;
   // Unowned: the scheduler may fire inside another reaction's run, which must not adopt it.
@@ -1230,7 +1257,10 @@ function trackDeferredCommit<
       }
     })
   );
-  commitTrackers.set(el, dispose);
+  // The commit removed the element, or moved it, which installed another render effect: the release
+  // that belongs to this reaction has been and gone.
+  if (el.disposeEffect === disposeEffect) commitTrackers.set(el, dispose);
+  else dispose();
   if (failure !== undefined) throw failure.error;
 }
 

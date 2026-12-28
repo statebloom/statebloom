@@ -39,4 +39,30 @@ describe('defineView — validated attribute-backed inputs', () => {
       warn.mockRestore();
     });
   });
+
+  it('keeps a non-finite number written to a reflected property in production, without a warning (#860)', () => {
+    withNodeEnv('production', () => {
+      const tag = freshTag();
+      defineView({
+        tag,
+        props: { limit: { default: 10, reflect: true } satisfies ViewPropDeclaration<number> },
+        state: () => ({}),
+        template: (_s, { limit }) => html`<span class="v">${limit()}</span>`,
+      });
+      const el = document.createElement(tag) as HTMLElement & { limit: number };
+      mountElement(el, { parent: document.body });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      for (const value of [Number.POSITIVE_INFINITY, Number.NaN]) {
+        el.limit = value;
+        expect([el.limit, el.getAttribute('limit')]).toEqual([value, String(value)]);
+        expect(el.querySelector('.v')?.textContent).toBe(String(value));
+      }
+      expect(warn).not.toHaveBeenCalled();
+
+      el.setAttribute('limit', 'Infinity');
+      expect(el.limit).toBe(10);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+  });
 });
