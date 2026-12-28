@@ -89,10 +89,13 @@ export interface VListState<Row> {
   growth: RowGrowth | null;
   /** The header row. */
   readonly header: HTMLElement;
-  /** The vertical space reserved for the sticky header. */
+  /** The height of the header, below which the rows begin. */
   headerHeight: number;
   /** The headers that can be operated, or null while there is none (vlist-header.ts). */
   headerRow: HeaderRow | null;
+  /** Whether the header stays in view. One that would take more than half of the grid scrolls away above the
+   * first row (see {@link stickHeader}). */
+  headerSticks: boolean;
   /**
    * `VirtualListKeymap.keepSelection` of a selectable grid, or a selection column: a cursor move leaves the selection as it
    * is, and the cursor row never counts as selected by itself.
@@ -125,14 +128,14 @@ export interface VListState<Row> {
   /** What the open preview shows, or null while none is open (see vlist-keymap.ts). */
   preview: PreviewedRow<Row> | null;
   previewPress: PreviewPress | null;
+  /** The window as the deltas made it. A count below it leaves its rows here, so that a count that comes back
+   * shows them, as it does when both arrive as one coalesced delta. */
+  received: WindowState<Row>;
   /**
    * The row slides the last re-rank started. Each is keyed to its host's layout slot,
    * so it is finished early when a newer re-rank replaces it, when the window moves, and on destroy.
    */
   reorderAnimations: Animation[];
-  /** The window as the deltas made it. A count below it leaves its rows here, so that a count that comes back
-   * shows them, as it does when both arrive as one coalesced delta. */
-  received: WindowState<Row>;
   /** The scroll position of the list this one replaces, until there are rows to scroll. */
   restoresScroll: VirtualListSnapshot['place'] | null;
   /** The per-instance row DOM id, also what `aria-activedescendant` names. */
@@ -204,6 +207,34 @@ export function viewportHeight<Row>(s: VListState<Row>): number {
   return s.options.viewportHeight ?? s.container.clientHeight;
 }
 
+/** What the header covers of the viewport while the rows scroll below it. */
+export const coveredHeight = <Row>(s: VListState<Row>): number =>
+  s.headerSticks ? s.headerHeight : 0;
+
+/** Draw a header that scrolls with the rows as far up as they are drawn. */
+export function placeHeader<Row>(s: VListState<Row>): void {
+  const { shift } = s.scroll;
+  s.header.style.transform = s.headerSticks || shift === 0 ? '' : `translateY(${-shift}px)`;
+}
+
+/**
+ * Let the header stick, unless that leaves the rows less than half of the grid. It moves no row on the screen:
+ * only the position, which counts from the first row, is then another. A grid without a height, as a hidden
+ * one, keeps its header as it is.
+ */
+export function stickHeader<Row>(s: VListState<Row>, room = viewportHeight(s)): void {
+  const sticks = 2 * s.headerHeight <= room;
+  if (room <= 0 || sticks === s.headerSticks) return;
+  s.headerSticks = sticks;
+  s.header.style.position = sticks ? 'sticky' : 'relative';
+  placeHeader(s);
+}
+
+/** Whether the position `offset` shows the header at its place above the first row. A list there stays there
+ * when the header changes, by scrolling to the negative height of the header. */
+export const isAtStart = <Row>(s: VListState<Row>, offset: number): boolean =>
+  offset < 0 || (offset === 0 && s.headerSticks);
+
 /** What the container shows, read together: a look after the rows were written makes the browser lay them
  * out. */
 export interface Viewport {
@@ -212,10 +243,11 @@ export interface Viewport {
   readonly offset: number;
 }
 
-export const readViewport = <Row>(s: VListState<Row>): Viewport => ({
-  height: viewportHeight(s),
-  offset: s.scroll.now(),
-});
+export function readViewport<Row>(s: VListState<Row>): Viewport {
+  const height = viewportHeight(s);
+  stickHeader(s, height);
+  return { height, offset: s.scroll.now() };
+}
 
 /**
  * Tell the host the window the viewport now needs. Skipped when that range equals the last one
@@ -228,7 +260,7 @@ export function emitWindow<Row>(s: VListState<Row>, view: Viewport = readViewpor
   const range = computeVisibleRange(
     view.offset,
     view.height,
-    s.headerHeight,
+    coveredHeight(s),
     s.layout,
     s.overscan,
     s.keptRows
@@ -317,7 +349,7 @@ export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {
     rank,
     s.scroll.now(),
     viewportHeight(s),
-    s.headerHeight,
+    coveredHeight(s),
     s.layout
   );
   if (adjustment !== null) s.scroll.to(adjustment);

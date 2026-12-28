@@ -25,7 +25,7 @@ import {
   toggleSelectionFromPointer,
 } from './vlist-selection.js';
 import { columnOf } from './vlist-shown.js';
-import { announce, rowAt, viewportHeight, type VListState } from './vlist-state.js';
+import { announce, coveredHeight, rowAt, viewportHeight, type VListState } from './vlist-state.js';
 
 /** The lists whose key-press overrun has been reported (see {@link reportKeypressOverrun}). */
 const overrunReported = new WeakSet<object>();
@@ -307,7 +307,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   if (e.key === 'PageDown' || e.key === 'PageUp') {
     page =
       s.growth?.page(e.key === 'PageDown') ??
-      Math.max(1, Math.floor((viewportHeight(s) - s.headerHeight) / s.layout.heightOf(0)));
+      Math.max(1, Math.floor((viewportHeight(s) - coveredHeight(s)) / s.layout.heightOf(0)));
   }
   const moves: Record<string, number> = {
     ArrowDown: 1,

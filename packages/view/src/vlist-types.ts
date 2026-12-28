@@ -104,7 +104,8 @@ export interface VirtualListSnapshot {
   readonly cursor: number;
   readonly cursorSelects: boolean;
   readonly namesCursor: boolean;
-  readonly place: RowPlace;
+  /** Null at the start, above which there is only the header. */
+  readonly place: RowPlace | null;
   readonly selection: SelectionModel;
 }
 

@@ -17,7 +17,7 @@ import type { WindowIdentity } from './vlist-identity.js';
 import { carryOffset, constantRows } from './vlist-layout.js';
 import { finishReorderAnimations, followViewport, placeHosts, syncCount } from './vlist-rows.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { gridTag, type PoolEntry, type VListState } from './vlist-state.js';
+import { gridTag, isAtStart, type PoolEntry, stickHeader, type VListState } from './vlist-state.js';
 
 /** What a list calls on the code that measures its rows, `mountRowGrowth` in growing-rows.ts. */
 export interface RowGrowth {
@@ -167,11 +167,17 @@ function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | 
   return measureHeader(s);
 }
 
-function applyHeight<Row>(s: VListState<Row>, height: number): void {
-  s.layout = constantRows(height);
+/** The header is `height` pixels high now. */
+export function setHeaderHeight<Row>(s: VListState<Row>, height: number): void {
   s.headerHeight = height;
   // The rows' offsets start below the header.
   s.layer.style.top = `${height}px`;
+  stickHeader(s);
+}
+
+function applyHeight<Row>(s: VListState<Row>, height: number): void {
+  s.layout = constantRows(height);
+  setHeaderHeight(s, height);
 }
 
 /** Give a list that has no rows yet its row height. */
@@ -208,12 +214,13 @@ export function keepRows<Row>(s: VListState<Row>): void {
 /** Lay the rendered rows out again in place, with `height` for every row. */
 function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): void {
   const before = s.layout;
+  const start = isAtStart(s, offset);
   finishReorderAnimations(s); // a slide moves between offsets of the old height
   keepRows(s);
   applyHeight(s, height);
   placeHosts(s);
   syncCount(s);
-  s.scroll.to(carryOffset(before, s.layout, offset));
+  s.scroll.to(start ? -s.headerHeight : carryOffset(before, s.layout, offset));
   followViewport(s);
 }
 

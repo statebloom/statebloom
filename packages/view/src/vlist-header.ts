@@ -8,9 +8,10 @@
 import { resolveTextDirection } from './text-direction.js';
 import { scrollActiveCellIntoView, scrollCellIntoView } from './vlist-cells.js';
 import { keymapAction } from './vlist-keymap.js';
+import { followViewport, scrollTo } from './vlist-rows.js';
 import { selectIndex } from './vlist-selection.js';
 import { nearestShown, shownIndex } from './vlist-shown.js';
-import { isRendered, nameCursor, type VListState } from './vlist-state.js';
+import { isRendered, nameCursor, scrollIntoView, type VListState } from './vlist-state.js';
 
 /** A header that can be operated. */
 export interface HeaderControl {
@@ -83,11 +84,14 @@ function createHeaderRow<Row>(s: VListState<Row>): HeaderRow {
     }
   };
 
-  // For a key that moves to a header. The other callers of `show` leave the user's sideways scroll
-  // alone.
+  // For a key that moves to a header. The other callers of `show` leave the user's scroll alone.
   const reveal = (): void => {
     show();
-    if (focused !== null) scrollCellIntoView(container, cells[focused]!);
+    if (focused === null) return;
+    const cell = cells[focused]!;
+    scrollCellIntoView(container, cell);
+    // It may have scrolled away above the rows. A header can be higher than the grid, a cell within it low.
+    if (!s.headerSticks) scrollTo(s, cell.offsetTop - s.headerHeight);
   };
 
   // The attribute is removed only while it still names the header: a gesture that moved the cursor in
@@ -106,8 +110,13 @@ function createHeaderRow<Row>(s: VListState<Row>): HeaderRow {
   // row outside the rendered slice is brought back.
   const returnToRows = (): void => {
     leave();
-    if (isRendered(s, s.selected.peek())) nameCursor(s);
-    else selectIndex(s, s.selected.peek());
+    const rank = s.selected.peek();
+    if (isRendered(s, rank)) {
+      nameCursor(s);
+      // Rendered, but perhaps below a header that scrolls and has filled the grid.
+      scrollIntoView(s, rank);
+      followViewport(s);
+    } else selectIndex(s, rank);
     // The header keys may have scrolled the grid away from the column of the active cell.
     scrollActiveCellIntoView(s);
   };

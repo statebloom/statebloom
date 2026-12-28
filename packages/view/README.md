@@ -1499,6 +1499,13 @@ Size the grid in the same units, so that it shows as many rows with larger text:
 `height: calc(11 * (1lh + 0.75rem))` is the header and ten rows. `viewportHeight` is a number of pixels
 for an environment without layout; leave it out in a page.
 
+### A grid that is low for its header
+
+The header stays in view while the rows scroll below it. When it would take more than half of the grid's
+height, in a low grid, with labels that wrap or at 200% text size, it scrolls away above the first row
+instead, so that every row can come wholly into view. It stays in view again once the grid is high enough. Arrow
+Up from the first row brings a header that can be operated back into view.
+
 ## Rows that grow with their text
 
 With the heights above, text that does not fit its column ends in an ellipsis, and a user cannot see the
@@ -1541,8 +1548,8 @@ What it does:
 - Page Down and Page Up move by the rows that fit, and at least by one.
 
 A row is at least one line and 24 px high. Give the cells vertical padding in your own styles. The header
-wraps as well and stays in view, so keep its labels short: a header as high as the grid leaves no room for
-rows. A row higher than the grid is shown from its start, and the arrow keys go to the next row and not
+wraps as well, so keep its labels short: one that takes more than half of the grid
+[scrolls away with the rows](#a-grid-that-is-low-for-its-header). A row higher than the grid is shown from its start, and the arrow keys go to the next row and not
 through it, so make the grid higher than its longest text.
 
 The rows need a `rowId`, and there can be at most 1,000,000. Without one of these, or without

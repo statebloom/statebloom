@@ -1121,6 +1121,13 @@ Firefox does not compute a length in `lh` again when a web font loads and the fo
 length is written once more on the document's `loadingdone`. A `FontFace` made from bytes is loaded
 before it is added and fires no event, so Firefox follows it only at the next change of style.
 
+A header that would take more than half of the grid does not stick, or a low grid with wrapped labels would
+show no row whole. The position counts from the first row in both cases, so for every reader such a header
+covers nothing, and the position is below 0 while it is in view. When the grid gets higher or lower, only what
+the position counts from changes, and no row moves on the screen. The size is compared where the list reads the
+height of the container, so no caller has to remember it. A list at its start stays at its start when the header
+gets too high: a reader who made the text larger still sees the header.
+
 `ScrollPosition` is how far the rows are scrolled, for every module and for `GridView`. The spacer ends at
 4,000,000 px, below what each browser can lay out; the measured limits stand beside the constant. Rows that
 are higher together get a position of their own, and `shift`, which is what that position is ahead of
