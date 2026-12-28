@@ -43,6 +43,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectExamples } from './lib/doc-examples.mjs';
+import { exportAnchors, markdownSlug } from './lib/markdown-headings.mjs';
 import { SITE_URL } from './lib/site-url.mjs';
 import { extractExports, loadPackageProgram } from './lib/ts-extract.mjs';
 import { publicSourceUrl, sourceLink } from './lib/public-repo.mjs';
@@ -164,16 +165,6 @@ const brokenLinks = [];
 function fail(message) {
   console.error(`\nFAIL ${message}\n`);
   process.exit(1);
-}
-
-/** The anchor GitHub gives a markdown heading: lower-cased, every character other than a letter,
- * digit, `_`, `-` or space dropped, spaces turned into `-` (`overlays/menubar-element.ts` ->
- * `overlaysmenubar-elementts`). */
-function githubHeadingSlug(heading) {
-  return heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}_\- ]/gu, '')
-    .replace(/ /g, '-');
 }
 
 // ── Relative link rewriting (the tutorial page) ──────────────────────────────
@@ -307,7 +298,7 @@ function renderEntry(entry, ctx) {
     const notes = entry.moduleHeader.designNotes;
     if (notes) {
       places.push(
-        sourceLink(`\`${notes.path}\` § \`${notes.heading}\``, notes.path, { suffix: `#${githubHeadingSlug(notes.heading)}` })
+        sourceLink(`\`${notes.path}\` § \`${notes.heading}\``, notes.path, { suffix: `#${markdownSlug(notes.heading)}` })
       );
     }
     out.push(
@@ -528,14 +519,15 @@ function entryPointsSection(pkg) {
   ];
 }
 
-/** A heading linking a page, then each of its exports' names linked to its entry on that page. */
+/** A heading linking a page, then each of its exports' names linked to its entry on that page. `part`
+ * is a leaf with the `anchors` of its page. */
 function pageListing(level, part, route) {
   const pageRoute = `${route}${part.slug}/`;
   return [
     `${'#'.repeat(level)} [${part.label}](${pageRoute})`,
     '',
     part.entries
-      .map((e) => `[\`${e.name}\`](${pageRoute}#${githubHeadingSlug(e.name)})`)
+      .map((e) => `[\`${e.name}\`](${pageRoute}#${part.anchors.get(e.name)})`)
       .join(', '),
     '',
   ];
@@ -565,7 +557,7 @@ function indexSection(count, parts, route, level = 3) {
 /**
  * Generate the API page, or index and pages, of one entry point: the package's `src/index.ts`
  * (`subpath` null) or one of its `SUBPATHS`. Returns `{ entries, importPath, pages, sourceRelative }` where `pages`
- * are the pages that hold entries, each `{ entries, route }`, for the `statebloom-help` index.
+ * are the pages that hold entries, each `{ anchors, entries, route }`, for the `statebloom-help` index.
  * `coreNames` are the names the root entry exports, for a subpath of a `CORE_PACKAGES` package.
  */
 function generateReference(pkg, subpath, { checker, program }, examples, coreNames) {
@@ -626,27 +618,15 @@ function generateReference(pkg, subpath, { checker, program }, examples, coreNam
       '',
     ].join('\n');
     emitPage({ content, entries, fileSegments: baseSegments, kind: 'page', route });
-    pages.push({ entries, route });
+    pages.push({ anchors: exportAnchors(content), entries, route });
     return { entries, importPath, pages, sourceRelative };
   }
 
-  const indexContent = [
-    frontmatter(importPath, baseSegments),
-    '',
-    note,
-    '',
-    `# \`${importPath}\``,
-    '',
-    ...lead,
-    ...indexSection(entries.length, parts, route),
-  ].join('\n');
-  emitPage({ content: indexContent, entries: [], fileSegments: baseSegments, kind: 'index', route });
-
-  const leafPage = (part) => {
+  // The leaf pages are rendered first: an index links each entry by the id it has on its page.
+  const leafContent = (part) => {
     const segments = [...baseSegments, ...part.slug.split('/')];
-    const pageRoute = `${route}${part.slug}/`;
     const names = part.entries.map((e) => e.name);
-    const content = [
+    return [
       frontmatter(
         `${importPath} ${part.label.toLowerCase().replaceAll('`', '')}`,
         segments,
@@ -662,8 +642,28 @@ function generateReference(pkg, subpath, { checker, program }, examples, coreNam
       renderExportsSection(`${pkg}/${segments.slice(1).join('/')}`, part.entries, examples, sourceRelative),
       '',
     ].join('\n');
-    emitPage({ content, entries: part.entries, fileSegments: segments, kind: 'page', route: pageRoute });
-    pages.push({ entries: part.entries, route: pageRoute });
+  };
+  for (const leaf of parts.flatMap((part) => (part.index ? part.leaves : [part]))) {
+    leaf.content = leafContent(leaf);
+    leaf.anchors = exportAnchors(leaf.content);
+  }
+
+  const indexContent = [
+    frontmatter(importPath, baseSegments),
+    '',
+    note,
+    '',
+    `# \`${importPath}\``,
+    '',
+    ...lead,
+    ...indexSection(entries.length, parts, route),
+  ].join('\n');
+  emitPage({ content: indexContent, entries: [], fileSegments: baseSegments, kind: 'index', route });
+
+  const leafPage = ({ anchors, content, entries: own, slug }) => {
+    const pageRoute = `${route}${slug}/`;
+    emitPage({ content, entries: own, fileSegments: [...baseSegments, ...slug.split('/')], kind: 'page', route: pageRoute });
+    pages.push({ anchors, entries: own, route: pageRoute });
   };
   for (const part of parts) {
     if (!part.index) {
@@ -735,20 +735,20 @@ function helpSummary(docComment) {
   return `${paragraph.slice(0, 280).replace(/\s+\S*$/, '')}…`;
 }
 
-/** One record per exported name per package: `pages` is `[{ entries, importPath, route }]`, the
+/** One record per exported name per package: `pages` is `[{ anchors, entries, importPath, route }]`, the
  * package entry point first, so a symbol also reachable from a subpath keeps its root import path.
- * The doc link targets the heading anchor Astro derives from the entry's `### \`name\`` heading. */
+ * The doc link targets the entry's own heading on its page (`anchors`, by export name). */
 function writeHelpIndex(pages) {
   const seen = new Set();
   const records = [];
-  for (const { entries, importPath, route, pkg } of pages) {
+  for (const { anchors, entries, importPath, route, pkg } of pages) {
     for (const entry of entries) {
       const key = `${pkg}\0${entry.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const summary = helpSummary(entry.docComment);
       records.push({
-        docs: `${SITE_URL}${route}#${githubHeadingSlug(entry.name)}`,
+        docs: `${SITE_URL}${route}#${anchors.get(entry.name)}`,
         importPath,
         kind: entry.kind,
         level: entry.level,
@@ -836,7 +836,7 @@ for (const pkg of PACKAGES) {
   // The package entry point first, so a symbol also reachable from a subpath keeps its root import path.
   for (const { importPath, pages } of references) {
     for (const page of pages) {
-      helpPages.push({ entries: page.entries, importPath, pkg, route: page.route });
+      helpPages.push({ ...page, importPath, pkg });
     }
   }
 }
