@@ -219,6 +219,7 @@ function overlay(
   }
 
   const page: WorkerLike = {
+    onerror: null,
     onmessage: null,
     postMessage(message) {
       if (message.kind === 'emit' && tables.has(message.spec.entityTable)) {
@@ -247,6 +248,7 @@ function overlay(
     terminate: () => worker.terminate(),
   };
 
+  worker.onerror = (event) => page.onerror?.(event);
   worker.onmessage = ({ data }) => {
     let event: StoreEvent | undefined = data;
     if (event.kind === 'emitted') {

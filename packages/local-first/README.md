@@ -712,9 +712,10 @@ through `handle`, in two lanes (see "What a sync holds up"). The runtime answers
 once the tab leads; a tab that leads does so until it closes. Without the runtime no role is
 reported and `onRole` stays at `false`, so do not wait for it there.
 
-A `createStore` that rejects, for an `error` of the worker or after `bootTimeoutMs`, terminates its
-worker. To try again, call it with a new worker: that one can lead, in the same page too
-(`client.boot-failure.test.ts`).
+`createStore` rejects at once when the worker's script fails to load or throws, with the browser's event
+as the error's `cause`. A `createStore` that rejects, for that, for an `error` of the store or after
+`bootTimeoutMs`, terminates its worker. To try again, call it with a new worker: that one can lead, in
+the same page too (`client.boot-failure.test.ts`).
 
 Call `destroy()` when a tab is done with the store. On the leader it closes the store core, resolves
 on its `closed`, and a waiting tab then leads (`multitab/runtime.leader-change.test.ts`, suite

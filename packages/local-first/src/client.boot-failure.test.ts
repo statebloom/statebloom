@@ -1,11 +1,12 @@
 // A boot that rejects leaves nothing behind: the caller has no handle to close the store with, so
 // `createStore` terminates the worker, and a retry in the same page can lead the store.
 import { asWorkspaceId } from '@statebloom/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createStore, type StoreOptions, type WorkerLike } from './client.js';
 import { createMultiTabRuntime } from './multitab/runtime.js';
 import { createChannelBus, makeFakeLockManager } from './multitab/testing.js';
 import type { ChannelLike, LockManagerLike } from './multitab/protocol.js';
+import { createOptimisticStore } from './optimistic-store.js';
 import type { StoreCore, StoreEvent } from './protocol.js';
 
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
@@ -89,6 +90,42 @@ describe('a boot that rejects', () => {
     emit({ context: { failure: 'request', request: 'flush' }, kind: 'error', message: 'failed' });
     expect(told).toHaveBeenCalledOnce();
     expect(terminate).not.toHaveBeenCalled();
+  });
+});
+
+describe('a worker that fails before it answers', () => {
+  const SCRIPT_ERROR = { message: 'NetworkError: the script was not loaded', type: 'error' };
+
+  it.each([
+    { boot: createStore, name: 'createStore' },
+    {
+      boot: (options: StoreOptions) => createOptimisticStore({ ...options, optimistic: [] }),
+      name: 'createOptimisticStore',
+    },
+  ])('makes $name reject at once, with the event as the cause', async ({ boot }) => {
+    vi.useFakeTimers(); // never advanced: the deadline must not be what rejects
+    const { terminate, worker } = silentWorker();
+    const booting = boot({ ...OPTIONS, worker });
+    worker.onerror?.(SCRIPT_ERROR);
+    await expect(booting).rejects.toMatchObject({
+      cause: SCRIPT_ERROR,
+      message: '[store] the worker failed to start',
+    });
+    expect(terminate).toHaveBeenCalledOnce();
+  });
+
+  it('is heard only until the store is ready', async () => {
+    const { emit, terminate, worker } = silentWorker();
+    const booting = createStore({ ...OPTIONS, worker });
+    emit(READY);
+    await booting;
+    worker.onerror?.(SCRIPT_ERROR);
+    expect(terminate).not.toHaveBeenCalled();
+  });
+
+  it('takes a platform Worker, and an object without onerror, as its worker', () => {
+    expectTypeOf<Worker>().toExtend<WorkerLike>();
+    expectTypeOf<Omit<WorkerLike, 'onerror'>>().toExtend<WorkerLike>();
   });
 });
 

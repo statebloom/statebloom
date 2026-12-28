@@ -49,6 +49,12 @@ import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
+  /**
+   * What the browser calls when the worker's script fails to load or throws. `createStore` sets it until
+   * the store is ready, and clears it then.
+   */
+  // From a method signature, as `MessageHandler` is, so that a platform `Worker` is assignable.
+  onerror?: { handle(event: unknown): void }['handle'] | null;
   onmessage: MessageHandler<StoreEvent> | null;
   postMessage(message: TabRequest): void;
   terminate(): void;
@@ -988,6 +994,7 @@ export function createStore<Table extends string = never>(
       isBooting = false;
       clearTimeout(bootTimer);
       stopWatching();
+      worker.onerror = null;
       worker.onmessage = null;
       worker.terminate();
       booted?.reject(error);
@@ -998,11 +1005,14 @@ export function createStore<Table extends string = never>(
       options.bootTimeoutMs ?? BOOT_TIMEOUT_MS
     );
     (bootTimer as unknown as { unref?: () => void }).unref?.();
+    worker.onerror = (event) =>
+      failBoot(new Error('[store] the worker failed to start', { cause: event }));
     worker.onmessage = (e) => {
       const event = e.data;
       if (event.kind === 'ready') {
         isBooting = false;
         clearTimeout(bootTimer);
+        worker.onerror = null;
         booted?.resolve(event.timing);
         stopWatchdogTimer ??= startWatchdogTimer(watchdogTick, watchdogIntervalMs);
         resolve(makeHandle(event.created === true));
