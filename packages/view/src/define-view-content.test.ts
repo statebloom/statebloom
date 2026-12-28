@@ -370,6 +370,28 @@ describe('defineView — declarative content projection', () => {
       expect(runs).toBe(2);
     });
 
+    // A script-made root: the parser never appends to it, and what it inserts next is outside it.
+    it('renders the last element of a shadow tree once a node follows its host (#858)', async () => {
+      const tag = defineCard();
+      simulateLoading();
+      const container = document.createElement('div');
+      mountElement(container, { parent: document.body });
+      const host = document.createElement('div');
+      container.append(host);
+      const waiting = document.createElement(tag);
+      host.attachShadow({ mode: 'open' }).append(waiting);
+      expect(waiting.querySelector('section')).toBeNull(); // the parser may still be in the host
+      container.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(waiting.querySelector('section')).not.toBeNull();
+
+      // A node already follows an ancestor of the host.
+      const second = document.createElement(tag);
+      waiting.remove();
+      host.shadowRoot!.append(second);
+      expect(second.querySelector('section')).not.toBeNull();
+    });
+
     it('does not wait when the document has finished parsing', () => {
       const tag = defineCard();
       const el = document.createElement(tag);

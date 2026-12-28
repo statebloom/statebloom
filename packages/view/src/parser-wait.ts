@@ -18,11 +18,13 @@ const parserWaits = new WeakMap<Document, ParserWait>();
 
 /** True while the parser may still append children to `el`: the document is loading and nothing
  * follows `el` in document order (the parser inserts in order, so a following node means it has
- * moved past `el`'s end tag). */
+ * moved past `el`'s end tag). A shadow root is followed by what follows its host. */
 export function isBeingParsed(el: Element): boolean {
   if (el.ownerDocument.readyState !== 'loading') return false;
-  for (let node: Node | null = el; node !== null; node = node.parentNode) {
-    if (node.nextSibling !== null) return false;
+  // The document has neither a parent nor a host.
+  let node: Node | undefined = el;
+  for (; node; node = node.parentNode ?? (node as Partial<ShadowRoot>).host) {
+    if (node.nextSibling) return false;
   }
   return true;
 }

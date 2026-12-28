@@ -450,6 +450,21 @@ describe('an authored control', () => {
     expect(codes()).toEqual([]);
   });
 
+  it('is found at the end of a shadow tree once a node follows the host, while the page loads', async () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const element = document.createElement('zz-field') as FieldElement;
+    host.attachShadow({ mode: 'open' }).append(element);
+    const control = document.createElement('input');
+    control.setAttribute('aria-label', 'City');
+    element.append(control);
+    expect(element.renders).toBe(0); // the parser may still be in the host
+    document.body.append(document.createElement('p'));
+    await Promise.resolve();
+    expect([element.renders, control.className]).toEqual([1, 'field field-md']);
+  });
+
   it('reports options that belong to the control, and a role it cannot work with', async () => {
     mount('<zz-field name="n" value="v"><input role="textbox" aria-label="City"></zz-field>');
     await task();
