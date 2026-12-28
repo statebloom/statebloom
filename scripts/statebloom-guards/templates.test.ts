@@ -370,6 +370,39 @@ export const b = html\`<host-widget></host-widget>\`;
   });
 });
 
+describe('a line end other than a line feed', () => {
+  const wrong = 'export const a = html`<sb-button zz="x"></sb-button>`;\n';
+  const head = "import { html } from '@statebloom/view';\nimport '@statebloom/ui';\n";
+
+  it.each([
+    ['a U+2028 in a string', `export const s = '\u2028';\n${wrong}`, 5],
+    ['a U+2029 in a comment', `// a\u2029b\n${wrong}`, 5],
+    ['a lone carriage return', `export const s = 'x';\r${wrong}`, 4],
+  ])('does not hide what is below %s', (_what, body, line) => {
+    expect(
+      check({ 'src/a.ts': head + body }).map((finding) => [finding.line, finding.rule])
+    ).toEqual([[line, 'unknown-attribute']]);
+  });
+
+  it('keeps the ignore comment on the line above its finding', () => {
+    expect(
+      check({
+        'src/a.ts': `${head}export const s = '\u2028';\n// statebloom-templates-ignore\n${wrong}`,
+      })
+    ).toEqual([]);
+  });
+
+  it('counts a carriage return with a line feed once, and keeps the column', () => {
+    check({ 'src/a.ts': (head + wrong).replaceAll('\n', '\r\n') });
+    expect(
+      checkTemplates(join(project, 'tsconfig.json')).findings.map(({ column, line }) => ({
+        column,
+        line,
+      }))
+    ).toEqual([{ column: wrong.indexOf('zz') + 1, line: 3 }]);
+  });
+});
+
 describe('a module that is not imported', () => {
   const card = `declare global { interface HTMLElementTagNameMap { 'my-card': HTMLElement } }\nexport const card = 1;\n`;
   const use = (line: string) => ({

@@ -133,10 +133,12 @@ function offsetsOf(source) {
   return (offset) => offsets.get(offset);
 }
 
+// Where `tsc` ends a line. Its line numbers are mapped back by these, and a finding is printed with
+// them.
+const LINE_END = /\r\n|[\n\r\u2028\u2029]/g;
+
 function lineStartsOf(text) {
-  const starts = [0];
-  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) starts.push(at + 1);
-  return starts;
+  return [0, ...Array.from(text.matchAll(LINE_END), ({ 0: end, index }) => index + end.length)];
 }
 
 function positionOf(starts, offset) {
@@ -524,7 +526,7 @@ function checkInCopy(config, copy) {
     ...missingImports(rewritten, scanned, aliasesOf(project.paths, configs)),
   ]) {
     const source = sources.get(file);
-    const lines = source.split('\n');
+    const lines = source.split(LINE_END);
     const starts = lineStartsOf(source);
     const { line, column } = positionOf(starts, at);
     const template = scanned
