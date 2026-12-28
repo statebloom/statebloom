@@ -462,7 +462,36 @@ The values live in `tokens.json` as `$extensions["app.statebloom.themes"]` on ea
 (`dark`, `high-contrast`, `dark-high-contrast`); `tokens.css` is generated from it (see "Design
 tokens" below).
 
+### A brand theme from a file
+
+`statebloom-theme` writes a theme for all four modes from the file with your design tokens, and prints what
+became of your brand color. It runs with Node alone.
+
+```bash
+npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+```
+
+Load the file after `styles.css`, or after `tokens.css` in a Tailwind build. It sets only the tokens that
+change, with the selectors `tokens.css` has, so `data-theme` and your own `:root` overrides work as before.
+Load it before `themes/catppuccin.css`, whose flavors then keep their colors.
+
+- `--accent` names the token of your brand color. It becomes `--sb-accent-strong` as it is where it reaches 3:1
+  on the surfaces. Elsewhere its lightness moves to the nearest value that does. The other accent colors take
+  its hue.
+- `--neutral` names a gray that gives surfaces, borders, text and the neutral tone its hue. `--font`,
+  `--heading-font` and `--radius` take a token or a value.
+- The file is DTCG 2025.10 with nested groups and aliases. Colors are `srgb`, `oklch`, `display-p3` or hex
+  strings. With one file per mode, add `--dark`, `--high-contrast` and `--dark-high-contrast`.
+- Figma's export is read as Figma's documentation describes it. It is not tested with a real export.
+- A color the file sets for a StateBloom token, such as `sb.accent.contrast`, wins. If it misses its contrast,
+  the command writes nothing, exits with 1 and names the nearest color of its hue that passes. It exits with 2
+  when it cannot read the options or a file.
+
+[A theme from your brand](https://docs.statebloom.dev/brand-theme/) has the details.
+
 ### A brand accent
+
+This is what the command does for the accent, by hand.
 
 A brand is not a fifth `data-theme` value: `data-theme` picks the mode (light, dark, high
 contrast), and a brand has to look right in each of them. So a brand recipe re-points the six
@@ -541,8 +570,7 @@ reaches 7:1 or more for every text pair and for the focus ring in all four modes
 Every selector is zero-specificity, as in `tokens.css`, so the order decides: the light block
 first, the media blocks last, and the whole file after the package's stylesheet. The Catppuccin
 flavors keep their own accent; add `[data-theme='mocha']` (and the others) blocks to brand them
-too. Check a brand palette the way the package checks its own: `guides/design_system_tokens.md`
-lists the pairs and the ratios they need.
+too. `statebloom-theme` checks a palette of your own when its file sets these tokens (see above).
 
 ### Catppuccin themes
 

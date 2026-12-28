@@ -68,8 +68,15 @@ The components bring their styles in `@statebloom/ui/styles.css`, which `src/app
 no Tailwind in this project. For your own markup, use the layout classes in that file (`sb-page`,
 `sb-stack`, `sb-cluster`, `sb-grid`, `sb-heading`, `sb-text`) and the `--sb-` tokens.
 
-A theme is a set of values for those tokens. Put yours in `src/theme.css`. The
-[list of tokens](https://docs.statebloom.dev/tokens/) names each one.
+A theme is a set of values for those tokens. Yours goes in `src/theme.css`, and a command writes it from the
+file with your design tokens:
+
+```bash
+npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+```
+
+[A theme from your brand](https://docs.statebloom.dev/brand-theme/) has its options, and the
+[list of tokens](https://docs.statebloom.dev/tokens/) names each token.
 
 ## Content-Security-Policy
 

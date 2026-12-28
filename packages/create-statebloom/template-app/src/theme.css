@@ -4,6 +4,8 @@
  *
  *   :root { --sb-font-body: 'Inter', sans-serif; }
  *
- * A color needs a value for each mode, light and dark. The tokens, their selectors and the pairs that
- * need contrast: https://docs.statebloom.dev/tokens/
+ * A color needs a value for each mode, light and dark. This command writes them all from the file with your
+ * design tokens, in place of this one: https://docs.statebloom.dev/brand-theme/
+ *
+ *   npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
  */

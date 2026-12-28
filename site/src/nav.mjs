@@ -78,6 +78,7 @@ export const NAV = [
         href: '/theming/',
         title: 'Theming & Tokens',
         children: [
+          { href: '/brand-theme/', title: 'A theme from your brand' },
           { href: '/tokens/', title: 'Token reference' },
           { href: '/token-swatches/', title: 'Token swatches' },
         ],

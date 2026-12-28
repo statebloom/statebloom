@@ -37,7 +37,7 @@
 //     nothing older.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -676,6 +676,17 @@ console.log('[smoke] statebloom-lint-preset/oxlint/preset.js -> rules');
   const exportAnswer = runCapture(bin, ['signal'], projectDir);
   if (!exportAnswer.includes('from @statebloom/view)')) {
     throw new Error('statebloom-help signal did not resolve the signal export.');
+  }
+
+  // The installed `statebloom-theme` bin writes a theme from the files in its own tarball.
+  console.log('\n[smoke] statebloom-theme brand.json');
+  const brand = { brand: { $type: 'color', $value: '#ffd500' } };
+  await writeFile(join(projectDir, 'brand.json'), JSON.stringify(brand), 'utf8');
+  const themeBin = join(projectDir, 'node_modules', '.bin', 'statebloom-theme');
+  runInherit(themeBin, ['brand.json', '--accent', 'brand', '--out', 'brand.css'], projectDir);
+  const theme = await readFile(join(projectDir, 'brand.css'), 'utf8');
+  if (!theme.includes("[data-theme='dark-high-contrast']") || !theme.includes('@media print')) {
+    throw new Error('statebloom-theme wrote no complete theme.');
   }
   return projectDir;
 }

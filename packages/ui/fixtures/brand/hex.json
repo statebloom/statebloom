@@ -1,0 +1,9 @@
+{
+  "color": {
+    "$type": "color",
+    "brand": {
+      "primary": { "$value": "#ffd500" },
+      "gray": { "$value": "#78716c" }
+    }
+  }
+}

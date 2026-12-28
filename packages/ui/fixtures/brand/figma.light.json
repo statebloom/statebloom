@@ -1,0 +1,37 @@
+{
+  "blue": {
+    "600": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.14509803921568626, 0.38823529411764707, 0.9215686274509803],
+        "alpha": 1,
+        "hex": "#2563EB"
+      }
+    }
+  },
+  "color": {
+    "brand": {
+      "primary": { "$type": "color", "$value": "{blue.600}" }
+    },
+    "gray": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.39215686274509803, 0.4549019607843137, 0.5450980392156862],
+        "alpha": 1,
+        "hex": "#64748B"
+      }
+    }
+  },
+  "font": {
+    "body": { "$type": "string", "$value": "Source Sans 3" },
+    "heading": { "$type": "fontFamily", "$value": "Fraunces" }
+  },
+  "radius-default": { "$type": "number", "$value": 4 },
+  "show-badge": {
+    "$type": "number",
+    "$value": 1,
+    "$extensions": { "com.figma.type": "boolean" }
+  }
+}

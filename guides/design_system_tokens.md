@@ -82,9 +82,9 @@ the selectors `tokens.css` uses, and leaves `--sb-focus-ring` alone (it follows 
 | `high-contrast`      | `:where([data-theme='high-contrast'])`      | `@media (prefers-contrast: more)`                                  |
 | `dark-high-contrast` | `:where([data-theme='dark-high-contrast'])` | `@media (prefers-color-scheme: dark) and (prefers-contrast: more)` |
 
-Keep each mode's shipped lightness and change hue and chroma, then check the brand values against
-the pairs in the tables below. `packages/ui/README.md` § "A brand accent" has a complete stylesheet
-with values that pass in all four modes.
+`statebloom-theme`, a command of `@statebloom/ui`, writes these values from your design tokens and checks every
+pair. By hand, keep each mode's shipped lightness and change hue and chroma. `packages/ui/README.md`
+§ "A brand accent" has a complete stylesheet with values that pass in all four modes.
 
 **The dark lightness ladder.** In the package's `dark` theme every tone family (`accent`, `success`,
 `warning`, `danger`, `info`, `neutral`) sits on one OKLCH lightness ladder: `-soft` 0.254 (a tint

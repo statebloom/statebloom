@@ -1,14 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  contrastRatio,
-  flattenTokens,
-  FOCUS_RING_SURFACES,
-  renderTokensCss,
-  THEME_NAMES,
-  THEMES,
-  themeColours,
-} from '../../scripts/gen-ui-tokens.mjs';
+import { assertContrast, renderTokensCss } from '../../scripts/gen-ui-tokens.mjs';
 import { tailwindTheme } from '../../scripts/statebloom-guards/design-tokens.mjs';
 import {
   MOTION_DURATION_BASE,
@@ -16,6 +8,9 @@ import {
   MOTION_DURATION_SLOW,
   MOTION_EASE_STANDARD,
 } from '../view/src/motion-tokens.js';
+import { contrastRatio } from './theme/colour.mjs';
+import { shortfalls, SURFACES } from './theme/pairs.mjs';
+import { colourLookup, flattenTokens, THEME_NAMES, THEMES, themeColours } from './theme/tokens.mjs';
 
 // tokens.json is the source of the package's design tokens and scripts/gen-ui-tokens.mjs writes
 // tokens.css from it.
@@ -137,13 +132,8 @@ describe('tokens.css generation', () => {
   });
 });
 
-describe.each(['light', ...THEMES.map(({ name }) => name)])('%s theme: tone ladder', (theme) => {
-  const colours = themeColours(JSON.parse(tokensJson), theme);
-  const colour = (name: string): [number, number, number] => {
-    const found = colours.get(`sb-${name}`);
-    if (found === undefined) throw new Error(`no --sb-${name} in ${theme}`);
-    return found;
-  };
+describe.each(THEME_NAMES)('%s theme: tone ladder', (theme) => {
+  const colour = colourLookup(JSON.parse(tokensJson), theme);
   const surface = colour('surface');
 
   // Every tone family sits on the same ladder: a `-soft` chip is a tint of the surface it sits on,
@@ -153,40 +143,14 @@ describe.each(['light', ...THEMES.map(({ name }) => name)])('%s theme: tone ladd
     expect(contrastRatio(colour(`${tone}-soft`), surface)).toBeLessThan(1.5);
     expect(contrastRatio(colour(`${tone}-strong`), surface)).toBeGreaterThanOrEqual(3);
   });
-
-  // SC 1.4.11: `border-control` is the boundary of an input, a slider thumb and the OFF switch track
-  // (which is filled with it), so it must reach 3:1 on the page and on a surface in every theme.
-  it.each(['app-bg', 'surface'])('the control border reaches 3:1 on %s', (name) => {
-    expect(contrastRatio(colour('border-control'), colour(name))).toBeGreaterThanOrEqual(3);
-  });
-
-  // SC 1.4.11: the ring is var(--sb-accent-strong), so this is the shipped accent against each surface.
-  it.each(FOCUS_RING_SURFACES)('the focus ring reaches 3:1 on %s', (name) => {
-    expect(contrastRatio(colour('focus-ring'), colour(name))).toBeGreaterThanOrEqual(3);
-  });
 });
 
-// SC 1.4.3: body text (`app-fg`) and the secondary text of hints, labels, placeholders and
-// outside-month days (`text-muted`, `text-soft`) sit on the page and on both surfaces in every
-// screen. The Catppuccin flavors are not in tokens.json; src/catppuccin-contrast.node.test.ts checks
-// these pairs for them, read from themes/catppuccin.css.
-const STRUCTURAL_TEXT = ['app-fg', 'text-muted', 'text-soft'];
-const TEXT_SURFACES = ['app-bg', 'surface', 'surface-muted'];
-
-/** The structural text pairs of `theme` below 4.5:1, as `<fg> on <bg>`. */
-function structuralTextShortfalls(tokens: unknown, theme: string): string[] {
-  const colours = themeColours(tokens, theme);
-  const colour = (name: string): [number, number, number] => {
-    const found = colours.get(`sb-${name}`);
-    if (found === undefined) throw new Error(`no opaque --sb-${name} in ${theme}`);
-    return found;
-  };
-  return STRUCTURAL_TEXT.flatMap((fg) =>
-    TEXT_SURFACES.filter((bg) => contrastRatio(colour(fg), colour(bg)) < 4.5).map(
-      (bg) => `${fg} on ${bg}`
-    )
-  );
-}
+/**
+ * The pairs of theme/pairs.mjs that miss their minimum in `theme`, as `<fg> on <bg>`. The Catppuccin
+ * flavors are not in tokens.json; src/catppuccin-contrast.node.test.ts checks the same pairs for them.
+ */
+const missedPairs = (tokens: unknown, theme: string): string[] =>
+  shortfalls(colourLookup(tokens, theme)).map(({ bg, fg }) => `${fg} on ${bg}`);
 
 /** A copy of tokens.json with `structural.sb-<name>` set to `components` in `theme`. */
 function plantStructural(name: string, theme: string, components: number[]): unknown {
@@ -198,13 +162,17 @@ function plantStructural(name: string, theme: string, components: number[]): unk
   return tokens;
 }
 
-describe('structural text contrast', () => {
-  it.each(THEME_NAMES)(
-    '%s: app-fg, text-muted and text-soft reach 4.5:1 on each surface',
-    (theme) => {
-      expect(structuralTextShortfalls(JSON.parse(tokensJson), theme)).toEqual([]);
-    }
-  );
+describe('contrast of the pairs the components use', () => {
+  it.each(THEME_NAMES)('%s: every pair reaches its minimum', (theme) => {
+    expect(missedPairs(JSON.parse(tokensJson), theme)).toEqual([]);
+  });
+
+  it('stops the generator, which names the theme and the pair', () => {
+    const tokens = plantStructural('border-control', 'dark', [0.4, 0, 0]);
+    expect(() => assertContrast(tokens)).toThrow(
+      /dark: --sb-border-control on --sb-surface is \d\.\d\d:1, needs 3:1/
+    );
+  });
 
   it.each(THEME_NAMES.flatMap((theme) => ['text-muted', 'text-soft'].map((name) => [theme, name])))(
     '%s: reports %s planted at the surface colour, on every surface',
@@ -212,9 +180,7 @@ describe('structural text contrast', () => {
       const surface = themeColours(JSON.parse(tokensJson), theme).get('sb-surface');
       if (surface === undefined) throw new Error(`no opaque --sb-surface in ${theme}`);
       const tokens = plantStructural(name, theme, surface);
-      expect(structuralTextShortfalls(tokens, theme)).toEqual(
-        TEXT_SURFACES.map((bg) => `${name} on ${bg}`)
-      );
+      expect(missedPairs(tokens, theme)).toEqual(SURFACES.map((bg) => `${name} on ${bg}`));
     }
   );
 
@@ -222,6 +188,6 @@ describe('structural text contrast', () => {
     // oklch(0.54 0.014 169.73) is 4.64:1 on app-bg, 5.02:1 on surface and 4.35:1 on surface-muted:
     // above the 3:1 non-text minimum and below the 4.5:1 text minimum.
     const tokens = plantStructural('text-soft', 'light', [0.54, 0.014, 169.73]);
-    expect(structuralTextShortfalls(tokens, 'light')).toEqual(['text-soft on surface-muted']);
+    expect(missedPairs(tokens, 'light')).toEqual(['text-soft on surface-muted']);
   });
 });
