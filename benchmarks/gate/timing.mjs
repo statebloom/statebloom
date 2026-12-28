@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// benchmarks/gate/timing.mjs — compare a measured run with the timing baseline. A release step on
-// the measuring machine, after `pnpm bench`; CI never runs it, because a shared runner's timings say
+// benchmarks/gate/timing.mjs — compare a measured run with the baseline of its suite: `timing`
+// for `pnpm bench`, `interactions` for `pnpm bench:interactions`. A release step on
+// the measuring machine, after the run; CI never runs it, because a shared runner's timings say
 // nothing about the code.
 //
 // Usage: node benchmarks/gate/timing.mjs <results file>   (pnpm bench:gate <results file>)
@@ -8,26 +9,28 @@
 //       2 no verdict: no baseline yet, CI, a noisy, short or smoke run, or runs that are not
 //       comparable (other hardware, Chrome, js-framework-benchmark or settings).
 // Remedy: find the regression; or, when the change is intended, adopt the run with
-// `pnpm bench:baseline timing --from <results file> --reason "<why>"`.
+// `pnpm bench:baseline <suite> --from <results file> --reason "<why>"`.
 //
 // The tolerance of each benchmark is computed from the baseline's own rounds (timing-compare.mjs).
 
 import { readFileSync } from 'node:fs';
 import { isEntryPoint } from '../../scripts/lib/entry-point.mjs';
 import { runGuard, UsageError } from '../../scripts/statebloom-guards/lib.mjs';
-import { readTimingBaseline } from '../baselines.mjs';
-import { REPO_ROOT, UNITS } from '../harness/config.mjs';
-import { compareTiming, incomparable, unusable } from './timing-compare.mjs';
+import { readResultsBaseline } from '../baselines.mjs';
+import { REPO_ROOT } from '../harness/config.mjs';
+import { compareTiming, incomparable, SUITES, unusable } from './timing-compare.mjs';
 
 function main(argv) {
   if (process.env.CI) throw new UsageError('timing is not judged in CI.');
   if (argv.length !== 1)
     throw new UsageError('usage: node benchmarks/gate/timing.mjs <results file>');
   const candidate = JSON.parse(readFileSync(argv[0], 'utf8'));
-  const baseline = readTimingBaseline(REPO_ROOT);
+  const { suite } = candidate;
+  if (!(suite in SUITES)) throw new UsageError(`${argv[0]} is no results file of a measured run.`);
+  const baseline = readResultsBaseline(REPO_ROOT, suite);
   if (baseline === null) {
     throw new UsageError(
-      'there is no timing baseline yet; adopt a run with `pnpm bench:baseline timing`.'
+      `there is no ${suite} baseline yet; adopt a run with \`pnpm bench:baseline ${suite}\`.`
     );
   }
   for (const [what, problems] of [
@@ -46,7 +49,7 @@ function main(argv) {
   const compared = compareTiming(baseline.results, candidate);
   for (const { id, baseline: was, current, change, tolerance, ok } of compared) {
     console.log(
-      `benchmark-timing: ${ok ? 'ok  ' : 'FAIL'} ${id}: ${was.toFixed(2)} -> ${current.toFixed(2)} ${UNITS[id]}, ${change > 0 ? '+' : ''}${percent(change)} (tolerance ${percent(tolerance)})`
+      `benchmark-timing: ${ok ? 'ok  ' : 'FAIL'} ${id}: ${was.toFixed(2)} -> ${current.toFixed(2)} ${SUITES[suite].units[id]}, ${change > 0 ? '+' : ''}${percent(change)} (tolerance ${percent(tolerance)})`
     );
   }
   return compared.every(({ ok }) => ok) ? 0 : 1;

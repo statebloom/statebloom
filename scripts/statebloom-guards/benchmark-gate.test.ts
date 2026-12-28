@@ -166,12 +166,12 @@ describe('benchmark-baselines', () => {
     expect(guard('benchmark-baselines', root).out).toContain('"reason" is empty');
   });
 
-  it('fails when the results file behind the timing baseline was edited', () => {
+  it.each(['timing', 'interactions'])('fails when the results file of %s was edited', (name) => {
     const results = { finishedAt: '2001-02-03' };
-    const timing = { results: 'benchmarks/results/a.json', sha256: hashOf(results) };
+    const baseline = { results: 'benchmarks/results/a.json', sha256: hashOf(results) };
     const files = {
-      'benchmarks/baselines/timing.json': timing,
-      [`${updates}/timing-0001.json`]: record('timing', 1, null, timing),
+      [`benchmarks/baselines/${name}.json`]: baseline,
+      [`${updates}/${name}-0001.json`]: record(name, 1, null, baseline),
       'benchmarks/results/a.json': results,
     };
     expect(guard('benchmark-baselines', fixture(files)).status).toBe(0);

@@ -1,0 +1,6 @@
+@import '@statebloom/ui/styles.css';
+
+/* The header and 20 rows of 32px. */
+sb-table {
+  height: 672px;
+}

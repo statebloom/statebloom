@@ -1,11 +1,19 @@
 // benchmarks/gate/timing-compare.mjs — how the timing gate judges a results file against the
-// timing baseline. Pure functions over two results files (harness/summary.mjs).
+// baseline of its suite. Pure functions over two results files (harness/summary.mjs).
 
-import { MEMORY, OPERATIONS, STARTUP, SUBJECT } from '../harness/config.mjs';
+import { MEMORY, OPERATIONS, STARTUP, SUBJECT, UNITS } from '../harness/config.mjs';
 import { statistics } from '../harness/summary.mjs';
+import { INTERACTION_UNITS, INTERACTIONS_GATED } from '../interactions/config.mjs';
 
-/** What the gate compares. The transferred size is held by the count gate on every pull request. */
-export const GATED = [...OPERATIONS, ...MEMORY, STARTUP];
+/**
+ * The two kinds of measured run, by the `suite` of a results file, which is also the name of the
+ * baseline: what the gate compares, and the units. `timing` leaves out the transferred size, which the
+ * count gate holds on every pull request.
+ */
+export const SUITES = {
+  timing: { gated: [...OPERATIONS, ...MEMORY, STARTUP], units: UNITS },
+  interactions: { gated: INTERACTIONS_GATED, units: INTERACTION_UNITS },
+};
 export const MIN_ROUNDS = 5;
 /** Tolerance: this many times the baseline's round-to-round deviation. */
 export const DEVIATIONS = 3;
@@ -24,7 +32,7 @@ export function unusable(results) {
   if (results.preflight.length < results.settings.rounds) {
     problems.push('its rounds were not all started on a machine that passed the preflight');
   }
-  for (const id of GATED) {
+  for (const id of SUITES[results.suite].gated) {
     const stats = statistics(results, SUBJECT, id);
     if (stats === undefined || stats.rounds < MIN_ROUNDS) {
       problems.push(`${id}: ${stats?.rounds ?? 0} rounds; at least ${MIN_ROUNDS} are needed`);
@@ -39,11 +47,12 @@ export function unusable(results) {
 
 /** What differs between the two runs that makes their times incomparable. */
 export function incomparable(baseline, candidate) {
-  const facts = ({ environment, upstream, settings }) => ({
+  const facts = ({ environment, suite, upstream, settings }) => ({
+    suite,
     hardware: environment.hardware,
     chrome: environment.chrome,
     headless: environment.headless,
-    upstream: upstream.commit,
+    upstream: upstream?.commit,
     settings: JSON.stringify(settings),
   });
   const [was, is] = [facts(baseline), facts(candidate)];
@@ -59,7 +68,7 @@ export function incomparable(baseline, candidate) {
  * @returns {{ id: string, baseline: number, current: number, change: number, tolerance: number, ok: boolean }[]}
  */
 export function compareTiming(baseline, candidate) {
-  return GATED.map((id) => {
+  return SUITES[baseline.suite].gated.map((id) => {
     const was = statistics(baseline, SUBJECT, id);
     const is = statistics(candidate, SUBJECT, id);
     const tolerance = Math.max(DEVIATIONS * was.noise, MIN_TOLERANCE);

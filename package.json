@@ -46,6 +46,7 @@
     "check:parse-once": "node scripts/statebloom-guards/parse-once.mjs",
     "check:size-budget": "node scripts/statebloom-guards/size-budget.mjs",
     "bench": "node benchmarks/run.mjs",
+    "bench:interactions": "node benchmarks/interactions/run.mjs",
     "bench:gate": "node benchmarks/gate/timing.mjs",
     "bench:baseline": "node benchmarks/update-baseline.mjs",
     "check:benchmark-counts": "node benchmarks/gate/counts.mjs",

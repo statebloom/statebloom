@@ -3,8 +3,10 @@
 // through this module, so there is one definition of every number.
 //
 // A results file holds `samples`: `{ round, library, benchmark, values }`, where `benchmark` is an
-// id of `UNITS` (config.mjs). Lower is better for every one of them.
+// id of `UNITS` (config.mjs) or, in a run of the interactions, of `INTERACTION_UNITS`
+// (../interactions/config.mjs). Lower is better for every one of them.
 
+import { INTERACTION_UNITS } from '../interactions/config.mjs';
 import {
   COMPARISON,
   FAST_RULE,
@@ -60,7 +62,6 @@ export function statistics(results, library, benchmark) {
   if (values.length === 0) return undefined;
   const [q1, q3] = [quantile(values, 0.25), quantile(values, 0.75)];
   return {
-    unit: UNITS[benchmark],
     n: values.length,
     rounds: rounds.size,
     median: median(values),
@@ -126,7 +127,7 @@ export function summarize(results) {
     const benchmarks = {};
     for (const benchmark of Object.keys(UNITS)) {
       const stats = statistics(results, library, benchmark);
-      if (stats !== undefined) benchmarks[benchmark] = stats;
+      if (stats !== undefined) benchmarks[benchmark] = { unit: UNITS[benchmark], ...stats };
     }
     if (Object.keys(benchmarks).length === 0) continue;
     const complete = Object.keys(UNITS).every((id) => id in benchmarks);
@@ -147,6 +148,20 @@ export function summarize(results) {
     verdict: complete ? verdict(libraries) : null,
     libraries,
   };
+}
+
+/**
+ * The statistics of a run of the interactions: per measured value its unit, the CPU rate it was taken
+ * at, the median and the spread.
+ */
+export function interactionStatistics(results) {
+  return Object.fromEntries(
+    Object.entries(INTERACTION_UNITS).map(([id, unit]) => {
+      const [scenario] = id.split('.');
+      const { cpuRate } = results.settings.scenarios[scenario];
+      return [id, { unit, cpuRate, ...statistics(results, SUBJECT, id) }];
+    })
+  );
 }
 
 /** The verdict as lines for a terminal. */

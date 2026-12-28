@@ -5,5 +5,5 @@
     "incremental": false,
     "types": []
   },
-  "include": ["statebloom/src/**/*.ts", "gate/*.ts"]
+  "include": ["statebloom/src/**/*.ts", "gate/*.ts", "interactions/src/*.ts"]
 }

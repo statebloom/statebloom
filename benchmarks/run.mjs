@@ -17,7 +17,6 @@
 //   --restart      discard an unfinished measured run instead of continuing it
 // Exit: 0 done; 1 the machine is not quiet; 2 bad usage or a failure.
 
-import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -34,7 +33,8 @@ import {
   UPSTREAM,
   WORK_DIR,
 } from './harness/config.mjs';
-import { collectFacts, describeEnvironment, gitSha, judge } from './harness/preflight.mjs';
+import { admit, measureUnits, refuse, resultsName } from './harness/measured-run.mjs';
+import { describeEnvironment, gitSha } from './harness/preflight.mjs';
 import { openRun, writeJson } from './harness/run-store.mjs';
 import { estimateDuration, schedule } from './harness/schedule.mjs';
 import { describeVerdict, summarize } from './harness/summary.mjs';
@@ -84,31 +84,13 @@ function parseCommand(argv) {
   };
 }
 
-function refuse(reasons) {
-  console.error('bench: this machine is not ready for a measured run:');
-  for (const reason of reasons) console.error(`  - ${reason}`);
-  return 1;
-}
-
-/** Waits for the load of the build and the checks to drain; the reasons left after 15 minutes. */
-async function waitUntilQuiet() {
-  for (let waited = 0; ; waited += 1) {
-    const reasons = judge(collectFacts());
-    if (reasons.length === 0 || waited === 30) return reasons;
-    if (waited === 0) say('waiting for the load of the preparation to drain');
-    await new Promise((resolve) => setTimeout(resolve, 30_000));
-  }
-}
-
 async function main(argv) {
   const { kind, libraries, headless, restart } = parseCommand(argv);
   const measured = kind === 'measured';
   const settings = measured ? MEASURED : SMOKE;
   if (measured) {
-    const reasons = judge(collectFacts());
-    if (reasons.length > 0) return refuse(reasons);
-    // Keeps the display and the machine awake for as long as this process lives.
-    spawn('caffeinate', ['-dims', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
+    const reasons = admit();
+    if (reasons.length > 0) return refuse('bench', reasons);
   }
 
   say(`preparing js-framework-benchmark ${UPSTREAM.tag} and Chrome ${CHROME_VERSION}`);
@@ -134,33 +116,15 @@ async function main(argv) {
 
     const extra = await additionalRuns();
     const units = schedule({ seed: header.seed, settings, libraries, additionalRuns: extra });
-    if (done.length > 0) say(`continuing after ${done.length} of ${units.length} units`);
-    if (measured) {
-      const reasons = await waitUntilQuiet();
-      if (reasons.length > 0) return refuse(reasons);
-    }
-    let round = 0;
-    for (const unit of units.slice(done.length)) {
-      if (measured && unit.round !== round) {
-        const facts = collectFacts();
-        const reasons = judge(facts, { midRun: true });
-        if (reasons.length > 0) {
-          say(`stopped before round ${unit.round}; the same command continues from here`);
-          return refuse(reasons);
-        }
-        round = unit.round;
-        run.recordPreflight({ round, at: new Date().toISOString(), ...facts });
-      }
-      const started = performance.now();
-      let samples;
-      try {
-        samples = await measure({ unit, server, chrome, headless, logFile });
-      } catch (error) {
-        throw new Error(`${unit.library} ${unit.benchmark}: ${error.message}`, { cause: error });
-      }
-      run.recordUnit({ ...unit, durationMs: Math.round(performance.now() - started), samples });
-      say(`${unit.id}/${units.length} round ${unit.round} ${unit.benchmark} ${unit.library}`);
-    }
+    const stopped = await measureUnits({
+      run,
+      units,
+      measured,
+      say,
+      nameOf: ({ benchmark, library }) => `${benchmark} ${library}`,
+      measure: (unit) => measure({ unit, server, chrome, headless, logFile }),
+    });
+    if (stopped.length > 0) return refuse('bench', stopped);
 
     if (!measured) {
       const plan = schedule({
@@ -179,6 +143,7 @@ async function main(argv) {
     const { identity, ...rest } = header;
     const results = {
       schema: 1,
+      suite: 'timing',
       kind,
       ...rest,
       finishedAt: new Date().toISOString(),
@@ -199,9 +164,7 @@ async function main(argv) {
     };
     const summary = summarize(results);
     const outDir = measured ? RESULTS_DIR : runDir;
-    const name = measured
-      ? `${results.finishedAt.slice(0, 16).replace(':', '')}-${results.git.sha.slice(0, 7)}`
-      : 'smoke';
+    const name = measured ? resultsName(results) : 'smoke';
     mkdirSync(outDir, { recursive: true });
     const file = join(outDir, `${name}.json`);
     writeJson(file, results);

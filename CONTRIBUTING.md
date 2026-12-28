@@ -351,7 +351,11 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
   `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
   intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
   it writes; a baseline changed any other way fails `pnpm check`.
-- CI never measures time. `pnpm bench` does, on a quiet Mac. Do not run it on a machine in use.
+- CI also runs `pnpm bench:interactions --smoke`, which plays five interactions with real components
+  and checks what the page shows at the end of each. A change of the text or markup it reads updates
+  `benchmarks/interactions/`.
+- CI never measures time. `pnpm bench` and `pnpm bench:interactions` do, on a quiet Mac. Do not run
+  them on a machine in use.
 
 A benchmark number in a README or on the docs site belongs in a generated region
 (`pnpm check:benchmark-published`).

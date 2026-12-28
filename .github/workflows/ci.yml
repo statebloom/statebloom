@@ -270,7 +270,7 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs six real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs seven real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
@@ -294,6 +294,11 @@ jobs:
     #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
     #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
     #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
+    #   - bench:interactions --smoke plays five interactions with real components and the default store
+    #     in Chromium (benchmarks/README.md, "Interactions") and checks what the page shows before and
+    #     after each input. It prints and records no time. Remedy: fix the interaction it names, or,
+    #     when the page now shows something else on purpose, the expected text in
+    #     benchmarks/interactions/driver.mjs.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in
@@ -321,6 +326,7 @@ jobs:
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
       - run: pnpm run check:benchmark-counts
+      - run: pnpm run bench:interactions --smoke
 
   changes:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when

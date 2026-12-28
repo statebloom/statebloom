@@ -204,7 +204,7 @@ requests nothing from another origin. `pnpm check:gallery` builds the component 
 `pnpm smoke:create-statebloom` packs the packages, scaffolds the application and the `--minimal` project from them and runs both.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
 pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
-`check:create-statebloom-nobuild` and `check:benchmark-counts` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
+`check:create-statebloom-nobuild`, `check:benchmark-counts` and `bench:interactions --smoke` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 

@@ -92,6 +92,12 @@ importers:
 
   benchmarks:
     dependencies:
+      '@statebloom/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@statebloom/local-first':
+        specifier: workspace:*
+        version: link:../packages/local-first
       '@statebloom/ui':
         specifier: workspace:*
         version: link:../packages/ui
