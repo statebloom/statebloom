@@ -915,7 +915,8 @@ export abstract class FormAssociatedElement<
   }
 
   /**
-   * The submission value stored after a successful submit. A string commit value is submitted as
+   * The submission value from a valid submit on, until the draft changes or the commit fails: the
+   * draft is then the value again. A string commit value is submitted as
    * the raw string and a bigint as its decimal string, the way a native control submits its value;
    * any other value as JSON (see {@link serializeFormValue}). The restorable state is unaffected:
    * it stays {@link restorableState} of the draft.
@@ -1079,6 +1080,7 @@ export abstract class FormAssociatedElement<
       await this.commitValue(parsed.data, configuration);
     } catch (error) {
       failed = true;
+      this.refreshFormValue(); // nothing was committed, so the form submits the draft again
       // The generic message is set first, so it stays the fallback if `commitFailed` returns no
       // issues, or throws, which rejects this handler and leaves that error visible.
       this.formLevelIssue = SAVE_FAILED;
