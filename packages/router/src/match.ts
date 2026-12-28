@@ -304,7 +304,9 @@ function execCompiled({ regex, paramNames }: CompiledPath, pathname: string): Pa
 
 /** `path` without its trailing slashes; the root stays `'/'`. */
 function trimTrailingSlashes(path: string): string {
-  return path.replace(/\/+$/, '') || '/';
+  let end = path.length;
+  while (path[end - 1] === '/') end -= 1;
+  return path.slice(0, end) || '/';
 }
 
 function matchBranch<TDepKey extends string>(
