@@ -281,6 +281,23 @@ const harness = {
     await killed.promise;
     return resolved;
   },
+  /** Emits a write and gives its id, once the worker has stored it. */
+  async emit(): Promise<string> {
+    const id = crypto.randomUUID();
+    await opened().emit({
+      id,
+      entityTable: 'notes',
+      entityId: crypto.randomUUID(),
+      change: { title: 'a note' },
+      expectedRevision: 0,
+      auditLabel: 'note.create',
+      ts: 1,
+    });
+    return id;
+  },
+  flush: () => opened().flush(),
+  /** How many writes have no answer from the server. */
+  pending: async (): Promise<number> => (await opened().syncState()).pending,
   /** The ids of the writes an `online` store's server received. */
   sent: () => sent,
   /** The names in the directory `path` of the origin private file system. */
