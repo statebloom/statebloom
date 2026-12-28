@@ -238,6 +238,8 @@ export class SliderElement
   extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(sliderDeclaration))
 {
   readonly #baseId = `sb-slider-${(sliderSeq += 1)}-thumb`;
+  /** The `pointerId` of the gesture in flight. Another pointer is ignored until it ends. */
+  #pointer: number | null = null;
   /** The thumb a pointer drags. */
   #dragging: 0 | 1 | null = null;
   /** The value when the pointer gesture began. */
@@ -266,6 +268,12 @@ export class SliderElement
 
   protected override get formAnchor(): HTMLElement | null {
     return this.focusTarget;
+  }
+
+  public override disconnectedCallback(): void {
+    // A move or removal releases the pointer capture, and the track hears nothing of it.
+    this.#endDrag();
+    super.disconnectedCallback();
   }
 
   protected override formDisabledChanged(): void {
@@ -372,6 +380,7 @@ export class SliderElement
    * moving it: the disabled check otherwise only runs at the start of a gesture. Pointer capture is
    * released by the browser on the pointer's own `pointerup`. */
   #endDrag(): void {
+    this.#pointer = null;
     this.#dragging = null;
     this.#pendingAt = null;
     this.#gestureStart = null;
@@ -479,6 +488,8 @@ export class SliderElement
   readonly #onPointerDown = (event: PointerEvent): void => {
     if (this.isDisabled() || event.button !== 0) return;
     event.preventDefault();
+    if (this.#pointer !== null && this.#pointer !== event.pointerId) return;
+    this.#pointer = event.pointerId;
     try {
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     } catch {
@@ -509,7 +520,7 @@ export class SliderElement
 
   readonly #onPointerMove = (event: PointerEvent): void => {
     // A hover move with no gesture must not force a layout read.
-    if (this.#dragging === null && this.#pendingAt === null) return;
+    if (event.pointerId !== this.#pointer) return;
     const raw = this.#valueFromClientX(event.clientX);
     if (this.#dragging !== null) {
       this.#move(this.#dragging, raw);
@@ -520,9 +531,10 @@ export class SliderElement
     }
   };
 
-  /** The end of a pointer gesture commits what its moves set. */
+  /** The end of a pointer gesture commits what its moves set. Losing the capture is one too: the track may not
+   * hear of the `pointerup` any more. */
   readonly #onPointerUp = (event: PointerEvent): void => {
-    if (this.#dragging === null && this.#pendingAt === null) return;
+    if (event.pointerId !== this.#pointer) return;
     const start = this.#gestureStart;
     this.#endDrag();
     try {
@@ -640,6 +652,7 @@ export class SliderElement
         class=${cn(trackBase, this.rootClass)}
         data-slider-track
         ?data-disabled=${this.isDisabled()}
+        @lostpointercapture=${this.#onPointerUp}
         @pointercancel=${this.#onPointerUp}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}
