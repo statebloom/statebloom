@@ -1191,9 +1191,10 @@ export class DatePickerElement
     // moment the user resumes typing, in either field, since a pair-level fault belongs to both.
     if (this.#rangeEntryError !== null) {
       this.#rangeEntryError = null;
-      this.syncForm();
       this.requestUpdate();
     }
+    // Not only for the error: emptying or filling one field changes whether the pair is complete.
+    this.syncValidity();
   }
 
   readonly #onRangeStartInput = (event: Event): void => {
@@ -1203,6 +1204,16 @@ export class DatePickerElement
   readonly #onRangeEndInput = (event: Event): void => {
     this.#onRangeEntryInput('end', event);
   };
+
+  /** The empty field of a pair that was typed in and has one date only. The form cannot be submitted
+   * meanwhile: the picker still holds what it held before. */
+  #missingField(): HTMLElement | null {
+    if (this.#rangeStartDraft === null && this.#rangeEndDraft === null) return null;
+    const noStart = this.#rangeEntryValue('start').trim() === '';
+    const noEnd = this.#rangeEntryValue('end').trim() === '';
+    if (noStart === noEnd) return null;
+    return this.querySelector(noStart ? '[data-dp-input-start]' : '[data-dp-input-end]');
+  }
 
   /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
   readonly #onRangeEntryChange = (event: Event): void => {
@@ -1501,12 +1512,17 @@ export class DatePickerElement
     return this.#secret;
   }
 
-  /** A rejected typed entry makes the field invalid, so a form cannot be submitted silently while the
-   * field visibly disagrees with the value it would post. A committed date outside `min` and `max` is
+  /** Typed text that cannot be committed, a rejected one or half a range, makes the field invalid, so a
+   * form cannot be submitted silently while the field visibly disagrees with the value it would post.
+   * Half a range is reported before it shows a message (D3 in the file header). A committed date outside `min` and `max` is
    * reported as a native date field does. */
   protected override formViolation(): ConstraintViolation | null {
     const message = this.#rejectionMessage();
     if (message !== null) return { flags: { customError: true }, message };
+    const anchor = this.#missingField();
+    if (anchor !== null) {
+      return { anchor, flags: { customError: true }, message: this.text.incompleteRange };
+    }
     const date = this.#date;
     const range = this.#range;
     const dates = range ? [range.start, range.end] : date ? [date] : [];
