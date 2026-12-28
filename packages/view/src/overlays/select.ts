@@ -515,7 +515,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   /** After an item leaves, drop any selected value no registered item carries any more, so the form
    * value and the trigger label cannot disagree (the trigger shows the placeholder for an
-   * unresolvable value). Deferred to a microtask because a keyed re-order or a move of the
+   * unresolvable value), and likewise the highlight, so `aria-activedescendant` names no removed
+   * option. Deferred to a microtask because a keyed re-order or a move of the
    * whole select unregisters and re-registers its items synchronously within the same task; only a
    * value still unmatched afterwards is really gone. No `change` event: this is not a user commit. */
   #scheduleReconcile(): void {
@@ -524,10 +525,12 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     queueMicrotask(() => {
       this.#reconcilePending = false;
       if (!this.isConnected) return;
+      const highlighted = this.#highlightedSig.peek();
+      if (highlighted !== null && !this.#itemsByValue.has(highlighted)) {
+        this.#highlightedSig.set(null);
+      }
       const selected = this.#selectedSig.peek();
-      const present = new Set<string>();
-      for (const item of this.#items) present.add(item.value());
-      const kept = selected.filter((value) => present.has(value));
+      const kept = selected.filter((value) => this.#itemsByValue.has(value));
       if (kept.length === selected.length) return;
       this.#show(kept);
     });

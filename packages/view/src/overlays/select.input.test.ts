@@ -108,3 +108,23 @@ describe('Select: the trigger tab stop', () => {
     expect(select.querySelector('sb-select-trigger')!.getAttribute('tabindex')).toBe(expected);
   });
 });
+
+describe('Select: the highlighted option is removed', () => {
+  it('stops naming it in aria-activedescendant', async () => {
+    const { select, trigger } = mount(LETTERS, 'value="b"');
+    await userEvent.click(trigger);
+    select.querySelector('sb-select-item[value="b"]')!.remove();
+    await Promise.resolve();
+    expect(highlighted(trigger)).toBeNull();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(highlighted(trigger)).toBe('a');
+  });
+
+  it('keeps the highlight of an option that a reorder moves', async () => {
+    const { content, trigger } = mount(LETTERS, 'value="b"');
+    await userEvent.click(trigger);
+    content.prepend(content.querySelector('sb-select-item[value="b"]')!);
+    await Promise.resolve();
+    expect(highlighted(trigger)).toBe('b');
+  });
+});
