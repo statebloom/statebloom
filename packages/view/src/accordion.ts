@@ -16,7 +16,7 @@
 // (`closestAccordionItem`), never by tag.
 //
 // Pattern: WAI-ARIA APG "Accordion". Each trigger is `role="button"` with `aria-expanded` and
-// `aria-controls`; each panel is `role="region"` with `aria-labelledby`. The Root has no role. The
+// `aria-controls`; each open panel is `role="region"` with `aria-labelledby`. The Root has no role. The
 // consumer wraps each trigger in its own heading element; this module renders none.
 //
 // Keyboard: every trigger stays in the tab order (`tabindex="0"`, `-1` only while disabled); no
@@ -771,7 +771,7 @@ function supportsHiddenUntilFound(): boolean {
 }
 
 /**
- * A single panel. `role="region"` + `aria-labelledby`, `hidden` when closed, and the `:state(open)`
+ * A single panel. `role="region"` + `aria-labelledby` while open, `hidden` when closed, and the `:state(open)`
  * custom state. No animation; reduced-motion reasoning: packages/view/DESIGN.md.
  *
  * Structural display default: a panel owns `display: block`, open or closed. A custom
@@ -795,7 +795,6 @@ export class AccordionPanelElement extends AccordionPartElement {
 
   protected override onContext(): () => void {
     this.#bindItem();
-    this.ariaDefaults.set('role', 'region');
     this.setAttribute('data-accordion-panel', '');
     itemUpgradeListeners.set(this, () => this.#bindItem());
     // `beforematch` fires just before the UA reveals a `hidden="until-found"` element for
@@ -819,12 +818,16 @@ export class AccordionPanelElement extends AccordionPartElement {
 
   protected override sync(context: AccordionContext): void {
     const item = this.#itemSig();
-    if (item) this.setAttribute('aria-labelledby', item.triggerId);
     const value = item?.value ?? '';
     const expanded = context.expandedValues().includes(value);
-    // `hidden="until-found"` (not plain `hidden`) while collapsed keeps the panel out of layout and
-    // AT exposure while leaving it reachable to the browser's find-in-page search (rationale and
-    // engine support: packages/view/DESIGN.md, `accordion.ts`).
+    // The browser keeps the box of a `hidden="until-found"` element in the accessibility tree, so a
+    // collapsed panel with a role or a name would be an empty landmark.
+    this.ariaDefaults.set('role', expanded ? 'region' : null);
+    if (item && expanded) this.setAttribute('aria-labelledby', item.triggerId);
+    else if (item) this.removeAttribute('aria-labelledby');
+    // `hidden="until-found"` (not plain `hidden`) while collapsed hides the content from view and from
+    // assistive technology while leaving it reachable to the browser's find-in-page search (rationale
+    // and engine support: packages/view/DESIGN.md, `accordion.ts`).
     const untilFound = supportsHiddenUntilFound();
     if (expanded) {
       this.removeAttribute('hidden');

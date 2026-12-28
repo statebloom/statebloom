@@ -65,9 +65,11 @@ and `opacity` are safe.
 
 A collapsed panel uses `hidden="until-found"`. An accordion is the case `until-found` exists for:
 content the user expects find-in-page (Cmd/Ctrl+F) to reach. Plain `hidden` removes an element from
-find-in-page search; `until-found` keeps it out of assistive-technology exposure and out of paint
-(the user agent applies `content-visibility: hidden`, not `display: none`) while leaving it
-searchable. The browser fires `beforematch` just before revealing the panel, and the panel turns that
+find-in-page search; `until-found` keeps its content out of assistive-technology exposure and out of
+paint (the user agent applies `content-visibility: hidden`, not `display: none`) while leaving it
+searchable. Only the content: the panel itself keeps its box and stays in the accessibility tree, where
+a role or a name would make it an empty landmark. So the panel has `role="region"` and
+`aria-labelledby` only while it is open. The browser fires `beforematch` just before revealing the panel, and the panel turns that
 into `context.reveal(value)`, which opens the item as a click on its trigger does: single-mode
 exclusivity, controlled `value`/`values` and the `change` event behave the same. It has an entry of its
 own because the browser shows the panel whatever the page does, so a disabled accordion must open the

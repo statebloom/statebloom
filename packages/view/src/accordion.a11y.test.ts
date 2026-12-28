@@ -6,7 +6,7 @@
 // emission, and the motion-neutral toggle (the primitive never applies a layout/height style). Plain
 // DOM assertions, no @testing-library.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, server, userEvent } from 'vitest/browser';
 import { renderSnapshot } from '@statebloom/testing';
 import { AccordionElement, defineAccordion } from './accordion.js';
 import type { CompoundHostElement } from './compound-host-element.js';
@@ -78,7 +78,7 @@ function mount(options: MountOptions = {}): Mounted {
 
   const items = Array.from(el.querySelectorAll<CompoundHostElement>('[data-accordion-item]'));
   const triggers = Array.from(el.querySelectorAll<CompoundHostElement>('[role="button"]'));
-  const panels = Array.from(el.querySelectorAll<CompoundHostElement>('[role="region"]'));
+  const panels = Array.from(el.querySelectorAll<CompoundHostElement>('[data-accordion-panel]'));
   return { changes, el, items, panels, triggers };
 }
 
@@ -114,7 +114,7 @@ describe('Accordion — `disabled` property of the Root and a trigger', () => {
 
 describe('Accordion — parts + context wiring', () => {
   it('wires role/aria on trigger + panel, paired by id', () => {
-    const { triggers, panels } = mount();
+    const { triggers, panels } = mount({ type: 'multiple', value: 'a,b,c' });
     expect(triggers).toHaveLength(3);
     expect(panels).toHaveLength(3);
     for (const [i, trigger] of triggers.entries()) {
@@ -566,6 +566,71 @@ describe('Accordion — isolation', () => {
     first.triggers[0]!.click();
     expect(first.el.value).toBe('a');
     expect(second.el.value).toBe('');
+  });
+});
+
+describe('Accordion — the region role follows the open state', () => {
+  const regions = (): (string | null)[] =>
+    page
+      .getByRole('region')
+      .elements()
+      .map((region) => region.textContent);
+
+  /** Name of each region in the tree Chromium gives to assistive technology. */
+  async function computedRegions(): Promise<unknown[]> {
+    const session = cdp() as unknown as {
+      send(method: string, params?: object): Promise<Record<string, any>>;
+    };
+    const { frameTree } = await session.send('Page.getFrameTree');
+    const names: unknown[] = [];
+    for (const { frame } of [frameTree, ...(frameTree.childFrames ?? [])]) {
+      const { nodes } = await session.send('Accessibility.getFullAXTree', { frameId: frame.id });
+      for (const { ignored, name, role } of nodes) {
+        if (!ignored && role?.value === 'region') names.push(name?.value);
+      }
+    }
+    return names;
+  }
+
+  it('only an open panel is a region, named by its trigger', async () => {
+    const { panels, triggers } = mount({ collapsible: true, value: 'b' });
+    expect(regions()).toEqual(['Content B']);
+    expect(page.getByRole('region', { name: 'Section B' }).query()).toBe(panels[1]);
+    expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
+    // A name on an element without a role would still put it in the accessibility tree.
+    expect(panels[0]!.hasAttribute('aria-labelledby')).toBe(false);
+
+    triggers[0]!.click();
+    expect(regions()).toEqual(['Content A']);
+    expect(page.getByRole('region', { name: 'Section A' }).query()).toBe(panels[0]);
+    expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+
+    triggers[0]!.click();
+    expect(regions()).toEqual([]);
+  });
+
+  it.runIf(server.browser === 'chromium')(
+    'the browser computes a region for an open panel only',
+    async () => {
+      const { triggers } = mount({ collapsible: true, value: 'b' });
+      expect(await computedRegions()).toEqual(['Section B']);
+      triggers[1]!.click();
+      expect(await computedRegions()).toEqual([]);
+    }
+  );
+
+  it('a role the author wrote stays on a collapsed panel', () => {
+    document.body.innerHTML = `
+      <sb-accordion collapsible>
+        <sb-accordion-item value="a">
+          <sb-accordion-trigger>A</sb-accordion-trigger>
+          <sb-accordion-panel role="group">Text</sb-accordion-panel>
+        </sb-accordion-item>
+      </sb-accordion>`;
+    const panel = document.querySelector('sb-accordion-panel')!;
+    expect(panel.getAttribute('role')).toBe('group');
+    document.querySelector('sb-accordion-trigger')!.click();
+    expect(panel.getAttribute('role')).toBe('group');
   });
 });
 
