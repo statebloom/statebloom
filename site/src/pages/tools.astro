@@ -46,7 +46,9 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
     When you edit a component's template, handlers, controllers or <code>state</code>, the dev server
     swaps the new code into the elements already on the page and keeps their state. A change to the
     names in <code>props</code> or <code>properties</code> reloads the page instead, because a live
-    element's properties and observed attributes are fixed when it is created. The page also reloads
+    element's properties and observed attributes are fixed when it is created. A new default in
+    <code>properties</code> applies to elements created after the edit; the elements on the page keep
+    their values. The page also reloads
     when the edited module exports state it creates at module scope, such as
     <code>export const count = signal(0)</code>: keep shared state in its own module. At start-up the
     plugin checks the installed <code>@statebloom/view</code> against the version it was built for

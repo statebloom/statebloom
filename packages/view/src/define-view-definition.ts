@@ -33,7 +33,8 @@ let syntheticViewCounter = 0;
  * mistakes happen: a leading digit, whitespace, a dot/colon, or an empty name. */
 const CSS_CUSTOM_IDENT = /^-{0,2}[A-Za-z_\P{ASCII}][\w\P{ASCII}-]*$/u;
 
-/** Everything one `defineView` call's instances share, resolved once at definition time. */
+/** Everything one `defineView` call's instances share, resolved once at definition time. A hot update
+ * replaces the four members that are not `readonly`, so read those off the definition at each use. */
 export interface ViewDefinition<
   S,
   P extends ViewProps,
@@ -62,19 +63,20 @@ export interface ViewDefinition<
   readonly observedAttributes: readonly string[];
   /** The declared `props` entries, in declaration order. */
   readonly propEntries: readonly [keyof P & string, ViewPropEntry][];
-  /** The declared rich, property-only inputs, in declaration order. */
-  readonly propertyEntries: readonly [string, unknown][];
+  /** The declared rich, property-only inputs, in declaration order. A hot update changes only the
+   * defaults, which seed new elements. */
+  propertyEntries: readonly [string, unknown][];
   /** Input/state names whose values the inspector's peek must redact. */
-  readonly redactSet: ReadonlySet<string>;
+  redactSet: ReadonlySet<string>;
   /** Prop keys whose declaration opted into property→attribute reflection. */
   readonly reflectSet: ReadonlySet<keyof P & string>;
-  readonly schedule: UpdateScheduler;
+  schedule: UpdateScheduler;
   /** Keys the shared render-metrics registry and names the element in diagnostics. */
   readonly viewName: string;
 }
 
 /** The parts of a definition that do not depend on its type parameters beyond the prop keys:
- * everything except the swappable `activeOptions`. What the input, inspection and event helpers read. */
+ * everything except `activeOptions`. What the input, inspection and event helpers read. */
 export type ViewInputDefinition<P extends ViewProps> = Omit<
   ViewDefinition<unknown, P, ViewProperties, ViewEvents, ViewCssStates>,
   'activeOptions'
@@ -100,7 +102,7 @@ export function resolveViewDefinition<
   C extends ViewCssStates,
 >(options: DefineViewOptions<S, P, R, E, C>): ViewDefinition<S, P, R, E, C> {
   const propMaps = resolvePropMaps(options.props);
-  // Rich, property-only inputs. Captured once per definition, like the prop maps above.
+  // Rich, property-only inputs, captured like the prop maps above.
   const propertyEntries = Object.entries(options.properties ?? {}) as [string, unknown][];
   assertInputChannels(propMaps.propEntries, propertyEntries);
   // Declared custom events, captured once per definition like the prop maps above. This map is
@@ -133,7 +135,7 @@ export function resolveViewDefinition<
     eventEntries,
     eventDeclarationOf: new Map<string, ViewEventDeclaration<unknown>>(eventEntries),
     cssStateEntries,
-    // Shared across instances, like the prop maps above: resolved once so every instance's render
+    // Shared across instances, like the prop maps above, so every instance's render
     // commit goes through the same scheduler (or the synchronous default when the option is
     // omitted).
     schedule: options.schedule ?? synchronousSchedule,

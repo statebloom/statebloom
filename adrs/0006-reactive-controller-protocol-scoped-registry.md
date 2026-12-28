@@ -185,6 +185,8 @@ class cannot be replaced and re-running the module creates a new one:
 - **Mechanism.** The generated class stays registered and reads its options through a mutable
   reference. When an edited module calls `defineView` with the same tag, the hook swaps that reference
   and re-renders the live instances in place, keeping compatible state. `defineElement` is not called.
+  A changed `schedule` or `devtools.redact` takes effect with the swap, and a changed `properties`
+  default for elements created after it: live ones keep their value.
 - **Opt-in.** The swap happens only after `installDefineViewHotReload()` runs, which the plugin injects
   in the dev server. Without it, a repeated `defineView` with one tag throws as described above. With
   it, a repeated tag is read as an edit of the same component, including when two components have

@@ -525,6 +525,106 @@ describe('defineView HMR — controllers attached outside state()', () => {
   });
 });
 
+describe('defineView HMR — schedule, properties defaults and devtools.redact (#924)', () => {
+  type Schedule = (flush: () => void) => void;
+
+  const counter = (tag: `${string}-${string}`, gen: number, schedule?: Schedule) => ({
+    tag,
+    ...(schedule && { schedule }),
+    state: () => ({ n: signal(0) }),
+    template: ({ n }: { n: Signal<number> }) => html`
+      <button class="v" @click=${() => n.set(n() + 1)}>gen${gen}:${n()}</button>
+    `,
+  });
+
+  it('commits through a scheduler that is added, replaced or removed', () => {
+    const tag = freshTag();
+    defineView(counter(tag, 1));
+    const el = document.createElement(tag);
+    document.body.append(el);
+
+    const first: Array<() => void> = [];
+    const added = applyDefineViewHotUpdate(
+      tag,
+      counter(tag, 2, (flush) => first.push(flush))
+    );
+    expect(added.kind).toBe('swapped');
+    expect(first).toHaveLength(1);
+    expect(text(el)).toBe('gen1:0');
+    first.shift()!();
+    expect(text(el)).toBe('gen2:0');
+    el.querySelector('button')!.click();
+    expect(text(el)).toBe('gen2:0');
+
+    // The commit of that click is still with the first scheduler, which is not waited for.
+    const second: Array<() => void> = [];
+    applyDefineViewHotUpdate(
+      tag,
+      counter(tag, 3, (flush) => second.push(flush))
+    );
+    expect([first.length, second.length]).toEqual([1, 1]);
+    second.shift()!();
+    expect(text(el)).toBe('gen3:1');
+
+    applyDefineViewHotUpdate(tag, counter(tag, 4));
+    expect(text(el)).toBe('gen4:1');
+    el.querySelector('button')!.click();
+    expect(text(el)).toBe('gen4:2');
+    expect([first.length, second.length]).toEqual([1, 0]);
+    first.shift()!(); // a commit that arrives late changes nothing
+    expect(text(el)).toBe('gen4:2');
+  });
+
+  it('gives a new `properties` default to new elements and leaves live values alone', () => {
+    const tag = freshTag();
+    const heading = (value: string) => ({
+      tag,
+      properties: { heading: value },
+      state: () => ({}),
+      template: (_s: object, inputs: { heading: () => string }) =>
+        html`<span class="v">${inputs.heading()}</span>`,
+    });
+    defineView(heading('old'));
+    const live = document.createElement(tag);
+    document.body.append(live);
+
+    expect(applyDefineViewHotUpdate(tag, heading('new')).kind).toBe('swapped');
+    const created = document.createElement(tag);
+    document.body.append(created);
+    expect(text(created)).toBe('new');
+    expect(text(live)).toBe('old');
+  });
+
+  it('redacts an input and a state field added to `devtools.redact`', () => {
+    installDefineViewProfiler();
+    try {
+      const tag = freshTag();
+      const view = (redact: readonly string[]) => ({
+        tag,
+        devtools: { redact },
+        properties: { token: 'input' },
+        state: () => ({ secret: signal('state') }),
+        template: () => html``,
+      });
+      defineView(view([]));
+      document.body.append(document.createElement(tag));
+      const target = getInspectableComponents().find((c) => c.name === tag)!;
+      expect(target.peekInput('token')).toEqual({ kind: 'value', value: 'input' });
+
+      expect(applyDefineViewHotUpdate(tag, view(['secret', 'token'])).kind).toBe('swapped');
+      expect(target.peekInput('token')).toEqual({ kind: 'redacted' });
+      expect(target.peekState('secret')).toEqual({ kind: 'redacted' });
+
+      applyDefineViewHotUpdate(tag, view([]));
+      expect(target.peekState('secret')).toEqual({ kind: 'value', value: 'state' });
+    } finally {
+      installDefineViewProfiler(false);
+      resetInspectables();
+      resetRenderStats();
+    }
+  });
+});
+
 describe('defineView HMR — explicit fallback (AC3/AC8 incompatible, AC6 fallback)', () => {
   it('falls back to a full reload when the declared props keys change', () => {
     const tag = freshTag();
