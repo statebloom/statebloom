@@ -249,7 +249,7 @@ describe('scan-forbidden allowlist', () => {
     const root = fixture({ ...CLEAN, [ALLOW]: 'README.md\tacme-1\tA reason.\n' });
     const result = scan([root], PATTERNS);
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain(`${ALLOW} has a stale row for a private rule.`);
+    expect(result.stdout).toContain(`${ALLOW}: [stale-allow] a row for a private or unknown rule`);
     expect(result.out).not.toContain('acme-1');
     expect(scan(['--public-only', root]).status).toBe(0);
   });
@@ -259,7 +259,9 @@ describe('scan-forbidden allowlist', () => {
     const result = scan([root], PATTERNS);
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('[stale-allow]');
-    expect(result.out).not.toContain('acme-1');
+    expect(scan(['--show-private', root], PATTERNS).stdout).toContain(
+      `${ALLOW}:1: [stale-allow] README.md [forein-issue] has no finding`
+    );
   });
 
   it('says nothing about a private row under --allow-stale, stale or not', () => {

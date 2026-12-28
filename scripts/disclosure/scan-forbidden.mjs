@@ -20,7 +20,7 @@
 //
 // Output: one `path:line: [rule-id] text` line per finding of a built-in rule, the line trimmed to
 // 140 characters. For the private rules it says at most that one matched, or that an allowlist row
-// for one is stale: never the text, the place, the id, or how many findings or rules there are. A
+// for a private or unknown one is stale: never the text, the place, the id, or how many findings or rules there are. A
 // rule's pattern is never printed, and neither is the content of a malformed line.
 //
 // FORBIDDEN_PATTERNS holds one rule per line, `<id><TAB>/<regex>/<flags>`; blank lines and lines
@@ -202,7 +202,7 @@ export function main(argv, env = process.env) {
   }
   if (shownStale.length < stale.length) {
     console.log(
-      `${allow.name} has a stale row for a private rule. A maintainer can see which with --show-private, locally.`
+      `${allow.name}: [stale-allow] a row for a private or unknown rule has no finding. A maintainer can see which with --show-private, locally.`
     );
   }
 
