@@ -74,6 +74,16 @@ export function takeRanks(
   return left;
 }
 
+/** The set that ranges from outside the list name, which may be unordered or overlap. */
+export function fromRanges(ranges: readonly SelectedRange[]): RankRanges {
+  const edges: number[] = [];
+  for (const { end, start } of [...ranges].sort((a, b) => a.start - b.start)) {
+    if (start <= edges.at(-1)!) edges.push(Math.max(edges.pop()!, end));
+    else edges.push(start, end);
+  }
+  return edges;
+}
+
 /** The set as `onSelectionChange` reports it. */
 export function toRanges(ranges: RankRanges): SelectedRange[] {
   return ranges.flatMap((start, i) => (i % 2 === 0 ? [{ end: ranges[i + 1]!, start }] : []));
