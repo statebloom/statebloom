@@ -1,6 +1,6 @@
 // The avatar's image fallback, driven by the engine's own image loading.
 import './test-setup.js';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineAvatar, type AvatarElement } from './avatar.js';
 
 beforeAll(() => defineAvatar());
@@ -13,10 +13,20 @@ function mount(src: string): AvatarElement {
   return element;
 }
 
+/** Waits, for as long as the test may take, until the browser has loaded or refused the image just mounted in
+ * `element`, and the avatar has drawn what follows. */
+async function settled(element: AvatarElement, outcome: 'error' | 'load'): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<Event>();
+  element.querySelector('img')!.addEventListener(outcome, resolve, { once: true });
+  await promise;
+  await element.updateComplete;
+}
+
 describe('avatar with a real image load', () => {
   it('replaces an image that fails to load with the named initials', async () => {
     const element = mount('data:image/png;base64,AAAA');
-    await vi.waitFor(() => expect(element.querySelector('img')).toBeNull());
+    await settled(element, 'error');
+    expect(element.querySelector('img')).toBeNull();
     expect(element.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Maya Okafor');
     expect(element.textContent).toContain('MO');
   });
@@ -27,7 +37,8 @@ describe('avatar with a real image load', () => {
     )}`;
     const element = mount(src);
     const image = element.querySelector('img')!;
-    await vi.waitFor(() => expect(image.naturalWidth).toBe(48));
+    await settled(element, 'load');
+    expect(image.naturalWidth).toBe(48);
     expect(element.querySelector('img')).toBe(image);
     expect(image.getAttribute('src')).toBe(src);
   });
@@ -37,7 +48,8 @@ describe('avatar with a real image load', () => {
       'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
     );
     const image = element.querySelector('img')!;
-    await vi.waitFor(() => expect(image.naturalWidth).toBe(1));
+    await settled(element, 'load');
+    expect(image.naturalWidth).toBe(1);
     expect(element.querySelector('img')).toBe(image);
   });
 });
