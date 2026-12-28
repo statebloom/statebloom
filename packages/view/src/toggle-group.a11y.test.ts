@@ -4,6 +4,7 @@
 // APG toolbar keyboard model (arrows move focus only; Enter/Space activates the focused item —
 // unlike RadioGroup, where arrow movement selects in the same stroke).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { server, userEvent } from 'vitest/browser';
 import { renderSnapshot } from '@statebloom/testing';
 import type { CompoundHostElement } from './compound-host-element.js';
 import { defineToggleGroup, ToggleGroupElement } from './toggle-group.js';
@@ -281,6 +282,100 @@ describe('ToggleGroup — type="multiple"', () => {
       { value: 'left', values: ['left'] },
       { value: 'left', values: ['left', 'center'] },
     ]);
+  });
+});
+
+// Real key presses: only the browser moves focus on Tab, from the tabindexes it finds.
+describe('ToggleGroup — one Tab stop while focus moves inside', () => {
+  // macOS WebKit's plain Tab skips everything but text fields unless full keyboard access is on.
+  const option = server.browser === 'webkit' && server.platform === 'darwin';
+  async function tab({ shift = false } = {}): Promise<void> {
+    const keys = shift ? '{Shift>}{Tab}{/Shift}' : '{Tab}';
+    await userEvent.keyboard(option ? `{Alt>}${keys}{/Alt}` : keys);
+  }
+
+  function mountBetween(options: MountGroupOptions = {}): MountedGroup & {
+    after: HTMLElement;
+    before: HTMLElement;
+    stops(): number[];
+  } {
+    const mounted = mountGroup(options);
+    const [before, after] = ['before', 'after'].map((label) => {
+      const button = document.createElement('button');
+      button.textContent = label;
+      return button;
+    });
+    mounted.el.before(before!);
+    mounted.el.after(after!);
+    return {
+      ...mounted,
+      after: after!,
+      before: before!,
+      stops: () => mounted.toggles.flatMap((t, i) => (t.tabIndex === 0 ? [i] : [])),
+    };
+  }
+
+  it('ArrowRight, then Shift+Tab, reaches the element before the group', async () => {
+    const { before, stops, toggles } = mountBetween();
+    toggles[0]!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(toggles[1]);
+    expect(stops()).toEqual([1]);
+    await tab({ shift: true });
+    expect(document.activeElement).toBe(before);
+    // At rest again: Tab enters at the first toggle.
+    expect(stops()).toEqual([0]);
+    await tab();
+    expect(document.activeElement).toBe(toggles[0]);
+  });
+
+  it('ArrowLeft off the pressed toggle, then Tab, reaches the element after the group', async () => {
+    const { after, stops, toggles } = mountBetween({ value: 'right' });
+    toggles[2]!.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(toggles[1]);
+    expect(stops()).toEqual([1]);
+    await tab();
+    expect(document.activeElement).toBe(after);
+    await tab({ shift: true });
+    expect(document.activeElement).toBe(toggles[2]);
+  });
+
+  it('a click that unpresses keeps the Tab stop on the clicked toggle', async () => {
+    const { before, el, stops, toggles } = mountBetween();
+    toggles[2]!.style.padding = '10px';
+    // Beside the text: after a click on the text of any focusable element, a plain
+    // `<div tabindex="0">` included, WebKit's Shift+Tab stays on that element.
+    const position = { x: 3, y: 10 };
+    await userEvent.click(toggles[2]!, { position });
+    expect(el.value).toBe('right');
+    await userEvent.click(toggles[2]!, { position });
+    expect(el.value).toBe('');
+    expect(document.activeElement).toBe(toggles[2]);
+    expect(stops()).toEqual([2]);
+    await tab({ shift: true });
+    expect(document.activeElement).toBe(before);
+  });
+
+  it('Home and End carry the Tab stop along', async () => {
+    const { stops, toggles } = mountBetween({ value: 'center' });
+    toggles[1]!.focus();
+    await userEvent.keyboard('{End}');
+    expect(stops()).toEqual([2]);
+    await userEvent.keyboard('{Home}');
+    expect(stops()).toEqual([0]);
+  });
+
+  it('a focused toggle that is disabled or removed gives the Tab stop back', () => {
+    const { stops, toggles } = mountBetween({ value: 'right' });
+    toggles[1]!.focus();
+    expect(stops()).toEqual([1]);
+    toggles[1]!.setAttribute('disabled', '');
+    expect(stops()).toEqual([2]);
+    toggles[1]!.removeAttribute('disabled');
+    expect(stops()).toEqual([1]);
+    toggles[1]!.remove();
+    expect([0, 2].map((i) => toggles[i]!.tabIndex)).toEqual([-1, 0]);
   });
 });
 
