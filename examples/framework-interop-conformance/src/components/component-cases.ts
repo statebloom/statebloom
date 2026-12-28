@@ -826,7 +826,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       change: () => void toast.success('Saved', { persistent: true }),
       read: (element) => String(text()(element).includes('Saved')),
     },
-    read: attribute('duration'),
+    // Not reflected: a host that writes the property leaves no attribute (ADR-0041 §2).
+    read: property('duration'),
     states: () => [
       { attributes: { duration: '5000' }, shows: '5000' },
       { attributes: { duration: '6000' }, shows: '6000' },
