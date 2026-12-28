@@ -1,7 +1,7 @@
 // `createAsyncResource()`: an async-resource primitive for the REST/`apiFetch` path, built on
 // `createAbortHandle` (./abort-handle). The abort handle covers cancellation; this adds the state
 // around it that each abortable fetch otherwise writes by hand: a `loading` flag, an `error` slot,
-// the AbortError special case, and the `if (!signal.aborted)` finally-guard (callers include
+// and the `if (!signal.aborted)` finally-guard (callers include
 // `mountAuditLogView` and `TemplateFormElement`).
 //
 // Why this is not `createResource`, and when not to use it
@@ -37,10 +37,12 @@ import { batch, readonly, signal, untrack, type ReadonlySignal } from './signals
 /** Per-`run()` options. */
 export interface AsyncRun {
   /**
-   * Handler for a genuine (non-abort) failure of this run: invoked in the catch after the `error`
+   * Handler for a failure of this run: invoked in the catch after the `error`
    * signal is set and before the run settles, scoped to this run's abort token. This is where a
    * call site does its failure-path bookkeeping (e.g. reset a pagination cursor, clear a draft)
    * without that logic living in the shared primitive. Not called for an aborted/superseded run.
+   * A fetcher that rejects with an `AbortError` of its own (a client-side timeout) while this
+   * run's signal is live has failed like any other.
    */
   onError?: (error: unknown) => void;
 }
@@ -63,26 +65,20 @@ export interface AsyncResource<T> {
   readonly data: ReadonlySignal<T | undefined>;
   /** Abort the in-flight run (no state mutation); call from teardown/disconnect. */
   dispose(): void;
-  /** The last genuine (non-abort) failure, cleared at the start of each `run()`. */
+  /** The last failure of a run that was not aborted, cleared at the start of each `run()`. */
   readonly error: ReadonlySignal<unknown>;
   /** True from a `run()` starting until it settles (unless superseded by a newer `run()`). */
   readonly loading: ReadonlySignal<boolean>;
   /**
    * Abort any in-flight run, then start a fresh one: `fetcher` receives a new {@link AbortSignal}.
    * Sets `loading` true immediately, commits `data` on success, sets `error` (and calls
-   * `options.onError`) on a genuine failure. A run superseded by a newer `run()` or by
+   * `options.onError`) on a failure. A run superseded by a newer `run()` or by
    * {@link AsyncResource.dispose} commits nothing and does not clear `loading`, because the newer
    * run owns it. Never rejects: a fetch failure lands on the `error` signal / `onError`, so callers
    * can `await` it without a `try`. What an effect on these signals, `onChange` or `onError` throws
    * does not stop the run either; the global error handler gets it.
    */
   run(fetcher: (signal: AbortSignal) => Promise<T>, options?: AsyncRun): Promise<void>;
-}
-
-function isAbortError(error: unknown): boolean {
-  // A duck-typed name check (`error.name === 'AbortError'`) rather than `instanceof DOMException`,
-  // so it holds across fetch/AbortController implementations.
-  return error instanceof Error && error.name === 'AbortError';
 }
 
 /** Run one step that calls the caller's code: a write its effects read, `onChange` or `onError`.
@@ -136,23 +132,21 @@ export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncRes
     );
     if (onChange) publish(onChange);
     // What the settle commits alongside `loading = false`; filled in by the outcome below.
-    let settle: (() => void) | undefined;
+    let settle: () => void;
     let failure: { readonly caught: unknown } | undefined;
     try {
       const result = await fetcher(token);
       settle = () => data.set(result);
     } catch (caught) {
-      if (!isAbortError(caught)) {
-        settle = () => error.set(caught);
-        failure = { caught };
-      }
+      settle = () => error.set(caught);
+      failure = { caught };
     }
     // Superseded mid-flight (a newer run() or dispose() aborted this token): the newer run or the
     // teardown owns the state now, so this result or failure is dropped.
     if (token.aborted) return;
     publish(() =>
       batch(() => {
-        settle?.();
+        settle();
         loading.set(false);
       })
     );

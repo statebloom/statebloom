@@ -85,13 +85,26 @@ describe('createAsyncResource', () => {
     expect(resource.data()).toBe('recovered');
   });
 
-  it('an AbortError rejection mutates no state (no data, no error, no onError)', async () => {
+  it('an AbortError the resource did not cause is a failure: error set, onError called (#745)', async () => {
     const resource = createAsyncResource<string>();
     const onError = vi.fn();
-    // Prime data so we can prove the aborted run leaves it untouched.
+    const timedOut = abortError();
     await resource.run(() => Promise.resolve('seed'));
-    await resource.run(() => Promise.reject(abortError()), { onError });
+    await resource.run(() => Promise.reject(timedOut), { onError });
+    expect(resource.loading()).toBe(false);
     expect(resource.data()).toBe('seed');
+    expect(resource.error()).toBe(timedOut);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(timedOut);
+  });
+
+  it.each(['superseded', 'disposed'])('a %s run that rejects commits nothing', async (how) => {
+    const resource = createAsyncResource<string>();
+    const onError = vi.fn();
+    const first = deferred<string>();
+    const running = resource.run(() => first.promise, { onError });
+    const next = how === 'disposed' ? resource.dispose() : resource.run(async () => 'second');
+    first.reject(abortError());
+    await Promise.all([running, next]);
     expect(resource.error()).toBeUndefined();
     expect(onError).not.toHaveBeenCalled();
   });
