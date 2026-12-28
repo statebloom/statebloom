@@ -60,3 +60,26 @@ describe('sb-combobox: options that change while the list is open', () => {
     expect(active()).toBeNull();
   });
 });
+
+describe('sb-combobox: a tool fills the field', () => {
+  it('replaces the text of a field that has a value and no focus', async () => {
+    const { input } = await mount(CITIES, 'berlin');
+    await userEvent.fill(input, 'Par');
+    expect(input.value).toBe('Par');
+  });
+
+  it('replaces the text of a focused field', async () => {
+    const { input } = await mount(CITIES, 'berlin');
+    await userEvent.click(input);
+    expect(document.activeElement).toBe(input);
+    await userEvent.fill(input, 'Par');
+    expect(input.value).toBe('Par');
+  });
+
+  it('keeps a selection a script sets as the field gets focus', async () => {
+    const { input } = await mount(CITIES, 'berlin');
+    input.select();
+    input.focus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 6]);
+  });
+});
