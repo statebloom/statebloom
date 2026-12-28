@@ -2,9 +2,9 @@
 //
 // A length is written on the header row, and the height the browser gives it, rounded up to a whole
 // pixel, is the height of every row. So there is no element for measuring, and the arithmetic of the row
-// model stays exact. The list's `ResizeObserver` watches the header row then, which reports a change of
+// model stays exact. The list's `ResizeObserver` watches the header row, which reports a change of
 // the root font size, of the grid's own font or line height, and of a web font that loads. With a number
-// nothing is measured, observed or listened to.
+// nothing is measured or listened to.
 //
 // A change of height keeps the rows, their cells and what has focus in them. The row at the top stays
 // there, scrolled by the same share of its height, unless the end of the list no longer reaches that far.

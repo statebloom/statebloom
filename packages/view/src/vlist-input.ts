@@ -24,6 +24,7 @@ import {
   toggleSelection,
   toggleSelectionFromPointer,
 } from './vlist-selection.js';
+import { columnOf } from './vlist-shown.js';
 import { announce, rowAt, viewportHeight, type VListState } from './vlist-state.js';
 
 /** The lists whose key-press overrun has been reported (see {@link reportKeypressOverrun}). */
@@ -133,7 +134,7 @@ function handleCellKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   if (e.key === 'Escape' && escapeClosesPopover(s)) return;
   e.preventDefault();
   const rank = Number(host.dataset.rowindex);
-  const column = s.columns[Array.prototype.indexOf.call(host.children, cell)];
+  const column = s.columns[columnOf(cell)];
   if (rank !== s.selected.peek()) moveFocus(s, rank);
   if (column) setActiveColumn(s, column.key);
   releaseCell(s);
@@ -404,8 +405,7 @@ function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): 
 }
 
 /** The editable cell `target` sits in: its row's rank and its column's key, or null when the
- * target is not inside a row, or the cell is not editable. The cells are the row host's element
- * children, in column order. */
+ * target is not inside a row, or the cell is not editable. */
 function editableCellAt<Row>(
   s: VListState<Row>,
   target: EventTarget | null
@@ -415,7 +415,7 @@ function editableCellAt<Row>(
   if (!cell || !host) return null;
   while (cell && cell.parentElement !== host) cell = cell.parentElement;
   if (!cell) return null;
-  const column = s.columns[Array.prototype.indexOf.call(host.children, cell)];
+  const column = s.columns[columnOf(cell)];
   const rank = Number(host.dataset.rowindex);
   return column?.edit && rank >= 0 && rank < s.count ? { key: column.key, rank } : null;
 }

@@ -862,13 +862,19 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <h3 id="too-many-cells"><span id="SB408"></span>Too many rendered cells <code class="diag-code">{codeOf('too-many-cells')}</code></h3>
 
   <p>
-    A list or table has more than 4,000 cells (rows times columns) in the page at once, which makes
-    scrolling and updates slow. Development builds warn once per grid.
+    A list or table has more than 4,000 cells rendered at once, which makes scrolling and updates slow.
+    Development builds warn once per grid.
   </p>
   <p>
     <strong>Fix:</strong> first give the grid a height. Without one, every row is in view and renders.
-    With a height, only the rows in view and a few around them render. If the grid has one, it has too
-    many columns, since every column renders: show fewer.
+    With a height, only the rows in view and a few around them render.
+  </p>
+  <p>
+    If it has a height, look at the columns. Only those in view render when the columns together are wider
+    than the grid. Every column renders in a grid without a width of its own, which is as wide as its
+    columns, and in one whose columns have no width and share that of the grid. Give the grid a width, and
+    the columns one with <code>gridTemplateColumns</code>. Every column also renders with
+    <code>rowHeight: 'auto'</code>: show fewer columns there, or use one height for all rows.
   </p>
 
   <h3 id="selection-column-setup"><span id="SB409"></span>Incomplete selection column <code class="diag-code">{codeOf('selection-column-setup')}</code></h3>

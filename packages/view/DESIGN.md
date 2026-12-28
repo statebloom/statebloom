@@ -1016,8 +1016,8 @@ Without an explicit `viewportHeight`, `createVirtualList` observes its container
 `ResizeObserver` and re-slices the rows and re-requests the window when the container's height
 changes, the same `followViewport` step a scroll runs. It acts on a height change only, so the
 callback a browser delivers right after `observe()` does not emit the initial `onWindowChange`
-window, which the host owns at mount. An explicit `viewportHeight` is fixed and the container is not
-observed. Where `ResizeObserver` is missing, the list re-slices on the next scroll.
+window, which the host owns at mount. An explicit `viewportHeight` is fixed, and only the width of the
+container counts then. Where `ResizeObserver` is missing, the list re-slices on the next scroll.
 
 A container with no height (`clientHeight` 0: hidden, or not yet laid out) gives nothing to size a
 slice by. `computeRenderRange` then sizes the viewport as `UNMEASURED_VIEWPORT_ROWS` (20) rows, so
@@ -1057,6 +1057,24 @@ left the result unseen.
 The column has its own track in the row's inline `grid-template-columns`, so the widths an application
 gives do not change when it switches the column on.
 
+## vlist-columns.ts
+
+The header renders every cell, also when the rows do not. It renders once, and its cells then say where each
+column is, how wide, and whether CSS hides it, in both text directions, with gaps and with any track the
+application writes. Computing the same from the template would mean a second layout engine. Sort headers, the
+keys of the header row and the resize observer need no change either.
+
+The positions are read when a size changed, so a scroll measures nothing. They count from the start of the
+row, so a scroll position is compared as a distance, which is the same in both directions.
+
+A body cell is placed in its track with `grid-column`. Hidden columns take no track, so the number is that
+among the columns with a box. The cells are keyed by column, so one that stays in the row keeps its element,
+with the focus and the text in it, while others come and go. All rows render the same columns, and a row adds
+its own active, edited and focused cell.
+
+The columns that every row renders are one signal. A scroll that brings no other column into view changes
+nothing, and a new row renders its own cells alone.
+
 ## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
@@ -1067,7 +1085,7 @@ one model to another as a row and a share of it.
 
 A `rowHeight` in CSS units is written on the header row, which has the height of a row already and sits in
 the list's `ResizeObserver` with its cells. No element for measuring is added. The height is rounded up
-to a whole pixel, which keeps the offsets exact. A number is neither measured nor observed.
+to a whole pixel, which keeps the offsets exact. A number is not measured.
 
 The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
 that grew or a header that shrank can push a position near the end back, so the list prefers the

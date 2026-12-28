@@ -405,7 +405,11 @@ describe('createVirtualList and createTable', () => {
     try {
       const { container, list } = make(create, 36);
       const header = container.firstElementChild!;
-      expect(observe.mock.calls.map(([target]) => target)).toEqual([container, ...header.children]);
+      expect(observe.mock.calls.map(([target]) => target)).toEqual([
+        container,
+        header,
+        ...header.children,
+      ]);
       expect(computed).not.toHaveBeenCalled();
       expect(listen).not.toHaveBeenCalled();
       const parts = [...container.children].map(({ tagName }) => tagName);
@@ -413,9 +417,8 @@ describe('createVirtualList and createTable', () => {
       list.destroy();
       container.remove();
 
-      observe.mockClear();
       const relative = make(create, RELATIVE);
-      expect(observe.mock.calls.at(-1)![0]).toBe(relative.container.firstElementChild);
+      expect(listen).toHaveBeenCalled();
       expect([...relative.container.children].map(({ tagName }) => tagName)).toEqual(parts);
       relative.list.destroy();
       expect(relative.container.style.overflowAnchor).toBe('');

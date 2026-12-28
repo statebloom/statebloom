@@ -7,7 +7,7 @@
 //
 // Row hosts are recycled, so a control that has focus must never end up in another row: `renderRows`
 // calls `releaseCell`, which gives focus back to the grid, before it puts another row in that host.
-import { isShown } from './vlist-shown.js';
+import { columnOf, isShown } from './vlist-shown.js';
 import { syncCursorReference, type VListState } from './vlist-state.js';
 
 /** The `tabindex` attribute each control had before the grid took it out of the Tab order. */
@@ -236,17 +236,26 @@ export function locateControl(container: Element, control: Element): CellControl
     host.contains(control)
   );
   if (!row) return null;
-  const cells = [...row.children];
-  const column = cells.findIndex((cell) => cell.contains(control));
+  const cell = [...row.children].find((el) => el.contains(control))!;
   const tag = control.localName;
-  const index = [...cells[column]!.getElementsByTagName(tag)].indexOf(control);
-  return { column, index, rank: Number(row.dataset.rowindex), tag };
+  const index = [...cell.getElementsByTagName(tag)].indexOf(control);
+  return { column: columnOf(cell), index, rank: Number(row.dataset.rowindex), tag };
 }
 
 /** Focus the control at that place, if there is one that takes focus. */
-export function focusControl(container: Element, { column, index, rank, tag }: CellControl): void {
-  const cell = container.querySelector(`[data-rowindex="${rank}"]`)?.children[column];
-  const control = cell?.getElementsByTagName(tag)[index];
+export function focusControl(
+  container: HTMLElement,
+  { column, index, rank, tag }: CellControl
+): void {
+  const row = container.querySelector(`[data-rowindex="${rank}"]`);
+  if (!row) return;
+  const cellIn = (of: Element) => [...of.children].find((cell) => columnOf(cell) === column);
+  if (!cellIn(row)) {
+    // Out of view sideways, where the list before kept it because it had focus.
+    scrollCellIntoView(container, cellIn(container.querySelector('[aria-rowindex="1"]')!)!);
+    container.dispatchEvent(new Event('scroll'));
+  }
+  const control = cellIn(row)?.getElementsByTagName(tag)[index];
   if (control) focusStop(control as HTMLElement);
 }
 
@@ -271,7 +280,9 @@ export function scrollCellIntoView(container: HTMLElement, cell: Element): void 
   }
 }
 
+/** Bring the column of the active cell into view, by its header, which is rendered wherever it is. */
 export function scrollActiveCellIntoView<Row>(s: VListState<Row>): void {
-  const cell = s.layer.querySelector(':scope > * > [data-active-cell]');
+  const active = s.activeColumn.peek();
+  const cell = s.header.children[s.columns.findIndex(({ key }) => key === active)];
   if (cell) scrollCellIntoView(s.container, cell);
 }

@@ -10,8 +10,10 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// the row height (vlist-row-height.ts, and growing-rows.ts for rows that grow), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
-// column (vlist-selection-column.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
+// the columns in view (vlist-columns.ts), the row height (vlist-row-height.ts, and growing-rows.ts for
+// rows that grow), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the
+// header row's keys (vlist-header.ts), the opt-in checkbox column (vlist-selection-column.ts), the
+// opt-in keymap and row preview (vlist-keymap.ts), plus
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
 import type { ProjectionDelta } from '@statebloom/boundaries';
@@ -26,6 +28,7 @@ import {
   handleCellMutations,
   observeCells,
 } from './vlist-cells.js';
+import { everyColumn, followColumns, measureColumns } from './vlist-columns.js';
 import {
   beginEdit,
   cancelEdit,
@@ -203,6 +206,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     options,
     container,
     columns,
+    columnEdges: undefined,
+    columnView: signal(everyColumn(columns.length)),
     header: scaffold.header,
     headerRow: null,
     // The height and the rows' layout are set by `mountRowHeight` below.
@@ -279,17 +284,20 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   // rows and re-requests its window, as a scroll does. Only a height change does so: the callback
   // the browser delivers right after `observe()` sees the height the list mounted at, so it never
   // emits the initial window, which the host owns. An explicit `viewportHeight` is fixed. Without
-  // `ResizeObserver` the list re-slices on the next scroll.
+  // `ResizeObserver` the list re-slices on the next scroll. The width decides which columns are in view.
   //
   // The header cells are observed too: one that CSS hides loses its box, which is how the list learns
-  // that the column it has focus in is gone. The header row itself is observed, and the page's fonts
-  // listened to, only while it carries a length to measure the rows from.
+  // that the column it has focus in is gone. The header row itself changes its size with a gap between
+  // the columns, and with a length that it carries to measure the rows from. Only in that case are the
+  // page's fonts listened to.
   let observedHeight = container.clientHeight;
   const resizeObserver =
     typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
           leaveHiddenColumn(s);
           s.headerRow?.leaveHidden();
+          measureColumns(s);
+          followColumns(s);
           const followed = followRowHeight(s);
           if (options.viewportHeight !== undefined) return;
           const height = container.clientHeight;
@@ -299,19 +307,13 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
           else if (!followed) followViewport(s);
         })
       : null;
-  if (options.viewportHeight === undefined) resizeObserver?.observe(container);
-  for (const cell of scaffold.header.children) resizeObserver?.observe(cell);
+  for (const el of [container, s.header, ...s.header.children]) resizeObserver?.observe(el);
   // Missing in an environment without layout.
   const fonts = container.ownerDocument.fonts as FontFaceSet | undefined;
   const onFontLoaded = (): void => remeasureRowHeight(s);
   const watchRowHeight = (): void => {
-    if (s.rowsMeasured) {
-      resizeObserver?.observe(s.header);
-      fonts?.addEventListener('loadingdone', onFontLoaded);
-    } else {
-      resizeObserver?.unobserve(s.header);
-      fonts?.removeEventListener('loadingdone', onFontLoaded);
-    }
+    if (s.rowsMeasured) fonts?.addEventListener('loadingdone', onFontLoaded);
+    else fonts?.removeEventListener('loadingdone', onFontLoaded);
   };
   if (s.rowsMeasured) watchRowHeight();
 

@@ -84,7 +84,8 @@ new baseline. Each run repeats the counts three times and proves that it can fai
 that is matched by position in place of `keyedRepeat`.
 
 The same command counts a second page (`gate/components-page.ts`) with published components: a table
-of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, one
+of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, the same
+table with 200 columns is scrolled by one row and sideways by one column, one
 character is typed in a validated form field, and a dialog is opened and closed. For these it also
 counts the calls of cell functions and how often the page and each component rendered. Its bundle
 size is not held.

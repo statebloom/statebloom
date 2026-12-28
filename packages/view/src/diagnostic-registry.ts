@@ -514,7 +514,8 @@ export const TOO_MANY_CELLS = {
   anchor: 'too-many-cells',
   code: 'SB408',
   name: 'TOO_MANY_CELLS',
-  rewrite: 'Give the grid a height, so that only the rows in view render, or show fewer columns.',
+  rewrite:
+    'Give the grid a height, so that only the rows in view render, and it and its columns a width, so that only the columns in view do.',
   sources: ['packages/view/src/vlist-rows.ts'],
   title: 'Too many rendered cells',
   url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',

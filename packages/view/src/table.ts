@@ -136,7 +136,9 @@ export interface TableOptions<Row> {
    * it for equal-width columns. Tracks must be content-independent (fixed lengths / `fr` /
    * `minmax(0, …)`), never `auto`/`max-content`: each row is its own independent grid, so only
    * content-independent tracks align across rows. Cells clip what does not fit; theming (colours,
-   * borders, gaps, the sticky header's background) targets `[data-vlist]` in your own CSS.
+   * borders, gaps, the sticky header's background) targets `[data-vlist]` in your own CSS. Tracks that
+   * are together wider than the container make the table scroll sideways, and rows then render only
+   * the cells in view, a few beside them, and those in use.
    */
   gridTemplateColumns?: string;
   /**

@@ -1589,16 +1589,41 @@ one height for all rows, give the full value somewhere else, such as the detail 
 keymap's row preview. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
-Give the grid a height. Without one every row renders. Every column renders too, also one scrolled
-out of view. A grid with more than 4,000 cells rendered (rows times columns) is slow, and
-development builds warn about it once
-([SB408](https://docs.statebloom.dev/diagnostics/#too-many-cells)): give it a height, or show fewer
-columns.
+Give the grid a height. Without one every row renders. Give it a width as well when it has many columns:
+one that is as wide as its columns renders all of them. A grid with more than 4,000 cells rendered is
+slow, and development builds warn about it once
+([SB408](https://docs.statebloom.dev/diagnostics/#too-many-cells)).
 
 These styles are written through the CSSOM, so they apply under a strict `style-src` CSP.
 Everything else is theme: style it under the container's `[data-vlist]` attribute (gaps, padding,
 borders, the sticky header's background, `[data-selected]`/`[data-cursor]` rows). Inline styles win
 over a stylesheet, so the layout properties themselves are not a theming hook.
+
+### Columns out of view
+
+When the columns together are wider than the grid, a row renders only the cells in view and two more on
+each side. The header renders every cell. Always rendered are the active cell, a cell with focus or an open
+editor in it, so nothing typed there is lost, and the checkbox column. A grid whose columns fit renders all
+of them, and so does one whose [rows grow](#rows-that-grow-with-their-text): there the height of a row would
+change while the user scrolls sideways.
+
+A cell's place among its siblings then does not tell its column. In your own code and tests, find it by
+`aria-colindex` or by the class with the column's key, and expect that a cell out of view is not there.
+Find in page does not find it either. Hide a column in the header and in the rows with the same rule, since
+the header says where each column is. A cell that your CSS pins with `position: sticky` leaves the page when
+its column scrolls out of view.
+
+What a screen reader hears, as the code has it (no screen reader was tried with such a grid):
+
+- **On a row**, which the arrow keys Up and Down reach, the name of the row is the text of its rendered
+  cells: the columns in view, up to two on each side, and the checkbox. It is not the whole row, and after a
+  scroll sideways the first column is not in it. To name each row by what the user knows it by, return
+  an `aria-label` from `rowAttrs`: `rowAttrs: (task) => ({ 'aria-label': task.title })`.
+- **On a cell**, which Left and Right reach, nothing is missing. They go through every shown column, each cell
+  is rendered before `aria-activedescendant` names it, and `aria-colindex` and `aria-colcount` count all
+  columns.
+- **In browse mode**, which reads the page without the keys of the grid, only the rendered cells are there,
+  as only the rendered rows are.
 
 ## Beyond `applyTableQuery`: composing a real row model
 

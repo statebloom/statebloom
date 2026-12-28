@@ -3,7 +3,7 @@
 // operation: the DOM calls and document changes it makes and the signal recomputations, effect runs,
 // flushes and template evaluations it causes. The first page is the benchmark implementation with the
 // nine js-framework-benchmark operations, and its bundle size is held too. The second
-// (components-page.ts) uses published components: a table of 100,000 rows and 20 columns, a
+// (components-page.ts) uses published components: a table of 100,000 rows and 20 columns, or 200, a
 // validated form and a dialog; for it the calls of cell functions and the renders of each component
 // are counted as well. None of these depends on how fast or busy the machine is, so this runs on
 // every pull request, in Playwright's Chromium (pinned by the lockfile).
@@ -101,12 +101,25 @@ const scrollBy = async (page, pixels) => {
     [GRID, pixels]
   );
 };
+const scrollSideways = async (page, pixels) => {
+  await page.evaluate(
+    ([grid, by]) => (document.querySelector(grid).scrollLeft += by),
+    [GRID, pixels]
+  );
+};
 /** Starts far from the top, where rows are kept above and below the view. */
 const scrollToMiddle = async (page) => {
   await scrollBy(page, 1000 * 32);
   await settle(page);
 };
-/** The first row that is in view, by its cell's text. */
+/** The same with 200 columns of 120px, scrolled to the 21st: columns are kept on both sides too. */
+const scrollWideToMiddle = async (page) => {
+  await page.evaluate(() => window.widenTable());
+  await settle(page);
+  await scrollSideways(page, 20 * 120);
+  await scrollToMiddle(page);
+};
+/** The first row that is in view, by the text of its first cell. */
 const firstRowInView = (page) =>
   page.evaluate((grid) => {
     const container = document.querySelector(grid);
@@ -151,6 +164,19 @@ const COMPONENT_OPERATIONS = {
     act: (page) => scrollBy(page, 20 * 32),
     state: firstRowInView,
     expected: '1020:0',
+  },
+  wideTableScrollByRow: {
+    setup: scrollWideToMiddle,
+    act: (page) => scrollBy(page, 32),
+    state: firstRowInView,
+    // Two columns are rendered before the first in view.
+    expected: '1001:18',
+  },
+  wideTableScrollByColumn: {
+    setup: scrollWideToMiddle,
+    act: (page) => scrollSideways(page, 120),
+    state: firstRowInView,
+    expected: '1000:19',
   },
   tableMoveCursorDown: {
     setup: async (page) => {

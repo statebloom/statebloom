@@ -2,6 +2,7 @@
 // 20 columns and 100,000 rows, a validated form and a dialog. The page hands the gate
 // `window.workCounts`: how often a cell function ran, and how often the page and each component
 // rendered. A render that changes nothing leaves no trace in the DOM, so it is counted here.
+// `window.widenTable()` gives the table 200 columns that are together wider than it.
 import {
   declarativeForm,
   DeclarativeFormElement,
@@ -15,6 +16,7 @@ import { defineTable, type TableColumn, TableElement } from '@statebloom/view/ta
 
 const ROWS = 100_000;
 const COLUMNS = 20;
+const WIDE_COLUMNS = 200;
 
 let cells = 0;
 const renders = { page: 0, table: 0, form: 0, field: 0, dialog: 0 };
@@ -38,14 +40,16 @@ interface Item {
   readonly rank: number;
 }
 const rows: readonly Item[] = Array.from({ length: ROWS }, (_, rank) => ({ id: `r${rank}`, rank }));
-const columns: ReadonlyArray<TableColumn<Item>> = Array.from({ length: COLUMNS }, (_, column) => ({
-  key: `c${column}`,
-  header: `Column ${column + 1}`,
-  cell: (row: Item) => {
-    cells += 1;
-    return `${row.rank}:${column}`;
-  },
-}));
+const columnsOf = (length: number): ReadonlyArray<TableColumn<Item>> =>
+  Array.from({ length }, (_, column) => ({
+    key: `c${column}`,
+    header: `Column ${column + 1}`,
+    cell: (row: Item) => {
+      cells += 1;
+      return `${row.rank}:${column}`;
+    },
+  }));
+const columns = columnsOf(COLUMNS);
 const rowId = (row: Item): string => row.id;
 
 function parse(draft: Record<string, boolean | string | string[]>): FormSchemaResult<string> {
@@ -107,4 +111,11 @@ const workCounts = {
   read: () => ({ cells, renders: { ...renders } }),
 };
 
-Object.assign(globalThis, { workCounts });
+const widenTable = (): void => {
+  Object.assign(document.querySelector('sb-table')!, {
+    columns: columnsOf(WIDE_COLUMNS),
+    gridTemplateColumns: `repeat(${WIDE_COLUMNS}, 120px)`,
+  });
+};
+
+Object.assign(globalThis, { widenTable, workCounts });

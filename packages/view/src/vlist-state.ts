@@ -8,11 +8,13 @@ import {
   type RowModel,
   type VisibleRange,
 } from './vlist-layout.js';
+import type { ColumnEdges, ColumnView } from './vlist-columns.js';
 import type { HeaderRow } from './vlist-header.js';
 import type { RowGrowth } from './vlist-row-height.js';
 import type { ScrollPosition } from './vlist-scroll.js';
 import type { SelectionModel } from './vlist-identity.js';
 import type { SelectionColumn } from './vlist-selection-column.js';
+import { columnOf } from './vlist-shown.js';
 import type { Column, VirtualListOptions, VirtualListSnapshot } from './vlist-types.js';
 
 /** One recycled row host and the signals its render effect reads. */
@@ -52,8 +54,12 @@ export interface VListState<Row> {
   anchor: number;
   /** Watches the rendered cells for controls to keep out of the Tab order (vlist-cells.ts). */
   readonly cellObserver: MutationObserver;
-  /** The rendered columns: the selection column, when there is one, and those of the options. */
+  /** Where the columns are: null while they fit the grid, undefined until they are first measured. */
+  columnEdges: ColumnEdges | null | undefined;
+  /** All columns: the selection column, when there is one, and those of the options. */
   readonly columns: ReadonlyArray<Column<Row>>;
+  /** The columns every row renders (vlist-columns.ts). */
+  readonly columnView: Signal<ColumnView>;
   readonly container: HTMLElement;
   count: number;
   /**
@@ -176,10 +182,14 @@ export function isRendered<Row>(s: VListState<Row>, rank: number): boolean {
   return entry !== undefined && entry.pos.peek() === rank && entry.data.peek() !== null;
 }
 
-/** The cells of the row at `rank` in column order; the header's while that row is not rendered. */
-export function rowCells<Row>(s: VListState<Row>, rank: number): HTMLCollection {
-  const host = isRendered(s, rank) ? s.pool[rank % s.pool.length]?.host : undefined;
-  return (host ?? s.header).children;
+/** The cells of the row at `rank`, one for each column; the header's for those that are not rendered. */
+export function rowCells<Row>(s: VListState<Row>, rank: number): ArrayLike<Element> {
+  const header = s.header.children;
+  const own = isRendered(s, rank) ? s.pool[rank % s.pool.length]?.host.children : undefined;
+  if (own === undefined || own.length === header.length) return own ?? header;
+  const cells = [...header];
+  for (const cell of own) cells[columnOf(cell)] = cell;
+  return cells;
 }
 
 export function viewportHeight<Row>(s: VListState<Row>): number {
