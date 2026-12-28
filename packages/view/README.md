@@ -1748,7 +1748,9 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   The timer pauses while the pointer or keyboard focus is on the toast, while a touch or pen is on it
   (and for 3 seconds after), and while the page is hidden; after a hide it goes on with the time left.
 - **Queue.** One toast shows at a time and the next waits for it, except that one more shows beside a
-  toast that has no timer.
+  toast that has no timer. A toast without an action that says the same as one in the queue (equal
+  type, message and options) joins it: it is announced and dismissed once, and `toast.retract()` takes
+  the id of either. At most 20 toasts wait, `persistent` ones not counted; then the oldest is dropped.
 - **Announcements.** Each toast is spoken once, when it becomes visible, through the live regions of
   `announce()`: an `error` toast assertively, a success politely, with an action's label after the
   message. The toast itself is `role="status"` with `aria-live="off"`; select one by

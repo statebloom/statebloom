@@ -927,7 +927,8 @@ only once it becomes the front toast, never while still queued. One exception: a
 stays until dismissed (persistent, an `error`, or one with an action, unless it has an explicit
 `duration`) never expires, so the first queued transient toast shows alongside it (at most one such
 toast + one transient) rather than starving behind it. With `duration="off"` on the toaster a plain
-success toast does not expire either, and still shows beside such a toast.
+success toast does not expire either, and still shows beside such a toast. A toast equal to a queued
+one joins it, and at most 20 that are not persistent wait.
 
 **What to test, and the vacuity trap.** `toaster-element.obscured.test.ts` tabs through a page of small
 buttons in both directions at 320 by 256 CSS px and samples each focused one. An application needs the
