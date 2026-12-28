@@ -236,3 +236,23 @@ describe('createMemoryNavigator — targets on another origin', () => {
     expect(nav.createHref('/x?y#z')).toBe('/x?y#z');
   });
 });
+
+describe('createMemoryNavigator go', () => {
+  it.each([0, 0.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'go(%s) stays on the current entry',
+    (delta) => {
+      const nav = createMemoryNavigator(['/a', '/b', '/c'], 1);
+      const listener = vi.fn();
+      nav.subscribe(listener);
+      nav.go(delta);
+      expect(nav.getLocation().pathname).toBe('/b');
+      expect(listener).not.toHaveBeenCalled();
+    }
+  );
+
+  it('moves by the whole steps of a delta', () => {
+    const nav = createMemoryNavigator(['/a', '/b', '/c'], 1);
+    nav.go(-1.5);
+    expect(nav.getLocation().pathname).toBe('/a');
+  });
+});

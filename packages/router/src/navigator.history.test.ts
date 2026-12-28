@@ -112,3 +112,21 @@ describe('createHistoryNavigator dispose', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+// `history.go()` converts its argument to an integer, and a delta of 0 reloads the document.
+describe('createHistoryNavigator go', () => {
+  it.each([0, 0.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'go(%s) leaves history alone',
+    (delta) => {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+      createHistoryNavigator().go(delta);
+      expect(go).not.toHaveBeenCalled();
+    }
+  );
+
+  it('passes on the whole steps of a delta', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+    createHistoryNavigator().go(-1.5);
+    expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+  });
+});

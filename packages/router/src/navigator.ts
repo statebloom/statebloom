@@ -43,6 +43,10 @@ export interface RouterNavigator {
    */
   dispose(): void;
   getLocation(): Location;
+  /**
+   * Move `delta` entries back (negative) or forward. A fraction is dropped, and `0`, `NaN` and
+   * infinity do nothing.
+   */
   go(delta: number): void;
   /**
    * Navigate to `to`, resolved against the current entry by the URL standard: a path, a relative
@@ -230,6 +234,14 @@ function createEmitter(): {
   };
 }
 
+/**
+ * The entries `go(delta)` moves by: `history.go()` drops a fraction and reads `NaN` and infinity as
+ * 0, and its 0 reloads the document, so the navigators do nothing for 0.
+ */
+function wholeSteps(delta: number): number {
+  return Number.isFinite(delta) ? Math.trunc(delta) : 0;
+}
+
 let keySeq = 0;
 function nextKey(): string {
   keySeq += 1;
@@ -284,7 +296,7 @@ export function createMemoryNavigator(
       emit();
     },
     go(delta) {
-      const target = Math.min(Math.max(index + delta, 0), entries.length - 1);
+      const target = Math.min(Math.max(index + wholeSteps(delta), 0), entries.length - 1);
       if (target !== index) {
         index = target;
         emit();
@@ -468,7 +480,8 @@ export function createHistoryNavigator(): RouterNavigator {
       emitThenScroll(() => scrollToFragment(fragment, sameDocument));
     },
     go(delta) {
-      window.history.go(delta);
+      const steps = wholeSteps(delta);
+      if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
       assertWindowSameOrigin(to);
@@ -639,8 +652,8 @@ export function createNavigationApiNavigator(
       });
     },
     go(delta) {
-      if (delta === 0) return;
-      window.history.go(delta);
+      const steps = wholeSteps(delta);
+      if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
       assertWindowSameOrigin(to);
