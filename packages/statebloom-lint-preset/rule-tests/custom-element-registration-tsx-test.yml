@@ -1,0 +1,11 @@
+# rules/custom-element-registration.tsx.yml: the same cases as the `.ts` rule, in a `.tsx` file.
+id: custom-element-registration-tsx
+valid:
+  - |
+    export const Foo = () => <app-foo />;
+invalid:
+  - |
+    customElements.define('app-foo', FooElement);
+  # 3-arg registration form.
+  - |
+    customElements.define('app-foo', FooElement, { extends: 'button' });
