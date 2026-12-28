@@ -23,10 +23,10 @@
 // tab is accepted, even if the tab has closed meanwhile, and is dropped when the tab is refused. A
 // refused tab leaves the client set and none of its requests reach the core. A follower always sends
 // its boot first, so a request of a tab without one is dropped with a warning. A leader whose own
-// boot is refused stops serving (`onEnd`), so the election lock passes to the next tab and the
-// followers' boots are answered by that leader instead. A follower boot of another user with
-// `takeOver` is answered with a wipe instead of a refusal: the leader wipes the store, every other
-// tab closes, and the lock passes on, so the taking-over tab boots the emptied store when it leads.
+// boot is refused stops serving and closes its core. Then (`onEnd`) the election lock passes to the
+// next tab, and the followers' boots are answered by that leader instead. A follower boot of another
+// user with `takeOver` is answered with a wipe instead of a refusal: the leader wipes the store, every
+// other tab closes, and the lock passes on, so the taking-over tab boots the emptied store when it leads.
 //
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
 // through its two lanes (`lanes.ts`), and a rejection never stops one: the tab that sent the request
@@ -188,12 +188,17 @@ export interface LeaderDeps {
   /** Probes followers' liveness locks; without it no client is ever probed. */
   locks?: LockManagerLike | undefined;
   /**
-   * Called once the leader has stopped serving: its own boot was refused because the store belongs
-   * to another user or was written by a newer schema version, or a `wipe` was handled (whether the
-   * core handled or rejected it), with `wipeFailure` when it failed. Every request after that is
-   * dropped; the runtime gives up the election lock.
+   * Called once the leader has stopped serving and its core has closed: its own boot was refused
+   * because the store belongs to another user or was written by a newer schema version, or a `wipe`
+   * was handled (whether the core handled or rejected it), with `wipeFailure` when it failed. The
+   * runtime gives up the election lock.
    */
   onEnd?: (wipeFailure?: string) => void;
+  /**
+   * Called as soon as its own boot is refused, from when on every request is dropped. `afterEnd`
+   * resolves after `onEnd`, which waits for the core to close.
+   */
+  onRefused?: (afterEnd: Promise<void>) => void;
   /** What the liveness locks of this store's tabs are named after. Default: the boot's `dataDir`. */
   scope?: string | undefined;
   /** Absent for a store without an entry in the registry. */
@@ -449,11 +454,14 @@ export function createLeader(deps: LeaderDeps): Leader {
 
   const announce = (): void => channel?.postMessage({ type: 'leader-announce', epoch });
 
-  const end = (): void => {
+  const stopServing = (): void => {
     closing = true;
     ended = true;
     clearInterval(probeTimer);
     probeTimer = undefined;
+  };
+  const end = (): void => {
+    stopServing();
     deps.onEnd?.(wipeFailure);
   };
 
@@ -502,8 +510,10 @@ export function createLeader(deps: LeaderDeps): Leader {
       ownBoot = 'failed';
       userIsOwner = refusal === SCHEMA_DOWNGRADE_FAILURE;
       if (userIsOwner && wipeQueued) return; // the wipe still runs, and then stops the leader
-      end();
-      void closeCore();
+      stopServing();
+      // Not before the core has closed: the next tab to lead opens the same directory.
+      const afterEnd = closeCore().then(end);
+      deps.onRefused?.(afterEnd);
       return;
     }
     ownBoot = outcome;
