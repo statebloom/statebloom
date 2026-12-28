@@ -118,6 +118,7 @@ export function leaveEditor<Row>(s: VListState<Row>): void {
 export function endEdit<Row>(s: VListState<Row>, refocus = true): void {
   if (s.editing.peek() === null) return;
   s.editDraft = null;
+  s.keptRows = -Infinity;
   s.editing.set(null);
   if (refocus) s.container.focus();
 }
