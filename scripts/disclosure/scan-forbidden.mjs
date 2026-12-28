@@ -43,16 +43,18 @@ const RULE_ID = /^[\w.-]+$/;
 
 /** The built-in rules: [id, pattern]. Each pattern is tested against one line at a time. */
 export const PUBLIC_RULES = [
-  // A home or volume directory on a contributor's machine; `/home/me` is the documented stand-in.
+  // A home or volume directory on a contributor's machine; `/home/me` is the documented stand-in,
+  // at the end of a sentence too. A Windows path may have its backslashes doubled, as JSON does.
   [
     'local-path',
-    /\/(?:Users|Volumes|home)\/(?!me(?![\w.-]))[\w.-]+|\b[A-Za-z]:\\Users\\(?!me(?![\w.-]))[\w.-]+/,
+    /\/(?:Users|Volumes|home)\/(?!me(?![\w-]|\.\w))[\w.-]+|\b[A-Za-z]:\\{1,2}Users\\{1,2}(?!me(?![\w-]|\.\w))[\w.-]+/,
   ],
-  // An address outside the reserved example domains. `git@host` is the SSH transport user, not a
-  // person, so it is left alone.
+  // An address outside the reserved example domains (the `.example` top-level domain among them),
+  // under any other alphabetic one but an image, style or source file extension (`icon@2x.png` is no
+  // address). `git@host` is the SSH transport user, not a person, so it is left alone.
   [
     'email',
-    /(?<![\w.+-])(?!git@)[\w.+-]+@(?!example\.(?:com|test|org)\b)[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|dev|app|co|me|ai|sh|so|xyz|info|edu|gov|eu|uk|de|fr|ca|au|us|nl|se|ch|jp|in|br|email|local|internal|test)\b/i,
+    /(?<![\w.+-])(?!git@)[\w.+-]+@(?!example\.(?:com|test|org)\b)[\w-]+(?:\.[\w-]+)*\.(?!(?:png|jpg|jpeg|gif|svg|webp|avif|css|scss|html|js|mjs|cjs|jsx|ts|mts|cts|tsx|json|example)\b)[a-z]{2,}\b/i,
   ],
   // An issue, pull request or discussion in any repository but this one, as a link or as `owner/repo#N`.
   [
@@ -161,9 +163,10 @@ export function main(argv, env = process.env) {
   }
 
   const allow = readAllowlist(root, values.allow, ALLOW_FILE, 'rule id', RULE_ID);
-  const activeIds = new Set(rules.map((rule) => rule.id));
-  // With --public-only a row for a private rule cannot be judged either way.
-  const judged = allow.rows.filter((row) => activeIds.has(row.key));
+  const builtIn = new Set(PUBLIC_RULES.map((rule) => rule.id));
+  // With --public-only a row for a private rule cannot be judged either way. With the private rules
+  // loaded every row is judged, so one whose id names no rule is stale.
+  const judged = publicOnly ? allow.rows.filter((row) => builtIn.has(row.key)) : allow.rows;
 
   const files = listFiles(root, values.files);
   let scanned = 0;
@@ -177,7 +180,6 @@ export function main(argv, env = process.env) {
   if (scanned === 0) throw new UsageError(`no text file to scan under ${root}`);
 
   const { reported, stale: unmatched, accepted } = applyAllowlist(judged, findings);
-  const builtIn = new Set(PUBLIC_RULES.map((rule) => rule.id));
   const shown = (key) => showPrivate || builtIn.has(key);
   const shownReported = reported.filter((f) => shown(f.key));
   for (const f of shownReported) console.log(`${f.path}:${f.line}: [${f.key}] ${f.text}`);
