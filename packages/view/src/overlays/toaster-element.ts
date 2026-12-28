@@ -62,7 +62,12 @@ import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';
-import { subscribeToastRetractions, subscribeToasts, type ToastMessage } from './toast.js';
+import {
+  MAX_BUFFERED_TOASTS,
+  subscribeToastRetractions,
+  subscribeToasts,
+  type ToastMessage,
+} from './toast.js';
 import {
   InstanceMessages,
   messageSource,
@@ -85,6 +90,9 @@ const AUTO_DISMISS_MS = 5000;
  * it is not cut off the instant the finger leaves the screen. */
 const TOUCH_GRACE_MS = 3000;
 
+/** How many ids of repeated toasts a toaster keeps for `toast.retract`; the oldest is dropped first. */
+const MAX_REPEAT_IDS = 1000;
+
 /** The length that the ranges `a1`–`a2` and `b1`–`b2` share. */
 const overlap = (a1: number, a2: number, b1: number, b2: number): number =>
   Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
@@ -96,6 +104,18 @@ function staysUntilDismissed(toast: ToastMessage): boolean {
   if (toast.persistent) return true;
   if (toast.duration !== undefined) return false;
   return toast.type === 'error' || toast.action !== undefined;
+}
+
+/** Whether `toast` says and does the same as `queued`, so that a user needs only one of them. */
+function isRepeat(queued: ToastMessage, toast: ToastMessage): boolean {
+  return (
+    queued.message === toast.message &&
+    queued.type === toast.type &&
+    queued.duration === toast.duration &&
+    queued.persistent === toast.persistent &&
+    !queued.action &&
+    !toast.action
+  );
 }
 
 // Inline declarations on the hosted stack that undo the UA `[popover]` rule (`inset: 0`,
@@ -137,6 +157,10 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  * (`activate`, via `syncVisible` from `add`, `dismiss` and reconnect), never while merely queued, so
  * a duration doesn't run out before a toast is ever shown.
  *
+ * A toast without an action that equals one in the queue joins it: one toast, one announcement, one
+ * dismissal, and the ids of both retract it. At most 20 toasts wait, persistent ones not counted; the
+ * oldest is dropped.
+ *
  * ```html
  * <sb-toaster duration="10000"></sb-toaster>
  * <sb-toaster duration="off"></sb-toaster>
@@ -155,6 +179,8 @@ export class ToasterElement extends HTMLElementBase {
     if (this.isConnected) this.requestRender();
   });
   private toasts: ToastMessage[] = [];
+  /** The id of each toast that joined an equal one, with the id of that one. */
+  private readonly repeats = new Map<number, number>();
   #duration: number | 'off' = AUTO_DISMISS_MS;
   /** Running auto-dismiss timers, with the time each ends at (to keep the remainder while hidden). */
   private readonly timers = new Map<
@@ -227,7 +253,9 @@ export class ToasterElement extends HTMLElementBase {
     // without the user clicking dismiss: wire the retraction channel to the same `dismiss` path the
     // dismiss button uses, so both routes stay in lockstep (clear timer, remove from the render list,
     // re-render).
-    this.unsubscribeRetract = subscribeToastRetractions(this.dismiss);
+    this.unsubscribeRetract = subscribeToastRetractions((id) =>
+      this.dismiss(this.repeats.get(id) ?? id)
+    );
     this.instanceMessages.connect();
     this.unsubscribeOpenModals = subscribeOpenModals(this.followOpenModal);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -406,7 +434,24 @@ export class ToasterElement extends HTMLElementBase {
   }
 
   private readonly add = (toast: ToastMessage): void => {
+    const same = this.toasts.find((queued) => isRepeat(queued, toast));
+    if (same) {
+      this.repeats.set(toast.id, same.id);
+      if (this.repeats.size > MAX_REPEAT_IDS) {
+        this.repeats.delete(this.repeats.keys().next().value!);
+      }
+      // It is news again, so it gets its full time. Not while another toast waits for it to go: a loop
+      // would keep that one from the screen.
+      if (this.visibleToasts().length === this.toasts.length) this.resumeTimer(same);
+      return;
+    }
     this.toasts = [...this.toasts, toast];
+    const visible = this.visibleToasts();
+    const waiting = this.toasts.filter((queued) => !queued.persistent && !visible.includes(queued));
+    if (waiting.length > MAX_BUFFERED_TOASTS) {
+      this.dismiss(waiting[0]!.id);
+      return;
+    }
     // A toast queued behind the visible one activates later, once it becomes visible.
     this.syncVisible();
     this.requestRender();
@@ -432,6 +477,9 @@ export class ToasterElement extends HTMLElementBase {
     this.hovered.delete(id);
     this.focused.delete(id);
     this.endTouch(id);
+    for (const [repeat, kept] of this.repeats) {
+      if (kept === id) this.repeats.delete(repeat);
+    }
     // Dismissing a visible toast exposes the next queued one (if any): activate it now, not when it
     // was originally queued.
     this.syncVisible();

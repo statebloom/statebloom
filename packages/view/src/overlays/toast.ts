@@ -73,8 +73,9 @@ const listeners = new Set<ToastListener>();
 const retractListeners = new Set<ToastRetractListener>();
 let nextId = 0;
 
-/** Upper bound on toasts held while no toaster is subscribed; the oldest is dropped first. */
-const MAX_BUFFERED_TOASTS = 20;
+/** Upper bound on toasts held while no toaster is subscribed, and on those that wait in a connected
+ * toaster; the oldest is dropped first. Not re-exported. */
+export const MAX_BUFFERED_TOASTS = 20;
 /** A buffered toast older than this (ms) is discarded rather than flushed to a late subscriber. */
 const MAX_BUFFERED_AGE_MS = 30_000;
 
