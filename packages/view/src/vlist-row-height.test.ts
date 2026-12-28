@@ -453,7 +453,7 @@ describe('createVirtualList and createTable', () => {
     expect(asked).toHaveBeenLastCalledWith(50, 70);
     await userEvent.click(row);
     await userEvent.keyboard('{PageDown}');
-    expect(list.selectedRank).toBe(72);
+    expect(list.selectedRank).toBe(71); // 19 rows below the header
     list.destroy();
   });
 });
