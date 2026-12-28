@@ -8,6 +8,7 @@ import {
   installDefineViewHotReload,
   uninstallDefineViewHotReload,
 } from './define-view-hmr.js';
+import { signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
 
@@ -332,6 +333,41 @@ describe('defineView — declarative content projection', () => {
       vi.restoreAllMocks(); // parsing finished
       document.dispatchEvent(new Event('DOMContentLoaded'));
       expect(el.querySelector('section.card')?.contains(paragraph)).toBe(true);
+    });
+
+    it('connects an element once when a parent that waited with it projects it (#721)', async () => {
+      const outside = signal(0);
+      let runs = 0;
+      const innerTag = freshTag();
+      defineView({
+        tag: innerTag,
+        props: { label: 'x' },
+        state: () => ({}),
+        template: (_s, { label }) => {
+          runs += 1;
+          return html`<i>${label()}${outside()}</i>`;
+        },
+      });
+      const outer = document.createElement(defineCard());
+      const inner = document.createElement(innerTag) as HTMLElement & { label: string };
+      simulateLoading();
+      const container = document.createElement('div');
+      mountElement(container, { parent: document.body });
+      container.append(outer); // both start tags, then the node after the outer end tag
+      outer.append(inner);
+      expect(runs).toBe(0);
+      container.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(outer.querySelector('section')?.contains(inner)).toBe(true);
+      expect(runs).toBe(1);
+
+      inner.label = 'y';
+      expect(runs).toBe(2);
+      expect(inner.textContent).toBe('y0');
+
+      outer.remove();
+      outside.set(1);
+      expect(runs).toBe(2);
     });
 
     it('does not wait when the document has finished parsing', () => {

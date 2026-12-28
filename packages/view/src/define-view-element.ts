@@ -495,14 +495,16 @@ function connectView<
   E extends ViewEvents,
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
+  // One render effect per connection. An element can be out of the document again by the time its
+  // callback runs, and one that waited for the parser can have connected meanwhile, when a parent
+  // that waited with it took it out and put it back.
+  if (el.connected || !el.isConnected) return;
   // The parser runs `connectedCallback` at the start tag when the definition already exists
   // (registered from a classic/async script in <head>, a cached bundle), before any child has been
   // parsed; capturing then would project nothing, and the parser would append the children after
   // the rendered template. Wait until parsing has passed the element, then connect.
   if (el.capturedContent === undefined && isBeingParsed(el)) {
-    waitForParser(el, () => {
-      if (el.isConnected) connectView(el, def);
-    });
+    waitForParser(el, () => connectView(el, def));
     return;
   }
   // Design decision: capture-and-relocate light-DOM content into `inputAccessors.content`, once, on
