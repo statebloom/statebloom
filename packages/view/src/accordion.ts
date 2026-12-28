@@ -42,6 +42,7 @@
 import { CompoundHostElement } from './compound-host-element.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
+import { setDefaultDisplay } from './default-display.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { reportChoice } from './forms/value-events.js';
@@ -770,20 +771,32 @@ function supportsHiddenUntilFound(): boolean {
   return 'onbeforematch' in HTMLElement.prototype;
 }
 
+/** The inline styles a collapsed panel replaces. The longhands come first: a shorthand reads as empty
+ * when only some of them are set, and they read as empty when it holds a `var()`. */
+const COLLAPSED_STYLES = [
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'padding',
+  'display',
+] as const;
+
 /**
- * A single panel. `role="region"` + `aria-labelledby` while open, `hidden` when closed, and the `:state(open)`
- * custom state. No animation; reduced-motion reasoning: packages/view/DESIGN.md.
+ * A single panel. `role="region"` + `aria-labelledby` while open, `hidden` when closed, and the
+ * `:state(open)` custom state. No animation; reduced-motion reasoning: packages/view/DESIGN.md.
  *
- * Structural display default: a panel owns `display: block`, open or closed. A custom
- * element defaults to `display: inline`, under which horizontal padding does not indent wrapped
+ * Structural display default: an open panel whose `style` has no `display` gives itself `block`. A
+ * custom element defaults to `display: inline`, under which horizontal padding does not indent wrapped
  * lines, so the second line of a long panel would touch the container's left edge. This is the one
  * piece of layout the otherwise headless accordion ships, because it is a correctness default
- * (padding that only applies to the first line would trip up every consumer). It is
- * set inline so a consumer needing a different display can override it with an inline style or
- * `!important`. While closed, `display: block` is also what lets the UA's `content-visibility:
- * hidden` (applied by `hidden="until-found"`) take effect: `content-visibility` computes to a no-op
- * on a non-atomic `inline` box, so clearing `display` while closed would leave the collapsed
- * panel's content painted. In an engine without `until-found` a closed panel is `display: none`.
+ * (padding that only applies to the first line would trip up every consumer). It is set inline, so a
+ * consumer needing a different display writes an inline style or `!important`.
+ *
+ * A closed panel is always `display: block`, which lets the UA's `content-visibility: hidden` (applied
+ * by `hidden="until-found"`) take effect: `content-visibility` computes to a no-op on a non-atomic
+ * `inline` box, so the collapsed panel's content would stay painted. In an engine without
+ * `until-found` a closed panel is `display: none`.
  * See packages/view/DESIGN.md, `accordion.ts`.
  */
 export class AccordionPanelElement extends AccordionPartElement {
@@ -792,10 +805,15 @@ export class AccordionPanelElement extends AccordionPartElement {
     null
   );
   #releaseId: (() => void) | undefined = undefined;
+  /** The inline `padding` and `display` are those of a collapsed panel. The author's are then in the
+   * `data-accordion-panel` attribute, where a copy of the markup finds them too. */
+  #collapsed = false;
 
   protected override onContext(): () => void {
     this.#bindItem();
-    this.setAttribute('data-accordion-panel', '');
+    // Both attributes: a copy of a panel that was collapsed here, not one the author hid.
+    this.#collapsed = this.matches('[data-accordion-panel][hidden]');
+    this.toggleAttribute('data-accordion-panel', true);
     itemUpgradeListeners.set(this, () => this.#bindItem());
     // `beforematch` fires just before the UA reveals a `hidden="until-found"` element for
     // find-in-page (see the module header's find-in-page section). It bubbles, so the one of a hidden
@@ -829,24 +847,60 @@ export class AccordionPanelElement extends AccordionPartElement {
     // assistive technology while leaving it reachable to the browser's find-in-page search (rationale
     // and engine support: packages/view/DESIGN.md, `accordion.ts`).
     const untilFound = supportsHiddenUntilFound();
-    if (expanded) {
-      this.removeAttribute('hidden');
-      this.style.padding = '';
-    } else {
-      this.setAttribute('hidden', untilFound ? 'until-found' : '');
-      // `content-visibility: hidden`'s size containment zeroes the panel's auto-sized content
-      // height but not a consumer's own padding (e.g. the gallery demo's bottom-padding utility),
-      // which would still render as blank space below the collapsed panel and push every later item
-      // down. Zero it here (restored above on expand) so a collapsed panel is zero-height, as
-      // `display: none` would make it. See packages/view/DESIGN.md, `accordion.ts`.
-      this.style.padding = '0';
-    }
     // The fallback writes `none` inline instead of leaving `display` to the UA's `[hidden]` rule,
     // which any `display` in the consumer's own CSS would override.
-    this.style.display = expanded || untilFound ? 'block' : 'none';
+    const collapsedDisplay = untilFound ? 'block' : 'none';
+    if (expanded) {
+      this.removeAttribute('hidden');
+      this.#restoreStyle(collapsedDisplay);
+      setDefaultDisplay(this, 'block');
+    } else {
+      this.setAttribute('hidden', untilFound ? 'until-found' : '');
+      this.#collapseStyle(collapsedDisplay);
+    }
     // `hidden` + the `display` default are the functional channel; `:state(open)` is the styling
     // hook, and neither animates (see the header).
     this.customStates.set('open', expanded);
+  }
+
+  /** `content-visibility: hidden`'s size containment zeroes the panel's auto-sized content height but
+   * not a consumer's own padding, which would still render as blank space below the collapsed panel
+   * and push every later item down. Zeroed here, a collapsed panel has no height, as with
+   * `display: none`. See packages/view/DESIGN.md, `accordion.ts`. */
+  #collapseStyle(display: string): void {
+    const { style } = this;
+    if (this.#collapsed && style.padding === '0px' && style.display === display) return;
+    // Collapsed, but the author wrote a style since: save that one.
+    this.#restoreStyle(display);
+    this.#collapsed = true;
+    let authored = '';
+    for (const name of COLLAPSED_STYLES) {
+      const value = style.getPropertyValue(name);
+      // `block` is what an open panel gets anyway.
+      if (value === '' || value === 'block') continue;
+      authored += `${name}:${value}${style.getPropertyPriority(name) && '!important'};`;
+    }
+    this.dataset.accordionPanel = authored;
+    style.padding = '0';
+    style.display = display;
+  }
+
+  #restoreStyle(display: string): void {
+    if (!this.#collapsed) return;
+    this.#collapsed = false;
+    const { style } = this;
+    const authored = document.createElement('div').style;
+    authored.cssText = this.dataset.accordionPanel ?? '';
+    this.dataset.accordionPanel = '';
+    // What the panel did not write came while it was collapsed, and is newer than what was saved.
+    const written = COLLAPSED_STYLES.filter(
+      (name) => style.getPropertyValue(name) === (name === 'display' ? display : '0px')
+    );
+    for (const name of written) style.removeProperty(name);
+    for (const name of written) {
+      const value = authored.getPropertyValue(name);
+      if (value !== '') style.setProperty(name, value, authored.getPropertyPriority(name));
+    }
   }
 
   readonly #onBeforeMatch = (event: Event): void => {

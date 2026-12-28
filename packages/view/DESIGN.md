@@ -106,6 +106,12 @@ with `until-found` keeps `display: block`. Even then, size containment collapses
 content height; a consumer's own padding sits outside the containment and still renders as blank
 space, so `sync()` zeroes the panel's padding while it is collapsed.
 
+Both are inline styles in the slot the author's own `style` uses. The author's padding and display are
+therefore set aside while the panel is collapsed and put back when it opens. They wait in the
+`data-accordion-panel` attribute and not in a field, so that a copy of a collapsed panel (`cloneNode`,
+`innerHTML`) opens with them instead of keeping the zero for good. Only those properties are read back
+from the attribute. A style written while the panel is collapsed is newer and wins.
+
 ## anchor-controller.ts
 
 The height limit. On a 320x256 viewport (400% zoom) a menu is often taller than the space on either

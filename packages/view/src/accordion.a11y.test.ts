@@ -576,13 +576,28 @@ describe('Accordion — the region role follows the open state', () => {
       .elements()
       .map((region) => region.textContent);
 
+  interface FrameTree {
+    readonly childFrames?: readonly FrameTree[];
+    readonly frame: { readonly id: string };
+  }
+  interface AxNode {
+    readonly ignored: boolean;
+    readonly name?: { readonly value?: unknown };
+    readonly role?: { readonly value?: unknown };
+  }
+
   /** Name of each region in the tree Chromium gives to assistive technology. */
   async function computedRegions(): Promise<unknown[]> {
     const session = cdp() as unknown as {
-      send(method: string, params?: object): Promise<Record<string, any>>;
+      send(method: 'Page.getFrameTree'): Promise<{ frameTree: FrameTree }>;
+      send(
+        method: 'Accessibility.getFullAXTree',
+        params: { frameId: string }
+      ): Promise<{ nodes: AxNode[] }>;
     };
     const { frameTree } = await session.send('Page.getFrameTree');
     const names: unknown[] = [];
+    // The test page is a frame of the page the session is attached to.
     for (const { frame } of [frameTree, ...(frameTree.childFrames ?? [])]) {
       const { nodes } = await session.send('Accessibility.getFullAXTree', { frameId: frame.id });
       for (const { ignored, name, role } of nodes) {
@@ -841,6 +856,24 @@ describe('Accordion — an engine without hidden="until-found"', () => {
     expect(document.activeElement).toBe(triggers[1]);
   });
 
+  it('a copy of a collapsed panel opens, with the display of the author', () => {
+    const { el, panels } = mountWithButtons();
+    panels[0]!.style.display = 'grid';
+    el.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    el.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    expect(panels[0]!.style.display).toBe('none');
+    const copy = el.cloneNode(true) as AccordionElement;
+    el.remove();
+    document.body.append(copy);
+    for (const trigger of copy.querySelectorAll<HTMLElement>('sb-accordion-trigger')) {
+      trigger.click();
+    }
+    const [first, , third] = copy.querySelectorAll<HTMLElement>('sb-accordion-panel');
+    expect(third!.style.display).toBe('block');
+    copy.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    expect(first!.style.display).toBe('grid');
+  });
+
   it('a trigger still shows and hides its panel', () => {
     const { buttons, panels, triggers } = mountWithButtons();
     triggers[0]!.click();
@@ -850,6 +883,83 @@ describe('Accordion — an engine without hidden="until-found"', () => {
     triggers[0]!.click();
     expect(triggers[0]!.getAttribute('aria-expanded')).toBe('false');
     expect(buttons[0]!.checkVisibility()).toBe(false);
+  });
+});
+
+describe('Accordion — the inline style of the author', () => {
+  const PADDINGS = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+  function mountStyled(style: string, open = false): { panel: HTMLElement; toggle(): void } {
+    const root = document.createElement('sb-accordion');
+    root.setAttribute('collapsible', '');
+    root.innerHTML = `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
+      <sb-accordion-panel style="${style}">Text</sb-accordion-panel></sb-accordion-item>`;
+    if (open) root.setAttribute('value', 'a');
+    document.body.append(root);
+    return {
+      panel: root.querySelector<HTMLElement>('sb-accordion-panel')!,
+      toggle: () => root.querySelector<HTMLElement>('sb-accordion-trigger')!.click(),
+    };
+  }
+
+  const computed = (panel: HTMLElement): string[] => {
+    const style = getComputedStyle(panel);
+    return [style.display, ...PADDINGS.map((side) => style[`padding${side}`])];
+  };
+
+  it.each([
+    ['padding: 16px', ['block', '16px', '16px', '16px', '16px']],
+    ['padding: 1px 2px 3px 4px', ['block', '1px', '2px', '3px', '4px']],
+    ['padding-top: 7px', ['block', '7px', '0px', '0px', '0px']],
+    ['padding-inline: 5px', ['block', '0px', '5px', '0px', '5px']],
+    ['--space: 9px; padding: var(--space)', ['block', '9px', '9px', '9px', '9px']],
+    ['padding: 6px !important', ['block', '6px', '6px', '6px', '6px']],
+    ['padding: 0', ['block', '0px', '0px', '0px', '0px']],
+    ['display: grid', ['grid', '0px', '0px', '0px', '0px']],
+    ['display: flex; padding: 2px', ['flex', '2px', '2px', '2px', '2px']],
+  ])('"%s" shows in an open panel, also after it was closed', (style, expected) => {
+    for (const open of [true, false]) {
+      const { panel, toggle } = mountStyled(style, open);
+      if (!open) toggle();
+      for (let round = 0; round < 2; round += 1) {
+        expect(computed(panel)).toEqual(expected);
+        toggle();
+        expect(panel.getBoundingClientRect().height).toBe(0);
+        expect(panel.getAttribute('hidden')).toBe('until-found');
+        toggle();
+      }
+      expect(computed(panel)).toEqual(expected);
+      expect(panel.style.getPropertyPriority('padding')).toBe(
+        style.includes('!important') ? 'important' : ''
+      );
+      document.body.replaceChildren();
+    }
+  });
+
+  it('a style written while the panel is closed shows when it opens', () => {
+    const { panel, toggle } = mountStyled('padding: 16px; display: grid');
+    panel.style.paddingTop = '3px';
+    toggle();
+    expect(computed(panel)).toEqual(['grid', '3px', '16px', '16px', '16px']);
+    toggle();
+    panel.setAttribute('style', 'padding: 8px');
+    toggle();
+    expect(computed(panel)).toEqual(['block', '8px', '8px', '8px', '8px']);
+  });
+
+  it('a copy of a closed panel opens with it, and takes no other property from the page', () => {
+    const { panel } = mountStyled('padding: 16px; display: grid');
+    const root = panel.closest('sb-accordion')!;
+    const attribute = panel.getAttribute('data-accordion-panel')!;
+    panel.setAttribute('data-accordion-panel', `${attribute}position:fixed;`);
+    const holder = document.createElement('div');
+    holder.innerHTML = root.outerHTML;
+    root.remove();
+    document.body.append(holder);
+    holder.querySelector<HTMLElement>('sb-accordion-trigger')!.click();
+    const copy = holder.querySelector<HTMLElement>('sb-accordion-panel')!;
+    expect(computed(copy)).toEqual(['grid', '16px', '16px', '16px', '16px']);
+    expect(copy.style.position).toBe('');
   });
 });
 
