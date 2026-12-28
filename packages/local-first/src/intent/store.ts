@@ -9,7 +9,7 @@ import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@stateb
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { canonicalId } from '../id-key.js';
-import type { EntityTables } from '../schema-loader.js';
+import { entityIdColumn, type EntityTables } from '../schema-loader.js';
 import { StorageFlushError } from '../storage-flush-error.js';
 import { quoteIdent } from '../store-tables.js';
 import type { IntentConflict, IntentReject } from './machine.js';
@@ -89,7 +89,7 @@ function changeStatement<V extends object>(
     case 'insert': {
       const { intent } = change;
       const { entityTable } = intent;
-      const idColumn = Object.hasOwn(entities, entityTable) ? entities[entityTable] : undefined;
+      const idColumn = entityIdColumn(entities, entityTable);
       if (idColumn === undefined) throw unknownTable(entityTable);
       // `workspace_id` comes from the persistence's own construction, never from the intent: the
       // store owns exactly one workspace for its whole lifetime, so stamping here means no intent

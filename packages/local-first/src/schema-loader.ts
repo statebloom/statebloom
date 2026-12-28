@@ -28,13 +28,36 @@ import {
   STAGED_ROWS_TABLE,
 } from './store-tables.js';
 
+/** A table that takes writes, in {@link EntityTables}, when more is to be said than its id column. */
+export interface EntityTable {
+  /** The column that holds the id of the table's rows. */
+  readonly id: string;
+  /**
+   * The column that holds the id of the row each row belongs to, and the table of that row, itself one
+   * of `entities`: `{ column: 'task_id', table: 'tasks' }` for comments. A write whose `change` names a
+   * parent is then not sent while the create of that parent waits for the server's answer. When the
+   * server refuses that create, the write is refused with it and listed by `listRejects`. Without
+   * `parent`, writes to different tables do not wait for each other.
+   */
+  readonly parent?: { readonly column: string; readonly table: string };
+}
+
 /**
  * Each table the application writes to through intents, with the column that holds the id of its
- * rows. A write is stored with its table, and with its entity id in the form that column's type
- * gives it, so the application's own column decides the id scheme: `uuid`, `integer`, or `text` for
- * a ULID or a nanoid. An id the type does not accept is refused, and the write is not stored.
+ * rows, or an {@link EntityTable} to name the column with their parent too. A write is stored with its
+ * table, and with its entity id in the form that column's type gives it, so the application's own
+ * column decides the id scheme: `uuid`, `integer`, or `text` for a ULID or a nanoid. An id the type
+ * does not accept is refused, and the write is not stored.
  */
-export type EntityTables<Table extends string = string> = Readonly<Record<Table, string>>;
+export type EntityTables<Table extends string = string> = Readonly<
+  Record<Table, EntityTable | string>
+>;
+
+/** The id column `entities` give `table`; undefined for a table they do not name. */
+export function entityIdColumn(entities: EntityTables, table: string): string | undefined {
+  const entity = Object.hasOwn(entities, table) ? entities[table] : undefined;
+  return typeof entity === 'object' ? entity.id : entity;
+}
 
 /**
  * A client schema: the DDL a consumer injects, the version that signals "this DDL changed shape",
@@ -42,7 +65,8 @@ export type EntityTables<Table extends string = string> = Readonly<Record<Table,
  *
  * The library creates its own tables: `intents` (the log of the writes made on this device),
  * `statebloom_meta` and `statebloom_intent_quarantine`. A `sql` that declares one of them is
- * refused with `ClientSchemaError`, and so is a name in `entities` that `sql` does not define.
+ * refused with `ClientSchemaError`, and so is a name in `entities` that `sql` does not define, and a
+ * parent table that `entities` does not name.
  *
  * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
  * `Table` is then those names, and `emit` takes no other. The page needs only that type:
@@ -181,6 +205,15 @@ function checkSchema(schema: ClientSchema): void {
       `[store] the schema's entities name ${missing.join(', ')}, which its sql does not define: add ` +
         'the CREATE TABLE statement, or remove the name'
     );
+  }
+  for (const [table, entity] of Object.entries(schema.entities)) {
+    const parent = typeof entity === 'object' ? entity.parent?.table : undefined;
+    if (parent !== undefined && !Object.hasOwn(schema.entities, parent)) {
+      throw new ClientSchemaError(
+        `[store] the schema's entities name ${parent}, the parent of ${table}, which is not one of ` +
+          'them: add it, or correct the name'
+      );
+    }
   }
 }
 

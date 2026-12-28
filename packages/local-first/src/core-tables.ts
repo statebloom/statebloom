@@ -10,7 +10,7 @@ import type {
 } from './evict.js';
 import type { EntityOverlayDescriptor } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
-import { definedTables, type ClientSchema } from './schema-loader.js';
+import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
 import { LIBRARY_TABLES } from './store-tables.js';
 import type { BaseTableSinkEntry } from './sync/base-table-sink.js';
 
@@ -130,7 +130,7 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
       table,
       'id column',
       [
-        Object.hasOwn(schema.entities, table) ? schema.entities[table] : undefined,
+        entityIdColumn(schema.entities, table),
         entry?.idColumn,
         entry?.overlay && (entry.overlay.idColumn ?? 'id'),
       ],

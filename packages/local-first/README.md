@@ -1414,6 +1414,25 @@ changes (`intent/table.test.ts`).
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
   apart. A table that `entities` does not name is refused before anything is stored.
+- **A table can name its parent.** When the rows of a table belong to rows of another one, give its
+  entry in `entities` the column that holds the parent's id:
+
+  ```ts
+  entities: {
+    tasks: 'id',
+    comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
+  },
+  ```
+
+  A write whose `change` holds `task_id` then waits while the create of that task has no answer, so a
+  comment made offline is not refused because its task had to be sent twice. When the server refuses
+  the create, the comment is refused with it, in the same atomic write, and has its own entry on
+  `listRejects`. The same goes for the rows under that comment, if their table names it as parent.
+  Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
+  each other. The parent table must be in `entities` too, and may be the same table. The stored log
+  does not change, so you can add `parent` without a new `version`
+  (`intent/coordinator.parent.test.ts`).
+
 - **TypeScript checks the name** where the store is given the names: `createStore<AppTable>(…)` on
   the
   page, which needs only the type, and `bootCoordinator`, which reads them from the `schema`. A page
@@ -1469,10 +1488,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
   overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
   it again, even when another flush runs first").
-- A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, not
-  even by a `flush` the application calls; then the coordinator goes on with the queue in order. A
-  submit port of your own asks for this with `rateLimited: true` on its `retry` result
-  (`intent/coordinator.retry.test.ts`, suite "a rate limit").
+- A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, and a
+  `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
+  queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
+  result (`intent/coordinator.retry.test.ts`, suite "a rate limit").
 - An attempt fails when `submit` throws or the server answers with a retryable status. It counts only
   in a flush in which the server accepted or refused another write. When it decided none, the device
   is offline or the server is down, and every write is sent again until that ends, however long it
@@ -2033,8 +2052,10 @@ path behaves as described in "Sync and conflict policy":
 - **The outbox does not block on one write.** A `submit` that throws returns its intent to `queued`
   and the flush goes on with other entities' writes; later writes to the same entity wait behind it
   (`intent/coordinator.test.ts`, "sends the other entity in the same flush and holds the later write
-  to its own entity"). A write that fails three times in a flush in which the server accepted or
-  refused another is listed by `listRejects` as `'unanswered'` until the user retries or discards it.
+  to its own entity"). A write to another table waits only for the create of a parent that the
+  schema's `entities` name (see "Your tables and the library's"). A write that fails three times in a
+  flush in which the server accepted or refused another is listed by `listRejects` as `'unanswered'`
+  until the user retries or discards it.
 - **`emit` rejects with `EmitError`.** `emit` resolves once the store core has stored the write in
   the engine. Resolving does not mean the write survives a reload on `memory://`: it means the
   write is in the log and will be sent. It rejects with `EmitError` when the write was not stored

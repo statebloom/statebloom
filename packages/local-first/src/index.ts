@@ -233,6 +233,7 @@ export {
   upgradeSchema,
   wipeSchema,
   type ClientSchema,
+  type EntityTable,
   type EntityTables,
   type SchemaDiscardReason,
   type StaleSchemaCheck,

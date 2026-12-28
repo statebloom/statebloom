@@ -28,6 +28,7 @@ import {
   createLog,
   garbageOver,
   insertDependents,
+  isUnackedInsert,
   project,
   rebasedIds,
   release,
@@ -210,7 +211,10 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * (ack/reject/conflict). At most one write per entity is on the wire, and writes to one entity are
    * sent in the order they were made: a write whose entity has an earlier write still queued or in
    * flight (or an unacknowledged create) is held, and the flush that settles that earlier write sends
-   * it, so an overlapping flush resolves without it.
+   * it, so an overlapping flush resolves without it. A write is held the same way while the create of
+   * the parent it names is unacknowledged, when the schema's `entities` name the parent column of its
+   * table (`EntityTable.parent`). When the server refuses a create, the writes held behind it are
+   * refused with it, each listed on `listRejects`.
    *
    * A failed attempt (the submit throws, or the server answers `retry`) leaves the intent queued and
    * the flush goes on with the other entities' writes; that entity's later writes stay held. After a
@@ -661,12 +665,24 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // The entities of the intents `ids`, each once.
   function entitiesOf(ids: ReadonlyArray<IntentId>): ReadonlyArray<EvictedEntity> {
-    const named = new Set(ids);
     const entities = new Map<string, EvictedEntity>();
-    for (const it of state.log.intents) {
-      if (named.has(it.id)) entities.set(entityKey(it), entityOf(it));
+    for (const id of ids) {
+      const it = state.get(id);
+      if (it !== undefined) entities.set(entityKey(it), entityOf(it));
     }
     return [...entities.values()];
+  }
+
+  // The `rowKey` of the row a write names as its parent, by the column the schema's `entities` declare
+  // for its table. Read from the change, so a stored write needs nothing more to be held again.
+  function parentOf(it: Intent<Partial<V>>): string | undefined {
+    const { entityTable } = it;
+    if (!Object.hasOwn(entities, entityTable)) return undefined; // a table of an earlier schema
+    const entity: EntityTables[string] = entities[entityTable as Table];
+    if (typeof entity !== 'object' || entity.parent === undefined) return undefined;
+    const { column, table } = entity.parent;
+    const id = (it.change as Record<string, unknown>)[column];
+    return typeof id === 'string' || typeof id === 'number' ? rowKey(table, String(id)) : undefined;
   }
 
   // Writes a flush has taken and not yet stored as `pending`. They read `queued` until then, and no
@@ -687,10 +703,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // For each write the server had not answered when a project was evicted, the test of each such
   // eviction: its answer may hold a row of the project (see `settle`).
   const evictedSinceSent = new Map<IntentId, Array<EvictedWrites['namesProject']>>();
-  // Queued writes a flush skipped because an earlier write to their entity was still unsettled, by
-  // the `rowKey` of that entity. Whichever flush settles that write sends them, so a write held by an
-  // overlapping flush is not stranded until some later `flush()` call. An id may stay here after its
-  // write was sent or dropped: a flush reads each write again before it sends it.
+  // Queued writes a flush skipped because a write to their entity, or the create of their parent, was
+  // still unsettled, by the `rowKey` of the entity that write is of (see `heldBehind`). Whichever flush
+  // settles that write sends them, so a write held by an overlapping flush is not stranded until some
+  // later `flush()` call. An id may stay here after its write was sent or dropped: a flush reads each
+  // write again before it sends it.
   const heldWrites = new Map<string, Set<IntentId>>();
   // The base map `log` carries, while this coordinator allocated it and has not handed it out
   // since. A sync writes into it in place, so one row costs O(1) rather than a copy of every
@@ -911,6 +928,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       const { entityTable } = answering;
       const key = entityKey(answering);
       const before = state.of(key);
+      // Only the refusal of an insert reaches the writes of other entities.
+      const isInsert = answer.type !== 'ack' && isUnackedInsert(before, answering);
       const namesEvicted =
         answer.type === 'conflict' &&
         evictedSinceSent
@@ -922,8 +941,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       if (answered === before || settled === undefined) return undefined;
       // A write that only an emit still persisting has superseded is `queued` in its row, and is
       // queued again if that emit fails, so a refused create takes it down too.
-      const dependents = insertDependents(before, id);
-      const refused = (result.type === 'ack' ? [] : (dependents ?? []))
+      const refused = (isInsert ? insertDependents(state.log, answering, parentOf) : [])
         .filter((it) => it.status === 'queued' || supersededByUnpersisted.has(it.id))
         .map((it) => it.id);
       const changes: IntentChange<V>[] = [
@@ -955,15 +973,22 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       return {
         store: () => persistence.write(changes),
         apply() {
-          state.update(key, (log) => applyServerResult(log, id, result, dependents !== undefined));
+          if (isInsert) {
+            state.log = applyServerResult(state.log, id, result, (log, insert) =>
+              insertDependents(log, insert, parentOf)
+            );
+          } else state.update(key, (log) => applyServerResult(log, id, result, () => []));
           for (const refusedId of refused) {
             if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
+            // It may have been sent before its parent was made.
+            forgetAttempts(refusedId);
+            forgetUnanswered(refusedId);
           }
           forgetAttempts(id);
           evictedSinceSent.delete(id);
           transitioned();
         },
-        changed: { entities: [entityOf(settled)], tables: [] },
+        changed: { entities: entitiesOf([id, ...refused]), tables: [] },
       };
     });
   }
@@ -1036,13 +1061,18 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // waits behind its entity's unacknowledged insert, which would make it PATCH a row the server does
   // not have yet, behind another write to its entity still on the wire, which would make whichever
   // lands second 409 against this client's own write, and behind an earlier write to its entity still
-  // queued.
+  // queued. It also waits behind the unacknowledged insert of the parent it names, whichever of the two
+  // was made first, since the server would refuse it for a parent it does not have.
   function heldBehind(it: Intent<Partial<V>>): string | undefined {
     const key = entityKey(it);
     const own = state.of(key);
-    return awaitsInsert(own, it.id) || awaitsInFlight(own, it.id) || awaitsEarlierWrite(own, it)
-      ? key
-      : undefined;
+    if (awaitsInsert(own, it.id) || awaitsInFlight(own, it.id) || awaitsEarlierWrite(own, it)) {
+      return key;
+    }
+    const parentKey = parentOf(it);
+    if (parentKey === undefined || parentKey === key) return undefined;
+    const parent = state.of(parentKey);
+    return parent.intents.some((write) => isUnackedInsert(parent, write)) ? parentKey : undefined;
   }
 
   // Settles a failed attempt at `it` once its flush has ended, `at`, by the flush rules above `flush`.
@@ -1116,7 +1146,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // The flush rules. A flush sends, counts, holds and schedules by these alone.
   //  1. Order. It sends queued writes one at a time in log order, and a write only once nothing holds
-  //     it (`heldBehind`). The flush that settles a write sends those that were held behind it.
+  //     it (`heldBehind`): an earlier write to its entity, or the create of its parent. The flush that
+  //     settles a write sends those that were held behind it. A refused create refuses every write that
+  //     needs its row, in the same atomic write.
   //  2. Outcome. A final verdict (ack, reject, conflict) settles the write. A `retry` verdict or a
   //     throw is a failed attempt: the write is queued again, marked sent, and the flush goes on. A
   //     submit without an answer at the deadline is a throw.
