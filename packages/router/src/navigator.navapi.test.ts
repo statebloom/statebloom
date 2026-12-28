@@ -144,6 +144,8 @@ describe('createNavigationApiNavigator — targets on another origin', () => {
     String.raw`\\evil.example/x`,
     'javascript:alert(1)',
     'data:text/html,x',
+    `blob:${window.location.origin}/0b6d7c0e`,
+    `${window.location.protocol}//u:p@${window.location.host}/x`,
   ];
 
   for (const target of rejected) {

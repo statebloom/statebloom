@@ -245,3 +245,24 @@ describe('urlCodec — schema that rejects an absent key', () => {
     ).toThrow(/rejects an absent key and it lists no samples/);
   });
 });
+
+// On `https://app.example//x?page=3` the browser reports the pathname `//x`, which as a navigation
+// target would name the host `x`.
+describe('bindUrlCodec on a pathname that starts with two slashes', () => {
+  it.each(['update', 'canonicalize'] as const)('%s() keeps the path', (method) => {
+    const { navigate, navigator } = memoryNavigator({
+      pathname: '//x',
+      search: '?view=nonsense&cursor=abc',
+      hash: '#h',
+    });
+    const bound = bindUrlCodec(sampleCodec, navigator);
+    if (method === 'update') bound.update({ view: 'board' });
+    else bound.canonicalize();
+    const target = new URL(navigate.mock.calls[0]![0] as string, 'https://app.example/');
+    expect(target.host).toBe('app.example');
+    expect(target.pathname).toBe('//x');
+    expect(target.searchParams.get('cursor')).toBe('abc');
+    expect(target.searchParams.get('view')).toBe(method === 'update' ? 'board' : null);
+    expect(target.hash).toBe('#h');
+  });
+});

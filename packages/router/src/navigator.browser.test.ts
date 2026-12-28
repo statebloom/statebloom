@@ -781,3 +781,28 @@ describe('focus across a navigation, in a real browser', () => {
     }
   );
 });
+
+describe('bindUrlCodec on a path that starts with two slashes, in a real browser', () => {
+  it.each(['createHistoryNavigator', 'createNavigationApiNavigator'] as const)(
+    '%s: update() changes the query and keeps the path',
+    async (create) => {
+      await page.goto(`${origin}//x?page=3`, { timeout: scaled(30_000) });
+      await page.waitForFunction(() => 'routerUnderTest' in globalThis);
+      const location = await page.evaluate(async (create) => {
+        const under = (globalThis as unknown as { routerUnderTest: any }).routerUnderTest;
+        const codec = under.urlCodec({
+          page: {
+            key: 'page',
+            schema: { safeParse: (data: unknown) => ({ success: true, data }) },
+            encode: (value: string) => value,
+            samples: ['1'],
+          },
+        });
+        under.bindUrlCodec(codec, under[create]()).update({ page: '4' });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return { pathname: window.location.pathname, search: window.location.search };
+      }, create);
+      expect(location).toEqual({ pathname: '//x', search: '?page=4' });
+    }
+  );
+});

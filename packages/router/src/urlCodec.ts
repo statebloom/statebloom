@@ -281,8 +281,10 @@ export function bindUrlCodec<State>(
     scroll: NonNullable<NavigateOptions['scroll']>
   ): void => {
     const loc = navigator.getLocation();
+    // A target starting with `//` names a host; behind `/.` the same pathname stays a path.
+    const pathname = loc.pathname.startsWith('//') ? `/.${loc.pathname}` : loc.pathname;
     navigator.navigate(
-      createPath({ pathname: loc.pathname, search: params.toString(), hash: loc.hash }),
+      createPath({ pathname, search: params.toString(), hash: loc.hash }),
       // A replace rewrites the current entry, so its state goes with it; a push is a new entry.
       { replace, scroll, ...(replace && { state: loc.state }) }
     );
