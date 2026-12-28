@@ -2,6 +2,7 @@
 // configurable selection-toggle keys, a cursor that moves without touching the selection, and a
 // grid that is not multi-selectable when nothing listens to its selection.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { createTable } from './table.js';
 import { type VirtualList, type VirtualListOptions, createVirtualList } from './virtual-list.js';
@@ -289,41 +290,75 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });
 
-  it('takes no selection key and no modifier click, and still moves and activates', () => {
-    const onActivate = vi.fn();
-    const list = mount({
-      keymap: { toggleSelection: ['x'] },
-      multiselectable: false,
-      onActivate,
-    });
-    list.selectIndex(1);
-    for (const [k, init] of [
-      ['x', {}],
-      [' ', {}],
-      [' ', { shiftKey: true }],
-      [' ', { ctrlKey: true }],
-      ['a', { ctrlKey: true }],
-      ['a', { metaKey: true }],
-      ['ArrowDown', { shiftKey: true }],
-      ['End', { shiftKey: true }],
-      ['ArrowDown', { ctrlKey: true }],
-      ['Escape', {}],
-    ] as const) {
-      expect(down(k, init).defaultPrevented, `${k} ${JSON.stringify(init)}`).toBe(false);
-    }
-    const row = container.querySelector('[data-rowindex="3"]');
-    for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
-      for (const type of ['pointerdown', 'pointerup']) {
-        row?.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, ...init }));
+  it.each([
+    ['with a keymap', { keymap: { toggleSelection: ['x'] } }],
+    ['without a keymap', {}],
+  ])(
+    'takes no selection key and no modifier click %s, and still moves and activates',
+    (_, opts) => {
+      const onActivate = vi.fn();
+      const onSelectionChange = vi.fn();
+      const list = mount({ ...opts, multiselectable: false, onActivate, onSelectionChange });
+      list.selectIndex(1);
+      for (const [k, init] of [
+        ['x', {}],
+        [' ', {}],
+        [' ', { shiftKey: true }],
+        [' ', { ctrlKey: true }],
+        ['a', { ctrlKey: true }],
+        ['a', { metaKey: true }],
+        ['ArrowDown', { shiftKey: true }],
+        ['End', { shiftKey: true }],
+        ['ArrowDown', { ctrlKey: true }],
+        ['Escape', {}],
+      ] as const) {
+        expect(down(k, init).defaultPrevented, `${k} ${JSON.stringify(init)}`).toBe(false);
       }
-    }
-    expect(list.selectedRank).toBe(1);
-    expect(list.selectedRanks).toEqual([]);
-    expect(onActivate).not.toHaveBeenCalled();
+      const row = container.querySelector('[data-rowindex="3"]');
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+        for (const type of ['pointerdown', 'pointerup']) {
+          row?.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, ...init }));
+        }
+      }
+      expect(list.selectedRank).toBe(1);
+      expect(list.selectedRanks).toEqual([]);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+      expect(onActivate).not.toHaveBeenCalled();
 
-    down('ArrowDown');
-    down('Enter');
-    expect(onActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
+      down('ArrowDown');
+      down('Enter');
+      expect(onActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
+    }
+  );
+
+  it('selects nothing from the keyboard of a user, who still reaches every row', async () => {
+    const onActivate = vi.fn();
+    const onSelectionChange = vi.fn();
+    const list = mount({ multiselectable: false, onActivate, onSelectionChange });
+    container.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await userEvent.keyboard('{Control>}a{/Control}');
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{Shift>} {/Shift}');
+    expect(list.selectedRank).toBe(1);
+    expect(ariaSelected()).toEqual([1]);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    for (const [keys, rank] of [
+      ['{ArrowUp}', 0],
+      ['{End}', 4],
+      ['{Home}', 0],
+      ['{PageDown}', 4],
+      ['{PageUp}', 0],
+      ['{Control>}{End}{/Control}', 4],
+      ['{Control>}{Home}{/Control}', 0],
+    ] as const) {
+      await userEvent.keyboard(keys);
+      expect(list.selectedRank, keys).toBe(rank);
+    }
+    await userEvent.keyboard('{Enter}');
+    expect(onActivate).toHaveBeenCalledExactlyOnceWith(0, FIVE[0]);
   });
 });
 
