@@ -4,14 +4,18 @@
 // throws a DOMException when it runs, not at build time.
 //
 // Usage: node scripts/statebloom-guards/element-registration.mjs [--root <dir>]   (pnpm run check:element-registration)
-// Exit: 0 every literal tag is registered once; 1 a duplicate; 2 the guard could not run (ast-grep
+// Exit: 0 every tag it reads is registered once; 1 a duplicate; 2 the guard could not run (ast-grep
 // missing, or a scan produced no JSON).
 //
 // Detection is structural (ast-grep), so a tag named in a comment or an unrelated string is not a
 // registration. Two call shapes are registration sites, each scanned in .ts and .tsx:
 //   customElements.define('x-foo', Foo)   @statebloom/lint-preset's custom-element-registration rule
 //   defineElement('x-foo', Foo)           @statebloom/view's registration authority (ADR-0006 §2)
-// Only a string-literal tag is compared: a helper's own body that forwards a variable has no tag.
+// Of these only a literal tag is compared: a helper's own body that forwards a variable has no tag.
+// The elements of packages/view and packages/ui take their tag from their `define…()` function, as a
+// parameter with a `resolveTag('name')` default or a `${prefix}-name` template, so their tags come
+// from the reader in scripts/gen-element-manifests.mjs, which fails on a tag it cannot evaluate. A
+// literal call it already read is not counted again.
 // The cross-site comparison is the lint preset's bin/find-duplicate-tags.jq logic, done here in
 // JavaScript so the guard needs no jq. Test and spec files are skipped: they re-register elements
 // defensively for isolated test runs.
@@ -19,6 +23,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  ELEMENT_PACKAGES,
+  readPackageSources,
+  scanRegistrations,
+} from '../gen-element-manifests.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, REPO_ROOT, rootFrom, runGuard } from './lib.mjs';
 
@@ -51,22 +60,42 @@ function scans() {
   ];
 }
 
+/** The registrations of the view and ui elements under `root`, as `{ file, line, tag }`. */
+function elementSites(root) {
+  const sources = ELEMENT_PACKAGES.filter((pkg) =>
+    existsSync(join(root, 'packages', pkg, 'src'))
+  ).flatMap((pkg) =>
+    readPackageSources(root, pkg).map(({ path, text }) => ({
+      path: `packages/${pkg}/${path}`,
+      text,
+    }))
+  );
+  return scanRegistrations(sources).map(({ path, line, tag }) => ({ file: path, line, tag }));
+}
+
 /**
- * Literal-tag registration sites and the tags registered more than once.
- * @param {{ file: string, metaVariables: { single: { TAG?: { text: string } } } }[]} matches
+ * The ast-grep matches whose tag is a literal, as `{ file, line, tag }`.
+ * @param {{ file: string, range: { start: { line: number } }, metaVariables: { single: { TAG?: { text: string } } } }[]} matches
  */
-export function findDuplicates(matches) {
-  const sites = matches
-    .map((m) => ({ text: m.metaVariables?.single?.TAG?.text ?? '', file: m.file }))
-    .filter((s) => /^["']/.test(s.text))
-    .map((s) => ({ tag: s.text.replaceAll(/^["']|["']$/g, ''), file: s.file }));
+function literalSites(matches) {
+  return matches.flatMap((match) => {
+    const literal = /^(["'`])((?:(?!\$\{).)*)\1$/.exec(
+      match.metaVariables?.single?.TAG?.text ?? ''
+    );
+    if (literal === null) return [];
+    const file = match.file.replace(/^\.\//, '');
+    return [{ file, line: match.range.start.line + 1, tag: literal[2] }];
+  });
+}
+
+/** The tags registered more than once among `sites`, sorted, each with its files. */
+export function findDuplicates(sites) {
   const byTag = new Map();
   for (const s of sites) byTag.set(s.tag, [...(byTag.get(s.tag) ?? []), s.file]);
-  const duplicates = [...byTag]
+  return [...byTag]
     .filter(([, files]) => files.length > 1)
     .map(([tag, files]) => ({ tag, files: [...new Set(files)].sort() }))
     .sort((a, b) => a.tag.localeCompare(b.tag));
-  return { sites: sites.length, duplicates };
 }
 
 function main(argv) {
@@ -100,7 +129,13 @@ function main(argv) {
     }
     matches.push(...parsed);
   }
-  const { sites, duplicates } = findDuplicates(matches);
+  const elements = elementSites(root);
+  const read = new Set(elements.map(({ file, line }) => `${file}:${line}`));
+  const sites = [
+    ...elements,
+    ...literalSites(matches).filter(({ file, line }) => !read.has(`${file}:${line}`)),
+  ];
+  const duplicates = findDuplicates(sites);
   if (duplicates.length > 0) {
     console.log('FAIL element-registration: duplicate custom-element tag name(s):');
     for (const d of duplicates)
@@ -111,7 +146,7 @@ function main(argv) {
     return 1;
   }
   console.log(
-    `OK element-registration: no duplicate tag names (${sites} registration site(s) checked).`
+    `OK element-registration: no duplicate tag names (${sites.length} registration site(s) checked).`
   );
   return 0;
 }

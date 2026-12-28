@@ -673,6 +673,38 @@ describe('element-registration', () => {
     expect(result.out).toContain(rel);
   });
 
+  /** A module in the form of the shipped elements: the tag comes from the define function. */
+  const element = (name: string, parameter: string, tag = 'tag') =>
+    `export class ${name} {}\nexport function define${name}(${parameter}): void {\n  defineElement(${tag}, ${name});\n}\n`;
+  const resolved = "tag = resolveTag('x')";
+
+  it.each([
+    ['a second resolveTag() default', element('Two', resolved)],
+    ['a prefix template', element('Two', "prefix = 'sb'", '`${prefix}-x`')],
+    ['a literal call', "customElements.define('sb-x', Two);\n"],
+  ])('fails on a resolveTag() tag registered again by %s', (_, content) => {
+    const root = fixture({
+      'packages/ui/src/one.ts': element('One', resolved),
+      'packages/view/src/two.ts': content,
+    });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain(
+      'tag sb-x registered in: packages/ui/src/one.ts, packages/view/src/two.ts'
+    );
+    expect(result.status).toBe(1);
+  });
+
+  it('counts every view and ui element once, a literal tag in a define function included', () => {
+    const root = fixture({
+      'packages/ui/src/one.ts': element('One', resolved),
+      'packages/ui/src/two.ts': element('Two', "tag = resolveTag('y')"),
+      'packages/view/src/three.ts': element('Three', '', "'sb-z'"),
+    });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain('3 registration site(s)');
+    expect(result.status).toBe(0);
+  });
+
   it.each([
     ['two calls with options', "defineElement('x-foo', B, { force: true });\n"],
     ['one call with options and one without', "defineElement('x-foo', B);\n"],
