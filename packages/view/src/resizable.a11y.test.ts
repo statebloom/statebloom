@@ -442,6 +442,43 @@ describe('resizable step control order and bounds', () => {
     el.value = 50;
     expect(decrease.hasAttribute('aria-disabled')).toBe(false);
   });
+
+  it('a step button the author marked aria-disabled does nothing, by pointer or keyboard', async () => {
+    const el = mountAuthored('decrease', 'increase');
+    const increase = el.querySelectorAll<HTMLElement>('button')[1]!;
+    increase.textContent = '+';
+    increase.setAttribute('aria-disabled', 'true');
+    const changed = vi.fn();
+    el.addEventListener('change', changed);
+    const press = async (): Promise<void> => {
+      // `force`: Playwright waits for an `aria-disabled` control to be enabled before it clicks.
+      await userEvent.click(increase, { force: true });
+      increase.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await press();
+    expect(el.value).toBe(50);
+    expect(changed).not.toHaveBeenCalled();
+
+    increase.setAttribute('aria-disabled', 'false');
+    await press();
+    expect(el.value).toBe(60);
+  });
+
+  it('a copy made at a bound frees the button when it leaves the bound', () => {
+    const el = mountAuthored('decrease', 'increase');
+    el.value = 10;
+    const copy = el.cloneNode(true) as ResizableElement;
+    el.remove();
+    copy.setAttribute('value', '10');
+    document.body.append(copy);
+    const [decrease, increase] = [...copy.querySelectorAll<HTMLElement>('button')];
+    expect(disabled(decrease!, increase!)).toEqual(['true', null]);
+    increase!.click();
+    expect(disabled(decrease!, increase!)).toEqual([null, null]);
+    decrease!.click();
+    expect(copy.value).toBe(10);
+  });
 });
 
 describe('resizable pointer drag', () => {

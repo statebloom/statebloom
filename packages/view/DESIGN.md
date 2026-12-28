@@ -708,7 +708,8 @@ so a focusable control nested inside it is invisible to assistive technology and
 `nested-interactive` rule. The buttons therefore go after the handle in the handle's own parent. They read
 decrease, then increase, in DOM and tab order, beside whichever one the consumer authored. At a
 bound a button takes `aria-disabled` rather than `disabled`, which would drop focus from the button
-the user is pressing; the element never overwrites an `aria-disabled` the author wrote.
+the user is pressing; the element never overwrites an `aria-disabled` the author wrote, and a button
+the author marked `aria-disabled="true"` does nothing.
 
 A custom element with no role has the implicit `generic` role, on which `aria-label` is prohibited
 (axe-core `aria-prohibited-attr`), so the natural `<sb-resizable aria-label="…">` authoring would ship
