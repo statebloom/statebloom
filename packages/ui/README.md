@@ -2261,7 +2261,7 @@ The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-bord
 
 An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
 action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
-"Saving…", or whose label is a template you build for each update.
+"Saving…", or whose label is a template you build for each update. After `destroy()` an `update()` does nothing.
 
 `dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
 you open yourself.
