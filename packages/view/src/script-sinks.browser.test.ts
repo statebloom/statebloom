@@ -63,19 +63,20 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     const url = new URL(req.url!, 'http://localhost');
     const script = code.get(url.pathname);
+    const mode = MODES.find((known) => known === url.searchParams.get('mode'));
     if (script !== undefined) {
       res.setHeader('content-type', 'text/javascript');
       res.end(script);
     } else if (url.pathname === '/hit.js') {
       res.setHeader('content-type', 'text/javascript');
       res.end(`parent.hit(${JSON.stringify(url.searchParams.get('name'))})`);
-    } else if (url.pathname === '/') {
+    } else if (url.pathname === '/' && mode !== undefined) {
       if (url.searchParams.has('trusted-types')) {
         res.setHeader('content-security-policy', TRUSTED_TYPES);
       }
       res.setHeader('content-type', 'text/html');
       res.end(
-        `<!doctype html><title>x</title><base href="/base"><script type="module" src="/${url.searchParams.get('mode')}.js"></script><body>`
+        `<!doctype html><title>x</title><base href="/base"><script type="module" src="/${mode}.js"></script><body>`
       );
     } else {
       // The page stays where it is when a link leads here.
@@ -94,9 +95,10 @@ afterAll(() => {
 type PageGlobal = { page: typeof pageSide };
 
 it('a production bundle has no message', () => {
-  const message = 'refused the value of';
-  expect(code.get('/production.js')!.includes(message)).toBe(false);
-  expect(code.get('/development.js')!.includes(message)).toBe(true);
+  for (const message of ['refused the value of', 'refused a template']) {
+    expect(code.get('/production.js')!.includes(message)).toBe(false);
+    expect(code.get('/development.js')!.includes(message)).toBe(true);
+  }
 });
 
 describe.each([

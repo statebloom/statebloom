@@ -45,6 +45,8 @@ export const CHILD = 'child';
 export const EVENT = 'event';
 /** What a value's position is; `undefined` for one with nothing to check. */
 export type Slot = BoundSink | typeof CHILD | typeof EVENT | undefined;
+/** A value after markup that lit-html and the browser read differently: it can end up anywhere. */
+export const MISREAD = 'misread';
 
 // Both are matched against `<element> <name>`. MathML makes a link of any element with an `href`, so
 // that attribute is checked on all of them. `a.protocol` turns an address the page already has into a
@@ -86,8 +88,14 @@ function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined 
 }
 
 // lit-html's scanner states. Each expression finds the end of its state.
-const TEXT = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
-const COMMENT = /-->/g;
+//
+// The first group of `TEXT` is what lit-html reads otherwise than the browser: a comment that ends as
+// it starts (`<!-->`), `</>`, markup in a `<!…>` or `<?…>`, which the browser takes for a comment, and
+// CDATA, which is text in SVG and a comment in HTML.
+const TEXT =
+  /<(?:(!---?>|\/>|!\[CDATA\[|(?:!(?!--)|\?)[^<>]*<(?:[a-zA-Z/!]|$))|(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
+// The browser ends a comment at `--!>` too, and lit-html does not.
+const COMMENT = /--!?>/g;
 const OTHER_COMMENT = />/g;
 const TAG =
   />|[ \t\n\f\r](?:([^\s"'>=/]+)([ \t\n\f\r]*=[ \t\n\f\r]*(?:[^ \t\n\f\r"'`<>=]|("|')|))|$)/g;
@@ -114,11 +122,19 @@ function textAfter(source: string, quote: string | undefined): string {
   return decoded(quote === undefined ? /^[^\s>]*/.exec(source)![0] : source.split(quote, 1)[0]!);
 }
 
+/** `slots` with every value that is left marked as misread. */
+function misreadFrom(slots: (Slot | typeof MISREAD)[], strings: readonly string[]): typeof slots {
+  while (slots.length < strings.length - 1) slots.push(MISREAD);
+  return slots;
+}
+
 /** Reads the position of each value of a template. */
-function readSlots(strings: readonly string[], type: unknown): Slot[] {
-  const slots: Slot[] = [];
+function readSlots(strings: readonly string[], type: unknown): (Slot | typeof MISREAD)[] {
+  const slots: (Slot | typeof MISREAD)[] = [];
   let state = TEXT;
   let rawTextEnd: RegExp | undefined;
+  // How lit-html, which compares the case, looks for that end.
+  let rawTextClose = '';
   let tag = '';
   // The open element of `HIDDEN_CONTENT`.
   let hiddenIn: string | undefined;
@@ -138,9 +154,14 @@ function readSlots(strings: readonly string[], type: unknown): Slot[] {
       if (match === null) break;
       end = state.lastIndex;
       if (state === TEXT) {
-        if (match[1] === undefined) {
-          const found = match[2] ?? '';
-          if (RAW_TEXT_ELEMENT.test(found)) rawTextEnd = new RegExp(`</${found}`, 'g');
+        if (match[1] !== undefined) return misreadFrom(slots, strings);
+        if (match[2] === undefined) {
+          const found = match[3] ?? '';
+          if (RAW_TEXT_ELEMENT.test(found)) {
+            rawTextClose = `</${found}`;
+            // The browser ignores the case, and needs one of these characters after the name.
+            rawTextEnd = new RegExp(`${rawTextClose}(?=([\\s/>])?)`, 'gi');
+          }
           tag = found.split('/', 1)[0]!.toLowerCase();
           if (hiddenIn !== undefined && found.toLowerCase() === `/${hiddenIn}`)
             hiddenIn = undefined;
@@ -148,7 +169,7 @@ function readSlots(strings: readonly string[], type: unknown): Slot[] {
           else if (/^\/math$/i.test(found)) inMathML = type === MATHML_RESULT;
           state = TAG;
         } else {
-          state = match[1] === '!--' ? COMMENT : OTHER_COMMENT;
+          state = match[2] === '!--' ? COMMENT : OTHER_COMMENT;
         }
       } else if (state === TAG) {
         attribute = undefined;
@@ -166,8 +187,10 @@ function readSlots(strings: readonly string[], type: unknown): Slot[] {
       } else if (state === SINGLE_QUOTED || state === DOUBLE_QUOTED) {
         state = TAG;
       } else if (state === COMMENT || state === OTHER_COMMENT) {
+        if (match[0] === '--!>') return misreadFrom(slots, strings);
         state = TEXT;
       } else {
+        if (match[0] !== rawTextClose || match[1] === undefined) return misreadFrom(slots, strings);
         state = TAG;
         rawTextEnd = undefined;
       }
@@ -178,6 +201,8 @@ function readSlots(strings: readonly string[], type: unknown): Slot[] {
       state === DOUBLE_QUOTED ||
       (state === TAG && unquoted && !/\s/.test(text));
     unquoted = false;
+    // The browser sees text here. lit-html keeps the name of the attribute for the next one it finds.
+    if (hiddenIn !== undefined && state !== TEXT) return misreadFrom(slots, strings);
     if (state === TEXT) {
       // lit-html binds nothing in there, and the next binding takes the value.
       if (hiddenIn === undefined) slots.push(CHILD);
@@ -222,10 +247,13 @@ function readSlots(strings: readonly string[], type: unknown): Slot[] {
   return slots;
 }
 
-const slotsOf = new WeakMap<readonly string[], readonly Slot[]>();
+const slotsOf = new WeakMap<readonly string[], readonly (Slot | typeof MISREAD)[]>();
 
 /** The position of each value of the template with these `strings`, read on the first call. */
-export function templateSlots(strings: readonly string[], type: unknown): readonly Slot[] {
+export function templateSlots(
+  strings: readonly string[],
+  type: unknown
+): readonly (Slot | typeof MISREAD)[] {
   let slots = slotsOf.get(strings);
   if (slots === undefined) {
     slots = readSlots(strings, type);
@@ -324,7 +352,18 @@ function isScriptIn(sink: Sink, text: string): boolean {
   return runsScript(sink.name === '.protocol' ? `${text}:` : text);
 }
 
-function refusal(sink: Sink): Error {
+/** The error for a value at a sink, or for the `strings` of a template with values that are misread. */
+function refusal(refused: Sink | readonly string[]): Error {
+  if (!('kind' in refused)) {
+    return new Error(
+      `[${SCRIPT_BINDING_REFUSED.code}] render() refused a template that lit-html and the browser ` +
+        'read differently: its values would move to other places, where one could run as script. End ' +
+        'a comment with "-->", spell an end tag as its start tag, and leave out "</>", CDATA, and ' +
+        `tags in "<!…>", "<?…>" or an <iframe>. The template: ${refused.join('${…}')} ` +
+        `See: ${SCRIPT_BINDING_REFUSED.url}.`
+    );
+  }
+  const sink = refused;
   const position =
     sink.name === 'text' ? `the text of <${sink.tag}>` : `<${sink.tag} ${sink.name}>`;
   // The value is untrusted and may hold private data, so it is not printed.
@@ -341,16 +380,30 @@ function refusal(sink: Sink): Error {
   );
 }
 
-function refuse(sink: Sink, before: string): unknown {
+/** Throws in development. */
+function report(refused: Sink | readonly string[]): void {
   // A bare `process.env.NODE_ENV` read in a `try`, as in `safeUrl`: a production bundle drops the
   // message, and a page with no `process` (an import map) gets the production behavior.
   try {
-    if (process.env.NODE_ENV !== 'production') throw refusal(sink);
+    if (process.env.NODE_ENV !== 'production') throw refusal(refused);
   } catch (error) {
     if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
       throw error;
     }
   }
+}
+
+/**
+ * What a value at a `MISREAD` position becomes: nothing is written, whatever the value is, because it
+ * is not known where lit-html would write it. Throws in development.
+ */
+export function refuseMisread(strings: readonly string[]): typeof noChange {
+  report(strings);
+  return noChange;
+}
+
+function refuse(sink: Sink, before: string): unknown {
+  report(sink);
   if (sink.neutral !== INERT_URL) return sink.neutral;
   // The text before the value stays. It is the start of a script scheme, so this value completes the
   // inert address; or it is a whole script URL already, and what follows is left out of it.

@@ -25,6 +25,7 @@ type Payload = string;
 
 // The formatter rewrites the markup of an `html` template. These keep the spelling they test.
 const asWritten = html;
+const asWrittenSvg = svg;
 
 export type Engine = 'chromium' | 'firefox' | 'webkit';
 
@@ -364,6 +365,82 @@ const cases: readonly Case[] = [
   },
 ];
 
+/**
+ * Markup that lit-html and the browser read differently. The value is bound to a harmless attribute,
+ * and lit-html alone writes it to the next or the last one it knows of.
+ */
+const misread: readonly Case[] = [
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after a comment ended by --!>',
+    template: (v) => asWritten`<!-- a --!> ${'x'} <!-- b --><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after a comment with a value, ended by --!>',
+    template: (v) => asWritten`<!-- ${'x'} --!> ${'x'} <!-- b --><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after <!-->',
+    template: (v) => asWritten`<!--> ${'x'} <!-- b --><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after <!--->',
+    template: (v) => asWritten`<!---> ${'x'} <!-- b --><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after </>',
+    template: (v) => asWritten`</> ${'x'} <b></b><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'after an end tag in another case',
+    template: (v) =>
+      asWritten`<STYLE></style> ${'x'} <STYLE></STYLE><a title=${v} href=${'#'}>x</a>`,
+  },
+  {
+    kind: 'code',
+    name: 'svg script text, after a comment ended by --!>',
+    ns: 'svg',
+    runsIn: ['webkit'],
+    template: (v) => asWrittenSvg`<!-- a --!><script>${v}</script>`,
+  },
+  {
+    kind: 'url',
+    name: 'after an end tag with more letters',
+    template: (v) =>
+      asWritten`<style></styles><b src=${'x'}></b></style><iframe title=${v}></iframe>`,
+  },
+  {
+    kind: 'url',
+    name: 'after a tag in <!…>',
+    template: (v) => asWritten`<!- <b src=${'x'}> --><iframe title=${v}></iframe>`,
+  },
+  {
+    kind: 'url',
+    name: 'an attribute in the text of a frame',
+    template: (v) => asWritten`<iframe><b src=${v}></b></iframe><iframe title=${'x'}></iframe>`,
+  },
+  {
+    act: 'click',
+    kind: 'url',
+    name: 'a tag in CDATA',
+    ns: 'svg',
+    template: (v) =>
+      asWrittenSvg`<desc><![CDATA[ > <b to=${v}></b> ]]></desc><a><text>x</text><set attributeName="href" title=${'x'} /></a>`,
+  },
+];
+const allCases = [...cases, ...misread];
+
 export type Outcome = 'quiet' | 'ran' | 'refused';
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const NAMESPACE = {
@@ -394,15 +471,15 @@ async function run(
     outcome[name] = 'ran';
   };
   const drawn: [Case, Element][] = [];
-  for (const item of cases) {
+  for (const item of allCases) {
     const root =
       item.ns === undefined
         ? document.createElement('div')
         : document.createElementNS(NAMESPACE[item.ns], item.ns);
     document.body.append(root);
     outcome[item.name] = 'quiet';
-    if (update) draw(item.template(nothing as unknown as Payload), root as HTMLElement);
     try {
+      if (update) draw(item.template(nothing as unknown as Payload), root as HTMLElement);
       draw(item.template(payload(item)), root as HTMLElement);
       drawn.push([item, root]);
     } catch (error) {
@@ -580,7 +657,7 @@ function underTrustedTypes(): Record<string, string> {
 
 export const page = {
   quietIn: (engine: Engine): string[] =>
-    cases.filter((c) => c.runsIn?.includes(engine) === false).map((c) => c.name),
+    allCases.filter((c) => c.runsIn?.includes(engine) === false).map((c) => c.name),
   run,
   underTrustedTypes,
   written,

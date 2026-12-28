@@ -933,9 +933,21 @@ string would defeat it.
 
 Out of reach, and listed on the Security page: an element directive such as `ref`, `unsafeHTML`,
 `unsafeStatic`, a directive that commits templates itself (`asyncAppend`, and the updates of lit-html's
-`repeat`), and a template compiled ahead of time, which has no `strings`. A template that lit-html
-itself misreads, such as one that binds the same attribute twice, can shift its values to other
-positions. lit-html's development build throws for that one.
+`repeat`), and a template compiled ahead of time, which has no `strings`.
+
+lit-html finds the positions of the values with its own scanner and then looks for its markers in what
+the browser parsed. Where the two disagree on what is markup, a marker is lost and every later value
+moves: the browser ends a comment at `--!>`, `<!-->` and `<!--->`, lit-html only at `-->`, so
+`<!-- a --!> ${x} <!-- b --><a title=${name} href=${url}>` writes `name` to `href`. The guard would have
+checked `url` there. It does not work out where the values go. It refuses the ones after such a place,
+whatever they are and whether they are marked as trusted: development throws, production writes none of
+them. The mistake is in the text of the template and not in the data, so the first render in development
+shows it. The places are a comment that ends in one of these ways, `</>`, CDATA, a tag inside `<!…>` or
+`<?…>`, an end tag of raw text in another case or with more letters, and a bound attribute or comment
+in the text of an `<iframe>`, `<xmp>`, `<noembed>` or `<noframes>`.
+
+A template that binds the same attribute twice shifts its values too. lit-html's development build
+throws for that one.
 
 The cost of a render is one `WeakMap` lookup per template that has values, and one check per bound URL.
 A template is read again only when its `strings` are new.

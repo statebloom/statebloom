@@ -139,6 +139,23 @@ describe('refused bindings in development', () => {
     expect(c.childElementCount).toBe(0);
   });
 
+  it.each([
+    ['--!> as the end of a comment', () => asWritten`<!-- a --!><a title=${'x'}></a>`],
+    ['--!> after a value', () => asWritten`<!-- ${1}--!>${2}`],
+    ['<!-->', () => asWritten`<!-->${1}`],
+    ['<!--->', () => asWritten`<!--->${1}`],
+    ['</>', () => asWritten`</>${1}`],
+    ['a tag in <!…>', () => asWritten`<!- <b title=${1}>`],
+    ['a tag in <?…>', () => asWritten`<?a <b title=${1}>`],
+    ['CDATA', () => svg`<![CDATA[ a ]]>${1}`],
+    ['an end tag in another case', () => asWritten`<TITLE></title>${1}`],
+    ['an end tag with more letters', () => asWritten`<title></titles>${1}`],
+    ['an attribute in the text of a frame', () => html`<iframe><b title=${1}></b></iframe>`],
+  ])('refuses a template that the browser reads differently: %s', (_name, template) => {
+    expect(() => render(template(), c)).toThrow(/^\[SB209\] .*read differently/);
+    expect(c.childNodes).toHaveLength(0);
+  });
+
   it('does not print the value', () => {
     expect(() => render(html`<a href=${'javascript:steal(7)'}></a>`, c)).not.toThrow(/steal/);
   });
@@ -155,6 +172,16 @@ describe('refused bindings in development', () => {
 });
 
 describe('bindings that stay', () => {
+  it('takes a comment as the browser does', () => {
+    render(
+      asWritten`<!----><!--!> - --> --><!-- <!-- --><!---!> ${1} --${2}-- ><b title=${3}> --><!doctype html><style>a {}</style ><a title=${JS} href=${'/x'}>${4}</a><!-- b --!>`,
+      c
+    );
+    const link = c.querySelector('a')!;
+    expect([link.title, link.getAttribute('href'), link.textContent]).toEqual([JS, '/x', '4']);
+    expect(c.querySelector('b')).toBeNull();
+  });
+
   it('keeps URLs of every other scheme, in one value or several', () => {
     render(
       html`<a href=${'data:text/csv,a'} download></a

@@ -107,6 +107,11 @@ const value = policyHeader({
       <code>src</code>, or its <code>href</code> in SVG. The address decides which code runs, so the
       scheme does not matter: a relative URL and a <code>data:</code> URL are refused too.
     </li>
+    <li>
+      <strong>Every value after markup that lit-html and the browser read differently</strong>, such as
+      a comment that ends with <code>--!&gt;</code>. lit-html would write such a value to another place
+      in the template. No mark allows it: correct the template.
+    </li>
   </ul>
   <CodeBlock lang="ts" code={refused} />
   <p>

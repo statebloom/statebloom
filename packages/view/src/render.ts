@@ -44,6 +44,8 @@ import {
   CHILD,
   EVENT,
   isTrusted,
+  MISREAD,
+  refuseMisread,
   type Slot,
   templateSlots,
   textOf,
@@ -254,7 +256,9 @@ function walkTemplate(result: TemplateResultLike, host: unknown): TemplateResult
     const value = values[i];
     const slot = slots[i];
     let next: unknown;
-    if (slot === undefined || slot === CHILD) {
+    if (slot === MISREAD) {
+      next = refuseMisread(strings);
+    } else if (slot === undefined || slot === CHILD) {
       next = walk(value, host, slot === CHILD);
     } else if (slot === EVENT) {
       next = settleHandler(value, host);
