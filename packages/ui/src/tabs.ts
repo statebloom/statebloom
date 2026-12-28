@@ -100,7 +100,7 @@ export const tabsDeclaration = /* @__PURE__ */ declareElement({
   properties: {
     tabs: undefined as readonly TabSpec[] | undefined,
   },
-  required: ['value', 'tabs'],
+  required: ['tabs'],
   rootClass: true,
 });
 

@@ -1,7 +1,7 @@
 // Documented interactions of the tabs, driven with real input in each engine.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { defineTabs, type TabsElement } from './tabs.js';
 import { between, tab } from './tab.test.support.js';
 
@@ -26,6 +26,47 @@ function mount(orientation: 'horizontal' | 'vertical' = 'horizontal') {
   const tabs = [...element.querySelectorAll<HTMLElement>('[role="tab"]')];
   return { one: tabs[0]!, two: tabs[1]!, onChange };
 }
+
+/** The tab button with `value`, as the page has it now. */
+const byValue = (element: Element, value: string): HTMLButtonElement =>
+  element.querySelector<HTMLButtonElement>(`[data-tab-value="${value}"]`)!;
+
+describe('a tab whose value is the empty string', () => {
+  const filters = [
+    { content: 'All', value: '' },
+    { content: 'Open', value: 'open' },
+  ];
+
+  it('is selected by a click like any other, and the strip stays', async () => {
+    const element = document.createElement('sb-tabs');
+    Object.assign(element, { label: 'Filter', tabs: filters, value: 'open' });
+    document.body.append(element);
+
+    await userEvent.click(byValue(element, ''));
+
+    expect(element.value).toBe('');
+    expect(element.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    await expect.element(page.getByRole('tab', { name: 'All', selected: true })).toBeVisible();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(byValue(element, 'open'));
+    expect(element.value).toBe('open');
+  });
+
+  it('without a value no tab is selected, and the first enabled one is the Tab stop', () => {
+    const element = document.createElement('sb-tabs');
+    element.tabs = [
+      { content: 'Old', disabled: true, value: 'old' },
+      { content: 'Open', value: 'open' },
+      { content: 'Done', value: 'done' },
+    ];
+    element.label = 'Filter';
+    document.body.append(element);
+
+    const tabs = [...element.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+    expect(page.getByRole('tab', { selected: true }).elements()).toEqual([]);
+  });
+});
 
 describe('tabs with real input', () => {
   it('a click selects a tab', async () => {
