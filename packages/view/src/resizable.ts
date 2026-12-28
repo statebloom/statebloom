@@ -122,9 +122,10 @@ export class ResizableElement extends HTMLElementBase {
   #collapsedFrom: number | null = null;
   /** The captured pointer's id while a drag is in progress, else `null`. */
   #dragPointerId: number | null = null;
-  /** Signed distance from the pointer to the handle's inline/block-start edge, fixed at grab time so
-   * the handle does not jump under the cursor on the first move. */
-  #grabDelta = 0;
+  /** Where the pointer took the handle, measured from the edge a growing primary pane advances away
+   * from. A drag adds the distance from here to {@link #dragStart}, so a press that does not move
+   * changes nothing, whatever lies between the pane and the handle. */
+  #grabbedAt = 0;
   /** The value when the drag began. */
   #dragStart: number | null = null;
   #connected = false;
@@ -611,23 +612,21 @@ export class ResizableElement extends HTMLElementBase {
 
   // ── Pointer ───────────────────────────────────────────────────────────────────────────────────
 
-  /** The pointer coordinate on the split axis. */
-  #axisPosition(event: PointerEvent): number {
-    return this.orientation === 'vertical' ? event.clientX : event.clientY;
-  }
-
-  /** The edge a growing primary pane advances away from, in physical viewport coordinates: the
-   * host's left edge (ltr) or right edge (rtl) for a vertical separator, its top edge otherwise. */
-  #originOf(rect: DOMRect): number {
-    if (this.orientation !== 'vertical') return rect.top;
-    return resolveTextDirection(this) === 'rtl' ? rect.right : rect.left;
+  /** The pointer's distance along the split axis from the edge a growing primary pane advances away
+   * from: the host's left edge (ltr) or right edge (rtl) for a vertical separator, its top edge
+   * otherwise. */
+  #distance(event: PointerEvent, rect: DOMRect): number {
+    if (this.orientation !== 'vertical') return event.clientY - rect.top;
+    return resolveTextDirection(this) === 'rtl'
+      ? rect.right - event.clientX
+      : event.clientX - rect.left;
   }
 
   readonly #onPointerDown = (event: PointerEvent): void => {
     const handle = this.#handle;
     if (!handle || event.button > 0) return;
     this.#dragStart = this.#value;
-    this.#grabDelta = this.#axisPosition(event) - this.#originOf(handle.getBoundingClientRect());
+    this.#grabbedAt = this.#distance(event, this.getBoundingClientRect());
     this.#dragPointerId = event.pointerId;
     handle.setAttribute('data-dragging', '');
     // Suppress the text selection a drag across the panes would otherwise paint.
@@ -683,8 +682,7 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   #trackPointer(event: PointerEvent): void {
-    // `value` is a percentage of the content box, so border and padding are excluded from
-    // both the origin and the size.
+    // `value` is a percentage of the content box, so border and padding are excluded from the size.
     const rect = this.getBoundingClientRect();
     const style = getComputedStyle(this);
     const vertical = this.orientation === 'vertical';
@@ -694,12 +692,12 @@ export class ResizableElement extends HTMLElementBase {
     const endInset = px(`border-${endSide}-width`) + px(`padding-${endSide}`);
     const size = (vertical ? rect.width : rect.height) - startInset - endInset;
     if (size <= 0) return; // unlaid-out host: no meaningful percentage exists yet
-    const rtl = vertical && resolveTextDirection(this) === 'rtl';
-    const sign = rtl ? -1 : 1;
-    const origin = this.#originOf(rect) + (rtl ? -endInset : startInset);
-    const pixels = (this.#axisPosition(event) - this.#grabDelta - origin) * sign;
-    // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host.
-    if (this.#setValue(Math.round((pixels / size) * 10_000) / 100)) reportInput(this);
+    const start = this.#dragStart ?? this.#value;
+    const moved = this.#distance(event, rect) - this.#grabbedAt;
+    // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host. Back at the start the
+    // value is the one it had there, which may be finer.
+    const next = moved === 0 ? start : Math.round((start + (moved / size) * 100) * 100) / 100;
+    if (this.#setValue(next)) reportInput(this);
   }
 
   #endDrag(event?: PointerEvent): void {

@@ -8,6 +8,7 @@
 // (`data-resizable-pane` / `data-resizable-handle` / `data-resizable-step`) and the full design
 // rationale, including why the step controls are siblings of the separator rather than children.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { capture } from './diagnostics.js';
 import { ResizableElement } from './resizable.js';
 
@@ -647,15 +648,41 @@ describe('resizable drag ends and resolution', () => {
     expect(el.value).toBe(40.25);
     pointer(handle, 'pointerup', 805);
 
-    // 100 px of padding on each side: the content box is 1800 px wide and starts at x = 100. The
+    // 100 px of padding on each side: the content box is 1800 px wide. The
     // padding is the geometry under test, not a styling choice, so it is written from the number.
     const pad = 100;
     el.style.paddingLeft = `${pad}px`;
     el.style.paddingRight = `${pad}px`;
-    stubRect(handle, { bottom: 100, height: 100, left: 820, right: 824, width: 4 });
     pointer(handle, 'pointerdown', 820);
-    pointer(handle, 'pointermove', 1000); // the handle's start lands at 1000 - 100 = 900 px of 1800
-    expect(el.value).toBe(50);
+    pointer(handle, 'pointermove', 1000); // +180 px of 1800 = +10 %
+    expect(el.value).toBe(50.25);
+  });
+});
+
+// Real pointer input on a real layout: a gutter with padding, so the handle starts a few pixels after
+// the pane it sizes.
+describe('resizable press without a drag', () => {
+  it.each([
+    ['vertical', 'ltr'],
+    ['vertical', 'rtl'],
+    ['horizontal', 'ltr'],
+  ])('clicking a %s separator in a padded gutter (%s) keeps the size', async (orientation, dir) => {
+    document.body.innerHTML = `
+      <sb-resizable aria-label="Panes" orientation="${orientation}" dir="${dir}" value="33.333"
+        style="width: 400px; height: 300px; border: 3px solid; padding: 5px">
+        <div data-resizable-pane style="padding: 6px">Left</div>
+        <div data-resizable-gutter style="padding: 4px"><div data-resizable-handle></div></div>
+        <div data-resizable-pane>Right</div>
+      </sb-resizable>`;
+    const el = document.querySelector<ResizableElement>('sb-resizable')!;
+    const reported = vi.fn();
+    el.addEventListener('input', reported);
+    el.addEventListener('change', reported);
+    const handle = el.querySelector<HTMLElement>('[data-resizable-handle]')!;
+    for (let i = 0; i < 4; i += 1) await userEvent.click(handle);
+    expect(document.activeElement).toBe(handle);
+    expect(el.value).toBe(33.333);
+    expect(reported).not.toHaveBeenCalled();
   });
 });
 
