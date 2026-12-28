@@ -176,7 +176,7 @@ export abstract class DeclaredElement<
   #checking = false;
   #pending = false;
   #update = settled;
-  #internals: ElementInternals | undefined;
+  #internals: ElementInternals | null | undefined;
   #control: HTMLElement | null = null;
   /** What `decorate()` last returned. */
   #additions: ControlAdditions | undefined;
@@ -279,9 +279,10 @@ export abstract class DeclaredElement<
     return this.#active;
   }
 
-  /** The element's one `ElementInternals`. */
-  protected get internals(): ElementInternals {
-    return (this.#internals ??= this.attachInternals());
+  /** The element's one `ElementInternals`, or `null` in a simulated DOM without `attachInternals()`
+   * (happy-dom), where `formControl()` stands in for the form members. */
+  protected get internals(): ElementInternals | null {
+    return (this.#internals ??= this.attachInternals?.() ?? null);
   }
 
   /** The built-in text: the declaration's source, with the `messages` of this instance over it. */
@@ -331,7 +332,7 @@ export abstract class DeclaredElement<
    */
   protected outsideLabel(): OutsideLabel | undefined {
     this.#labels ??= new OutsideLabelWatch(this, () => this.requestUpdate());
-    return this.#labels.read(this.internals.labels);
+    return this.#labels.read(this.internals?.labels);
   }
 
   // ── Platform callbacks ─────────────────────────────────────────────────────

@@ -85,7 +85,7 @@ export class FieldElement extends declaredElement(fieldDeclaration) {
 
   protected override updated(): void {
     this.renders += 1;
-    this.internals.setFormValue(this.control === null ? this.value : null);
+    this.internals?.setFormValue(this.control === null ? this.value : null);
   }
 
   protected override decorate(): ControlAdditions {

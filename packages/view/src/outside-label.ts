@@ -22,13 +22,13 @@ export class OutsideLabelWatch {
   }
 
   /** What `labels`, the labels of the host, say now. A label that arrives in the same task or while
-   * the page loads calls `changed`. */
-  read(labels: NodeList): OutsideLabel | undefined {
+   * the page loads calls `changed`. A simulated DOM may not know the labels. */
+  read(labels: NodeList | undefined): OutsideLabel | undefined {
     const host = this.#host;
     const first = this.#observer === undefined;
     this.#observer?.disconnect();
     this.#observer ??= new MutationObserver(this.#changed);
-    if (labels.length === 0) {
+    if (!labels?.length) {
       if (!first) return undefined;
       queueMicrotask(this.#changed);
       if (host.ownerDocument.readyState === 'loading') {
