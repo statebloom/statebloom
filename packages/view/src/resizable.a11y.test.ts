@@ -696,6 +696,60 @@ describe('resizable drag ends and resolution', () => {
   });
 });
 
+// What one move costs, counted and not timed. The moves run in one task, so nothing else in the page
+// reads or writes in between.
+describe('resizable work per pointer move', () => {
+  function drag(moves: number): { records: MutationRecord[]; styleReads: number; value: number } {
+    const { el, handle } = mount({ value: '30' });
+    el.style.width = '1000px';
+    const { x, y } = handle.getBoundingClientRect();
+    const pointer = (type: string, clientX: number): void =>
+      void handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY: y,
+          pointerId: 1,
+        })
+      );
+    const styles = vi.spyOn(window, 'getComputedStyle');
+    const observer = new MutationObserver(() => {});
+    pointer('pointerdown', x);
+    observer.observe(el, { attributes: true, childList: true, subtree: true });
+    for (let i = 1; i <= moves; i += 1) pointer('pointermove', x + i * 10);
+    const records = observer.takeRecords();
+    const styleReads = styles.mock.calls.length;
+    observer.disconnect();
+    styles.mockRestore();
+    pointer('pointerup', x + moves * 10);
+    return { records, styleReads, value: el.value };
+  }
+
+  it('reads the computed style as often for thirty moves as for two', () => {
+    const short = drag(2);
+    const long = drag(30);
+    expect([short.value, long.value]).toEqual([32, 60]);
+    expect(long.styleReads).toBe(short.styleReads);
+  });
+
+  it('writes the pane size and the two values of the separator, and nothing else', () => {
+    const { records } = drag(30);
+    const writes = new Map<string, number>();
+    for (const { attributeName, target } of records) {
+      const part =
+        (target as HTMLElement).dataset.resizableHandle === undefined ? 'pane' : 'handle';
+      const name = `${part} ${attributeName}`;
+      writes.set(name, (writes.get(name) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(writes)).toEqual({
+      'handle aria-valuenow': 30,
+      'handle aria-valuetext': 30,
+      'pane style': 30,
+    });
+  });
+});
+
 // Real pointer input on a real layout: a gutter with padding, so the handle starts a few pixels after
 // the pane it sizes.
 describe('resizable press without a drag', () => {
