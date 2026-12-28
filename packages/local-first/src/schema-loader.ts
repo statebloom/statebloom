@@ -327,14 +327,31 @@ export async function loadSchemaBoot(
   return deferred;
 }
 
-/** Create the deferred non-unique read-path indexes. Each is exec'd alone (small + crash-safe). */
+/** The name in a guarded non-unique `CREATE INDEX`, as it is written. */
+const DEFERRED_INDEX =
+  /\bCREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+("(?:[^"]|"")+"|[\w$\u0080-\uffff]+)/gi;
+
+/**
+ * Create the deferred non-unique read-path indexes of `partitionSchemaDdl`, unless the store has them
+ * all. They are created in one transaction, which writes to storage as often for many as for one, and
+ * each in its own small exec (see `splitSchemaBlocks`).
+ */
 export async function loadDeferredIndexes(
   engine: PgliteEngine,
   statements: ReadonlyArray<string>
 ): Promise<void> {
-  for (const stmt of statements) {
-    await engine.exec(stmt);
+  if (statements.length === 0) return;
+  const names = statements.map((stmt) => Array.from(stmt.matchAll(DEFERRED_INDEX), ([, it]) => it));
+  if (names.every((it) => it.length > 0)) {
+    const { rows } = await engine.read<{ present: boolean }>(
+      'SELECT bool_and(to_regclass(name) IS NOT NULL) AS present FROM unnest($1::text[]) AS name',
+      [names.flat()]
+    );
+    if (rows[0]?.present === true) return;
   }
+  await engine.transaction(async (tx) => {
+    for (const stmt of statements) await tx.exec(stmt);
+  });
 }
 
 /**
@@ -527,8 +544,9 @@ export async function upgradeSchema(
  * tables, then stamp the new version last. An interruption or a failed statement anywhere in that
  * unit rolls all of it back, leaving the previous schema, owner stamp and records for the next boot to
  * retry. No step but a takeover and a revocation removes a row of the intent log. The deferred
- * non-unique indexes are created after the commit: a boot that stops before them leaves a current,
- * stamped schema, and the next boot creates them.
+ * non-unique indexes are created after the commit, in a transaction of their own: a boot that stops
+ * before them leaves a current, stamped schema, and the next boot creates them. A boot that finds them
+ * all runs none.
  */
 export async function bootSchema(
   engine: PgliteEngine,

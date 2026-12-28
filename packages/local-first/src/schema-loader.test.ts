@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import type { IntentSubmitPort } from './intent/coordinator.js';
@@ -17,6 +18,7 @@ import {
   loadRejects,
 } from './intent/store.js';
 import {
+  bootSchema,
   buildTableBlocks,
   claimStoreOwner,
   discardStaleSchema,
@@ -1185,5 +1187,66 @@ describe('schema-loader DDL shapes', () => {
       "SELECT count(*)::text AS n FROM pg_tables WHERE tablename = 'Tasks'"
     );
     expect(res.rows[0]?.n).toBe('0');
+  });
+});
+
+describe('the deferred indexes of a boot', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const withIndexes = (count: number): ClientSchema => ({
+    entities: {},
+    sql: `CREATE TABLE t (id text PRIMARY KEY, n integer);
+${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).join('\n')}
+`,
+    version: 1,
+  });
+  const indexes = async (engine: PgliteEngine): Promise<number> => {
+    const { rows } = await engine.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM pg_indexes WHERE indexname LIKE 'T %'"
+    );
+    return rows[0]?.n ?? 0;
+  };
+
+  it('costs the same flushes for 20 as for one, on a new store and on one that has them', async () => {
+    const flushesFor = async (count: number) => {
+      const engine = await openEngine({ dataDir: 'memory://' });
+      const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
+      await bootSchema(engine, withIndexes(count), 'user-1');
+      const fresh = flush.mock.calls.length;
+      await bootSchema(engine, withIndexes(count), 'user-1');
+      const warm = flush.mock.calls.length - fresh;
+      expect(await indexes(engine)).toBe(count);
+      flush.mockRestore();
+      await engine.close();
+      return { fresh, warm };
+    };
+    const one = await flushesFor(1);
+    expect(await flushesFor(20)).toEqual(one);
+    expect(one.warm).toBe(2); // the schema's own transaction
+  });
+
+  it('are created by the next boot when one stopped before them, or one of them is missing', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    let transactions = 0;
+    const dying: PgliteEngine = {
+      ...engine,
+      exec: () => Promise.reject(new Error('tab closed')),
+      transaction(fn) {
+        transactions += 1;
+        return transactions > 1 ? Promise.reject(new Error('tab closed')) : engine.transaction(fn);
+      },
+    };
+    await expect(bootSchema(dying, withIndexes(3), 'user-1')).rejects.toThrow('tab closed');
+    expect(await readSchemaVersion(engine)).toBe(1);
+    expect(await indexes(engine)).toBe(0);
+
+    await bootSchema(engine, withIndexes(3), 'user-1');
+    expect(await indexes(engine)).toBe(3);
+    await engine.exec('DROP INDEX "T 1";');
+    await bootSchema(engine, withIndexes(3), 'user-1');
+    expect(await indexes(engine)).toBe(3);
+    await engine.close();
   });
 });
