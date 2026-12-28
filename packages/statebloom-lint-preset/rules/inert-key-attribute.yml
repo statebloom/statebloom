@@ -24,7 +24,16 @@ message: >-
   https://docs.statebloom.dev/diagnostics/#inert-key-attribute
 rule:
   kind: string_fragment
-  regex: '(?:<[A-Za-z][^<>]*|^[^<>]*)\s[.?]?key\s*='
+  any:
+    # The tag opens in this piece.
+    - regex: '<[A-Za-z][^<>]*\s[.?]?key\s*='
+    # The tag opened in an earlier piece and is still open. Without that, the piece is text that goes
+    # on after a value.
+    - regex: '^[^<>]*\s[.?]?key\s*='
+      follows:
+        kind: string_fragment
+        regex: '<[A-Za-z][^<>]*$'
+        stopBy: { kind: string_fragment, regex: '[<>]' }
   inside:
     kind: template_string
     inside:

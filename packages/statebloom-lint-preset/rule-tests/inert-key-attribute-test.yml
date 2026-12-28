@@ -10,10 +10,18 @@ valid:
   # "key=" in text content, outside any tag.
   - |
     html`<p>Press key = to continue</p>`;
+  # "key =" in text that goes on after a value.
+  - |
+    html`<p>${user}'s API key = ${apiKey}</p>`;
+  - |
+    html`<dt>${k}</dt><dd>${v} (primary key=${k})</dd>`;
   # Not an html``/raw`` template.
   - |
     const s = `<li key=${id}>`;
 invalid:
+  # Two values into the tag, with a piece of plain attributes between.
+  - |
+    html`<li class=${cls} title=${title} key=${id}>x</li>`;
   # The React habit.
   - |
     html`<ul>${todos().map((t) => html`<li key=${t.id}>${t.title}</li>`)}</ul>`;
