@@ -499,6 +499,8 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
     // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
     if (s.scroll.now() !== press.offset) return;
+    // Live data moved another row under the finger.
+    if (!isPressedRow(s, press, press.rank)) return;
     tapRow(press);
   };
 
