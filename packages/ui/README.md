@@ -1189,7 +1189,9 @@ It replaces the built-in reading, so `YYYY-MM-DD` is accepted only if the hook a
 receives the trimmed text; return `null` to reject. The `Date` is read in the local time zone, as
 `new Date(2026, 5, 20)` is, so do not return `new Date('2026-06-20')`, which is UTC midnight and
 reads as the day before in time zones west of Greenwich. An invalid `Date` rejects. `min`, `max`, the
-rejection message and the commit path are the same as for typed text without the hook.
+rejection message and the commit path are the same as for typed text without the hook. The hook is not asked
+about the `YYYY-MM-DD` text the picker wrote itself: a field the user has not changed keeps its date, also
+when the other end of a range is edited.
 
 **Messages in the user's language.** They are the `datePicker` group of the
 [message catalog](#text-the-elements-bring-themselves), and the `messages` property sets them for one

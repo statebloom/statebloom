@@ -946,6 +946,12 @@ export class DatePickerElement
     return parseEntryText(raw, this.#locale());
   }
 
+  /** The date of a field that shows `text`. `held` is the text the picker wrote there itself: it stays the
+   * date it was made from, since a `parse` hook or the locale's calendar may refuse it. */
+  #readEntry(text: string, held: unknown): CalendarDate | null {
+    return text === held ? parseISO(text) : this.#parseEntry(text);
+  }
+
   #openDialog(): void {
     if (this.#open || this.isDisabled()) return;
     this.#open = true;
@@ -1086,7 +1092,7 @@ export class DatePickerElement
       this.#commit('', true);
       return true;
     }
-    const parsed = this.#parseEntry(raw);
+    const parsed = this.#readEntry(raw, this.value);
     if (parsed && !outOfBounds(parsed, this.#bounds)) {
       this.#commit(toISO(parsed), true);
       return true;
@@ -1175,15 +1181,19 @@ export class DatePickerElement
     this.#commit([toISO(range.start), toISO(range.end)]);
   }
 
-  /** The text a range endpoint's field shows: the user's in-flight draft, else a pending calendar
-   * anchor (start field only; D3), else the committed endpoint. */
+  /** The text a range endpoint's field shows: the user's in-flight draft, else what the picker writes. */
   #rangeEntryValue(endpoint: RangeEndpoint): string {
     const draft = endpoint === 'start' ? this.#rangeStartDraft : this.#rangeEndDraft;
-    if (draft !== null) return draft;
+    return draft ?? this.#heldText(endpoint);
+  }
+
+  /** What the picker writes in a range endpoint's field: a pending calendar anchor (start field only;
+   * D3), else the committed endpoint. */
+  #heldText(endpoint: RangeEndpoint): string {
     // A pending calendar anchor outranks the committed range it is about to replace: the start field
     // shows the anchor and the end field waits for the second pick.
-    if (this.#rangeAnchor) return endpoint === 'start' ? toISO(this.#rangeAnchor) : '';
-    const [start, end] = this.value as DateRange;
+    const anchor = this.#rangeAnchor;
+    const [start, end] = anchor ? [toISO(anchor), ''] : (this.value as DateRange);
     return endpoint === 'start' ? start : end;
   }
 
@@ -1264,15 +1274,18 @@ export class DatePickerElement
       this.#refuse();
       return false;
     };
-    const evaluate = (raw: string): { date: CalendarDate | null; kind: EntryErrorKind | null } => {
+    const evaluate = (
+      raw: string,
+      endpoint: RangeEndpoint
+    ): { date: CalendarDate | null; kind: EntryErrorKind | null } => {
       if (raw === '') return { date: null, kind: explicit ? 'missing' : null };
-      const parsed = this.#parseEntry(raw);
+      const parsed = this.#readEntry(raw, this.#heldText(endpoint));
       if (!parsed) return { date: null, kind: 'format' };
       if (outOfBounds(parsed, bounds)) return { date: null, kind: 'range' };
       return { date: parsed, kind: null };
     };
-    const start = evaluate(rawStart);
-    const end = evaluate(rawEnd);
+    const start = evaluate(rawStart, 'start');
+    const end = evaluate(rawEnd, 'end');
 
     if (!start.date || !end.date) {
       const hasFault = start.kind !== null || end.kind !== null;

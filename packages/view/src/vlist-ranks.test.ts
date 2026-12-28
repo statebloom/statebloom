@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   countRanks,
+  fromRanges,
   hasRank,
   listRanks,
   type RankRanges,
@@ -48,6 +49,18 @@ describe('a set of ranks as ranges', () => {
       { end: 9, start: 8 },
     ]);
     expect(toRanges(takeRanks(toggleRanks([], 0, 0), 0, 0, () => true))).toEqual([]);
+  });
+
+  it('is read from ranges in any order, also from ones that overlap or touch', () => {
+    const edges: RankRanges = [2, 5, 8, 9];
+    expect(fromRanges(toRanges(edges).reverse())).toEqual(edges);
+    const overlapping = [
+      { end: 9, start: 6 },
+      { end: 6, start: 2 },
+      { end: 8, start: 7 },
+    ];
+    expect(fromRanges(overlapping)).toEqual([2, 9]);
+    expect(fromRanges([])).toEqual([]);
   });
 
   it('ends before a rank, inside a range, between two and at an edge', () => {

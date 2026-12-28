@@ -232,7 +232,7 @@ describe('VirtualList — select-all costs the window, not the result', () => {
   it('scrolling and live patches after Ctrl+A hand the host window-sized arrays', () => {
     let handed = 0;
     let lastIds: string[] | undefined;
-    let lastAll: { readonly except: readonly string[] } | undefined;
+    let lastAll: SelectionChangeDetail<Row>['all'];
     container = document.createElement('div');
     document.body.append(container);
     currentList = createVirtualList<Row>({
@@ -266,7 +266,7 @@ describe('VirtualList — select-all costs the window, not the result', () => {
     });
     expect(handed).toBeLessThanOrEqual(21 * W * 2); //
     // The selection is the flag (every row, none excepted), and `ids` stays window-sized.
-    expect(lastAll).toEqual({ except: [] });
+    expect(lastAll).toEqual({ except: [], pending: [] });
     expect(lastIds).toHaveLength(W);
     expect(currentList.selectedRanks).toHaveLength(N + 1); // built on demand
   });
@@ -495,6 +495,35 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
     expect(selected.includes(500_000)).toBe(false);
     list.selectRange(499_999);
     expect(list.selectedRanks).toEqual([499_999, 500_000]);
+  });
+
+  it('rows deselected after a select-all with rowId, before they are loaded', async () => {
+    const reported: Array<SelectionChangeDetail<Row>['all']> = [];
+    const list = mountList({
+      onSelectionChange: (_ranks, _rows, _ids, all) => reported.push(all),
+      rowId: (r) => r.id,
+    });
+    list.apply(loaded(0));
+    const largest = await largestCollection(() => {
+      list.selectAll();
+      const all = { except: [], pending: [{ end: N - W, start: W }] };
+      list.setSelection(all); // as a page that kept an earlier report writes it
+      list.toggleSelection(500_000);
+      list.apply(loaded(500_000 - 10));
+    });
+    expect(largest).toBeLessThan(2 * W);
+    expect(reported.map((all) => all?.pending)).toEqual([
+      [],
+      [
+        { end: 500_000, start: W },
+        { end: N - W, start: 500_001 },
+      ],
+      [
+        { end: 499_990, start: W },
+        { end: N - W, start: 500_040 },
+      ],
+    ]);
+    expect(reported.at(-1)?.except).toHaveLength(W - 1);
   });
 
   it('a select-all without rowId, and a toggle after it', async () => {

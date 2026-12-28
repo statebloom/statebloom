@@ -50,10 +50,11 @@ jobs:
             exit 0
           fi
           # `--failed` reruns every job that did not pass, so a job that ran and failed or timed out
-          # would get another try and could turn green unnoticed. The aggregate check is left out: it
-          # fails whenever a job it needs never got a runner.
+          # would get another try and could turn green unnoticed. The two aggregate checks are left out:
+          # each fails whenever a job it needs never got a runner. The jobs they need are judged here
+          # themselves.
           ran=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-            --jq '.jobs[] | select((.runner_name // "") != "" and .conclusion != "success" and .conclusion != "skipped" and .name != "Browser conformance in real browsers") | .name')
+            --jq '.jobs[] | select((.runner_name // "") != "" and .conclusion != "success" and .conclusion != "skipped" and .name != "Browser conformance in real browsers" and .name != "Unit tests") | .name')
           if [[ -n $ran ]]; then
             echo "These jobs ran and did not pass, so nothing is rerun:"
             echo "$ran"

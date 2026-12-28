@@ -498,24 +498,48 @@ describe('every order the lanes allow', () => {
     return lists;
   }
 
-  it('leaves the store as the order of arrival does', async () => {
+  // A program allows 11 orders on average and up to a few hundred, so without a limit the time of a run
+  // depends on the draw. Three programs in four have fewer than this and are tried whole.
+  const PROGRAMS = 60;
+  const ORDERS_PER_PROGRAM = 16;
+
+  /** `list`, or `count` of its items spread evenly over it, the first and the last among them. */
+  function evenly<T>(list: ReadonlyArray<T>, count: number): ReadonlyArray<T> {
+    if (list.length <= count) return list;
+    const step = (list.length - 1) / (count - 1);
+    return Array.from({ length: count }, (_, n) => list[Math.round(n * step)] as T);
+  }
+
+  it('leaves the store as the order of arrival does', async ({ onTestFailed }) => {
+    // Tells a slow runner from a large draw. A failed program is shrunk, which tries more of them.
+    const tried = { orders: 0, ordersAllowed: 0, programs: 0 };
+    onTestFailed(() => console.error('the lane orders tried until the test failed:', tried));
     const engine = await openEngine({ dataDir: 'memory://' });
     engines.push(engine);
     await bootSchema(engine, SCHEMA, 'user-1', WS);
-    let orders = 0;
     await fc.assert(
       fc.asyncProperty(programArb, async (generated) => {
-        const { unseen } = await run(engine, generated, arrival(generated));
-        const program = generated.filter((op) => !unseen.has(op));
-        const serial = await run(engine, program, arrival(program));
-        for (const places of allowed(program, serial.chunks)) {
-          orders += 1;
+        tried.programs += 1;
+        let program = generated;
+        let serial = await run(engine, program, arrival(program));
+        if (serial.unseen.size > 0) {
+          const { unseen } = serial;
+          program = generated.filter((op) => !unseen.has(op));
+          serial = await run(engine, program, arrival(program));
+        }
+        const arrived = JSON.stringify(arrival(program));
+        const others = allowed(program, serial.chunks).filter(
+          (places) => JSON.stringify(places) !== arrived
+        );
+        tried.ordersAllowed += others.length;
+        for (const places of evenly(others, ORDERS_PER_PROGRAM)) {
+          tried.orders += 1;
           const { state } = await run(engine, program, places);
           expect(state, JSON.stringify(places)).toEqual(serial.state);
         }
       }),
-      { numRuns: 60 }
+      { numRuns: PROGRAMS }
     );
-    expect(orders).toBeGreaterThan(100);
+    expect(tried.orders).toBeGreaterThan(100);
   }, 120_000);
 });

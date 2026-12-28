@@ -418,14 +418,15 @@ export interface StoreAdmin {
   requestDurability(): Promise<Durability>;
   /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
-   * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}).
-   * With `createMultiTabRuntime`, the leader does not pass a `setAuth` for another user to the
-   * core: it is reported through {@link onWorkerError} with `context.failure` `'store-owner'`, and
-   * the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
+   * server. `userId` and `workspaceId` must be those the store was booted for
+   * ({@link StoreOptions.userId}); a UUID may be spelled in another way. With `createMultiTabRuntime`,
+   * the leader does not pass a `setAuth` for another user or workspace to the core: it is reported
+   * through {@link onWorkerError} with `context.failure` `'store-owner'` or, when only the workspace
+   * differs, `'store-workspace'`, and the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
    * tab's writes are sent with the leader tab's credentials. The tab's worker keeps the last one in
    * memory and uses it once the tab leads, so call it in every tab. A worker that hands requests
-   * straight to its core has no such check: the core must compare `userId` with its boot's and
-   * report a {@link StoreOwnerError} itself.
+   * straight to its core has no such check: the core must compare both with its boot's and report a
+   * {@link StoreOwnerError} or a {@link StoreWorkspaceError} itself. One of `createStoreCore` does.
    */
   setAuth(auth: {
     apiBaseUrl: string;

@@ -2,7 +2,8 @@
 // application's: the default store core, which knows nothing of removing its data directory, shared between tabs by `createMultiTabRuntime`, or driven directly when the worker's name has
 // `single`. With `online` in it the server answers each write, and its id is posted on the `sent`
 // channel. With `limited` the store has an offline limit of an hour. With `commit` it serves `commits.ts` instead of a store. A `block` message stops the whole
-// worker for that many milliseconds, without using the processor. The options are in the name
+// worker for that many milliseconds, without using the processor. What the worker does goes to the page
+// on the `trace:` channel in its name, for the log of a failed test. The options are in the name
 // because PGlite's OPFS chunks import this module by its plain URL: with a query on the worker's,
 // that import would run it a second time and replace `onmessage` with an unbooted core's.
 import {
@@ -34,7 +35,33 @@ const SCHEMA = {
 const options = self.name.split(' ');
 const sent = options.includes('online') ? new BroadcastChannel('sent') : undefined;
 
-const createCore = createStoreCore<{ title: string }, 'notes'>({
+const trace = new BroadcastChannel(options.find((it) => it.startsWith('trace:')) ?? 'trace:');
+let fileWrites = 0;
+let notedAt = 0;
+function note(text: string): void {
+  notedAt = performance.now();
+  trace.postMessage(`${Math.round(notedAt)} ms: ${text} (${fileWrites} file writes so far)`);
+}
+/** Has `object[method]` call `before` with its arguments first. */
+function onCall(object: object | undefined, method: string, before: (name: unknown) => void): void {
+  if (object === undefined) return; // not in every browser
+  const original = Reflect.get(object, method) as (...args: unknown[]) => unknown;
+  Reflect.set(object, method, function (this: unknown, ...args: unknown[]) {
+    before(args[0]);
+    return Reflect.apply(original, this, args);
+  });
+}
+const prototypeOf = (name: string) =>
+  (Reflect.get(self, name) as { prototype: object } | undefined)?.prototype;
+// A synchronous write leaves no turn for a timer, so a slow store is told from a stuck one here.
+onCall(prototypeOf('FileSystemSyncAccessHandle'), 'write', () => {
+  fileWrites += 1;
+  if (performance.now() - notedAt > 1000) note('writes files');
+});
+onCall(prototypeOf('FileSystemDirectoryHandle'), 'removeEntry', (name) => note(`removes ${name}`));
+onCall(prototypeOf('IDBFactory'), 'deleteDatabase', (name) => note(`deletes ${name}`));
+
+const createStore = createStoreCore<{ title: string }, 'notes'>({
   projections: [
     {
       name: 'notes',
@@ -61,6 +88,23 @@ const createCore = createStoreCore<{ title: string }, 'notes'>({
   }),
   tables: { notes: { columns: ['title'], project: null, workspace: null } },
 });
+
+const createCore: typeof createStore = (emit) => {
+  const core = createStore(emit);
+  return {
+    ...core,
+    async handle(req, betweenChunks) {
+      note(`${req.kind} begins`);
+      try {
+        await core.handle(req, betweenChunks);
+        note(`${req.kind} is done`);
+      } catch (error) {
+        note(`${req.kind} failed`);
+        throw error;
+      }
+    },
+  };
+};
 
 const emitToTab = (event: StoreEvent): void => self.postMessage(event);
 

@@ -58,6 +58,24 @@ function setup(
   };
 }
 
+/**
+ * The option `scheduleRetry` on the faked clock, and how many of its timers wait. `vi.getTimerCount` is
+ * no answer to that: it counts every faked timer of the worker, whoever made it.
+ */
+function retryTimer() {
+  let waiting = 0;
+  return {
+    scheduleRetry(fn: () => void, delayMs: number): void {
+      waiting += 1;
+      setTimeout(() => {
+        waiting -= 1;
+        fn();
+      }, delayMs);
+    },
+    waiting: () => waiting,
+  };
+}
+
 const editOf = (id: string) => ({
   id: asIntentId(id),
   entityTable: 'tasks',
@@ -95,8 +113,11 @@ describe('the timer of the writes that wait', () => {
 
   it('sends each write once its own delay is over, whichever was given first', async () => {
     const delays: Record<string, number> = { a: 9000, b: 3000, c: 5000 };
-    const { c, edit, sent } = setup(['a', 'b', 'c'], (id, attempt) =>
-      attempt === 1 ? shed(delays[id] ?? 0) : ACK
+    const { scheduleRetry, waiting } = retryTimer();
+    const { c, edit, sent } = setup(
+      ['a', 'b', 'c'],
+      (id, attempt) => (attempt === 1 ? shed(delays[id] ?? 0) : ACK),
+      { scheduleRetry }
     );
     await edit('a');
     await c.flush();
@@ -113,7 +134,7 @@ describe('the timer of the writes that wait', () => {
       { at: 6000, id: 'c' },
       { at: 9000, id: 'a' },
     ]);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(waiting()).toBe(0);
   });
 });
 
@@ -214,14 +235,17 @@ describe('a write that is listed as retrying', () => {
 
   it('is not listed once every submit of a flush throws, when only the application sends it', async () => {
     let online = true;
-    const { c, edit } = setup(['a', 'b'], (id) => (id === 'a' || !online ? reset() : ACK));
+    const { scheduleRetry, waiting } = retryTimer();
+    const { c, edit } = setup(['a', 'b'], (id) => (id === 'a' || !online ? reset() : ACK), {
+      scheduleRetry,
+    });
     await edit('a', 'b');
     await c.flush();
     expect(c.hasRetrying()).toBe(true);
     online = false;
     await vi.advanceTimersByTimeAsync(2000);
     expect(c.syncState()).toEqual({ pending: 1, rejects: [], retrying: [] });
-    expect(vi.getTimerCount()).toBe(0);
+    expect(waiting()).toBe(0);
   });
 
   it('has a flush scheduled also after the store failed to take one', async () => {
@@ -249,19 +273,18 @@ describe('a write that is listed as retrying', () => {
 
   it('waits for the application while the store is locked', async () => {
     let locked = false;
+    const { scheduleRetry, waiting } = retryTimer();
     const { c, edit, sentNow } = setup(
       ['a'],
       (_id, attempt) => (attempt === 1 ? shed(1000) : ACK),
-      {
-        isLocked: () => locked,
-      }
+      { isLocked: () => locked, scheduleRetry }
     );
     await edit('a');
     await c.flush();
     locked = true;
     sentNow();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(waiting()).toBe(0);
     expect(sentNow()).toEqual([]);
     locked = false;
     await c.flush();
@@ -273,13 +296,18 @@ describe('a submit that never settles', () => {
   it('is given up at the deadline: its write is queued again and the next one is sent', async () => {
     const errors: Array<[string, unknown]> = [];
     const signals: Array<AbortSignal | undefined> = [];
+    const { scheduleRetry, waiting } = retryTimer();
     const { c, edit, sent } = setup(
       ['a', 'b'],
       (id, attempt, signal) => {
         signals.push(signal);
         return id === 'a' && attempt === 1 ? Promise.withResolvers<Answer>().promise : ACK;
       },
-      { onSubmitError: (id, error) => errors.push([id, error]), submitTimeoutMs: 5000 }
+      {
+        onSubmitError: (id, error) => errors.push([id, error]),
+        scheduleRetry,
+        submitTimeoutMs: 5000,
+      }
     );
     await edit('a', 'b');
     const flushing = c.flush();
@@ -297,7 +325,10 @@ describe('a submit that never settles', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(sent.at(-1)).toEqual({ at: 7000, id: 'a' });
     expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(waiting()).toBe(0);
+    // A deadline that still ran would abort the signal of a submit that was answered in time.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(signals.map((it) => it?.aborted)).toEqual([true, false, false]);
   });
 
   it('changes nothing with an answer after the deadline, and the replay settles the write once', async () => {

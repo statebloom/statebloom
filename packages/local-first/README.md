@@ -439,7 +439,7 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `flush` does not hold up the requests behind it while the server answers.
 - A large `applyChanges` does not hold up a write or a query (see "What a sync holds up").
 - `evict` with `'teardown'` keeps the synced rows. The next boot of the workspace shows them.
-- `setAuth` for another user than the store's is refused, with or without the multi-tab runtime.
+- `setAuth` for another user or workspace than the store's is refused, with or without the multi-tab runtime.
 - `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
   your own beside the core.
@@ -1053,21 +1053,29 @@ about another user's or workspace's store is for a `dataDir` of your own.
   acknowledging `closed`; it does not remove the directory itself. A failed deletion is an `error`
   with `context.failure` `'wipe'`, on which `wipe()` rejects, and so it does when the directory could
   not be removed.
-- **Credentials.** `setAuth` must name the store's user. Who checks that depends on how the worker
-  reaches its core. With `createMultiTabRuntime` (see "Several tabs on one data directory"), the
-  leader refuses another user's `setAuth` with an `error` (`context.failure` `'store-owner'`, seen
-  through `onWorkerError`) and does not pass it to the core. A worker that hands requests straight
-  to its core gets no such check: every `setAuth` reaches the core, whatever its `userId`, and the
-  submit port is not told the user. `createStoreCore` checks it itself. A core of your own must compare `setAuth`'s `userId` with the one its
-  `boot` named and, when they differ, keep the credentials it had and report the same error:
+- **Credentials.** `setAuth` must name the store's user and workspace. Who checks that depends on how
+  the worker reaches its core. With `createMultiTabRuntime` (see "Several tabs on one data directory"),
+  the leader refuses the `setAuth` of another user with an `error` (`context.failure` `'store-owner'`,
+  seen through `onWorkerError`), and that of another workspace of the store's user with
+  `'store-workspace'`. It passes neither to the core. A worker that hands requests straight to its core
+  gets no such check: every `setAuth` reaches the core, and the submit port is not told whose it is.
+  `createStoreCore` checks it itself. A core of your own must compare the `userId` and `workspaceId` of
+  `setAuth` with those its `boot` named and, when one differs, keep the credentials it had and report
+  the same error:
 
   ```ts
-  if (req.kind === 'setAuth' && req.userId !== bootUserId) {
-    const { failure, message } = new StoreOwnerError();
-    emit({ kind: 'error', message, context: { failure } });
-    return;
+  if (req.kind === 'setAuth') {
+    const isOwner = req.userId === bootUserId;
+    if (!isOwner || !isSameWorkspace(req.workspaceId, bootWorkspaceId)) {
+      const { failure, message } = isOwner ? new StoreWorkspaceError() : new StoreOwnerError();
+      emit({ kind: 'error', message, context: { failure } });
+      return;
+    }
   }
   ```
+
+  `isSameWorkspace` is yours. The library takes a UUID in upper case, without hyphens or in braces for
+  the same workspace, and compares any other id as it is.
 
   `flush` does not wait for `setAuth`: the core's submit port decides what a submit without
   credentials does.
@@ -1158,7 +1166,7 @@ one data directory"):
   not checked against the schema version: the schema lives in the leader's store core, so a
   follower on an older bundle is served by the leader's.
 - A follower's `setAuth` is not forwarded: every tab's writes are sent with the leader tab's
-  credentials, which are for the store's user. The follower's worker keeps the last one its page gave,
+  credentials, which are for the store's user and workspace. The follower's worker keeps the last one its page gave,
   in memory. When the tab leads, its store core gets them and sends the writes that wait. So call
   `setAuth` in every tab, whether it leads or not. The credentials are sent to no other tab and stored
   nowhere (`multitab/runtime.handoff.test.ts`).

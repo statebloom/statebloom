@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { capture } from './diagnostics.js';
+import type { SelectionChangeDetail } from './grid-view.js';
 import {
   type Column,
   type VirtualList,
@@ -478,7 +479,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     // The seam's ranks cover the window; every rank of the result is selected all the same, and the
     // host learns that from the flag, not from a list of ids.
     expect(calls.at(-1)).toEqual({
-      all: { except: [] },
+      all: { except: [], pending: [] },
       ids: ['t0', 't1', 't2'],
       ranks: [0, 1, 2],
     });
@@ -572,16 +573,27 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     ]);
   });
 
-  it('after selectAll(), a delta delivering unseen rows does not re-fire onSelectionChange', () => {
+  it('after selectAll(), a delta delivering rows that were not loaded does not re-fire onSelectionChange', () => {
     const calls: number[] = [];
     const list = mount({
       rowId,
       onSelectionChange: (ranks) => calls.push(ranks.length),
     });
-    list.apply(reset(0, mkRows(0, 3), 6));
+    list.apply(reset(0, mkRows(0, 5), 6));
+    // The window covers ranks 3 and 4, whose rows are not loaded.
+    list.apply(
+      patch(
+        [3, 4].map((pos) => ({ pos, row: null })),
+        6
+      )
+    );
+    // A host has a rank only while it shows a loaded row.
+    const shown = (): string[] =>
+      [...container.querySelectorAll('[data-rowindex]')].map((host) => host.textContent);
+    expect(shown()).toEqual(['t0Task 0', 't1Task 1', 't2Task 2']);
     list.selectAll();
     const before = calls.length;
-    // The delta delivers two rows the list has never seen; the selection itself has not changed.
+    // The delta delivers the two rows; the selection itself has not changed.
     list.apply(
       patch(
         [
@@ -591,8 +603,71 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
         6
       )
     );
+    expect(shown().slice(3)).toEqual(['t3Task 3', 't4Task 4']);
     expect(calls.length).toBe(before);
     expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('after selectAll(), reports the ranks deselected before their rows loaded as ranges, until they load', () => {
+    const calls: unknown[] = [];
+    const list = mount({
+      rowId,
+      onSelectionChange: (_ranks, _rows, ids, all, pending) => calls.push({ all, ids, pending }),
+    });
+    list.apply(reset(0, mkRows(0, 5), 8));
+    list.apply(
+      patch(
+        [3, 4].map((pos) => ({ pos, row: null })),
+        8
+      )
+    );
+    list.selectAll();
+    for (const rank of [1, 4, 6, 5]) list.toggleSelection(rank);
+    const window = { ids: ['t0', 't2'], pending: [] };
+    expect(calls.at(-1)).toEqual({
+      ...window,
+      all: { except: ['t1'], pending: [{ end: 7, start: 4 }] },
+    });
+    calls.length = 0;
+    // Row 4 loads and row 3 with it: a deselected rank has an id now, and is in `except` alone.
+    list.apply(
+      patch(
+        [3, 4].map((pos) => ({ pos, row: { id: `t${pos}`, title: '' } })),
+        8
+      )
+    );
+    expect(calls.splice(0)).toEqual([
+      {
+        all: { except: ['t1', 't4'], pending: [{ end: 7, start: 5 }] },
+        ids: ['t0', 't2', 't3'],
+        pending: [],
+      },
+    ]);
+    list.toggleSelection(5); // selected again before it loaded
+    list.apply(patch([], 6)); // and the result now ends before rank 6
+    expect(calls.at(-1)).toMatchObject({ all: { except: ['t1', 't4'], pending: [] } });
+    expect(list.selectedRanks).toEqual([0, 2, 3, 5]);
+  });
+
+  it('setSelection() takes the ranks deselected before their rows loaded from an earlier report', () => {
+    const calls: unknown[] = [];
+    const list = mount({
+      rowId,
+      onSelectionChange: (_ranks, _rows, _ids, all) => calls.push(all),
+    });
+    list.apply(reset(0, mkRows(0, 3), 8));
+    list.setSelection({ except: ['t0'], pending: [{ end: 6, start: 2 }] });
+    // Row 2 is loaded by now, so its rank is an id at once.
+    expect(list.selectedRanks).toEqual([1, 6, 7]);
+    expect(calls).toEqual([]);
+    list.toggleSelection(7);
+    const ranges = [
+      { end: 6, start: 3 },
+      { end: 8, start: 7 },
+    ];
+    expect(calls).toEqual([{ except: ['t0', 't2'], pending: ranges }]);
+    list.setSelection({ except: ['t0', 't2'] }); // the same ids, and no ranks
+    expect(list.selectedRanks).toEqual([1, 3, 4, 5, 6, 7]);
   });
 
   it('ids is omitted without rowId — the rank-only fallback is preserved', () => {
@@ -604,7 +679,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
   });
 
   it('after selectAll() on a result larger than the window, the host is told every row is selected, minus its deselections', () => {
-    type All = { except: readonly string[] } | undefined;
+    type All = SelectionChangeDetail['all'];
     const calls: Array<{ all: All; ids: string[] | undefined }> = [];
     const list = mount({
       rowId,
@@ -613,14 +688,14 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     list.apply(reset(0, mkRows(0, 3), 500)); // 3 rows loaded of a 500-row result
     list.selectAll();
     // Not the 3 loaded ids: the flag says every row of the result, with nothing excepted.
-    expect(calls.at(-1)?.all).toEqual({ except: [] });
+    expect(calls.at(-1)?.all).toEqual({ except: [], pending: [] });
 
     list.toggleSelection(1); // the user deselects t1
-    expect(calls.at(-1)?.all).toEqual({ except: ['t1'] });
+    expect(calls.at(-1)?.all).toEqual({ except: ['t1'], pending: [] });
     expect(calls.at(-1)?.ids).toEqual(['t0', 't2']); // the window's selected rows only
 
     list.toggleSelection(1); // ...and selects it again
-    expect(calls.at(-1)?.all).toEqual({ except: [] });
+    expect(calls.at(-1)?.all).toEqual({ except: [], pending: [] });
 
     list.clearSelection();
     expect(calls.at(-1)).toEqual({ all: undefined, ids: [] }); // no longer select-all

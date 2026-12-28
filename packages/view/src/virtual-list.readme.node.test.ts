@@ -76,8 +76,18 @@ describe('the README sample for a reported selection', () => {
     };
     expect(countSelected(range, 10)).toBe(6);
     expect(selectedIds(range, result).sort()).toEqual(['t1', 't2', 't3', 't4', 't5', 't6']);
-    const all: SelectionChangeDetail = { ...range, all: { except: ['t0', 't9'] }, pending: [] };
-    expect(countSelected(all, 10)).toBe(8);
-    expect(selectedIds(all, result)).toEqual(result.slice(1, 9));
+    const all: SelectionChangeDetail = {
+      ...range,
+      all: {
+        except: ['t0', 't9'],
+        pending: [
+          { end: 3, start: 1 },
+          { end: 7, start: 6 },
+        ],
+      },
+      pending: [],
+    };
+    expect(countSelected(all, 10)).toBe(5);
+    expect(selectedIds(all, result)).toEqual(['t3', 't4', 't5', 't7', 't8']);
   });
 });

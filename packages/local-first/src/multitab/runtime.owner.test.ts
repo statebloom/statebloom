@@ -162,6 +162,32 @@ describe('createLeader and the users of its tabs', () => {
     ]);
     expect(ownTab.filter(isOwnerError)).toHaveLength(1);
   });
+
+  it('refuses a setAuth for another workspace in its own tab, and takes another spelling of its own', async () => {
+    const { handled, lead, ownTab, ready } = leader();
+    lead.handleTabRequest(bootAs('user-a'));
+    ready();
+    const auth = { apiBaseUrl: '/api', kind: 'setAuth', userId: 'user-a' } as const;
+    const respelled = WS.toUpperCase();
+    lead.handleTabRequest({ ...auth, requestId: 'r1', token: 'other', workspaceId: OTHER_WS });
+    lead.handleTabRequest({ ...auth, token: 'own', workspaceId: respelled });
+    lead.handleTabRequest({
+      ...auth,
+      requestId: 'r2',
+      token: 't',
+      userId: 'user-b',
+      workspaceId: OTHER_WS,
+    });
+    await waitFor(() => handled.length === 2);
+    await waitFor(() => false, 3);
+
+    expect(handled.flatMap((r) => (r.kind === 'setAuth' ? [r.token] : []))).toEqual(['own']);
+    // Another user is told of the owner alone.
+    expect(ownTab.filter((e) => e.kind === 'error')).toEqual([
+      { ...WORKSPACE_ERROR_EVENT, requestId: 'r1' },
+      { ...OWNER_ERROR_EVENT, requestId: 'r2' },
+    ]);
+  });
 });
 
 describe('createLeader when its own boot fails for another reason', () => {

@@ -66,8 +66,12 @@ export interface CursorChangeDetail<Row = unknown> {
 
 /** Detail of `selection-change`. */
 export interface SelectionChangeDetail<Row = unknown> {
-  /** Set after a select-all: every row of the result but these is selected. */
-  readonly all?: { readonly except: readonly string[] };
+  /** Set after a select-all: every row of the result is selected, but for the ids in `except` and the
+   * ranks in `pending`, which were deselected before their row was loaded. */
+  readonly all?: {
+    readonly except: readonly string[];
+    readonly pending: readonly SelectedRange[];
+  };
   /** The ids of the selected rows, but for those in `pending`; after a select-all, only of the rows in
    * the current window. */
   readonly ids: readonly string[];
@@ -142,9 +146,9 @@ export const gridProperties = {
   rowAttrs: undefined as ((row: never) => Record<string, string | undefined>) | undefined,
   /** The `data-testid` of a row. */
   rowTestId: undefined as ((row: never) => string | undefined) | undefined,
-  /** The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to
-   * select from code, which fires no event. A selected row that was not loaded yet has no id here:
-   * `selection-change` reports its rank in `pending`. */
+  /** The selected rows: their ids, or `{ except, pending }` for all but those ids and ranks. It follows
+   * the user; write it to select from code, which fires no event. A list of ids leaves out a selected row
+   * that was not loaded yet: `selection-change` reports its rank in `pending`. */
   selection: undefined as VirtualListSelection | undefined,
   /** Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when
    * the cursor moves. */
