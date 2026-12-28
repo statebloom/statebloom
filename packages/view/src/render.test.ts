@@ -1,7 +1,8 @@
 // Coverage for the wrapping `render()` that auto-batches template-bound `@event=` handlers.
 import { describe, expect, it, vi } from 'vitest';
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { html, nothing, render as litRender, type TemplateResult } from 'lit-html';
 import { cache } from 'lit-html/directives/cache.js';
+import { guard } from 'lit-html/directives/guard.js';
 import { join } from 'lit-html/directives/join.js';
 import { map } from 'lit-html/directives/map.js';
 import { batch, effect, signal, type Signal } from './signals.js';
@@ -540,5 +541,34 @@ describe('render() batches handlers a lit-html generator yields during the commi
       render(html`<p>${collection}|${'str'}</p>`, c);
       expect(c.textContent).toBe('ab|str');
     }
+  });
+});
+
+describe('render() a value that contains itself (#859)', () => {
+  /** A tuple-encoded tree with a back reference. */
+  function cyclic(): unknown[] {
+    const rows: unknown[] = ['x'];
+    rows.push([rows]);
+    return rows;
+  }
+
+  it('passes it to a property as lit-html does', () => {
+    const rows = cyclic();
+    const template = html`<div .data=${rows}></div>`;
+    const theirs = document.createElement('div');
+    litRender(template, theirs);
+    const ours = document.createElement('div');
+    render(template, ours);
+    const data = (root: HTMLElement): unknown =>
+      (root.firstElementChild as HTMLElement & { data?: unknown }).data;
+    expect(data(theirs)).toBe(rows);
+    expect(data(ours)).toBe(rows);
+  });
+
+  it('passes it to a directive as an argument', () => {
+    const rows = cyclic();
+    const container = document.createElement('div');
+    render(html`<p>${guard(rows, () => 'seen')}</p>`, container);
+    expect(container.textContent).toBe('seen');
   });
 });

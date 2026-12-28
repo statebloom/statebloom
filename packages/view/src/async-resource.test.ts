@@ -85,13 +85,26 @@ describe('createAsyncResource', () => {
     expect(resource.data()).toBe('recovered');
   });
 
-  it('an AbortError rejection mutates no state (no data, no error, no onError)', async () => {
+  it('an AbortError the resource did not cause is a failure: error set, onError called (#745)', async () => {
     const resource = createAsyncResource<string>();
     const onError = vi.fn();
-    // Prime data so we can prove the aborted run leaves it untouched.
+    const timedOut = abortError();
     await resource.run(() => Promise.resolve('seed'));
-    await resource.run(() => Promise.reject(abortError()), { onError });
+    await resource.run(() => Promise.reject(timedOut), { onError });
+    expect(resource.loading()).toBe(false);
     expect(resource.data()).toBe('seed');
+    expect(resource.error()).toBe(timedOut);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(timedOut);
+  });
+
+  it.each(['superseded', 'disposed'])('a %s run that rejects commits nothing', async (how) => {
+    const resource = createAsyncResource<string>();
+    const onError = vi.fn();
+    const first = deferred<string>();
+    const running = resource.run(() => first.promise, { onError });
+    const next = how === 'disposed' ? resource.dispose() : resource.run(async () => 'second');
+    first.reject(abortError());
+    await Promise.all([running, next]);
     expect(resource.error()).toBeUndefined();
     expect(onError).not.toHaveBeenCalled();
   });
@@ -266,5 +279,58 @@ describe('createAsyncResource', () => {
     });
     await expect(runPromise).resolves.toBeUndefined();
     dispose();
+  });
+});
+
+describe('createAsyncResource with an observer that throws (#744)', () => {
+  /** What reaches the global error handler while `act` and the microtasks after it run. */
+  async function reported(act: () => Promise<void>): Promise<unknown[]> {
+    const errors: unknown[] = [];
+    const onUncaught = (event: ErrorEvent): void => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      errors.push((event.error as Error).message);
+    };
+    window.addEventListener('error', onUncaught, true);
+    try {
+      await act();
+      await new Promise((resolve) => setTimeout(resolve));
+    } finally {
+      window.removeEventListener('error', onUncaught, true);
+    }
+    return errors;
+  }
+
+  it('still fetches when an effect throws as loading starts, and reports that error', async () => {
+    const resource = createAsyncResource<number>();
+    const states: boolean[] = [];
+    const dispose = effect(() => {
+      states.push(resource.loading());
+      if (resource.loading()) throw new Error('reader boom');
+    });
+    const fetcher = vi.fn(async () => 1);
+    const errors = await reported(() => resource.run(fetcher));
+    dispose();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(states).toEqual([false, true, false]);
+    expect(resource.data()).toBe(1);
+    expect(errors).toEqual(['reader boom']);
+  });
+
+  it('never rejects when onChange or onError throws, and runs every step', async () => {
+    let changes = 0;
+    const resource = createAsyncResource<number>({
+      onChange: () => {
+        throw new Error(`onChange ${++changes}`);
+      },
+    });
+    const fetcher = vi.fn(() => Promise.reject(new Error('fetch')));
+    const onError = (): never => {
+      throw new Error('onError');
+    };
+    const errors = await reported(() => resource.run(fetcher, { onError }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(resource.loading()).toBe(false);
+    expect(errors).toEqual(['onChange 1', 'onError', 'onChange 2']);
   });
 });

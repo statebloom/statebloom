@@ -1723,7 +1723,8 @@ html`${declarativeForm({
 ## `DeclarativeFormElement`: field names and ids
 
 Every field `name` must be non-empty, well-formed (no lone surrogate) and unique within the form. Writing
-`fields` that break this throws an `Error` naming the field, and the element keeps the previous ones. Names with spaces, `%` or astral characters are accepted
+`fields` that break this throws an `Error` naming the field, and the element keeps the previous ones. Written before
+the element's tag is defined, they are passed to `reportError` instead and `fields` stays unset. Names with spaces, `%` or astral characters are accepted
 and percent-encoded into one id token.
 
 The element renders ids that embed a number unique to the instance, so two forms on one page never

@@ -34,7 +34,9 @@ export declare abstract class DeclaredOptionsElement<
   public get updateComplete(): Promise<void>;
   /** Options were written, or the element is connected for the first time. */
   protected optionsChanged(): void;
-  /** Runs before `value` is stored for the option `name`. Throw to refuse it and keep the old one. */
+  /** Runs before `value` is stored for the option `name`. Throw to refuse it and keep the old one.
+   * For a value written before the tag was defined, the error goes to `reportError` instead and the
+   * upgrade goes on without that value. */
   protected checkOption(name: string, value: unknown): void;
   /** Do a pending {@link optionsChanged} now. */
   protected flushOptions(): void;
@@ -123,7 +125,13 @@ export function declaredOptions<D extends AnyElementDeclaration, B extends AnyBa
       for (const name of Object.keys(this)) {
         const option = name in base ? undefined : byName.get(name);
         if (option === undefined) continue;
-        this.#store(option, acceptOption(this, option, takeOwnProperty(this, name)));
+        // A throw from a constructor fails the upgrade for good, so a refused value is reported.
+        try {
+          this.#store(option, acceptOption(this, option, takeOwnProperty(this, name)));
+        } catch (error) {
+          reportError(error);
+          continue;
+        }
         if (option.attribute !== undefined && this.hasAttribute(option.attribute)) {
           skipUpgradeAttributeReplay(this, option.attribute);
         }

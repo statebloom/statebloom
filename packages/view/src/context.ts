@@ -282,6 +282,11 @@ export class ContextProvider<T> implements ReactiveController {
     // is the set of consumers that survived `hostDisconnected` (intentionally not cleared there;
     // see the class doc comment), so the first run re-notifies each of them with the current value,
     // catching them up on whatever changed while the provider was disconnected.
+    //
+    // A subscriber that throws in that first run must not escape it: `effect()` would dispose itself
+    // and the announcement below would be skipped. Its error is thrown once both are done.
+    let connecting = true;
+    let failure: { readonly error: unknown } | undefined;
     if (isSignalLike(this.source)) {
       const read = this.source;
       this.disposeEffect = effect(() => {
@@ -296,17 +301,37 @@ export class ContextProvider<T> implements ReactiveController {
         // comment): an incidental read inside a synchronously-invoked callback must not entangle
         // the caller's tracked scope. Unowned too: an effect the callback creates belongs to its
         // consumer, not to this provider effect, so the provider's next re-run must not dispose it.
-        untrack(() =>
-          unowned(() => {
-            for (const [callback, unsubscribe] of this.subscriptions) callback(value, unsubscribe);
-          })
-        );
+        try {
+          untrack(() => unowned(() => this.notify(value)));
+        } catch (error) {
+          if (!connecting) throw error;
+          failure = { error };
+        }
       });
+      connecting = false;
     }
     // Announce last, once this provider answers requests and its effect has run: a foreign
     // `ContextRoot` re-dispatches its buffered requests synchronously from this event, and a
     // subscriber added before the effect's first run would be notified twice.
     element?.dispatchEvent(new ContextProviderEvent(this.context, element));
+    if (failure !== undefined) throw failure.error;
+  }
+
+  /** Call every subscriber with `value`. One that throws does not keep it from the others: the
+   * errors are thrown afterwards, a single one as it is, several as an `AggregateError`. */
+  private notify(value: T): void {
+    let errors: unknown[] | undefined;
+    for (const [callback, unsubscribe] of this.subscriptions) {
+      try {
+        callback(value, unsubscribe);
+      } catch (error) {
+        (errors ??= []).push(error);
+      }
+    }
+    if (errors === undefined) return;
+    throw errors.length === 1
+      ? errors[0]
+      : new AggregateError(errors, `${errors.length} context subscribers threw`);
   }
 
   hostDisconnected(): void {
@@ -460,7 +485,8 @@ export class ContextConsumer<T> implements ReactiveController {
  * Ergonomic sugar over {@link ContextConsumer}: subscribe to `context` and expose its value as a
  * `ReadonlySignal<T | undefined>` a template can read directly (`undefined` until a provider
  * answers,
- * i.e. before the host connects, or if none matches). Composes with the signal core: reading it in a
+ * i.e. before the host connects, or if none matches, also after the element moved away from the
+ * provider it had). Composes with the signal core: reading it in a
  * `defineView` template subscribes the render effect, so a provider value change re-renders the view.
  * Teardown is handled by the underlying consumer's `hostDisconnected` (attached to `host`).
  *
@@ -477,6 +503,20 @@ export function consume<T>(
   context: Context<T>
 ): ReadonlySignal<T | undefined> {
   const value = signal<T | undefined>(undefined);
-  new ContextConsumer<T>(host, getElement, context, (next) => value.set(next), { subscribe: true });
+  let answered = false;
+  // A connect that no provider answers drops the value of the one the element has left. After the
+  // request, not before it, so a move within reach of a provider never reads `undefined`.
+  class SignalConsumer extends ContextConsumer<T> {
+    override hostConnected(): void {
+      answered = false;
+      super.hostConnected();
+      if (!answered) value.set(undefined);
+    }
+  }
+  const receive = (next: T): void => {
+    answered = true;
+    value.set(next);
+  };
+  new SignalConsumer(host, getElement, context, receive, { subscribe: true });
   return readonly(value);
 }

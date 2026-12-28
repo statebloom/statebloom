@@ -688,3 +688,130 @@ describe('a computed as a provider value', () => {
     expect(seen).toEqual(['light', 'dark']);
   });
 });
+
+describe('a subscriber that throws (#746)', () => {
+  /** A provider of `theme` with subscribers A (throws while `failing`) and B (collects). */
+  function setup(failing: { on: boolean }) {
+    const ctx = createContext<string>(Symbol('theme'));
+    const theme = signal('light');
+    const { container, child } = tree();
+    const provider = new MountHost(() => {});
+    new ContextProvider(provider, () => container, ctx, theme);
+    provider.connect();
+    const consumers = new MountHost(() => {});
+    const seen: string[] = [];
+    const subscribe = (callback: (value: string) => void): void =>
+      void new ContextConsumer(consumers, () => child, ctx, callback, { subscribe: true });
+    subscribe(() => {
+      if (failing.on) throw new Error('subscriber A');
+    });
+    subscribe((value) => seen.push(value));
+    consumers.connect();
+    return { ctx, provider, seen, theme };
+  }
+
+  it('does not keep the next subscriber from the value', () => {
+    const failing = { on: false };
+    const { seen, theme } = setup(failing);
+    failing.on = true;
+    expect(() => theme.set('dark')).toThrow('subscriber A');
+    expect(() => theme.set('high')).toThrow('subscriber A');
+    expect(seen).toEqual(['light', 'dark', 'high']);
+  });
+
+  it('on reconnect leaves the provider updating and announced', () => {
+    const failing = { on: false };
+    const { ctx, provider, seen, theme } = setup(failing);
+    const announced: unknown[] = [];
+    const onProvider = (event: Event): void =>
+      void announced.push((event as Event & { context: unknown }).context);
+    document.addEventListener('context-provider', onProvider);
+    provider.disconnect();
+    failing.on = true;
+    expect(() => provider.connect()).toThrow('subscriber A');
+    document.removeEventListener('context-provider', onProvider);
+    expect(announced).toEqual([ctx]);
+    failing.on = false;
+    theme.set('dark');
+    expect(seen).toEqual(['light', 'light', 'dark']);
+  });
+
+  it('throws several errors as one AggregateError', () => {
+    const failing = { on: false };
+    const { ctx, seen, theme } = setup(failing);
+    const second = new MountHost(() => {});
+    new ContextConsumer(
+      second,
+      () => document.body.querySelector('div > div') as HTMLElement,
+      ctx,
+      () => {
+        if (failing.on) throw new Error('subscriber C');
+      },
+      { subscribe: true }
+    );
+    second.connect();
+    failing.on = true;
+    expect(() => theme.set('dark')).toThrow(AggregateError);
+    expect(seen).toEqual(['light', 'dark']);
+  });
+});
+
+describe('consume() after its element moved (#857)', () => {
+  /** A `defineView` consumer of `theme` inside one provider of it, and a second provider. */
+  function setup() {
+    const ctx = createContext<string>(Symbol('theme'));
+    const tag = freshTag();
+    const rendered: string[] = [];
+    defineView({
+      tag,
+      state: (_props, host) => ({ theme: consume(host, () => host, ctx) }),
+      template: ({ theme }) => {
+        rendered.push(String(theme()));
+        return html`${String(theme())}`;
+      },
+    });
+    const provide = (value: string): HTMLElement => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      const host = new MountHost(() => {});
+      new ContextProvider(host, () => container, ctx, signal(value));
+      host.connect();
+      return container;
+    };
+    const first = provide('light');
+    const consumer = document.createElement(tag);
+    first.append(consumer);
+    return { consumer, ctx, first, provide, rendered };
+  }
+
+  it('reads undefined where no provider is an ancestor, until one arrives', async () => {
+    const { consumer, ctx } = setup();
+    expect(consumer.textContent).toBe('light');
+    const plain = document.createElement('div');
+    document.body.append(plain);
+    plain.append(consumer);
+    expect(consumer.textContent).toBe('undefined');
+
+    const late = new MountHost(() => {});
+    new ContextProvider(late, () => plain, ctx, 'late');
+    late.connect();
+    await Promise.resolve();
+    expect(consumer.textContent).toBe('late');
+  });
+
+  it('reads the other provider after a move to it', () => {
+    const { consumer, provide } = setup();
+    provide('dark').append(consumer);
+    expect(consumer.textContent).toBe('dark');
+  });
+
+  it('never reads undefined on a move inside one provider', () => {
+    const { consumer, first, rendered } = setup();
+    rendered.length = 0;
+    const inner = document.createElement('div');
+    first.append(inner);
+    inner.append(consumer);
+    expect(consumer.textContent).toBe('light');
+    expect(rendered).not.toContain('undefined');
+  });
+});

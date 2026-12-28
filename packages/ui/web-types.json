@@ -2331,7 +2331,7 @@
               },
               {
                 "name": "fields",
-                "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws.",
+                "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws, or is passed to `reportError` when written before the tag is defined.",
                 "type": "readonly DeclarativeField[] | undefined"
               },
               {

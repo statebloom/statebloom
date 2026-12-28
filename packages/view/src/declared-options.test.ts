@@ -146,6 +146,34 @@ describe('declaredOptions()', () => {
     expect(Object.hasOwn(el, 'person')).toBe(false);
   });
 
+  it('reports a refused value from before the definition and still upgrades (#750)', async () => {
+    const tag = `late-person-form-${(tagSeq += 1)}` as const;
+    document.body.innerHTML = `<${tag}></${tag}>`;
+    const el = Object.assign(document.body.firstElementChild!, {
+      person: { name: '' },
+      heading: 'Written',
+    }) as unknown as PersonForm;
+    class Late extends PersonForm {}
+    const reported: unknown[] = [];
+    const onError = (event: ErrorEvent): void => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      reported.push((event.error as Error).message);
+    };
+    window.addEventListener('error', onError, true);
+    try {
+      defineElement(tag, Late);
+    } finally {
+      window.removeEventListener('error', onError, true);
+    }
+    expect(reported).toEqual(['No name']);
+    expect(el).toBeInstanceOf(Late);
+    expect([el.person, el.heading]).toEqual([undefined, 'Written']);
+    el.person = ADA;
+    await el.updateComplete;
+    expect(el.querySelector('input')!.value).toBe('Ada');
+  });
+
   it('fires the declared event with its detail', () => {
     const el = mount();
     const saved = vi.fn();

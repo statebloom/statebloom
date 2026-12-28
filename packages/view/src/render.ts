@@ -189,7 +189,9 @@ export function processValue(value: unknown, host: unknown): unknown {
  */
 function walk(value: unknown, host: unknown, child: boolean): unknown {
   if (typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) return mapLazily(value, host, child);
+  if (Array.isArray(value)) {
+    return child ? mapLazily(value, host, child) : mapPassedOn(value, host);
+  }
   if (isTemplateResultLike(value)) return walkTemplate(value, host);
   if (isDirectiveResultLike(value)) {
     // The templates among the arguments (`cache(html\`...\`)`) are walked now, so a refused binding in
@@ -203,6 +205,21 @@ function walk(value: unknown, host: unknown, child: boolean): unknown {
     return walkIterable(value, host, child);
   }
   return value;
+}
+
+/** The arrays of passed-on values that the walk is inside right now. */
+const passingThrough = new Set<readonly unknown[]>();
+
+/** {@link mapLazily} for an array that lit-html does not look into, so it can hold itself: one met
+ * again is returned as it is. */
+function mapPassedOn(items: readonly unknown[], host: unknown): readonly unknown[] {
+  if (passingThrough.has(items)) return items;
+  passingThrough.add(items);
+  try {
+    return mapLazily(items, host, false);
+  } finally {
+    passingThrough.delete(items);
+  }
 }
 
 function isIterable(value: object): value is Iterable<unknown> {

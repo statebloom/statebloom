@@ -491,6 +491,18 @@ describe('an authored control', () => {
     expect([element.renders, control.className]).toEqual([1, 'field field-md']);
   });
 
+  it('stays inactive with a `defer-hydration` it gained while waiting for the parser', async () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const element = document.createElement('zz-field') as FieldElement;
+    document.body.append(element);
+    element.setAttribute('defer-hydration', '');
+    document.body.append(document.createElement('p'));
+    await Promise.resolve();
+    expect(element.renders).toBe(0);
+    element.removeAttribute('defer-hydration');
+    expect(element.renders).toBe(1);
+  });
+
   it('reports options that belong to the control, and a role it cannot work with', async () => {
     mount('<zz-field name="n" value="v"><input role="textbox" aria-label="City"></zz-field>');
     await task();
