@@ -1,0 +1,97 @@
+# ADR-0045: Own signals, lit-html templates, no compiler, and updates that finish at once
+
+- Status: Proposed
+- Date: 2026-12-28
+- Scope: how `@statebloom/view` turns state into DOM.
+- Related: [ADR-0006](0006-reactive-controller-protocol-scoped-registry.md) (controllers),
+  [ADR-0017](0017-progressive-custom-element-ownership.md) (ownership and the light DOM) and the
+  [runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §1 (the timing in detail).
+
+> **One-line rule.** State lives in StateBloom's own signals. A template is a `lit-html` template that reads
+> them. When `set()` returns, the DOM is up to date. No build step is needed.
+
+## Context
+
+The renderer has to suit elements that run inside other frameworks, in pages with and without a bundler, on
+screens with large tables. Four questions follow: whose signals, whose templates, whether to compile, and when
+the DOM changes. Each answer is visible in every component anyone writes, so changing one later means
+changing them all.
+
+## Decision
+
+### 1. The signals are StateBloom's own
+
+`packages/view/src/signals.ts` has the core, with no dependency. A signal is read by calling it, `count()`, and
+written with `count.set(next)`. A derived value is recomputed only when it is read and something it read has
+changed, so no reader sees a mixture of old and new.
+
+Owning the core is what makes the diagnostics possible. StateBloom can tell a signal that was read outside a
+template from one that was read inside it, and say so with a code. It also lets the devtools show the graph.
+
+### 2. The templates are lit-html
+
+`html`, `svg` and the directives come from `lit-html`, re-exported so that an application has one import.
+It is small, it works from a tagged template in a plain browser, and many people have tested it for years.
+StateBloom adds to it: `render()` groups the writes of one event handler, guards URLs and script sinks, and
+`keyedRepeat` keeps that grouping inside a list.
+
+`lit-html` is a dependency and part of what a user sees, since its values pass through `html`. A major version
+of it that changes a template is a breaking change of `@statebloom/view`.
+
+### 3. There is no compiler
+
+A component is a call of `defineView()` in ordinary TypeScript. It runs from an import map as well as from a
+bundler, and `packages/create-statebloom/template/no-build.html` is the proof that CI runs. Tools may add
+speed or checks to a build. None may be required for a component to work.
+
+### 4. A write is finished when it returns
+
+`set()` runs every effect that depends on the signal before it returns, renders included. The next line can
+measure the element, move the focus or read the DOM. `batch()` groups several writes, and `render()` does so
+for the handlers of a template.
+
+A component can pass its own `schedule` to put off the DOM write to a frame. The template still runs at once,
+because reading the signals is what keeps it subscribed.
+
+### 5. A signal re-runs the template of its element
+
+This is how it works today, and the documentation has to say it this way. An element has one effect. When a
+signal that its template read changes, the whole `template()` runs again, and `lit-html` writes only the
+bindings whose value changed. In the benchmark with 1,000 rows, selecting a row runs one template, builds
+1,000 row templates and writes two attributes (`benchmarks/baselines/counts.json`).
+
+So the dependency graph is fine-grained and the DOM update is per element. An author makes updates smaller by
+making elements smaller, or with the virtual list. A directive that binds one signal to one place in the DOM
+is proposed in #702. It waits for a measurement that shows what the difference costs.
+
+### 6. An error in a template is not caught
+
+An exception from `template()` leaves through the `set()` that caused it. The element keeps what it showed
+before. Another element that read the same signal may already show the new value, so the page can be half
+updated. An application that needs more catches the error where it writes, or listens for `error` on the window
+and tells the user.
+
+Catching it in the renderer is the better end state, because only the renderer knows which element failed. It
+needs a decision on what to show, how to recover and what `updateComplete` reports, and it gets a record of its
+own.
+
+## Consequences
+
+- StateBloom maintains a reactive core, with the property tests that takes.
+- A loop of writes shows up in the call that started it, with a stack that leads to it.
+- A handler that writes many signals outside a template handler has to use `batch()`, or each write renders.
+- Signals from another library do not drive a template. When signals become part of JavaScript, this record is
+  reopened; the calls `get()` and `set()` were chosen to be close to that proposal.
+- Claims about speed say "per element" and name a measurement.
+
+## Rejected alternatives
+
+- **A complete framework underneath, such as Solid.** It brings a compiler and a component model that only its
+  own components can use. The product here is the custom element.
+- **Lit's `LitElement`.** It has a base class and reactive properties, and renders on a later microtask.
+  Signals would be a second system beside its own. Controllers follow its protocol all the same (ADR-0006).
+- **Signals from Preact or the TC39 polyfill.** Both work. The diagnostics, the graph in the devtools and the
+  grouping in `render()` need hooks that neither offers, and the proposal can still change.
+- **A template language of our own.** The largest part of the work, for the least gain.
+- **Updates on a microtask.** It groups writes without `batch()`. In exchange, code that measures or moves the
+  focus after a write has to wait, and a mistake there shows up as a flicker.
