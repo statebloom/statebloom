@@ -308,7 +308,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
       return;
     }
     const rank = s.selected.peek();
-    s.options.onActivate?.(rank, rowAt(s, rank));
+    if (rank < s.count) s.options.onActivate?.(rank, rowAt(s, rank));
     return;
   }
   if (e.key === ' ') {
