@@ -292,6 +292,8 @@ export class ToasterElement extends HTMLElementBase {
     for (const grace of this.touchGrace.values()) clearTimeout(grace);
     this.touchGrace.clear();
     this.touched.clear();
+    this.hovered.clear();
+    this.focused.clear();
     this.origin = null;
     this.setListening(false);
     // `host` is `null` on every path here, so this drops a top-layer promotion: a stack reconnected
@@ -676,8 +678,8 @@ export class ToasterElement extends HTMLElementBase {
     }
   };
 
-  // A touch or pen press on a toast holds it like a hover does, since neither has a pointer to leave
-  // or enter: the hold ends TOUCH_GRACE_MS after the last lift. A mouse press is covered by hover.
+  // A touch or pen press on a toast holds it like a hover does: the hold ends TOUCH_GRACE_MS after the
+  // last lift. A mouse press is covered by hover.
   private readonly handlePointerDown = (toast: ToastMessage, event: PointerEvent): void => {
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
     clearTimeout(this.touchGrace.get(toast.id));
@@ -708,11 +710,13 @@ export class ToasterElement extends HTMLElementBase {
   // an action button) isn't cut off; leaving restarts the full configured duration rather than
   // tracking remaining time, the common toast UX pattern. Keyboard focus inside the toast (a user who
   // tabbed to its action) holds it the same way (WCAG 2.2.1 Timing Adjustable); the timer restarts
-  // only once neither the pointer nor focus is on it.
+  // only once neither the pointer nor focus is on it. A touch is no hover, and mouse events cannot tell:
+  // after a tap an engine sends `mouseenter`, and no `mouseleave` until something else is tapped (#758).
   private readonly hovered = new Set<number>();
   private readonly focused = new Set<number>();
 
-  private readonly handlePointerEnter = (id: number): void => {
+  private readonly handlePointerEnter = (id: number, event: PointerEvent): void => {
+    if (event.pointerType === 'touch') return;
     this.hovered.add(id);
     this.clearTimer(id);
   };
@@ -816,8 +820,8 @@ export class ToasterElement extends HTMLElementBase {
         data-toast-type=${toast.type}
         role="status"
         aria-live="off"
-        @mouseenter=${() => this.handlePointerEnter(toast.id)}
-        @mouseleave=${() => this.handlePointerLeave(toast)}
+        @pointerenter=${(event: PointerEvent) => this.handlePointerEnter(toast.id, event)}
+        @pointerleave=${() => this.handlePointerLeave(toast)}
         @pointerdown=${(event: PointerEvent) => this.handlePointerDown(toast, event)}
         @pointerup=${() => this.handlePointerUp(toast)}
         @pointercancel=${() => this.handlePointerUp(toast)}
