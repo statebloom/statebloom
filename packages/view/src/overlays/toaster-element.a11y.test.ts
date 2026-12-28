@@ -103,13 +103,13 @@ describe('ToasterElement (pause-on-hover / action slot / configurable duration)'
     const toastEl = alertOf(el)!;
 
     vi.advanceTimersByTime(2500);
-    toastEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    toastEl.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
 
     // Well past the default 5s window: still present because the timer was cleared on hover.
     vi.advanceTimersByTime(10_000);
     expect(alertOf(el)).not.toBeNull();
 
-    toastEl.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    toastEl.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
     // Leaving restarts the full configured duration (not remaining time): under it, still present.
     vi.advanceTimersByTime(4999);
     expect(alertOf(el)).not.toBeNull();
@@ -229,9 +229,9 @@ describe('ToasterElement — keyboard focus pauses auto-dismiss', () => {
     const el = mount();
     toast.success('Saved', { action: { label: 'Undo', onClick: () => {} }, duration: 5000 });
     const host = el.querySelector<HTMLElement>('[data-testid="toast"]')!;
-    host.dispatchEvent(new MouseEvent('mouseenter'));
+    host.dispatchEvent(new PointerEvent('pointerenter'));
     undoButtonOf(el)!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    host.dispatchEvent(new MouseEvent('mouseleave'));
+    host.dispatchEvent(new PointerEvent('pointerleave'));
     vi.advanceTimersByTime(60_000);
     expect(statusOf(el)).not.toBeNull();
   });

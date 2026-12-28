@@ -115,8 +115,8 @@ describe('ToasterElement — persistence / severity policy', () => {
     toast.critical('Hover me, I never auto-dismiss');
     const toastEl = alertOf(el)!;
 
-    toastEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-    toastEl.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    toastEl.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+    toastEl.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
 
     vi.advanceTimersByTime(120_000);
     expect(alertOf(el)).not.toBeNull();
@@ -133,11 +133,11 @@ describe('ToasterElement — persistence / severity policy', () => {
     expect(alertOf(el)!.textContent).toContain('I am ordinary');
 
     vi.advanceTimersByTime(2500);
-    alertOf(el)!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    alertOf(el)!.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
     vi.advanceTimersByTime(10_000);
     expect(alertOf(el)!.textContent).toContain('I am ordinary');
 
-    alertOf(el)!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    alertOf(el)!.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
     vi.advanceTimersByTime(4999);
     expect(alertOf(el)!.textContent).toContain('I am ordinary');
     vi.advanceTimersByTime(1);

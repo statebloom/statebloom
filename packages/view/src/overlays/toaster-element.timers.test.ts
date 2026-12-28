@@ -80,11 +80,33 @@ describe('ToasterElement — hidden document', () => {
   it('keeps a hover hold across a hide and show', () => {
     const el = mount();
     toast.success('Saved');
-    statusOf(el)!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    statusOf(el)!.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
     setVisibility('hidden');
     setVisibility('visible');
     vi.advanceTimersByTime(60_000);
     expect(statusOf(el)).not.toBeNull();
+  });
+});
+
+describe('ToasterElement: moved by the app', () => {
+  it.each([
+    [
+      'hover',
+      (el: ToasterElement) => statusOf(el)!.dispatchEvent(new PointerEvent('pointerenter')),
+    ],
+    ['focus', (el: ToasterElement) => statusOf(el)!.querySelector('button')!.focus()],
+  ])('a %s that the move ended does not hold the toast', (_name, hold) => {
+    const el = mount();
+    toast.success('Saved');
+    hold(el);
+    const next = document.createElement('div');
+    document.body.append(next);
+    el.remove();
+    next.append(el);
+    // Starts the timer again, unless something holds the toast.
+    el.setAttribute('duration', '1000');
+    vi.advanceTimersByTime(1000);
+    expect(statusOf(el)).toBeNull();
   });
 });
 
@@ -180,8 +202,8 @@ describe('ToasterElement — duration attribute', () => {
     expect(texts(el)).toEqual([]);
 
     toast.success('Saved');
-    statusOf(el)!.dispatchEvent(new MouseEvent('mouseenter'));
-    statusOf(el)!.dispatchEvent(new MouseEvent('mouseleave'));
+    statusOf(el)!.dispatchEvent(new PointerEvent('pointerenter'));
+    statusOf(el)!.dispatchEvent(new PointerEvent('pointerleave'));
     vi.advanceTimersByTime(600_000);
     expect(texts(el)).toEqual(['Saved']);
   });
