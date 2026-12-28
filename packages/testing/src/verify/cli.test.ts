@@ -3,6 +3,7 @@
 // a plan that let the root reach a shell would split or reinterpret it.
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -502,8 +503,11 @@ describe("resolving the app's own packages", () => {
 function linkInstalled(target: string, name: string): void {
   const link = join(target, 'node_modules', name);
   mkdirSync(dirname(link), { recursive: true });
-  const installed = fileURLToPath(new URL(`../../../../node_modules/${name}`, import.meta.url));
-  symlinkSync(realpathSync(installed), link, 'dir');
+  // The package's own devDependencies, else the repository root's.
+  const [own, hoisted] = ['../../node_modules/', '../../../../node_modules/'].map((dir) =>
+    fileURLToPath(new URL(`${dir}${name}`, import.meta.url))
+  ) as [string, string];
+  symlinkSync(realpathSync(existsSync(own) ? own : hoisted), link, 'dir');
 }
 
 describe('the lint rung over ast-grep', () => {
@@ -676,6 +680,43 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
     expect(await runVerify({ browser: true, root: app, timeoutMs: 100 }, io)).toBe(1);
     expect(out.join('\n')).toContain('the page check timed out after 0.1 s');
   });
+});
+
+describe('the boot rung over a real DOM', () => {
+  const bootApp = (appModule: string): string => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, 'vitest');
+    linkInstalled(app, 'happy-dom');
+    writeFileSync(
+      join(app, 'index.html'),
+      `<!doctype html><html lang="en"><head><title>t</title>
+<script type="module" src="https://cdn.example.com/widget.js"></script>
+<script type="module" src="//cdn.example.com/relative.js"></script>
+<script src="https://cdn.example.com/classic.js"></script>
+</head><body><main><h1>App</h1></main><script type="module" src="/src/app.js"></script></body></html>`
+    );
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'app.js'), appModule);
+    return app;
+  };
+
+  it("does not load another origin's scripts, module or classic", async () => {
+    const output = await verifyOutput(bootApp('export {};\n'), false);
+    expect(output).toContain('  pass  boot');
+    for (const src of [
+      'https://cdn.example.com/widget.js',
+      '//cdn.example.com/relative.js',
+      'https://cdn.example.com/classic.js',
+    ]) {
+      expect(output).toContain(`boot: ${src} was not loaded`);
+    }
+  }, 30_000);
+
+  it("still imports the app's own module and fails on what it throws", async () => {
+    const output = await verifyOutput(bootApp("throw new Error('broken app');\n"), false);
+    expect(output).toContain('  FAIL  boot');
+    expect(output).toContain('loading /src/app.js threw: Error: broken app');
+  }, 30_000);
 });
 
 describe('the commands the report prints', () => {
