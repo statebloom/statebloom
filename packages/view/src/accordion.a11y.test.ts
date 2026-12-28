@@ -448,14 +448,14 @@ describe('Accordion — aria-disabled', () => {
       "- <sb-accordion data-accordion="" disabled="" type="single">
       + <sb-accordion data-accordion="" type="single">
         …
-      -     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id2»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id2»" role="button" tabindex="0">
+      -     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id2»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id2»" role="button" tabindex="0">
         …
-      -     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id4»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id4»" role="button" tabindex="0">
+      -     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id4»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id3»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id4»" role="button" tabindex="0">
         …
-      -     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" id="«id6»" role="button" tabindex="-1">
-      +     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" id="«id6»" role="button" tabindex="0">"
+      -     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id6»" role="button" tabindex="-1">
+      +     <sb-accordion-trigger aria-controls="«id5»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id6»" role="button" tabindex="0">"
     `);
   });
 
