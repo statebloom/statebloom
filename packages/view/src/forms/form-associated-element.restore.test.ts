@@ -61,7 +61,7 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
   public override configure(configuration: { id: string }): void {
     super.configure(configuration);
   }
-  protected commitValue(): void {}
+  protected commitValue(): Promise<void> | void {}
   protected createDraft(): NoteDraft {
     return { note: '', tags: new Set(['a']) };
   }
@@ -84,6 +84,14 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
   }
 }
 defineElement('zz-restore-note-text-form', NoteTextForm);
+
+/** A {@link NoteTextForm} whose server refuses every commit. */
+class RefusedNoteTextForm extends NoteTextForm {
+  protected override commitValue(): Promise<void> {
+    return Promise.reject(new Error('refused'));
+  }
+}
+defineElement('zz-restore-refused-note-text-form', RefusedNoteTextForm);
 
 class NoteCountForm extends FormAssociatedElement<{ id: string }, NoteDraft, bigint> {
   public override configure(configuration: { id: string }): void {
@@ -470,5 +478,24 @@ describe('handleSubmit with a primitive commit value', () => {
     restored.configure({ id: '2' });
     restored.formStateRestoreCallback(state as string, 'restore');
     expect(restored.draftNote).toBe('typed');
+  });
+
+  it('goes back to the draft when the commit is refused, for the value and the outer form', async () => {
+    const el = document.createElement('zz-restore-refused-note-text-form') as RefusedNoteTextForm;
+    el.name = 'note';
+    const outer = document.createElement('form');
+    outer.append(el);
+    document.body.append(outer);
+    el.configure({ id: '1' });
+    el.edit('typed');
+    const draft = JSON.stringify({ note: 'typed', tags: ['a'] });
+    expect(el.value).toBe(draft);
+
+    submitOwnForm(el);
+    expect(el.value).toBe('typed');
+    await vi.waitFor(() => expect(el.matches(':state(loading)')).toBe(false));
+
+    expect(el.value).toBe(draft);
+    expect(new FormData(outer).get('note')).toBe(draft);
   });
 });
