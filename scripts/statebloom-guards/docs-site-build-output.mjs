@@ -484,18 +484,18 @@ function mirrorProblems(dist) {
   });
 }
 
+/** A script or style with its content, a comment, or a tag, whose name is the second group. */
+const MARKUP =
+  /<(script|style)\b[\s\S]*?<\/\1\b[^>]*>|<!--(?:-?>|[\s\S]*?--!?>)|<\/?([a-z][\w-]*)[^>]*>/gi;
+const INLINE_TAG = /^(?:a|abbr|b|code|em|i|mark|small|span|strong)$/i;
+
 /**
  * The text of an HTML page as a reader sees it: scripts, styles and comments dropped, inline tags
  * removed without a gap and other tags replaced by a space, character references decoded, whitespace
- * collapsed.
+ * collapsed. The markup is read once, so what is left of it cannot join to a tag.
  */
 const textOf = (html) =>
-  decodeEntities(
-    html
-      .replaceAll(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ' ')
-      .replaceAll(/<\/?(?:a|abbr|b|code|em|i|mark|small|span|strong)\b[^>]*>/gi, '')
-      .replaceAll(/<[^>]*>/g, ' ')
-  )
+  decodeEntities(html.replaceAll(MARKUP, (_markup, _raw, tag) => (INLINE_TAG.test(tag) ? '' : ' ')))
     .replaceAll(/\s+/g, ' ')
     .trim();
 

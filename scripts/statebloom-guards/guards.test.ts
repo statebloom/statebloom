@@ -1247,6 +1247,8 @@ describe('docs-site-build-output', () => {
     it('reads the notice from the text of the page, not from its markup', () => {
       const hidden = page('x').replace(FOOTER, `<!-- ${text} -->`);
       expect(run({ ...built(), 'site/dist/index.html': hidden }).status).toBe(1);
+      const between = page('x').replace(FOOTER, `<!-- a --!>${FOOTER}<!-- b -->`);
+      expect(run({ ...built(), 'site/dist/index.html': between }).status).toBe(0);
       const split = page('x').replace(
         FOOTER,
         FOOTER.replace('Creative Stack, LLC', 'Creative Stack,\n<b>LLC</b>')

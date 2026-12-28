@@ -131,8 +131,8 @@ function exportEntry(id, specifier, name) {
 
 const yamlString = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
-/** A table cell: one line, pipes escaped. */
-const cell = (text) => String(text ?? '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim();
+/** A table cell: one line, pipes escaped, and backslashes too: one before a pipe would undo its escape. */
+const cell = (text) => String(text ?? '').replace(/\s*\n\s*/g, ' ').replace(/[\\|]/g, String.raw`\$&`).trim();
 const code = (text) => (text ? `\`${cell(text)}\`` : '');
 
 function table(headers, rows) {

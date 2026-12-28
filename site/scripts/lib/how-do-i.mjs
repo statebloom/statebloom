@@ -191,7 +191,7 @@ export function exampleLink(row, toUrl = siteUrl) {
 /** Markdown of a row's export cell: `` `a`, `b` from `pkg` ``. */
 export const exportCell = (row) => `${row.exports.map((name) => `\`${name}\``).join(', ')} from \`${row.from}\``;
 
-const escapeCell = (text) => text.replaceAll('|', String.raw`\|`);
+const escapeCell = (text) => text.replaceAll(/[\\|]/g, String.raw`\$&`);
 
 /**
  * The rows as the Markdown table the skill files hold, column-aligned the way Prettier formats a
