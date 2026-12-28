@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import type { IntentSubmitPort } from './intent/coordinator.js';
@@ -17,6 +18,7 @@ import {
   loadRejects,
 } from './intent/store.js';
 import {
+  bootSchema,
   buildTableBlocks,
   claimStoreOwner,
   discardStaleSchema,
@@ -25,13 +27,13 @@ import {
   hashDdl,
   parseTableName,
   partitionSchemaDdl,
-  readSchemaVersion,
   splitSchemaBlocks,
   upgradeSchema,
   wipeSchema,
   type ClientSchema,
 } from './schema-loader.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
+import { readSchemaVersion } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
 import { scaledTimeout } from './test/timeout-scale.js';
 
@@ -168,6 +170,7 @@ describe('discardStaleSchema', () => {
 
   it('leaves a fresh DB and a same-version DB untouched', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
+    expect(await readSchemaVersion(engine)).toBeNull();
     expect(await discardStaleSchema(engine, schemaAt(1))).toEqual({
       discarded: false,
       reason: null,
@@ -276,6 +279,9 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
       exec: (sql) => run(sql, () => engine.exec(sql)),
       query<Row>(sql: string, params?: ReadonlyArray<unknown>) {
         return run(sql, () => engine.query<Row>(sql, params));
+      },
+      read<Row>(sql: string, params?: ReadonlyArray<unknown>) {
+        return run(sql, () => engine.read<Row>(sql, params));
       },
       async transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>) {
         if (dead) throw new Error('tab closed');
@@ -450,7 +456,7 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     expect((await engine.query('SELECT * FROM intents')).rows).toEqual([
       { id: INTENT_ID, payload: {} },
     ]);
-    expect(await readSchemaVersion(engine).catch(() => null)).toBeNull();
+    expect(await readSchemaVersion(engine)).toBeNull();
     await engine.close();
   });
 });
@@ -481,6 +487,10 @@ describe("bootCoordinator and the store's owner", () => {
       query<Row>(text: string, params?: ReadonlyArray<unknown>) {
         sql.push(text);
         return engine.query<Row>(text, params);
+      },
+      read<Row>(text: string, params?: ReadonlyArray<unknown>) {
+        sql.push(text);
+        return engine.read<Row>(text, params);
       },
       transaction: (fn) => engine.transaction((tx) => fn(wrapTx(tx))),
     };
@@ -1129,6 +1139,45 @@ describe('schema-loader DDL shapes', () => {
     expect(splitSchemaBlocks(boot).length).toBe(1);
   });
 
+  /** The tables and indexes of the application that a boot of `sql` leaves. */
+  async function relations(sql: string): Promise<string[]> {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await loadSchema(engine, { entities: {}, sql, version: 1 });
+    const { rows } = await engine.query<{ name: string }>(
+      `SELECT relname::text AS name FROM pg_class
+       WHERE relnamespace = 'public'::regnamespace AND relname ~ '^[ab](_|$)' ORDER BY relname`
+    );
+    await engine.close();
+    return rows.map((row) => row.name).filter((name) => !name.endsWith('_pkey'));
+  }
+
+  const TABLE_A = 'CREATE TABLE a (id text PRIMARY KEY, name text);\n';
+
+  it.each([
+    [
+      'the table after an index with a trailing comment',
+      `CREATE INDEX a_name ON a (name); -- search\n\nCREATE TABLE b (id text PRIMARY KEY);`,
+      ['a', 'a_name', 'b'],
+    ],
+    [
+      'the index after one with a trailing comment',
+      'CREATE INDEX a_name ON a (name); -- search\nCREATE INDEX a_id ON a (id);',
+      ['a', 'a_id', 'a_name'],
+    ],
+    [
+      'an index with comments between its lines',
+      'CREATE INDEX a_name -- search\n  -- by name;\n  ON a (name);\nCREATE INDEX a_id ON a (id);',
+      ['a', 'a_id', 'a_name'],
+    ],
+    [
+      'an index with two hyphens in quotes',
+      `CREATE INDEX a_name ON a (name) WHERE name <> '--';\nCREATE INDEX "a_--" ON a (id); -- "x\nCREATE INDEX a_id ON a (id);`,
+      ['a', 'a_--', 'a_id', 'a_name'],
+    ],
+  ])('creates %s', async (_name, sql, expected) => {
+    expect(await relations(TABLE_A + sql)).toEqual(expected);
+  });
+
   it('drops a quoted-name table on a stale schema', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     const v1 = { entities: {}, sql: 'CREATE TABLE "Tasks" (id text);\n', version: 1 };
@@ -1139,5 +1188,66 @@ describe('schema-loader DDL shapes', () => {
       "SELECT count(*)::text AS n FROM pg_tables WHERE tablename = 'Tasks'"
     );
     expect(res.rows[0]?.n).toBe('0');
+  });
+});
+
+describe('the deferred indexes of a boot', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const withIndexes = (count: number): ClientSchema => ({
+    entities: {},
+    sql: `CREATE TABLE t (id text PRIMARY KEY, n integer);
+${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).join('\n')}
+`,
+    version: 1,
+  });
+  const indexes = async (engine: PgliteEngine): Promise<number> => {
+    const { rows } = await engine.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM pg_indexes WHERE indexname LIKE 'T %'"
+    );
+    return rows[0]?.n ?? 0;
+  };
+
+  it('costs the same flushes for 20 as for one, on a new store and on one that has them', async () => {
+    const flushesFor = async (count: number) => {
+      const engine = await openEngine({ dataDir: 'memory://' });
+      const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
+      await bootSchema(engine, withIndexes(count), 'user-1');
+      const fresh = flush.mock.calls.length;
+      await bootSchema(engine, withIndexes(count), 'user-1');
+      const warm = flush.mock.calls.length - fresh;
+      expect(await indexes(engine)).toBe(count);
+      flush.mockRestore();
+      await engine.close();
+      return { fresh, warm };
+    };
+    const one = await flushesFor(1);
+    expect(await flushesFor(20)).toEqual(one);
+    expect(one.warm).toBe(2); // the schema's own transaction
+  });
+
+  it('are created by the next boot when one stopped before them, or one of them is missing', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    let transactions = 0;
+    const dying: PgliteEngine = {
+      ...engine,
+      exec: () => Promise.reject(new Error('tab closed')),
+      transaction(fn) {
+        transactions += 1;
+        return transactions > 1 ? Promise.reject(new Error('tab closed')) : engine.transaction(fn);
+      },
+    };
+    await expect(bootSchema(dying, withIndexes(3), 'user-1')).rejects.toThrow('tab closed');
+    expect(await readSchemaVersion(engine)).toBe(1);
+    expect(await indexes(engine)).toBe(0);
+
+    await bootSchema(engine, withIndexes(3), 'user-1');
+    expect(await indexes(engine)).toBe(3);
+    await engine.exec('DROP INDEX "T 1";');
+    await bootSchema(engine, withIndexes(3), 'user-1');
+    expect(await indexes(engine)).toBe(3);
+    await engine.close();
   });
 });

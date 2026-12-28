@@ -34,6 +34,7 @@ import { createPgliteIntentPersistence, loadIntents } from './intent/store.js';
 import { ensureIntentsTable } from './intent/table.js';
 import {
   deleteProject,
+  probeProject,
   projectEvictionOrder,
   type EvictedWrites,
   type EvictProjectScopedTables,
@@ -312,6 +313,64 @@ describe('evictProject', () => {
 // evicted project are neither sent nor overlaid afterwards, and no reject names them. The intent
 // log is the only copy of an unsent write's field content, so leaving it would keep the revoked
 // project readable on disk and send its writes on.
+describe('evictProject with names that need quoting', () => {
+  const PIVOT: ProjectPivot = { idColumn: `i"d's`, projectColumn: `owner's "p"`, table: `a"b's` };
+  const QUOTED: EvictProjectScopedTables = {
+    [`a"b's`]: { column: PIVOT.projectColumn, idColumn: PIVOT.idColumn, kind: 'direct' },
+    [`c"d`]: { column: `up"to's`, idColumn: `k"'`, kind: 'via-pivot', pivot: PIVOT },
+    [`e"f`]: { columns: [`from"'`, `to"'`], kind: 'pivot-endpoints', pivot: PIVOT },
+    [`p"q`]: { idColumn: `i"d's`, kind: 'self' },
+  };
+
+  it('deletes the rows and the intents of the project, and those of no other', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await ensureIntentsTable(engine);
+    await engine.exec(`
+      CREATE TABLE "p""q" ("i""d's" text PRIMARY KEY);
+      CREATE TABLE "a""b's" ("i""d's" text PRIMARY KEY, "owner's ""p""" text);
+      CREATE TABLE "c""d" ("k""'" text PRIMARY KEY, "up""to's" text);
+      CREATE TABLE "e""f" ("from""'" text, "to""'" text);
+      INSERT INTO "p""q" VALUES ('gone'), ('kept');
+      INSERT INTO "a""b's" VALUES ('t1', 'gone'), ('t2', 'kept');
+      INSERT INTO "c""d" VALUES ('c1', 't1'), ('c2', 't2');
+      INSERT INTO "e""f" VALUES ('t1', 't2'), ('t2', 't2');
+    `);
+    const ofProject = (id: string) => ({ [PIVOT.projectColumn]: id });
+    const ofPivot = (id: string) => ({ [`up"to's`]: id });
+    await storeWrites(engine, [
+      { change: { title: 'edit' }, entity: 't1', revision: 1, table: PIVOT.table },
+      { change: { title: 'edit' }, entity: 't2', revision: 1, table: PIVOT.table },
+      { change: ofProject('gone'), entity: 't3', table: PIVOT.table },
+      { change: ofProject('kept'), entity: 't4', table: PIVOT.table },
+      { change: ofPivot('t3'), entity: 'c3', table: `c"d` },
+      { change: ofPivot('t4'), entity: 'c4', table: `c"d` },
+      // The owner of a conflict is looked up by the queries of `evict-quarantine.ts`.
+      {
+        change: { body: 'mine' },
+        entity: 'c2',
+        revision: 1,
+        snapshot: { revision: 2, value: ofPivot('t2') },
+        table: `c"d`,
+      },
+    ]);
+
+    await engine.transaction((tx) => probeProject(tx, asProjectId('gone'), QUOTED));
+    await evictProject(engine, asProjectId('gone'), QUOTED);
+
+    expect(await idsLeft(engine, `SELECT "i""d's" AS id FROM "p""q"`)).toEqual(['kept']);
+    expect(await idsLeft(engine, `SELECT "i""d's" AS id FROM "a""b's"`)).toEqual(['t2']);
+    expect(await idsLeft(engine, `SELECT "k""'" AS id FROM "c""d"`)).toEqual(['c2']);
+    expect(await idsLeft(engine, `SELECT "from""'" AS id FROM "e""f"`)).toEqual(['t2']);
+    expect(await idsLeft(engine, 'SELECT entity_id AS id FROM intents ORDER BY ts')).toEqual([
+      't2',
+      't4',
+      'c4',
+      'c2',
+    ]);
+    await engine.close();
+  });
+});
+
 describe('evictProject and the intent log', () => {
   const T_NEW = '00000005-1111-4111-8111-111111111111'; // created offline in the evicted project
   const C_NEW = '0000000e-1111-4111-8111-111111111111'; // a comment on it, also unsynced

@@ -459,6 +459,25 @@ describe('a write the worker has not answered', () => {
     expect(notes.seen).toEqual(['one', 'theirs']);
   });
 
+  it('ends in a subscription opened after it whose first query failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { block, store } = await opened();
+    const unblock = block();
+    const first = store.emit(write({ title: 'first' }));
+    vi.spyOn(titlesProjection, 'query').mockRejectedValueOnce(new Error('once'));
+    let rows: Array<TitleRow | null> = [];
+    const source = store.source<object, TitleRow>('titles');
+    source.subscribe({}, (delta: ProjectionDelta<TitleRow>) => {
+      if (delta.type === 'reset') rows = [...delta.result.rows];
+      else if (delta.type === 'patch') for (const { pos, row } of delta.changes) rows[pos] = row;
+    });
+    unblock();
+    await first;
+    await store.emit(write({ title: 'second' }));
+    await vi.waitFor(async () => expect(rows).toEqual((await source.query({})).rows));
+    expect(rows).toMatchObject([{ title: 'second' }, { title: 'two' }]);
+  });
+
   it('leaves the row with the same id in another table alone', async () => {
     const { block, notes, store } = await opened();
     const unblock = block();
@@ -489,6 +508,8 @@ describe('a worker that stops halfway', () => {
     readonly answer: (event: StoreEvent) => void;
     readonly emitted: Promise<void>;
     readonly id: string;
+    /** Subscribes once more. */
+    readonly open: () => Pick<Scripted, 'seen' | 'subscribe'>;
     readonly seen: string[];
     readonly subscribe: Extract<TabRequest, { kind: 'subscribe' }>;
     readonly tick: () => void;
@@ -526,19 +547,23 @@ describe('a worker that stops halfway', () => {
       worker,
       workspaceId: WS,
     });
-    const seen: string[] = [];
-    store.source<object, TitleRow>('titles').subscribe({}, (delta) => {
-      if (delta.type === 'reset') seen.push(...delta.result.rows.map((row) => row.title));
-      if (delta.type === 'patch') seen.push(...delta.changes.map(({ row }) => row?.title ?? ''));
-    });
-    const subscribe = posted.find((message) => message.kind === 'subscribe');
-    if (subscribe?.kind !== 'subscribe') throw new Error('nothing was subscribed to');
+    const open = () => {
+      const seen: string[] = [];
+      store.source<object, TitleRow>('titles').subscribe({}, (delta) => {
+        if (delta.type === 'reset') seen.push(...delta.result.rows.map((row) => row.title));
+        if (delta.type === 'patch') seen.push(...delta.changes.map(({ row }) => row?.title ?? ''));
+      });
+      const subscribe = posted.findLast((message) => message.kind === 'subscribe');
+      if (subscribe?.kind !== 'subscribe') throw new Error('nothing was subscribed to');
+      return { seen, subscribe };
+    };
+    const { seen, subscribe } = open();
     const { requestId = '', subscriptionId } = subscribe;
     answer({ delta: whole('one'), kind: 'delta', requestId, subscriptionId });
     const spec = write({ title: 'mine' });
     const emitted = store.emit(spec);
     expect(seen).toEqual(['one', 'mine']);
-    return { answer, emitted, id: spec.id, seen, subscribe, tick: () => tick() };
+    return { answer, emitted, id: spec.id, open, seen, subscribe, tick: () => tick() };
   }
 
   it('after storing the write: the window of the next leader ends it, and none before', async () => {
@@ -551,6 +576,24 @@ describe('a worker that stops halfway', () => {
     expect(new Set(seen.slice(1))).toEqual(new Set(['mine']));
     // The next leader answers the subscription again. Its log has a later write of another tab too.
     answer({ delta: whole('theirs'), kind: 'delta', requestId, subscriptionId });
+    expect(seen.at(-1)).toBe('theirs');
+  });
+
+  it('before storing the write: it stays over the first rows of a subscription whose query failed', async () => {
+    const { answer, emitted, id, open } = await written();
+    const { seen, subscribe } = open();
+    const { subscriptionId } = subscribe;
+    // Not the answer to the `subscribe`, which was an error: a read that a later change caused.
+    answer({ delta: whole('one'), kind: 'delta', subscriptionId });
+    expect(seen).toEqual(['mine']);
+    answer({ intentId: id, kind: 'emitted' });
+    await emitted;
+    // Read before the write was stored as well.
+    answer({ delta: whole('one'), kind: 'delta', subscriptionId });
+    expect(seen.at(-1)).toBe('mine');
+    answer({ delta: whole('mine'), kind: 'delta', subscriptionId, writes: [id] });
+    answer({ delta: whole('theirs'), kind: 'delta', subscriptionId });
+    expect(new Set(seen)).toEqual(new Set(['mine', 'theirs']));
     expect(seen.at(-1)).toBe('theirs');
   });
 

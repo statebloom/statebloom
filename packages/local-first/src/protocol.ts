@@ -271,7 +271,8 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // a failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer
   // schema version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`),
   // `'wasm-blocked'` for a boot whose engine the worker's Content-Security-Policy blocks (a
-  // `WasmBlockedError`, `wasm-blocked.ts`), `'client-schema'` for a mistake in the application's
+  // `WasmBlockedError`, `wasm-blocked.ts`), `'wasm-download'` for one that could not load
+  // `pglite.wasm` (a `WasmDownloadError`), `'client-schema'` for a mistake in the application's
   // schema (a `ClientSchemaError`, `client-schema-error.ts`), `'store-registry'` when the registry
   // of stores could not be read or written (`store-registry-error.ts`), and `'request'` when the
   // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`). It is
@@ -397,8 +398,8 @@ export interface StoreCore {
    * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the tab's `emit()`, `evict()`,
    * `evictProject()`, `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands
    * requests to a core without the multi-tab runtime reports a rejection to its tab the same way. A
-   * `boot` rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError` or
-   * `ClientSchemaError` is answered with that error's message and `failure`, and any other rejected
+   * `boot` rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError`,
+   * `WasmDownloadError` or `ClientSchemaError` is answered with that error's message and `failure`, and any other rejected
    * `boot` with `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting
    * on that boot, except that a leader refused for its user or its schema version steps down and
    * the next leader answers them. A rejected `wipe` is answered with an `error` whose

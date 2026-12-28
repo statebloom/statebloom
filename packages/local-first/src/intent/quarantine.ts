@@ -8,7 +8,7 @@
 // deletes the rows not known to be another project's (`evict-quarantine.ts`).
 import type * as z from 'zod/mini';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
-import { storedSchemaVersion, tableExists } from '../store-meta.js';
+import { readSchemaVersion, tableExists } from '../store-meta.js';
 
 export const QUARANTINE_TABLE = 'statebloom_intent_quarantine';
 
@@ -66,7 +66,7 @@ export async function moveLogRowsToQuarantine(
 ): Promise<void> {
   await engine.transaction(async (tx: PgliteTransaction) => {
     await tx.exec(CREATE_QUARANTINE_TABLE);
-    const schemaVersion = await storedSchemaVersion(tx);
+    const schemaVersion = await readSchemaVersion(tx);
     const at = Date.now();
     for (const { key, reason } of entries) {
       await tx.query(

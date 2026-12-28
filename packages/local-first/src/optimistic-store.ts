@@ -10,7 +10,9 @@
 //     same step as that delta is applied, which may have no rows when the window did not change;
 //   - its `emit` rejects: the rows go back to what the worker sent;
 //   - the worker answers a `subscribe` with the whole window after it stored the write. A new leader answers
-//     the subscriptions of its tabs again and does not name a write that the old one had stored.
+//     the subscriptions of its tabs again and does not name a write that the old one had stored;
+//   - the first rows of a subscription arrive and the write was stored before it was opened. No `delta`
+//     names that write, and the rows are not the answer to the `subscribe` when its query failed.
 // An `emitted` alone ends nothing: it arrives before the query that reads the write.
 //
 // A locked store (`StoreAdmin.onLock`) keeps no rows here: `createStore` then posts an `unsubscribe` for each
@@ -52,6 +54,8 @@ interface Write {
 interface OpenWindow {
   count: number;
   readonly declared: OptimisticProjection<unknown>;
+  /** Until its first rows: the writes made before it was opened, which the worker may not name. */
+  earlier: ReadonlyArray<Write>;
   /** The worker's rows, by position. */
   rows: Map<number, unknown>;
   /** What the page was given for each. */
@@ -119,8 +123,10 @@ function received(
   const { delta, requestId, writes = [] } = event;
   const isWhole = requestId !== undefined && requestId === window.subscribeRequest;
   const answered = window.writes.filter(
-    ({ id, isStored }) => writes.includes(id) || (isWhole && isStored)
+    (write) =>
+      writes.includes(write.id) || (write.isStored && (isWhole || window.earlier.includes(write)))
   );
+  window.earlier = [];
   if (answered.length > 0) {
     window.writes = window.writes.filter((write) => !answered.includes(write));
   }
@@ -231,15 +237,17 @@ function overlay(
       } else if (message.kind === 'subscribe') {
         const projection = declared.get(message.projection);
         if (projection !== undefined) {
+          const earlier = [...unconfirmed.values()].filter(
+            (it) => it.table === projection.optimistic.table
+          );
           windows.set(message.subscriptionId, {
             count: 0,
             declared: projection,
+            earlier,
             rows: new Map(),
             shown: new Map(),
             subscribeRequest: message.requestId,
-            writes: [...unconfirmed.values()].filter(
-              (it) => it.table === projection.optimistic.table
-            ),
+            writes: earlier,
           });
         }
       } else if (message.kind === 'unsubscribe') windows.delete(message.subscriptionId);

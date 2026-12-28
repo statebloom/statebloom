@@ -340,8 +340,11 @@ schema does not define fails the boot.
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
 read by one more run, and a synced batch by one run after its last row. The queries run apart from the
 requests, so a write waits for one query at most.
+The `engine.query` a projection is given only reads. It writes nothing to browser storage, which would
+cost a look through every file of the store for each query, and a statement that would write rejects.
 When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
-`context.failure` `'projection'`, and the next change runs the query again.
+`context.failure` `'projection'`, and the next change runs the query again. So does a `setWindow`, also
+for the window asked for last.
 
 `setWindow(start, end)` on a source reaches the projection's `query` as its third argument. A projection of `kind`
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the conflicts, which are in no
@@ -866,7 +869,10 @@ pages in place of `/*`, and check the header the worker's response gets.
 Where the policy blocks WebAssembly, `openEngine` rejects with `WasmBlockedError`, whose `failure`
 is `'wasm-blocked'`, before it opens anything. Its message is fixed and names the missing keyword.
 With `createMultiTabRuntime`, let the boot throw it: the leader reports it to its own tab and to the
-waiting followers, and each `createStore` rejects with `WasmBlockedError`. A worker that drives its
+waiting followers, and each `createStore` rejects with `WasmBlockedError`. The same goes for
+`WasmDownloadError` (`failure` `'wasm-download'`), when `pglite.wasm` cannot be loaded: the server does
+not have it, sends it as another type than `application/wasm` or breaks off, or the device is offline.
+The browser's own error is its `cause` in the worker only. After it, boot in a new worker. A worker that drives its
 core itself reports a rejected boot to its tab. An error that is not one of this package's gets a
 fixed text, because its message may quote user data. Such a worker needs a `dataDir` in
 `createStore`:
@@ -878,6 +884,7 @@ import {
   SchemaDowngradeError,
   StoreOwnerError,
   WasmBlockedError,
+  WasmDownloadError,
   type StoreEvent,
   type StoreRequest,
 } from '@statebloom/local-first/internal';
@@ -889,6 +896,7 @@ const core = createCore(emit);
 function reportBootFailure(error: unknown) {
   const known =
     error instanceof WasmBlockedError ||
+    error instanceof WasmDownloadError ||
     error instanceof StoreOwnerError ||
     error instanceof SchemaDowngradeError ||
     error instanceof ClientSchemaError;
@@ -1073,7 +1081,7 @@ one data directory"):
   and its own `createStore` terminates the worker as it rejects (see "Several tabs on one data
   directory"). The next tab whose worker still runs then leads. When a core throws on boot
   instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
-  followers: a `WasmBlockedError` or a `ClientSchemaError` by its `failure`, and an error that is
+  followers: a `WasmBlockedError`, a `WasmDownloadError` or a `ClientSchemaError` by its `failure`, and an error that is
   not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
   waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
   the waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated
@@ -1764,8 +1772,12 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   reads what was not stored and no later flush stores it (`engine.test.ts`, suite "PgliteEngine after
   a flush that failed"). An `emit` then rejects as `'not-stored'` and its write is neither shown nor
   sent, now or after a reload; an answer, a dismissal, a sync batch or an eviction can be made again
-  (`intent/coordinator.crash.test.ts`). While storage keeps refusing, every call rejects, reads
-  included, and each one tries again.
+  (`intent/coordinator.crash.test.ts`). While storage keeps refusing, every call after that one
+  rejects, reads included, and each one tries again.
+- The engine's `read` is `query` for one statement that only reads. It skips the write to storage that
+  PGlite makes after every statement, a `SELECT` included, and runs in a read-only transaction, so a
+  statement that would write rejects (`engine.test.ts`, suite "PgliteEngine.read"). A projection's
+  queries go through it.
 - The coordinator stores one step at a time, in call order, and reports a step once it is stored. An
   `emit` is the exception: the coordinator's `project` and `syncState` follow it at once, and go back
   if it is not stored. A write says `pending` once its row does, and is sent after that.
@@ -1988,7 +2000,7 @@ engine holds nothing from an earlier session, so each finds nothing to act on:
   there is none, writes the booting `userId` (`schema-loader.ts`). The engine is new, so there is no
   other owner: `StoreOwnerError` and `takeOver` never apply.
 - **The schema stamps and the stale-schema discard.** `discardStaleSchema` reads the stamped version
-  and DDL hash through `storedSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
+  and DDL hash through `readSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
   then writes the stamps with `stampSchema` (`schema-loader.test.ts`, "leaves a fresh DB and a
   same-version DB untouched").
 - **Downgrade refusal.** `SchemaDowngradeError` needs a stamped version higher than the booting

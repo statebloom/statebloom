@@ -11,10 +11,10 @@ import {
   CREATE_META_TABLE,
   DDL_HASH_KEY,
   OWNER_KEY,
+  readSchemaVersion,
   readStamp,
   SCHEMA_TABLES_KEY,
   SCHEMA_VERSION_KEY,
-  storedSchemaVersion,
   tableExists,
 } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
@@ -73,7 +73,8 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  * `createStore<keyof typeof schema.entities>`.
  *
  * DDL contract: `sql` is a sequence of `CREATE TABLE`, `CREATE INDEX` and
- * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comment lines allowed.
+ * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comments allowed, on a line of
+ * their own or at the end of one.
  * Statement keywords are matched case-insensitively. A table name may be unquoted (folded to lower
  * case, as Postgres does) or double-quoted (case preserved); schema-qualified names are not
  * supported. Each table's statement plus its indexes form one block, and blocks are separated by a
@@ -247,6 +248,11 @@ export async function stampSchema(
   );
 }
 
+/** `line` without the `--` comment at its end; two hyphens inside quotes are none. */
+function withoutComment(line: string): string {
+  return line.replace(/^((?:[^'"-]|-(?!-)|'[^']*'|"[^"]*")*)--.*$/, '$1').trim();
+}
+
 /**
  * Partition the guarded DDL into boot-critical statements and deferrable ones.
  *
@@ -260,7 +266,7 @@ export async function stampSchema(
  * would break the first sync batch.
  *
  * A `CREATE INDEX` statement may span lines: it runs from its `CREATE INDEX` line to the
- * line that ends in `;`, so each deferred entry is a self-contained statement and removing it from
+ * line that ends in `;` once its comment is left out, so each deferred entry is a self-contained statement and removing it from
  * its table block leaves the block valid.
  */
 export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred: string[] } {
@@ -277,12 +283,12 @@ export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred
       continue;
     }
     pending.push(trimmed);
-    if (trimmed.endsWith(';')) {
-      deferred.push(pending.join(' '));
+    if (withoutComment(trimmed).endsWith(';')) {
+      deferred.push(pending.join('\n')); // on one line, a comment would hide what follows it
       pending = null;
     }
   }
-  if (pending !== null) deferred.push(pending.join(' '));
+  if (pending !== null) deferred.push(pending.join('\n'));
   return { boot: bootLines.join('\n'), deferred };
 }
 
@@ -321,14 +327,31 @@ export async function loadSchemaBoot(
   return deferred;
 }
 
-/** Create the deferred non-unique read-path indexes. Each is exec'd alone (small + crash-safe). */
+/** The name in a guarded non-unique `CREATE INDEX`, as it is written. */
+const DEFERRED_INDEX =
+  /\bCREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+("(?:[^"]|"")+"|[\w$\u0080-\uffff]+)/gi;
+
+/**
+ * Create the deferred non-unique read-path indexes of `partitionSchemaDdl`, unless the store has them
+ * all. They are created in one transaction, which writes to storage as often for many as for one, and
+ * each in its own small exec (see `splitSchemaBlocks`).
+ */
 export async function loadDeferredIndexes(
   engine: PgliteEngine,
   statements: ReadonlyArray<string>
 ): Promise<void> {
-  for (const stmt of statements) {
-    await engine.exec(stmt);
+  if (statements.length === 0) return;
+  const names = statements.map((stmt) => Array.from(stmt.matchAll(DEFERRED_INDEX), ([, it]) => it));
+  if (names.every((it) => it.length > 0)) {
+    const { rows } = await engine.read<{ present: boolean }>(
+      'SELECT bool_and(to_regclass(name) IS NOT NULL) AS present FROM unnest($1::text[]) AS name',
+      [names.flat()]
+    );
+    if (rows[0]?.present === true) return;
   }
+  await engine.transaction(async (tx) => {
+    for (const stmt of statements) await tx.exec(stmt);
+  });
 }
 
 /**
@@ -338,13 +361,6 @@ export async function loadDeferredIndexes(
 export async function loadSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   const deferred = await loadSchemaBoot(engine, schema);
   await loadDeferredIndexes(engine, deferred);
-}
-
-export async function readSchemaVersion(
-  engine: Pick<PgliteEngine, 'query'>
-): Promise<number | null> {
-  const value = await readStamp(engine, SCHEMA_VERSION_KEY);
-  return value === null ? null : Number(value);
 }
 
 /**
@@ -462,7 +478,7 @@ async function discardStale(
 ): Promise<{ check: StaleSchemaCheck; finished: FinishedRevocations }> {
   checkSchema(schema);
   await intentsVersion(engine); // refuses a table of a later version
-  const priorVersion = await storedSchemaVersion(engine);
+  const priorVersion = await readSchemaVersion(engine);
   const reason = priorVersion === null ? null : await staleReason(engine, schema, priorVersion);
   const finished = await ('transaction' in engine
     ? engine.transaction(finishRevocations)
@@ -521,8 +537,9 @@ export async function upgradeSchema(
  * tables, then stamp the new version last. An interruption or a failed statement anywhere in that
  * unit rolls all of it back, leaving the previous schema, owner stamp and records for the next boot to
  * retry. No step but a takeover and a revocation removes a row of the intent log. The deferred
- * non-unique indexes are created after the commit: a boot that stops before them leaves a current,
- * stamped schema, and the next boot creates them.
+ * non-unique indexes are created after the commit, in a transaction of their own: a boot that stops
+ * before them leaves a current, stamped schema, and the next boot creates them. A boot that finds them
+ * all runs none.
  */
 export async function bootSchema(
   engine: PgliteEngine,

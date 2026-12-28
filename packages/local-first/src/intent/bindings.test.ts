@@ -463,6 +463,7 @@ describe('bootCoordinator', () => {
       close: async () => {},
       exec: async () => {},
       query: empty,
+      read: empty,
       transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
     };
     const scheduleRetry = vi.fn();
@@ -495,6 +496,7 @@ describe('bootCoordinator', () => {
         close: async () => {},
         exec: async () => {},
         query: empty,
+        read: empty,
         transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
       };
       const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -548,6 +550,7 @@ describe('bootCoordinator', () => {
       close: async () => {},
       exec: async () => {},
       query: empty,
+      read: empty,
       transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
     };
     const poison = asIntentId('aaaaaaaa-1111-4111-8111-111111111111');

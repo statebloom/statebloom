@@ -39,13 +39,13 @@ import {
   type TraceSettings,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
-import { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
+import { ClientSchemaError } from './client-schema-error.js';
 import { removeDataDir } from './data-dir.js';
-import { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
-import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
+import { StoreRegistryError } from './store-registry-error.js';
+import { SchemaDowngradeError } from './schema-downgrade.js';
 import { CLOCK_TOLERANCE_MS, STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
-import { STORE_OWNER_FAILURE, StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
-import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
+import { StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
+import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
@@ -1072,16 +1072,18 @@ export function createStore<Table extends string = never>(
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
         tell(workerErrorListeners, event.message, event.context);
-        if (!isBooting) return;
-        const failure = event.context?.['failure'];
-        let error: Error;
-        if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
-        else if (failure === SCHEMA_DOWNGRADE_FAILURE) error = new SchemaDowngradeError();
-        else if (failure === WASM_BLOCKED_FAILURE) error = new WasmBlockedError();
-        else if (failure === CLIENT_SCHEMA_FAILURE) error = new ClientSchemaError(event.message);
-        else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
-        else error = new Error(event.message);
-        failBoot(error);
+        if (isBooting) {
+          // Every message is fixed, except that of a mistake in the schema.
+          const own = [
+            new ClientSchemaError(event.message),
+            new SchemaDowngradeError(),
+            new StoreOwnerError(),
+            new StoreRegistryError(),
+            new WasmBlockedError(),
+            new WasmDownloadError(),
+          ].find((error) => error.failure === event.context?.['failure']);
+          failBoot(own ?? new Error(event.message));
+        }
       }
     };
     const bootRequest: TabBootRequest = {

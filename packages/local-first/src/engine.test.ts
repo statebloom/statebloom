@@ -95,6 +95,68 @@ describe('PgliteEngine storage flushes', () => {
   });
 });
 
+describe('PgliteEngine.read', () => {
+  const flushed = async () => {
+    const disk = new Disk();
+    const engine = await disk.open();
+    await engine.exec(`CREATE TABLE t (id int PRIMARY KEY); INSERT INTO t VALUES (1);
+      CREATE SEQUENCE s;
+      CREATE FUNCTION add_two() RETURNS void LANGUAGE sql AS 'INSERT INTO t VALUES (2)';`);
+    let flushes = 0;
+    disk.onFlush = async (write) => {
+      flushes += 1;
+      await write();
+    };
+    return { engine, flushes: () => flushes };
+  };
+
+  it('answers without a flush, also when the statement fails', async () => {
+    const { engine, flushes } = await flushed();
+    expect(await engine.read('SELECT id FROM t WHERE id = $1', [1])).toEqual({ rows: [{ id: 1 }] });
+    await expect(engine.read('SELECT nothing FROM t')).rejects.toThrow('nothing');
+    expect(flushes()).toBe(0);
+    await engine.query('INSERT INTO t VALUES (3)');
+    expect(flushes()).toBe(1);
+    await engine.close();
+  });
+
+  it.each([
+    'INSERT INTO t VALUES (2)',
+    'UPDATE t SET id = 2 RETURNING id',
+    'DELETE FROM t',
+    'WITH added AS (INSERT INTO t VALUES (2) RETURNING id) SELECT id FROM added',
+    'SELECT add_two()',
+    "SELECT nextval('s')",
+    'SELECT id FROM t FOR UPDATE',
+    'CREATE TABLE u (id int)',
+    'DROP TABLE t',
+    'TRUNCATE t',
+    "COPY t FROM '/dev/blob'",
+    'DO $$ BEGIN SET TRANSACTION READ WRITE; INSERT INTO t VALUES (2); END $$',
+    'DO $$ BEGIN COMMIT; INSERT INTO t VALUES (2); END $$',
+    "SELECT set_config('transaction_read_only', 'off', true), add_two()",
+    'COMMIT; INSERT INTO t VALUES (2)',
+  ])('refuses to write: %s', async (sql) => {
+    const { engine } = await flushed();
+    await expect(engine.read(sql)).rejects.toThrow(
+      /read-only transaction|read-write mode|transaction termination|multiple commands/
+    );
+    expect((await engine.query('SELECT id FROM t')).rows).toEqual([{ id: 1 }]);
+    await engine.close();
+  });
+
+  it.each(['SET TRANSACTION READ WRITE', 'SET default_transaction_read_only = off', 'COMMIT'])(
+    'stays read-only after: %s',
+    async (sql) => {
+      const { engine } = await flushed();
+      await engine.read(sql).catch(() => {});
+      await expect(engine.read('INSERT INTO t VALUES (2)')).rejects.toThrow('read-only');
+      expect((await engine.query('SELECT id FROM t')).rows).toEqual([{ id: 1 }]);
+      await engine.close();
+    }
+  );
+});
+
 // The engine commits in memory first, so a flush that fails leaves it ahead of its storage.
 describe('PgliteEngine after a flush that failed', () => {
   const quota = new Error('QuotaExceededError');
@@ -136,6 +198,25 @@ describe('PgliteEngine after a flush that failed', () => {
     expect(await read).toEqual([]);
     await again;
     expect(await stored()).toEqual([1]);
+    await engine.close();
+  });
+
+  it('gives a read behind it what is stored, and none while storage refuses the reopening', async () => {
+    const { engine, failNext } = await onDisk();
+    const read = async () =>
+      (await engine.read<{ id: number }>('SELECT id FROM t')).rows.map((row) => row.id);
+    await engine.query('INSERT INTO t VALUES (1)');
+    failNext(1);
+    const lost = engine.query('INSERT INTO t VALUES (2)');
+    const behind = read();
+    await expect(lost).rejects.toMatchObject({ name: 'StorageFlushError' });
+    expect(await behind).toEqual([1]);
+
+    failNext(Number.POSITIVE_INFINITY);
+    await expect(engine.query('INSERT INTO t VALUES (2)')).rejects.toMatchObject({ cause: quota });
+    await expect(read()).rejects.toMatchObject({ cause: quota, name: 'StorageFlushError' });
+    failNext(0);
+    expect(await read()).toEqual([1]);
     await engine.close();
   });
 

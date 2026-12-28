@@ -1,9 +1,10 @@
 // The only module that imports PGlite. Everything else depends on this narrow interface, so the
 // engine stays swappable and no SQL-engine types leak upward.
-import { PGlite } from '@electric-sql/pglite';
+import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
+import type { Filesystem } from '@electric-sql/pglite/basefs';
 import { isBrowserStorage } from './data-dir.js';
 import { StorageFlushError } from './storage-flush-error.js';
-import { WasmBlockedError } from './wasm-blocked.js';
+import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 export interface QueryResult<Row> {
   rows: Row[];
@@ -30,6 +31,13 @@ export interface PgliteEngine {
   close(): Promise<void>;
   exec(sql: string): Promise<void>;
   query<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
+  /**
+   * `query` for one statement that only reads. It runs in a read-only transaction and writes nothing to
+   * storage, where `query` looks through every file of the `dataDir` after each statement, a `SELECT`
+   * included. A statement that would write rejects. What it reads is stored already: a call that writes
+   * resolves, and lets the next one run, only once it is.
+   */
+  read<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
   /**
    * Run `fn` inside a single PGlite transaction: every `tx.exec`, `tx.query` and `tx.copyFrom`
    * commits together on return, or rolls back together if `fn` throws. DDL is transactional too. A
@@ -67,10 +75,44 @@ function assertWasmAllowed(): void {
   }
 }
 
-async function start(options: OpenEngineOptions): Promise<PGlite> {
+/**
+ * Downloads and compiles PGlite's `pglite.wasm`. PGlite drops the rejection when it does so itself, and
+ * then never settles. Only it knows the file's address, which a bundler rewrites in PGlite's own code, so
+ * this starts a PGlite that opens nothing and takes over its request. Given an `fs`, PGlite asks for its
+ * files before the constructor returns, `pglite.wasm` first, and stops at `init`. It keeps the responses,
+ * so none is asked for twice. Undefined where it reads the file without `fetch`, as in Node.
+ */
+async function loadWasm(): Promise<WebAssembly.Module | undefined> {
+  const { fetch } = globalThis;
+  const requests: Promise<Response>[] = [];
+  globalThis.fetch = (...args) => {
+    const request = fetch(...args);
+    requests.push(request);
+    return request;
+  };
+  try {
+    const init = () => Promise.reject(new Error('opened for its requests alone'));
+    const unopened = new PGlite({ fs: { init } as unknown as Filesystem, initialMemory: 65_536 });
+    unopened.waitReady.catch(() => {});
+  } finally {
+    globalThis.fetch = fetch;
+  }
+  const [request] = requests;
+  if (request === undefined) return undefined;
+  try {
+    return await WebAssembly.compileStreaming((await request).clone());
+  } catch (cause) {
+    throw new WasmDownloadError({ cause });
+  }
+}
+
+/** The one {@link loadWasm} of this worker: PGlite would not ask for a file that failed again. */
+let wasm: ReturnType<typeof loadWasm> | undefined;
+
+async function start(options: PGliteOptions): Promise<PGlite> {
   // `create` keeps a PGlite that failed to start to itself, with its directory in browser storage still
   // open. Nothing could then remove the directory for as long as the worker runs.
-  if (!isBrowserStorage(options.dataDir)) return PGlite.create(options);
+  if (!isBrowserStorage(options.dataDir ?? '')) return PGlite.create(options);
   const db = new PGlite(options);
   try {
     await db.waitReady;
@@ -83,7 +125,8 @@ async function start(options: OpenEngineOptions): Promise<PGlite> {
 
 /**
  * Opens a PGlite engine on `dataDir`. Rejects with {@link WasmBlockedError} where the
- * Content-Security-Policy blocks WebAssembly, before anything is opened. A directory in browser storage
+ * Content-Security-Policy blocks WebAssembly, and with {@link WasmDownloadError} when `pglite.wasm` cannot
+ * be loaded, before anything is opened. A directory in browser storage
  * that could not be opened is closed again, so it can be removed.
  */
 export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngine> {
@@ -94,7 +137,13 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
     );
   }
   assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
-  return createEngine(await start(options), () => new PGlite(options.dataDir));
+  const pgliteWasmModule = await (wasm ??= loadWasm());
+  const loaded = pgliteWasmModule && { pgliteWasmModule };
+  const { dataDir } = options;
+  return createEngine(
+    await start({ ...options, ...loaded }),
+    () => new PGlite({ dataDir, ...loaded })
+  );
 }
 
 /**
@@ -126,11 +175,14 @@ export function createEngine(first: PGlite, reopen: () => PGlite): PgliteEngine 
   let closed = false;
   // The error of a flush that failed, until its PGlite is abandoned.
   let flushFailure: { readonly cause: unknown } | undefined;
+  // Set for the one call that runs, while it is a `read`.
+  let isReading = false;
   let tail: Promise<unknown> = Promise.resolve();
 
   function watchFlushes(opened: PGlite): void {
     // PGlite rejects a call with the bare error of its filesystem, which cannot be told from others.
     opened.syncToFs = async () => {
+      if (isReading) return;
       try {
         await PGlite.prototype.syncToFs.call(opened);
       } catch (cause) {
@@ -190,6 +242,20 @@ export function createEngine(first: PGlite, reopen: () => PGlite): PgliteEngine 
       call(async (opened) => {
         const res = await opened.query<Row>(sql, params as unknown[]);
         return { rows: res.rows };
+      }),
+    read: <Row>(sql: string, params: ReadonlyArray<unknown> = []) =>
+      call(async (opened) => {
+        isReading = true;
+        try {
+          return await opened.transaction(async (tx) => {
+            // Postgres then refuses every write of the one statement that follows.
+            await tx.exec('SET TRANSACTION READ ONLY');
+            const res = await tx.query<Row>(sql, params as unknown[]);
+            return { rows: res.rows };
+          });
+        } finally {
+          isReading = false;
+        }
       }),
     transaction: <T>(fn: (tx: PgliteTransaction) => Promise<T>) =>
       call(async (opened) => {

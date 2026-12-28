@@ -9,7 +9,7 @@ import type { StoreEvent, TabRequest } from './protocol.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
 import { ClientSchemaError } from './client-schema-error.js';
-import { WasmBlockedError } from './wasm-blocked.js';
+import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
@@ -82,6 +82,14 @@ describe('createStore and the user a store belongs to', () => {
       },
     ]);
     await expect(boot(blocked.worker)).rejects.toBeInstanceOf(WasmBlockedError);
+  });
+
+  it('rejects a boot whose worker could not load pglite.wasm with WasmDownloadError', async () => {
+    const { failure, message } = new WasmDownloadError();
+    const failed = makeWorker(() => [{ kind: 'error', message, context: { failure } }]);
+    const error: unknown = await boot(failed.worker).catch((e) => e);
+    expect(error).toBeInstanceOf(WasmDownloadError);
+    expect(error).toMatchObject({ message: expect.stringContaining('pglite.wasm') });
   });
 
   it('rejects a boot whose schema has a mistake with ClientSchemaError, which says what to change', async () => {
