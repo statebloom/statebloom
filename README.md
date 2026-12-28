@@ -125,7 +125,7 @@ This table describes what is tested in the components. An app built with them mu
 | Keyboard                        | partly tested: some results are missing                                                                             | Automated, 3 browser engines; AI review  |
 | Sufficient contrast             | partly tested: some results are missing                                                                             | Automated, every theme; AI review        |
 | Dark interface                  | partly tested: some results are missing                                                                             | Automated                                |
-| Larger text                     | partly tested: zoom and spacing; no text-only 200%; some results are missing                                        | Automated                                |
+| Larger text                     | partly tested: some results are missing                                                                             | Automated                                |
 | Narrow screens                  | partly tested: some results are missing                                                                             | Automated                                |
 | Target size                     | partly tested: some results are missing                                                                             | Automated                                |
 | Meaning without color alone     | tested                                                                                                              | AI review only                           |

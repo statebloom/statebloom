@@ -334,6 +334,7 @@ WebKit on macOS (`--browser webkit`), because Playwright's Linux WebKit is not t
 uses. It fails when a theme does not apply, a section file does not
 render or shows the error state, the page logs an error or requests another origin, the page scrolls
 horizontally at 320 CSS px, a demo is wider than its frame or an open overlay leaves the screen there,
+text is cut off, overlaps or does not grow when the root font size is doubled,
 a state such as "selected" cannot be seen in forced colors, the highlighted row, the edge of a field
 or the line of a separator has less than 3:1 contrast, axe finds a WCAG 2.0, 2.1 or 2.2 A/AA violation
 on the page or inside an overlay opened by a `data-gallery-open` trigger, or such an overlay does not

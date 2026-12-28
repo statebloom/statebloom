@@ -39,6 +39,7 @@ const GALLERY_PROOFS = {
   reflow: /const REFLOW_VIEWPORT = \{ width: 320,/,
   rtl: listed('rtl'),
   'target-size': listed('target-size'),
+  'text-size': listed('text-size'),
   'text-spacing': listed('text-spacing'),
 };
 
@@ -82,12 +83,8 @@ export const FEATURES = [
   {
     by: 'Automated',
     feature: 'Larger text',
-    gallery: ['reflow', 'text-spacing'],
-    gap: {
-      status: 'zoom and spacing; no text-only 200%',
-      text: 'Enlarging the text alone to 200% is not checked.',
-    },
-    how: 'The gallery check covers page zoom (no sideways scrolling at 320 CSS pixels wide) and wider text spacing.',
+    gallery: ['reflow', 'text-spacing', 'text-size'],
+    how: 'The gallery check covers page zoom (no sideways scrolling at 320 CSS pixels wide), wider text spacing and a root font size of 200%, on the page and in each open overlay. A browser’s text-only zoom is not run.',
   },
   {
     by: 'Automated',

@@ -46,7 +46,7 @@ describe('the table of accessibility features', () => {
       'Captions and audio descriptions': 'not applicable',
       'Dark interface': 'tested',
       Keyboard: 'tested',
-      'Larger text': 'partly tested: zoom and spacing; no text-only 200%',
+      'Larger text': 'tested',
       'Meaning without color alone': 'tested',
       'Narrow screens': 'tested',
       'NVDA with Firefox and Chrome': 'tested',

@@ -850,7 +850,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </div>
           <button
             aria-label=${this.text.close}
-            class="flex h-8 min-h-[var(--sb-target-min,24px)] w-8 min-w-[var(--sb-target-min,24px)] shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
+            class="flex h-8 min-h-[var(--sb-target-min,24px)] w-8 min-w-[var(--sb-target-min,24px)] shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-sm text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
             data-overlay-close
             type="button"
             @click=${this.#handleClose}
