@@ -164,9 +164,22 @@ const MAX_RENDERED_ROWS = 100;
 
 const normalize = (value: string): string => value.trim().toLowerCase();
 
+/** The text the default matcher searches, built once per item: a `CommandItem` is read-only. */
+const haystacks = new WeakMap<CommandItem, string>();
+
+function haystack(item: CommandItem): string {
+  let text = haystacks.get(item);
+  if (text === undefined) {
+    text = normalize([item.label, ...(item.keywords ?? [])].join(' '));
+    haystacks.set(item, text);
+  }
+  return text;
+}
+
 /**
  * The default matcher: case-insensitive substring over `label` + `keywords` joined into one
- * haystack. An empty query matches everything. Pure, and returns the same item references.
+ * haystack. An empty query matches everything. Pure, and returns the same item references. The
+ * haystack is kept per item object, so give a changed item a new object.
  */
 export function filterCommandItems(
   items: ReadonlyArray<CommandItem>,
@@ -174,9 +187,7 @@ export function filterCommandItems(
 ): ReadonlyArray<CommandItem> {
   const needle = normalize(query);
   if (!needle) return items;
-  return items.filter((item) =>
-    normalize([item.label, ...(item.keywords ?? [])].join(' ')).includes(needle)
-  );
+  return items.filter((item) => haystack(item).includes(needle));
 }
 
 // Per-instance id fallback, so two commands on one page never collide on `aria-activedescendant`

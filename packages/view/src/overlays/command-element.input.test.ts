@@ -104,3 +104,22 @@ describe.each(hosts)('%s: arrows on an empty list', (_name, mount) => {
     }
   );
 });
+
+describe('sb-command: the cost of the default filter', () => {
+  it("builds each item's search text once, whatever is typed", async () => {
+    let builds = 0;
+    const counted = (label: string): CommandItem => ({
+      id: label,
+      label,
+      // Only the filter reads the keywords.
+      get keywords() {
+        builds += 1;
+        return ['shut'];
+      },
+    });
+    const { active } = await open(hosts[0][1], [counted('Close'), counted('Open')]);
+    await userEvent.keyboard('shu');
+    expect(builds).toBe(2);
+    expect(active()).toBe('Close');
+  });
+});
