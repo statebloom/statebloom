@@ -1679,8 +1679,9 @@ form.addEventListener('change', (event) => autosave(event.target));
 
 ## `checkbox`: Enter submits the form
 
-Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
-(through `requestSubmit()`, so validation runs), as a native checkbox does. This holds for the items
+Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form, as a
+native checkbox does. It presses the form's first submit button, so validation runs, `event.submitter` is
+that button, and nothing happens while the button is disabled or `loading`. This holds for the items
 and the select-all box of a checkbox group too. Use Space, or `<sb-switch>` where Enter toggles, to
 change the value from the keyboard.
 

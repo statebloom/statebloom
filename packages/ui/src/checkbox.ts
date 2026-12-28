@@ -9,9 +9,10 @@
 //
 // Keyboard:
 //   Space    toggle.
-//   Enter    does not toggle; it submits the associated form (`requestSubmit()`, so validation runs),
-//            as on a native checkbox. This differs from `switch.ts`. It does nothing while disabled or
-//            during IME composition. Modifier keys do not change it.
+//   Enter    does not toggle; it submits the associated form as on a native checkbox, by a click on its
+//            default button, or with `requestSubmit()` when it has none. This differs from `switch.ts`.
+//            It does nothing while the box or the default button is disabled, or during IME composition.
+//            Modifier keys do not change it.
 //
 // Rules:
 //   - Activating a mixed box always gives `checked=true` and clears `indeterminate`, as a native checkbox
