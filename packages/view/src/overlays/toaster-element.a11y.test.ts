@@ -2,6 +2,7 @@
 // pause-on-hover, the one-shot action slot, configurable duration, dismiss button. The dismiss
 // button's aria-label is the English text of the message catalog ('Dismiss').
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { OverlayElement } from './overlay-element.js';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
@@ -234,6 +235,41 @@ describe('ToasterElement — keyboard focus pauses auto-dismiss', () => {
     host.dispatchEvent(new PointerEvent('pointerleave'));
     vi.advanceTimersByTime(60_000);
     expect(statusOf(el)).not.toBeNull();
+  });
+});
+
+describe('ToasterElement: the main landmark as the place focus goes back to', () => {
+  /** Focus on the button of a toast, with nothing to return to but `main`. */
+  function focusToast(main: HTMLElement): ToasterElement {
+    document.body.append(main);
+    const el = mount();
+    toast.error('Could not save');
+    alertOf(el)!.querySelector('button')!.focus();
+    return el;
+  }
+
+  it.each(['{Enter}', '{Escape}', '{F6}'])(
+    '%s with a main that cannot take it leaves focus on nothing and no tabindex behind',
+    async (key) => {
+      const main = document.createElement('main');
+      main.hidden = true;
+      focusToast(main);
+      await userEvent.keyboard(key);
+      expect(document.activeElement).toBe(document.body);
+      expect(main.hasAttribute('tabindex')).toBe(false);
+    }
+  );
+
+  it('gives main a tabindex for as long as it has the focus', async () => {
+    const main = document.createElement('main');
+    const button = document.createElement('button');
+    main.append(button);
+    focusToast(main);
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toBe(main);
+    expect(main.getAttribute('tabindex')).toBe('-1');
+    button.focus();
+    expect(main.hasAttribute('tabindex')).toBe(false);
   });
 });
 
