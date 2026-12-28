@@ -49,7 +49,13 @@ describe('registerIcons + icon — registration and lookup', () => {
 // measures it.
 describe('registerIcons + icon — directional entries', () => {
   /** The rendered markup without lit's per-render marker comments, whose ids vary per render. */
-  const markup = (el: Element): string => el.outerHTML.replaceAll(/<!--[^]*?-->/g, '');
+  const markup = (el: Element): string => {
+    const comments = document.createTreeWalker(el, NodeFilter.SHOW_COMMENT);
+    const found: Node[] = [];
+    while (comments.nextNode() !== null) found.push(comments.currentNode);
+    for (const comment of found) comment.parentNode!.removeChild(comment);
+    return el.outerHTML;
+  };
 
   it('a bare-fragment entry renders its fragment byte-identically, unwrapped', () => {
     registerIcons({ TestDirectionalBare: svg`<path d="m9 18 6-6-6-6" />` });
