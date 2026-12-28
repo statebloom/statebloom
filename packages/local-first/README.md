@@ -1074,7 +1074,9 @@ one data directory"):
   not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
   waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
   the waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated
-  as one that reports it: the leader steps down, as below. A leader that never answers is bounded by
+  as one that reports it: the leader steps down, as below. When `createCore` itself throws, the tab gets
+  the same `error`, its store closes and another tab may lead
+  (`multitab/runtime.core-failure.test.ts`). A leader that never answers is bounded by
   `createStore`'s `bootTimeoutMs` (default 60 s), after which the boot rejects
   (`client.owner.test.ts`, "rejects when no ready arrives in time, as for a follower whose leader
   never answers").

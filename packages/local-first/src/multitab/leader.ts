@@ -116,7 +116,7 @@ const BOOT_THREW_EVENT: StoreEvent = {
 // the event is built from a new instance, so nothing of `thrown` is sent. The exception is the
 // message of a `ClientSchemaError`, which names tables of the application's schema and no user
 // data.
-function bootRejectionEvent(thrown: unknown): StoreEvent {
+export function bootRejectionEvent(thrown: unknown): StoreEvent {
   let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError | ClientSchemaError;
   if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
   else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
