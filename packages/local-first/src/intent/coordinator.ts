@@ -238,7 +238,9 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   /**
    * Garbage-collect terminal/superseded intents that no longer overlay a projection: `superseded`,
    * `abandoned`, `confirmed` at-or-below their entity's base revision, and `confirmed` of an entity
-   * the feed deleted while the write was unanswered (see {@link applySyncBatch}). Prunes the
+   * the feed deleted while the write was unanswered (see {@link applySyncBatch}). For an entity the
+   * feed has sent no row of since the boot, the revision is that of its stored row
+   * (`IntentPersistence.handedOff`). Prunes the
    * in-memory log and deletes their `intents` rows. A write superseded by an emit that is still
    * persisting stays until that emit has stored its replacement, since a failed emit queues it
    * again. Never collects a `queued` or `pending` intent (a write the server has not answered, sent
@@ -620,6 +622,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   interface DurableStep {
     /** Changes the log, which may have changed during `store`, to what is stored now. */
     apply(): void;
+    /** Read once `store` has resolved. */
     readonly changed: Omit<Committed, 'transition'>;
     /** Writes the step, whole or not at all. */
     store(): Promise<void>;
@@ -649,8 +652,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         throw error;
       }
       if (step === undefined) return;
+      const { changed } = step;
       step.apply();
-      commitListener?.({ ...step.changed, transition });
+      commitListener?.({ ...changed, transition });
     });
     tail = run.catch(() => {});
     return run;
@@ -880,9 +884,41 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     });
   }
 
+  // The confirmed writes that `base` cannot judge: it holds no row of their entity, as after a reload.
+  function withoutBase(): ReadonlyArray<Intent<Partial<V>>> {
+    return state.log.intents.filter(
+      (it) => it.status === 'confirmed' && !state.base.has(entityKey(it))
+    );
+  }
+
+  // `collect` of the current garbage and of the writes without a base row that the stored row of their
+  // entity carries. The rows are read at the step's turn, since a sync batch may have changed them.
+  function collectStored(): Promise<void> {
+    let ids: ReadonlyArray<IntentId> = [];
+    let entities: ReadonlyArray<EvictedEntity> = [];
+    return commit('collect', () => ({
+      async store() {
+        const landed = (await persistence.handedOff?.(withoutBase())) ?? [];
+        ids = [...new Set([...currentGarbage(), ...landed])];
+        entities = entitiesOf(ids);
+        await removeRows(ids);
+      },
+      apply() {
+        dropIntents(ids);
+        forgetAnsweredDeletes();
+      },
+      get changed() {
+        return { entities, tables: [] };
+      },
+    }));
+  }
+
   async function gc(): Promise<void> {
+    const unjudged = withoutBase();
     // Read here too, so that a flush with nothing to collect does not wait for the steps under way.
-    if (currentGarbage().length > 0) await collect(currentGarbage);
+    const landed = unjudged.length > 0 ? await persistence.handedOff?.(unjudged) : undefined;
+    if (landed !== undefined && landed.length > 0) await collectStored();
+    else if (currentGarbage().length > 0) await collect(currentGarbage);
     else forgetAnsweredDeletes();
   }
 

@@ -1527,7 +1527,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   `intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`, and at boot, where `bootCoordinator` deletes those rows
   before it reads the log and then collects a `confirmed` write that the seed `base` already
-  holds. A write replaced by an emit that is still being stored stays until that emit succeeds. A
+  holds. After a reload the coordinator has no base row of an entity until the feed sends it, so for a
+  `confirmed` write of such an entity it compares the revision of the stored row
+  (`intent/bindings.collect-synced.test.ts`). Name the revision columns that are not `revision` in the
+  `revisionColumns` of `bootCoordinator`; `createStoreCore` takes them from its tables. A write replaced by an emit that is still being stored stays until that emit succeeds. A
   queued or in-flight write, one that was sent and not answered, and a listed conflict or reject are
   never collected. `gc()` runs the same collection; an application does not need to call it
   (`intent/coordinator.test.ts`, suite "automatic garbage collection"; `intent/bindings.test.ts`,

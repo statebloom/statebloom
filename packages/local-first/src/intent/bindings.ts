@@ -770,6 +770,12 @@ export interface BootBaseOptions<V extends object> {
    */
   retryAttemptCap?: number;
   /**
+   * The revision column of each table that takes writes where it is not `'revision'`: the names in
+   * `SyncBackSinkOptions.revisionColumn`. After a reload the coordinator reads from it whether a synced
+   * row already carries a confirmed write, whose intent it then collects.
+   */
+  revisionColumns?: Readonly<Record<string, string>>;
+  /**
    * Schedules the coordinator's delayed load-shed re-flush; passed on as
    * {@link CoordinatorOptions.scheduleRetry}. Absent: `setTimeout`.
    */
@@ -815,7 +821,7 @@ export interface BootBaseOptions<V extends object> {
  * whose optimistic, not-yet-confirmed writes and unresolved conflicts are visible immediately after
  * a reload, before any new sync arrives. The rehydrate deletes the workspace's superseded and
  * abandoned rows, and the boot then runs the coordinator's `gc` once, so a confirmed write the seed
- * `base` has already caught up with is collected too. With `schema`, it also discards a stale local
+ * `base`, or the entity's stored row, has already caught up with is collected too. With `schema`, it also discards a stale local
  * schema and flushes at the end of the boot. Before any of that it checks the store's owner (see
  * {@link BootBaseOptions.userId}), then finishes every revocation the store has a record of, so no row
  * or write of a revoked workspace or project is read or sent. If that fails the boot rejects. What the
@@ -835,6 +841,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     onFlushError,
     onSubmitError,
     retryAttemptCap,
+    revisionColumns,
     scheduleRetry,
     schema,
     submitTimeoutMs,
@@ -844,7 +851,12 @@ export async function bootCoordinator<V extends object, Table extends string = n
     workspaceId,
   } = options;
   const entities = schema === undefined ? options.entities : schema.entities;
-  const persistence = createPgliteIntentPersistence<V>(engine, workspaceId, entities);
+  const persistence = createPgliteIntentPersistence<V>(
+    engine,
+    workspaceId,
+    entities,
+    revisionColumns
+  );
   let check: StaleSchemaCheck | null = null;
   let finished: FinishedRevocations;
   if (schema) ({ check, finished } = await bootSchema(engine, schema, userId, takeOver === true));

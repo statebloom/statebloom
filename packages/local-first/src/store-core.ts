@@ -359,6 +359,9 @@ function buildCore<V extends object, Table extends string>(
         },
         ...(options.onSubmitError && { onSubmitError: options.onSubmitError }),
         ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
+        revisionColumns: Object.fromEntries(
+          tables.entities.map((it) => [it.overlayTable, it.revisionColumn])
+        ),
         ...(options.scheduleRetry && { scheduleRetry: options.scheduleRetry }),
         ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
         ...(req.takeOver && { takeOver: req.takeOver }),
