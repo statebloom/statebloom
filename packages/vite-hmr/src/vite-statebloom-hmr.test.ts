@@ -31,6 +31,12 @@ describe('injectDefineViewHmr', () => {
     expect(out!.indexOf('defineView(')).toBeLessThan(out!.indexOf('__statebloomAcceptHmr('));
   });
 
+  it('keeps every line of the module on its line number', () => {
+    const out = injectDefineViewHmr(DEFINEVIEW_MODULE, '/app/src/my-widget.ts')!.split('\n');
+    const source = DEFINEVIEW_MODULE.split('\n');
+    source.forEach((line, index) => expect(out[index]!.endsWith(line)).toBe(true));
+  });
+
   it('installs the hook but adds no self-accept footer to a factory module (defineView inside a function)', () => {
     const factory = `import { defineView, html } from '@statebloom/view';
 export function defineX() {
