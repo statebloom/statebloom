@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
-import { signal } from './signals.js';
+import { effect, on, signal } from './signals.js';
 import {
   DefineViewInvalidAttributeError,
   defineView,
@@ -493,6 +493,43 @@ describe('defineView — validated attribute-backed inputs', () => {
     // The round trip re-parses '1' back to 1, overwriting the assigned 42: the documented tradeoff
     // of a non-faithful parse/stringify pair (the round-tripped value wins).
     expect(el.querySelector('.v')?.textContent).toBe('1');
+  });
+
+  it.each([
+    ['always', Number.POSITIVE_INFINITY],
+    ['once', 1],
+  ])('keeps the value an effect puts in place of a reflected write (%s) (#797)', (_name, times) => {
+    const tag = freshTag();
+    const seen: number[] = [];
+    let left = times;
+    defineView({
+      tag,
+      props: { count: { default: 0, reflect: true } satisfies ViewPropDeclaration<number> },
+      state: (inputs, host) => {
+        host.addDisposer(
+          effect(
+            on(inputs.count, (count) => {
+              seen.push(count);
+              if (count <= 3 || left === 0) return;
+              left -= 1;
+              (host as unknown as { count: number }).count = 3;
+            })
+          )
+        );
+        return {};
+      },
+      template: (_s, { count }) => html`<span class="v">${count()}</span>`,
+    });
+    const el = document.createElement(tag) as HTMLElement & { count: number };
+    mountElement(el, { parent: document.body });
+    seen.length = 0;
+    el.count = 5;
+    expect(seen).toEqual([5, 3]);
+    expect([el.count, el.getAttribute('count'), el.querySelector('.v')?.textContent]).toEqual([
+      3,
+      '3',
+      '3',
+    ]);
   });
 
   it('restores the declared default on attribute removal without re-validating it, even if the default itself would fail validate (AC5)', () => {

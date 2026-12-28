@@ -74,9 +74,12 @@ export function installInputPrototypeAccessors<P extends ViewProps>(
         return this.propSignals.get(key)!.peek();
       },
       set(this: InputHost, value: unknown) {
-        this.propSignals.get(key)!.set(value);
+        const sig = this.propSignals.get(key)!;
+        sig.set(value);
         const prop = key as keyof P & string;
         if (!def.reflectSet.has(prop)) return;
+        // An effect that this write ran replaced the value, and that write has set the attribute.
+        if (!Object.is(sig.peek(), value)) return;
         // Opt-in property→attribute reflection: the same write is also mirrored onto the DOM
         // attribute. Boolean props use HTML's own presence convention (`setAttribute(name, '')` /
         // `removeAttribute`), matching `builtinParseAttr`'s attribute→signal direction for
