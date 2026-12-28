@@ -923,7 +923,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
-`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,400<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,550<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry, for `/input`, the no-build island's graph, and for `styles.css`, and
 `@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
 `createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.
