@@ -70,6 +70,26 @@ async function open(mount: (typeof hosts)[number][1], items: readonly CommandIte
   return { active, change, ran };
 }
 
+describe.each(hosts)('%s: the highlight across a change of rows', (_name, mount) => {
+  it('follows its item, so Enter runs the row that was highlighted', async () => {
+    const { active, change, ran } = await open(mount, [A, B]);
+    await userEvent.keyboard('{ArrowDown}');
+    await change([row('new'), { ...A }, { ...B }]);
+    expect(active()).toBe('b');
+    await userEvent.keyboard('{Enter}');
+    expect(ran).toEqual(['b']);
+  });
+
+  it('goes to the first row when its item is gone', async () => {
+    const { active, change, ran } = await open(mount, [A, B]);
+    await userEvent.keyboard('{ArrowDown}');
+    await change([row('new'), A]);
+    expect(active()).toBe('new');
+    await userEvent.keyboard('{Enter}');
+    expect(ran).toEqual(['new']);
+  });
+});
+
 describe.each(hosts)('%s: arrows on an empty list', (_name, mount) => {
   it.each(['{ArrowDown}', '{ArrowUp}'])(
     'leaves the first row highlighted once rows arrive after %s',

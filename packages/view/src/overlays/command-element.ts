@@ -143,7 +143,8 @@ export interface CommandOptions {
 
 /** The imperative surface {@link mountCommand} returns to its host. */
 export interface CommandHandle {
-  /** Replace the options and render again. The active row is clamped into the new result range.
+  /** Replace the options and render again. The highlight stays on the item with the same `id`, else
+   * goes to the first row.
    * Call it after a change of language too: a handle has no end, so it does not listen for one. */
   configure: (options: CommandOptions) => void;
   /** Move keyboard focus into the query input, if it is rendered. */
@@ -229,8 +230,12 @@ class CommandView {
 
   /** The host has other rows or another filter. It renders afterwards. */
   public optionsChanged(): void {
-    // Keep the active index valid against the (possibly changed) filtered length.
-    if (this.#activeIndex >= this.#renderedCount()) this.#activeIndex = 0;
+    // The highlight follows its row, not its position, so Enter never runs a neighbour. The memo
+    // still holds the rows shown so far. A row that is gone, or past the cap, leaves the first one.
+    const active = this.#memoResult[this.#activeIndex]?.id;
+    const count = this.#renderedCount();
+    const index = this.#filtered().findIndex((item) => item.id === active);
+    this.#activeIndex = index < count ? Math.max(index, 0) : 0;
     this.#scheduleStatus();
   }
 
