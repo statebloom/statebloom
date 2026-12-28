@@ -477,6 +477,16 @@ describe('statebloom-theme', () => {
     expect(run(...args).code).toBe(0);
   });
 
+  it('takes a shipped token that a tool wrote with its keys in another order', () => {
+    const file = save('brand.json', {
+      brand: { $type: 'color', $value: '#0f766e' },
+      'sb-target': { min: { $type: 'dimension', $value: { unit: 'px', value: 24 } } },
+    });
+    expect(tokens['sb-target'].min.$value).toEqual({ unit: 'px', value: 24 });
+    const { code, err } = run(file, '--accent', 'brand');
+    expect([code, err]).toEqual([0, '']);
+  });
+
   it('prints no control character of the file', () => {
     const file = save('brand.json', { '\u001B[2Jbrand': { $value: '#0f766e' } });
     const { err } = run(file, '--accent', 'x');
