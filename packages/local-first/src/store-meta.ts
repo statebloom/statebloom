@@ -1,6 +1,6 @@
 // `statebloom_meta`, the library's key-value table in a store: the schema version and DDL hash
 // stamps, the table inventory (`schema-loader.ts`), the version of the `intents` table
-// (`intent/table.ts`), the owner stamp, the records of revocations under way (`revocation.ts`) and the
+// (`intent/table.ts`), the owner and workspace stamps, the records of revocations under way (`revocation.ts`) and the
 // last contact of a store with an offline limit (`offline-limit.ts`). The library creates it; it is not
 // part of the application's DDL.
 import type { PgliteEngine } from './engine.js';
@@ -9,6 +9,9 @@ export const SCHEMA_VERSION_KEY = 'schema_version';
 export const DDL_HASH_KEY = 'ddl_hash';
 // The user the store belongs to. Not part of the schema stamp: a stale-schema discard keeps it.
 export const OWNER_KEY = 'owner_user_id';
+// The workspace of that user the store holds, as `canonicalId` spells it. Kept like the owner. Absent in
+// a store whose last boot was by a build that did not record it.
+export const WORKSPACE_KEY = 'workspace_id';
 // A JSON array naming every table any schema version of this store defined. Absent when the store
 // held a table no known schema accounts for, so the list could not be complete.
 export const SCHEMA_TABLES_KEY = 'schema_tables';

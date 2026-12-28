@@ -279,7 +279,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     </li>
     <li>
       An application that is online-first can open the synced store's engine on
-      <code>memory://</code>. The owner stamp, schema stamps, rehydration, quarantine and downgrade
+      <code>memory://</code>. The owner, workspace and schema stamps, rehydration, quarantine and downgrade
       refusal then find nothing to act on, and the host still passes a <code>userId</code>, a schema
       <code>version</code> and the <code>entities</code> it writes to. The package README lists what stays inert and what still matters, in
       <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#online-first-hosts-on-memory' })}>Online-first hosts on <code>memory://</code></a>.

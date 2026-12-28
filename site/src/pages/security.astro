@@ -342,7 +342,8 @@ const value = policyHeader({
       <code>createLocalStore</code> and a <code>memory://</code> store write nothing to disk.
     </li>
     <li>
-      A store belongs to one user, and a boot for another user is refused. This is a check in the
+      A store belongs to one user and holds one workspace, and a boot for another of either is
+      refused. This is a check in the
       library. It does not hide the files from script or from the browser profile.
     </li>
     <li>

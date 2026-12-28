@@ -732,6 +732,8 @@ their requests to it, and receive its events, over a `BroadcastChannel` named
 names (`multitab/runtime.data-dir.test.ts`). For a store in memory the name also has the workspace id,
 as `statebloom:<workspaceId>:memory://`. So a tab that opens another workspace on `memory://` leads a
 store core of its own, and tabs of one workspace share theirs (`multitab/runtime.workspace.test.ts`).
+On a `dataDir` of your own in browser storage, a tab of another workspace is refused with
+`StoreWorkspaceError` (see "Users and sign-out").
 The channel has no authentication. Every script on the
 same origin that knows the data directory name can read the deltas and acks sent to the other tabs and
 post requests, evictions included, as if it were one of them.
@@ -883,6 +885,7 @@ import {
   ClientSchemaError,
   SchemaDowngradeError,
   StoreOwnerError,
+  StoreWorkspaceError,
   WasmBlockedError,
   WasmDownloadError,
   type StoreEvent,
@@ -898,6 +901,7 @@ function reportBootFailure(error: unknown) {
     error instanceof WasmBlockedError ||
     error instanceof WasmDownloadError ||
     error instanceof StoreOwnerError ||
+    error instanceof StoreWorkspaceError ||
     error instanceof SchemaDowngradeError ||
     error instanceof ClientSchemaError;
   emit(
@@ -973,10 +977,10 @@ own is listed as you wrote it, less any empty, `.` and `..` segments.
 `wipe()` on a store handle removes that one store. Use it to clear one workspace.
 
 A store belongs to one user. `createStore` and `bootCoordinator` take a required `userId`, and the
-first boot of a store writes it to `statebloom_meta` as the store's owner. A `dataDir` therefore
-holds one user's copy of one workspace. A directory the library names is found by both, so another
-user never gets it (see "Where a store is kept"). What follows about another user's store is for a
-`dataDir` of your own.
+first boot of a store writes it to `statebloom_meta` as the store's owner, with the `workspaceId`
+beside it. A `dataDir` therefore holds one user's copy of one workspace. A directory the library names
+is found by both, so another user or workspace never gets it (see "Where a store is kept"). What follows
+about another user's or workspace's store is for a `dataDir` of your own.
 
 - **Another user.** A boot whose `userId` is not the store's owner fails before any intent is
   loaded or sent, and deletes nothing: `bootCoordinator` throws `StoreOwnerError`, and the worker
@@ -1001,6 +1005,20 @@ user never gets it (see "Where a store is kept"). What follows about another use
   (`multitab/runtime.owner.test.ts`, "B takes over the store of A with tabs of A attached: they
   close, B boots it empty, nothing of A is sent"). A store core passes the `boot` request's
   `takeOver` to `bootCoordinator`.
+- **Another workspace.** A boot of the store's user with a `workspaceId` other than the store's fails
+  in the same way, with `StoreWorkspaceError` (`context.failure` `'store-workspace'`): before any intent
+  is loaded or sent, with nothing deleted or written. It means that the application gave one `dataDir` to
+  two workspaces. Leave the `dataDir` out, or use one for each workspace. The store still boots for its
+  own workspace, with its unsent writes (`schema-loader.test.ts`, suite "bootCoordinator and the store's
+  workspace"). When the user differs too, the error is `StoreOwnerError`, so nothing is told of another
+  user's store. The message is fixed and names no workspace.
+  - `takeOver` does not help: it is for the store of another user, and this one holds the user's own
+    unsent writes. To give the directory to another workspace, boot the store for its own workspace and
+    call `wipe()`. A takeover of another user's store gives it the workspace of that boot.
+  - A UUID is the same workspace in upper case, without hyphens or in braces. Any other id is compared
+    as it is.
+  - Each `memory://` store is a store of its own, so none is refused. A dump that `openEngine` loads
+    brings its workspace with it, and is checked.
 - **Tables of earlier schema versions.** An upgrade keeps a table the new schema no longer defines,
   since it may hold data only this store has. `statebloom_meta` records the name of every table any
   version defined. A takeover or a wipe drops them all, and revoking the workspace drops the
@@ -1008,24 +1026,27 @@ user never gets it (see "Where a store is kept"). What follows about another use
   its `ClientSchema` is not recorded and not dropped: clear it yourself. A store written before that
   record existed, holding a table the current schema does not define, cannot be accounted for: a
   takeover is refused with `StoreOwnerError` and deletes nothing, and `wipeStore` keeps that table
-  and the owner stamp, so no other user can boot the store. `StoreHandle.wipe()` removes the data
+  and both stamps, so no other user or workspace can boot the store. `StoreHandle.wipe()` removes the data
   directory, that table with it. To give such a store to another user, open a different one,
   or close every store on it and call `removeDataDir(dataDir)`, which also deletes unsent writes
   (`schema-loader.test.ts`, suite "with tables an earlier schema version defined").
-- **No owner yet.** A store created before the owner stamp existed, or whose schema the caller
+- **No owner or workspace yet.** A store created before the owner stamp existed, or whose schema the caller
   loaded without `bootCoordinator`'s `schema` option, is adopted by the first boot with a `userId`
   (`schema-loader.test.ts`, "a store with no owner stamp is adopted by the first user that boots
   it" and "without `schema`, checks the stamp the caller-loaded schema holds and adopts when
-  absent"). `claimStoreOwner` is the same check for a store booted without `bootCoordinator`.
-- **Schema changes.** A stale-schema discard keeps the owner, so bumping the schema version does
-  not let another user in, and an interrupted upgrade leaves the owner as it was
+  absent"). In the same way a store without a workspace, which an earlier version of the library wrote,
+  takes the one of its next boot ("a store of a build that recorded the owner alone takes the workspace
+  of its next boot"). `claimStoreOwner(engine, userId, workspaceId)` is the same check for a store booted
+  without `bootCoordinator`.
+- **Schema changes.** A stale-schema discard keeps the owner and the workspace, so bumping the schema
+  version does not let another user in, and an interrupted upgrade leaves both as they were
   (`schema-loader.test.ts`, "a stale-schema discard keeps the owner stamp: a bumped version does
   not let another user in").
 - **One store.** `wipe()` on the store handle deletes every table of the schema and of its earlier
   versions, the intent log with
-  its unsent writes, the intent quarantine and the owner stamp, closes the store as `destroy()`
-  does, then removes the data directory from browser storage (see "What stays on disk"); the next
-  boot, by any user, starts empty. A flush waiting on a submit abandons its batch, so no write is
+  its unsent writes, the intent quarantine and the owner and workspace stamps, closes the store as
+  `destroy()` does, then removes the data directory from browser storage (see "What stays on disk"); the
+  next boot, by any user and for any workspace, starts empty. A flush waiting on a submit abandons its batch, so no write is
   sent or written after the wipe starts; a write already on the wire may still reach the server
   (`schema-loader.test.ts`, suite "wipeStore"). The store core handles the
   `wipe` request by running `wipeStore` with its coordinator, then closing its engine and
@@ -1064,9 +1085,11 @@ With several tabs on one `dataDir`, sharing it through `createMultiTabRuntime` (
 one data directory"):
 
 - A follower tab sends its boot to the leader, which answers once its own boot has gone through:
-  `ready` when the tab's user is the store's, the `'store-owner'` error when it is not. A refused tab
+  `ready` when the tab's user and workspace are the store's, the `'store-owner'` error when the user is
+  not, and the `'store-workspace'` error when only the workspace is not. A refused tab
   is not attached and never becomes the leader (`multitab/runtime.owner.test.ts`, "A leads, B joins:
-  B is refused and never leads; the next tab of A leads when A closes").
+  B is refused and never leads; the next tab of A leads when A closes", and the suite "or of one user in
+  two workspaces, on one directory in browser storage").
 - The leader serves a tab only once it has accepted that tab's boot. What the tab sent before the
   answer waits, in order. When the tab is accepted it runs, also when the tab has closed meanwhile.
   When the tab is refused it is dropped, so none of a refused tab's requests reach the store core
@@ -1084,9 +1107,9 @@ one data directory"):
   followers: a `WasmBlockedError`, a `WasmDownloadError` or a `ClientSchemaError` by its `failure`, and an error that is
   not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
   waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
-  the waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated
-  as one that reports it: the leader steps down, as below. When `createCore` itself throws, the tab gets
-  the same `error`, its store closes and another tab may lead
+  the waiting followers"). A core that throws `StoreOwnerError`, `StoreWorkspaceError` or
+  `SchemaDowngradeError` is treated as one that reports it: the leader steps down, as below. When
+  `createCore` itself throws, the tab gets the same `error`, its store closes and another tab may lead
   (`multitab/runtime.core-failure.test.ts`). A leader that never answers is bounded by
   `createStore`'s `bootTimeoutMs` (default 60 s), after which the boot rejects
   (`client.owner.test.ts`, "rejects when no ready arrives in time, as for a follower whose leader
@@ -1122,10 +1145,10 @@ one data directory"):
   - An unanswered write is known to the old leader only. The next leader sends it again, so a
     `retryUnanswered` or `discardUnanswered` that reaches it finds nothing to do; a write that
     fails again is listed again, and the user can discard it then.
-- A tab promoted to leader boots the store itself. If the store refuses its user, that tab gets the
-  error, stops leading and, once its store core has closed, gives up the lock, so a tab of the store's
-  user takes over and answers the waiting tabs ("B promoted before any leader judged it: its boot is
-  refused, it steps down and A leads").
+- A tab promoted to leader boots the store itself. If the store refuses its user or its workspace, that
+  tab gets the error, stops leading and, once its store core has closed, gives up the lock. A `wipe` it
+  held is not run. So a tab of the store's user and workspace takes over and answers the waiting tabs
+  ("B promoted before any leader judged it: its boot is refused, it steps down and A leads").
 - A promoted tab on an older bundle than the one that wrote the store is refused the same way: its
   boot fails with `SchemaDowngradeError` and drops nothing, its `createStore` rejects with it, and
   it stops leading, so a tab on the newer bundle leads and answers the waiting tabs ("an old-bundle
@@ -1153,8 +1176,8 @@ one data directory"):
   goes away before running it is sent to the next leader, or run by the tab itself once it leads ("a
   wipe held by a follower whose leader died is run by that follower once promoted"). Either way the
   tab's boot is judged first, so a sign-out cannot delete a store that another user has taken over
-  meanwhile. When the next leader cannot open the store, the registry may still name its owner. If
-  that is the user who signs out, the wipe removes the directory without opening it
+  meanwhile. When the next leader cannot open the store, the registry may still name its owner and
+  workspace. If they are those of the tab that asks, the wipe removes the directory without opening it
   (`multitab/runtime.registry.test.ts`, suite "the owner the registry names"). If not, no wipe runs
   there: that leader stops, a follower's `wipe()` waits for the next one, and the leader's own
   `wipe()` rejects and leaves the data directory as it is (`multitab/runtime.refused-tab.test.ts`,
@@ -1646,7 +1669,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   stamped version is lower, or the same with a different hash, it drops every table the DDL defines
   and the version stamp, and the application reloads the schema and re-syncs from the server. It
   does not migrate rows. The intent log stays, with every unsent write and every conflict still to
-  be resolved, and so do the owner stamp (see "Users and sign-out") and the intent quarantine
+  be resolved, and so do the owner and workspace stamps (see "Users and sign-out") and the intent quarantine
   (below) (`schema-loader.test.ts`, "drops the tables of the schema and leaves the intent log" and
   "keeps every row of the log as it was across a version bump"). A fresh database or one at the
   current version is left alone (`schema-loader.test.ts`, "leaves a fresh DB and a same-version DB
@@ -1679,7 +1702,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   `wipe()` and a takeover delete it (`schema-loader.test.ts`, "survives a later discard; a takeover
   and a wipe remove it"), and so does revoking the workspace. Revoking a project deletes part of it
   (see "Offline behaviour").
-- `bootCoordinator` takes the `schema`. The boot then checks the store's owner, finishes a revocation
+- `bootCoordinator` takes the `schema`. The boot then checks the store's owner and workspace, finishes a revocation
   that was interrupted (see "Offline behaviour"), discards a stale schema, creates or upgrades the
   library's tables, loads the schema and stamps the new version in one transaction, then rehydrates
   the log and starts a `flush` of the queued writes without
@@ -1807,7 +1830,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
 - **A revocation that fails or is interrupted** (a closed tab, for example) is finished by the next
   boot. `revokeWorkspace` and `evictProject` first store a record in `statebloom_meta`: what is
   revoked, and the table map they were given. One transaction then deletes the data and the record.
-  A boot that finds a record finishes it after the owner check, on the tables the record names, and
+  A boot that finds a record finishes it after the owner and workspace check, on the tables the record names, and
   before it changes the schema, loads a write or sends one. So it also works when the new version of
   the application has renamed the project column (`revocation.test.ts`, suite "a store stopped
   anywhere in a revocation"). A teardown stores no record.
@@ -1887,7 +1910,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   An application that retires a project-scoped table drops it in the same version, with
   `DROP TABLE IF EXISTS` on its engine after the boot.
 - `wipe()`, and `wipeUser` for each store of a user, deletes the store's tables and intents, including unsent writes, the
-  intent quarantine and its owner, and removes the data directory, so the next user starts empty
+  intent quarantine and its owner and workspace, and removes the data directory, so the next user starts empty
   (`schema-loader.test.ts`, suite "wipeStore"; `data-dir.browser.test.ts`).
 
 ### Showing it to the user
@@ -1982,9 +2005,10 @@ options (see "In-memory store"). Paths are relative to `src/`.
 Each of these compares or reads something an earlier session left behind. A fresh `memory://`
 engine holds nothing from an earlier session, so each finds nothing to act on:
 
-- **The owner stamp.** `claimStoreOwner` reads `owner_user_id` from `statebloom_meta` and, when
-  there is none, writes the booting `userId` (`schema-loader.ts`). The engine is new, so there is no
-  other owner: `StoreOwnerError` and `takeOver` never apply.
+- **The owner and workspace stamps.** `claimStoreOwner` reads `owner_user_id` and `workspace_id` from
+  `statebloom_meta` and, when there are none, writes the booting `userId` and `workspaceId`
+  (`schema-loader.ts`). The engine is new, so there is no other owner or workspace: `StoreOwnerError`,
+  `StoreWorkspaceError` and `takeOver` never apply.
 - **The schema stamps and the stale-schema discard.** `discardStaleSchema` reads the stamped version
   and DDL hash through `readSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
   then writes the stamps with `stampSchema` (`schema-loader.test.ts`, "leaves a fresh DB and a
@@ -2003,7 +2027,7 @@ All of these run in the one boot transaction (`bootSchema`) and the rehydrate th
 tables. Leaving them on is safe, and the host needs no flag to switch them off: the stamps are
 written once at boot and never mismatch. Keep them on, because the same code serves a host that
 passes a non-empty engine, for example one opened with `loadDataDir` from a dump. A dump carries its
-stamps, owner and intent log, and all of the above applies to it again.
+stamps, owner, workspace and intent log, and all of the above applies to it again.
 
 ### The minimum wiring
 

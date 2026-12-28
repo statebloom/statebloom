@@ -1,8 +1,10 @@
 // Loads a caller-injected client DDL into the engine and stamps a schema version, so a stale local
 // database (one whose schema no longer matches the DDL) is detected and discarded on boot. The DDL
 // is a parameter: this loader carries no app-specific schema; the consumer supplies it.
+import type { WorkspaceId } from '@statebloom/core';
 import { ClientSchemaError } from './client-schema-error.js';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
+import { canonicalId } from './id-key.js';
 import { DROP_QUARANTINE_TABLE } from './intent/quarantine.js';
 import { ensureIntentsTable, INTENTS_TABLE, intentsVersion } from './intent/table.js';
 import { finishRevocations, type FinishedRevocations } from './revocation.js';
@@ -16,8 +18,9 @@ import {
   SCHEMA_TABLES_KEY,
   SCHEMA_VERSION_KEY,
   tableExists,
+  WORKSPACE_KEY,
 } from './store-meta.js';
-import { StoreOwnerError } from './store-owner.js';
+import { StoreOwnerError, StoreWorkspaceError } from './store-owner.js';
 import {
   DROP_STAGED_ROWS,
   dropTables,
@@ -380,36 +383,48 @@ export interface StaleSchemaCheck {
 }
 
 /**
- * Check the store's owner stamp against `userId` and adopt `userId` when there is none: a store
- * created before the stamp existed, or a fresh one. A stamp naming another user throws
- * `StoreOwnerError` and writes nothing, unless `takeOver` is given: then every table of that schema
- * and of the store's earlier schema versions, the intent log, its quarantine and the stamp are
- * dropped first, the other user's unsent and quarantined writes with them, and `userId` adopts the
- * emptied store.
+ * Check the store's owner and workspace stamps against `userId` and `workspaceId`, and write those that
+ * are missing: both in a fresh store, one or both in a store created before the stamp existed.
+ *
+ * A stamp naming another user throws `StoreOwnerError` and writes nothing, unless `takeOver` is given:
+ * then every table of that schema and of the store's earlier schema versions, the intent log, its
+ * quarantine and the stamps are dropped first, the other user's unsent and quarantined writes with them,
+ * and `userId` adopts the emptied store for `workspaceId`.
  * A takeover also throws `StoreOwnerError` and writes nothing when the store has no table inventory
  * (see `stampSchema`) and holds a table `takeOver` does not define: it may be the other user's.
+ *
+ * In a store of `userId`, or one without an owner, a stamp naming another workspace throws
+ * `StoreWorkspaceError` and writes nothing, with `takeOver` too: that is for the store of another user.
+ * Two spellings of one UUID are the same workspace.
+ *
  * `engine` may be a `PgliteTransaction`; run it in one with the schema load so an interrupted
  * takeover leaves the other user's store as it was.
  */
 export async function claimStoreOwner(
   engine: Pick<PgliteEngine, 'exec' | 'query'>,
   userId: string, // parse-once-exempt: the application's opaque user id, compared for equality only
+  workspaceId: WorkspaceId,
   takeOver?: ClientSchema
 ): Promise<void> {
-  const owner = (await tableExists(engine, 'statebloom_meta'))
-    ? await readStamp(engine, OWNER_KEY)
-    : null;
-  if (owner === userId) return;
-  if (owner !== null) {
+  const isStamped = await tableExists(engine, 'statebloom_meta');
+  const owner = isStamped ? await readStamp(engine, OWNER_KEY) : null;
+  const isAnothers = owner !== null && owner !== userId;
+  if (isAnothers) {
     if (takeOver === undefined) throw new StoreOwnerError();
     const { complete, tables } = await managedTables(engine, definedTables(takeOver));
     if (!complete) throw new StoreOwnerError();
     await dropTables(engine, [...tables, STAGED_ROWS_TABLE, INTENTS_TABLE]);
     await engine.exec(DROP_QUARANTINE_TABLE);
     await engine.exec('DROP TABLE statebloom_meta CASCADE;');
+  } else {
+    const workspace = isStamped ? await readStamp(engine, WORKSPACE_KEY) : null;
+    if (workspace !== null && workspace !== canonicalId(workspaceId)) {
+      throw new StoreWorkspaceError();
+    }
+    if (owner !== null && workspace !== null) return;
   }
   await engine.exec(CREATE_META_TABLE);
-  if (owner !== null) {
+  if (isAnothers) {
     // Every managed table is gone, so the inventory restarts empty and complete. Without it, a
     // table the application created itself would read as unknown at the next stamp.
     await engine.query('INSERT INTO statebloom_meta (key, value) VALUES ($1, $2)', [
@@ -417,10 +432,11 @@ export async function claimStoreOwner(
       '[]',
     ]);
   }
-  await engine.query('INSERT INTO statebloom_meta (key, value) VALUES ($1, $2)', [
-    OWNER_KEY,
-    userId,
-  ]);
+  await engine.query(
+    `INSERT INTO statebloom_meta (key, value) VALUES ($1, $2), ($3, $4)
+     ON CONFLICT (key) DO NOTHING`,
+    [OWNER_KEY, userId, WORKSPACE_KEY, canonicalId(workspaceId)]
+  );
 }
 
 /**
@@ -444,7 +460,7 @@ async function staleReason(
  * of `schema.sql`, drop every table this schema defines and delete the version and hash stamp so
  * the stale local DB is physically discarded before the boot path recreates it from the current
  * DDL. The library's own tables are kept, the intent log with every unsent write among them, and so
- * are the owner stamp (`claimStoreOwner`), the table inventory and a table of an earlier version
+ * are the owner and workspace stamps (`claimStoreOwner`), the table inventory and a table of an earlier version
  * that this schema no longer defines. The hash catches a DDL change whose version was not bumped. A
  * database stamped before the hash existed has none to compare and is judged on its version alone.
  * A stamped version higher than `schema.version`, or an `intents` table of a later version of this
@@ -487,8 +503,8 @@ async function discardStale(
   // A table this schema no longer defines stays, since it may hold data only this store has; the
   // inventory keeps its name for a takeover or a wipe.
   await dropTables(engine, definedTables(schema));
-  // Only the schema stamp goes; the owner stamp stays, so bumping the schema version does not let
-  // another user adopt the store.
+  // Only the schema stamp goes; the owner and workspace stamps stay, so bumping the schema version does
+  // not let another user, or another workspace, adopt the store.
   await engine.exec(
     `DELETE FROM statebloom_meta WHERE key IN ('${SCHEMA_VERSION_KEY}', '${DDL_HASH_KEY}');`
   );
@@ -530,12 +546,12 @@ export async function upgradeSchema(
 
 /**
  * Boot the client schema in one transaction: `claimStoreOwner` (another user's stamp throws
- * `StoreOwnerError` before anything is dropped; with `takeOver`, that user's store is dropped and
- * `userId` adopts it), finish the revocations it has a record of, on the tables as they are, discard a
+ * `StoreOwnerError` and another workspace's `StoreWorkspaceError` before anything is dropped; with
+ * `takeOver`, another user's store is dropped and `userId` adopts it), finish the revocations it has a record of, on the tables as they are, discard a
  * stale schema as `discardStaleSchema` does (a store of a newer schema version throws
  * `SchemaDowngradeError`), create or upgrade the library's `intents`, create the boot-critical
  * tables, then stamp the new version last. An interruption or a failed statement anywhere in that
- * unit rolls all of it back, leaving the previous schema, owner stamp and records for the next boot to
+ * unit rolls all of it back, leaving the previous schema, stamps and records for the next boot to
  * retry. No step but a takeover and a revocation removes a row of the intent log. The deferred
  * non-unique indexes are created after the commit, in a transaction of their own: a boot that stops
  * before them leaves a current, stamped schema, and the next boot creates them. A boot that finds them
@@ -545,11 +561,12 @@ export async function bootSchema(
   engine: PgliteEngine,
   schema: ClientSchema,
   userId: string, // parse-once-exempt: the application's opaque user id, compared for equality only
+  workspaceId: WorkspaceId,
   takeOver = false
 ): Promise<SchemaBoot> {
   checkSchema(schema); // a mistake of the application's is told before any check of the store
   const { check, deferred, finished } = await engine.transaction(async (tx) => {
-    await claimStoreOwner(tx, userId, takeOver ? schema : undefined);
+    await claimStoreOwner(tx, userId, workspaceId, takeOver ? schema : undefined);
     return rebuildSchema(tx, schema);
   });
   await loadDeferredIndexes(engine, deferred);
@@ -559,11 +576,11 @@ export async function bootSchema(
 /**
  * Delete the store's data in one transaction: every table `schema` or an earlier schema version of
  * the store defines, the `intents` log, the intent quarantine, and `statebloom_meta` with the owner
- * stamp, so the next boot adopts its user. The tables are recreated by the next schema load.
+ * and workspace stamps, so the store belongs to whoever boots it next. The tables are recreated by the next schema load.
  *
  * A store without a table inventory (see `stampSchema`) that holds a table `schema` does not define
- * keeps that table and the owner stamp: the table may hold the owner's data, so no other user may
- * adopt the store. Removing the data directory deletes both.
+ * keeps that table and both stamps: the table may hold the owner's data of that workspace, so no other
+ * user or workspace may adopt the store. Removing the data directory deletes them all.
  */
 export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   await engine.transaction(async (tx) => {
@@ -573,7 +590,9 @@ export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Pr
     if (complete) {
       await tx.exec('DROP TABLE IF EXISTS statebloom_meta CASCADE;');
     } else if (await tableExists(tx, 'statebloom_meta')) {
-      await tx.exec(`DELETE FROM statebloom_meta WHERE key <> '${OWNER_KEY}';`);
+      await tx.exec(
+        `DELETE FROM statebloom_meta WHERE key NOT IN ('${OWNER_KEY}', '${WORKSPACE_KEY}');`
+      );
     }
   });
 }

@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
+import { asEntityId, asIntentId, asWorkspaceId, type WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import type { IntentSubmitPort } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
@@ -34,7 +34,7 @@ import {
 } from './schema-loader.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { readSchemaVersion } from './store-meta.js';
-import { StoreOwnerError } from './store-owner.js';
+import { StoreOwnerError, StoreWorkspaceError } from './store-owner.js';
 import { scaledTimeout } from './test/timeout-scale.js';
 
 const SCHEMA_SQL = `CREATE TABLE notes (
@@ -294,7 +294,7 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
   async function seed(): Promise<PgliteEngine> {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, schemaAt(1));
-    await claimStoreOwner(engine, 'user-1');
+    await claimStoreOwner(engine, 'user-1', WS);
     await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
       {
         op: 'insert',
@@ -871,6 +871,190 @@ CREATE TABLE "Old ""Notes's" (
   });
 });
 
+describe("bootCoordinator and the store's workspace", () => {
+  const OTHER_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
+  const V1 = schemaAt(1);
+  const REFUSED = { failure: 'store-workspace' };
+
+  interface Boot {
+    readonly schema?: ClientSchema | null;
+    readonly submit?: () => Promise<never>;
+    readonly takeOver?: true;
+    readonly userId?: string;
+  }
+  /** Boots as `user-1` at V1, or without a schema for `schema: null`. */
+  function boot(engine: PgliteEngine, workspaceId: WorkspaceId, options: Boot = {}) {
+    const { schema = V1, submit = () => new Promise(() => {}), takeOver, userId } = options;
+    return bootCoordinator<{ title: string }, string>({
+      engine,
+      ...(schema === null ? { entities: ENTITIES } : { schema }),
+      submit: { submit },
+      ...(takeOver && { takeOver }),
+      userId: userId ?? 'user-1',
+      workspaceId,
+    });
+  }
+
+  /** Stores an unsent write of `WS` and a synced row. */
+  async function fill(engine: PgliteEngine): Promise<void> {
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c'),
+          change: { title: 'written in the first workspace, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
+    await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
+  }
+
+  /** A store of `user-1` in `WS` with an unsent write and a synced row. */
+  async function seed(): Promise<PgliteEngine> {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, WS);
+    await fill(engine);
+    return engine;
+  }
+
+  /** Every row the store holds, with the names of its tables. */
+  async function contents(engine: PgliteEngine): Promise<unknown> {
+    const { rows } = await engine.query<{ name: string }>(
+      'SELECT tablename::text AS name FROM pg_tables WHERE schemaname = current_schema() ORDER BY 1'
+    );
+    const found: unknown[] = [];
+    for (const { name } of rows) {
+      const table = await engine.query(`SELECT t::text AS row FROM "${name}" AS t ORDER BY 1`);
+      found.push([name, table.rows]);
+    }
+    return found;
+  }
+  const intentsOf = async (booted: ReturnType<typeof boot>) =>
+    (await booted).snapshot().intents.map((it) => it.id);
+
+  it.each([
+    ['with a newer schema', { schema: schemaAt(2) }],
+    ['without a schema', { schema: null }],
+    ['with takeOver, which is for the store of another user', { takeOver: true }],
+  ] as const)(
+    'refuses a later boot of another workspace %s, and deletes, writes and sends nothing',
+    async (_name, options) => {
+      const engine = await seed();
+      const before = await contents(engine);
+      const submit = vi.fn(() => new Promise<never>(() => {}));
+      await expect(boot(engine, OTHER_WS, { ...options, submit })).rejects.toMatchObject(REFUSED);
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(submit).not.toHaveBeenCalled();
+      expect(await contents(engine)).toEqual(before);
+      // Its own workspace still boots it, and sends the write that waited.
+      expect(await intentsOf(boot(engine, WS, { submit }))).toEqual([INTENT_ID]);
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      await engine.close();
+    }
+  );
+
+  it('the message names no workspace', async () => {
+    const engine = await seed();
+    const error: unknown = await boot(engine, OTHER_WS).catch((e) => e);
+    expect(error).toBeInstanceOf(StoreWorkspaceError);
+    expect((error as Error).message).toBe('[store] the local store belongs to another workspace');
+    await engine.close();
+  });
+
+  it.each([
+    [
+      'a build that recorded the owner alone',
+      "DELETE FROM statebloom_meta WHERE key = 'workspace_id'",
+    ],
+    [
+      'a build that recorded neither',
+      "DELETE FROM statebloom_meta WHERE key IN ('workspace_id', 'owner_user_id')",
+    ],
+  ])('a store of %s takes the workspace of its next boot', async (_name, forget) => {
+    for (const schema of [V1, null]) {
+      const engine = await seed();
+      await engine.exec(forget);
+      expect(await intentsOf(boot(engine, WS, { schema }))).toEqual([INTENT_ID]);
+      await expect(boot(engine, OTHER_WS, { schema })).rejects.toMatchObject(REFUSED);
+      await expect(boot(engine, WS, { schema, userId: 'user-2' })).rejects.toBeInstanceOf(
+        StoreOwnerError
+      );
+      await engine.close();
+    }
+  });
+
+  it('tells another user of the owner alone, also when the workspace differs too', async () => {
+    const engine = await seed();
+    await expect(boot(engine, OTHER_WS, { userId: 'user-2' })).rejects.toBeInstanceOf(
+      StoreOwnerError
+    );
+    await engine.close();
+  });
+
+  it("a takeover of another user's store gives it the workspace of that boot", async () => {
+    const engine = await seed();
+    const taken = boot(engine, OTHER_WS, { takeOver: true, userId: 'user-2' });
+    expect(await intentsOf(taken)).toEqual([]);
+    await expect(boot(engine, WS, { userId: 'user-2' })).rejects.toMatchObject(REFUSED);
+    expect(await intentsOf(boot(engine, OTHER_WS, { userId: 'user-2' }))).toEqual([]);
+    await engine.close();
+  });
+
+  it('takes two spellings of one UUID for one workspace, and compares any other id as it is', async () => {
+    const engine = await seed();
+    for (const spelling of [WS.toUpperCase(), WS.replaceAll('-', ''), `{${WS}}`]) {
+      expect(await intentsOf(boot(engine, asWorkspaceId(spelling)))).toEqual([INTENT_ID]);
+    }
+    await engine.close();
+
+    const named = await openEngine({ dataDir: 'memory://' });
+    await boot(named, asWorkspaceId('team-a'));
+    await expect(boot(named, asWorkspaceId('Team-A'))).rejects.toMatchObject(REFUSED);
+    await named.close();
+  });
+
+  it('a stale-schema discard keeps the workspace', async () => {
+    const engine = await seed();
+    await boot(engine, WS, { schema: schemaAt(2) });
+    await discardStaleSchema(engine, schemaAt(3));
+    await expect(boot(engine, OTHER_WS, { schema: schemaAt(3) })).rejects.toMatchObject(REFUSED);
+    expect(await intentsOf(boot(engine, WS, { schema: schemaAt(3) }))).toEqual([INTENT_ID]);
+    await engine.close();
+  });
+
+  it('a wipe lets another workspace in, unless it had to keep a table it cannot account for', async () => {
+    const engine = await seed();
+    await wipeStore({ coordinator: await boot(engine, WS), engine, schema: V1 });
+    expect(await intentsOf(boot(engine, OTHER_WS))).toEqual([]);
+    await expect(boot(engine, WS)).rejects.toMatchObject(REFUSED);
+    await engine.close();
+
+    const legacy = await seed();
+    await legacy.exec(`CREATE TABLE drafts (body text);
+      DELETE FROM statebloom_meta WHERE key = 'schema_tables';`);
+    await wipeSchema(legacy, V1);
+    await expect(boot(legacy, OTHER_WS)).rejects.toMatchObject(REFUSED);
+    expect(await intentsOf(boot(legacy, WS))).toEqual([]);
+    await legacy.close();
+  });
+
+  it('two memory:// engines are two stores, each with its own workspace', async () => {
+    const first = await seed();
+    const second = await openEngine({ dataDir: 'memory://' });
+    expect(await intentsOf(boot(second, OTHER_WS))).toEqual([]);
+    expect(await intentsOf(boot(first, WS))).toEqual([INTENT_ID]);
+    await first.close();
+    await second.close();
+  });
+});
+
 describe('wipeStore', () => {
   const V1 = schemaAt(1);
   const NOTE_A = asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c');
@@ -1013,7 +1197,7 @@ describe('the intent quarantine', () => {
   async function seed(): Promise<PgliteEngine> {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, V1);
-    await claimStoreOwner(engine, 'user-1');
+    await claimStoreOwner(engine, 'user-1', WS);
     await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
       {
         op: 'insert',
@@ -1214,9 +1398,9 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
     const flushesFor = async (count: number) => {
       const engine = await openEngine({ dataDir: 'memory://' });
       const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
-      await bootSchema(engine, withIndexes(count), 'user-1');
+      await bootSchema(engine, withIndexes(count), 'user-1', WS);
       const fresh = flush.mock.calls.length;
-      await bootSchema(engine, withIndexes(count), 'user-1');
+      await bootSchema(engine, withIndexes(count), 'user-1', WS);
       const warm = flush.mock.calls.length - fresh;
       expect(await indexes(engine)).toBe(count);
       flush.mockRestore();
@@ -1239,14 +1423,14 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
         return transactions > 1 ? Promise.reject(new Error('tab closed')) : engine.transaction(fn);
       },
     };
-    await expect(bootSchema(dying, withIndexes(3), 'user-1')).rejects.toThrow('tab closed');
+    await expect(bootSchema(dying, withIndexes(3), 'user-1', WS)).rejects.toThrow('tab closed');
     expect(await readSchemaVersion(engine)).toBe(1);
     expect(await indexes(engine)).toBe(0);
 
-    await bootSchema(engine, withIndexes(3), 'user-1');
+    await bootSchema(engine, withIndexes(3), 'user-1', WS);
     expect(await indexes(engine)).toBe(3);
     await engine.exec('DROP INDEX "T 1";');
-    await bootSchema(engine, withIndexes(3), 'user-1');
+    await bootSchema(engine, withIndexes(3), 'user-1', WS);
     expect(await indexes(engine)).toBe(3);
     await engine.close();
   });

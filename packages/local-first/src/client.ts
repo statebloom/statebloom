@@ -44,7 +44,7 @@ import { removeDataDir } from './data-dir.js';
 import { StoreRegistryError } from './store-registry-error.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { CLOCK_TOLERANCE_MS, STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
-import { StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
+import { StoreOwnerError, StoreWorkspaceError, WIPE_FAILURE } from './store-owner.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
@@ -191,7 +191,8 @@ export interface StoreOptions {
    * after a boot rejected with {@link StoreOwnerError}, with a new worker (the refused one serves
    * nothing more). With other tabs on the `dataDir`, those of the previous user receive an
    * `onWorkerError` with `context.failure` `'store-wiped'` and their stores close, as for
-   * {@link StoreAdmin.wipe}. A store of `userId`, or one without an owner, boots as without it.
+   * {@link StoreAdmin.wipe}. A store of `userId`, or one without an owner, boots as without it: one that
+   * holds another workspace of theirs still rejects with {@link StoreWorkspaceError}.
    * A takeover that cannot account for every table in the store rejects with
    * {@link StoreOwnerError} as well and deletes nothing: open another `dataDir` instead.
    */
@@ -216,7 +217,10 @@ export interface StoreOptions {
   /**
    * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
    * holds one user's copy of one workspace) and tear it down when the active workspace changes; it identifies the store and cannot filter it. Passed straight to the
-   * worker's `boot`.
+   * worker's `boot`. The first boot of a `dataDir` stamps it beside the user; a boot of the same user for
+   * another workspace rejects with {@link StoreWorkspaceError} before any of the stored writes is loaded
+   * or sent, and deletes nothing. So does a tab that joins others on the `dataDir`. Without a `dataDir`,
+   * and on `memory://`, each workspace has a store of its own.
    */
   workspaceId: WorkspaceId;
 }
@@ -424,9 +428,9 @@ export interface StoreAdmin {
   /**
    * Remove this one store; `wipeUser` removes those of all of a user's workspaces at sign-out. It deletes
    * the store's data (its tables, its intents, unsent writes included, and its
-   * owner stamp), closes it as {@link destroy} does, then removes the `dataDir` from browser storage
+   * owner and workspace stamps), closes it as {@link destroy} does, then removes the `dataDir` from browser storage
    * (`removeDataDir`), so no deleted row stays readable in its files. The next boot of the
-   * `dataDir`, by any user, starts empty. It is never skipped for another attached tab: every other
+   * `dataDir`, by any user and for any workspace, starts empty. It is never skipped for another attached tab: every other
    * tab on the `dataDir` receives an `onWorkerError` with `context.failure` `'store-wiped'` and its
    * store closes; such a handle should be destroyed. Rejects when the worker reports the deletion
    * failed or does not confirm it in time, and when the `dataDir` could not be removed, for example
@@ -1079,6 +1083,7 @@ export function createStore<Table extends string = never>(
             new SchemaDowngradeError(),
             new StoreOwnerError(),
             new StoreRegistryError(),
+            new StoreWorkspaceError(),
             new WasmBlockedError(),
             new WasmDownloadError(),
           ].find((error) => error.failure === event.context?.['failure']);

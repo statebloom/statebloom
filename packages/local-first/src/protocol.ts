@@ -70,7 +70,7 @@ const evictReasonSchema = z.enum(['teardown', 'revoked']);
  *   its record was stored.
  *
  * Both delete rows logically: their bytes stay in the data directory's files. Signing out is
- * neither: `wipe` deletes every table, the intent log and the owner stamp, and removes the directory.
+ * neither: `wipe` deletes every table, the intent log and the store's stamps, and removes the directory.
  *
  * Optional on the wire and defaulting to `teardown`, so a consumer that omits it (or hand-builds a
  * `StoreRequest`) gets the behaviour that deletes no write.
@@ -115,8 +115,8 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // changes, so this is the store's identity, not a query parameter. The write-path coordinator
   // stamps it on every persisted intent and matches it on eviction.
   // `userId`: the user the store belongs to. The core passes it to `bootCoordinator`, which refuses
-  // a store stamped with another user. A multi-tab follower forwards its boot to the leader, which
-  // refuses a tab whose user differs from its own.
+  // a store stamped with another user or workspace. A multi-tab follower forwards its boot to the leader,
+  // which refuses a tab whose user or workspace differs from its own.
   // `takeOver`: the application chose to replace a store of another user. The core passes it to
   // `bootCoordinator`, which drops that store before adopting it; a multi-tab leader serving that
   // user wipes the store (as for `wipe`) instead of refusing the tab, then hands over the lock.
@@ -267,7 +267,8 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // worker error would bury among ordinary faults. Optional and generic: any handler may attribute
   // itself, and consumers that ignore it are unaffected. `context.failure` is `'store-owner'` for a
   // boot or `setAuth` refused because the store belongs to another user (a core reports a
-  // `StoreOwnerError` that way), `'store-wiped'` when another tab wiped the store and `'wipe'` for
+  // `StoreOwnerError` that way), `'store-workspace'` for a boot refused because the store holds another
+  // workspace of its user (a `StoreWorkspaceError`), `'store-wiped'` when another tab wiped the store and `'wipe'` for
   // a failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer
   // schema version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`),
   // `'wasm-blocked'` for a boot whose engine the worker's Content-Security-Policy blocks (a
