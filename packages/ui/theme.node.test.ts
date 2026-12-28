@@ -1,7 +1,7 @@
 // `statebloom-theme`: the theme it derives from a brand's colours, what it reads and refuses, and what it
 // prints. fixtures/brand/ has the files. figma.light.json and figma.dark.json follow the format Figma's help
 // shows for its variables; they were written by hand, because no real export was available.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -475,6 +475,15 @@ describe('statebloom-theme', () => {
     expect(css()).toBe('/* mine */');
     expect(run(...args, '--out', 'theme.css').code).toBe(0);
     expect(run(...args).code).toBe(0);
+  });
+
+  it('exits with 2 and one message when theme.css cannot be read', () => {
+    mkdirSync(join(cwd, 'theme.css'));
+    const { code, err } = run(fixture('hex.json'), '--accent', 'color.brand.primary');
+    expect(code).toBe(2);
+    expect(err.match(/^statebloom-theme: .*$/gm)).toEqual([
+      expect.stringMatching(/^statebloom-theme: theme\.css cannot be written: EISDIR/),
+    ]);
   });
 
   it('takes a shipped token that a tool wrote with its keys in another order', () => {
