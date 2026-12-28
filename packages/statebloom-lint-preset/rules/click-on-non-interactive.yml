@@ -40,16 +40,17 @@ rule:
         inside:
           kind: call_expression
           has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
-    # The piece ends with the `@click=` attribute: its value is the `${...}` that follows.
+    # The piece ends with the `@click=` attribute: its value is the `${...}` that follows, which can be
+    # in quotes.
     - any:
         # The tag opens in this piece and is not natively interactive.
         - all:
-            - regex: '<[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*)?\s@click\s*=\s*$'
+            - regex: '<[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*)?\s@click\s*=\s*["'']?$'
             - not:
                 regex: '<(?:button|input|select|textarea|summary|label|details|option|optgroup|audio|video|iframe|embed|object|datalist)(?:\s[^<>]*)?$'
         # The tag opened in an earlier piece (an interpolation came first); read its name there.
         - all:
-            - regex: '^[^<>]*\s@click\s*=\s*$'
+            - regex: '^[^<>]*\s@click\s*=\s*["'']?$'
             - follows:
                 kind: string_fragment
                 regex: '<[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*)?$'
