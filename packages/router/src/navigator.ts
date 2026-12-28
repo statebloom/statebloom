@@ -50,7 +50,8 @@ export interface RouterNavigator {
    *
    * Throws a `TypeError`, before any history entry changes, when `to` resolves to another origin: a
    * network-path reference such as `//host/x` or `/\host/x`, an absolute URL on another origin, or a
-   * scheme such as `javascript:` or `data:`. The router navigates within the app only; leave the
+   * scheme such as `javascript:`, `data:` or `blob:`. A URL with a username or password throws too.
+   * The router navigates within the app only; leave the
    * site with `location.assign()` or a plain link.
    */
   navigate(to: string, opts?: NavigateOptions): void;

@@ -806,3 +806,35 @@ describe('bindUrlCodec on a path that starts with two slashes, in a real browser
     }
   );
 });
+
+// Both have the page's origin and are still no in-app target: the platform refuses them in
+// `pushState`, after the current entry was rewritten, and `navigation.navigate()` loads them.
+describe('a blob: URL or a URL with credentials on the page origin, in a real browser', () => {
+  it.each(['createHistoryNavigator', 'createNavigationApiNavigator'] as const)(
+    '%s throws and leaves history.state as it was',
+    async (create) => {
+      const result = await page.evaluate((create) => {
+        const under = (globalThis as unknown as { routerUnderTest: any }).routerUnderTest;
+        const nav = under[create]();
+        const state = () => JSON.stringify(window.history.state);
+        const before = state();
+        const targets = [
+          URL.createObjectURL(new Blob(['<h1>blob</h1>'], { type: 'text/html' })),
+          `${window.location.protocol}//u:p@${window.location.host}/x`,
+        ];
+        const thrown = targets.flatMap((target) =>
+          [() => nav.navigate(target), () => nav.createHref(target)].map((call) => {
+            try {
+              call();
+              return 'nothing';
+            } catch (error) {
+              return (error as Error).name;
+            }
+          })
+        );
+        return { thrown, isUnchanged: state() === before };
+      }, create);
+      expect(result).toEqual({ thrown: Array(4).fill('TypeError'), isUnchanged: true });
+    }
+  );
+});

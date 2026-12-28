@@ -193,8 +193,9 @@ contract.
 `createHref(to)` throw a `TypeError` in all three navigators, before any history entry changes or
 `pushState`/`navigation.navigate()` is called. That covers a network-path reference (`//host/x`,
 and `/\host/x` or `\\host/x`, which the URL parser reads the same way), an absolute URL on another
-origin (`https://other.example/x`), and a non-http scheme (`javascript:`, `data:`). The message names
-the origin the target resolves to and omits the target, so credentials in it are not repeated. The
+origin (`https://other.example/x`), and another scheme (`javascript:`, `data:`, and `blob:` even on
+the current origin). A URL with a username or password throws too. The message names the origin or
+scheme the target resolves to and omits the target, so credentials in it are not repeated. The
 current origin is `window.location.origin` for the History and Navigation API navigators, with the
 target resolved against `document.baseURI` as the browser resolves it, and `http://memory.invalid`
 for `createMemoryNavigator`, which applies the check to its initial entries too. A value taken
