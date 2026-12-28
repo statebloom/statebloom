@@ -1,5 +1,5 @@
 import './test-setup.js';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from '@statebloom/view';
 import { renderInto, taskEnd } from './declared.test.support.js';
@@ -748,5 +748,35 @@ describe('slider()', () => {
     expect(el.value).toEqual([21, 60]);
     render(template(), host);
     expect(el.value).toEqual([20, 60]);
+  });
+});
+
+// WebKit paints no `box-shadow` on a native range, so a ring would leave it without any indicator.
+describe('the focus indicator of an authored range input', () => {
+  const sheet = document.createElement('link');
+
+  beforeAll(async () => {
+    sheet.rel = 'stylesheet';
+    sheet.href = new URL('../styles.css', import.meta.url).href;
+    const loaded = new Promise((resolve) => sheet.addEventListener('load', resolve));
+    document.head.append(sheet);
+    await loaded;
+  });
+
+  afterAll(() => sheet.remove());
+
+  it('is an outline', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<sb-slider><label>Volume <input type="range"></label></sb-slider>';
+    document.body.append(root);
+    await taskEnd();
+    const input = root.querySelector('input')!;
+    // A key press first: the focus that follows is then shown as the keyboard's.
+    await userEvent.keyboard('{Shift}');
+    input.focus();
+    expect(input.matches(':focus-visible')).toBe(true);
+    const { outlineStyle, outlineWidth } = getComputedStyle(input);
+    expect(outlineStyle).toBe('solid');
+    expect(Number.parseFloat(outlineWidth)).toBeGreaterThan(0);
   });
 });

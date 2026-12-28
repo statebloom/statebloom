@@ -204,8 +204,9 @@ const markLabelBase =
   'absolute top-4 start-1/2 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 whitespace-nowrap text-xs text-text-muted';
 
 // A range input the author wrote keeps the browser's own track and thumb, in the accent color: CSS has no
-// selector for the filled part of the track in Chromium and WebKit.
-const authoredSliderClass = `m-0 block h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50`;
+// selector for the filled part of the track in Chromium and WebKit. Its focus indicator is an outline:
+// WebKit draws no `box-shadow`, so no ring, on a control with its native appearance.
+const authoredSliderClass = `m-0 block h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus-visible:outline-focus focus-visible:outline-focus-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50`;
 
 /** One thumb, as the template needs it. */
 interface Thumb {

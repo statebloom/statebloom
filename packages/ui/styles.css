@@ -2204,6 +2204,16 @@
       outline-offset: 2px;
     }
   }
+  .focus-visible\:outline-focus:focus-visible {
+    outline-style: var(--tw-outline-style);
+    outline-width: var(--sb-focus-ring-width);
+  }
+  .focus-visible\:outline-offset-2:focus-visible {
+    outline-offset: 2px;
+  }
+  .focus-visible\:outline-focus-ring:focus-visible {
+    outline-color: var(--sb-focus-ring);
+  }
   .focus-visible\:ring-inset:focus-visible {
     --tw-ring-inset: inset;
   }
