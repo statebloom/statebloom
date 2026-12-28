@@ -1,0 +1,303 @@
+// A row made offline often names another one made offline: a comment its task. The schema's `entities`
+// say which column does, and the coordinator then waits with the comment until the server has the task.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
+import type { Intent } from '@statebloom/boundaries';
+import { ClientSchemaError } from '../client-schema-error.js';
+import { openEngine } from '../engine.js';
+import type { ClientSchema, EntityTables } from '../schema-loader.js';
+import { bootCoordinator } from './bindings.js';
+import { createWritePathCoordinator, type WritePathCoordinator } from './coordinator.js';
+import { createLog, type NewIntent, type ServerResult } from './machine.js';
+import type { IntentChange } from './store.js';
+
+interface Row {
+  parent_id?: number | string;
+  task_id?: number | string;
+  title: string;
+}
+type Answer = ServerResult<Row>;
+
+const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
+const CREATED: Answer = { type: 'ack', serverRevision: 1, rebaseSiblings: true };
+const SHED: Answer = { type: 'retry', retryAfterMs: 2000 };
+const REFUSED: Answer = { type: 'reject' };
+
+const ENTITIES: EntityTables = {
+  comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
+  reactions: { id: 'id', parent: { column: 'parent_id', table: 'comments' } },
+  tasks: { id: 'id', parent: { column: 'parent_id', table: 'tasks' } },
+};
+
+let ts = 0;
+/** The create of `table`'s row `entityId`; the write has the name of both, as `tasks 1`. */
+function create(table: string, entityId: string, change: Partial<Row> = {}): NewIntent<Row> {
+  ts += 1;
+  return {
+    auditLabel: 'row.create',
+    change: { title: 'new', ...change },
+    entityId: asEntityId(entityId),
+    entityTable: table,
+    expectedRevision: 0,
+    id: asIntentId(`${table} ${entityId}`),
+    ts,
+  };
+}
+const edit = (id: string, table: string, entityId: string, change: Partial<Row>) => ({
+  ...create(table, entityId),
+  auditLabel: 'row.edit',
+  change,
+  expectedRevision: 1,
+  id: asIntentId(id),
+});
+
+function setup(
+  answer: (id: string, attempt: number) => Answer,
+  options: {
+    entities?: EntityTables;
+    intents?: ReadonlyArray<Intent<Partial<Row>>>;
+    write?: (changes: ReadonlyArray<IntentChange<Row>>) => Promise<void>;
+  } = {}
+) {
+  const attempts = new Map<string, number>();
+  const sent: string[] = [];
+  const stored: Array<ReadonlyArray<IntentChange<Row>>> = [];
+  const c = createWritePathCoordinator<Row, string>({
+    entities: options.entities ?? ENTITIES,
+    initial: {
+      ...createLog<Row>({ tasks: { old: { revision: 1, value: { title: 'old' } } } }),
+      intents: options.intents ?? [],
+    },
+    persistence: { write: options.write ?? (async (changes) => void stored.push(changes)) },
+    submit: {
+      async submit({ id }) {
+        const attempt = (attempts.get(id) ?? 0) + 1;
+        attempts.set(id, attempt);
+        sent.push(id);
+        return answer(id, attempt);
+      },
+    },
+    workspaceId: WS,
+  });
+  return { c, sent, stored };
+}
+
+const statuses = (c: WritePathCoordinator<Row>) =>
+  Object.fromEntries(c.snapshot().intents.map((it) => [it.id, it.status]));
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('a write that names a parent the server does not have yet', () => {
+  it('is sent once the parent is confirmed, while an unrelated write goes in the same flush', async () => {
+    const { c, sent } = setup((id, attempt) =>
+      id === 'tasks 1' && attempt === 1 ? SHED : CREATED
+    );
+    await c.emit(create('tasks', '1'));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.emit(create('comments', '2', { task_id: 'old' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'comments 2']);
+    expect(statuses(c)).toMatchObject({ 'comments 1': 'queued', 'tasks 1': 'queued' });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent).toEqual(['tasks 1', 'comments 2', 'tasks 1', 'comments 1']);
+    expect(statuses(c)).toMatchObject({ 'comments 1': 'confirmed', 'tasks 1': 'confirmed' });
+    expect(c.hasReject()).toBe(false);
+  });
+
+  it('waits whichever was made first, in any spelling of the id, and as a number', async () => {
+    const LOWER = '33333333-3333-1333-8333-aaaaaaaaaaaa';
+    const { c, sent } = setup(() => CREATED);
+    await c.emit(create('comments', '1', { task_id: LOWER.toUpperCase() }));
+    await c.emit(create('comments', '2', { task_id: 7 }));
+    await c.emit(create('tasks', LOWER));
+    await c.emit(create('tasks', '7'));
+    await c.flush();
+    expect(sent).toEqual([`tasks ${LOWER}`, 'tasks 7', 'comments 1', 'comments 2']);
+  });
+
+  it('waits when it is an edit that moves a row to the new parent', async () => {
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? SHED : CREATED));
+    await c.emit(create('tasks', '1'));
+    await c.emit(edit('move', 'comments', '5', { task_id: '1' }));
+    await c.emit(edit('rename', 'comments', '6', { title: 'x' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'rename']);
+  });
+
+  it('waits after a reload too: the parent is read from the stored change', async () => {
+    const before = setup(() => CREATED);
+    await before.c.emit(create('tasks', '1'));
+    await before.c.emit(create('comments', '1', { task_id: '1' }));
+
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? SHED : CREATED), {
+      intents: before.c.snapshot().intents,
+    });
+    await c.flush();
+    expect(sent).toEqual(['tasks 1']);
+  });
+
+  it('is sent at once when it names itself, or a row of another table with the same id', async () => {
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? CREATED : SHED));
+    await c.emit(create('reactions', '9'));
+    await c.emit(create('comments', '1', { task_id: '9' }));
+    await c.emit(create('tasks', '1', { parent_id: '1' }));
+    await c.flush();
+    expect(sent).toEqual(['reactions 9', 'comments 1', 'tasks 1']);
+  });
+
+  it('is sent as before when the schema names no parent', async () => {
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? REFUSED : CREATED), {
+      entities: { comments: 'id', tasks: { id: 'id' } },
+    });
+    await c.emit(create('tasks', '1'));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'comments 1']);
+    expect(statuses(c)).toEqual({ 'comments 1': 'confirmed', 'tasks 1': 'rejected' });
+  });
+});
+
+describe('a parent the server refuses', () => {
+  it.each<[string, Answer]>([
+    ['a refusal', REFUSED],
+    ['a conflict', { type: 'conflict', currentRevision: 4, currentValue: { title: 'theirs' } }],
+  ])('takes what was made under it down with it, in one write: %s', async (_kind, answer) => {
+    const { c, sent, stored } = setup((id) => (id === 'tasks 1' ? answer : CREATED));
+    await c.emit(create('tasks', '1'));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.emit(edit('comment edit', 'comments', '1', { title: 'edited' }));
+    await c.emit(create('reactions', '1', { parent_id: '1' }));
+    await c.emit(create('tasks', '2', { parent_id: '1' }));
+    await c.emit(create('comments', '2', { task_id: 'old' }));
+    stored.length = 0;
+    await c.flush();
+
+    expect(sent).toEqual(['tasks 1', 'comments 2']);
+    const under = ['comments 1', 'comment edit', 'reactions 1', 'tasks 2'];
+    expect(
+      c
+        .listRejects()
+        .filter((it) => it.intentId !== 'tasks 1')
+        .map((it) => [it.intentId, it.reason])
+    ).toEqual(under.map((id) => [id, 'refused']));
+    expect(statuses(c)).toMatchObject({ 'comments 2': 'confirmed', 'tasks 1': 'rejected' });
+    expect(c.project('comments', asEntityId('1'))).toBeUndefined();
+
+    const refusals = stored.filter((changes) =>
+      changes.some((it) => it.op === 'update' && it.set.status === 'rejected')
+    );
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.flatMap((it) => (it.op === 'update' ? it.ids : []))).toEqual([
+      'tasks 1',
+      ...under,
+    ]);
+  });
+
+  it('refuses a child made while the refusal was being stored, which is never sent', async () => {
+    const storing = Promise.withResolvers<void>();
+    const stored = Promise.withResolvers<void>();
+    const inserted: Array<[string, string]> = [];
+    const { c, sent } = setup(() => REFUSED, {
+      async write([change]) {
+        if (change?.op === 'insert') inserted.push([change.intent.id, change.intent.status]);
+        if (change?.op !== 'update' || change.set.status !== 'rejected') return;
+        storing.resolve();
+        await stored.promise;
+      },
+    });
+    await c.emit(create('tasks', '1'));
+    const flushing = c.flush();
+    await storing.promise;
+    const late = c.emit(create('comments', '1', { task_id: '1' }));
+    stored.resolve();
+    await Promise.all([flushing, late]);
+    await c.flush();
+    expect(sent).toEqual(['tasks 1']);
+    expect(inserted.at(-1)).toEqual(['comments 1', 'rejected']);
+    expect(statuses(c)).toEqual({ 'comments 1': 'rejected', 'tasks 1': 'rejected' });
+  });
+
+  it('lists once a child that was listed as unanswered', async () => {
+    const { c } = setup((id) => {
+      if (id === 'tasks 1') return REFUSED;
+      return id === 'comments 1' ? SHED : CREATED;
+    });
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    for (const n of [2, 3, 4]) {
+      await c.emit(create('comments', `${n}`));
+      await c.flush();
+      await vi.advanceTimersByTimeAsync(1999);
+      if (n < 4) await c.emit(create('reactions', `${n}`));
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(c.listRejects().map((it) => it.reason)).toEqual(['unanswered']);
+    await c.emit(create('tasks', '1'));
+    await c.flush();
+    expect(c.listRejects().map((it) => [it.intentId, it.reason])).toEqual([
+      ['tasks 1', 'refused'],
+      ['comments 1', 'refused'],
+    ]);
+  });
+});
+
+describe('the parent column in the schema of a store', () => {
+  const sql = `CREATE TABLE tasks (id integer PRIMARY KEY, title text, revision integer);
+
+CREATE TABLE comments (id integer PRIMARY KEY, task_id integer, title text, revision integer);
+`;
+
+  beforeEach(() => void vi.useRealTimers());
+
+  it('leaves the stored log as it is, and a refusal of the parent survives a reload whole', async () => {
+    const schema = {
+      entities: {
+        comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
+        tasks: 'id',
+      },
+      sql,
+      version: 1,
+    } satisfies ClientSchema;
+    const engine = await openEngine({ dataDir: 'memory://' });
+    const boot = () =>
+      bootCoordinator<Row, keyof typeof schema.entities>({
+        engine,
+        schema,
+        submit: { submit: async () => REFUSED },
+        userId: 'user-1',
+        workspaceId: WS,
+      });
+    const c = await boot();
+    await c.emit({ ...create('tasks', '7'), entityTable: 'tasks' });
+    await c.emit({ ...create('comments', '1', { task_id: 7 }), entityTable: 'comments' });
+    await c.flush();
+
+    const again = await boot();
+    expect(again.listRejects().map((it) => [it.intentId, it.change])).toEqual([
+      ['tasks 7', { title: 'new' }],
+      ['comments 1', { task_id: 7, title: 'new' }],
+    ]);
+    await engine.close();
+  });
+
+  it('must be of a table that takes writes', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    const error: unknown = await bootCoordinator<Row, 'comments'>({
+      engine,
+      schema: {
+        entities: { comments: { id: 'id', parent: { column: 'task_id', table: 'task' } } },
+        sql,
+        version: 1,
+      },
+      submit: { submit: async () => REFUSED },
+      userId: 'user-1',
+      workspaceId: WS,
+    }).catch((e) => e);
+    expect(error).toBeInstanceOf(ClientSchemaError);
+    expect(error).toMatchObject({
+      message: expect.stringContaining('task, the parent of comments'),
+    });
+    await engine.close();
+  });
+});

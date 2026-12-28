@@ -441,8 +441,8 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
   your own beside the core.
 - `offlineLimitMs` locks a store that was offline too long (see "Refuse a store that was offline too long").
-- `onBootReport`, `onSubmitError`, `retryAttemptCap` and `scheduleRetry` are passed to
-  `bootCoordinator`.
+- `onBootReport`, `onSubmitError`, `retryAttemptCap`, `scheduleRetry` and `submitTimeoutMs` are
+  passed to `bootCoordinator`.
 
 ### Submit ports by table
 
@@ -1414,6 +1414,25 @@ changes (`intent/table.test.ts`).
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
   apart. A table that `entities` does not name is refused before anything is stored.
+- **A table can name its parent.** When the rows of a table belong to rows of another one, give its
+  entry in `entities` the column that holds the parent's id:
+
+  ```ts
+  entities: {
+    tasks: 'id',
+    comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
+  },
+  ```
+
+  A write whose `change` holds `task_id` then waits while the create of that task has no answer, so a
+  comment made offline is not refused because its task had to be sent twice. When the server refuses
+  the create, the comment is refused with it, in the same atomic write, and has its own entry on
+  `listRejects`. The same goes for the rows under that comment, if their table names it as parent.
+  Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
+  each other. The parent table must be in `entities` too, and may be the same table. The stored log
+  does not change, so you can add `parent` without a new `version`
+  (`intent/coordinator.parent.test.ts`).
+
 - **TypeScript checks the name** where the store is given the names: `createStore<AppTable>(…)` on
   the
   page, which needs only the type, and `bootCoordinator`, which reads them from the `schema`. A page
@@ -1463,14 +1482,22 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
 - A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
   "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
-  requeues the write. That write waits out the server's delay, then the coordinator flushes it
-  again; a flush that runs sooner does not send it, and goes on with other entities' writes
-  (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry"; `intent/coordinator.test.ts`,
-  "requeues on a retry verdict (load shed), preserving the optimistic overlay, and auto-replays
-  after the scheduled delay" and "waits out a retry verdict before sending it again, even when
-  another flush runs first").
-- A write that fails `DEFAULT_RETRY_ATTEMPT_CAP` (3) times, by retry verdicts or by a submit that
-  throws in a flush in which the server answered another write, is listed by `listRejects` with
+  requeues the write. That write waits out the server's delay, counted from the end of the flush,
+  then the coordinator flushes it again; a flush that runs sooner does not send it, and goes on with
+  other entities' writes (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry";
+  `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
+  overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
+  it again, even when another flush runs first").
+- A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, and a
+  `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
+  queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
+  result (`intent/coordinator.retry.test.ts`, suite "a rate limit").
+- An attempt fails when `submit` throws or the server answers with a retryable status. It counts only
+  in a flush in which the server accepted or refused another write. When it decided none, the device
+  is offline or the server is down, and every write is sent again until that ends, however long it
+  takes. So a write that is alone in the queue is retried without end and is not listed as unanswered
+  (`intent/coordinator.retry.test.ts`, suite "the attempts that count towards the cap").
+- A write with `DEFAULT_RETRY_ATTEMPT_CAP` (3) failed attempts that count is listed by `listRejects` with
   `reason` `'unanswered'`, beside the plain rejects (`reason` `'refused'`). It stays queued and its
   overlay stays, the later writes to its entity wait behind it (it was sent, so even a write over
   every field it wrote does not replace it), and no flush sends it until the user chooses: `retryUnanswered` sends it again with its attempts reset, `discardUnanswered` drops
@@ -1591,7 +1618,7 @@ different fields of one row still conflict, because the revision is per row.
 
 The package ships no server, no wire format and no transport. The application supplies:
 
-- `IntentSubmitPort.submit(intent)` (`intent/coordinator.ts`), which sends one write and returns
+- `IntentSubmitPort.submit(intent, signal)` (`intent/coordinator.ts`), which sends one write and returns
   `ack`, `reject`, `conflict` or `retry`. An `ack` states with `rebaseSiblings` whether its
   `serverRevision` is proven to be the revision this write produced. `createHttpIntentSubmitPort`
   and `toServerResult` (`intent/bindings.ts`) map HTTP statuses onto those results for a REST-style
@@ -1690,7 +1717,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   changes is stored by the next leader, and its `emit` waits for that answer (`client.emit.test.ts`;
   `multitab/runtime.owner.test.ts`, suite "StoreHandle.emit across tabs"). A `query()` or
   `inspect()` whose request the store core rejected rejects too.
-- A flush nobody awaits, the coordinator's own after a `retry` verdict and `bootCoordinator`'s at
+- A flush nobody awaits, the coordinator's own after a failed attempt and `bootCoordinator`'s at
   boot, reports its failure (a store that cannot write an intent's status) to `onFlushError`; the
   writes stay queued (`intent/coordinator.test.ts`, suite "flush failures reach the application";
   `intent/bindings.test.ts`, "hands a failure of its boot flush to onFlushError, and the write stays
@@ -1699,11 +1726,21 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   flush goes on with other entities' writes; later writes to the same entity wait behind it. The
   next `flush` replays it (`intent/coordinator.test.ts`, "requeues a pending intent when the
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
-  and holds the later write to its own entity"). Its row in `intents` stays `pending`, the status
+  and holds the later write to its own entity"). The coordinator runs that flush itself, 2 s later,
+  when the server accepted or refused another write in the same flush. When every submit throws, the
+  device looks offline: the application calls `flush` on reconnect
+  (`intent/coordinator.retry.test.ts`, suite "a write that is listed as retrying"). Its row in
+  `intents` stays `pending`, the status
   the next boot reads as "sent before", as it does after a retryable status. A throw counts toward
-  the retry cap only in a flush in which the server answered another write, so a write is not
+  the retry cap by the same rule as a retryable status (see "Conflict policy"), so a write is not
   listed as unanswered for having been made offline ("does not count a throw while every submit of
   the flush throws: an offline write is never surfaced").
+- A submit that gets no answer within `submitTimeoutMs` (`DEFAULT_SUBMIT_TIMEOUT_MS`, 30 s) counts as
+  one that threw, with a `TimeoutError`, so a request that hangs after a network change does not hold
+  the queue. The coordinator aborts the `signal` it gave the port. `createHttpIntentSubmitPort` passes
+  it to your `send` as `request.signal`: give it to `fetch`, so the request is cancelled. An answer
+  that arrives later is ignored, and the replay of the write brings it again
+  (`intent/coordinator.retry.test.ts`, suite "a submit that never settles").
 - A write's `change` must read back from JSON as it was, because `intents` stores it that way.
   `emit` drops keys holding `undefined` (the base value then shows) and stores `-0` as `0`, at any
   depth. It rejects, changing nothing, a change holding `NaN` or an infinity, `undefined` or a hole
@@ -2015,8 +2052,10 @@ path behaves as described in "Sync and conflict policy":
 - **The outbox does not block on one write.** A `submit` that throws returns its intent to `queued`
   and the flush goes on with other entities' writes; later writes to the same entity wait behind it
   (`intent/coordinator.test.ts`, "sends the other entity in the same flush and holds the later write
-  to its own entity"). A write that fails three times in a flush in which the server answered
-  another is listed by `listRejects` as `'unanswered'` until the user retries or discards it.
+  to its own entity"). A write to another table waits only for the create of a parent that the
+  schema's `entities` name (see "Your tables and the library's"). A write that fails three times in a
+  flush in which the server accepted or refused another is listed by `listRejects` as `'unanswered'`
+  until the user retries or discards it.
 - **`emit` rejects with `EmitError`.** `emit` resolves once the store core has stored the write in
   the engine. Resolving does not mean the write survives a reload on `memory://`: it means the
   write is in the log and will be sent. It rejects with `EmitError` when the write was not stored

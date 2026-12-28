@@ -1,0 +1,123 @@
+// The coordinator's log, indexed by intent id and by entity. A flush changes one intent of one entity
+// at a time, so it looks that entity's writes up instead of walking the log for each write it sends.
+// The transitions stay those of `machine.ts`: they take the part of the log that is one entity's.
+
+import type { IntentId } from '@statebloom/core';
+import type { Intent } from '@statebloom/boundaries';
+import { entityKey } from '../id-key.js';
+import type { IntentLog } from './machine.js';
+
+/** An intent log that is read and replaced whole, or by entity. */
+export interface LogIndex<V extends object> {
+  readonly base: IntentLog<V>['base'];
+  readonly conflicts: IntentLog<V>['conflicts'];
+  /** The intent `id`, or undefined when the log does not hold it. */
+  get(id: IntentId): Intent<Partial<V>> | undefined;
+  /**
+   * The whole log, an immutable value. Reading it after an `update` lists every intent again, and so
+   * does the next `get`, `of` or `update` after it was set.
+   */
+  log: IntentLog<V>;
+  /** The log with the intents of the entity `key` (its `rowKey`) alone, in log order. */
+  of(key: string): IntentLog<V>;
+  readonly rejects: IntentLog<V>['rejects'];
+  /** The number of intents in `queued` and in `pending`. */
+  unanswered(): Readonly<Counts>;
+  /**
+   * Replaces the intents of the entity `key`, and the notices, with what `step` makes of `of(key)`. It
+   * neither adds nor removes an intent and leaves `base` alone.
+   */
+  update(key: string, step: (log: IntentLog<V>) => IntentLog<V>): void;
+}
+
+interface Counts {
+  pending: number;
+  queued: number;
+}
+
+interface Indexes<V> {
+  readonly byEntity: Map<string, ReadonlyArray<Intent<Partial<V>>>>;
+  /** In log order: replacing the value of a key keeps its place. */
+  readonly byId: Map<IntentId, Intent<Partial<V>>>;
+  readonly counts: Counts;
+}
+
+function count(counts: Counts, it: Intent<unknown>, by: 1 | -1): void {
+  if (it.status === 'queued' || it.status === 'pending') counts[it.status] += by;
+}
+
+export function createLogIndex<V extends object>(initial: IntentLog<V>): LogIndex<V> {
+  let { base, conflicts, rejects } = initial;
+  // The intents as a list, as indexes, or both. Each is made from the other when it is asked for.
+  let intents: IntentLog<V>['intents'] | undefined = initial.intents;
+  let whole: IntentLog<V> | undefined = initial;
+  let built: Indexes<V> | undefined;
+
+  function indexes(): Indexes<V> {
+    if (built !== undefined) return built;
+    const byEntity = new Map<string, Array<Intent<Partial<V>>>>();
+    const byId: Indexes<V>['byId'] = new Map();
+    const counts: Counts = { pending: 0, queued: 0 };
+    for (const it of intents ?? []) {
+      const key = entityKey(it);
+      const own = byEntity.get(key);
+      if (own === undefined) byEntity.set(key, [it]);
+      else own.push(it);
+      byId.set(it.id, it);
+      count(counts, it, 1);
+    }
+    built = { byEntity, byId, counts };
+    return built;
+  }
+
+  function of(key: string): IntentLog<V> {
+    return { base, intents: indexes().byEntity.get(key) ?? [], conflicts, rejects };
+  }
+
+  return {
+    get base() {
+      return base;
+    },
+    get conflicts() {
+      return conflicts;
+    },
+    get rejects() {
+      return rejects;
+    },
+    get log() {
+      intents ??= [...indexes().byId.values()];
+      whole ??= { base, intents, conflicts, rejects };
+      return whole;
+    },
+    set log(next) {
+      ({ base, conflicts, intents, rejects } = next);
+      whole = next;
+      built = undefined;
+    },
+    get: (id) => indexes().byId.get(id),
+    of,
+    unanswered() {
+      if (built !== undefined) return built.counts;
+      const counts: Counts = { pending: 0, queued: 0 };
+      for (const it of intents ?? []) count(counts, it, 1);
+      return counts;
+    },
+    update(key, step) {
+      const before = of(key);
+      const after = step(before);
+      if (after === before) return;
+      const { byEntity, byId, counts } = indexes();
+      byEntity.set(key, after.intents);
+      for (const it of after.intents) {
+        const held = byId.get(it.id);
+        if (held === undefined || held === it) continue;
+        count(counts, held, -1);
+        count(counts, it, 1);
+        byId.set(it.id, it);
+      }
+      ({ conflicts, rejects } = after);
+      intents = undefined;
+      whole = undefined;
+    },
+  };
+}

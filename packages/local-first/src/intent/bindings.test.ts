@@ -16,6 +16,7 @@ import {
 } from './coordinator.js';
 import {
   bootCoordinator,
+  createDispatchingSubmitPort,
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
@@ -27,7 +28,7 @@ import {
 } from './bindings.js';
 import { createLog, type ServerResult, type SyncBaseEntry } from './machine.js';
 import { readQuarantinedIntents } from './quarantine.js';
-import { rowKey } from '../id-key.js';
+import { idKey, rowKey } from '../id-key.js';
 import type { IntentPersistence } from './store.js';
 import { createPgliteIntentPersistence, loadConflicts, loadIntents, loadRejects } from './store.js';
 import { ensureIntentsTable } from './table.js';
@@ -190,24 +191,33 @@ describe('toServerResult', () => {
     ];
     for (const [status, body] of bodies) {
       const response: MutationResponse = { status, body };
-      expect(toServerResult(response, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual(
-        { type: 'retry', retryAfterMs: 2000 }
-      );
+      expect(
+        toServerResult(response, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
     }
+  });
+
+  it('only a 429 stops the other writes too', () => {
+    const limited = [408, 429, 502, 503, 504].filter((status) => {
+      const result = toServerResult({ status, body: {} }, fakeAdapter(), { allowConflict: true });
+      return result.type === 'retry' && result.rateLimited === true;
+    });
+    expect(limited).toEqual([429]);
   });
 
   it('a retryable status carries its parsed Retry-After, else the default delay', () => {
     for (const status of [408, 429, 502, 503, 504]) {
       const parsed: MutationResponse = { status, body: {}, retryAfterMs: 7000 };
-      expect(toServerResult(parsed, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual({
-        type: 'retry',
-        retryAfterMs: 7000,
-      });
+      expect(
+        toServerResult(parsed, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 7000 });
       const absent: MutationResponse = { status, body: {} };
-      expect(toServerResult(absent, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual({
-        type: 'retry',
-        retryAfterMs: 2000,
-      });
+      expect(
+        toServerResult(absent, fakeAdapter(), { allowConflict: true }),
+        `${status}`
+      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
     }
   });
 
@@ -475,6 +485,61 @@ describe('bootCoordinator', () => {
     });
     await coordinator.flush();
     expect(scheduleRetry).toHaveBeenCalledWith(expect.any(Function), 7);
+  });
+
+  it('gives up a request at submitTimeoutMs and cancels it through the signal of send', async () => {
+    vi.useFakeTimers();
+    try {
+      const empty = async () => ({ rows: [] });
+      const engine: PgliteEngine = {
+        close: async () => {},
+        exec: async () => {},
+        query: empty,
+        transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
+      };
+      const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
+      let signal: AbortSignal | undefined;
+      const port = createHttpIntentSubmitPort<Task>({
+        mutation: {
+          createAuditLabel: 'task.create',
+          createPath: () => '/tasks',
+          readConflict: () => undefined,
+          readRevision: () => 2,
+          updatePath: () => '/tasks/1',
+        },
+        send: (request) => {
+          signal = request.signal;
+          return Promise.withResolvers<MutationResponse>().promise;
+        },
+        workspaceId,
+      });
+      const coordinator = await bootCoordinator<Task, string>({
+        entities: ENTITIES,
+        userId: 'user-1',
+        engine,
+        submit: createDispatchingSubmitPort(port, {}),
+        submitTimeoutMs: 1000,
+        workspaceId,
+      });
+      await coordinator.emit({
+        id: asIntentId('aaaaaaaa-1111-4111-8111-111111111111'),
+        entityTable: 'tasks',
+        entityId: asEntityId(TASK),
+        change: { status: 'done' },
+        expectedRevision: 1,
+        auditLabel: 'task.status.update',
+        ts: 1,
+      });
+      const flushing = coordinator.flush();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await flushing;
+      expect(signal?.aborted).toBe(true);
+      expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['queued']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hands onSubmitError and retryAttemptCap to the coordinator it boots', async () => {
@@ -1205,6 +1270,7 @@ describe('an answer that is not stored', () => {
 describe('a dismissal the store does not take', () => {
   const FIRST = asIntentId('11111111-4444-4111-8111-111111111111');
   const HELD = asIntentId('22222222-4444-4111-8111-111111111111');
+  const BESIDE = asIntentId('33333333-4444-4111-8111-111111111111');
   const edit = (id: IntentId, title: string, ts: number) => ({
     id,
     entityTable: 'tasks',
@@ -1248,9 +1314,12 @@ describe('a dismissal the store does not take', () => {
     const gate = Promise.withResolvers<void>();
     const gated = gatedDelete(engine, gate.promise);
     const sent: string[] = [];
+    // The attempt at FIRST counts, since the server confirms another write in the same flush.
     const submit: IntentSubmitPort<Task>['submit'] = async (intent) => {
       sent.push(intent.id);
-      return { type: 'retry', retryAfterMs: 0 };
+      return intent.id === BESIDE
+        ? { type: 'ack', serverRevision: 2, rebaseSiblings: true }
+        : { type: 'retry', retryAfterMs: 0 };
     };
     const coordinator = await bootCoordinator<Task, string>({
       entities: ENTITIES,
@@ -1263,8 +1332,9 @@ describe('a dismissal the store does not take', () => {
       workspaceId: WS,
     });
     await coordinator.emit(edit(FIRST, 'mine', 1));
+    await coordinator.emit({ ...edit(BESIDE, 'other', 2), entityId: asEntityId(OTHER) });
     await coordinator.flush();
-    await coordinator.emit(edit(HELD, 'later', 2));
+    await coordinator.emit(edit(HELD, 'later', 3));
     expect(coordinator.listRejects().map((it) => it.reason)).toEqual(['unanswered']);
     const told: number[] = [];
     coordinator.subscribeSyncState((state) => told.push(state.rejects.length));
@@ -1287,14 +1357,14 @@ describe('a dismissal the store does not take', () => {
     await expect(again).rejects.toThrow('disk full');
     await synced;
     await coordinator.flush();
-    expect(sent).toEqual([FIRST]);
+    expect(sent).toEqual([FIRST, BESIDE]);
     expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([FIRST]);
     expect(told).not.toContain(0);
-    expect(await ids(engine)).toEqual([FIRST, HELD]);
+    expect(await ids(engine)).toEqual([FIRST, BESIDE, HELD]);
 
     await coordinator.discardUnanswered(FIRST);
     expect(coordinator.listRejects()).toEqual([]);
-    expect(await ids(engine)).toEqual([HELD]);
+    expect(await ids(engine)).toEqual([BESIDE, HELD]);
     const deletes = gated.deletes.count;
     await coordinator.discardUnanswered(FIRST); // gone: nothing to do
     expect(gated.deletes.count).toBe(deletes);
@@ -2057,6 +2127,37 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     await engine.close();
   });
 
+  // The record of such a feed's snapshot is never closed, so it must not grow with the table.
+  it('holds no id of the rows a snapshot delivers when no create was confirmed before it', async () => {
+    const { engine, sink } = await setup(ackAt(1));
+    await sink.applyChanges('tasks', [{ op: 'reset' }]);
+    const add = vi.spyOn(Set.prototype, 'add');
+    try {
+      for (const id of [OTHER, COMMENT, TASK]) {
+        await sink.applyChanges('tasks', [{ op: 'upsert', row: row(id, 1) }]);
+      }
+      const added = add.mock.calls.map(([value]) =>
+        typeof value === 'string' ? idKey(value) : ''
+      );
+      for (const id of [OTHER, COMMENT, TASK]) expect(added).not.toContain(idKey(id));
+    } finally {
+      add.mockRestore();
+    }
+    await engine.close();
+  });
+
+  it('collects a create the snapshot delivered and the feed then deleted', async () => {
+    const { coordinator, engine, sink, statuses } = await setup(ackAt(2));
+    await coordinator.emit(create(CREATE_ID));
+    await coordinator.flush();
+    // The row is older than the create's answer, so only the snapshot can tell that the row is gone.
+    await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row(TASK, 1) }]);
+    expect(statuses()).toEqual(['confirmed']);
+    await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }, { op: 'snapshot-end' }]);
+    expect(await durableIds(engine)).toEqual([]);
+    await engine.close();
+  });
+
   it('a second reset before the marker starts the snapshot again', async () => {
     // Acknowledged at revision 2, so the first snapshot's row at revision 1 does not let it go.
     const { coordinator, engine, sink, statuses } = await setup(ackAt(2));
@@ -2170,6 +2271,64 @@ describe('createSyncBackSink and the end of a snapshot', () => {
       await engine.close();
     }
   );
+});
+
+// A page may write a UUID in another spelling than the column that prints it for the feed.
+describe('createSyncBackSink and the spelling of an id', () => {
+  const LOWER = '33333333-3333-1333-8333-aaaaaaaaaaaa';
+  const UPPER = LOWER.toUpperCase();
+  const row = (id: string) => ({ id, revision: 1, status: 'open', title: 'new' });
+
+  /** A sink over a coordinator that holds the create of `id`, confirmed at `serverRevision`. */
+  async function confirmed(id: string, serverRevision: number) {
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
+      workspaceId: WS,
+      persistence: { write: async () => {} },
+      submit: { submit: async () => ({ type: 'ack', serverRevision, rebaseSiblings: true }) },
+    });
+    await coordinator.emit({
+      id: CREATE_ID,
+      entityTable: 'tasks',
+      entityId: asEntityId(id),
+      change: { status: 'open', title: 'new' },
+      expectedRevision: 0,
+      auditLabel: 'task.create',
+      ts: 1,
+    });
+    await coordinator.flush();
+    const base: SyncSink = { applyChanges: async () => {} };
+    const sink = createSyncBackSink<Task>(base, coordinator, { overlayTable: 'tasks' });
+    return { coordinator, sink };
+  }
+
+  it.each([
+    ['upper', 'lower', UPPER, LOWER],
+    ['lower', 'upper', LOWER, UPPER],
+  ])(
+    'a snapshot keeps the row of an entity written in %s case and delivered in %s case',
+    async (_page, _feed, written, delivered) => {
+      const { coordinator, sink } = await confirmed(written, 1);
+      await sink.applyChanges('tasks', [
+        { op: 'reset' },
+        { op: 'upsert', row: row(delivered) },
+        { op: 'snapshot-end' },
+      ]);
+      expect(coordinator.project('tasks', asEntityId(written))).toMatchObject({
+        optimistic: false,
+        revision: 1,
+      });
+    }
+  );
+
+  it('a row delivered after a delete in the other spelling keeps the create the row is older than', async () => {
+    const { coordinator, sink } = await confirmed(LOWER, 2);
+    await sink.applyChanges('tasks', [
+      { op: 'delete', key: { id: LOWER } },
+      { op: 'upsert', row: row(UPPER) },
+    ]);
+    expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed']);
+  });
 });
 
 // The feed delivers the delete of an entity while its create is still on the wire. The server then

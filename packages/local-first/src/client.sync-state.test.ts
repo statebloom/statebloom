@@ -84,7 +84,7 @@ function harness() {
             coordinator = await bootCoordinator<Note, string>({
               engine,
               schema: SCHEMA,
-              retryAttemptCap: 2,
+              retryAttemptCap: 1,
               scheduleRetry: (fn) => due.push(fn),
               submit: {
                 submit: () => {
@@ -202,6 +202,18 @@ const listed = (pending: number, rejects: string[] = [], retrying: string[] = []
 });
 
 /**
+ * Runs the coordinator's delayed re-flush, in which the server sheds the retrying write `id` again and
+ * confirms another: such an attempt counts, so `id` is surfaced as unanswered.
+ */
+async function surface(actor: StoreHandle<string>, seen: Watched, t: Server, id: string) {
+  const beside = `0${id.slice(1)}`;
+  await actor.emit({ ...note(beside), entityId: beside });
+  t.verdicts.push(RETRY, ACK);
+  t.due.shift()?.();
+  await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1, [`${id}:unanswered`])));
+}
+
+/**
  * Makes a refused write, an unanswered write that is retried, and an unanswered write that is
  * discarded, through `actor`'s handle, and checks each step in what `seen` receives. `due` runs the
  * coordinator's delayed re-flush, which sends a write without any request from a tab.
@@ -221,9 +233,7 @@ async function rejectRetryDiscard(actor: StoreHandle<string>, seen: Watched, t: 
   t.verdicts.push(RETRY);
   actor.flush();
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1, [], [`${W2}:1`])));
-  t.verdicts.push(RETRY);
-  t.due.shift()?.();
-  await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1, [`${W2}:unanswered`])));
+  await surface(actor, seen, t, W2);
   actor.retryUnanswered(W2);
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1)));
   t.verdicts.push(ACK);
@@ -234,9 +244,7 @@ async function rejectRetryDiscard(actor: StoreHandle<string>, seen: Watched, t: 
   t.verdicts.push(RETRY);
   actor.flush();
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1, [], [`${W3}:1`])));
-  t.verdicts.push(RETRY);
-  t.due.shift()?.();
-  await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1, [`${W3}:unanswered`])));
+  await surface(actor, seen, t, W3);
   actor.discardUnanswered(W3);
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
 }
@@ -308,9 +316,7 @@ describe('StoreHandle sync state', () => {
     t.verdicts.push(RETRY);
     c.store.flush();
     await vi.waitFor(() => expect(seenC.latest()).toEqual(listed(1, [], [`${W2}:1`])));
-    t.verdicts.push(RETRY);
-    t.due.shift()?.();
-    await vi.waitFor(() => expect(seenC.latest()).toEqual(listed(1, [`${W2}:unanswered`])));
+    await surface(c.store, seenC, t, W2);
     await vi.waitFor(() => expect(seenB.latest()).toEqual(listed(1, [`${W2}:unanswered`])));
 
     // Tab B takes the lock and boots its own coordinator, which loads the write as queued and

@@ -35,8 +35,8 @@ export interface ConflictResolution<V> {
 /**
  * Turn a recorded conflict into a resolution view: diff the intent's attempted change
  * against the authoritative server value (keeping only fields that actually diverge) and
- * compute the revision gap. Equality is by `Object.is` — a field set to the value the
- * server already holds is not a conflict.
+ * compute the revision gap. A field set to the value the server already holds is not a conflict:
+ * arrays and objects are compared by what they hold, whatever the order of an object's keys.
  */
 export function resolveConflict<V extends object>(
   conflict: IntentConflict<V>
@@ -46,7 +46,7 @@ export function resolveConflict<V extends object>(
     const attempted = conflict.change[field];
     // A persisted conflict may hold no server value; every field of it then reads as absent.
     const current = (conflict.serverValue as V | null | undefined)?.[field] as V[typeof field];
-    if (!Object.is(attempted, current)) fields.push({ field, attempted, current });
+    if (!sameJson(attempted, current)) fields.push({ field, attempted, current });
   }
   return {
     intentId: conflict.intentId,
@@ -57,6 +57,21 @@ export function resolveConflict<V extends object>(
     fields,
     error: conflictError(conflict.entityId, conflict.expectedRevision, conflict.serverRevision),
   };
+}
+
+/** Whether two JSON values are equal. `jsonb` does not keep key order, so it does not count. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const entries = Object.entries(a);
+  return (
+    entries.length === Object.keys(b).length &&
+    entries.every(
+      ([key, value]) =>
+        Object.hasOwn(b, key) && sameJson(value, (b as Record<string, unknown>)[key])
+    )
+  );
 }
 
 /** All recorded conflicts in the log, as resolution views (most-recent order preserved). */

@@ -40,6 +40,7 @@ import {
 } from './machine.js';
 import {
   createWritePathCoordinator,
+  DEFAULT_RETRY_AFTER_MS,
   findInternals,
   internalsOf,
   type IntentSubmitPort,
@@ -61,6 +62,7 @@ import {
 } from '../revocation.js';
 import type { OfflineLimit } from '../offline-limit.js';
 import type { TraceSettings } from '../trace.js';
+import { idKey } from '../id-key.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
 import { ensureIntentsTable } from './table.js';
 import { DROP_STAGED_ROWS } from '../store-tables.js';
@@ -77,11 +79,6 @@ export interface MutationResponse {
   status: number;
 }
 
-/** Fallback when a retryable response (a 503 shed, or a 408/429/502/503/504) carries no parsed
- * `Retry-After`: a client-side default keeps the retry loop bounded and legible rather than
- * defaulting to "no delay". */
-const DEFAULT_RETRY_AFTER_MS = 2000;
-
 /** Statuses that mean "the server did not evaluate this write": a timeout, a rate limit,
  * a gateway failure, or an unavailable service. The write is replayed, never reverted. */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
@@ -91,6 +88,8 @@ export type MutationSender = (request: {
   body: Record<string, unknown>;
   method: 'PATCH' | 'POST';
   path: string;
+  /** Aborted when the coordinator gives the request up: pass it to `fetch`. */
+  signal?: AbortSignal;
 }) => Promise<MutationResponse>;
 
 export interface HttpSubmitPortOptions {
@@ -150,7 +149,8 @@ export interface EntityMutationAdapter {
  * | 2xx without a readable revision         | `reject` (cannot advance on an unknown revision)    |
  * | 409 with a readable conflict snapshot   | `conflict` when `opts.allowConflict`, else `reject` |
  * | 503 `service_overloaded`        | `retry`                                             |
- * | 408, 429, 502, 503 without code, 504    | `retry`                                             |
+ * | 429                                     | `retry` with `rateLimited`                          |
+ * | 408, 502, 503 without code, 504         | `retry`                                             |
  * | 401                                     | never reaches this table: `submit` throws it        |
  * | 400, 404, 410, 413, 422, 500, other 4xx | `reject`                                            |
  *
@@ -189,7 +189,11 @@ export function toServerResult<V>(
   }
 
   if (RETRYABLE_STATUSES.has(response.status)) {
-    return { type: 'retry', retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS };
+    return {
+      type: 'retry',
+      retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
+      ...(response.status === 429 && { rateLimited: true }),
+    };
   }
 
   const conflict =
@@ -218,8 +222,9 @@ export function toServerResult<V>(
  * idempotent against retries. The server's verdict becomes a ServerResult the machine applies: ack
  * advances to the returned revision, a revision mismatch surfaces the authoritative snapshot as a
  * conflict (never silently applied, invariant I4), a transient status retries (see
- * `toServerResult`), and any other refusal rejects, including an `options.mutation` callback that
- * throws. A rejection from `send` propagates, as a transport failure the coordinator requeues; so
+ * `toServerResult`), and any other refusal rejects. An `options.mutation` callback that throws, and a
+ * 2xx response in which it reads no revision, reject too, and are logged with `console.error`. A
+ * rejection from `send` propagates, as a transport failure the coordinator requeues; so
  * does a 401: the server never evaluated the write, so it stays queued instead of being
  * reverted. The entity-specific routing/envelope lives in `options.mutation`; the mapping from HTTP
  * outcome to ServerResult is `toServerResult` above.
@@ -229,7 +234,7 @@ export function createHttpIntentSubmitPort<V extends object>(
 ): IntentSubmitPort<V> {
   const { send, workspaceId, mutation } = options;
   return {
-    async submit(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
+    async submit(it: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>> {
       // A create intent POSTs the full entity: `entityId` is the client-assigned id so the
       // synced row reconciles to the same intent; `intent_id` keeps the replay idempotent.
       // Everything else is a field update PATCH against an existing entity.
@@ -254,24 +259,42 @@ export function createHttpIntentSubmitPort<V extends object>(
             body: { ...change, expected_revision: it.expectedRevision, intent_id: it.id },
           };
         }
-      } catch {
+      } catch (error) {
+        reportAdapter(create ? 'createPath' : 'updatePath', it.auditLabel, error);
         return { type: 'reject' };
       }
       if (request === undefined) return { type: 'reject' };
-      const response = await send(request);
+      const response = await send(signal === undefined ? request : { ...request, signal });
       // An expired session is not a refusal of this write. Thrown outside the try below so
       // it reaches the coordinator's requeue path instead of becoming a reject.
       if (response.status === 401) {
         throw new Error('mutation not delivered: 401 Unauthorized (session expired)');
       }
+      const accepted = response.status >= 200 && response.status < 300;
       try {
         // Creates never carry expected_revision, so a 409 conflict cannot occur there.
-        return toServerResult<V>(response, mutation, { allowConflict: !create });
-      } catch {
+        const result = toServerResult<V>(response, mutation, { allowConflict: !create });
+        if (!accepted || result.type !== 'reject') return result;
+        throw new Error(`no revision in a response of status ${response.status}`);
+      } catch (error) {
+        reportAdapter(accepted ? 'readAck or readRevision' : 'readConflict', it.auditLabel, error);
         return { type: 'reject' };
       }
     },
   };
+}
+
+/**
+ * Logs a failure of one of the application's `callbacks`: it lists as refused a write the server may
+ * have accepted, and nothing else would say why. Without the write's change and the response's body.
+ */
+function reportAdapter(callbacks: string, auditLabel: string, error: unknown): void {
+  console.error(
+    '[submit] %s of the mutation adapter failed, so a %s write is listed as refused:',
+    callbacks,
+    auditLabel,
+    error
+  );
 }
 
 /**
@@ -286,9 +309,9 @@ export function createDispatchingSubmitPort<V extends object>(
   byTable: Readonly<Record<string, IntentSubmitPort<V>>>
 ): IntentSubmitPort<V> {
   return {
-    submit(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
+    submit(it: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>> {
       const own = Object.hasOwn(byTable, it.entityTable) ? byTable[it.entityTable] : undefined;
-      return (own ?? fallback).submit(it);
+      return (own ?? fallback).submit(it, signal);
     },
   };
 }
@@ -335,13 +358,16 @@ type AlsoWrite = Parameters<TransactionalSyncSink['applyChangesWith']>[2];
 
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
-  /** The entities the snapshot has delivered so far. */
-  readonly delivered: Set<EntityId>;
   /**
-   * The table's entities whose create was confirmed when the `reset` arrived: the creates the
-   * completed snapshot may collect.
+   * The table's entities whose create was confirmed when the `reset` arrived, by `idKey`: the creates
+   * the completed snapshot may collect.
    */
-  readonly eligible: ReadonlySet<EntityId>;
+  readonly eligible: ReadonlyMap<string, EntityId>;
+  /**
+   * The keys of `eligible` the snapshot has not delivered so far. A feed may never send
+   * `snapshot-end`, so nothing is kept of the other rows it delivers.
+   */
+  readonly missing: Set<string>;
 }
 
 /**
@@ -355,9 +381,9 @@ interface SnapshotTracking {
  * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
  * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
  * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
- * continue in later batches, so an entity missing from this one may still arrive. The sink records the
- * entities the snapshot delivers, and its `snapshot-end` collects the confirmed intents of every
- * entity whose create was confirmed before the `reset` arrived and that the snapshot did not
+ * continue in later batches, so an entity missing from this one may still arrive. The sink records
+ * which of the creates confirmed before the `reset` arrived the snapshot delivers, and its
+ * `snapshot-end` collects the confirmed intents of every entity whose create it did not
  * deliver, as a delete would. The record is in memory: after a reload, or a second `reset`, only a
  * snapshot that a `reset` since then started is judged (see `RowChange`). Other tables pass
  * straight through. The overlaid table is the caller's to name (`overlayTable`).
@@ -416,54 +442,57 @@ export function createSyncBackSink<V extends object>(
   }
 
   /** The creates a snapshot in `changes` may collect: those confirmed when its `reset` arrives. */
-  function eligibleIn(changes: ReadonlyArray<RowChange>): ReadonlySet<EntityId> {
+  function eligibleIn(changes: ReadonlyArray<RowChange>): SnapshotTracking['eligible'] {
     return changes.some((change) => change.op === 'reset')
-      ? (own?.confirmedCreates(entityTable) ?? new Set())
-      : new Set();
+      ? (own?.confirmedCreates(entityTable) ?? new Map())
+      : new Map();
   }
 
   // Applies a batch of the overlaid table, or a chunk of one. `store` writes the rows. `also` is what a
   // sink around this one adds to the transaction, so only when `base` has one.
   async function adopt(
     changes: ReadonlyArray<RowChange>,
-    eligible: ReadonlySet<EntityId>,
+    eligible: SnapshotTracking['eligible'],
     store: (also?: AlsoWrite) => Promise<void>,
     also?: AlsoWrite,
     since?: number
   ): Promise<void> {
     // Read the batch in order: the snapshot it continues or starts, the entities it leaves
     // deleted, and those a snapshot it completes did not deliver. A `reset` empties the table,
-    // so what came before it in the batch no longer counts.
+    // so what came before it in the batch no longer counts. Ids are compared by `idKey`: the page
+    // may have written a UUID in another spelling than the feed prints.
     let tracking = snapshot;
-    const deleted = new Set<EntityId>();
-    const omitted = new Set<EntityId>();
+    const deleted = new Map<string, EntityId>();
+    const omitted = new Map<string, EntityId>();
     for (const change of changes) {
       switch (change.op) {
         case 'reset':
-          tracking = { delivered: new Set(), eligible };
+          tracking = { eligible, missing: new Set(eligible.keys()) };
           deleted.clear();
           omitted.clear();
           break;
         case 'snapshot-end':
           if (tracking !== undefined) {
-            const { delivered } = tracking;
-            for (const id of tracking.eligible) if (!delivered.has(id)) omitted.add(id);
+            const { missing } = tracking;
+            for (const [key, id] of tracking.eligible) if (missing.has(key)) omitted.set(key, id);
           }
           tracking = undefined;
           break;
         case 'upsert': {
           const id = syncedId(change.row, idColumn);
           if (id === undefined) break;
-          tracking?.delivered.add(id);
-          deleted.delete(id);
-          omitted.delete(id);
+          const key = idKey(id);
+          tracking?.missing.delete(key);
+          deleted.delete(key);
+          omitted.delete(key);
           break;
         }
         case 'delete': {
           const id = syncedId(change.key, idColumn);
           if (id === undefined) break;
-          tracking?.delivered.delete(id);
-          deleted.add(id);
+          const key = idKey(id);
+          if (tracking?.eligible.has(key)) tracking.missing.add(key);
+          deleted.set(key, id);
           break;
         }
       }
@@ -493,7 +522,9 @@ export function createSyncBackSink<V extends object>(
       ];
     });
     // An entity a completed snapshot omitted is gone from the server's feed, as if deleted.
-    for (const entityId of omitted) entries.push({ entityId, entityTable, deleted: true });
+    for (const entityId of omitted.values()) {
+      entries.push({ entityId, entityTable, deleted: true });
+    }
     if (unusable > 0) {
       console.warn(
         `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string or integer "${idColumn}" or a numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
@@ -513,7 +544,7 @@ export function createSyncBackSink<V extends object>(
       snapshot = tracking;
       return;
     }
-    const gone = new Set([...deleted, ...omitted]);
+    const gone = new Set([...deleted.values(), ...omitted.values()]);
     if (gone.size > 0) await own?.collectCreates(entityTable, gone);
     // The rows first, then the other intents: a query between the two writes sees base or overlay
     // and never neither, which would flicker the row to empty (I1/I5). The entities whose creates
@@ -745,6 +776,10 @@ export interface BootBaseOptions<V extends object> {
   scheduleRetry?: (fn: () => void, delayMs: number) => void;
   submit: IntentSubmitPort<V>;
   /**
+   * Passed on as {@link CoordinatorOptions.submitTimeoutMs}. Absent: `DEFAULT_SUBMIT_TIMEOUT_MS`.
+   */
+  submitTimeoutMs?: number;
+  /**
    * Take over a store that belongs to another user: the application's explicit choice after a boot
    * failed with `StoreOwnerError`. In the schema transaction, every table of `schema` and of the
    * store's earlier schema versions, the intent quarantine and the owner stamp are dropped, that
@@ -802,6 +837,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     retryAttemptCap,
     scheduleRetry,
     schema,
+    submitTimeoutMs,
     takeOver,
     trace,
     userId,
@@ -861,6 +897,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     ...(onSubmitError ? { onSubmitError } : {}),
     ...(retryAttemptCap === undefined ? {} : { retryAttemptCap }),
     ...(scheduleRetry ? { scheduleRetry } : {}),
+    ...(submitTimeoutMs === undefined ? {} : { submitTimeoutMs }),
     ...(trace ? { trace } : {}),
   });
   // A write sent before the revocation is sent again, and its answer may hold a row of the project.
