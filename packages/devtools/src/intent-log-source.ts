@@ -19,6 +19,7 @@
 import type { EntityId } from '@statebloom/core';
 import {
   rowKey,
+  stepCount,
   type InspectedIntent,
   type IntentLog,
   type LocalStore,
@@ -35,6 +36,8 @@ export interface FullIntentLogSource<V extends object> {
   readonly fidelity: 'full';
   /** The current log. Truncate with `logAtStep` + reconcile with `project` for value-at-step. */
   getLog(): IntentLog<V>;
+  /** The number of steps of the log, without building it. */
+  stepCount(): number;
   /** Fires whenever the log changes (a new intent was appended); returns an unsubscribe. */
   subscribe(onChange: () => void): () => void;
 }
@@ -86,6 +89,7 @@ export function localStoreIntentLogSource<V extends object>(
   return {
     fidelity: 'full',
     getLog: () => store.logAt(store.stepCount()),
+    stepCount: () => store.stepCount(),
     subscribe: (onChange) => store.subscribe(() => onChange()),
   };
 }
@@ -98,6 +102,7 @@ export function staticIntentLogSource<V extends object>(log: IntentLog<V>): Full
   return {
     fidelity: 'full',
     getLog: () => log,
+    stepCount: () => stepCount(log),
     subscribe: () => () => {},
   };
 }

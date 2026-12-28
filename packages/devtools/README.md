@@ -87,6 +87,10 @@ which exist only in development builds: a production build never creates the reg
 the nodes cost one `!== undefined` check at creation and nothing on a read or a write
 (`signal-graph-inspect.prod-bundle.node.test.ts` in `@statebloom/view` checks this).
 
+A closed time-travel panel does not subscribe to its `IntentLogSource`, so it costs the store
+nothing. A source you write yourself for a local log (`fidelity: 'full'`) provides `getLog()`,
+`stepCount()` and `subscribe()`.
+
 ## Keyboard
 
 The inspector (⌥⇧I), the signal graph (⌥⇧G) and the time-travel panel (⌥⇧T) move focus into
