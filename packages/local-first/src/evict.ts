@@ -13,7 +13,7 @@ import type { PgliteTransaction } from './engine.js';
 import { evictHeldWrites, projectNamer, type EvictedEntity } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
 import { clearQuarantine } from './intent/quarantine.js';
-import { DROP_STAGED_ROWS, dropRetiredTables, quoteIdent } from './store-tables.js';
+import { DROP_STAGED_ROWS, dropRetiredTables, quoteIdent, quoteLiteral } from './store-tables.js';
 
 /**
  * Project-granular eviction.
@@ -189,15 +189,17 @@ function inProject(
   params: Params
 ): string {
   const read = (column: string): string =>
-    source === 'rows' ? `"${column}"::text` : `change->>'${column}'`;
+    source === 'rows' ? `${quoteIdent(column)}::text` : `change->>${quoteLiteral(column)}`;
   const viaPivot = (column: string, pivot: ProjectPivot): string => {
-    const id = `"${pivot.idColumn}"`;
+    const id = quoteIdent(pivot.idColumn);
     // Two synced columns compare as they are; a payload may spell the id differently.
     const [key, pivotKey] =
-      source === 'rows' ? [`"${column}"`, id] : [sqlIdKey(read(column)), sqlIdKey(`${id}::text`)];
-    const project = params.isAnyOf(`"${pivot.projectColumn}"::text`, [evicted.project]);
+      source === 'rows'
+        ? [quoteIdent(column), id]
+        : [sqlIdKey(read(column)), sqlIdKey(`${id}::text`)];
+    const project = params.isAnyOf(`${quoteIdent(pivot.projectColumn)}::text`, [evicted.project]);
     const unsynced = params.isAnyOf(read(column), evicted.pivots.get(pivot) ?? []);
-    return `(${key} IN (SELECT ${pivotKey} FROM "${pivot.table}" WHERE ${project}) OR ${unsynced})`;
+    return `(${key} IN (SELECT ${pivotKey} FROM ${quoteIdent(pivot.table)} WHERE ${project}) OR ${unsynced})`;
   };
   switch (resolution.kind) {
     case 'self':
@@ -227,10 +229,10 @@ async function dropSynced(
   idColumn: string
 ): Promise<void> {
   if (keys.size === 0) return;
-  const id = `"${idColumn}"::text`;
+  const id = `${quoteIdent(idColumn)}::text`;
   const params = new Params();
   const synced = await tx.query<{ id: string }>(
-    `SELECT ${id} AS id FROM "${table}" WHERE ${params.isAnyOf(id, [...keys])}`,
+    `SELECT ${id} AS id FROM ${quoteIdent(table)} WHERE ${params.isAnyOf(id, [...keys])}`,
     params.values
   );
   for (const row of synced.rows) keys.delete(idKey(row.id));
@@ -268,7 +270,7 @@ async function unsyncedPivots(
     if (!('pivot' in resolution) || pivots.has(resolution.pivot)) continue;
     const { pivot } = resolution;
     const creates = await createsOf(tx, pivot.table, (params) =>
-      params.isAnyOf(`change->>'${pivot.projectColumn}'`, [project])
+      params.isAnyOf(`change->>${quoteLiteral(pivot.projectColumn)}`, [project])
     );
     const keys = new Set([...(held.get(pivot.table) ?? []), ...creates.map(idKey)]);
     await dropSynced(tx, keys, pivot.table, pivot.idColumn);
@@ -295,7 +297,7 @@ async function projectEntities(
     if (key === undefined) continue;
     const ofRows = new Params();
     const rows = await tx.query<{ id: string }>(
-      `SELECT "${key}"::text AS id FROM "${table}" ` +
+      `SELECT ${quoteIdent(key)}::text AS id FROM ${quoteIdent(table)} ` +
         `WHERE ${inProject(resolution, 'rows', evicted, ofRows)}`,
       ofRows.values
     );
@@ -323,8 +325,8 @@ async function projectPivots(
   for (const [pivot, unsynced] of evicted.pivots) {
     const params = new Params();
     const rows = await tx.query<{ id: string }>(
-      `SELECT "${pivot.idColumn}"::text AS id FROM "${pivot.table}" ` +
-        `WHERE ${params.isAnyOf(`"${pivot.projectColumn}"::text`, [evicted.project])}`,
+      `SELECT ${quoteIdent(pivot.idColumn)}::text AS id FROM ${quoteIdent(pivot.table)} ` +
+        `WHERE ${params.isAnyOf(`${quoteIdent(pivot.projectColumn)}::text`, [evicted.project])}`,
       params.values
     );
     pivots.set(pivot, [...unsynced, ...rows.rows.map((row) => row.id)]);
@@ -364,7 +366,7 @@ export async function probeProject(
     const params = new Params();
     const rows = inProject(resolution, 'rows', evicted, params);
     await tx.query(
-      `SELECT ${key === undefined ? '1' : `"${key}"`} FROM "${table}" WHERE ${rows} LIMIT 0`,
+      `SELECT ${key === undefined ? '1' : quoteIdent(key)} FROM ${quoteIdent(table)} WHERE ${rows} LIMIT 0`,
       params.values
     );
   }
@@ -479,7 +481,7 @@ export async function deleteProject(
     if (resolution === undefined) continue;
     const params = new Params();
     const rows = inProject(resolution, 'rows', evicted, params);
-    await tx.query(`DELETE FROM "${table}" WHERE ${rows}`, params.values);
+    await tx.query(`DELETE FROM ${quoteIdent(table)} WHERE ${rows}`, params.values);
   }
   return { entities: [...entities.values()], intents, namesProject };
 }

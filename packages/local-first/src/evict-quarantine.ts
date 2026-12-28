@@ -16,6 +16,7 @@ import type { EvictProjectScopedTables, ProjectPivot } from './evict.js';
 import { idKey, UUID_KEY } from './id-key.js';
 import { deleteQuarantinedIntents, readQuarantinedIntents } from './intent/quarantine.js';
 import { isRecord } from './protocol.js';
+import { quoteIdent } from './store-tables.js';
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
@@ -201,8 +202,8 @@ function ownerQueries(
     `translate(lower(${id}::text), '{}-', '') = ANY($1::text[])`;
   const addOwned = (table: string, id: string, project: string): void => {
     queries.set(
-      `SELECT "${id}"::text AS id, "${project}"::text AS project, NULL::text AS pivot ` +
-        `FROM "${table}" WHERE ${matches(`"${id}"`)}`,
+      `SELECT ${quoteIdent(id)}::text AS id, ${quoteIdent(project)}::text AS project, NULL::text AS pivot ` +
+        `FROM ${quoteIdent(table)} WHERE ${matches(quoteIdent(id))}`,
       { table }
     );
   };
@@ -216,12 +217,14 @@ function ownerQueries(
       addOwned(table, resolution.idColumn, resolution.column);
     }
     if (resolution.kind === 'via-pivot' && resolution.idColumn !== null) {
-      const { column, idColumn, pivot } = resolution;
+      const { pivot } = resolution;
+      const id = `d.${quoteIdent(resolution.idColumn)}`;
+      const key = `d.${quoteIdent(resolution.column)}`;
       queries.set(
-        `SELECT d."${idColumn}"::text AS id, p."${pivot.projectColumn}"::text AS project, ` +
-          `d."${column}"::text AS pivot FROM "${table}" d ` +
-          `LEFT JOIN "${pivot.table}" p ON p."${pivot.idColumn}" = d."${column}" ` +
-          `WHERE ${matches(`d."${idColumn}"`)}`,
+        `SELECT ${id}::text AS id, p.${quoteIdent(pivot.projectColumn)}::text AS project, ` +
+          `${key}::text AS pivot FROM ${quoteIdent(table)} d ` +
+          `LEFT JOIN ${quoteIdent(pivot.table)} p ON p.${quoteIdent(pivot.idColumn)} = ${key} ` +
+          `WHERE ${matches(id)}`,
         { pivot, table }
       );
     }
