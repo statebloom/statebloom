@@ -8,6 +8,7 @@ import {
   installDefineViewHotReload,
   uninstallDefineViewHotReload,
 } from './define-view-hmr.js';
+import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 import { signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
@@ -271,6 +272,106 @@ describe('defineView — declarative content projection', () => {
     expect(el.querySelector('.compact p')).toBe(child); //
     el.compact = false;
     expect(el.querySelector('.roomy p')).toBe(child); //
+  });
+
+  // The capture takes a focused child out of the document, which moves the focus to `body`.
+  describe('a child that has the focus when the view is defined', () => {
+    /** A `<tag>` with a focused input as its content, not yet defined. */
+    function mountFocused(tag: string): { readonly el: HTMLElement; readonly input: HTMLElement } {
+      const el = document.createElement(tag);
+      const input = document.createElement('input');
+      el.append(input);
+      mountElement(el, { parent: document.body });
+      input.focus();
+      expect(document.activeElement).toBe(input);
+      return { el, input };
+    }
+
+    /** Define `tag` with a scheduler that queues its commits here. */
+    function defineScheduled(tag: `${string}-${string}`): Array<() => void> {
+      const flushes: Array<() => void> = [];
+      defineView({
+        tag,
+        schedule: (flush) => flushes.push(flush),
+        state: () => ({}),
+        template: (_s, { content }) => html`<section>${content}</section>`,
+      });
+      return flushes;
+    }
+
+    it('keeps it over the synchronous first commit, and its listener can write what the view reads', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const focused = signal(false);
+      defineView({
+        tag,
+        state: () => ({}),
+        template: (_s, { content }) =>
+          html`<section data-focused=${focused()} @focusin=${() => focused.set(true)}>
+            ${content}
+          </section>`,
+      });
+      expect(document.activeElement).toBe(input);
+      expect(el.querySelector('section')!.dataset['focused']).toBe('true');
+    });
+
+    it('gets it back at a deferred first commit, and only at that one (#752)', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const flushes = defineScheduled(tag);
+      expect(document.activeElement).toBe(document.body);
+      flushes.shift()!();
+      expect(document.activeElement).toBe(input);
+
+      input.blur();
+      (el as HTMLElement & { requestUpdate(): void }).requestUpdate();
+      flushes.shift()!();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('does not take the focus from what the user focused meanwhile', () => {
+      const tag = freshTag();
+      mountFocused(tag);
+      const other = document.createElement('button');
+      mountElement(other, { parent: document.body });
+      const flushes = defineScheduled(tag);
+      other.focus();
+      flushes.shift()!();
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('does not get it back once the view was removed before its first commit', () => {
+      const tag = freshTag();
+      const { el, input } = mountFocused(tag);
+      const flushes = defineScheduled(tag);
+      el.remove();
+      document.body.append(el);
+      flushes.shift()!();
+      expect(el.contains(input)).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('gets it back at the first commit that works, after a first render that threw', async () => {
+      const tag = freshTag();
+      const { input } = mountFocused(tag);
+      const broken = signal(true);
+      expect(() =>
+        surfaceReactionErrors(() =>
+          defineView({
+            tag,
+            state: () => ({}),
+            template: (_s, { content }) => {
+              if (broken()) throw new Error('not yet');
+              return html`<section>${content}</section>`;
+            },
+          })
+        )
+      ).toThrow('not yet');
+      expect(document.activeElement).toBe(document.body);
+      broken.set(false);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(input);
+    });
   });
 
   // A definition registered before the parser reaches the element (a classic/async script in

@@ -150,6 +150,11 @@ interface RenderFailure {
  */
 const connecting = new WeakSet<object>();
 
+/** The descendant of each element that had the focus when the capture took it out of the document,
+ * until the first commit has put it back (see `restoreFocus`) or the element disconnects.
+ * Module-private for the same reason. */
+const focusedContent = new WeakMap<object, HTMLElement>();
+
 /** The disposer of the reaction tracking each element's last deferred commit (see
  * `trackDeferredCommit`). Module-private rather than an instance field, so it adds no reserved
  * input name (`RESERVED_VIEW_FIELDS`). */
@@ -508,11 +513,12 @@ function connectView<
   // callback runs, and one that waited for the parser can have connected meanwhile, when a parent
   // that waited with it took it out and put it back.
   if (el.connected || !el.isConnected || connecting.has(el)) return;
+  const captures = el.capturedContent === undefined;
   // The parser runs `connectedCallback` at the start tag when the definition already exists
   // (registered from a classic/async script in <head>, a cached bundle), before any child has been
   // parsed; capturing then would project nothing, and the parser would append the children after
   // the rendered template. Wait until parsing has passed the element, then connect.
-  if (el.capturedContent === undefined && isBeingParsed(el)) {
+  if (captures && isBeingParsed(el)) {
     waitForParser(el, () => connectView(el, def));
     return;
   }
@@ -534,7 +540,7 @@ function connectView<
   // Reconnect: because capture is one-time and the captured nodes, once placed by a template
   // render, are literal descendants of `this`, an ordinary reconnect (the whole element subtree,
   // captured content included, moving as one unit) needs no special handling and does not
-  // re-capture; the guard (`capturedContent === undefined`) is false by then.
+  // re-capture; `captures` is false by then.
   //
   // Conditional rendering: `inputs.content` is the array of captured nodes, so a template that
   // drops `${content}` (a collapsed panel) and renders it again, or switches between two wrappers,
@@ -546,11 +552,16 @@ function connectView<
   // never this capture block), so a hot-swapped generation renders the original projected content
   // rather than an empty recapture (by then the light DOM has been drained into the template's
   // rendered output, so recapturing would find nothing to move).
-  let focusedContentDescendant: HTMLElement | null = null;
   let firstRenderFailure: RenderFailure | undefined;
   connecting.add(el);
   try {
-    focusedContentDescendant = captureContent(el);
+    if (captures) {
+      // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
+      // every commit of `inputs.content` re-inserts them.
+      el.capturedContent = [...el.childNodes];
+      (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
+      detachContent(el);
+    }
     // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
     // teardown that ran while the element was detached ended the previous one; a disposer registered
     // from here on (by a controller's `hostConnected`, by the generation a hot swap derives) waits
@@ -595,65 +606,44 @@ function connectView<
     // hostConnected), so the nodes must exist by then. Controllers attached later get their acquire
     // edge from `addController` directly.
     el.controllers.connect();
-    // Restore focus after the synchronous render above has committed the captured content (this same
-    // node, per `captureContent`'s comment) back into the document. A no-op whenever nothing was
-    // focused before capture (the common case), and safe for a template that does not render the
-    // captured content at all (`el.contains` is re-checked here, not assumed from the capture-time
-    // check). Last, because a focus listener can remove the element.
-    if (
-      focusedContentDescendant !== null &&
-      el.contains(focusedContentDescendant) &&
-      document.activeElement !== focusedContentDescendant
-    ) {
-      focusedContentDescendant.focus();
-    }
+    // Last, because a focus listener can remove the element. A commit that `schedule` deferred, or the
+    // first one that works after a failure, restores the focus itself.
+    if (!firstRenderFailure && !el.commitScheduled) restoreFocus(el);
   }
   if (firstRenderFailure) throw firstRenderFailure.error;
 }
 
 /**
- * On the element's first ever connect, detach its light-DOM children into the `inputs.content`
- * node array, and return the captured descendant that held document focus, if any.
+ * Take the captured children out of the element, for the template to put back, and remember the one that
+ * held document focus, if any.
  *
- * A captured descendant that held document focus at this moment (the pre-upgrade case: a user or
- * assistive technology focused it before the defining module loaded) is blurred by the detach
- * below: it leaves the document until the first render re-inserts it, and the DOM spec blurs a
- * focused element as soon as it is disconnected. The blur is not visible to a user (the whole
- * capture-through-first-render sequence is one synchronous call stack under the default synchronous
- * scheduler), but leaving focus wherever the browser's blur handling puts it (`document.body`)
- * would be a real regression. A real-browser suite covers this; happy-dom has no focus-management
- * model to blur against. The focused node is captured here, before the move, and `connectView`
- * restores focus after the first render has placed this same node back into the element. The node
- * is never cloned, so focus returns to the element the user or assistive technology had focused.
+ * A child that held the focus at this moment (the pre-upgrade case: a user or assistive technology
+ * focused it before the defining module loaded) is blurred: it leaves the document until the first
+ * commit re-inserts it, and the DOM spec blurs a focused element as soon as it is disconnected. Leaving
+ * the focus wherever the browser puts it (`document.body`) would be a real regression, so
+ * {@link restoreFocus} gives it back once that commit has placed this same node. The node is never
+ * cloned, so focus returns to the element the user or assistive technology had focused.
  */
-function captureContent<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): HTMLElement | null {
-  if (el.capturedContent !== undefined) return null;
-  let focusedContentDescendant: HTMLElement | null = null;
-  const { activeElement } = document;
+function detachContent(el: HTMLElement): void {
+  const activeElement = document.activeElement as HTMLElement;
   // Duck-typed rather than `instanceof HTMLElement` (the repo's `@nkzw/no-instanceof` rule, same
   // rationale as `define-unregistered-element-check.ts`'s `asElementNode`): a plain `Element` has
   // no `.focus()`, so checking for the method narrows exactly as far as this code needs without an
-  // `instanceof` check that also breaks across realms/iframes.
-  if (
-    activeElement !== null &&
-    el.contains(activeElement) &&
-    typeof (activeElement as Partial<HTMLElement>).focus === 'function'
-  ) {
-    focusedContentDescendant = activeElement as HTMLElement;
+  // `instanceof` check that also breaks across realms/iframes. `contains(null)` is false.
+  if (el.contains(activeElement) && typeof activeElement.focus === 'function') {
+    focusedContent.set(el, activeElement);
   }
-  // Keep the nodes themselves (not a one-shot `DocumentFragment`, which its first commit empties)
-  // so every commit of `inputs.content` re-inserts them.
-  const nodes: readonly Node[] = Array.from(el.childNodes);
   el.replaceChildren();
-  el.capturedContent = nodes;
-  (el.inputAccessors as unknown as { content: Renderable }).content = nodes;
-  return focusedContentDescendant;
+}
+
+/** Focus the captured child that lost the focus to the capture, now that a commit has put it back. Only
+ * if nothing else took the focus since, and never for a template that leaves the child out. */
+function restoreFocus(el: HTMLElement): void {
+  const child = focusedContent.get(el);
+  if (child === undefined) return;
+  focusedContent.delete(el);
+  const { activeElement, body } = document;
+  if (el.contains(child) && (activeElement ?? body) === body) child.focus();
 }
 
 /**
@@ -1071,6 +1061,7 @@ function disconnectView<
   // while still waiting for the parser: nothing was set up, so nothing to undo.
   if (connecting.has(el) || cancelParserWait(el)) return;
   el.connected = false;
+  focusedContent.delete(el);
   // Each teardown stage below can throw (a render effect's cleanup, a controller's
   // `hostDisconnected`). One throwing stage must not skip the later ones, above all the terminal
   // teardown scheduling and the HMR instance cleanup, so every stage is isolated, and the collected
@@ -1189,8 +1180,16 @@ function commitRender<
   try {
     // Inside the render effect's run (the synchronous scheduler), the effect tracks what lit-html
     // reads while committing; a commit the scheduler deferred tracks it in a reaction of its own.
-    if (!el.flushing) trackDeferredCommit(el, template, runCommit);
-    else commitTemplate(el, template, runCommit);
+    if (!el.flushing) {
+      trackDeferredCommit(el, template, runCommit);
+      // The scheduler can fire inside another reaction, which a focus listener must not subscribe.
+      untrack(() => restoreFocus(el));
+    } else {
+      commitTemplate(el, template, runCommit);
+      // Not here: a focus listener may write what the template reads. The connect restores the focus
+      // when it is done, unless this is the first commit that works after a render that threw.
+      if (focusedContent.has(el)) queueMicrotask(() => restoreFocus(el));
+    }
     el.controllers.run('hostUpdated');
     committed = true;
     viewRenderCheck?.(el);
