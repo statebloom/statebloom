@@ -40,6 +40,20 @@ const GRID = Array.from({ length: 9 ** 3 }, (_, i) =>
   roundColour(fromSrgb([i % 9, Math.floor(i / 9) % 9, Math.floor(i / 81)].map((n) => n / 8)))
 ) as Oklch[];
 
+/** WCAG 2 contrast of two `#rrggbb`, as a checker computes it: written here apart from theme/colour.mjs. */
+function wcagRatio(...hexes: [string, string]): number {
+  const [x, y] = hexes.map((hex) => {
+    const [r, g, b] = hex
+      .match(/[\da-f]{2}/g)!
+      .map((pair) => Number.parseInt(pair, 16) / 255)
+      .map((channel) =>
+        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      );
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+  });
+  return Math.max(x!, y!) / Math.min(x!, y!);
+}
+
 describe.each(THEME_NAMES)('a derived %s theme', (name) => {
   const highContrast = name.endsWith('high-contrast');
   const base = { hand: new Map<string, Oklch>(), highContrast, shipped: shipped(name) };
@@ -77,6 +91,32 @@ describe.each(THEME_NAMES)('a derived %s theme', (name) => {
       );
       if (rest === hovered) problems.push(`${toHex(brand)}: no change under the pointer`);
     }
+    expect(problems).toEqual([]);
+  });
+
+  it('passes every pair with the 8-bit colors that are drawn', () => {
+    const channels = [0, 64, 128, 191, 255];
+    const problems: string[] = [];
+    let judged = 0;
+    for (let i = 0; i < 125; i += 1) {
+      const rgb = [i % 5, Math.floor(i / 5) % 5, Math.floor(i / 25)];
+      const brand = roundColour(fromSrgb(rgb.map((n) => channels[n]! / 255))) as Oklch;
+      for (const brands of [
+        { accent: brand },
+        { neutral: brand },
+        { accent: brand, neutral: brand },
+      ]) {
+        const { colours, pairs } = deriveTheme({ ...base, ...brands });
+        for (const { aim, bg, fg, ratio } of pairs) {
+          judged += 1;
+          const real = wcagRatio(toHex(colours.get(fg)), toHex(colours.get(bg)));
+          if (real < aim) problems.push(`${toHex(brand)}: ${fg} on ${bg} is ${real}`);
+          // The report says what a checker finds.
+          if (Math.abs(real - ratio) > 1e-6) problems.push(`${fg} on ${bg}: ${ratio}, not ${real}`);
+        }
+      }
+    }
+    expect(judged).toBeGreaterThan(10_000);
     expect(problems).toEqual([]);
   });
 

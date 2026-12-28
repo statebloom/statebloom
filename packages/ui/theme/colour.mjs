@@ -77,10 +77,13 @@ export function fitSrgb(colour) {
   return [l, inside / 1e4, h];
 }
 
+/** The sRGB channels from 0 to 255 a colour is drawn with; one outside sRGB is clipped. */
+const toBytes = (colour) =>
+  linearSrgb(colour).map((channel) => Math.round(toGamma(Math.min(1, Math.max(0, channel))) * 255));
+
 /** `#rrggbb`; a channel outside sRGB is clipped, as it is drawn. */
 export const toHex = (colour) =>
-  `#${linearSrgb(colour)
-    .map((channel) => Math.round(toGamma(Math.min(1, Math.max(0, channel))) * 255))
+  `#${toBytes(colour)
     .map((channel) => channel.toString(16).padStart(2, '0'))
     .join('')}`;
 
@@ -93,9 +96,12 @@ export function fromHex(text) {
   return { alpha, colour: fromSrgb([r, g, b]) };
 }
 
-/** WCAG 2 relative luminance; a channel outside sRGB is clipped, as it is drawn. */
+/**
+ * WCAG 2 relative luminance of the pixel: with 8 bits per channel, as contrast checkers read it. The exact
+ * colour can have a ratio just above a minimum that its pixel misses.
+ */
 export function luminance(colour) {
-  const [r, g, b] = linearSrgb(colour).map((channel) => Math.min(1, Math.max(0, channel)));
+  const [r, g, b] = toBytes(colour).map((channel) => toLinear(channel / 255));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
