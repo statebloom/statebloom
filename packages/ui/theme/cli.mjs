@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { URL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { parseFonts, parseLength, readBrandFile, ThemeInputError } from './brand-file.mjs';
 import { toHex } from './colour.mjs';
 import { deriveTheme, explainFailures } from './derive.mjs';
@@ -209,7 +209,7 @@ function fixedValues(files, options, tokens) {
       let css;
       if (entry.type === 'fontFamily') css = font(file.fonts(path));
       else if (name.startsWith('sb-radius-')) css = cssValue('dimension', file.length(path));
-      else if (JSON.stringify(value) === JSON.stringify(entry.token.$value)) continue;
+      else if (isDeepStrictEqual(value, entry.token.$value)) continue;
       else {
         throw new ThemeInputError(
           `${file.label}: ${path}: this command writes colors, fonts and radii. Set --${name} in your own CSS, and leave it out of the file.`
