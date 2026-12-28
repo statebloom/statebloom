@@ -1920,7 +1920,9 @@ Both render from one read, the coordinator's `syncState()`: `pending`, the numbe
 server has not confirmed (queued or sent, unanswered ones included), `rejects` (`listRejects()`)
 and `retrying` (`listRetrying()`). The coordinator's `subscribeSyncState(listener)` calls the
 listener with the new state after each change, once per turn of the event loop, and not again for
-an equal state.
+an equal state. Each state holds the whole `retrying` list. So while more than 16 writes are on it, a
+flush that gets them accepted reports after every 16th part of those left, and when it ends
+(`intent/coordinator.retry.test.ts`, suite "the work of a retry round").
 
 On the worker tier the page holds the store handle and never the coordinator. The handle's
 `subscribeSyncState(listener)` delivers the same state: once the store core answers, then after

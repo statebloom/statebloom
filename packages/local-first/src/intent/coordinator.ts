@@ -286,8 +286,10 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * Call `listener` with the new {@link syncState} each time it changes: a write is made, sent,
    * answered, retried, surfaced, acknowledged, discarded or evicted. Changes made in one turn of the
    * event loop are told once, in a microtask, and a state equal to the last one told is not told
-   * again. The listener is not called with the state at subscription: read {@link syncState} for
-   * that. Returns the function that stops it.
+   * again. While more than 16 writes are being retried, a flush that gets them accepted tells it each
+   * time a 16th of those left were, and when it ends, since each state lists them all. The listener is
+   * not called with the state at subscription: read {@link syncState} for that. Returns the function
+   * that stops it.
    */
   subscribeSyncState(listener: (state: SyncState<V>) => void): () => void;
   /** The writes not confirmed yet, {@link listRejects} and {@link listRetrying}, read together. */
@@ -566,6 +568,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     syncStateDue = true;
     queueMicrotask(() => {
       syncStateDue = false;
+      untoldAcks = 0;
       if (syncStateListeners.size === 0) return;
       const state = coordinator.syncState();
       if (toldSyncState !== undefined && sameSyncState(toldSyncState, state)) return;
@@ -574,11 +577,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       for (const listener of [...syncStateListeners]) listener(state);
     });
   }
-  // After a transition that may have changed the intents' statuses: sample the backlog and tell
-  // the sync-state listeners.
+  // After a transition that may have changed how many writes are unanswered: sample the backlog and
+  // tell the sync-state listeners. One between `queued` and `pending` needs only the sample.
   function transitioned(): void {
     sampleQueued();
     syncStateChanged();
+  }
+  // The acks since the listeners were last told. Each state carries the whole list of retried writes,
+  // so telling it for every ack of a long list would cost the square of its length. It is told once the
+  // acks are a 16th of the list, for each one up to 16 writes, and when the flush ends.
+  let untoldAcks = 0;
+  function acknowledged(): void {
+    sampleQueued();
+    untoldAcks += 1;
+    if (untoldAcks * 16 >= retrying.size) syncStateChanged();
   }
   // The last `intent`/`queued` gauge sample: a sample is recorded only when the count changes.
   let queuedSampled = 0;
@@ -1029,7 +1041,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           }
           forgetAttempts(id);
           evictedSinceSent.delete(id);
-          transitioned();
+          if (result.type === 'ack') acknowledged();
+          else transitioned();
         },
         changed: { entities: entitiesOf([id, ...refused]), tables: [] },
       };
@@ -1214,6 +1227,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     } finally {
       const at = now();
       for (const attempt of round.failed) endFailedAttempt(attempt, round.decided, at);
+      if (untoldAcks > 0) syncStateChanged();
       if (round.pauseMs !== undefined) pausedUntil = Math.max(pausedUntil, at + round.pauseMs);
       scheduleFlush(at);
     }
@@ -1300,7 +1314,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             claimed.delete(it.id);
             dueAt.delete(it.id);
             state.update(key, (log) => submit(log, it.id));
-            transitioned();
+            sampleQueued();
           },
           changed: { entities: [entityOf(it)], tables: [] },
         }),
@@ -1315,7 +1329,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // Its row says it was sent, so it goes back to the queue as after a lost response.
         state.update(key, (log) => requeue(log, it.id));
         requeued(it.id);
-        transitioned();
+        sampleQueued();
         break;
       }
       let result;
@@ -1337,7 +1351,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // once the flush knows whether the server decided another write.
         state.update(key, (log) => requeue(log, it.id));
         requeued(it.id);
-        transitioned();
+        sampleQueued();
         // Reported, not swallowed: the coordinator cannot tell offline from a port that
         // throws for this intent every time, so it hands the adopter the error to tell apart.
         round.failed.push({ it, retryAfterMs: undefined });
@@ -1359,7 +1373,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // the rate of every write the flush goes on with the other entities' writes.
         state.update(key, (log) => applyServerResult(log, it.id, result));
         requeued(it.id);
-        transitioned();
+        sampleQueued();
         dueAt.set(it.id, Number.POSITIVE_INFINITY);
         round.failed.push({ it, retryAfterMs: timerDelay(result.retryAfterMs) });
         continue;
@@ -1373,7 +1387,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // caller sees the persistence failure.
         state.update(key, (log) => requeue(log, it.id));
         requeued(it.id);
-        transitioned();
+        sampleQueued();
         throw error;
       }
       if (evictionGeneration !== generation) return;
@@ -1484,22 +1498,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // An id already in the log is that intent again (a multi-tab follower replaying an emit
       // whose ack the replaced leader never sent), not a new write: appending it would duplicate the
       // durable row, and a failed insert would roll back the original.
-      if (state.log.intents.some((it) => it.id === spec.id)) return;
+      if (state.get(spec.id) !== undefined) return;
       // Before the log changes, so a refused change leaves nothing behind.
       const change = jsonChange(spec.entityId, spec.change);
       // The prior not-yet-submitted writes to the entity that this one supersedes, persisted with
       // its insert so the durable log matches the in-memory transition. `supersededBy` is the same
       // predicate `createIntent` applies below, so the two cannot drift.
-      const superseded = supersededBy(
-        state.log,
-        rowKey(spec.entityTable, spec.entityId),
-        spec.expectedRevision,
-        change
-      );
-      state.log = createIntent(state.log, { ...spec, change });
+      const key = rowKey(spec.entityTable, spec.entityId);
+      const superseded = supersededBy(state.of(key), key, spec.expectedRevision, change);
+      // `createIntent` sees this entity's writes alone, so it is given a `ts` above all the others'.
+      const ts = Math.max(spec.ts, state.newestTs() + 1);
+      state.update(key, (log) => createIntent(log, { ...spec, change, ts }));
       // Captured here, in the same synchronous turn as `createIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
-      const created = state.log.intents.at(-1);
+      const created = state.get(spec.id);
       if (created === undefined) return;
       // Read here, at enqueue: the persist (behind earlier emits' writes) and the submit (at the
       // next flush that reaches it) report their wait from this instant.
@@ -1536,7 +1548,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           // it. A write superseded meanwhile is stored `queued`: the emit that replaced it is behind
           // this one, and gives it up when it is stored itself. One evicted by a teardown is stored as
           // it was emitted.
-          const current = state.log.intents.find((it) => it.id === created.id) ?? created;
+          const current = state.get(created.id) ?? created;
           const changes: IntentChange<V>[] = [
             {
               op: 'insert',

@@ -333,8 +333,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // confirmed step whose change a server row adopted since took the place of: it no longer shows.
   const historyLimit = options.historyLimit ?? Number.POSITIVE_INFINITY;
   const historyBase = new Map(initial.base);
-  const steps: Step<V>[] = [];
-  const stepOf = new Map<IntentId, Step<V>>();
+  const steps = new Map<IntentId, Step<V>>();
 
   // Bumped by every commit. A listener that writes re-enters `commit`, which notifies every listener
   // with the newer log; the outer loop then stops so no listener's last call carries a superseded log.
@@ -399,22 +398,21 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // Bring the history back within `historyLimit`, one step at a time (rule: `historyLimit`'s doc).
   function trimHistory(): void {
-    while (steps.length > historyLimit) {
-      const oldest = steps[0];
+    while (steps.size > historyLimit) {
+      const [oldest] = steps.values();
       if (oldest === undefined) return;
       const { status } = oldest.intent;
-      let index = 0;
+      let dropped: Step<V> | undefined = oldest;
       if (status === 'queued' || status === 'pending') {
-        index = steps.findIndex((step) => !shows(step));
-        if (index === -1) return;
+        dropped = [...steps.values()].find((step) => !shows(step));
+        if (dropped === undefined) return;
       } else if (shows(oldest)) {
         // Folded as `compact` folds it into the live base.
         const key = entityKey(oldest.intent);
         const row = acknowledgedRow(historyBase.get(key), oldest.intent);
         if (row !== undefined) historyBase.set(key, Object.freeze(row));
       }
-      const [dropped] = steps.splice(index, 1);
-      if (dropped !== undefined) stepOf.delete(dropped.intent.id);
+      steps.delete(dropped.intent.id);
     }
   }
 
@@ -422,25 +420,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // every intent already kept.
   function record(log: IntentLog<V>, appended?: IntentId): void {
     for (const intent of log.intents) {
-      const step = stepOf.get(intent.id);
-      if (step !== undefined) {
-        step.intent = intent;
-      } else if (intent.id === appended) {
-        const added = { intent, replaced: false };
-        steps.push(added);
-        stepOf.set(intent.id, added);
-      }
+      const step = steps.get(intent.id);
+      if (step !== undefined) step.intent = intent;
+      else if (intent.id === appended) steps.set(intent.id, { intent, replaced: false });
     }
     trimHistory();
-  }
-
-  // A rejected intent that was acknowledged, or whose conflict was cleared, leaves the history as it
-  // leaves the live log.
-  function dropStep(intentId: IntentId): void {
-    const step = stepOf.get(intentId);
-    if (step === undefined) return;
-    steps.splice(steps.indexOf(step), 1);
-    stepOf.delete(intentId);
   }
 
   // A step's intent as `project` must read it over the history's base. `project` lets a confirmed
@@ -461,7 +445,12 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     changes();
     const { conflicts, rejects } = wholeLog();
     // A copy: the caller keeps the log, and the history's base goes on changing.
-    return { base: new Map(historyBase), intents: steps.map(overHistoryBase), conflicts, rejects };
+    return {
+      base: new Map(historyBase),
+      intents: [...steps.values()].map(overHistoryBase),
+      conflicts,
+      rejects,
+    };
   }
 
   // Clear a surfaced conflict, first adopting its server row into base when `adopt`. The conflict's
@@ -485,14 +474,14 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     if (adopt) {
       const entry = { entityId, entityTable, value: serverValue, revision: serverRevision };
       writeOutcome(historyBase, syncOutcome(historyBase, [entry]));
-      for (const step of steps) {
+      for (const step of steps.values()) {
         if (step.intent.status === 'confirmed' && entityKey(step.intent) === key) {
           step.replaced = true;
         }
       }
     }
     const next = clearConflictTx(adopted, intentId);
-    dropStep(intentId);
+    steps.delete(intentId); // it leaves the history as it leaves the live log
     record(next);
     commit(key, prev, next);
   }
@@ -544,7 +533,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
     stepCount() {
       changes(); // tracked like every other read: a step lands with the commit that writes the log
-      return steps.length;
+      return steps.size;
     },
 
     projectionAt(entityId, step, entityTable = ownTable) {
@@ -608,7 +597,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       if (reject === undefined) return commitNothing();
       const key = entityKey(reject);
       const prev = entityLog(key);
-      dropStep(intentId);
+      steps.delete(intentId); // as in `dropConflict`
       commit(key, prev, acknowledgeRejectTx(prev, intentId));
     },
   };

@@ -185,6 +185,8 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     number of writes the server has not confirmed, <code>rejects</code> (<code>listRejects()</code>)
     and <code>retrying</code> (<code>listRetrying()</code>). The coordinator's
     <code>subscribeSyncState(listener)</code> calls the listener with the new state after each change.
+    While more than 16 writes are being retried, a flush that gets them accepted reports after every
+    16th part of those left, and when it ends.
     On the worker tier the store handle delivers the same state: <code>subscribeSyncState(listener)</code>
     once the store core answers and after each change, <code>syncState()</code> once. With
     <a href="#tabs">several tabs</a>, a follower receives the leader's state, and a new leader sends
