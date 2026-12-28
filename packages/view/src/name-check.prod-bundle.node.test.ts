@@ -84,6 +84,22 @@ const ENTRIES = [
 ];
 const CHECK = ['checkName', 'has no accessible name', 'SB405', 'unnamed-control'];
 
+const NOVALIDATE_CHECK = [
+  'checkNoValidate',
+  'has no novalidate',
+  'SB412',
+  'form-without-novalidate',
+];
+
+it('a production bundle of the forms drops the novalidate check, a development one has it', async () => {
+  const [production, development] = await Promise.all([
+    bundle('./forms/index.js', 'production'),
+    bundle('./forms/index.js', 'development'),
+  ]);
+  expect(NOVALIDATE_CHECK.filter((token) => production.includes(token))).toEqual([]);
+  expect(NOVALIDATE_CHECK.filter((token) => !development.includes(token))).toEqual([]);
+});
+
 describe.each(ENTRIES)('a production bundle of %s drops the name check', (entry) => {
   it('NODE_ENV=production: the module, its messages and its code are absent', async () => {
     const output = await bundle(entry, 'production');

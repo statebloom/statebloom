@@ -45,7 +45,7 @@ class SecretNoteForm extends NoteForm {
     return null;
   }
   protected override template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}>
+    return html`<form novalidate @submit=${this.handleSubmit}>
       <input name="note" .value=${this.draft.note} />
     </form>`;
   }
@@ -72,7 +72,7 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
     return { data: draft.note, success: true };
   }
   protected template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}>
+    return html`<form novalidate @submit=${this.handleSubmit}>
       <input .value=${this.draft.note} />
     </form>`;
   }
@@ -108,7 +108,7 @@ class NoteCountForm extends FormAssociatedElement<{ id: string }, NoteDraft, big
     return { data: BigInt(draft.note.length), success: true };
   }
   protected template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}></form>`;
+    return html`<form novalidate @submit=${this.handleSubmit}></form>`;
   }
   public edit(note: string): void {
     this.updateDraft({ note });

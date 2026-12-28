@@ -294,7 +294,7 @@ field:
 ```ts
 protected template() {
   return html`
-    <form @submit=${this.handleSubmit}>
+    <form novalidate @submit=${this.handleSubmit}>
       ${formErrorSummary({
         id: 'task-form-errors',
         errors: this.fieldErrorEntries().map(({ field, message }) => ({
@@ -309,6 +309,11 @@ protected template() {
   `;
 }
 ```
+
+The form needs `novalidate`: `parseDraft` decides what is valid. The base copies each error onto its
+control (`setCustomValidity`), so that `:user-invalid` matches. Without `novalidate` the browser refuses
+the next submit for that copy, also when the user fixed the error in another field, such as the first of
+two passwords that must be equal. A development build reports a form without it (SB412).
 
 Each entry renders as a plain `<a href="#fieldId">`; native browser fragment navigation, so clicking
 (or pressing Enter on) an entry moves focus straight to the control carrying that `id`, the same `id`

@@ -569,6 +569,18 @@ export const ROW_GROWTH_SETUP = {
   url: 'https://docs.statebloom.dev/diagnostics/#row-growth-setup',
 } as const satisfies DiagnosticEntry;
 
+/** SB412: a `FormAssociatedElement` whose own form the browser validates before it submits. */
+export const FORM_WITHOUT_NOVALIDATE = {
+  anchor: 'form-without-novalidate',
+  code: 'SB412',
+  name: 'FORM_WITHOUT_NOVALIDATE',
+  rewrite:
+    'Write novalidate on the <form> in the template of the FormAssociatedElement; parseDraft decides what is valid.',
+  sources: ['packages/view/src/native-validation-check.ts'],
+  title: 'Form without novalidate',
+  url: 'https://docs.statebloom.dev/diagnostics/#form-without-novalidate',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -642,6 +654,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   SELECTION_COLUMN_SETUP,
   ROW_HEIGHT_LENGTH,
   ROW_GROWTH_SETUP,
+  FORM_WITHOUT_NOVALIDATE,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];
