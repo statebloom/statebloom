@@ -26,8 +26,9 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
 
   <p>
     Of every framework this site maps from, Solid is the <strong>closest architectural sibling</strong>:
-    no virtual DOM, fine-grained push-pull reactivity, and a component function that runs
-    <strong>once</strong> rather than re-running on every update. If you already think in Solid,
+    no virtual DOM, a push-pull signal graph, and component setup (<code>state()</code>) that runs
+    <strong>once</strong>. The template is different: it runs again when a signal it read changes.
+    If you already think in Solid,
     most of what follows uses familiar concepts under different names. This page maps to
     the <a href="/concepts/">Concepts</a> pages and names the few places the two differ.
   </p>
@@ -69,8 +70,9 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
       <tr>
         <td>a component function returning JSX (runs once)</td>
         <td><a href="/defining-components/">defineView</a>: <code>defineView({'{'} state, template {'}'})</code></td>
-        <td>Same "runs once, surgical updates" model. The template itself differs: StateBloom uses
-          <code>lit-html</code> tagged templates (<code>html`…`</code>), so there's no
+        <td><code>state()</code> runs once, like a Solid component body. <code>template()</code> runs
+          again whenever a signal it read changes, and <code>lit-html</code> writes the bindings whose
+          values changed. Templates are tagged literals (<code>html`…`</code>), so there's no
           JSX transform in the build.</td>
       </tr>
       <tr>
@@ -214,8 +216,9 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
     </li>
     <li>
       <strong>JSX.</strong> Solid keeps JSX (compiled away, no vdom) as its templating surface;
-      StateBloom uses <code>lit-html</code> tagged templates. The underlying "no diff pass, surgical
-      DOM update" story is the same; the syntax is not.
+      StateBloom uses <code>lit-html</code> tagged templates. The update differs as well as the syntax:
+      Solid runs only the expression that read the signal, and StateBloom runs the element's whole
+      template and compares each binding's value with the last one.
     </li>
     <li>
       <strong>Reactive <code>children</code>.</strong> Solid's <code>props.children</code> stays
