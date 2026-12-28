@@ -26,7 +26,7 @@ found none, and ADR-0042 then removed the runtime before its first release. No r
 
 A component is an element or a template function that a person sees or operates, with its options, events and
 styling hooks. A catalog is useful because the part is there before somebody needs it, so the lack of a user is
-no reason to leave a component out, and never a reason to remove one.
+never a reason to remove one. When a missing component is built is a question of priority, and a request counts.
 
 A component belongs in the catalog when both are true:
 
@@ -93,6 +93,8 @@ and have no known user are read again, and each is kept for a stated reason or r
 | `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.    | Stays, marked unproven  |
 | `createDebouncedCallback`                                                                | An application uses it.                                                                                      | Stays on `/async`       |
 | `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622. | Stays in the root entry |
+| `CommandDefinition` and its context types                                                | No use outside their own test. An application that began from them ended with another shape.                 | Removed (#1014)         |
+| Keyboard shortcuts                                                                       | An application needed them, and had to build them.                                                           | Added (#1015)           |
 | `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                    | Removed (#1007)         |
 | The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                         | Stay                    |
 
