@@ -1662,6 +1662,9 @@ html`${checkboxGroup({
 - **The form.** The element is one form control. It submits `name=value` for each checked, enabled item,
   like native checkboxes with the same name. `value` also holds a checked item that is disabled, which is
   not submitted.
+- **`required`** needs at least one checked item. The legend shows ` *`, and the group's accessible name ends
+  with the `required` message, since a group has no required state that a screen reader could read. A
+  group that a `<label>` outside names has the word in its description.
 - **"Select all"** checks or clears every enabled item and never submits. It fires `input` and `change`
   only when that changes something.
 

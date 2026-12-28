@@ -16,7 +16,7 @@ export const de: MessageCatalog = {
     success: 'Erfolg',
     warning: 'Warnung',
   },
-  checkboxGroup: { selectAll: 'Alle auswählen' },
+  checkboxGroup: { required: 'erforderlich', selectAll: 'Alle auswählen' },
   combobox: {
     empty: 'Keine Treffer',
     more: (count) => `${count} weitere`,

@@ -34,6 +34,8 @@ export interface CalloutMessages {
 
 /** Text of `checkboxGroup()` and `<sb-checkbox-group>`. */
 export interface CheckboxGroupMessages {
+  /** Hidden text at the end of the name of a required group. */
+  readonly required: string;
   /** The checkbox that checks every item. */
   readonly selectAll: string;
 }

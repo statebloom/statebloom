@@ -41,11 +41,14 @@ import {
 } from '@statebloom/view';
 import { checkboxMarkup, handleCheckboxKey } from './checkbox-markup.js';
 import { cn } from './cn.js';
-import { requiredMarker } from './field-label.js';
+import { groupRequiredMarker } from './field-label.js';
 import type { CheckboxGroupMessages } from './messages.js';
 
 const checkboxGroupText: MessageSource<CheckboxGroupMessages & ControlMessages> =
-  /* @__PURE__ */ messageSource({ checkboxGroup: { selectAll: 'Select all' } }, formMessageSource);
+  /* @__PURE__ */ messageSource(
+    { checkboxGroup: { required: 'required', selectAll: 'Select all' } },
+    formMessageSource
+  );
 
 /** One item of a checkbox group. */
 export interface CheckboxGroupItem {
@@ -95,7 +98,8 @@ export const checkboxGroupDeclaration = /* @__PURE__ */ declareElement({
     name: { default: '', reflect: true },
     /** Disables every box, "select all" included. */
     disabled: { default: false, reflect: true },
-    /** At least one item has to be checked for the form to be valid. */
+    /** At least one item has to be checked for the form to be valid. Shows a ` *` after the label, and
+     * the group's accessible name ends with the `required` message. */
     required: { default: false, reflect: true },
     /** The label beside each box, or a card around both that is one click target. */
     layout: { type: ['card', 'inline'], default: 'inline' },
@@ -231,14 +235,23 @@ export class CheckboxGroupElement
     const checked = new Set(this.value);
     const disabled = this.isDisabled();
     const shared = { layout, onKeydown: this.#onKeydown };
+    const word = this.text.required;
+    const marker = groupRequiredMarker(required, word);
+    // A `group` takes no `aria-required`. Without a legend to say it, the description does.
+    const noteId = required && label === undefined ? `${this.#groupId}-required` : undefined;
     return html`<fieldset
+      aria-describedby=${noteId ?? nothing}
       aria-label=${outside !== undefined && outside.ids === undefined ? outside.text : nothing}
       aria-labelledby=${outside?.ids ?? nothing}
       class=${cn(fieldsetClass, this.rootClass)}
       data-testid=${testId ?? nothing}
       ?disabled=${disabled}
     >
-      ${label === undefined ? nothing : html`<legend class=${legendClass}>${label}${requiredMarker(required)}</legend>`}
+      ${
+        label === undefined
+          ? nothing
+          : html`<legend class=${legendClass}>${label}${marker}</legend>`
+      }${noteId === undefined ? nothing : html`<span hidden id=${noteId}>${word}</span>`}
       <div class="inline-flex">
         ${checkboxMarkup({
           ...shared,

@@ -246,6 +246,10 @@ exists for radios), and the APG checkbox example uses this native grouping. The 
 disabled fieldset disables the boxes, and each box carries `disabled` as well, because its look and
 `data-disabled` follow its own attribute.
 
+`aria-required` is not allowed on a `group`, and on each box it would claim that every item is required. So
+a required group says it in words, as the `checkboxes` of a declarative form do: hidden text ends the
+legend. Without a legend the text is the description, because the name comes from outside.
+
 The element renders the boxes itself, with the markup of `checkbox-markup.ts`, and does not nest
 `<sb-checkbox>` tags. A nested tag would be a second control in `form.elements` with no value of its own,
 and each would add an element, an `ElementInternals` and an observer to every item.

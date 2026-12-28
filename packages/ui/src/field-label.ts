@@ -20,6 +20,17 @@ export function requiredMarker(required: boolean | undefined): TemplateResult | 
     : nothing;
 }
 
+/** {@link requiredMarker} for the name of a group, which has no required state for assistive technology to
+ * read: `word`, hidden from view, ends the name. The space is outside of it, or the words could run together. */
+export function groupRequiredMarker(
+  required: boolean | undefined,
+  word: string
+): TemplateResult | typeof nothing {
+  return required === true
+    ? html`${requiredMarker(true)} <span class=${visuallyHiddenClass()}>${word}</span>`
+    : nothing;
+}
+
 /** What {@link fieldLabel} renders. */
 export interface FieldLabelOptions {
   /** The label's classes, including `visuallyHiddenClass()` when the label is hidden. */

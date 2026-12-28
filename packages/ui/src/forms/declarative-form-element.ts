@@ -39,7 +39,6 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-  visuallyHiddenClass,
 } from '@statebloom/view';
 import {
   declaredOptions,
@@ -57,7 +56,7 @@ import {
 } from '@statebloom/view/forms';
 import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
-import { fieldLabel, requiredMarker } from '../field-label.js';
+import { fieldLabel, groupRequiredMarker, requiredMarker } from '../field-label.js';
 import { input, type InputElement } from '../input.js';
 import type { DeclarativeFormMessages, NumberInputMessages } from '../messages.js';
 import { numberInput, type NumberInputElement } from '../number-input.js';
@@ -1041,13 +1040,10 @@ export class DeclarativeFormElement
       return html`
         <fieldset class="mx-0 space-y-2 border-0 p-0" ?disabled=${disabled}>
           <legend class=${`${formClasses.label} p-0`}>
-            ${field.label}${requiredMarker(field.required)}${
-              field.required === true
-                ? html`<span class=${visuallyHiddenClass()}>
-                    ${field.requiredLabel ?? this.text.required}</span
-                  >`
-                : nothing
-            }
+            ${field.label}${groupRequiredMarker(
+              field.required,
+              field.requiredLabel ?? this.text.required
+            )}
           </legend>
           <div
             class="grid grid-cols-2 gap-2 rounded border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)] p-3"

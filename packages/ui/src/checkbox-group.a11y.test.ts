@@ -85,6 +85,42 @@ describe('<sb-checkbox-group> structure', () => {
     expect(el.value).toEqual([]);
   });
 
+  it('says "required" at the end of its name, in the language of the page', async () => {
+    const { el } = mount({ required: true });
+    const group = page.getByRole('group').first();
+    await expect.element(group).toHaveAccessibleName('Plans required');
+    await expect.element(group).toHaveAccessibleDescription('');
+    const legend = el.querySelector('legend')!.cloneNode(true) as Element;
+    for (const hidden of legend.querySelectorAll('[aria-hidden]')) hidden.remove();
+    expect(legend.textContent).toBe('Plans required');
+
+    el.messages = { required: 'erforderlich' };
+    await el.updateComplete;
+    await expect.element(group).toHaveAccessibleName('Plans erforderlich');
+    el.required = false;
+    await el.updateComplete;
+    await expect.element(group).toHaveAccessibleName('Plans');
+    expect(el.textContent).not.toContain('erforderlich');
+  });
+
+  it.each([
+    ['beside', '<label for="g">Channels</label><sb-checkbox-group id="g"></sb-checkbox-group>'],
+    ['around', '<label>Channels <sb-checkbox-group></sb-checkbox-group></label>'],
+  ])('named by a label %s it, says "required" in its description', async (_, markup) => {
+    document.body.innerHTML = markup;
+    const el = document.querySelector('sb-checkbox-group')!;
+    el.items = ITEMS;
+    await el.updateComplete;
+    const group = page.elementLocator(el.querySelector('fieldset')!);
+    await expect.element(group).toHaveAccessibleName('Channels');
+    await expect.element(group).toHaveAccessibleDescription('');
+
+    el.required = true;
+    await el.updateComplete;
+    await expect.element(group).toHaveAccessibleName('Channels');
+    await expect.element(group).toHaveAccessibleDescription('required');
+  });
+
   it('nests each box in its label in the card layout', () => {
     const { el } = mount({ layout: 'card' });
     const labels = [...el.querySelectorAll('label')];
@@ -99,7 +135,7 @@ describe('<sb-checkbox-group> structure', () => {
       selectAllLabel: 'Everything',
       testId: 'plans',
     });
-    expect(el.querySelector('legend')!.textContent).toBe('Plans *');
+    expect(el.querySelector('legend')!.textContent).toBe('Plans * required');
     expect(el.querySelector('label')!.textContent!.trim()).toBe('Everything');
     expect(boxes(el).map((box) => box.dataset.testid)).toEqual(['plans.select-all', 'free']);
     expect(el.querySelector('fieldset')).toHaveClass('gap-4');
