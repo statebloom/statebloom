@@ -52,6 +52,17 @@ function guard(name: string, args: string[], env: NodeJS.ProcessEnv = process.en
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
 }
 
+describe('guard options', () => {
+  it.each([
+    ['an empty --root', ['--root', '']],
+    ['a flag taken as the value of --root', ['--root', '--today']],
+  ])('refuses %s instead of scanning another tree', (_, args) => {
+    const result = guard('baseline-expiries', args);
+    expect(result.out).toContain('--root');
+    expect(result.status).toBe(2);
+  });
+});
+
 describe('design-tokens', () => {
   // The shipped tokens.css: every named z-*/shadow-* utility is compiled against it.
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');
@@ -76,7 +87,7 @@ describe('design-tokens', () => {
       'packages/view/src/b.ts': [
         "export const z = 'z-base z-raised z-sticky md:z-overlay z-toast z-dev z-auto';",
         "export const s = 'shadow-raised shadow-sticky shadow-overlay shadow-toast';",
-        "export const t = 'hover:shadow-md shadow-none shadow-black/20 shadow-accent-strong';",
+        "export const t = 'hover:shadow-md shadow-none shadow-accent-strong';",
         "export const css = 'z-index: 1; box-shadow: none';",
         "export const f = 'drop-shadow-md inset-shadow-sm';",
         '',
@@ -166,6 +177,24 @@ describe('design-tokens', () => {
   });
 
   it.each([
+    'border-t-red-500',
+    'border-s-white',
+    'from-blue-500',
+    'via-sky-300',
+    'to-black',
+    'shadow-black/40',
+    'accent-green-600',
+    'caret-rose-500',
+    'ring-offset-slate-100',
+  ])('fails on the raw palette colour %s', (cls) => {
+    const rel = 'packages/ui/src/x.ts';
+    const root = fixture({ ...ok, [rel]: `export const c = '${cls}';\n` });
+    const result = guard('design-tokens', ['--root', root]);
+    expect(result.out).toContain(`[design-token-palette-color] ${rel}:1`);
+    expect(result.status).toBe(1);
+  });
+
+  it.each([
     ['design-token-palette-color', 'packages/view/src/x.ts', "export const c = 'bg-red-500';\n"],
     [
       'design-token-palette-color',
@@ -213,6 +242,19 @@ describe('layout-animations', () => {
     // Generated from the sources: not scanned.
     'packages/ui/styles.css': '.w { transition-property: width; }\n',
   };
+
+  it('passes a layout name that is a variable, a value or a template placeholder', () => {
+    const root = fixture({
+      'packages/ui/src/x.ts': [
+        'el.animate(height, width);',
+        'animate(el, [height, 0], { duration: height });',
+        'animate(el, { transform: `translateY(${height})` }, { delay: f(a, width, b) });',
+        "animate(el, { opacity: [0, 1] }, { id: '{ height }' });",
+        '',
+      ].join('\n'),
+    });
+    expect(guard('layout-animations', ['--root', root]).status).toBe(0);
+  });
 
   it('passes composited transitions and keyframes, min sizes and the generated stylesheet', () => {
     expect(guard('layout-animations', ['--root', fixture(ok)]).status).toBe(0);
@@ -273,6 +315,16 @@ describe('layout-animations', () => {
       'a quoted kebab-case key in an animate( call',
       'packages/view/src/x.ts:1',
       "animate(\n  el,\n  { 'block-size': ['0px', '10px'] },\n  { duration: 0.2 }\n);\n",
+    ],
+    [
+      'shorthand keys in a keyframe object',
+      'packages/ui/src/x.ts:1',
+      'el.animate({ height, width }, 200);\n',
+    ],
+    [
+      'a shorthand key in an animate( call',
+      'packages/view/src/x.ts:1',
+      'animate(el, { height });\n',
     ],
   ])('fails on %s animating a layout property', (_label, at, content) => {
     const result = guard('layout-animations', [
@@ -481,6 +533,11 @@ describe('inline-style-attributes', () => {
       "  style.setProperty('width', '40%');",
       "  el.style.left = '0';",
       '}',
+      'export const q = (x: string) => `?style=${x}`;',
+      "export const p = '<b> takes style=compact';",
+      '/*',
+      "   el.setAttribute('style', 'x')",
+      '*/',
       '',
     ].join('\n'),
     'packages/ui/src/a.test.ts':
@@ -510,6 +567,16 @@ describe('inline-style-attributes', () => {
       "export const t = html`<div .style=${'left: 0'}></div>`;\n",
     ],
     ['setAttribute style', 'packages/ui/src/x.ts:1', "el.setAttribute('style', 'width: 1px');\n"],
+    [
+      'a wrapped setAttribute call',
+      'packages/ui/src/x.ts:2',
+      "// wrapped\nel.setAttribute(\n  'style',\n  `width:${x}px`\n);\n",
+    ],
+    [
+      'an unquoted style attribute',
+      'packages/view/src/x.ts:3',
+      'export const t = html`\n  <div class=a\n    style=color:red></div>`;\n',
+    ],
   ])('fails on %s', (_label, at, content) => {
     const result = guard('inline-style-attributes', [
       '--root',
@@ -660,6 +727,48 @@ describe('element-registration', () => {
     expect(result.status).toBe(1);
     expect(result.out).toContain('tag sb-alpha registered in');
     expect(result.out).toContain(rel);
+  });
+
+  /** A module in the form of the shipped elements: the tag comes from the define function. */
+  const element = (name: string, parameter: string, tag = 'tag') =>
+    `export class ${name} {}\nexport function define${name}(${parameter}): void {\n  defineElement(${tag}, ${name});\n}\n`;
+  const resolved = "tag = resolveTag('x')";
+
+  it.each([
+    ['a second resolveTag() default', element('Two', resolved)],
+    ['a prefix template', element('Two', "prefix = 'sb'", '`${prefix}-x`')],
+    ['a literal call', "customElements.define('sb-x', Two);\n"],
+  ])('fails on a resolveTag() tag registered again by %s', (_, content) => {
+    const root = fixture({
+      'packages/ui/src/one.ts': element('One', resolved),
+      'packages/view/src/two.ts': content,
+    });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain(
+      'tag sb-x registered in: packages/ui/src/one.ts, packages/view/src/two.ts'
+    );
+    expect(result.status).toBe(1);
+  });
+
+  it('counts every view and ui element once, a literal tag in a define function included', () => {
+    const root = fixture({
+      'packages/ui/src/one.ts': element('One', resolved),
+      'packages/ui/src/two.ts': element('Two', "tag = resolveTag('y')"),
+      'packages/view/src/three.ts': element('Three', '', "'sb-z'"),
+    });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain('3 registration site(s)');
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    ['two calls with options', "defineElement('x-foo', B, { force: true });\n"],
+    ['one call with options and one without', "defineElement('x-foo', B);\n"],
+  ])('fails on a tag registered twice by %s', (_, second) => {
+    const root = fixture({ 'a.ts': `defineElement('x-foo', A, { force: true });\n${second}` });
+    const result = guard('element-registration', ['--root', root]);
+    expect(result.out).toContain('tag x-foo registered in: a.ts');
+    expect(result.status).toBe(1);
   });
 });
 

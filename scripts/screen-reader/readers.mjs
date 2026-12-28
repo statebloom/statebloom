@@ -10,6 +10,7 @@ import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect } from 'node:tls';
 import { promisify } from 'node:util';
+import { startWithRetry } from '../lib/start-with-retry.mjs';
 import { BEGINS, logTime, timeNvda, timeVoiceOver } from './speech.mjs';
 
 const run = promisify(execFile);
@@ -341,7 +342,7 @@ export async function startReader(browser, server, firstUrl) {
     app = BROWSERS[browser](firstUrl);
   }, 120_000);
 
-  await reader.start(
+  const options =
     id === 'nvda'
       ? // Reading the page aloud by itself on load would speak over what a scenario waits for,
         // and its speech viewer is a window of its own that can take the focus from the browser.
@@ -356,8 +357,8 @@ export async function startReader(browser, server, firstUrl) {
         }
       : // Guidepup's profile drags the mouse pointer along with the VoiceOver cursor, which is an option
         // and not the default. The pointer then highlights rows that the user did not choose.
-        { settings: { SCRConfigurationCursorTrackingMToVO: false } }
-  );
+        { settings: { SCRConfigurationCursorTrackingMToVO: false } };
+  await startWithRetry({ start: () => reader.start(options), stop: () => reader.stop() });
   parkPointer(id);
   const log = new SpeechLog();
   const stopListening = id === 'nvda' ? listenToNvda(log) : listenToVoiceOver(log);

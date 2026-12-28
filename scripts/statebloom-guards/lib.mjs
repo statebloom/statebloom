@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseCliArgs } from '../lib/cli-args.mjs';
 
 /** The repository root: two levels above this file. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,25 +17,15 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git']);
 
 /**
- * Parses `--name value` options. Unknown flags and a flag without a value are a usage error.
+ * Parses `--name value` options through `parseCliArgs`, so an unknown flag, a positional, a missing
+ * or empty value and a flag given as a value are all usage errors.
  * @param {string[]} argv
  * @param {string[]} names  accepted option names, without the leading `--`
- * @returns {Record<string, string>}
+ * @returns {Readonly<Record<string, string>>}
  */
 export function parseOptions(argv, names) {
-  const out = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const name = arg.startsWith('--') ? arg.slice(2) : '';
-    if (!names.includes(name) || i + 1 >= argv.length) {
-      throw new UsageError(
-        `unexpected argument '${arg}' (accepted: ${names.map((n) => `--${n} <value>`).join(', ')})`
-      );
-    }
-    out[name] = argv[i + 1];
-    i += 1;
-  }
-  return out;
+  const options = Object.fromEntries(names.map((name) => [name, { type: 'string' }]));
+  return parseCliArgs(options, { argv, errorClass: UsageError }).values;
 }
 
 export class UsageError extends Error {}

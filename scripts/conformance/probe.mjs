@@ -25,6 +25,7 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { installContrast, markContrasts } from '../lib/gallery-contrast.mjs';
+import { pressedControls } from './pressed.mjs';
 import { sectionIds } from './records.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -197,30 +198,7 @@ async function probeSection(browser, base, id) {
     });
   }
 
-  facts.pressed = [];
-  const controls = page.locator(
-    '.gallery-demo :is(button, a, [role=checkbox], [role=switch], [role=tab], sb-toggle, sb-radio, sb-select-trigger)'
-  );
-  const total = Math.min(await controls.count(), 25);
-  for (let index = 0; index < total; index += 1) {
-    const control = controls.nth(index);
-    if (!(await control.isVisible())) continue;
-    const box = await control.boundingBox();
-    if (box === null) continue;
-    const state = () =>
-      control.evaluate((el) =>
-        ['aria-expanded', 'aria-checked', 'aria-pressed', 'aria-selected']
-          .map((attribute) => el.getAttribute(attribute))
-          .join()
-      );
-    const was = await state();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.waitForTimeout(30);
-    if ((await state()) !== was) facts.pressed.push(await control.innerText());
-    await page.mouse.move(2, 890);
-    await page.mouse.up();
-  }
+  facts.pressed = await pressedControls(page);
   await page.close();
 
   facts.overlays = [];
