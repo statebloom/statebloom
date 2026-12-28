@@ -389,7 +389,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     }
   ),
   'sb-avatar': shown(
-    defineAvatar,
+    () => {
+      // The glyph an application registers. Angular binds properties after it inserts the element,
+      // which shows its fallback icon until then, initials or not.
+      registerIcons({ User: svg`<circle cx="12" cy="8" r="4" />` });
+      defineAvatar();
+    },
     text(),
     [{ alt: 'Ada', initials: 'AL' }, 'AL'],
     [{ alt: 'Grace', initials: 'GH' }, 'GH']
