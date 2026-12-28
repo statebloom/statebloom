@@ -91,17 +91,36 @@ export function serveStorePage({
   };
 }
 
-/** Launches `type` for the suite, and gives each test a context, so storage, of its own. */
+/**
+ * Launches `type` for the suite, and gives each test a context, so storage, of its own. A test that
+ * fails prints the console of its tabs, which has what their store workers did and when.
+ */
 export function browserSuite(type: BrowserType, served: () => PolicyPage) {
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
+  let tabs = 0;
+  let begunAt = 0;
+  let log: string[] = [];
+  const note = (text: string): void => {
+    log.push(`${((performance.now() - begunAt) / 1000).toFixed(1)} s, ${text}`);
+  };
   beforeAll(async () => {
     browser = await type.launch({ timeout: scaled(30_000) });
   }, scaled(60_000));
   beforeEach(async () => {
+    tabs = 0;
+    begunAt = performance.now();
+    log = [];
     context = await browser?.newContext();
   });
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    if (task.result?.state === 'fail') {
+      note('the test failed');
+      // Past Vitest's console: that gives the text to any of the concurrent tests, and some reporters
+      // leave out what a test that passed has written.
+      const name = `${task.suite?.name} > ${task.name}`;
+      process.stderr.write(`"${name}", what its tabs logged:\n  ${log.join('\n  ')}\n`);
+    }
     await context?.close().catch(() => undefined);
     context = undefined;
   }, scaled(30_000));
@@ -112,6 +131,9 @@ export function browserSuite(type: BrowserType, served: () => PolicyPage) {
     async tab(): Promise<Page> {
       if (context === undefined) throw new Error(`${type.name()} did not launch`);
       const page = await context.newPage();
+      const tab = `tab ${(tabs += 1)}`;
+      page.on('console', (message) => note(`${tab}: ${message.text()}`));
+      page.on('pageerror', (error) => note(`${tab}: ${error.message}`));
       await page.goto(served().url, { timeout: scaled(30_000) });
       await page.waitForFunction(() => 'harness' in globalThis);
       return page;

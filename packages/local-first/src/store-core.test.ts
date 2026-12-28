@@ -729,7 +729,7 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
-  it('gives the submit port the credentials of the store user, and refuses those of another', async () => {
+  it('gives the submit port the credentials of its user and workspace, and refuses those of another', async () => {
     const auths: unknown[] = [];
     const it = await booted({
       submit: (session) => ({
@@ -742,13 +742,26 @@ describe('createStoreCore', () => {
     const auth = { apiBaseUrl: '/api', kind: 'setAuth', workspaceId: WS } as const;
     await it.core.handle({ ...auth, requestId: 'own', token: 'own', userId: 'user-a' });
     await it.core.handle({ ...auth, requestId: 'other', token: 'other', userId: 'user-b' });
-    expect(it.events.slice(-2)).toMatchObject([
+    await it.core.handle({
+      ...auth,
+      requestId: 'elsewhere',
+      token: 'elsewhere',
+      userId: 'user-a',
+      workspaceId: '22222222-2222-4222-8222-222222222222',
+    });
+    expect(it.events.slice(-3)).toMatchObject([
       { kind: 'answered', requestId: 'own' },
       { context: { failure: 'store-owner' }, kind: 'error', requestId: 'other' },
+      { context: { failure: 'store-workspace' }, kind: 'error', requestId: 'elsewhere' },
     ]);
     await it.core.handle(write('i1', '1', 'mine', 0));
     await it.core.handle({ kind: 'flush' });
     await vi.waitFor(() => expect(auths).toEqual(['own']));
+
+    const respelled = WS.replaceAll('-', '').toUpperCase();
+    await it.core.handle({ ...auth, token: 'renewed', userId: 'user-a', workspaceId: respelled });
+    await it.core.handle({ kind: 'flush' });
+    await vi.waitFor(() => expect(auths).toEqual(['own', 'renewed']));
     await it.core.dispose();
   });
 

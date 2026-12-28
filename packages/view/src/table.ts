@@ -153,7 +153,8 @@ export interface TableOptions<Row> {
   onActivate?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
   onSelect?: (rank: number, row: Row | null) => void;
-  /** See `VirtualListOptions.onSelectionChange`: `all` reports a select-all. */
+  /** See `VirtualListOptions.onSelectionChange`: `all` reports a select-all, `pending` the selected
+   * ranks without a loaded row. */
   onSelectionChange?: VirtualListOptions<Row>['onSelectionChange'];
   /**
    * Fired when a sortable header is activated. `direction` cycles none→ascending→descending→none.

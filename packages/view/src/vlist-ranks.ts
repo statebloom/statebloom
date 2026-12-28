@@ -1,4 +1,5 @@
 // Sets of ranks as ranges, so that a selection of a million rows that were never loaded is two numbers.
+import type { SelectedRange } from './vlist-types.js';
 
 /**
  * A set of ranks, as the edges where membership changes, ascending: the ranks from the first edge up to
@@ -40,11 +41,50 @@ export function ranksBefore(ranges: RankRanges, end: number): RankRanges {
   return edges.length % 2 === 0 ? edges : [...edges, end];
 }
 
-/** The set with `rank` put in, or taken out when it was in: each of its two edges appears or goes. */
-export function toggleRank(ranges: RankRanges, rank: number): RankRanges {
-  const own = [rank, rank + 1];
+/**
+ * The set with the ranks from `start` up to `end` put in where they are out, and taken out where they are
+ * in: each of the two edges appears or goes. From 0 to the count of the result it gives all other ranks.
+ */
+export function toggleRanks(ranges: RankRanges, start: number, end: number): RankRanges {
+  const own = [start, end];
   return [
     ...ranges.filter((edge) => !own.includes(edge)),
     ...own.filter((edge) => !ranges.includes(edge)),
   ].sort((a, b) => a - b);
+}
+
+/** The set without the ranks that `take` accepts. It is asked, in order, for those from `start` up to `end`. */
+export function takeRanks(
+  ranges: RankRanges,
+  start: number,
+  end: number,
+  take: (rank: number) => boolean
+): RankRanges {
+  const left: number[] = [];
+  for (let i = 0; i < ranges.length; i += 2) {
+    let from = ranges[i]!;
+    const to = ranges[i + 1]!;
+    for (let rank = Math.max(from, start); rank < Math.min(to, end); rank++) {
+      if (!take(rank)) continue;
+      if (from < rank) left.push(from, rank);
+      from = rank + 1;
+    }
+    if (from < to) left.push(from, to);
+  }
+  return left;
+}
+
+/** The set that ranges from outside the list name, which may be unordered or overlap. */
+export function fromRanges(ranges: readonly SelectedRange[]): RankRanges {
+  const edges: number[] = [];
+  for (const { end, start } of [...ranges].sort((a, b) => a.start - b.start)) {
+    if (start <= edges.at(-1)!) edges.push(Math.max(edges.pop()!, end));
+    else edges.push(start, end);
+  }
+  return edges;
+}
+
+/** The set as `onSelectionChange` reports it. */
+export function toRanges(ranges: RankRanges): SelectedRange[] {
+  return ranges.flatMap((start, i) => (i % 2 === 0 ? [{ end: ranges[i + 1]!, start }] : []));
 }

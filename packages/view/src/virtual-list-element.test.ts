@@ -286,7 +286,10 @@ describe('<sb-virtual-list> after a write', () => {
 });
 
 describe('<sb-virtual-list> selection', () => {
-  const many = (rows: readonly Task[], extra: Options = {}): VirtualListElement<Task> => {
+  const many = (
+    rows: ReadonlyArray<Task | null>,
+    extra: Options = {}
+  ): VirtualListElement<Task> => {
     const element = mount(options(rows, { multiselectable: true, ...extra }));
     element.addEventListener('selection-change', (event) =>
       heard(event.detail.all ?? event.detail.ids)
@@ -321,7 +324,23 @@ describe('<sb-virtual-list> selection', () => {
     await show(element, { label: 'Work' });
     expect(selected(element)).toEqual(['Task 1', 'Task 3']);
     await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
-    expect(element.selection).toEqual({ except: [] });
+    expect(element.selection).toEqual({ except: [], pending: [] });
+  });
+
+  it('keeps a row deselected before it loaded, when the host writes back what it read', async () => {
+    const loading = [...tasks(3), null, null, null];
+    const element = many(loading);
+    await userEvent.click(rowOf(element, 'Task 2')!);
+    await userEvent.keyboard('{ControlOrMeta>}a{ArrowDown} {/ControlOrMeta}');
+    const kept = { except: [], pending: [{ end: 4, start: 3 }] };
+    expect(element.selection).toEqual(kept);
+    expect(heard).toHaveBeenLastCalledWith(kept);
+    // A page that stored it, in an element made anew.
+    const restored = many(loading, { selection: structuredClone(element.selection) });
+    element.remove();
+    await show(restored, { rows: tasks(6) });
+    expect(selected(restored)).toEqual(['Task 0', 'Task 1', 'Task 2', 'Task 4', 'Task 5']);
+    expect(restored.selection).toEqual({ except: ['t3'], pending: [] });
   });
 
   it('takes a write of what the host had before the user changed it', async () => {
@@ -400,7 +419,7 @@ describe('<sb-virtual-list> events', () => {
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
     expect(heard.at(-1)).toEqual([
       'selection-change',
-      { ids: ['t1', 't2'], ranks: [1, 2], rows: [rows[1], rows[2]] },
+      { ids: ['t1', 't2'], pending: [], ranks: [1, 2], rows: [rows[1], rows[2]] },
     ]);
   });
 });

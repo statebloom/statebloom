@@ -11,9 +11,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta, RowPatch } from '@statebloom/boundaries';
+import type { SelectionChangeDetail } from './grid-view.js';
+import { defineTable } from './table-element.js';
 import { applyTableQuery } from './table-query.js';
 import { type TableColumn, createTable } from './table.js';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { defineVirtualList, type VirtualListElement } from './virtual-list-element.js';
+import {
+  type Column,
+  type VirtualList,
+  type VirtualListOptions,
+  createVirtualList,
+} from './virtual-list.js';
 
 const ROW_H = 20;
 const COUNT = 25_000;
@@ -224,7 +232,7 @@ describe('VirtualList — select-all costs the window, not the result', () => {
   it('scrolling and live patches after Ctrl+A hand the host window-sized arrays', () => {
     let handed = 0;
     let lastIds: string[] | undefined;
-    let lastAll: { readonly except: readonly string[] } | undefined;
+    let lastAll: SelectionChangeDetail<Row>['all'];
     container = document.createElement('div');
     document.body.append(container);
     currentList = createVirtualList<Row>({
@@ -258,7 +266,7 @@ describe('VirtualList — select-all costs the window, not the result', () => {
     });
     expect(handed).toBeLessThanOrEqual(21 * W * 2); //
     // The selection is the flag (every row, none excepted), and `ids` stays window-sized.
-    expect(lastAll).toEqual({ except: [] });
+    expect(lastAll).toEqual({ except: [], pending: [] });
     expect(lastIds).toHaveLength(W);
     expect(currentList.selectedRanks).toHaveLength(N + 1); // built on demand
   });
@@ -272,7 +280,7 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
   const mkRows = (n: number): Row[] =>
     Array.from({ length: n }, (_, i) => ({ id: `t${i}`, title: `Task ${i}` }));
 
-  function mount(onSelectionChange?: (ranks: number[], rows: Array<Row | null>) => void) {
+  function mount(onSelectionChange?: VirtualListOptions<Row>['onSelectionChange']) {
     let rowIdCalls = 0;
     container = document.createElement('div');
     document.body.append(container);
@@ -424,33 +432,44 @@ describe('VirtualList — a delta that moves rows costs a few passes over the wi
 describe('VirtualList — a selected range costs the loaded rows in it, not its length', () => {
   const N = 1_000_000;
   const W = 50;
+  const rowsFrom = (start: number, length = W): Row[] =>
+    Array.from({ length }, (_, i) => ({ id: `t${start + i}`, title: `Task ${start + i}` }));
   const loaded = (start: number): ProjectionDelta<Row> => ({
-    result: {
-      count: N,
-      rows: Array.from({ length: W }, (_, i) => ({
-        id: `t${start + i}`,
-        title: `Task ${start + i}`,
-      })),
-      start,
-    },
+    result: { count: N, rows: rowsFrom(start), start },
     type: 'reset',
   });
+  type Report = Pick<SelectionChangeDetail<Row>, 'ids' | 'pending' | 'ranks' | 'rows'>;
+  const reports: Report[] = [];
+  /** The longest array the host was handed. */
+  const longest = (): number =>
+    Math.max(...reports.flatMap((report) => Object.values(report).map((list) => list.length)));
+  const pendingRows = ({ pending }: Report): number =>
+    pending.reduce((sum, { end, start }) => sum + end - start, 0);
+  afterEach(() => {
+    reports.length = 0;
+  });
+
+  function mountList(options: Partial<VirtualListOptions<Row>>): VirtualList<Row> {
+    container = document.createElement('div');
+    document.body.append(container);
+    currentList = createVirtualList<Row>({
+      columns: [{ key: 'title', cell: (r) => r.title }],
+      container,
+      multiselectable: true,
+      onSelectionChange: (ranks, rows, ids = [], _all, pending) =>
+        reports.push({ ids, pending, ranks, rows }),
+      rowHeight: ROW_H,
+      viewportHeight: 200,
+      ...options,
+    });
+    return currentList;
+  }
 
   it.each([
     ['with rowId', { rowId: (r: Row) => r.id }],
     ['without rowId', {}],
   ])('Shift+End over a million rows %s, and the deltas after it', async (_, options) => {
-    container = document.createElement('div');
-    document.body.append(container);
-    const list = createVirtualList<Row>({
-      columns: [{ key: 'title', cell: (r) => r.title }],
-      container,
-      multiselectable: true,
-      rowHeight: ROW_H,
-      viewportHeight: 200,
-      ...options,
-    });
-    currentList = list;
+    const list = mountList(options);
     list.apply(loaded(0));
     list.selectIndex(1);
     container.focus();
@@ -463,6 +482,10 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
     });
     // The two windows that were loaded, and what the list has for the rows it renders.
     expect(largest).toBeLessThan(4 * W);
+    expect(longest()).toBeLessThanOrEqual(2 * W);
+    // At the gesture every row but the first is selected, and no row past the first window is loaded.
+    expect(reports[0]!.ranks).toEqual(Array.from({ length: W - 1 }, (_row, i) => i + 1));
+    expect(reports[0]!.pending).toEqual([{ end: N, start: W }]);
 
     expect(list.selectedRank).toBe(500_000);
     const selected = list.selectedRanks;
@@ -473,4 +496,116 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
     list.selectRange(499_999);
     expect(list.selectedRanks).toEqual([499_999, 500_000]);
   });
+
+  it('rows deselected after a select-all with rowId, before they are loaded', async () => {
+    const reported: Array<SelectionChangeDetail<Row>['all']> = [];
+    const list = mountList({
+      onSelectionChange: (_ranks, _rows, _ids, all) => reported.push(all),
+      rowId: (r) => r.id,
+    });
+    list.apply(loaded(0));
+    const largest = await largestCollection(() => {
+      list.selectAll();
+      const all = { except: [], pending: [{ end: N - W, start: W }] };
+      list.setSelection(all); // as a page that kept an earlier report writes it
+      list.toggleSelection(500_000);
+      list.apply(loaded(500_000 - 10));
+    });
+    expect(largest).toBeLessThan(2 * W);
+    expect(reported.map((all) => all?.pending)).toEqual([
+      [],
+      [
+        { end: 500_000, start: W },
+        { end: N - W, start: 500_001 },
+      ],
+      [
+        { end: 499_990, start: W },
+        { end: N - W, start: 500_040 },
+      ],
+    ]);
+    expect(reported.at(-1)?.except).toHaveLength(W - 1);
+  });
+
+  it('a select-all without rowId, and a toggle after it', async () => {
+    const list = mountList({});
+    list.apply(loaded(0));
+    const largest = await largestCollection(() => {
+      list.selectAll();
+      list.toggleSelection(500_000);
+      list.apply(loaded(500_000 - 10));
+      list.toggleSelection(500_001);
+    });
+    expect(largest).toBeLessThan(2 * W);
+    expect(longest()).toBe(W);
+    expect(reports.map(({ pending }) => pending)).toEqual([
+      [{ end: N, start: W }],
+      [
+        { end: 500_000, start: W },
+        { end: N, start: 500_001 },
+      ],
+      [
+        { end: 499_990, start: 0 },
+        { end: N, start: 500_040 },
+      ],
+    ]);
+    expect(reports.map((report) => report.ranks.length + pendingRows(report))).toEqual([
+      N,
+      N - 1,
+      N - 2,
+    ]);
+  });
+
+  it.each(['sb-virtual-list', 'sb-table'] as const)(
+    'Shift+End in <%s>, the rows it loads then, and a toggle in the middle',
+    async (tag) => {
+      defineVirtualList();
+      defineTable();
+      const element = document.createElement(tag) as VirtualListElement<Row>;
+      container = element;
+      element.style.height = '200px';
+      let windows = 0;
+      element.addEventListener('window-change', ({ detail: { end, start } }) => {
+        windows++;
+        element.start = start;
+        element.rows = rowsFrom(start, Math.min(end, N) - start);
+      });
+      element.addEventListener('selection-change', ({ detail }) =>
+        reports.push(detail as SelectionChangeDetail<Row>)
+      );
+      Object.assign(element, {
+        caption: 'Tasks',
+        columns: [{ cell: (r: Row) => r.title, header: 'Title', key: 'title' }],
+        count: N,
+        label: 'Tasks',
+        multiselectable: true,
+        rowHeight: ROW_H,
+        rowId: (r: Row) => r.id,
+        rows: rowsFrom(0),
+      });
+      document.body.append(element);
+      await element.updateComplete;
+      const grid = element.querySelector<HTMLElement>('[role="grid"]')!;
+      grid.focus();
+      const middle = (): HTMLElement | undefined =>
+        [...grid.querySelectorAll<HTMLElement>('[data-rowindex][aria-selected="true"]')].find(
+          (row) =>
+            Math.abs(Number(row.dataset['rowindex']) - N / 2) < 1000 && row.textContent !== ''
+        );
+      const largest = await largestCollection(async () => {
+        await userEvent.keyboard('{Shift>}{End}{/Shift}');
+        await expect.poll(() => grid.textContent).toContain(`Task ${N - 1}`);
+        grid.scrollTop = grid.scrollHeight / 2;
+        await expect.poll(middle).toBeDefined();
+        await userEvent.click(middle()!, { modifiers: ['ControlOrMeta'] });
+      });
+      // Each window that was loaded, of which there are a few.
+      expect(windows).toBeLessThan(8);
+      expect(largest).toBeLessThan(6 * W);
+      expect(longest()).toBeLessThan(6 * W);
+      const count = (report: Report): number => report.ids.length + pendingRows(report);
+      expect(reports.length).toBeGreaterThan(2); // the gesture, the deltas after it and the toggle
+      expect(reports.map(count)).toEqual([...reports.slice(1).map(() => N), N - 1]);
+      expect(reports.at(-1)!.rows).not.toContain(null);
+    }
+  );
 });

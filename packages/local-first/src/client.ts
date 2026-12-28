@@ -45,6 +45,7 @@ import { StoreRegistryError } from './store-registry-error.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { CLOCK_TOLERANCE_MS, STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
 import { StoreOwnerError, StoreWorkspaceError, WIPE_FAILURE } from './store-owner.js';
+import { createUnloadGuard } from './unload-guard.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
@@ -207,6 +208,13 @@ export interface StoreOptions {
    * workspace of the user.
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
+  /**
+   * Have the browser ask the user before the tab closes, reloads or leaves the page while a write of
+   * this store has no answer from the server. Default `true` for a `memory://` store, whose unsent
+   * writes end with the page, and `false` for one that keeps them. The browser shows its own text, only
+   * once the user has interacted with the page, and mobile browsers often close a page without asking.
+   */
+  warnBeforeUnload?: boolean;
   /** Liveness-watchdog tuning; omit for the defaults. */
   watchdog?: WatchdogOptions;
   /**
@@ -410,14 +418,15 @@ export interface StoreAdmin {
   requestDurability(): Promise<Durability>;
   /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
-   * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}).
-   * With `createMultiTabRuntime`, the leader does not pass a `setAuth` for another user to the
-   * core: it is reported through {@link onWorkerError} with `context.failure` `'store-owner'`, and
-   * the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
+   * server. `userId` and `workspaceId` must be those the store was booted for
+   * ({@link StoreOptions.userId}); a UUID may be spelled in another way. With `createMultiTabRuntime`,
+   * the leader does not pass a `setAuth` for another user or workspace to the core: it is reported
+   * through {@link onWorkerError} with `context.failure` `'store-owner'` or, when only the workspace
+   * differs, `'store-workspace'`, and the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
    * tab's writes are sent with the leader tab's credentials. The tab's worker keeps the last one in
    * memory and uses it once the tab leads, so call it in every tab. A worker that hands requests
-   * straight to its core has no such check: the core must compare `userId` with its boot's and
-   * report a {@link StoreOwnerError} itself.
+   * straight to its core has no such check: the core must compare both with its boot's and report a
+   * {@link StoreOwnerError} or a {@link StoreWorkspaceError} itself. One of `createStoreCore` does.
    */
   setAuth(auth: {
     apiBaseUrl: string;
@@ -580,6 +589,10 @@ export function createStore<Table extends string = never>(
   const syncStateListeners = new Set<(state: SyncState<unknown>) => void>();
   let syncStateSubId: string | null = null; // parse-once-exempt: worker-protocol sub id
   let latestSyncState: SyncState<unknown> | undefined;
+  const isInMemory = options.dataDir?.startsWith('memory://') === true;
+  const warnsBeforeUnload =
+    typeof addEventListener === 'function' && (options.warnBeforeUnload ?? isInMemory);
+  const guardUnload = createUnloadGuard();
   // One-shot `syncState()` reads still waiting for their first state, by subscription id: rejected
   // on teardown, or when the core rejects their subscribe.
   const pendingSyncStateReads = new Map<
@@ -878,11 +891,46 @@ export function createStore<Table extends string = never>(
     tell(syncStateListeners, state);
   }
 
+  /** The browser asks before the page unloads while the worker or the server has yet to answer a write. */
+  function updateUnloadGuard(): void {
+    if (!warnsBeforeUnload) return;
+    const unanswered = pendingEmits.size + (latestSyncState?.pending ?? 0);
+    guardUnload(!destroyed && unanswered > 0);
+  }
+
+  function subscribeSyncState(listener: (state: SyncState<unknown>) => void): Unsubscribe {
+    if (destroyed) return () => {};
+    const stop = (): void => {
+      if (!syncStateListeners.delete(listener) || syncStateListeners.size > 0) return;
+      if (syncStateSubId === null) return;
+      post({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
+      syncStateSubId = null;
+      latestSyncState = undefined;
+    };
+    const isShut = checkAccess(); // first: it takes the lists from the state a new listener gets
+    syncStateListeners.add(listener);
+    if (syncStateSubId === null) {
+      syncStateSubId = `sub-${nextId++}`;
+      if (isShut) return stop; // asked for once the store is unlocked
+      try {
+        send('store', { kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
+      } catch (error) {
+        // It never reached the worker: the next listener must post a subscription of its own.
+        stopSyncState();
+        throw error;
+      }
+    } else if (latestSyncState !== undefined) {
+      listener(latestSyncState);
+    }
+    return stop;
+  }
+
   // The store closed: no state will be delivered, and there is no subscription left to end.
   function stopSyncState(): void {
     syncStateListeners.clear();
     syncStateSubId = null;
     latestSyncState = undefined;
+    updateUnloadGuard();
   }
 
   function settleEmit(
@@ -892,6 +940,7 @@ export function createStore<Table extends string = never>(
     const waiter = pendingEmits.get(intentId);
     if (!waiter) return;
     pendingEmits.delete(intentId);
+    updateUnloadGuard();
     if (error === undefined) waiter.resolve();
     else waiter.reject(error);
   }
@@ -1116,7 +1165,7 @@ export function createStore<Table extends string = never>(
   });
 
   async function durability(): Promise<Durability> {
-    if (options.dataDir?.startsWith('memory://')) return 'memory';
+    if (isInMemory) return 'memory';
     // `navigator.storage` is there in a secure context only.
     return (await navigator.storage?.persisted?.()) ? 'persistent' : 'best-effort';
   }
@@ -1293,12 +1342,14 @@ export function createStore<Table extends string = never>(
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingEmits.set(spec.id, { promise, reject, resolve });
         try {
+          // From the first write on. Listening twice is listening once.
+          if (warnsBeforeUnload) subscribeSyncState(updateUnloadGuard);
           send('intent', { kind: 'emit', spec });
+          updateUnloadGuard();
         } catch (error) {
           // It never reached the worker, so no answer will come, and the next emit of the id must be
           // posted rather than joined to this one.
-          pendingEmits.delete(spec.id);
-          reject(new EmitError(spec.id, 'not-stored', { cause: error }));
+          settleEmit(spec.id, new EmitError(spec.id, 'not-stored', { cause: error }));
         }
         return promise;
       },
@@ -1358,34 +1409,9 @@ export function createStore<Table extends string = never>(
       discardUnanswered(intentId) {
         send('store', { kind: 'discardUnanswered', intentId });
       },
-      subscribeSyncState<V>(listener: (state: SyncState<V>) => void): Unsubscribe {
-        if (destroyed) return () => {};
-        // Type-erased seam, as for a source's rows: the state crosses the worker boundary untyped.
-        const untyped = listener as (state: SyncState<unknown>) => void;
-        const stop = (): void => {
-          if (!syncStateListeners.delete(untyped) || syncStateListeners.size > 0) return;
-          if (syncStateSubId === null) return;
-          post({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
-          syncStateSubId = null;
-          latestSyncState = undefined;
-        };
-        const isShut = checkAccess(); // first: it takes the lists from the state a new listener gets
-        syncStateListeners.add(untyped);
-        if (syncStateSubId === null) {
-          syncStateSubId = `sub-${nextId++}`;
-          if (isShut) return stop; // asked for once the store is unlocked
-          try {
-            send('store', { kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
-          } catch (error) {
-            // It never reached the worker: the next listener must post a subscription of its own.
-            stopSyncState();
-            throw error;
-          }
-        } else if (latestSyncState !== undefined) {
-          untyped(latestSyncState);
-        }
-        return stop;
-      },
+      // Type-erased seam, as for a source's rows: the state crosses the worker boundary untyped.
+      subscribeSyncState: <V>(listener: (state: SyncState<V>) => void) =>
+        subscribeSyncState(listener as (state: SyncState<unknown>) => void),
       syncState<V>(): Promise<SyncState<V>> {
         if (destroyed) return Promise.reject(new Error('[store] syncState called after destroy'));
         if (checkAccess()) return Promise.reject(new StoreLockedError());

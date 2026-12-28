@@ -120,6 +120,26 @@ never load, such as the screen reader harness, the conformance records, the text
 and the packages the components do not depend on. A path it does not list starts them. The rest of
 `site/` starts only the job that checks the docs search.
 
+The tests of `packages/local-first` have a CI job of their own, since they take longer than those of all
+other packages together. A pull request skips that job unless it changes `local-first`, a workspace
+package it depends on, directly or through others, or setup that every package shares: the lockfile, a
+root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
+dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
+does a change set that cannot be read. A push to `main` and a manual run always start it. The job "Unit
+tests of the packages" runs on every pull request and tests every package and example but
+`local-first`, so a new package needs no change there. The required check "Unit tests" passes when both
+jobs passed, or when the `local-first` job was skipped for this reason. Locally, `pnpm test` runs both
+parts, and `pnpm --filter @statebloom/local-first test` runs the `local-first` part once `pnpm build` has
+built the packages.
+
+### One pull request per epic
+
+An epic gets one pull request, opened when all its issues are done. Its branch has one commit per issue.
+Run the tests a commit affects on your machine before you commit it. CI then runs once, on the pull
+request: a push to a branch without one starts no CI.
+
+### Changesets
+
 A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
@@ -137,8 +157,9 @@ says nothing about the code.
 completes, and reruns that run with `--failed` only when all of these hold:
 
 - at least one job ended `cancelled`, has no runner name, and carries that annotation;
-- no job that did run ended other than `success` or `skipped`. The job named "Browser conformance in
-  real browsers" is left out of this test;
+- no job that did run ended other than `success` or `skipped`. The jobs named "Browser conformance in
+  real browsers" and "Unit tests" are left out of this test, since each only gathers the results of
+  other jobs, which are tested themselves;
 - the run is its first or second attempt, so it reruns at most twice;
 - for a pull request, the branch still points at the commit the run tested. A rerun of an outdated
   run would cancel the run of the newer commit.
@@ -272,7 +293,7 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
 (`vitest.browser-mode.ts`):
 
 - `*.test.ts` runs in Vitest Browser Mode, in Chromium, Firefox and WebKit. CI runs Chromium and
-  Firefox in the `unit-tests` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
+  Firefox in the `unit-tests-packages` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
   for example `STATEBLOOM_ENGINES=chromium pnpm --filter @statebloom/view test`. These files take
   no `@vitest-environment` line.
 - `*.node.test.ts` runs in Node, for a test that needs `process`, `node:*` or a production bundle.

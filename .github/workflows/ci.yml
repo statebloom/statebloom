@@ -4,7 +4,7 @@
 # docs search again in macOS WebKit.
 # Each runs with the repository's own scripts; nothing here needs a task runner, and none has a
 # prerequisite that is not in the command (the generated, pack and docs-build jobs regenerate their
-# docs and install site/'s dependencies themselves; the unit-tests job builds the packages and the
+# docs and install site/'s dependencies themselves; the unit-tests-* jobs build the packages and the
 # browser jobs build what they run, and all install the browser engines they drive). Every job
 # runs on the Node in .node-version except `smoke-minimum-node`, which runs the scaffold smoke on the
 # oldest Node the packages' `engines` field allows.
@@ -12,7 +12,8 @@
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
 # as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine, two
 # for Firefox; a pull request that changes only documentation skips it. The two macOS jobs run on a
-# pull request only when it can change what they find, since hosted macOS runners are scarce.
+# pull request only when it can change what they find, since hosted macOS runners are scarce, and so do
+# the tests of packages/local-first, which take most of the unit tests' time.
 name: CI
 
 on:
@@ -163,8 +164,10 @@ jobs:
       - run: pnpm run check:accessibility-claims
       - run: pnpm run test:guards
 
-  unit-tests:
-    # `pnpm test`: builds every package, then runs each package's own test script. Those include the
+  unit-tests-packages:
+    # `pnpm test` without packages/local-first, which has the next job: builds every package, then runs
+    # the test script of every other package and example. The filter names the one that is left out, so
+    # a new package is tested here without a change. The test scripts include the
     # `*.browser.test.ts` files, which drive Chromium, Firefox and WebKit through Playwright (a
     # fixture page on a loopback origin), so the engines are installed first, as in the
     # browser-checks job. `@statebloom/view`'s and `@statebloom/ui`'s `*.test.ts` files run in Vitest
@@ -173,7 +176,7 @@ jobs:
     # stretched with STATEBLOOM_TIMEOUT_SCALE (vitest.config.ts: an integer 1-8, deadlines only,
     # never a timing assertion). No test reads CI, GITHUB_ACTIONS or the platform, and the browser
     # tests launch headless by default, so nothing else differs from a local run.
-    name: Unit tests
+    name: Unit tests of the packages
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -191,7 +194,59 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm test
+      - run: pnpm run build
+      - run: pnpm -r --no-bail --filter '!@statebloom/local-first' run test
+
+  unit-tests-local-first:
+    # The tests of packages/local-first, with the same settings as the job above. A pull request skips
+    # it when the `changes` job says that no changed file can affect them.
+    name: Unit tests of local-first
+    needs: changes
+    if: ${{ needs.changes.outputs.local_first == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STATEBLOOM_ENGINES: chromium,firefox
+      STATEBLOOM_TIMEOUT_SCALE: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm --filter '@statebloom/local-first...' run build
+      - run: pnpm --filter @statebloom/local-first run test
+
+  unit-tests:
+    # The one check the repository's ruleset requires for the unit tests, by this name. As in
+    # `browser-conformance`, `always()` runs it after a failure too, since a skipped required check
+    # counts as passing. It passes when every job it needs passed; only the local-first job may be
+    # skipped instead, and only when the `changes` job said that nothing affects it. When a job with
+    # unit tests is added, add it to `needs`. scripts/statebloom-guards/unit-tests-required.test.ts
+    # holds these jobs to that.
+    name: Unit tests
+    needs: [changes, unit-tests-packages, unit-tests-local-first]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every unit test job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '
+            .changes.outputs.local_first as $local_first
+            | to_entries
+            | all(.value.result == "success"
+                or ($local_first == "false" and .value.result == "skipped"
+                    and .key == "unit-tests-local-first"))
+          ' > /dev/null
 
   docs-build:
     # Builds the gallery, then the docs site (generated API pages, designer docs, Astro, the Pagefind
@@ -332,7 +387,9 @@ jobs:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when
     # every changed file is documentation; `webkit` and `webkit_gallery`, which the macOS jobs read,
     # are true only for component, gallery, browser-test or CI code, and `webkit` for the docs site's
-    # code too. A path nobody listed there counts. Every other event runs everything.
+    # code too; `local_first` is false when no changed file is in packages/local-first, in a workspace
+    # package it depends on, or in setup the packages share. A path nobody listed there counts. A change
+    # set the script cannot read, and every other event, runs everything.
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -340,6 +397,7 @@ jobs:
       gallery: ${{ steps.scope.outputs.gallery }}
       webkit: ${{ steps.scope.outputs.webkit }}
       webkit_gallery: ${{ steps.scope.outputs.webkit_gallery }}
+      local_first: ${{ steps.scope.outputs.local_first }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -357,7 +415,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
           else
-            printf '%s\n' gallery=true webkit=true webkit_gallery=true >> "$GITHUB_OUTPUT"
+            printf '%s\n' gallery=true webkit=true webkit_gallery=true local_first=true >> "$GITHUB_OUTPUT"
           fi
 
   gallery:

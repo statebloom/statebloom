@@ -64,7 +64,7 @@ import { PROJECTION_FAILURE } from './request-failure.js';
 import { evictProject, revokeWorkspace } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
 import { StoreLockedError } from './store-locked.js';
-import { OWNER_ERROR_EVENT, StoreOwnerError } from './store-owner.js';
+import { refusalOf, StoreOwnerError, type StoreIdentity } from './store-owner.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
 import type { ChunkedSyncSink } from './sync/sync-source.js';
 import { createSyncStateFeed, type SyncStateFeed } from './sync-state.js';
@@ -78,7 +78,7 @@ export type StoreAuth = Pick<Request<'setAuth'>, 'apiBaseUrl' | 'token' | 'userI
 /** The store a submit port sends the writes of. */
 export interface StoreSession {
   /**
-   * The credentials of the last `setAuth`, for the store's user; undefined before the first. The writes
+   * The credentials of the last `setAuth`, for the store's user and workspace; undefined before the first. The writes
    * of an earlier session are sent at boot, before any: throw then, and they wait for the next `flush`.
    */
   auth(): StoreAuth | undefined;
@@ -149,7 +149,7 @@ interface Subscription {
 }
 
 /** An open store, from the end of its boot. */
-interface Opened<V extends object, Table extends string> {
+interface Opened<V extends object, Table extends string> extends StoreIdentity {
   readonly coordinator: WritePathCoordinator<V, Table>;
   readonly engine: PgliteEngine;
   readonly feed: SyncStateFeed;
@@ -158,7 +158,6 @@ interface Opened<V extends object, Table extends string> {
   readonly registry: ProjectionRegistry;
   readonly sink: ChunkedSyncSink;
   readonly tables: CoreTables;
-  readonly userId: string; // parse-once-exempt: the application's opaque user id
 }
 
 /** `engine` with a `query` that only reads, so that it does not flush. */
@@ -388,6 +387,7 @@ function buildCore<V extends object, Table extends string>(
         ),
         tables,
         userId,
+        workspaceId,
       };
       internalsOf(coordinator).onCommit((committed) => {
         if (committed.transition === 'stage') return; // no query sees it yet
@@ -603,8 +603,9 @@ function buildCore<V extends object, Table extends string>(
       }
       case 'setAuth': {
         const { apiBaseUrl, token, userId, workspaceId } = req;
-        if (userId !== openStore().userId) {
-          emit({ ...OWNER_ERROR_EVENT, ...answering(req) });
+        const refusal = refusalOf(req, openStore());
+        if (refusal !== undefined) {
+          emit({ ...refusal, ...answering(req) });
           return;
         }
         auth = { apiBaseUrl, token, userId, workspaceId };

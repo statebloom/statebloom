@@ -136,6 +136,7 @@ afterEach(async () => {
   for (const close of closing.splice(0)) await close();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals(); // last: a store takes its listeners off the page as it closes
 });
 
 const sleep = (ms: number): void => {
@@ -570,7 +571,6 @@ describe('a page that was asleep', () => {
     vi.stubGlobal('addEventListener', wake.addEventListener.bind(wake));
     vi.stubGlobal('removeEventListener', wake.removeEventListener.bind(wake));
   });
-  afterEach(() => vi.unstubAllGlobals());
 
   it.each(['visibilitychange', 'pageshow', 'focus'])(
     'is empty before %s returns, whatever its worker does',

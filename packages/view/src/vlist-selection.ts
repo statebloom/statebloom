@@ -16,80 +16,81 @@ import {
 } from './vlist-identity.js';
 import { followPreview } from './vlist-keymap.js';
 import { clamp } from './vlist-layout.js';
-import { listRanks, ranksBefore, toggleRank } from './vlist-ranks.js';
+import {
+  fromRanges,
+  listRanks,
+  ranksBefore,
+  takeRanks,
+  toggleRanks,
+  toRanges,
+} from './vlist-ranks.js';
 import { followViewport } from './vlist-rows.js';
 import { announce, rowAt, scrollIntoView, type VListState } from './vlist-state.js';
-import type { VirtualListSelection } from './vlist-types.js';
+import type { SelectedRange, VirtualListSelection } from './vlist-types.js';
 
 /**
  * The selection as ranks, sorted ascending (`VirtualList.selectedRanks`). In the normal mode: every
  * selected row whose position is known (see {@link SelectionModel}). After `selectAll()`: every rank
- * of the result except the deselected rows whose position is known, built on demand.
+ * of the result except the deselected rows whose position is known. Each read builds an entry for
+ * every rank, so nothing in the list reads it.
  */
 export function selectedRanks<Row>(s: VListState<Row>): number[] {
   const sel = s.selection.peek();
   const marked = new Set(listRanks(sel.ranks));
   for (const rank of sel.ids.values()) if (rank !== null) marked.add(rank);
-  if (!sel.all) return [...marked].sort((a, b) => a - b);
-  const ranks: number[] = [];
-  for (let rank = 0; rank < s.count; rank++) if (!marked.has(rank)) ranks.push(rank);
-  return ranks;
+  return sel.all
+    ? listRanks([0, s.count]).filter((rank) => !marked.has(rank))
+    : [...marked].sort((a, b) => a - b);
 }
 
 /** Fire `onSelectionChange` with the current selection (see `VirtualListOptions`). */
 export function emitSelection<Row>(s: VListState<Row>): void {
   const notify = s.options.onSelectionChange;
   if (!notify) return;
-  const rowId = s.options.rowId;
-  if (!rowId) {
-    const ranks = selectedRanks(s);
-    notify(
-      ranks,
-      ranks.map((r) => rowAt(s, r)),
-      undefined
-    );
-    return;
-  }
+  const { rowId } = s.options;
   const sel = s.selection.peek();
-  if (sel.all) {
-    // Select-all is reported as the flag plus the ids deselected since, never as a list of the
-    // result's ids; `ranks`/`rows`/`ids` cover the window's selected rows.
-    const ranks: number[] = [];
-    const rows: Row[] = [];
-    const ids: string[] = [];
+  const ranks: number[] = [];
+  const rows: Row[] = [];
+  /** Report the row at `rank`, if it is loaded. */
+  const add = (rank: number): boolean => {
+    const row = rowAt(s, rank);
+    if (row) {
+      ranks.push(rank);
+      rows.push(row);
+    }
+    return row !== null;
+  };
+  const ids: string[] = [];
+  let all:
+    | { readonly except: readonly string[]; readonly pending: readonly SelectedRange[] }
+    | undefined;
+  // With `rowId`, a rank leaves these for `sel.ids` as soon as its row is loaded.
+  let pending = sel.ranks;
+  if (!rowId) {
+    if (sel.all) pending = toggleRanks(pending, 0, s.count);
+    pending = takeRanks(pending, s.windowStart, s.windowStart + s.rows.length, add);
+  } else if (sel.all) {
+    // Select-all is reported as the flag plus the ids and ranks deselected since, never as a list of
+    // the result's ids; `ranks`/`rows`/`ids` cover the window's selected rows.
+    all = { except: [...sel.ids.keys()], pending: toRanges(pending) };
+    pending = [];
     s.rows.forEach((row, i) => {
       if (!row) return;
       const id = rowId(row);
       const rank = s.windowStart + i;
-      if (!selectionHas(sel, rank, id)) return;
-      ranks.push(rank);
-      rows.push(row);
-      ids.push(id);
+      if (selectionHas(sel, rank, id) && add(rank)) ids.push(id);
     });
-    notify(ranks, rows, ids, { except: [...sel.ids.keys()] });
-    return;
+  } else {
+    // `ids` are the rows the list knows, in rank order, then those whose position is unknown; ranks
+    // cover the others. A windowed id's rank is the rank its row holds in this same window, so `ids`
+    // never disagrees with `rows`.
+    const known = [...sel.ids].sort(([, a], [, b]) => (a ?? s.count) - (b ?? s.count));
+    for (const [id, rank] of known) {
+      ids.push(id);
+      if (rank !== null && !add(rank)) ranks.push(rank);
+    }
   }
-  // `ids` is the selection; ranks cover the rows whose position is known. Ids are listed in rank
-  // order, then those whose position is unknown. A windowed id's rank is the rank its row holds in
-  // this same window, so `ids` never disagrees with `rows`.
-  const positioned: Array<[string, number]> = [];
-  const ids: string[] = [];
-  const unpositioned: string[] = [];
-  for (const [id, rank] of sel.ids) {
-    if (rank === null) unpositioned.push(id);
-    else positioned.push([id, rank]);
-  }
-  positioned.sort((a, b) => a[1] - b[1]);
-  for (const [id] of positioned) ids.push(id);
-  ids.push(...unpositioned);
-  const ranks = [...positioned.map(([, rank]) => rank), ...listRanks(sel.ranks)].sort(
-    (a, b) => a - b
-  );
-  notify(
-    ranks,
-    ranks.map((r) => rowAt(s, r)),
-    ids
-  );
+  notify(ranks, rows, rowId && ids, all, toRanges(pending));
 }
 
 /**
@@ -231,9 +232,7 @@ function keepCursorRow<Row>(s: VListState<Row>): boolean {
   }
   const id = idAt(s, sel, from);
   s.selection.set(
-    id === undefined
-      ? { all: false, ids: new Map(), ranks: [from, from + 1] }
-      : { all: false, ids: new Map([[id, from]]), ranks: [] }
+    id === undefined ? { ...sel, ranks: [from, from + 1] } : { ...sel, ids: new Map([[id, from]]) }
   );
   return true;
 }
@@ -273,11 +272,10 @@ export function toggleSelection<Row>(s: VListState<Row>, rank?: number): void {
     const id = idAt(s, sel, r);
     if (id !== undefined) {
       const ids = new Map(sel.ids);
-      if (ids.has(id)) ids.delete(id);
-      else ids.set(id, r);
-      s.selection.set({ all: sel.all, ids, ranks: sel.ranks });
+      if (!ids.delete(id)) ids.set(id, r);
+      s.selection.set({ ...sel, ids });
     } else {
-      s.selection.set({ all: sel.all, ids: sel.ids, ranks: toggleRank(sel.ranks, r) });
+      s.selection.set({ ...sel, ranks: toggleRanks(sel.ranks, r, r + 1) });
     }
     s.cursorSelects.set(true);
     s.anchor = r;
@@ -314,7 +312,7 @@ export function extendSelection<Row>(s: VListState<Row>, delta: number): void {
 export function selectAll<Row>(s: VListState<Row>): void {
   if (s.count === 0) return;
   batch(() => {
-    s.selection.set({ all: true, ids: new Map(), ranks: [] });
+    s.selection.set({ ...EMPTY_SELECTION, all: true });
     s.cursorSelects.set(true);
     emitSelection(s);
   });
@@ -325,20 +323,22 @@ export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection
   const { rowId } = s.options;
   if (!rowId) return;
   const all = 'except' in next;
-  const keys = new Set(all ? next.except : next);
+  const named = all ? next.except : next;
   const sel = s.selection.peek();
+  const identity = windowIdentity(s.rows, s.windowStart, s.count, rowId);
+  const rankById = findRanks(identity, named);
+  const ids = new Map(named.map((id) => [id, rankById.get(id) ?? sel.ids.get(id) ?? null]));
+  const ranks = resolveRanks(fromRanges((all && next.pending) || []), identity, ids);
   if (
     sel.all === all &&
-    sel.ranks.length === 0 &&
-    sel.ids.size === keys.size &&
-    [...keys].every((id) => sel.ids.has(id))
+    String(sel.ranks) === String(ranks) &&
+    sel.ids.size === ids.size &&
+    [...ids.keys()].every((id) => sel.ids.has(id))
   ) {
     return;
   }
-  const rankById = findRanks(windowIdentity(s.rows, s.windowStart, s.count, rowId), keys);
-  const ids = new Map([...keys].map((id) => [id, rankById.get(id) ?? sel.ids.get(id) ?? null]));
   batch(() => {
-    s.selection.set({ all, ids, ranks: [] });
+    s.selection.set({ all, ids, ranks });
     s.cursorSelects.set(true);
   });
 }

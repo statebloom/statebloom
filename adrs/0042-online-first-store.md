@@ -1,0 +1,103 @@
+# ADR-0042: The synced store is online-first and keeps nothing on disk
+
+- Status: Accepted
+- Date: 2026-12-28
+- Scope: what the synced store of `@statebloom/local-first` promises about writes, reloads and tabs.
+  `createLocalStore` is in memory already and does not change.
+- Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
+  so the removal needs no deprecation).
+- Implementation: #1006 asks before the page unloads. #1007 removes the code this record takes out; until
+  it lands, the package still has that code and its README describes it.
+
+> **One-line rule.** The synced store holds its data in the memory of the page's worker. It shows writes
+> at once, sends them through a brief disconnect and reports conflicts. It does not survive a reload.
+
+## Context
+
+The store is a PGlite database in a worker, fed by the application's server. It grew two separate jobs:
+
+1. **Fast interaction.** Filtering, searching and opening a record read local data, and a write shows
+   before the server answers.
+2. **Working offline.** The database is kept on disk, unsent writes are recovered at the next boot, and
+   one tab leads the others because they share a directory.
+
+StateBloom is for applications behind a login that run in the browser: dashboards, admin consoles and
+internal tools. They need the first job. Their connection drops for a moment and comes back; nobody was
+found who edits in them while offline for longer. #220 looked for a use of the tab election outside the
+store and found none.
+
+The second job is the expensive one. It brings recovery from a crash at each step of a write, data that
+has to be removed at sign-out and after a revocation, plaintext on the device, changes of schema against
+stored data, changes of the leading tab, and storage the browser may delete. Several defects found in the store since 2026-12-25 came from here (#642, #643, #651, #656). It would also make the first release a promise about
+a format on disk.
+
+## Decision
+
+1. **The database is in memory, one per tab.** The library opens it on `memory://`. Nothing of the
+   application's data is written to browser storage.
+2. **A brief disconnect loses nothing while the page is open.** Unsent writes stay in memory, keep
+   showing, and are sent again when the connection returns.
+3. **A reload starts empty.** The store syncs again from the server. A write the server has not answered
+   is lost with the page.
+4. **The browser asks before that happens.** While a write is unanswered, the store holds a `beforeunload`
+   listener, which makes the browser show its own dialog when the tab closes, reloads or leaves. The
+   listener exists only during that time. It is on without any code of the application's, and
+   `warnBeforeUnload: false` turns it off.
+5. **Conflicts and revocation stay.** A stale write is reported and never overwrites a newer one. Losing
+   access to a workspace or a project removes its data from the open store.
+6. **PGlite stays the engine.** One file imports it (`packages/local-first/src/engine.ts`), and the
+   projections are SQL.
+
+### What leaves the package
+
+- Data directories in browser storage, and the registry, removal, ownership and takeover of stores.
+- Recovery of the intent log, the conflicts and the quarantine at boot.
+- The version stamp of the schema, the discard of a stale database and the refusal of a downgrade.
+- The multi-tab runtime: election, leader and follower. The separate lane for the user's writes stays,
+  since it also keeps one tab responsive during a sync.
+- The offline limit, the durability report and the sign-out across stores.
+
+The last commit with this code gets a tag before it is removed (#1007).
+
+## What the dialog cannot do
+
+`beforeunload` is the only standard way for a page to ask before it closes, and it is a request:
+
+- The browser writes the text, and asks only once the user has interacted with the page.
+- Nothing asks when the browser crashes, when it discards a background tab, or when the device loses power.
+  Mobile browsers often close a page without the event.
+- It covers writes given to the store. Text still being typed is the application's to guard.
+
+So it lowers the chance of a loss and does not remove it. Sending the unsent writes as the page is hidden,
+with `fetch` and `keepalive`, would cover part of the rest: #1008.
+
+## Consequences
+
+- The release makes no promise about a format on disk, and an upgrade of the application or of PGlite never
+  meets old data.
+- Signing out is closing the store. Data at rest needs no encryption by the library.
+- Every load downloads the engine, from the browser's cache after the first, and syncs from the server. The
+  time that takes is the main cost of this decision. A lighter engine is the answer if it proves too much.
+- Each tab has its own database and its own connection to the server. An application with many tabs open can
+  share the connection in a `SharedWorker`.
+- The server still has to treat a repeated `intent_id` as the same write, because a lost answer is sent
+  again while the page is open.
+
+## Rejected alternatives
+
+- **Keep both jobs.** The code exists and most of it is tested. Nobody was found who needs it, and it is
+  where the risk and the remaining work of the first release are.
+- **Keep the disk as an option, off by default.** Every step of a write would still have to be right in both
+  modes, and an option that is published has to be supported.
+- **TanStack DB instead of PGlite.** It is much smaller to download. It has no `EXISTS`, and two natural
+  ways to write one gave wrong rows without an error when they were tried on version 0.7. Without the
+  offline job its missing offline support in a second tab no longer counts against it, so it is a candidate
+  if the engine has to change.
+- **Server-rendered pages without a store.** Each filter and each keystroke of a search becomes a request.
+
+## What would reopen this
+
+- An application that has to keep edits made offline across a reload names itself and the need. The tag is
+  the starting point.
+- The first load of a real application is too slow, and the engine is what makes it so. That reopens
+  point 6 and not the rest.

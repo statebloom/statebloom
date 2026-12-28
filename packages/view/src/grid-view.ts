@@ -33,6 +33,7 @@ import type { FactoryOptions } from './element-declaration.js';
 import {
   type Column,
   type EditCommit,
+  type SelectedRange,
   type VirtualList,
   type VirtualListKeymap,
   type VirtualListOptions,
@@ -65,12 +66,22 @@ export interface CursorChangeDetail<Row = unknown> {
 
 /** Detail of `selection-change`. */
 export interface SelectionChangeDetail<Row = unknown> {
-  /** Set after a select-all: every row of the result but these is selected. */
-  readonly all?: { readonly except: readonly string[] };
-  /** The ids of the selected rows; after a select-all, only of those in the current window. */
+  /** Set after a select-all: every row of the result is selected, but for the ids in `except` and the
+   * ranks in `pending`, which were deselected before their row was loaded. */
+  readonly all?: {
+    readonly except: readonly string[];
+    readonly pending: readonly SelectedRange[];
+  };
+  /** The ids of the selected rows, but for those in `pending`; after a select-all, only of the rows in
+   * the current window. */
   readonly ids: readonly string[];
+  /** The selected ranks whose row was not loaded yet, as ranges. With the length of `ids` they count the
+   * selected rows. Empty after a select-all, where `all` covers them. */
+  readonly pending: readonly SelectedRange[];
+  /** The ranks of the rows in `ids`, in the same order, as far as they are known. */
   readonly ranks: readonly number[];
-  readonly rows: ReadonlyArray<Row | null>;
+  /** The selected rows that are loaded now. */
+  readonly rows: readonly Row[];
 }
 
 /** Detail of `edit-commit`. */
@@ -135,8 +146,9 @@ export const gridProperties = {
   rowAttrs: undefined as ((row: never) => Record<string, string | undefined>) | undefined,
   /** The `data-testid` of a row. */
   rowTestId: undefined as ((row: never) => string | undefined) | undefined,
-  /** The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to
-   * select from code, which fires no event. */
+  /** The selected rows: their ids, or `{ except, pending }` for all but those ids and ranks. It follows
+   * the user; write it to select from code, which fires no event. A list of ids leaves out a selected row
+   * that was not loaded yet: `selection-change` reports its rank in `pending`. */
   selection: undefined as VirtualListSelection | undefined,
   /** Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when
    * the cursor moves. */
@@ -155,7 +167,7 @@ export const gridEvents = {
   'row-activate': eventType<RowActivateDetail>(),
   /** The cursor moved to another row. */
   'cursor-change': eventType<CursorChangeDetail>(),
-  /** Other rows are selected, or a selected row left the result. */
+  /** Other rows are selected, or a selected row was loaded, moved or left the result. */
   'selection-change': eventType<SelectionChangeDetail>(),
   /** The user chose another value in a cell editor. */
   'edit-commit': eventType<EditCommitDetail>(),
@@ -537,12 +549,13 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       onEditCommit: (commit) => host.emit('edit-commit', commit satisfies EditCommitDetail<Row>),
       onSelect: (rank, row) =>
         host.emit('cursor-change', { rank, row } satisfies CursorChangeDetail<Row>),
-      onSelectionChange: (ranks, rows, ids = [], all) => {
+      onSelectionChange: (ranks, rows, ids = [], all, pending) => {
         if (this.#replacesSelection) return;
         this.#selection = all ?? ids;
         host.select(this.#selection);
         host.emit('selection-change', {
           ids,
+          pending,
           ranks,
           rows,
           ...(all && { all }),

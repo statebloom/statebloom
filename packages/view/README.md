@@ -1081,7 +1081,7 @@ after them. `selectIndex()` and the other methods show them first.
 | `rowId`                           | The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                                |
 | `multiselectable`                 | Lets the user select several rows. Without it only the cursor row is marked.                                                |
 | `selectionColumn`, `rowLabel`     | A first column of checkboxes, and the name of each row's box; see [below](#checkboxes-for-selecting-rows).                  |
-| `selection`                       | The selected ids, or `{ except }` for all but those.                                                                        |
+| `selection`                       | The selected ids, or `{ except, pending }` for all but those; see [below](#storing-a-selection) for rows not loaded yet.    |
 | `sort`, `filters`, `globalFilter` | `sb-table` only: what the headers show. The element does not sort or filter `rows`.                                         |
 
 `selection` and `sort` follow the user, and are current when their event fires. A write always applies and
@@ -1097,15 +1097,15 @@ each time, or its state is lost when the cell renders again.
 
 The events bubble:
 
-| Event              | Detail                            |
-| ------------------ | --------------------------------- |
-| `row-activate`     | `{ rank, row }`                   |
-| `cursor-change`    | `{ rank, row }`                   |
-| `selection-change` | `{ ranks, rows, ids, all }`       |
-| `edit-commit`      | `{ columnKey, rank, row, value }` |
-| `window-change`    | `{ start, end }`                  |
-| `row-preview`      | `{ rank, row, open }`             |
-| `sort-change`      | `{ columnKey, direction }`        |
+| Event              | Detail                               |
+| ------------------ | ------------------------------------ |
+| `row-activate`     | `{ rank, row }`                      |
+| `cursor-change`    | `{ rank, row }`                      |
+| `selection-change` | `{ ranks, rows, ids, all, pending }` |
+| `edit-commit`      | `{ columnKey, rank, row, value }`    |
+| `window-change`    | `{ start, end }`                     |
+| `row-preview`      | `{ rank, row, open }`                |
+| `sort-change`      | `{ columnKey, direction }`           |
 
 `focus()`, `selectIndex(rank)`, `beginEdit(columnKey?)` and `closePreview()` are methods. In TypeScript,
 name the row type where you hold the element: `VirtualListElement<Task>`, `TableElement<Task>`.
@@ -1117,19 +1117,85 @@ it is inserted again.
 
 Pass `multiselectable: true` to let the user select several rows. With `rowId` set, `createVirtualList`'s multi-selection is a set of row **ids**. A selected
 row stays selected (as itself) while it is out of view, through any insert, delete or re-rank, and
-leaves the selection only when a delta delivers the whole result without it. `onSelectionChange`'s
-`ids` is therefore the selection; `ranks` and `rows` cover only the selected rows whose position the
-list knows (in the current window, or last seen at a rank nothing has shown to have shifted).
+leaves the selection only when a delta delivers the whole result without it.
 Without `rowId` the selection is a set of ranks: it does not follow a row, and a rank leaves it when the
 result no longer reaches that far.
+
+`onSelectionChange(ranks, rows, ids, all, pending)` and the `selection-change` event report the rows the
+list knows one by one, and the selected ranks it has no row for as ranges. So Shift + End over a million
+rows costs the rows that are loaded.
+
+| Field     | With `rowId`                                                                               | Without `rowId`                                                 |
+| --------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `ids`     | The ids of the selected rows that are known, also of those out of view                     | `undefined`                                                     |
+| `ranks`   | The ranks of `ids`, in the same order; an id whose position is not known comes after them  | The ranks of `rows`                                             |
+| `rows`    | The selected rows in the current window; never `null`                                      | The same                                                        |
+| `pending` | The selected ranks whose row was not loaded yet, as `{ start, end }` ranges without `end`  | Every selected rank with no row in the window, in the same form |
+| `all`     | `{ except, pending }` after a select-all, else `undefined`: the rows that are not selected | `undefined`                                                     |
+
+To count the selection, add the lengths of the ranges to `ids.length` (to `ranks.length` without
+`rowId`). After a select-all, count the rows in `all` that way and subtract them from the length of the
+result. To act on the selection, look the ranges up in your own data, in the order the grid shows, or send `ids`,
+`pending` and `all` to the server that has it:
+
+```ts
+import type { SelectionChangeDetail } from '@statebloom/view/virtual-list';
+
+/** Rows by id, and by rank for those that are not loaded. */
+type Rows = Pick<SelectionChangeDetail, 'ids' | 'pending'>;
+
+const count = ({ ids, pending }: Rows): number =>
+  pending.reduce((sum, { end, start }) => sum + end - start, ids.length);
+
+const idsOf = ({ ids, pending }: Rows, result: readonly string[]): Set<string> =>
+  new Set([...ids, ...pending.flatMap(({ end, start }) => result.slice(start, end))]);
+
+/** How many rows are selected in a result of `total` rows. */
+export function countSelected({ all, ...rows }: SelectionChangeDetail, total: number): number {
+  return all ? total - count({ ids: all.except, pending: all.pending }) : count(rows);
+}
+
+/** The ids of the selected rows. `result` has the id of every row, in the order of the grid. */
+export function selectedIds(
+  { all, ...rows }: SelectionChangeDetail,
+  result: readonly string[]
+): string[] {
+  if (!all) return [...idsOf(rows, result)];
+  const deselected = idsOf({ ids: all.except, pending: all.pending }, result);
+  return result.filter((id) => !deselected.has(id));
+}
+```
+
+The report comes when the user changes the selection, and when a delta moves, removes or loads a selected
+row. A loaded row moves from `pending` to `ids`, `ranks` and `rows`. Until then a range stands for its
+ranks: when rows are inserted above it, it does not move with the rows it covered. Without `rowId` a delta
+that loads rows or moves the window is not reported, and only a result that got too short for a selected
+rank is; `ranks` and `pending` are then split as they were at the last report.
 
 `selectAll()` is a flag plus the rows deselected since: every row of the result is selected,
 including rows that join it later, and its cost does not grow with the result. While it holds,
 `onSelectionChange` reports the selection as that flag: its fourth argument `all` is
-`{ except }`, the ids deselected since the select-all, and `ranks`/`rows`/`ids` cover only the current
-window's selected rows. A host that acts on the selection resolves "every row of the result except
-`except`" against its own data. The callback fires when the selection changes. It does not fire when
-the window moves. `selectedRanks` then returns every rank of the result, built on each read.
+`{ except, pending }`, the rows deselected since the select-all. `all.except` has their ids, and
+`all.pending` the ranks of those deselected before they were loaded, as ranges. When such a row loads, its
+rank leaves `all.pending`, its id joins `all.except`, and the change is reported; no rank is in both.
+`ranks`/`rows`/`ids` cover only the current window's selected rows. The `pending` beside them always means
+selected rows, and is empty here because `all` covers them. A host that acts on the selection resolves
+"every row of the result except these" against its own data. A window that moves over other rows is not
+reported. Without `rowId` there is no flag in the report: a select-all is `ranks` and `pending`, as any
+range, and a deselected rank is in neither.
+
+The getter `selectedRanks` builds an array of every selected rank, loaded or not, each time it is read: a
+million entries after a select-all of a million rows. To follow a selection, use the report.
+
+### Storing a selection
+
+The `selection` property of `sb-virtual-list` and `sb-table`, and `setSelection()` of a list, take what the
+report has as `all ?? ids`. After a select-all that is the whole selection, so it can be stored and written
+back, as long as the rows have the same order: `all.pending` holds ranks. Write it once the element has its
+rows or its `count`, since a rank past the end is dropped.
+
+A list of ids has no place for the selected rows that were not loaded yet. To keep them, store the ids that
+`selectedIds` above gives for the event, and write those. They also stay right when the order changes.
 
 ## Checkboxes for selecting rows
 
@@ -1296,7 +1362,8 @@ const list = createVirtualList<Task>({
   multiselectable: true,
   rowHeight: 'calc(1lh + 0.75rem)',
   rowId: (row) => row.id,
-  onSelectionChange: (_ranks, _rows, ids) => showBulkActions(ids),
+  onSelectionChange: (_ranks, _rows, ids = [], all, pending) =>
+    showBulkActions({ all, ids, pending }),
   keymap: {
     preview: {
       key: 'Space',
