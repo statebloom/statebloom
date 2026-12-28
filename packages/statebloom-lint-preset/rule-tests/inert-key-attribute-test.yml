@@ -34,3 +34,6 @@ invalid:
   # Boolean binding form, raw``.
   - |
     raw`<li ?key=${flag}>x</li>`;
+  # svg``.
+  - |
+    svg`<g key=${id}></g>`;

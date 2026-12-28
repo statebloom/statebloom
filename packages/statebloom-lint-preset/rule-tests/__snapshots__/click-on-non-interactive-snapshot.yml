@@ -208,3 +208,21 @@ snapshots:
         style: secondary
         start: 3
         end: 29
+  "svg`<g @click=${run}></g>`;\n":
+    labels:
+      - source: <g @click=
+        style: primary
+        start: 4
+        end: 14
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<g @click=${run}></g>`
+        style: secondary
+        start: 0
+        end: 26
+      - source: '`<g @click=${run}></g>`'
+        style: secondary
+        start: 3
+        end: 26

@@ -195,7 +195,7 @@ the accessibility guide, and WCAG 2.1.1 (Keyboard).
 
 A `@click` binding on a `<div>`, `<li>`, `<span>`, `<article>` or any other element that is not
 focusable does nothing for a keyboard or switch user: the element takes no focus and no Enter or Space
-press. The rule reports an `@click=` in an `html`/`raw` template whose opening tag
+press. The rule reports an `@click=` in an `html`/`svg`/`mathml`/`raw` template whose opening tag
 
 - is not natively interactive (`button`, `input`, `select`, `textarea`, `summary`, `label`, `details`,
   `option`, `optgroup`, `audio`, `video`, `iframe`, `embed`, `object`, `datalist`), and
@@ -229,13 +229,13 @@ mistake's stable `SB` code, names the fix, and links the page section for that c
 link come from `@statebloom/view`'s diagnostic registry (`diagnostic-registry.ts`), which lists each
 rule file among the code's sources.
 
-| Rule                  | Code  | Severity | Reports                                                                                        | Fix                                                                       |
-| --------------------- | ----- | -------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
-| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
-| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                     | read it in `effect()`, or derive with `computed()`                        |
-| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`         | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
-| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                     | type the store (`createLocalStore<Todo>`) or parse the value              |
+| Rule                  | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
+| --------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
+| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
+| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
+| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
+| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
 
 **Errors and warnings.** A rule is an error when a match is wrong every time it occurs (a bare signal
 renders the function, a `key=` reconciles nothing, the store read already has a type). It is a

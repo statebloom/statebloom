@@ -5,7 +5,7 @@
 # keyboard and switch users (WCAG 2.1.1) and to a screen reader's activate command. A `<button>`, or an
 # `<a href>` for navigation, gets focus, the key presses and the role for free.
 #
-# The rule fires on an `html`/`raw` template whose `@click=` sits in an opening tag that:
+# The rule fires on an `html`/`svg`/`mathml`/`raw` template whose `@click=` sits in an opening tag that:
 #   - is not natively interactive (`button`, `input`, `select`, `textarea`, `summary`, `label`,
 #     `details`, `option`, `optgroup`, `audio`, `video`, `iframe`, `embed`, `object`, `datalist`), and
 #   - has none of `role`, `tabindex`, `href` or a key handler (`@keydown`, `@keyup`, `@keypress`) in the
@@ -39,7 +39,7 @@ rule:
         kind: template_string
         inside:
           kind: call_expression
-          has: { field: function, regex: ^(html|raw)$ }
+          has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
     # The piece ends with the `@click=` attribute: its value is the `${...}` that follows.
     - any:
         # The tag opens in this piece and is not natively interactive.

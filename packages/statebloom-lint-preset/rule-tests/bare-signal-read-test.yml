@@ -67,3 +67,10 @@ invalid:
   - |
     const name = signal('');
     raw`<ul>${items.map(() => html`<li>${name}</li>`)}</ul>`;
+  # svg`` and mathml``.
+  - |
+    const count = signal(0);
+    svg`<text>${count}</text>`;
+  - |
+    const count = signal(0);
+    mathml`<mn>${count}</mn>`;

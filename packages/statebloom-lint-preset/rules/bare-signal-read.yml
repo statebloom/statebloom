@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
 #
 # SB201, the static half of the development-time `SignalStringifiedError` throw: a signal written as
-# `${count}` in an `html`/`raw` template, where `${count()}` was meant. The template renders the signal
+# `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `${count()}` was meant. The template renders the signal
 # function instead of its value, and TypeScript reports nothing, because an interpolation accepts
 # almost any type.
 #
@@ -62,7 +62,7 @@ utils:
         kind: template_string
         inside:
           kind: call_expression
-          has: { field: function, regex: ^(html|raw)$ }
+          has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
   # A defineView options object whose `state` member builds `{ $X: signal(...) }`.
   view-with-state-signal:
     kind: object

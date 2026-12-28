@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
 #
-# SB202: a React-style `key=` (or `.key=`, `?key=`) attribute in an `html`/`raw` template. In JSX it
+# SB202: a React-style `key=` (or `.key=`, `?key=`) attribute in an `html`/`svg`/`mathml`/`raw` template. In JSX it
 # matches list items by identity; in lit-html it only sets a plain attribute or property, so the list
 # is still updated by position and a reorder, filter or edit loses focus, element state and
 # transitions. `keyedRepeat(items, keyFn, itemTemplate)` from `@statebloom/view` is the keyed form.
@@ -38,4 +38,4 @@ rule:
     kind: template_string
     inside:
       kind: call_expression
-      has: { field: function, regex: ^(html|raw)$ }
+      has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }

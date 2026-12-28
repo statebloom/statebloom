@@ -98,3 +98,21 @@ snapshots:
         style: secondary
         start: 3
         end: 28
+  "svg`<g key=${id}></g>`;\n":
+    labels:
+      - source: <g key=
+        style: primary
+        start: 4
+        end: 11
+      - source: svg
+        style: secondary
+        start: 0
+        end: 3
+      - source: svg`<g key=${id}></g>`
+        style: secondary
+        start: 0
+        end: 22
+      - source: '`<g key=${id}></g>`'
+        style: secondary
+        start: 3
+        end: 22
