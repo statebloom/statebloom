@@ -450,17 +450,20 @@ export class ComboboxElement
    * On the first focus of a filled field, writes its value again (#470). When a script or the label
    * gives the focus, WebKit puts the caret back without saying that this came with the focus, and
    * VoiceOver says "Berlin" over the label. After the rewrite it reads the whole field. This event
-   * comes before WebKit restores the selection, so there the field reports none yet; an engine that
-   * has already placed the caret after the text is left alone. An `autofocus` field has no such
-   * problem: its caret is placed by the browser's own focusing steps. A focus while the field was empty
-   * does not count: once it is filled, the label is cut off as on a first focus.
+   * comes before WebKit restores the selection, so there the field reports none yet, and a selection a
+   * script has just set is restored over the write. Only WebKit is written to: Chromium also reports no
+   * selection here while `select()` is focusing the field, and there the write discards what the script
+   * selected, so `fill()` in a test or an extension appended to the text (#655). An `autofocus` field
+   * has no such problem: its caret is placed by the browser's own focusing steps. A focus while the
+   * field was empty does not count: once it is filled, the label is cut off as on a first focus.
    */
   readonly #onFocus = (event: FocusEvent): void => {
     const input = event.currentTarget as HTMLInputElement;
     const { autofocus, selectionEnd, value } = input;
     if (this.#visited || value === '') return;
     this.#visited = true;
-    if (autofocus || selectionEnd !== 0) return;
+    // Every WebKit browser, and no other, names Apple as its vendor.
+    if (navigator.vendor !== 'Apple Computer, Inc.' || autofocus || selectionEnd !== 0) return;
     input.value = '';
     input.value = value;
   };
