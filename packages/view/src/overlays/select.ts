@@ -80,6 +80,7 @@ import {
 import { scrollActiveIntoView } from './list-active-index.js';
 import { isPointerAction } from './pointer-highlight.js';
 import { listenOutsidePointer } from './popover-visibility.js';
+import { TypeAhead } from '../type-ahead.js';
 
 /** A registered item, as the root sees it: its current value, resolved label, and DOM node (for
  * scroll-into-view and DOM-order sorting). Supplied by `SelectItemElement` on registration. */
@@ -166,6 +167,8 @@ let selectSeq = 0;
  * id; it is replaced, and any other id is the author's and is kept. */
 const GENERATED_ID = /^sb-select-\d+-(?:content|opt-\d+|trigger)$/;
 
+const isDisabled = (option: HTMLElement): boolean => option.hasAttribute('disabled');
+
 function claimId(part: HTMLElement, generated: string): void {
   if (part.id === generated || (part.id !== '' && !GENERATED_ID.test(part.id))) return;
   part.id = generated;
@@ -215,8 +218,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   #reconcilePending = false;
   #trigger: HTMLElement | null = null;
   #content: HTMLElement | null = null;
-  #typeahead = '';
-  #typeaheadTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+  readonly #typeAhead = new TypeAhead();
   #contextProvider: ContextProvider<SelectContext> | null = null;
 
   readonly #context: SelectContext = this.#createContext();
@@ -363,7 +365,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
     // `#setOpen(true)` early-return without reinstalling the outside listener that closing disposes.
     this.#close();
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
+    this.#typeAhead.reset();
     this.disconnectHost();
   }
 
@@ -453,7 +455,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   /** Recompute the effective disabled state (own attribute or inherited form-disabled). Becoming
    * disabled while open makes the root inert at once: the listbox closes and its open-state resources
-   * (outside listener, anchor, highlight, typeahead buffer) are released without moving focus; the
+   * (outside listener, anchor, highlight, type-ahead run) are released without moving focus; the
    * user did not ask to leave the trigger. */
   #syncDisabled(): void {
     const disabled = this.isDisabled();
@@ -461,9 +463,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.syncForm();
     if (!disabled) return;
     this.#close();
-    this.#typeahead = '';
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
-    this.#typeaheadTimer = undefined;
+    this.#typeAhead.reset();
   }
 
   /** The registered item carrying `value`. */
@@ -653,29 +653,27 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.#scrollHighlightedIntoView();
   }
 
-  #typeaheadMatch(char: string): void {
-    if (this.#disabledSig.peek()) return;
-    this.#typeahead += char.toLowerCase();
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
-    this.#typeaheadTimer = setTimeout(() => {
-      this.#typeahead = '';
-    }, 500);
+  #typeaheadMatch(event: KeyboardEvent): void {
+    const items = this.#orderedItems();
+    const open = this.#openSig.peek();
     // On a closed single select a match is selected, so a disabled item cannot be one.
-    const selects = !this.#multipleSig.peek() && !this.#openSig.peek();
-    const match = this.#orderedItems().find(
-      (item) =>
-        !(selects && item.disabled()) && item.label().toLowerCase().startsWith(this.#typeahead)
+    const selects = !open && !this.#multipleSig.peek();
+    const from = open ? this.#highlightedSig.peek() : (this.#selectedSig.peek()[0] ?? null);
+    const index = this.#typeAhead.match(
+      event,
+      items.map((item) => item.element),
+      items.findIndex((item) => item.value() === from),
+      selects ? isDisabled : undefined
     );
-    if (!match) return;
-    if (this.#openSig.peek()) {
-      this.#highlightedSig.set(match.value());
-      this.#scrollHighlightedIntoView();
-    } else if (this.#multipleSig.peek()) {
-      this.#setOpen(true);
-      this.#highlightedSig.set(match.value());
-    } else {
-      this.#select(match.value());
+    const match = index === null ? undefined : items[index]?.value();
+    if (match === undefined) return;
+    if (selects) {
+      this.#select(match);
+      return;
     }
+    this.#setOpen(true);
+    this.#highlightedSig.set(match);
+    this.#scrollHighlightedIntoView();
   }
 
   /** Close the list from a key that leaves it: a single select commits the highlighted option first
@@ -732,10 +730,10 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
         break;
       case 'Enter':
       case ' ': {
-        // Space with an active type-ahead buffer is a search character, not a select (APG note).
-        if (event.key === ' ' && this.#typeahead !== '') {
+        // Space in a running type-ahead search is a search character, not a select (APG note).
+        if (event.key === ' ' && this.#typeAhead.takes(event)) {
           event.preventDefault();
-          this.#typeaheadMatch(' ');
+          this.#typeaheadMatch(event);
           break;
         }
         event.preventDefault();
@@ -763,7 +761,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       default:
         if (event.key.length === 1) {
           event.preventDefault();
-          this.#typeaheadMatch(event.key);
+          this.#typeaheadMatch(event);
         }
         break;
     }

@@ -1,5 +1,6 @@
 // Type-ahead over a set of items (WAI-ARIA APG "Listbox" and "Menu" keyboard interaction), shared by
-// the menus (`overlays/menu-tree.ts`) and the listbox model of `roving-tabindex-controller.ts`.
+// the menus (`overlays/menu-tree.ts`), the listbox model of `roving-tabindex-controller.ts` and
+// `overlays/select.ts`.
 
 /** How long a pause ends a type-ahead run. */
 const TYPE_AHEAD_RESET_MS = 700;
@@ -28,7 +29,8 @@ function itemLabel(item: HTMLElement): string {
  * typing key press, or null when the key is not a typing key or no label matches. A single new
  * character, or the same character repeated, searches from the item after `current` and wraps, so
  * repeating it cycles through the matches; a longer run of different characters is a prefix that may
- * keep the current item. The caller has already returned on Ctrl, Meta and Alt chords.
+ * keep the current item. An item `skip` answers true for is never matched. The caller has already
+ * returned on Ctrl, Meta and Alt chords.
  */
 export class TypeAhead {
   #buffer = '';
@@ -49,7 +51,8 @@ export class TypeAhead {
   public match(
     event: KeyboardEvent,
     items: readonly HTMLElement[],
-    current: number
+    current: number,
+    skip?: (item: HTMLElement) => boolean
   ): number | null {
     if (!this.takes(event)) return null;
     const now = performance.now();
@@ -63,7 +66,9 @@ export class TypeAhead {
     for (let i = 0; i < count; i += 1) {
       const index = (start + i) % count;
       const item = items[index];
-      if (item && itemLabel(item).toLocaleLowerCase().startsWith(needle)) return index;
+      if (item && !skip?.(item) && itemLabel(item).toLocaleLowerCase().startsWith(needle)) {
+        return index;
+      }
     }
     return null;
   }

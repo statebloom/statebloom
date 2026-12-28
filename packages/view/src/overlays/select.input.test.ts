@@ -129,6 +129,52 @@ describe('Select: the highlighted option is removed', () => {
   });
 });
 
+describe('Select: type-ahead', () => {
+  it('cycles through the matches when a letter repeats', async () => {
+    const { select, trigger } = mount(LETTERS);
+    trigger.focus();
+    await userEvent.keyboard('b');
+    expect(select.value).toBe('b');
+    await userEvent.keyboard('b');
+    expect(select.value).toBe('c');
+    await userEvent.keyboard('b');
+    expect(select.value).toBe('b');
+  });
+
+  it('cycles the highlight of an open list', async () => {
+    const { trigger } = mount(LETTERS);
+    await userEvent.click(trigger);
+    await userEvent.keyboard('bb');
+    expect(highlighted(trigger)).toBe('c');
+  });
+
+  it('finds an option by its name, not by hidden decoration', async () => {
+    const { select, trigger } = mount(
+      item('a', 'Alpha') +
+        item('b', '<span aria-hidden="true">* </span>Beta') +
+        item('g', 'G', 'aria-label="Gamma"')
+    );
+    trigger.focus();
+    await userEvent.keyboard('b');
+    expect(select.value).toBe('b');
+    // A new select forgets the typed letter.
+    document.getElementById('to')!.append(select);
+    trigger.focus();
+    await userEvent.keyboard('gam');
+    expect(select.value).toBe('g');
+  });
+
+  it('opens on Space after the select was moved during a search', async () => {
+    const { content, select, trigger } = mount(LETTERS);
+    trigger.focus();
+    await userEvent.keyboard('b');
+    document.getElementById('to')!.append(select);
+    trigger.focus();
+    await userEvent.keyboard(' ');
+    expect(content.hidden).toBe(false);
+  });
+});
+
 describe('Select: option order', () => {
   it('is not sorted again while the options stay the same', async () => {
     const { content, trigger } = mount(LETTERS);
