@@ -109,10 +109,12 @@ export class ControllerRegistry {
 
   /**
    * Fan `hook` like {@link run} but without error isolation, for hosts whose update loop stays
-   * unisolated by design. Iterates a snapshot, skipping controllers detached meanwhile.
+   * unisolated by design. Iterates a snapshot, skipping controllers detached meanwhile, and stops
+   * once a hook has disconnected the host.
    */
   runUnisolated(hook: 'hostUpdate' | 'hostUpdated'): void {
     for (const controller of this.#controllers.slice()) {
+      if (!this.#connected) return;
       if (this.#controllers.includes(controller)) controller[hook]?.();
     }
   }

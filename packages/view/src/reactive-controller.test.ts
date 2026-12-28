@@ -559,4 +559,38 @@ describe('MountHost disconnect() re-entered or called mid-flush', () => {
     host.disconnect();
     expect(log).toEqual(['released']);
   });
+
+  /** Two controllers that log their hooks; `tearDownIn` names the step that disconnects the host. */
+  async function flushTornDownIn(tearDownIn: string): Promise<[string[], boolean]> {
+    const log: string[] = [];
+    let armed = false;
+    const step = (name: string): void => {
+      log.push(name);
+      if (armed && name === tearDownIn) host.disconnect();
+    };
+    const host: MountHost = new MountHost(() => step('render'));
+    for (const id of ['a', 'b']) {
+      host.addController({
+        hostUpdate: () => step(`${id}:update`),
+        hostUpdated: () => step(`${id}:updated`),
+        hostDisconnected: () => log.push(`${id}:disconnected`),
+      });
+    }
+    host.connect();
+    log.length = 0;
+    armed = true;
+    host.requestUpdate();
+    return [log, await host.updateComplete];
+  }
+
+  it.each([
+    ['a:update', ['a:update', 'b:disconnected', 'a:disconnected']],
+    ['render', ['a:update', 'b:update', 'render', 'b:disconnected', 'a:disconnected']],
+    [
+      'a:updated',
+      ['a:update', 'b:update', 'render', 'a:updated', 'b:disconnected', 'a:disconnected'],
+    ],
+  ])('runs no hook or render after a disconnect() in %s (#748)', async (tearDownIn, expected) => {
+    expect(await flushTornDownIn(tearDownIn)).toEqual([expected, false]);
+  });
 });

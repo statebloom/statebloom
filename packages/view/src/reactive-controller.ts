@@ -94,6 +94,8 @@ export interface MountHostOptions {
  * Flush order matches Lit: `hostUpdate` (all controllers) → the host's `render` callback →
  * `hostUpdated` (all controllers). Teardown fans `hostDisconnected` in reverse attach order so a
  * controller added later (e.g. a grid layered over a reader) is released before the one it depends on.
+ * A `disconnect()` from the render callback or an update hook ends the flush there: no further hook or
+ * render runs, and `updateComplete` resolves `false`.
  *
  * ## Testing
  *
@@ -300,8 +302,11 @@ export class MountHost implements ReactiveControllerHost {
       // Not isolated (unlike connect/disconnect): a throwing update hook aborts the flush and
       // propagates to the caller.
       this.registry.runUnisolated('hostUpdate');
+      // A hook or the render can disconnect the host; `disconnect()` has settled `updateComplete`.
+      if (!this.registry.connected) return;
       if (runCommit === undefined) this.render();
       else runCommit(() => this.render());
+      // Stops by itself when the render disconnected the host.
       this.registry.runUnisolated('hostUpdated');
     } while (this.pendingFlush);
   }
