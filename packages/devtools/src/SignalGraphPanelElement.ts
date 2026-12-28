@@ -196,6 +196,10 @@ export class SignalGraphPanelElement extends HTMLElementBase {
 
   private readonly requestRender = (): void => {
     render(this.template(), this);
+    // Set as a property once the options exist: an option the user chose ignores a later change of
+    // its `selected` attribute.
+    const picker = this.querySelector('select');
+    if (picker) picker.value = this.selectedId === null ? '' : String(this.selectedId);
   };
 
   /** Accessible name, including `label` when set. */
@@ -258,13 +262,9 @@ export class SignalGraphPanelElement extends HTMLElementBase {
         ? [...(inspection === null ? [] : [inspection]), ...named]
         : named;
     return html`
-      <option ?selected=${this.selectedId === null} disabled value="">Select a node…</option>
+      <option disabled value="">Select a node…</option>
       ${options.map(
-        (node) => html`
-          <option ?selected=${node.id === this.selectedId} value=${String(node.id)}>
-            ${node.label} (${node.kind})
-          </option>
-        `
+        (node) => html` <option value=${String(node.id)}>${node.label} (${node.kind})</option> `
       )}
     `;
   }
