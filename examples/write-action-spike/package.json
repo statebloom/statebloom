@@ -1,0 +1,21 @@
+{
+  "name": "write-action-spike",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@statebloom/core": "workspace:*",
+    "@statebloom/local-first": "workspace:*",
+    "@statebloom/ui": "workspace:*",
+    "@statebloom/view": "workspace:*"
+  },
+  "devDependencies": {
+    "axe-core": "*",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.2"
+  }
+}

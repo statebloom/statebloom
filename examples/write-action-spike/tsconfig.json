@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "declaration": true,
+    "declarationMap": true,
+
+    "noEmit": false,
+
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"],
+
+    "types": []
+  },
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/local-first" },
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/view" }
+  ],
+  "include": ["src/**/*"]
+}

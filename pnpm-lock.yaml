@@ -336,6 +336,31 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
+  examples/write-action-spike:
+    dependencies:
+      '@statebloom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@statebloom/local-first':
+        specifier: workspace:*
+        version: link:../../packages/local-first
+      '@statebloom/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@statebloom/view':
+        specifier: workspace:*
+        version: link:../../packages/view
+    devDependencies:
+      axe-core:
+        specifier: '*'
+        version: 4.14.1
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+
   packages/boundaries:
     dependencies:
       '@statebloom/core':
