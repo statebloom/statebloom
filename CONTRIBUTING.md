@@ -383,8 +383,8 @@ adopted that way, `bench:gate` exits 2 and says so, and the release goes on with
 ### Screen reader pass before a release
 
 `pnpm release` refuses to publish while a conformance record
-([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
-is missing or was made on older code, or while an entry of any kind says `fail`, or a review or screen
+([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry of a
+required question that is missing or was made on older code, or while an entry of any kind says `fail`, or a review or screen
 reader entry says `not-tested`, without the owner's approval. Before you dispatch the workflow:
 
 1. List what blocks the release:
@@ -396,7 +396,7 @@ reader entry says `not-tested`, without the owner's approval. Before you dispatc
 4. Where a stale entry has the method `human`, a person repeats it with
    [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
    command, for example
-   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
+   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --platform macOS --notes "Each item is read once."`.
 5. Where an entry still says `not-tested`, a person answers it in the same way, and where it says
    `fail`, fix the bug and repeat the check. Otherwise the owner accepts the entry:
    add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.

@@ -4,6 +4,7 @@
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 import {
   entryQuestion,
+  isRequired,
   isScreenReaderCheck,
   readRecord,
   recordProblems,
@@ -49,16 +50,24 @@ export function readEvidence(root) {
 const isManual = ({ check, method }) => method !== 'automated' || isScreenReaderCheck(check);
 
 /**
- * The review and screen reader entries that say `not-tested` while no other entry answers the same
- * question: a person's result also closes what a script or an agent left open.
+ * The review and screen reader entries of a required question that say `not-tested` while no other
+ * entry answers the same question: a person's result also closes what a script or an agent left open.
  */
 export function openEntries(entries) {
   const answered = new Set(
-    entries.filter(({ result }) => result !== 'not-tested').map(entryQuestion)
+    entries
+      .filter(({ result }) => result !== 'not-tested')
+      // A criterion is answered by whatever a person used to judge it.
+      .flatMap((entry) =>
+        isScreenReaderCheck(entry.check) ? [entryQuestion(entry)] : [entry.check]
+      )
   );
   return entries.filter(
     (entry) =>
-      entry.result === 'not-tested' && isManual(entry) && !answered.has(entryQuestion(entry))
+      entry.result === 'not-tested' &&
+      isManual(entry) &&
+      isRequired(entry) &&
+      !answered.has(isScreenReaderCheck(entry.check) ? entryQuestion(entry) : entry.check)
   );
 }
 
@@ -71,7 +80,7 @@ export function releaseFindings(evidence) {
         `its record is not complete (${problems.length} problem(s), the first: ${problems[0]})`
       );
     }
-    const stale = entries.filter((entry) => entry.stale && isManual(entry));
+    const stale = entries.filter((entry) => entry.stale && isManual(entry) && isRequired(entry));
     const heard = stale.filter(({ check }) => isScreenReaderCheck(check)).length;
     if (heard > 0) reasons.push(`${heard} screen reader entries are about older code`);
     if (stale.length > heard) {

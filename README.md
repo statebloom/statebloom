@@ -122,6 +122,10 @@ This table describes what is tested in the components. An app built with them mu
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | VoiceOver with Safari           | partly tested: some results are missing                                                                             | Script driving VoiceOver                 |
 | NVDA with Firefox and Chrome    | partly tested: some results are missing, with open bugs [#506](https://github.com/statebloom/statebloom/issues/506) | Script driving NVDA                      |
+| VoiceOver on iOS                | not tested                                                                                                          | -                                        |
+| TalkBack                        | not tested                                                                                                          | -                                        |
+| JAWS                            | not tested                                                                                                          | -                                        |
+| Narrator                        | not tested                                                                                                          | -                                        |
 | Keyboard                        | partly tested: some results are missing                                                                             | Automated, 3 browser engines; AI review  |
 | Sufficient contrast             | partly tested: some results are missing                                                                             | Automated, every theme; AI review        |
 | Dark interface                  | partly tested: some results are missing                                                                             | Automated                                |
@@ -132,9 +136,13 @@ This table describes what is tested in the components. An app built with them mu
 | Reduced motion                  | partly tested: some results are missing                                                                             | Automated, 3 browser engines             |
 | Windows high contrast           | partly tested: some results are missing                                                                             | Automated, emulated in 2 browser engines |
 | Voice Control                   | not tested                                                                                                          | -                                        |
+| Voice Access                    | not tested                                                                                                          | -                                        |
+| Switch Control                  | not tested                                                                                                          | -                                        |
+| Switch Access                   | not tested                                                                                                          | -                                        |
+| Screen magnifiers               | not tested                                                                                                          | -                                        |
 | Captions and audio descriptions | not applicable                                                                                                      | No media shipped                         |
 
-A screen reader or review result can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](https://docs.statebloom.dev/conformance/).
+A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](https://docs.statebloom.dev/conformance/).
 
 <!-- /generated:accessibility-features -->
 

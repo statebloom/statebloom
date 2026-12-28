@@ -45,15 +45,23 @@ describe('the table of accessibility features', () => {
     expect(passing).toEqual({
       'Captions and audio descriptions': 'not applicable',
       'Dark interface': 'tested',
+      JAWS: 'not tested',
       Keyboard: 'tested',
       'Larger text': 'tested',
       'Meaning without color alone': 'tested',
+      Narrator: 'not tested',
       'Narrow screens': 'tested',
       'NVDA with Firefox and Chrome': 'tested',
       'Reduced motion': 'tested',
+      'Screen magnifiers': 'not tested',
       'Sufficient contrast': 'tested',
+      'Switch Access': 'not tested',
+      'Switch Control': 'not tested',
+      TalkBack: 'not tested',
       'Target size': 'tested',
+      'Voice Access': 'not tested',
       'Voice Control': 'not tested',
+      'VoiceOver on iOS': 'not tested',
       'VoiceOver with Safari': 'tested',
       'Windows high contrast': 'tested',
     });
@@ -116,6 +124,29 @@ describe('the table of accessibility features', () => {
     ['shipped media', { media: ['packages/ui/src/player.ts'] }, 'ships audio or video'],
   ])('fails on %s', (_name, change, message) => {
     expect(() => featureRows(evidenceOf(), { ...sources, ...change })).toThrow(message);
+  });
+
+  it('shows who tried a technology on its row, and on no other', () => {
+    const rows = featureRows(
+      evidenceOf((entries) => [
+        ...entries,
+        {
+          ...entries.find(isVoiceOver)!,
+          device: 'iPhone 17',
+          method: 'human',
+          platform: 'iOS',
+          run: undefined,
+        },
+      ]),
+      sources
+    );
+    const row = (name: string) => rows.find(({ feature }) => feature === name);
+    expect(row('VoiceOver on iOS')).toMatchObject({
+      by: 'A person, 1 of 1 components',
+      status: 'partly tested: some results are missing',
+    });
+    expect(row('VoiceOver with Safari')).toMatchObject({ by: 'Script driving VoiceOver' });
+    expect(row('TalkBack')).toMatchObject({ by: '-', status: 'not tested' });
   });
 
   it('says whether a person has listened from the human entries', () => {

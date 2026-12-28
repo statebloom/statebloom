@@ -54,7 +54,7 @@
     "check:benchmark-published": "node scripts/statebloom-guards/benchmark-published.mjs",
     "check:ui-styles-drift": "node scripts/statebloom-guards/ui-styles-drift.mjs",
     "check:disclosure": "node scripts/disclosure/scan-forbidden.mjs --public-only .",
-    "check:conformance": "node scripts/statebloom-guards/conformance-records.mjs",
+    "check:conformance": "node scripts/statebloom-guards/conformance-records.mjs && node scripts/statebloom-guards/conformance-sessions.mjs",
     "check:accessibility-claims": "node scripts/statebloom-guards/accessibility-claims.mjs",
     "conformance:evidence": "node scripts/conformance/collect-evidence.mjs",
     "conformance:probe": "node scripts/conformance/probe.mjs",

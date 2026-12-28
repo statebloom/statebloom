@@ -20,6 +20,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-reading",
@@ -37,6 +38,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-reading",
@@ -54,6 +56,7 @@
     },
     {
       "os": "macOS",
+      "platform": "macOS",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-reading",
@@ -71,6 +74,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-operation",
@@ -88,6 +92,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-operation",
@@ -105,6 +110,7 @@
     },
     {
       "os": "macOS",
+      "platform": "macOS",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-operation",
@@ -122,6 +128,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-overlay",
@@ -139,6 +146,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-overlay",
@@ -156,6 +164,7 @@
     },
     {
       "os": "macOS",
+      "platform": "macOS",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-overlay",
@@ -173,6 +182,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-announcements",
@@ -190,6 +200,7 @@
     },
     {
       "os": "Windows",
+      "platform": "Windows",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-announcements",
@@ -207,6 +218,7 @@
     },
     {
       "os": "macOS",
+      "platform": "macOS",
       "date": "2026-12-27",
       "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "sr-announcements",

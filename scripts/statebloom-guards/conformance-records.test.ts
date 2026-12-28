@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { GALLERY_CHECK } from '../conformance/criteria.mjs';
 import { readEvidence, releaseFindings } from '../conformance/evidence.mjs';
 import { normaliseSource } from '../conformance/normalise-source.mjs';
+import { mergeEntries } from '../conformance/records.mjs';
 import { createSourceIndex, sourceHash } from '../conformance/source-files.mjs';
 import {
   type Entry,
@@ -90,6 +91,18 @@ describe('conformance-records', () => {
       { check: 'sr-reading', method: 'agent-review' },
       'its method is automated or human',
     ],
+    [
+      'a tool of a technology without its platform',
+      { tool: { name: 'TalkBack', version: '16' } },
+      'needs a platform',
+    ],
+    [
+      'a platform the technology is not on',
+      { platform: 'iOS', device: 'iPhone 17', tool: { name: 'TalkBack', version: '16' } },
+      'is not on',
+    ],
+    ['a touch platform without its device', { platform: 'Android' }, 'needs a device on Android'],
+    ['a device on a desktop', { device: 'iPad', platform: 'macOS' }, 'is not on iOS or Android'],
     ['an approval of a passing entry', { approval: APPROVAL }, 'has an approval but its result'],
     ['an approved failure without its issue', { approval: APPROVAL, result: 'fail' }, 'issue'],
     [
@@ -208,7 +221,7 @@ describe('the conformance gate of a release', () => {
 
   it('refuses a screen reader or review entry that was not tested', () => {
     expect(untested('sr-reading')).toEqual([
-      "conformance of badge: not tested, without the owner's approval: sr-reading by NVDA with Firefox, sr-reading by NVDA with Chrome, sr-reading by VoiceOver with Safari",
+      "conformance of badge: not tested, without the owner's approval: sr-reading by NVDA on Windows with Firefox, sr-reading by NVDA on Windows with Chrome, sr-reading by VoiceOver on macOS with Safari",
     ]);
     expect(untested('4.1.3')).toEqual([
       "conformance of badge: not tested, without the owner's approval: 4.1.3",
@@ -240,7 +253,9 @@ describe('the conformance gate of a release', () => {
           : entry
       )
     );
-    expect(found).toEqual([expect.stringMatching(/: sr-reading by VoiceOver with Safari$/)]);
+    expect(found).toEqual([
+      expect.stringMatching(/: sr-reading by VoiceOver on macOS with Safari$/),
+    ]);
   });
 
   const failed = (wanted: string, change: Entry = {}) =>
@@ -269,6 +284,103 @@ describe('the conformance gate of a release', () => {
         entries.map((entry) => (entry.check === GALLERY_CHECK ? old(entry) : entry))
       )
     ).toEqual([]);
+  });
+});
+
+describe('a technology that is not required', () => {
+  const phone = (entries: Entry[], fields: Entry = {}): Entry => ({
+    ...entries.find(
+      (entry) =>
+        entry.check === 'sr-reading' && (entry.tool as { name: string }).name === 'VoiceOver'
+    )!,
+    device: 'iPhone 17',
+    method: 'human',
+    platform: 'iOS',
+    run: undefined,
+    ...fields,
+  });
+
+  it('is recorded next to the same reader on a Mac, and both stay', () => {
+    const root = repository();
+    const entries = validEntries(root);
+    record(root, entries);
+    mergeEntries(root, 'badge', [
+      phone(entries),
+      phone(entries, { device: undefined, platform: 'macOS' }),
+    ]);
+    const [found] = readEvidence(root);
+    expect(found?.problems).toEqual([]);
+    expect(
+      found?.entries
+        .filter(
+          (entry) =>
+            entry.check === 'sr-reading' && (entry.tool as { name: string }).name === 'VoiceOver'
+        )
+        .map(({ method, platform }) => `${method} ${platform}`)
+    ).toEqual(['automated macOS', 'human iOS', 'human macOS']);
+  });
+
+  it.each([
+    ['not tested', { result: 'not-tested' }],
+    ['older than the code', { sourceHash: `sha256-${'0'.repeat(64)}` }],
+  ])('holds no release back when it is %s', (_name, fields) => {
+    const root = repository();
+    const entries = validEntries(root);
+    record(root, [...entries, phone(entries, fields)]);
+    expect(releaseFindings(readEvidence(root))).toEqual([]);
+  });
+
+  it('holds a release back when it fails', () => {
+    const root = repository();
+    const entries = validEntries(root);
+    record(root, [...entries, phone(entries, { issue: 7, result: 'fail' })]);
+    expect(releaseFindings(readEvidence(root))).toEqual([
+      expect.stringContaining('sr-reading by VoiceOver on iOS, iPhone 17 with Safari (#7)'),
+    ]);
+  });
+});
+
+describe('conformance-sessions', () => {
+  const SESSIONS = join(dirname(GUARD), 'conformance-sessions.mjs');
+  const session = {
+    commit: 'a'.repeat(40),
+    date: '2026-01-31',
+    findings: [{ issue: 3, text: 'Read twice.' }],
+    tasks: ['Send the form.'],
+    technology: [{ device: 'Pixel 9', name: 'TalkBack', platform: 'Android', version: '16' }],
+    way: 'Screen reader and touch.',
+  };
+  const check = (change: Entry) => {
+    const root = repository();
+    write(
+      root,
+      'packages/ui/conformance/sessions/2026-01-31-form.json',
+      JSON.stringify({ ...session, ...change })
+    );
+    const { status, stderr, stdout } = spawnSync(process.execPath, [SESSIONS, '--root', root], {
+      encoding: 'utf8',
+    });
+    return { out: stdout + stderr, status };
+  };
+
+  it('passes a session in the format', () => {
+    expect(check({})).toMatchObject({ status: 0 });
+  });
+
+  it.each([
+    ['an unknown field', { name: 'A person' }, 'unknown field "name"'],
+    [
+      'an unknown field of a finding',
+      { findings: [{ issue: 3, quote: 'x', text: 'Read twice.' }] },
+      'unknown field "quote"',
+    ],
+    [
+      'a finding with neither an issue nor a reason',
+      { findings: [{ text: 'Read twice.' }] },
+      'needs an issue, or a reason',
+    ],
+  ])('fails %s', (_name, change, message) => {
+    expect(check(change)).toMatchObject({ out: expect.stringContaining(message), status: 1 });
   });
 });
 

@@ -63,11 +63,12 @@ export function validEntries(root: string): Entry[] {
     { ...base, check: GALLERY_CHECK, method: 'automated', run: RUN },
     ...Object.keys(REVIEW_CRITERIA).map((check) => ({ ...base, check, method: 'agent-review' })),
     ...Object.keys(CHECKS).flatMap((check) =>
-      READERS.map(({ browser, tool }) => ({
+      READERS.map(({ browser, platform, tool }) => ({
         ...base,
         browser: { name: browser, version: '1' },
         check,
         method: 'automated',
+        platform,
         run: RUN,
         tool: { name: tool, version: '1' },
       }))

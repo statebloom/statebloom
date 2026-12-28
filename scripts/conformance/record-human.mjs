@@ -2,11 +2,14 @@
 // Writes down what a person found, as `human` entries of the conformance records, in one command:
 //
 //   pnpm run conformance:record --section menu,menubar --check sr-operation,sr-overlay --result pass \
-//     --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item read once."
+//     --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --platform macOS \
+//     --notes "Each item read once."
 //
 // `--check` takes screen reader checks (sr-reading, sr-operation, sr-overlay, sr-announcements) and
 // WCAG criteria (1.4.11). `--result fail` needs `--issue <number>`, the open bug. The entry is made
 // against the sources of the working tree, so record it from the checkout whose gallery you used.
+// `--platform` is needed for a screen reader check and for an assistive technology of criteria.mjs,
+// and `--device` on iOS and Android.
 // `--date` defaults to today. A later result for the same check, screen reader and browser replaces it.
 // packages/ui/conformance/HUMAN-CHECKLIST.md says what to do for each check.
 import { dirname, join } from 'node:path';
@@ -16,11 +19,11 @@ import { entryProblems, mergeEntries, recordPath, sectionIds } from './records.m
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 
 const USAGE =
-  'Usage: pnpm run conformance:record --section <id>[,<id>...] --check <check>[,<check>...] --result pass|fail|not-applicable|not-tested --tool "<name> <version>" --browser "<name> <version>" --os "<name version>" --notes "<what you observed>" [--issue <number>] [--date YYYY-MM-DD]';
+  'Usage: pnpm run conformance:record --section <id>[,<id>...] --check <check>[,<check>...] --result pass|fail|not-applicable|not-tested --tool "<name> <version>" --browser "<name> <version>" --os "<name version>" [--platform Windows|macOS|iOS|Android] [--device "<model>"] --notes "<what you observed>" [--issue <number>] [--date YYYY-MM-DD]';
 
 const { values } = parseCliArgsOrExit(
   Object.fromEntries(
-    'browser check date issue notes os result root section tool'
+    'browser check date device issue notes os platform result root section tool'
       .split(' ')
       .map((name) => [name, { type: 'string' }])
   ),
@@ -61,6 +64,8 @@ if (problems.length === 0) {
       tool: versioned(values.tool),
       browser: versioned(values.browser),
       os: values.os,
+      ...(values.platform === undefined ? {} : { platform: values.platform }),
+      ...(values.device === undefined ? {} : { device: values.device }),
       date,
       result: values.result,
       notes: values.notes,

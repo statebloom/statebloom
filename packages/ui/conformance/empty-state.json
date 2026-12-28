@@ -27,6 +27,7 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -45,6 +46,7 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -63,6 +65,7 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
+      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
@@ -81,6 +84,7 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -99,6 +103,7 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -117,6 +122,7 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
+      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
@@ -135,6 +141,7 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -153,6 +160,7 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -171,6 +179,7 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
+      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
@@ -189,6 +198,7 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -207,6 +217,7 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
+      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
@@ -225,6 +236,7 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
+      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"

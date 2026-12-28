@@ -70,9 +70,53 @@ export const APPLICATION_CRITERIA = {
  */
 export const GALLERY_CHECK = 'check-gallery';
 
-/** The screen readers every section is driven with, and the browser each reads. */
-export const READERS = [
-  { browser: 'Firefox', tool: 'NVDA' },
-  { browser: 'Chrome', tool: 'NVDA' },
-  { browser: 'Safari', tool: 'VoiceOver' },
+/**
+ * The assistive technologies, each with the platforms it is one question on. A record of a `required`
+ * one is asked of every section and holds a release back while it is missing; the others are "not
+ * tested" until a record exists. `tools` are the names an entry may give as its tool.
+ *
+ * iOS VoiceOver and TalkBack become required once a first session with touch readers has given a
+ * result (#607).
+ */
+export const TECHNOLOGIES = [
+  {
+    browsers: ['Firefox', 'Chrome'],
+    name: 'NVDA',
+    platforms: ['Windows'],
+    required: true,
+    screenReader: true,
+    tools: ['NVDA'],
+  },
+  {
+    browsers: ['Safari'],
+    name: 'VoiceOver on macOS',
+    platforms: ['macOS'],
+    required: true,
+    screenReader: true,
+    tools: ['VoiceOver'],
+  },
+  { name: 'VoiceOver on iOS', platforms: ['iOS'], screenReader: true, tools: ['VoiceOver'] },
+  { name: 'TalkBack', platforms: ['Android'], screenReader: true, tools: ['TalkBack'] },
+  { name: 'JAWS', platforms: ['Windows'], screenReader: true, tools: ['JAWS'] },
+  { name: 'Narrator', platforms: ['Windows'], screenReader: true, tools: ['Narrator'] },
+  { name: 'Voice Control', platforms: ['macOS', 'iOS'], tools: ['Voice Control'] },
+  { name: 'Voice Access', platforms: ['Android', 'Windows'], tools: ['Voice Access'] },
+  { name: 'Switch Control', platforms: ['macOS', 'iOS'], tools: ['Switch Control'] },
+  { name: 'Switch Access', platforms: ['Android'], tools: ['Switch Access'] },
+  {
+    name: 'Screen magnifiers',
+    platforms: ['Windows', 'macOS', 'iOS', 'Android'],
+    tools: ['Magnifier', 'ZoomText', 'Zoom', 'Magnification'],
+  },
 ];
+
+export const PLATFORMS = ['Windows', 'macOS', 'iOS', 'Android'];
+
+/** The platforms worked by touch, where an entry names its device. */
+export const TOUCH_PLATFORMS = ['iOS', 'Android'];
+
+/** The screen readers every section is driven with, and the browser each reads. */
+export const READERS = TECHNOLOGIES.filter(({ required }) => required).flatMap(
+  ({ browsers, platforms: [platform], tools: [tool] }) =>
+    browsers.map((browser) => ({ browser, platform, tool }))
+);

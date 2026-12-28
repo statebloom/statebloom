@@ -192,6 +192,10 @@ try {
         check,
         method: 'automated',
         ...environment,
+        platform: READERS.find(
+          ({ browser, tool }) =>
+            browser === environment.browser.name && tool === environment.tool.name
+        ).platform,
         date: date.slice(0, 10),
         result,
         notes,

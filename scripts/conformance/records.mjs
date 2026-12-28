@@ -9,6 +9,10 @@
 //   tool        { name, version } that produced it
 //   browser     { name, version }
 //   os          the operating system it ran on
+//   platform    'Windows', 'macOS', 'iOS' or 'Android' (required for a screen reader check and for an
+//               assistive technology of criteria.mjs; part of which question the entry answers)
+//   device      the phone or tablet (required on iOS and Android, allowed nowhere else; part of the
+//               question too)
 //   date        YYYY-MM-DD
 //   result      'pass', 'fail', 'not-applicable' or 'not-tested'
 //   notes       what was observed, or why the check does not apply or was not made
@@ -20,7 +24,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHECKS } from '../screen-reader/scenarios.mjs';
-import { GALLERY_CHECK, READERS, REVIEW_CRITERIA } from './criteria.mjs';
+import {
+  GALLERY_CHECK,
+  PLATFORMS,
+  READERS,
+  REVIEW_CRITERIA,
+  TECHNOLOGIES,
+  TOUCH_PLATFORMS,
+} from './criteria.mjs';
 
 export const RECORDS_DIR = 'packages/ui/conformance';
 export const SECTIONS_DIR = 'examples/gallery/src/sections';
@@ -35,6 +46,8 @@ const FIELDS = [
   'tool',
   'browser',
   'os',
+  'platform',
+  'device',
   'date',
   'result',
   'notes',
@@ -75,9 +88,41 @@ const isCriterion = (check) => Object.hasOwn(REVIEW_CRITERIA, check);
 const isKnownCheck = (check) =>
   isScreenReaderCheck(check) || isCriterion(check) || check === GALLERY_CHECK;
 
-/** The question an entry answers: its check, for a screen reader check with one reader and browser. */
-export const entryQuestion = ({ browser, check, tool }) =>
-  isScreenReaderCheck(check) ? `${check} by ${tool?.name} with ${browser?.name}` : `${check}`;
+const platformsOf = (tool) =>
+  TECHNOLOGIES.filter(({ tools }) => tools.includes(tool)).flatMap(({ platforms }) => platforms);
+
+/** The technology of criteria.mjs that made the entry, if one did. */
+export const technologyOf = ({ platform, tool }) =>
+  TECHNOLOGIES.find(
+    ({ platforms, tools }) => tools.includes(tool?.name) && platforms.includes(platform)
+  );
+
+/** Whether the entry is by one of `reader`'s tool, platform and browser. */
+export const isBy =
+  ({ browser, platform, tool }) =>
+  (entry) =>
+    entry.tool?.name === tool && entry.browser?.name === browser && entry.platform === platform;
+
+/**
+ * Whether a release waits for this question. One about a technology that is not required never does,
+ * so long as it is not a failure.
+ */
+export const isRequired = (entry) =>
+  isScreenReaderCheck(entry.check)
+    ? READERS.some((reader) => isBy(reader)(entry))
+    : platformsOf(entry.tool?.name).length === 0;
+
+/**
+ * The question an entry answers: its check. A screen reader check asks it of one reader on one platform
+ * with one browser, and any check by an assistive technology of that technology on that platform.
+ */
+export const entryQuestion = ({ browser, check, device, platform, tool }) => {
+  const heard = isScreenReaderCheck(check);
+  if (!heard && platformsOf(tool?.name).length === 0) return `${check}`;
+  const where = device === undefined ? platform : `${platform}, ${device}`;
+  const by = `${check} by ${tool?.name} on ${where}`;
+  return heard ? `${by} with ${browser?.name}` : by;
+};
 
 /** What identifies an entry: a new answer by the same method replaces the old one. */
 export const entryKey = (entry) => `${entry.method} ${entryQuestion(entry)}`;
@@ -104,6 +149,21 @@ export function entryProblems(entry) {
   if (!isVersioned(entry.tool)) problems.push('needs a tool { name, version }');
   if (!isVersioned(entry.browser)) problems.push('needs a browser { name, version }');
   if (!isText(entry.os)) problems.push('needs an os');
+  const platforms = platformsOf(entry.tool?.name);
+  if (entry.platform === undefined) {
+    if (isScreenReaderCheck(entry.check) || platforms.length > 0) {
+      problems.push(`needs a platform: ${PLATFORMS.join(', ')}`);
+    }
+  } else if (!PLATFORMS.includes(entry.platform)) {
+    problems.push(`has an unknown platform ${JSON.stringify(entry.platform)}`);
+  } else if (platforms.length > 0 && !platforms.includes(entry.platform)) {
+    problems.push(`has a platform ${entry.tool.name} is not on`);
+  }
+  if (TOUCH_PLATFORMS.includes(entry.platform)) {
+    if (!isText(entry.device)) problems.push(`needs a device on ${entry.platform}`);
+  } else if (entry.device !== undefined) {
+    problems.push('has a device and is not on iOS or Android');
+  }
   if (!isDate(entry.date)) problems.push('needs a date, YYYY-MM-DD');
   if (!isText(entry.notes))
     problems.push('needs notes: what was observed, or why it was not checked');
@@ -155,10 +215,11 @@ export function recordProblems(section, record) {
     if (!has((entry) => entry.check === check)) problems.push(`has no entry for ${check}`);
   }
   for (const check of Object.keys(CHECKS)) {
-    for (const { browser, tool } of READERS) {
-      const answers = (entry) =>
-        entry.check === check && entry.tool?.name === tool && entry.browser?.name === browser;
-      if (!has(answers)) problems.push(`has no ${check} entry for ${tool} with ${browser}`);
+    for (const reader of READERS) {
+      const answers = (entry) => entry.check === check && isBy(reader)(entry);
+      if (!has(answers)) {
+        problems.push(`has no ${check} entry for ${reader.tool} with ${reader.browser}`);
+      }
     }
   }
   return problems;
