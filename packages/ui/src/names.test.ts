@@ -337,6 +337,33 @@ describe.each(rows)('$element', (row) => {
   });
 });
 
+describe('the menu of sb-context-menu', () => {
+  const open = (trigger: string, content = ''): void => {
+    const el = mount(
+      `<sb-context-menu data-it><button ${trigger} data-context-menu-trigger>Actions</button><div ${content} data-context-menu-content><button data-context-menu-item>New</button></div></sb-context-menu>`
+    );
+    (el as overlays.ContextMenuElement).show();
+  };
+
+  it('is reported when only the trigger text could name it, with a fix that works', async () => {
+    open('');
+    await checked();
+    expect(reports, reports.join('\n')).toHaveLength(1);
+    expect(reports[0]).toContain(
+      'set aria-label or aria-labelledby on its [data-context-menu-content] or on the trigger'
+    );
+  });
+
+  it.each([
+    ['its content', '', 'aria-label="File"'],
+    ['the trigger', 'aria-label="File"', ''],
+  ])('takes a name from %s', async (_from, trigger, content) => {
+    open(trigger, content);
+    await checked();
+    expect(reports).toEqual([]);
+  });
+});
+
 describe('when the check looks', () => {
   const slider = (): HTMLElement => mount('<sb-slider data-it></sb-slider>');
 

@@ -402,6 +402,10 @@ function fixFor(host: HTMLElement, spec: NameCheckSpec, target: HTMLElement): st
     case 'toolbar':
       return `${named} ${tag}`;
     case 'menu':
+      // The trigger of a context menu is an area: its text never names the menu.
+      if (target.matches('[data-context-menu-content]')) {
+        return 'set aria-label or aria-labelledby on its [data-context-menu-content] or on the trigger';
+      }
       return 'give the menu trigger text or an aria-label, or set aria-label on this menu';
     case 'tablist':
       return `set label or labelledby on ${tag}`;

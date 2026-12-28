@@ -206,9 +206,12 @@ const each = (
 ): HostNode => ({ each: node(tag, { 'data-item': '{item}', ...attributes }, content) });
 
 /** A trigger and a popup of items, as `sb-menu` and `sb-context-menu` name them. */
-const menuChildren = (prefix: string): readonly HostNode[] => [
+const menuChildren = (
+  prefix: string,
+  content: Readonly<Record<string, string>> = {}
+): readonly HostNode[] => [
   node('button', { [`data-${prefix}-trigger`]: true, type: 'button' }, 'Actions'),
-  node('div', { [`data-${prefix}-content`]: true }, [
+  node('div', { ...content, [`data-${prefix}-content`]: true }, [
     each('button', { [`data-${prefix}-item`]: true, type: 'button' }),
   ]),
 ];
@@ -494,7 +497,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     triggers: { 'item-activate': click('[role="gridcell"]'), 'query-change': type('ope', 'input') },
   },
   'sb-context-menu': {
-    children: menuChildren('context-menu'),
+    // The trigger of a context menu is an area whose text does not name the menu.
+    children: menuChildren('context-menu', { 'aria-label': 'Actions' }),
     define: () => defineContextMenu(),
     focus: '[data-context-menu-trigger]',
     keeps: {
