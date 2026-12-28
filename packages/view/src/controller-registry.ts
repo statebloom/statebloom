@@ -91,26 +91,20 @@ export class ControllerRegistry {
   /** Mark connected and fan `hostConnected` in attach order (isolated, see {@link #fanOut}). */
   connect(): void {
     this.#connected = true;
-    const epoch = ++this.#epoch;
-    this.#fanOut(
-      [...this.#controllers],
-      'hostConnected',
-      (c) => this.#epoch === epoch && this.#controllers.includes(c) && !this.#acquired.has(c)
-    );
+    this.#epoch++;
+    this.#fanOut('hostConnected');
   }
 
   /** Mark disconnected and fan `hostDisconnected` in reverse attach order (isolated). */
   disconnect(): void {
     this.#connected = false;
     this.#epoch++;
-    this.#fanOut([...this.#controllers].reverse(), 'hostDisconnected', (c) =>
-      this.#acquired.has(c)
-    );
+    this.#fanOut('hostDisconnected');
   }
 
   /** Fan `hook` to every attached controller in attach order (isolated). */
   run(hook: 'hostUpdate' | 'hostUpdated'): void {
-    this.#fanOut([...this.#controllers], hook, (c) => this.#controllers.includes(c));
+    this.#fanOut(hook);
   }
 
   /**
@@ -144,30 +138,35 @@ export class ControllerRegistry {
   }
 
   /**
-   * Run `hook` on every controller of the `order` snapshot that `eligible` still accepts when its
-   * turn comes, isolating errors: one controller throwing must not abort the release/acquire/update
-   * of its siblings (a half-connected or half-released host is worse than a reported error). Errors
-   * are collected and rethrown once every controller has had its turn.
+   * Run `hook` on a snapshot of the attached controllers, isolating errors: one controller throwing
+   * must not abort the release/acquire/update of its siblings (a half-connected or half-released host
+   * is worse than a reported error). Errors are collected and rethrown once every controller has had
+   * its turn. By then a controller may have been detached, and is skipped, or a later edge may have
+   * superseded a connect, which acquires nothing more; a release reaches whatever was acquired.
+   *
+   * Runs twice per render of every view, most of which have no controller: that allocates nothing.
    */
-  #fanOut(
-    order: readonly ReactiveController[],
-    hook: ControllerHook,
-    eligible: (controller: ReactiveController) => boolean
-  ): void {
-    const errors: unknown[] = [];
+  #fanOut(hook: ControllerHook): void {
+    if (this.#controllers.length === 0) return;
+    const epoch = this.#epoch;
+    const order = [...this.#controllers];
+    if (hook === 'hostDisconnected') order.reverse();
+    let errors: unknown[] | undefined;
     for (const controller of order) {
-      if (!eligible(controller)) continue;
       try {
-        if (hook === 'hostConnected') this.#acquire(controller);
-        else if (hook === 'hostDisconnected') this.#release(controller);
-        else controller[hook]?.();
+        if (hook === 'hostDisconnected') this.#release(controller);
+        else if (this.#controllers.includes(controller)) {
+          if (hook !== 'hostConnected') controller[hook]?.();
+          else if (this.#epoch === epoch) this.#acquire(controller);
+        }
       } catch (err) {
-        errors.push(err);
+        (errors ??= []).push(err);
       }
     }
-    if (errors.length === 1) throw errors[0];
-    if (errors.length > 1) {
-      throw new AggregateError(errors, `${errors.length} controller(s) threw during ${hook}`);
+    if (errors) {
+      throw errors.length === 1
+        ? errors[0]
+        : new AggregateError(errors, `${errors.length} controller(s) threw during ${hook}`);
     }
   }
 }

@@ -124,3 +124,35 @@ describe('ControllerRegistry addedSince / detach', () => {
     expect(log).toEqual(['external+']);
   });
 });
+
+describe('ControllerRegistry without controllers', () => {
+  it('copies nothing, and still knows whether it is connected (#798)', () => {
+    const registry = new ControllerRegistry();
+    // Every copy of the controller list goes through the array iterator.
+    const iterator = Object.getOwnPropertyDescriptor(Array.prototype, Symbol.iterator)!;
+    const { values } = Array.prototype;
+    let copies = 0;
+    Object.defineProperty(Array.prototype, Symbol.iterator, {
+      ...iterator,
+      value(this: unknown[]) {
+        copies += 1;
+        return values.call(this);
+      },
+    });
+    try {
+      registry.connect();
+      registry.run('hostUpdate');
+      registry.run('hostUpdated');
+      registry.disconnect();
+      registry.connect();
+    } finally {
+      Object.defineProperty(Array.prototype, Symbol.iterator, iterator);
+    }
+    expect(copies).toBe(0);
+
+    const log: string[] = [];
+    registry.add(recorder('late', log)); // acquired at once: the registry is connected
+    registry.disconnect();
+    expect(log).toEqual(['late+', 'late-']);
+  });
+});

@@ -18,6 +18,9 @@ import { nameCheck } from './name-check-gate.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
 import { upgradeProperties } from './upgrade-properties.js';
 
+/** `updateComplete` of every compound element: they share one settled promise. */
+const settledUpdate: Promise<boolean> = Promise.resolve(true);
+
 /** Base class for compound primitives: a `ReactiveControllerHost` that renders nothing itself and
  * fans the controller lifecycle out through `connectHost`/`disconnectHost`. */
 export abstract class CompoundHostElement
@@ -39,7 +42,7 @@ export abstract class CompoundHostElement
   /** Parts re-sync through their own `effect()`, so there is no host render loop to schedule. */
   requestUpdate(): void {}
 
-  readonly updateComplete: Promise<boolean> = Promise.resolve(true);
+  readonly updateComplete: Promise<boolean> = settledUpdate;
 
   /** Subclasses call this from `connectedCallback` after their own setup; fans `hostConnected`.
    * Isolated: one controller throwing does not stop its siblings' acquire; the error is rethrown
