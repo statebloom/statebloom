@@ -217,6 +217,62 @@ describe('VirtualList — inline cell editing (a11y)', () => {
   });
 });
 
+// Chromium fires `blur` on a focused element that is removed and WebKit does not, so each count is
+// asserted as a number that holds in every engine.
+describe('VirtualList — an open editor whose row leaves the rendered rows', () => {
+  const scrolledTo = (top: number): Promise<void> =>
+    new Promise((done) => {
+      container.addEventListener('scroll', () => done(), { once: true });
+      container.scrollTop = top;
+    });
+
+  it('commits once when the user scrolls away, before any row is rendered again', async () => {
+    const commits: Array<{ readonly rank: number; readonly row: Row; readonly value: string }> = [];
+    let shown: string | null | undefined;
+    const list = mount({
+      onEditCommit: ({ rank, row, value }) => {
+        commits.push({ rank, row, value });
+        shown = container.querySelector('[data-rowindex="0"]')?.textContent;
+        // What a store that answers at once does.
+        const rows = mkRows(0, 200).with(rank, { ...row, status: value });
+        list.apply(reset(0, rows, 200));
+      },
+    });
+    container.style.height = '100px';
+    const rows = mkRows(0, 200);
+    list.apply(reset(0, rows, 200));
+    list.beginEdit();
+    await userEvent.selectOptions(editorOf(0)!, 'completed');
+    await scrolledTo(100 * ROW_H);
+
+    expect(commits).toEqual([{ rank: 0, row: rows[0], value: 'completed' }]);
+    expect(shown).toContain('Task 0'); // its row was still there
+    expect(list.editing).toBeNull();
+    expect(document.activeElement).toBe(container);
+    expect(container.querySelector('[data-rowindex="100"]')?.textContent).toContain('Task 100');
+    await scrolledTo(0);
+    expect(container.querySelector('[data-rowindex="0"]')?.textContent).toContain('completed');
+    expect(commits).toHaveLength(1);
+  });
+
+  it('commits nothing when a delta takes the row away', async () => {
+    const onEditCommit = vi.fn();
+    const list = mount({ onEditCommit });
+    for (const gone of [
+      { type: 'window', start: 100, rows: mkRows(100, 5) },
+      reset(0, [null as unknown as Row, ...mkRows(1, 4)], 200),
+    ] satisfies ProjectionDelta<Row>[]) {
+      list.apply(reset(0, mkRows(0, 5), 200));
+      list.beginEdit();
+      await userEvent.selectOptions(editorOf(0)!, 'completed');
+      list.apply(gone);
+      expect(list.editing).toBeNull();
+      expect(document.activeElement).toBe(container);
+    }
+    expect(onEditCommit).not.toHaveBeenCalled();
+  });
+});
+
 describe('VirtualList — identity-keyed inline editor under live sync', () => {
   const rowId = (r: Row): string => r.id;
 

@@ -91,10 +91,20 @@ export function leaveHiddenColumn<Row>(s: VListState<Row>): void {
   if (edit === null) return;
   const at = s.columns.findIndex((c) => c.key === edit.columnKey);
   const cell = rowCells(s, edit.rank)[at];
-  if (!cell || isShown(cell)) return;
-  const editor = cell.querySelector<HTMLSelectElement>('select.cell-editor');
+  if (cell && !isShown(cell)) leaveEditor(s);
+}
+
+/**
+ * Close the open editor as when it loses focus, which commits its value, before its element goes: whether
+ * a browser fires `blur` for a focused element that is removed or hidden differs. Without the row or the
+ * editor there is nothing to commit.
+ */
+export function leaveEditor<Row>(s: VListState<Row>): void {
+  const edit = s.editing.peek();
+  if (edit === null) return;
+  const editor = s.layer.querySelector<HTMLSelectElement>('select.cell-editor');
   const row = rowAt(s, edit.rank);
-  const col = s.columns[at];
+  const col = s.columns.find((c) => c.key === edit.columnKey);
   const refocus = focusIsNowhere(s) || focusedElement(s) === editor;
   if (editor && row !== null && col) commitEdit(s, edit.rank, row, col, editor.value, refocus);
   else endEdit(s, refocus);

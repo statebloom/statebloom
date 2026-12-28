@@ -15,7 +15,7 @@ import { setCheckedAttribute } from './script-sinks.js';
 import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
 import { followColumns, rowColumns } from './vlist-columns.js';
-import { cancelEdit, commitEdit, endEdit } from './vlist-editing.js';
+import { cancelEdit, commitEdit, endEdit, leaveEditor } from './vlist-editing.js';
 import { isSelectionEmpty, selectionHas } from './vlist-identity.js';
 import { computeRenderRange, offsetAt, type RowModel, type VisibleRange } from './vlist-layout.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
@@ -468,10 +468,21 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
  */
 export function renderRows<Row>(s: VListState<Row>): void {
   let range = renderRange(s);
+  // A cell in use is left before any host changes, so that the control's own blur and change handlers
+  // still see its row, and so that every browser commits an edit once. The handlers may apply a delta, so
+  // the range is read again.
   if (enteredRowLeaves(s, range)) {
-    // Before any host changes, so the control's own blur and change handlers still see its row. They
-    // may apply a delta, so the range is read again.
     releaseCell(s);
+    range = renderRange(s);
+  }
+  const edit = s.editing.peek();
+  if (
+    edit !== null &&
+    (edit.rank < range.start || edit.rank >= range.end || rowAt(s, edit.rank) === null)
+  ) {
+    // An edit whose row a delta took out of view closes; the user did not leave it.
+    if (isRendered(s, edit.rank)) leaveEditor(s);
+    else endEdit(s);
     range = renderRange(s);
   }
   const { start, end } = range;
@@ -523,10 +534,6 @@ export function renderRows<Row>(s: VListState<Row>): void {
     }
     previous = host;
   }
-  // If the row being edited is no longer rendered (it left the data window, or the viewport moved
-  // past it), close the editor cleanly rather than leave the grid inert under an editor nobody sees.
-  const edit = s.editing.peek();
-  if (edit !== null && !isRendered(s, edit.rank)) endEdit(s);
   syncCursorReference(s);
   s.growth?.rendered();
 }

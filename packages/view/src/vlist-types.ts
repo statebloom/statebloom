@@ -147,9 +147,10 @@ export interface VirtualListOptions<Row> {
    */
   onActivate?: (rank: number, row: Row | null) => void;
   /**
-   * Fired when an inline cell edit is committed to a new value (change or Enter). The host maps it
-   * to a write-path intent; this primitive never touches a store or worker directly. Not fired when
-   * the value is unchanged or on cancel.
+   * Fired when an inline cell edit is committed to a new value: with Enter, when the editor loses
+   * focus, or when the user scrolls its row out of the rendered rows. The host maps it to a write-path
+   * intent; this primitive never touches a store or worker directly. Not fired when the value is
+   * unchanged, on cancel, or when a delta takes the row away.
    */
   onEditCommit?: (commit: EditCommit<Row>) => void;
   /** Fired when the roving selection moves (arrows, pointer); the host tracks the cursor. */
