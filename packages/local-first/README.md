@@ -441,8 +441,8 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
   your own beside the core.
 - `offlineLimitMs` locks a store that was offline too long (see "Refuse a store that was offline too long").
-- `onBootReport`, `onSubmitError`, `retryAttemptCap` and `scheduleRetry` are passed to
-  `bootCoordinator`.
+- `onBootReport`, `onSubmitError`, `retryAttemptCap`, `scheduleRetry` and `submitTimeoutMs` are
+  passed to `bootCoordinator`.
 
 ### Submit ports by table
 
@@ -1599,7 +1599,7 @@ different fields of one row still conflict, because the revision is per row.
 
 The package ships no server, no wire format and no transport. The application supplies:
 
-- `IntentSubmitPort.submit(intent)` (`intent/coordinator.ts`), which sends one write and returns
+- `IntentSubmitPort.submit(intent, signal)` (`intent/coordinator.ts`), which sends one write and returns
   `ack`, `reject`, `conflict` or `retry`. An `ack` states with `rebaseSiblings` whether its
   `serverRevision` is proven to be the revision this write produced. `createHttpIntentSubmitPort`
   and `toServerResult` (`intent/bindings.ts`) map HTTP statuses onto those results for a REST-style
@@ -1716,6 +1716,12 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   the retry cap by the same rule as a retryable status (see "Conflict policy"), so a write is not
   listed as unanswered for having been made offline ("does not count a throw while every submit of
   the flush throws: an offline write is never surfaced").
+- A submit that gets no answer within `submitTimeoutMs` (`DEFAULT_SUBMIT_TIMEOUT_MS`, 30 s) counts as
+  one that threw, with a `TimeoutError`, so a request that hangs after a network change does not hold
+  the queue. The coordinator aborts the `signal` it gave the port. `createHttpIntentSubmitPort` passes
+  it to your `send` as `request.signal`: give it to `fetch`, so the request is cancelled. An answer
+  that arrives later is ignored, and the replay of the write brings it again
+  (`intent/coordinator.retry.test.ts`, suite "a submit that never settles").
 - A write's `change` must read back from JSON as it was, because `intents` stores it that way.
   `emit` drops keys holding `undefined` (the base value then shows) and stores `-0` as `0`, at any
   depth. It rejects, changing nothing, a change holding `NaN` or an infinity, `undefined` or a hole

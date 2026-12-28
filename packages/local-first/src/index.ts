@@ -179,6 +179,7 @@ export {
   createWritePathCoordinator,
   isSemanticAuditLabel,
   DEFAULT_RETRY_ATTEMPT_CAP,
+  DEFAULT_SUBMIT_TIMEOUT_MS,
   type CoordinatorOptions,
   type IntentRetrying,
   type IntentSubmitPort,

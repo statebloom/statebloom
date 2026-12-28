@@ -88,6 +88,8 @@ export type MutationSender = (request: {
   body: Record<string, unknown>;
   method: 'PATCH' | 'POST';
   path: string;
+  /** Aborted when the coordinator gives the request up: pass it to `fetch`. */
+  signal?: AbortSignal;
 }) => Promise<MutationResponse>;
 
 export interface HttpSubmitPortOptions {
@@ -232,7 +234,7 @@ export function createHttpIntentSubmitPort<V extends object>(
 ): IntentSubmitPort<V> {
   const { send, workspaceId, mutation } = options;
   return {
-    async submit(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
+    async submit(it: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>> {
       // A create intent POSTs the full entity: `entityId` is the client-assigned id so the
       // synced row reconciles to the same intent; `intent_id` keeps the replay idempotent.
       // Everything else is a field update PATCH against an existing entity.
@@ -262,7 +264,7 @@ export function createHttpIntentSubmitPort<V extends object>(
         return { type: 'reject' };
       }
       if (request === undefined) return { type: 'reject' };
-      const response = await send(request);
+      const response = await send(signal === undefined ? request : { ...request, signal });
       // An expired session is not a refusal of this write. Thrown outside the try below so
       // it reaches the coordinator's requeue path instead of becoming a reject.
       if (response.status === 401) {
@@ -307,9 +309,9 @@ export function createDispatchingSubmitPort<V extends object>(
   byTable: Readonly<Record<string, IntentSubmitPort<V>>>
 ): IntentSubmitPort<V> {
   return {
-    submit(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
+    submit(it: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>> {
       const own = Object.hasOwn(byTable, it.entityTable) ? byTable[it.entityTable] : undefined;
-      return (own ?? fallback).submit(it);
+      return (own ?? fallback).submit(it, signal);
     },
   };
 }
@@ -774,6 +776,10 @@ export interface BootBaseOptions<V extends object> {
   scheduleRetry?: (fn: () => void, delayMs: number) => void;
   submit: IntentSubmitPort<V>;
   /**
+   * Passed on as {@link CoordinatorOptions.submitTimeoutMs}. Absent: `DEFAULT_SUBMIT_TIMEOUT_MS`.
+   */
+  submitTimeoutMs?: number;
+  /**
    * Take over a store that belongs to another user: the application's explicit choice after a boot
    * failed with `StoreOwnerError`. In the schema transaction, every table of `schema` and of the
    * store's earlier schema versions, the intent quarantine and the owner stamp are dropped, that
@@ -831,6 +837,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     retryAttemptCap,
     scheduleRetry,
     schema,
+    submitTimeoutMs,
     takeOver,
     trace,
     userId,
@@ -890,6 +897,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     ...(onSubmitError ? { onSubmitError } : {}),
     ...(retryAttemptCap === undefined ? {} : { retryAttemptCap }),
     ...(scheduleRetry ? { scheduleRetry } : {}),
+    ...(submitTimeoutMs === undefined ? {} : { submitTimeoutMs }),
     ...(trace ? { trace } : {}),
   });
   // A write sent before the revocation is sent again, and its answer may hold a row of the project.

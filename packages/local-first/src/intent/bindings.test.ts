@@ -16,6 +16,7 @@ import {
 } from './coordinator.js';
 import {
   bootCoordinator,
+  createDispatchingSubmitPort,
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
@@ -484,6 +485,61 @@ describe('bootCoordinator', () => {
     });
     await coordinator.flush();
     expect(scheduleRetry).toHaveBeenCalledWith(expect.any(Function), 7);
+  });
+
+  it('gives up a request at submitTimeoutMs and cancels it through the signal of send', async () => {
+    vi.useFakeTimers();
+    try {
+      const empty = async () => ({ rows: [] });
+      const engine: PgliteEngine = {
+        close: async () => {},
+        exec: async () => {},
+        query: empty,
+        transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
+      };
+      const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
+      let signal: AbortSignal | undefined;
+      const port = createHttpIntentSubmitPort<Task>({
+        mutation: {
+          createAuditLabel: 'task.create',
+          createPath: () => '/tasks',
+          readConflict: () => undefined,
+          readRevision: () => 2,
+          updatePath: () => '/tasks/1',
+        },
+        send: (request) => {
+          signal = request.signal;
+          return Promise.withResolvers<MutationResponse>().promise;
+        },
+        workspaceId,
+      });
+      const coordinator = await bootCoordinator<Task, string>({
+        entities: ENTITIES,
+        userId: 'user-1',
+        engine,
+        submit: createDispatchingSubmitPort(port, {}),
+        submitTimeoutMs: 1000,
+        workspaceId,
+      });
+      await coordinator.emit({
+        id: asIntentId('aaaaaaaa-1111-4111-8111-111111111111'),
+        entityTable: 'tasks',
+        entityId: asEntityId(TASK),
+        change: { status: 'done' },
+        expectedRevision: 1,
+        auditLabel: 'task.status.update',
+        ts: 1,
+      });
+      const flushing = coordinator.flush();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await flushing;
+      expect(signal?.aborted).toBe(true);
+      expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['queued']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hands onSubmitError and retryAttemptCap to the coordinator it boots', async () => {

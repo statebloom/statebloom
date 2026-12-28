@@ -22,7 +22,7 @@ const shed = (retryAfterMs: number): Answer => ({ type: 'retry', retryAfterMs })
 /** A coordinator over the tasks `ids`, whose port asks `answer` and records when each write was sent. */
 function setup(
   ids: ReadonlyArray<string>,
-  answer: (id: string, attempt: number) => Answer | Promise<Answer>,
+  answer: (id: string, attempt: number, signal?: AbortSignal) => Answer | Promise<Answer>,
   options: Partial<CoordinatorOptions<Task, string>> = {}
 ) {
   const sent: Array<{ at: number; id: string }> = [];
@@ -35,12 +35,12 @@ function setup(
     }),
     persistence: { write: async () => {} },
     submit: {
-      async submit(intent) {
+      async submit(intent, signal) {
         const { id } = intent;
         const attempt = (attempts.get(id) ?? 0) + 1;
         attempts.set(id, attempt);
         sent.push({ at: performance.now() - start, id });
-        return answer(id, attempt);
+        return answer(id, attempt, signal);
       },
     },
     workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
@@ -266,6 +266,91 @@ describe('a write that is listed as retrying', () => {
     locked = false;
     await c.flush();
     expect(statuses(c)).toEqual(['confirmed']);
+  });
+});
+
+describe('a submit that never settles', () => {
+  it('is given up at the deadline: its write is queued again and the next one is sent', async () => {
+    const errors: Array<[string, unknown]> = [];
+    const signals: Array<AbortSignal | undefined> = [];
+    const { c, edit, sent } = setup(
+      ['a', 'b'],
+      (id, attempt, signal) => {
+        signals.push(signal);
+        return id === 'a' && attempt === 1 ? Promise.withResolvers<Answer>().promise : ACK;
+      },
+      { onSubmitError: (id, error) => errors.push([id, error]), submitTimeoutMs: 5000 }
+    );
+    await edit('a', 'b');
+    const flushing = c.flush();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(statuses(c)).toEqual(['pending', 'queued']);
+    expect(signals.map((it) => it?.aborted)).toEqual([false]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await flushing;
+    expect(statuses(c)).toEqual(['queued', 'confirmed']);
+    expect(errors).toEqual([['a', expect.objectContaining({ name: 'TimeoutError' })]]);
+    expect(signals.map((it) => it?.aborted)).toEqual([true, false]);
+
+    // The server decided b, so the attempt counts and a is sent again.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent.at(-1)).toEqual({ at: 7000, id: 'a' });
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('changes nothing with an answer after the deadline, and the replay settles the write once', async () => {
+    const late = Promise.withResolvers<Answer>();
+    const replay = Promise.withResolvers<Answer>();
+    const stored: string[] = [];
+    const { c, edit, sentNow } = setup(
+      ['a'],
+      (_id, attempt) => (attempt === 1 ? late.promise : replay.promise),
+      {
+        persistence: {
+          async write(changes) {
+            for (const it of changes) if (it.op === 'update') stored.push(`${it.set.status}`);
+          },
+        },
+        submitTimeoutMs: 5000,
+      }
+    );
+    await edit('a');
+    void c.flush();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(statuses(c)).toEqual(['queued']);
+
+    late.resolve({ type: 'ack', serverRevision: 9, rebaseSiblings: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses(c)).toEqual(['queued']);
+
+    const flushing = c.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    replay.resolve(ACK);
+    await flushing;
+    expect(sentNow()).toEqual(['a', 'a']);
+    expect(stored).toEqual(['pending', 'pending', 'confirmed']);
+    expect(c.snapshot().intents[0]?.serverRevision).toBe(2);
+  });
+
+  it('is reported once when it rejects after the deadline, because of the abort', async () => {
+    const onSubmitError = vi.fn();
+    const { c, edit } = setup(
+      ['a'],
+      (_id, _attempt, signal) => {
+        const { promise, reject } = Promise.withResolvers<Answer>();
+        signal?.addEventListener('abort', () => reject(signal.reason as Error));
+        return promise;
+      },
+      { onSubmitError }
+    );
+    await edit('a');
+    const flushing = c.flush();
+    await vi.advanceTimersByTimeAsync(30_000); // the default deadline
+    await flushing;
+    expect(onSubmitError).toHaveBeenCalledTimes(1);
+    expect(statuses(c)).toEqual(['queued']);
   });
 });
 

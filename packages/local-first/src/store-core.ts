@@ -89,7 +89,7 @@ export interface StoreSession {
 /** What {@link createStoreCore} needs of the application. */
 export interface StoreCoreOptions<V extends object, Table extends string> extends Pick<
   BootBaseOptions<V>,
-  'onBootReport' | 'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry'
+  'onBootReport' | 'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry' | 'submitTimeoutMs'
 > {
   /**
    * How long the store may be used without a call of `StoreHandle.confirmAccess`, in ms. Past it the store
@@ -345,6 +345,7 @@ function buildCore<V extends object, Table extends string>(
         ...(options.onSubmitError && { onSubmitError: options.onSubmitError }),
         ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
         ...(options.scheduleRetry && { scheduleRetry: options.scheduleRetry }),
+        ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
         ...(req.takeOver && { takeOver: req.takeOver }),
         ...(tracing && { trace: tracing.settings }),
       });

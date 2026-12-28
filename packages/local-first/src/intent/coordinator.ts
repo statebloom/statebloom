@@ -52,7 +52,11 @@ import { unknownTable, type IntentChange, type IntentPersistence } from './store
 
 /** The API boundary: persist a submitted intent and report the server's verdict. */
 export interface IntentSubmitPort<V extends object> {
-  submit(intent: Intent<Partial<V>>): Promise<ServerResult<V>>;
+  /**
+   * Sends one write. The coordinator aborts `signal` when no answer came within
+   * {@link CoordinatorOptions.submitTimeoutMs}: pass it to `fetch`, so the request is cancelled.
+   */
+  submit(intent: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>>;
 }
 
 /**
@@ -111,6 +115,9 @@ export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
  * `Retry-After`, and a submit that threw while the server decided other writes.
  */
 export const DEFAULT_RETRY_AFTER_MS = 2000;
+
+/** How long the coordinator waits for the answer to one submit. */
+export const DEFAULT_SUBMIT_TIMEOUT_MS = 30_000;
 
 /** The write path over one intent log. `Table` is the tables `emit` takes; without it, none. */
 export interface WritePathCoordinator<V extends object, Table extends string = never> {
@@ -327,6 +334,13 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
   scheduleRetry?: (fn: () => void, delayMs: number) => void;
   submit: IntentSubmitPort<V>;
   /**
+   * How long a submit may take, in ms. After that it counts as one that threw: the coordinator aborts
+   * the signal it gave the port, reports a `TimeoutError` to `onSubmitError`, queues the write again and
+   * goes on with the next one. An answer that still arrives is ignored; the replay of the write by its
+   * id brings it again. Default {@link DEFAULT_SUBMIT_TIMEOUT_MS}.
+   */
+  submitTimeoutMs?: number;
+  /**
    * Trace the write path: each emit's persistence and each submit's round trip become spans, children
    * of the `trace` context their intent was emitted with (`NewIntent.trace`), so a write flushed or
    * replayed later still joins the trace of the action that made it. The number of `queued` intents
@@ -462,6 +476,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     workspaceId,
   } = options;
   const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
+  const submitTimeoutMs = options.submitTimeoutMs ?? DEFAULT_SUBMIT_TIMEOUT_MS;
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
   // `state.log` is the log. A step that touches one entity uses `get`, `of` and `update`, whose work
@@ -1103,7 +1118,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   //  1. Order. It sends queued writes one at a time in log order, and a write only once nothing holds
   //     it (`heldBehind`). The flush that settles a write sends those that were held behind it.
   //  2. Outcome. A final verdict (ack, reject, conflict) settles the write. A `retry` verdict or a
-  //     throw is a failed attempt: the write is queued again, marked sent, and the flush goes on.
+  //     throw is a failed attempt: the write is queued again, marked sent, and the flush goes on. A
+  //     submit without an answer at the deadline is a throw.
   //  3. Rate limit. A `rateLimited` verdict ends the flush, and no flush sends until its delay is over.
   //  4. Count. A failed attempt counts towards the cap only if its flush got a final verdict on another
   //     write. Without one it cannot tell a write that never works from a server or a connection that
@@ -1127,6 +1143,23 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       scheduleFlush(at);
     }
     await gc();
+  }
+
+  // Hands `it` to the port, and rejects when the port has not answered by the deadline: a request can
+  // hang for as long as the browser allows, and the queue would wait with it.
+  async function submitInTime(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
+    const { promise: expired, reject } = Promise.withResolvers<never>();
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const error = new DOMException(`no answer within ${submitTimeoutMs} ms`, 'TimeoutError');
+      reject(error);
+      controller.abort(error);
+    }, submitTimeoutMs);
+    try {
+      return await Promise.race([submitPort.submit(it, controller.signal), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // Sends every queued write that may be sent now, one after the other, and records in `round` what
@@ -1212,9 +1245,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       }
       let result;
       try {
-        result = await inSpan('submit', 'sync', intentTraces.get(it.id), () =>
-          submitPort.submit(it)
-        );
+        result = await inSpan('submit', 'sync', intentTraces.get(it.id), () => submitInTime(it));
       } catch (error) {
         // Evicted while the transport failed: the intent left memory with the workspace, so there
         // is nothing to requeue or report. Revoked: its durable row went too (`discard`).
