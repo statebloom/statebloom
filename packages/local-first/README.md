@@ -340,6 +340,8 @@ schema does not define fails the boot.
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
 read by one more run, and a synced batch by one run after its last row. The queries run apart from the
 requests, so a write waits for one query at most.
+The `engine.query` a projection is given only reads. It writes nothing to browser storage, which would
+cost a look through every file of the store for each query, and a statement that would write rejects.
 When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
 `context.failure` `'projection'`, and the next change runs the query again.
 
@@ -1764,8 +1766,12 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   reads what was not stored and no later flush stores it (`engine.test.ts`, suite "PgliteEngine after
   a flush that failed"). An `emit` then rejects as `'not-stored'` and its write is neither shown nor
   sent, now or after a reload; an answer, a dismissal, a sync batch or an eviction can be made again
-  (`intent/coordinator.crash.test.ts`). While storage keeps refusing, every call rejects, reads
-  included, and each one tries again.
+  (`intent/coordinator.crash.test.ts`). While storage keeps refusing, every call after that one
+  rejects, reads included, and each one tries again.
+- The engine's `read` is `query` for one statement that only reads. It skips the write to storage that
+  PGlite makes after every statement, a `SELECT` included, and runs in a read-only transaction, so a
+  statement that would write rejects (`engine.test.ts`, suite "PgliteEngine.read"). A projection's
+  queries go through it.
 - The coordinator stores one step at a time, in call order, and reports a step once it is stored. An
   `emit` is the exception: the coordinator's `project` and `syncState` follow it at once, and go back
   if it is not stored. A write says `pending` once its row does, and is sent after that.

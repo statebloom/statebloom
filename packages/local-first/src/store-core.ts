@@ -146,11 +146,22 @@ interface Opened<V extends object, Table extends string> {
   readonly coordinator: WritePathCoordinator<V, Table>;
   readonly engine: PgliteEngine;
   readonly feed: SyncStateFeed;
+  /** What a projection's `query` is given. */
+  readonly projected: PgliteEngine;
   readonly registry: ProjectionRegistry;
   readonly sink: ChunkedSyncSink;
   readonly tables: CoreTables;
   readonly userId: string; // parse-once-exempt: the application's opaque user id
 }
+
+/** `engine` with a `query` that only reads, so that it does not flush. */
+const projectedBy = (engine: PgliteEngine): PgliteEngine => ({
+  close: () => engine.close(),
+  exec: (sql) => engine.exec(sql),
+  query: (sql, params) => engine.read(sql, params),
+  read: (sql, params) => engine.read(sql, params),
+  transaction: (fn) => engine.transaction(fn),
+});
 
 /** What a step changed: `intents` alone when no row an overlay shows can differ. */
 type Changed = ReadonlySet<string> | 'all';
@@ -237,7 +248,7 @@ function buildCore<V extends object, Table extends string>(
 
   /** Read `it` and tell its tab what changed. Resolves whether there was anything to tell. */
   function read(
-    { coordinator, engine }: Opened<V, Table>,
+    { coordinator, projected }: Opened<V, Table>,
     it: Subscription,
     req?: StoreRequest
   ): Promise<boolean> {
@@ -252,7 +263,7 @@ function buildCore<V extends object, Table extends string>(
         next =
           projection.kind === 'coordinator'
             ? projection.project(coordinator as never)
-            : await projection.query(engine, params as never, window);
+            : await projection.query(projected, params as never, window);
       } catch (error) {
         it.writes.unshift(...writes);
         throw error;
@@ -356,6 +367,7 @@ function buildCore<V extends object, Table extends string>(
         feed: createSyncStateFeed(coordinator, (event) => {
           if (!isLocked()) emit(event);
         }),
+        projected: projectedBy(engine),
         registry,
         sink: createSyncBackSinks(
           createBaseTableSink(engine, tables.sink),

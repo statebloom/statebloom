@@ -56,6 +56,10 @@ function counting(engine: PgliteEngine) {
       count.statements += 1;
       return engine.query(sql, params);
     },
+    read(sql, params) {
+      count.statements += 1;
+      return engine.read(sql, params);
+    },
     transaction(fn) {
       count.transactions += 1;
       return engine.transaction((tx) =>
@@ -191,10 +195,11 @@ describe('a batch of 50,000 rows', () => {
     // As one transaction it was 50,001 statements, 1 transaction and 2 flushes.
     const chunks = Math.ceil(ROWS / SYNC_CHUNK_ROWS) + 1;
     expect(chunks).toBe(26);
-    const others = 3; // the write, and the query it and the batch each ran again
+    const others = 1; // the write
+    const reads = 2; // the query it and the batch each ran again, which flushes nothing
     expect({
       flushes: flush.mock.calls.length - others,
-      statements: count.statements - statements - others,
+      statements: count.statements - statements - others - reads,
       transactions: count.transactions - before,
     }).toEqual({ flushes: 2 * chunks, statements: ROWS + 2, transactions: chunks });
     await leader.dispose();

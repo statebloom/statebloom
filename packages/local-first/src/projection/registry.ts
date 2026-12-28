@@ -37,6 +37,9 @@ export interface ProjectionDefinition<Params, Row> {
    * Author once with Kysely, compile, execute over PGlite. `window` is what the subscription last asked
    * for with `setWindow`, and absent until it did and for a one-shot read: the rows are then those the
    * `params` or the definition choose. A definition that takes no window ignores it.
+   *
+   * In a store core `engine.query` is `engine.read`: it writes nothing to storage, and a statement that
+   * would write rejects.
    */
   query(
     engine: PgliteEngine,

@@ -277,6 +277,9 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
       query<Row>(sql: string, params?: ReadonlyArray<unknown>) {
         return run(sql, () => engine.query<Row>(sql, params));
       },
+      read<Row>(sql: string, params?: ReadonlyArray<unknown>) {
+        return run(sql, () => engine.read<Row>(sql, params));
+      },
       async transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>) {
         if (dead) throw new Error('tab closed');
         return engine.transaction((tx) => fn(wrapTx(tx)));
@@ -481,6 +484,10 @@ describe("bootCoordinator and the store's owner", () => {
       query<Row>(text: string, params?: ReadonlyArray<unknown>) {
         sql.push(text);
         return engine.query<Row>(text, params);
+      },
+      read<Row>(text: string, params?: ReadonlyArray<unknown>) {
+        sql.push(text);
+        return engine.read<Row>(text, params);
       },
       transaction: (fn) => engine.transaction((tx) => fn(wrapTx(tx))),
     };

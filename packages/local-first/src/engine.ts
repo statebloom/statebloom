@@ -31,6 +31,13 @@ export interface PgliteEngine {
   exec(sql: string): Promise<void>;
   query<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
   /**
+   * `query` for one statement that only reads. It runs in a read-only transaction and writes nothing to
+   * storage, where `query` looks through every file of the `dataDir` after each statement, a `SELECT`
+   * included. A statement that would write rejects. What it reads is stored already: a call that writes
+   * resolves, and lets the next one run, only once it is.
+   */
+  read<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
+  /**
    * Run `fn` inside a single PGlite transaction: every `tx.exec`, `tx.query` and `tx.copyFrom`
    * commits together on return, or rolls back together if `fn` throws. DDL is transactional too. A
    * sync apply uses this to commit a batch once instead of once per row; a schema-upgrade boot uses
@@ -126,11 +133,14 @@ export function createEngine(first: PGlite, reopen: () => PGlite): PgliteEngine 
   let closed = false;
   // The error of a flush that failed, until its PGlite is abandoned.
   let flushFailure: { readonly cause: unknown } | undefined;
+  // Set for the one call that runs, while it is a `read`.
+  let isReading = false;
   let tail: Promise<unknown> = Promise.resolve();
 
   function watchFlushes(opened: PGlite): void {
     // PGlite rejects a call with the bare error of its filesystem, which cannot be told from others.
     opened.syncToFs = async () => {
+      if (isReading) return;
       try {
         await PGlite.prototype.syncToFs.call(opened);
       } catch (cause) {
@@ -190,6 +200,20 @@ export function createEngine(first: PGlite, reopen: () => PGlite): PgliteEngine 
       call(async (opened) => {
         const res = await opened.query<Row>(sql, params as unknown[]);
         return { rows: res.rows };
+      }),
+    read: <Row>(sql: string, params: ReadonlyArray<unknown> = []) =>
+      call(async (opened) => {
+        isReading = true;
+        try {
+          return await opened.transaction(async (tx) => {
+            // Postgres then refuses every write of the one statement that follows.
+            await tx.exec('SET TRANSACTION READ ONLY');
+            const res = await tx.query<Row>(sql, params as unknown[]);
+            return { rows: res.rows };
+          });
+        } finally {
+          isReading = false;
+        }
       }),
     transaction: <T>(fn: (tx: PgliteTransaction) => Promise<T>) =>
       call(async (opened) => {
