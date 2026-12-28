@@ -59,44 +59,35 @@ const corner = () => {
   return { left: box.left, top: box.top };
 };
 const moved = (from, to) => from.left !== to.left || from.top !== to.top;
-// Frames the slide-in until the dialog has stopped moving: resolves once its corner has held still for
-// five frames, and, when motion is expected, only after it has been seen moving. The geometry, not
-// the element's animation list, says when the slide is over, so the check does not depend on how the
-// drawer drives it.
-window.settleDrawer = async (expectMotion) => {
-  let last = corner();
-  let slid = false;
-  let still = 0;
-  for (let frames = 0; frames < 600; frames += 1) {
-    await frame();
-    const now = corner();
-    if (moved(last, now)) {
-      slid = true;
-      still = 0;
-    } else {
-      still += 1;
-    }
-    last = now;
-    if (still >= 5 && (slid || !expectMotion)) {
-      // A few more frames, so a transform left behind after the slide would show.
-      for (let extra = 0; extra < 3; extra += 1) await frame();
-      return slid;
-    }
+// The slide is read without waiting for a frame, since a loaded machine can leave a gap between two
+// frames that is as long as the slide. Whatever animates the dialog is held half way through, its
+// corner is read in the same task, and it is then finished.
+const holdSlide = () => {
+  const animations = document.querySelector('dialog').getAnimations();
+  for (const animation of animations) {
+    animation.pause();
+    animation.currentTime = animation.effect.getComputedTiming().duration / 2;
   }
-  throw new Error('the drawer never settled');
+  const half = animations.length === 0 ? null : corner();
+  return { half, finish: () => animations.forEach((animation) => animation.finish()) };
+};
+// Ends the slide-in and says whether it had the dialog away from where it rests.
+window.settleDrawer = () => {
+  const { half, finish } = holdSlide();
+  finish();
+  return half !== null && moved(half, corner());
 };
 // Presses close, then reports the corner the dialog was at before the press and just after it, and
-// whether it moved at all while the close ran.
+// whether the close moves it from there.
 window.closeDrawer = async () => {
   const before = corner();
   document.querySelector('[data-overlay-close]').click();
   for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
   const first = window.drawerClosed ? before : corner();
-  let slid = false;
-  while (!window.drawerClosed) {
-    await frame();
-    if (!window.drawerClosed && moved(before, corner())) slid = true;
-  }
+  const { half, finish } = holdSlide();
+  const slid = half !== null && moved(before, half);
+  finish();
+  while (!window.drawerClosed) await frame();
   return { before, first, slid };
 };
 window.snapshotDrawer = () => {
@@ -164,7 +155,7 @@ interface DrawerPage {
   drawerClosed: boolean;
   handle?: { destroy: () => void };
   openDrawer: (placement: string, direction: string) => void;
-  settleDrawer: (expectMotion: boolean) => Promise<boolean>;
+  settleDrawer: () => boolean;
   settledSnapshot: () => Promise<Snapshot>;
   snapshotDrawer: () => Snapshot;
 }
@@ -203,22 +194,21 @@ beforeAll(async () => {
 
 afterAll(() => server?.close());
 
-/** Opens a drawer and returns once its slide-in has finished (at once when none runs). `slid` says
- * whether the dialog was seen moving. */
+/** Opens a drawer and finishes its slide-in, when one runs. `slid` says whether it moved the
+ * dialog. */
 const openAndSettle = (
   page: Page,
   placement: Placement,
-  direction: Direction,
-  expectMotion: boolean
+  direction: Direction
 ): Promise<{ settled: Snapshot; slid: boolean }> =>
   page.evaluate(
-    async ([where, dir, motion]) => {
+    async ([where, dir]) => {
       const g = globalThis as unknown as DrawerPage;
       g.openDrawer(where, dir);
-      const slid = await g.settleDrawer(motion);
-      return { slid, settled: g.snapshotDrawer() };
+      const slid = g.settleDrawer();
+      return { slid, settled: await g.settledSnapshot() };
     },
-    [placement, direction, expectMotion] as const
+    [placement, direction] as const
   );
 
 const waitClosed = (page: Page): Promise<unknown> =>
@@ -274,7 +264,7 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
     });
 
     it('leaves the dialog without a transform once it has opened, so fixed content sits at the viewport origin', async () => {
-      const { slid, settled } = await openAndSettle(page, placement, direction, !reduced);
+      const { slid, settled } = await openAndSettle(page, placement, direction);
       // Under full motion the dialog must really have slid in, or the checks below prove nothing.
       expect(slid).toBe(!reduced);
       expect(settled.open).toBe(true);
@@ -284,7 +274,7 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
     });
 
     it('still slides out from where it rests, then ends closed with no transform', async () => {
-      await openAndSettle(page, placement, direction, !reduced);
+      await openAndSettle(page, placement, direction);
       const run = await page.evaluate(() => (globalThis as unknown as DrawerPage).closeDrawer());
       expect(run.slid).toBe(!reduced);
       // The exit starts at the resting position the open ended in.
