@@ -914,6 +914,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     );
   }
 
+  // Whether the row of `it` says `queued`, or will: a write that only an emit still persisting has
+  // superseded is queued again if that emit fails, or if the store stops before it. So an answer that
+  // changes the queued writes changes it too.
+  function isWaiting(it: Intent<Partial<V>>): boolean {
+    return it.status === 'queued' || supersededByUnpersisted.has(it.id);
+  }
+
   // Stores the server's answer to the in-flight intent `id`, then applies it to the log, so memory
   // never holds an answer the store does not. Every insert ahead of it has landed, so its write
   // reaches those rows, and an insert behind it stores the intent as the answer left it (see `emit`).
@@ -936,13 +943,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           .get(id)
           ?.some((namesProject) => namesProject(answer.currentValue, entityTable));
       const result: ServerResult<V> = namesEvicted === true ? { type: 'reject' } : answer;
-      const answered = applyServerResult(before, id, result);
+      const answered = applyServerResult(before, id, result, undefined, isWaiting);
       const settled = answered.intents.find((it) => it.id === id);
       if (answered === before || settled === undefined) return undefined;
-      // A write that only an emit still persisting has superseded is `queued` in its row, and is
-      // queued again if that emit fails, so a refused create takes it down too.
       const refused = (isInsert ? insertDependents(state.log, answering, parentOf) : [])
-        .filter((it) => it.status === 'queued' || supersededByUnpersisted.has(it.id))
+        .filter(isWaiting)
         .map((it) => it.id);
       const changes: IntentChange<V>[] = [
         {
@@ -977,7 +982,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             state.log = applyServerResult(state.log, id, result, (log, insert) =>
               insertDependents(log, insert, parentOf)
             );
-          } else state.update(key, (log) => applyServerResult(log, id, result, () => []));
+          } else {
+            state.update(key, (log) => applyServerResult(log, id, result, () => [], isWaiting));
+          }
           for (const refusedId of refused) {
             if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
             // It may have been sent before its parent was made.
