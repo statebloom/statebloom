@@ -1298,6 +1298,9 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
   checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
 - **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
   has one. In a `sb-declarative-form`, `parse` decides.
+- **A slider's user chooses steps counted from `min`**, by pointer and by key, as in a native range input. With a
+  `max` between two steps the last one below it is the largest choice. A value written from code can lie
+  between two steps.
 - **A slider moves a value into `min` and `max`**, and a date picker and a number field keep a value outside
   them and report `rangeUnderflow` or `rangeOverflow`, as the native controls do.
 - **With a native control you wrote inside the tag**, such as an `<input>` in `<sb-input>`, these members read and write that control. It submits and validates itself, and the

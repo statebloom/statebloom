@@ -5796,7 +5796,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves a thumb.",
+              "description": "How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`, so choose a `max` that is on one.",
               "default": "1",
               "fieldName": "step"
             },
@@ -5960,7 +5960,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves a thumb.",
+              "description": "How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`, so choose a `max` that is on one.",
               "default": "1"
             },
             {
