@@ -12,6 +12,7 @@ import {
   SchemaDowngradeError,
   StoreOwnerError,
   WasmBlockedError,
+  WasmDownloadError,
   type StoreEvent,
   type StoreRequest,
   type TabRequest,
@@ -70,6 +71,7 @@ if (options.includes('commit')) {
   const reportBootFailure = (error: unknown): void => {
     const known =
       error instanceof WasmBlockedError ||
+      error instanceof WasmDownloadError ||
       error instanceof StoreOwnerError ||
       error instanceof SchemaDowngradeError ||
       error instanceof ClientSchemaError;

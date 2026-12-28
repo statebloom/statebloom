@@ -93,7 +93,7 @@ import {
   WIPED_ERROR_EVENT,
   wipeFailedEvent,
 } from '../store-owner.js';
-import { WasmBlockedError } from '../wasm-blocked.js';
+import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { clientLockName } from './names.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { isRevocation, prefixSub, splitSub } from './protocol.js';
@@ -117,10 +117,16 @@ const BOOT_THREW_EVENT: StoreEvent = {
 // message of a `ClientSchemaError`, which names tables of the application's schema and no user
 // data.
 export function bootRejectionEvent(thrown: unknown): StoreEvent {
-  let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError | ClientSchemaError;
+  let own:
+    | StoreOwnerError
+    | SchemaDowngradeError
+    | WasmBlockedError
+    | WasmDownloadError
+    | ClientSchemaError;
   if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
   else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
   else if (thrown instanceof WasmBlockedError) own = new WasmBlockedError();
+  else if (thrown instanceof WasmDownloadError) own = new WasmDownloadError();
   else if (thrown instanceof ClientSchemaError) own = thrown;
   else return BOOT_THREW_EVENT;
   return { kind: 'error', message: own.message, context: { failure: own.failure } };

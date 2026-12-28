@@ -81,8 +81,14 @@ export { listStores, wipeUser, WipeUserError, type ListedStore } from './user-st
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
 // The application's schema declares a table of the library, or names an entity table it lacks.
 export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
-// A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting.
-export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
+// A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting, and so does a
+// `pglite.wasm` that the server does not have.
+export {
+  WASM_BLOCKED_FAILURE,
+  WASM_DOWNLOAD_FAILURE,
+  WasmBlockedError,
+  WasmDownloadError,
+} from './wasm-blocked.js';
 // The browser's storage did not take a write, which is then not stored.
 export { StorageFlushError } from './storage-flush-error.js';
 // The browser refuses the database that lists the origin's stores, so none is opened.

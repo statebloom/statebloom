@@ -14,7 +14,7 @@ import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { readSchemaVersion } from '../store-meta.js';
 import { StoreOwnerError } from '../store-owner.js';
 import { ClientSchemaError } from '../client-schema-error.js';
-import { WasmBlockedError } from '../wasm-blocked.js';
+import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { createFollower } from './follower.js';
 import { createLeader } from './leader.js';
 import type { ChannelLike, ChannelMessage } from './protocol.js';
@@ -184,6 +184,10 @@ describe('createLeader when its own boot fails for another reason', () => {
 
   it.each([
     { name: 'a blocked WebAssembly', thrown: new WasmBlockedError() },
+    {
+      name: 'a missing pglite.wasm, without its address,',
+      thrown: new WasmDownloadError({ cause: new Error('https://cdn.test/pglite.wasm?token=1') }),
+    },
     { name: 'a mistake in the schema', thrown: new ClientSchemaError('remove intents') },
   ])('names $name to its own tab and the waiting followers', async ({ thrown }) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
