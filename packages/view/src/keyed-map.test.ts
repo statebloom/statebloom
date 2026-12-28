@@ -3,7 +3,7 @@
 // the "proof". Test 1 carries a sibling negative control: asserting only that the changed key's
 // subscriber fired would also pass if every key were notified.
 import { describe, expect, it } from 'vitest';
-import { effect, onCleanup, signal } from './signals.js';
+import { effect, onCleanup, signal, type Signal } from './signals.js';
 import { keyedMap } from './keyed-map.js';
 
 interface Item {
@@ -347,5 +347,119 @@ describe('keyedMap — get(key) is untracked (module header)', () => {
     expect(runs).toBe(1); // no structural change and no tracked value read: effect stays put
 
     dispose();
+  });
+});
+
+describe('keyedMap — a cleanup of a removed key reads and writes signals', () => {
+  it('a cleanup that counts down a signal it reads removes the key without a cycle error', () => {
+    const live = signal(0);
+    const source = signal<Item[]>([
+      { id: 'a', value: 1 },
+      { id: 'b', value: 2 },
+    ]);
+    const km = keyedMap(
+      source,
+      (item) => item.id,
+      (_value, key) => {
+        live.set(live.peek() + 1);
+        onCleanup(() => live.set(live() - 1));
+        return key;
+      }
+    );
+    source.set([{ id: 'a', value: 1 }]);
+    expect(km.keys()).toEqual(['a']);
+    expect(km.get('b')).toBeUndefined();
+    expect(live()).toBe(1);
+    km.dispose();
+    expect(live()).toBe(0);
+  });
+});
+
+describe('keyedMap — a mapper or a cleanup that throws strands no key', () => {
+  const items = (...ids: string[]): Item[] => ids.map((id, value) => ({ id, value }));
+
+  /** A map whose mapper logs each key's cleanup, and throws for a key in `failing`; the cleanup of
+   * `badCleanup` throws. */
+  const logged = (source: Signal<Item[]>, failing: Set<string>, badCleanup?: string) => {
+    const released: string[] = [];
+    const build = () =>
+      keyedMap(
+        source,
+        (item) => item.id,
+        (_value, key) => {
+          onCleanup(() => {
+            released.push(key);
+            if (key === badCleanup) throw new Error(`cleanup ${key}`);
+          });
+          if (failing.has(key)) throw new Error(`mapper ${key}`);
+          return key;
+        }
+      );
+    return { build, released };
+  };
+
+  it('a mapper that throws on the last item of the first sync releases every earlier item', () => {
+    const { build, released } = logged(signal(items('a', 'b', 'c')), new Set(['c']));
+    expect(build).toThrow('mapper c');
+    expect(released.toSorted()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('an effect woken by the first sync that throws releases every item', () => {
+    const count = signal(0);
+    const stop = effect(() => {
+      if (count() > 0) throw new Error('watcher');
+    });
+    const released: string[] = [];
+    expect(() =>
+      keyedMap(
+        signal(items('a', 'b')),
+        (item) => item.id,
+        (_value, key) => {
+          count.set(count.peek() + 1);
+          onCleanup(() => released.push(key));
+        }
+      )
+    ).toThrow('watcher');
+    expect(released).toEqual(['a', 'b']);
+    stop();
+  });
+
+  it('dispose() with a throwing cleanup releases the other keys, empties the map and rethrows', () => {
+    const { build, released } = logged(signal(items('a', 'b', 'c')), new Set(), 'a');
+    const km = build();
+    expect(() => km.dispose()).toThrow('cleanup a');
+    expect(released).toEqual(['a', 'b', 'c']);
+    expect(km.keys()).toEqual([]);
+    expect(km.get('b')).toBeUndefined();
+  });
+
+  it('a removal with a throwing cleanup completes the update and rethrows', () => {
+    const source = signal(items('a', 'b', 'c'));
+    const { build, released } = logged(source, new Set(), 'a');
+    const km = build();
+    expect(() => source.set(items('c', 'd'))).toThrow('cleanup a');
+    expect(released).toEqual(['a', 'b']);
+    expect(km.entries().map((entry) => entry.key)).toEqual(['c', 'd']);
+    expect(km.get('a')).toBeUndefined();
+    km.dispose();
+  });
+
+  it('a mapper that throws on an update leaves the map as it was, and the next update is complete', () => {
+    const source = signal(items('a', 'b'));
+    const failing = new Set(['d']);
+    const { build, released } = logged(source, failing);
+    const km = build();
+    expect(() => source.set(items('b', 'c', 'd'))).toThrow('mapper d');
+    expect(released.toSorted()).toEqual(['c', 'd']); // the new keys only
+    expect(km.keys()).toEqual(['a', 'b']);
+    expect(km.get('a')).toBe('a');
+    expect(km.get('c')).toBeUndefined();
+
+    failing.clear();
+    released.length = 0;
+    source.set(items('b', 'c', 'd'));
+    expect(released).toEqual(['a']);
+    expect(km.entries().map((entry) => entry.value)).toEqual(['b', 'c', 'd']);
+    km.dispose();
   });
 });

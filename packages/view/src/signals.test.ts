@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Computed, ReadonlySignal } from './signals.js';
+import type { Computed, ReadonlySignal, Signal } from './signals.js';
 import {
   ReactiveCycleError,
   batch,
   computed,
   effect,
   getNodeName,
+  inspectNode,
   on,
   onCleanup,
   readonly,
@@ -2890,5 +2891,369 @@ describe('seeded differential check of throwing graphs', () => {
 
   it('the same holds when computeds catch what a source throws', () => {
     for (let seed = 1; seed <= SEEDS; seed++) check(seed, true);
+  });
+});
+
+describe('a cleanup that throws does not strand the others of its scope', () => {
+  const boom = (): never => {
+    throw new Error('cleanup boom');
+  };
+
+  it('disposing a parent still stops the child effect registered after the throwing cleanup', () => {
+    const source = signal(0);
+    const log: string[] = [];
+    const stop = effect(() => {
+      onCleanup(boom);
+      effect(() => void log.push(`child ${source()}`));
+      return () => log.push('returned');
+    });
+    expect(stop).toThrow('cleanup boom');
+    source.set(1);
+    expect(log).toEqual(['child 0', 'returned']);
+  });
+
+  it('a re-run of the parent stops the child of its last run, and stop() the one of the next', () => {
+    const trigger = signal(0);
+    const source = signal(0);
+    let childRuns = 0;
+    const stop = effect(() => {
+      if (trigger() === 0) onCleanup(boom);
+      effect(() => {
+        source();
+        childRuns++;
+      });
+    });
+    expect(() => trigger.set(1)).toThrow('cleanup boom');
+    source.set(1);
+    expect(childRuns).toBe(1);
+    trigger.set(2); // runs the body the failed cleanup kept from running
+    source.set(2);
+    expect(childRuns).toBe(3);
+    stop();
+    source.set(3);
+    expect(childRuns).toBe(3);
+  });
+
+  it('disposing a computed stops its child effect and unlinks it from its sources', () => {
+    const source = signal(0);
+    let childRuns = 0;
+    const c = computed(() => {
+      onCleanup(boom);
+      effect(() => {
+        source();
+        childRuns++;
+      });
+      return source();
+    });
+    const stopReader = effect(() => void c());
+    expect(() => c.dispose()).toThrow('cleanup boom');
+    source.set(1);
+    expect(childRuns).toBe(1);
+    expect(inspectNode(source)?.dependents).toEqual([]);
+    stopReader();
+  });
+
+  it('several failures reach the caller as one AggregateError, in the order the cleanups ran', () => {
+    const stop = effect(() => {
+      onCleanup(() => {
+        throw new Error('first');
+      });
+      onCleanup(() => {
+        throw new Error('second');
+      });
+      return () => {
+        throw new Error('returned');
+      };
+    });
+    let caught: unknown;
+    try {
+      stop();
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+      'first',
+      'second',
+      'returned',
+    ]);
+  });
+});
+
+describe('a cleanup run from inside another reaction is not part of that reaction', () => {
+  it('an effect that disposes another effect does not subscribe to what the cleanups read', () => {
+    const registered = signal(0);
+    const returned = signal(0);
+    const stopInner = effect(() => {
+      onCleanup(() => void registered());
+      return () => void returned();
+    });
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      stopInner();
+    });
+    registered.set(1);
+    returned.set(1);
+    expect(runs).toBe(1);
+    stop();
+  });
+
+  it('an effect that recomputes a computed does not subscribe to what its cleanup reads', () => {
+    const source = signal(0);
+    const other = signal(0);
+    const c = computed(() => {
+      onCleanup(() => void other());
+      return source();
+    });
+    c();
+    source.set(1);
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      c(); // recomputes, so its cleanup runs inside this effect
+    });
+    other.set(1);
+    expect(runs).toBe(1);
+    stop();
+  });
+
+  it('a write in the first run of an effect does not subscribe it to the cleanups the flush runs', () => {
+    const trigger = signal(0);
+    const other = signal(0);
+    const stopInner = effect(() => {
+      trigger();
+      return () => void other();
+    });
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      trigger.set(1);
+    });
+    other.set(1);
+    expect(runs).toBe(1);
+    stop();
+    stopInner();
+  });
+});
+
+describe('batch() whose body throws', () => {
+  const bodyError = new Error('body');
+  const effectError = new Error('effect');
+
+  /** What `batch()` throws when its body writes `s` and then runs `after`. */
+  const thrownBy = (s: Signal<number>, after: () => void): unknown => {
+    try {
+      batch(() => {
+        s.set(1);
+        after();
+      });
+    } catch (err) {
+      return err;
+    }
+    return undefined;
+  };
+  const failBody = (): never => {
+    throw bodyError;
+  };
+
+  it('reports both errors, the body first, when an effect of its writes also throws', () => {
+    const s = signal(0);
+    const stop = effect(() => {
+      if (s() === 1) throw effectError;
+    });
+    const caught = thrownBy(s, failBody);
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors).toEqual([bodyError, effectError]);
+    stop();
+  });
+
+  it('throws a lone body error unchanged, after the effects of its writes ran', () => {
+    const s = signal(0);
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(s()));
+    expect(thrownBy(s, failBody)).toBe(bodyError);
+    expect(seen).toEqual([0, 1]);
+    stop();
+  });
+
+  it('throws a lone effect error unchanged', () => {
+    const s = signal(0);
+    const stop = effect(() => {
+      if (s() === 1) throw effectError;
+    });
+    expect(thrownBy(s, () => {})).toBe(effectError);
+    stop();
+  });
+
+  it('a nested batch passes its body error on and leaves the flush to the outer one', () => {
+    const s = signal(0);
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(s()));
+    batch(() => {
+      expect(thrownBy(s, failBody)).toBe(bodyError);
+      expect(seen).toEqual([0]);
+    });
+    expect(seen).toEqual([0, 1]);
+    stop();
+  });
+});
+
+describe('a computed cycle that subscribe() cannot see', () => {
+  it('a cycle that forms after the first run throws from the write, and heals', () => {
+    const on = signal(false);
+    const runs = { a: 0, b: 0 };
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => {
+      runs.b++;
+      return on() ? a() : 0;
+    });
+    a = computed(() => {
+      runs.a++;
+      return b();
+    });
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(a()));
+    runs.a = runs.b = 0;
+    expect(() => on.set(true)).toThrow(ReactiveCycleError);
+    expect(runs.a).toBeLessThanOrEqual(2);
+    expect(runs.b).toBeLessThanOrEqual(2);
+    expect(() => a()).toThrow(ReactiveCycleError);
+    on.set(false);
+    expect(a()).toBe(0);
+    stop();
+  });
+
+  it('the same cycle throws when no effect observes the computeds', () => {
+    const on = signal(false);
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => (on() ? a() : 0));
+    a = computed(() => b());
+    expect(a()).toBe(0);
+    on.set(true);
+    expect(() => a()).toThrow(ReactiveCycleError);
+    on.set(false);
+    expect(a()).toBe(0);
+  });
+
+  it('a computed that peeks itself throws', () => {
+    const c: Computed<number> = computed((): number => (c.peek() ?? 0) + 1);
+    expect(() => c.peek()).toThrow(ReactiveCycleError);
+  });
+
+  it('two computeds that read each other through untrack() throw', () => {
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => untrack(() => a()));
+    a = computed(() => untrack(() => b()));
+    expect(() => a()).toThrow(ReactiveCycleError);
+  });
+});
+
+describe('a computed that writes a signal it read', () => {
+  /** `c` clamps a negative `s` to 0 by writing `s` itself. */
+  const clamped = () => {
+    const s = signal(-1);
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) untrack(() => s.set(0));
+      return v;
+    });
+    return { s, c };
+  };
+
+  it('unobserved: the read that makes the write returns the value for the written signal', () => {
+    const { s, c } = clamped();
+    expect(c()).toBe(0);
+    s.set(5);
+    expect(c()).toBe(5);
+    s.set(-2);
+    expect(c()).toBe(0);
+    expect(s()).toBe(0);
+  });
+
+  it('observed: an effect sees only the value for the written signal, also on later writes', () => {
+    const { s, c } = clamped();
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(c()));
+    s.set(5);
+    s.set(-2);
+    expect(c()).toBe(0);
+    s.set(6);
+    expect(seen).toEqual([0, 5, 0, 6]);
+    stop();
+  });
+
+  it('the write can come from an effect that the computed wakes', () => {
+    const s = signal(-1);
+    const request = signal(false);
+    const stop = effect(() => {
+      if (request()) untrack(() => s.set(0));
+    });
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) untrack(() => request.set(true));
+      return v;
+    });
+    expect(c()).toBe(0);
+    stop();
+  });
+
+  it('a write to a source of a computed it already verified is not lost', () => {
+    const s = signal(0);
+    const t = signal(0);
+    const first = computed(() => s());
+    const second = computed(() => {
+      if (t() === 1) untrack(() => s.set(1));
+      return 0;
+    });
+    const sum = computed(() => first() + second());
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(sum()));
+    t.set(1);
+    expect(sum()).toBe(1);
+    expect(seen).toEqual([0, 1]);
+    stop();
+  });
+
+  it('an effect that met the failure of such a run sees the value for the written signal', () => {
+    const s = signal(-1);
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) {
+        untrack(() => s.set(0));
+        throw new Error('negative');
+      }
+      return v;
+    });
+    const seen: Array<number | string> = [];
+    const stop = effect(() => {
+      try {
+        seen.push(c());
+      } catch (err) {
+        seen.push((err as Error).message);
+      }
+    });
+    expect(seen).toEqual(['negative', 0]); // caught in the body of the first run
+    s.set(5);
+    expect(() => s.set(-1)).toThrow('negative'); // met while the effect checked its sources
+    expect(seen).toEqual(['negative', 0, 5, 0]);
+    stop();
+  });
+
+  it('a write that never settles throws ReactiveCycleError naming the computed', () => {
+    const s = signal(0);
+    const c = computed(
+      () => {
+        const v = s();
+        untrack(() => s.set(v + 1));
+        return v;
+      },
+      { name: 'runaway' }
+    );
+    expect(() => c()).toThrow(ReactiveCycleError);
+    expect(() => c()).toThrow(/computed "runaway"/);
   });
 });
