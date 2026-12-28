@@ -286,10 +286,10 @@ function execCompiled({ regex, paramNames }: CompiledPath, pathname: string): Pa
       const splat = raw ?? '';
       params['*'] = safeDecode(splat);
       // pathnameBase excludes the splat remainder
-      pathnameBase = matchedPathname
-        .slice(0, matchedPathname.length - (splat === '' ? 0 : splat.length + 1))
-        .replace(/\/+$/, '');
-      if (pathnameBase === '') pathnameBase = '/';
+      pathnameBase = matchedPathname.slice(
+        0,
+        matchedPathname.length - (splat === '' ? 0 : splat.length + 1)
+      );
     } else if (raw != null) {
       params[name] = safeDecode(raw);
     }
@@ -298,8 +298,13 @@ function execCompiled({ regex, paramNames }: CompiledPath, pathname: string): Pa
   return {
     params,
     pathname: matchedPathname === '' ? '/' : matchedPathname,
-    pathnameBase: pathnameBase === '' ? '/' : pathnameBase,
+    pathnameBase: trimTrailingSlashes(pathnameBase),
   };
+}
+
+/** `path` without its trailing slashes; the root stays `'/'`. */
+function trimTrailingSlashes(path: string): string {
+  return path.replace(/\/+$/, '') || '/';
 }
 
 function matchBranch<TDepKey extends string>(
@@ -328,12 +333,13 @@ function matchBranch<TDepKey extends string>(
       return null;
     }
     const fullPathname = joinPaths([matchedPathname, m.pathname]);
-    const fullPathnameBase = joinPaths([matchedPathname, m.pathnameBase]);
+    // Joining an index or splat child, whose own base is `/`, leaves a slash at the end.
+    const fullPathnameBase = trimTrailingSlashes(joinPaths([matchedPathname, m.pathnameBase]));
     matches.push({
       route: meta.route,
       params: { ...matchedParams },
       pathname: fullPathname === '' ? '/' : fullPathname,
-      pathnameBase: fullPathnameBase === '' ? '/' : fullPathnameBase,
+      pathnameBase: fullPathnameBase,
     });
     if (m.pathnameBase !== '/') matchedPathname = fullPathnameBase;
   }
