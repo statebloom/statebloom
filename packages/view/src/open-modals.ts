@@ -14,16 +14,18 @@
 // No `document` access, so importing it under SSR is safe.
 
 const openModals: HTMLDialogElement[] = [];
-const listeners = new Set<() => void>();
+const listeners = new Set<(raised: boolean) => void>();
 
-function notify(): void {
-  for (const listener of listeners) listener();
+/** Tells the followers about a change. `raised`: the topmost open modal dialog closed and opened again in
+ * place, which put it above what they had shown in the top layer. */
+export function notifyOpenModals(raised = false): void {
+  for (const listener of listeners) listener(raised);
 }
 
 /** Records `dialog` as the topmost open modal dialog. */
 export function addOpenModal(dialog: HTMLDialogElement): void {
   openModals.push(dialog);
-  notify();
+  notifyOpenModals();
 }
 
 /** Drops `dialog` from the open modal dialogs. A no-op for a dialog that is not recorded. */
@@ -31,7 +33,7 @@ export function removeOpenModal(dialog: HTMLDialogElement): void {
   const index = openModals.lastIndexOf(dialog);
   if (index === -1) return;
   openModals.splice(index, 1);
-  notify();
+  notifyOpenModals();
 }
 
 /** The most recently opened modal dialog that is still open and in the document, or `null`. A dialog
@@ -41,8 +43,9 @@ export function topmostOpenModal(): HTMLDialogElement | null {
   return openModals.findLast((dialog) => dialog.isConnected && dialog.open) ?? null;
 }
 
-/** Calls `listener` after every change to the open modal dialogs. Returns the unsubscribe. */
-export function subscribeOpenModals(listener: () => void): () => void {
+/** Calls `listener` after every change to the open modal dialogs, with the argument of
+ * {@link notifyOpenModals}. Returns the unsubscribe. */
+export function subscribeOpenModals(listener: (raised: boolean) => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

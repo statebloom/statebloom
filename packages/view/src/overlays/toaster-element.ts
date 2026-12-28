@@ -301,11 +301,19 @@ export class ToasterElement extends HTMLElementBase {
 
   /** Keeps the toaster inside the topmost open modal dialog while one is open, and puts it back where
    * it was once none is. */
-  private readonly followOpenModal = (): void => {
+  private readonly followOpenModal = (raised = false): void => {
     const modal = topmostOpenModal();
     if (modal) {
       const parent = this.parentNode;
-      if (parent === modal) return;
+      if (parent === modal) {
+        const stack = raised ? this.stack() : null;
+        if (stack) {
+          // Showing it again is what puts it above the dialog.
+          togglePlatformPopover(stack, false);
+          this.syncTopLayer();
+        }
+        return;
+      }
       if (this.home === null && parent !== null) this.home = { next: this.nextSibling, parent };
       this.host = modal;
       this.relocate(modal, null);
