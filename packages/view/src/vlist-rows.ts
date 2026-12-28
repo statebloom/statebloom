@@ -32,9 +32,10 @@ import {
   gridTag,
   isRendered,
   rowAt,
+  readViewport,
   syncCursorReference,
-  viewportHeight,
   type PoolEntry,
+  type Viewport,
   type VListState,
 } from './vlist-state.js';
 import type { Column } from './vlist-types.js';
@@ -365,16 +366,18 @@ export function renderWindow<Row>(s: VListState<Row>): void {
  * the data the list already holds, then tell the host the window it now needs.
  */
 export function followViewport<Row>(s: VListState<Row>): void {
-  renderRows(s);
-  emitWindow(s);
+  const view = readViewport(s);
+  renderRows(s, view);
+  // Rows measured while they rendered can have moved the position, which the list then knows itself.
+  emitWindow(s, { height: view.height, offset: s.scroll.offset });
 }
 
 /** The ranks to render now: the part of the data window the viewport shows, plus overscan. */
-function renderRange<Row>(s: VListState<Row>): VisibleRange {
+function renderRange<Row>(s: VListState<Row>, view: Viewport = readViewport(s)): VisibleRange {
   return computeRenderRange(
     { start: s.windowStart, end: s.windowStart + s.rows.length },
-    s.scroll.now(),
-    viewportHeight(s),
+    view.offset,
+    view.height,
     s.headerHeight,
     s.layout,
     s.overscan,
@@ -462,7 +465,23 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
 }
 
 /**
- * Assign the rows {@link renderRange} picks from the data window to pooled hosts
+ * Show the rows {@link renderRange} picks from the data window. Most scrolls bring none into view, and then
+ * the hosts stay as they are: only the columns can be others. What else changes under the same rows (the
+ * cursor, the selection, an editor, a measured height) reaches the hosts without this function, and other
+ * data is another `rows` array.
+ */
+export function renderRows<Row>(s: VListState<Row>, view?: Viewport): void {
+  const range = renderRange(s, view);
+  const { bound } = s;
+  if (bound?.rows === s.rows && bound.start === range.start && bound.end === range.end) {
+    followColumns(s);
+  } else bindRows(s, range);
+  syncCursorReference(s);
+  s.growth?.rendered();
+}
+
+/**
+ * Assign the rows of `range` to pooled hosts
  * (growing the pool as needed), hide the rest, and keep the shown hosts in rank order in the DOM.
  *
  * A host is bound to a rank (`rank % pool.length`) and never to an offset in the window. A window that
@@ -471,8 +490,7 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
  * does not run. A range never holds more contiguous ranks than the pool has hosts, so no two of
  * them share one.
  */
-export function renderRows<Row>(s: VListState<Row>): void {
-  let range = renderRange(s);
+function bindRows<Row>(s: VListState<Row>, range: VisibleRange): void {
   // A cell in use is left before any host changes, so that the control's own blur and change handlers
   // still see its row, and so that every browser commits an edit once. The handlers may apply a delta, so
   // the range is read again.
@@ -491,6 +509,7 @@ export function renderRows<Row>(s: VListState<Row>): void {
     range = renderRange(s);
   }
   const { start, end } = range;
+  s.bound = { end, rows: s.rows, start };
   const grows = s.pool.length < end - start;
   if (grows) {
     // A spare host takes another row, so a running slide could land on it.
@@ -539,8 +558,6 @@ export function renderRows<Row>(s: VListState<Row>): void {
     }
     previous = host;
   }
-  syncCursorReference(s);
-  s.growth?.rendered();
 }
 
 /**

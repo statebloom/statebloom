@@ -60,6 +60,7 @@ import {
 } from './vlist-rows.js';
 import {
   followGrowth,
+  followPushedPosition,
   followRowHeight,
   mountRowHeight,
   remeasureRowHeight,
@@ -211,6 +212,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     namesCursor: restore?.namesCursor ?? false,
     namedRow: null,
     windowStart: 0,
+    bound: null,
     rows: [],
     count: 0,
     selected: signal(restore?.cursor ?? 0),
@@ -237,7 +239,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   if (hasSelectionColumn) s.selectionColumn = mountSelectionColumn(s);
 
   const onScroll = (): void => {
-    if (!followRowHeight(s)) followViewport(s);
+    if (!followPushedPosition(s)) followViewport(s);
   };
   const onKeydown = (e: KeyboardEvent): void => handleKeydown(s, e);
   const onFocus = (e: FocusEvent): void => handleFocus(s, e);

@@ -1107,8 +1107,12 @@ to a whole pixel, which keeps the offsets exact. A number is not measured.
 
 The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
 that grew or a header that shrank can push a position near the end back, so the list prefers the
-position it saw last there. A scroll event can come before the observer's report and asks
-for the height too.
+position it saw last there. The scroll event of a position pushed back can come before the observer's report,
+so a scroll to the end of the range asks for the height too. Any other scroll measures nothing.
+
+A scroll binds rows to hosts only when it brings others into view. The list compares the range and the array
+of rows with those it bound last; all that changes under the same rows has a signal, or a measured height
+that is written on the hosts at once.
 
 Taller rows can push the row with focus out of the rendered range. It would lose its control or editor,
 so the list then keeps as many rows as it had rendered.
