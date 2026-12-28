@@ -1,0 +1,41 @@
+// What `destroy()` of a dialog or drawer ends: the templates in its body and footer, and its handle.
+import './test-setup.js';
+import { afterEach, expect, it } from 'vitest';
+import { html, ref } from '@statebloom/view';
+import { alertDialog, dialog, type DialogHandle, type DialogOptions } from './dialog.js';
+import { drawer } from './drawer.js';
+
+afterEach(() => document.body.replaceChildren());
+
+const openers: readonly (readonly [string, (options: DialogOptions) => DialogHandle])[] = [
+  ['dialog()', dialog],
+  ['alertDialog()', (options) => alertDialog({ ...options, description: 'Sure?' })],
+  ['drawer()', (options) => drawer({ ...options, placement: 'inline-end' })],
+];
+
+it.each(openers)('destroy() of %s disconnects its content, once and for good', (_name, open) => {
+  const seen: string[] = [];
+  const watch = (name: string) =>
+    ref((element) => void seen.push(`${name} ${element === undefined ? 'gone' : 'there'}`));
+  const content = (name: string) => html`<span ${watch(name)}>${name}</span>`;
+  const handle = open({
+    actions: [{ id: 'ok', label: content('action'), onSelect: () => undefined }],
+    body: content('body'),
+    heading: 'Upload',
+    onClose: () => undefined,
+  });
+  const overlay = document.querySelector('sb-overlay')!;
+  expect(seen).toEqual(['body there', 'action there']);
+  seen.length = 0;
+
+  handle.destroy();
+  expect(overlay.isConnected).toBe(false);
+  expect(seen).toEqual(['body gone', 'action gone']);
+  handle.destroy();
+  expect(seen).toHaveLength(2);
+
+  handle.update({ actions: [], body: content('late'), heading: 'Late' });
+  expect(seen).toHaveLength(2);
+  expect(overlay.heading).toBe('Upload');
+  expect((overlay.body as HTMLElement).textContent).toContain('body');
+});

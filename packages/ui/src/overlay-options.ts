@@ -1,56 +1,88 @@
-// What `dialog()`, `alertDialog()` and `drawer()` write on their `<sb-overlay>`. Internal: not re-exported
-// from the package barrel.
-import { nothing, render } from '@statebloom/view';
-import type { OverlayElement } from '@statebloom/view/overlays';
+// The `<sb-overlay>` that `dialog()`, `alertDialog()` and `drawer()` open, and its handle. Internal: not
+// re-exported from the package barrel.
+import { nothing, render, tag as resolveTag } from '@statebloom/view';
+import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
 import { dialogBody, dialogFooter, type DialogOptions } from './dialog.js';
 
-/** Where the body and the footer of one open dialog are rendered. */
-export interface OverlayContainers {
-  readonly body: HTMLElement;
-  readonly footer: HTMLElement;
+/**
+ * A `display: contents` container for the body or the footer. An update renders into it again, so lit diffs
+ * in place and a half-typed field keeps its node, value and focus.
+ */
+function container(): HTMLElement {
+  const element = document.createElement('div');
+  element.style.display = 'contents';
+  return element;
 }
 
 /**
- * One `display: contents` container each for the body and the footer. An update renders into them
- * again, so lit diffs in place and a half-typed field keeps its node, value and focus.
+ * Open an overlay with the content of `options`. `configure` writes what only one kind of overlay has, now
+ * and at each update.
  */
-export function createOverlayContainers(): OverlayContainers {
-  const container = (): HTMLElement => {
-    const element = document.createElement('div');
-    element.style.display = 'contents';
-    return element;
-  };
-  return { body: container(), footer: container() };
-}
+export function openOverlay<O extends DialogOptions>(
+  options: O,
+  configure: (element: OverlayElement, options: O) => void
+) {
+  const tag = options.tag ?? resolveTag('overlay');
+  // Caller-invoked (never a module-load side effect), guarded and idempotent; see dialog.ts.
+  defineOverlay(tag);
 
-/** Render the content of `options` into `containers` and write `options` on `element`, which shows them
- * with its next render. */
-export function setOverlayOptions(
-  element: OverlayElement,
-  { body, footer }: OverlayContainers,
-  options: DialogOptions
-): void {
-  render(dialogBody(options), body);
-  const actions = dialogFooter(options);
-  render(actions ?? nothing, footer);
-  const { initialFocus } = options;
-  element.body = body;
-  element.footer = actions === undefined ? undefined : footer;
-  element.description = options.description;
-  element.fallbackFocus = options.fallbackFocus;
-  element.heading = options.heading;
-  // An id names what the caller has no reference to: a footer action is rendered here. One that matches
-  // nothing leaves the overlay to its own order.
-  if (typeof initialFocus === 'string') {
-    const byId = `[id=${JSON.stringify(initialFocus)}]`;
-    element.initialFocus =
-      body.querySelector<HTMLElement>(byId) ?? footer.querySelector<HTMLElement>(byId) ?? undefined;
-  } else {
-    element.initialFocus = initialFocus;
-  }
-  element.messages = options.messages;
-  element.persistent = options.persistent ?? false;
-  element.rootClass = options.rootClass;
-  element.size = options.size ?? 'md';
-  element.testId = options.testId;
+  let current = options;
+  let destroyed = false;
+  const element = document.createElement(tag) as OverlayElement;
+  const body = container();
+  const footer = container();
+  /** Render the content and write the options, which the element shows with its next render. */
+  const show = () => {
+    const actions = dialogFooter(current);
+    const parts = [render(dialogBody(current), body), render(actions ?? nothing, footer)];
+    const { initialFocus } = current;
+    element.body = body;
+    element.footer = actions && footer;
+    element.description = current.description;
+    element.fallbackFocus = current.fallbackFocus;
+    element.heading = current.heading;
+    // An id names what the caller has no reference to: a footer action is rendered here. One that matches
+    // nothing leaves the overlay to its own order.
+    if (typeof initialFocus === 'string') {
+      const byId = `[id=${JSON.stringify(initialFocus)}]`;
+      element.initialFocus =
+        body.querySelector<HTMLElement>(byId) ??
+        footer.querySelector<HTMLElement>(byId) ??
+        undefined;
+    } else {
+      element.initialFocus = initialFocus;
+    }
+    element.messages = current.messages;
+    element.persistent = current.persistent ?? false;
+    element.rootClass = current.rootClass;
+    element.size = current.size ?? 'md';
+    element.testId = current.testId;
+    configure(element, current);
+    return parts;
+  };
+  const parts = show();
+  element.addEventListener('overlay-close', (event) => {
+    // One from an overlay in the body bubbles through this one.
+    if (event.target === element) current.onClose();
+  });
+  // It opens as it enters the document.
+  element.open = true;
+  document.body.append(element);
+
+  const handle = {
+    destroy: (): void => {
+      if (destroyed) return;
+      destroyed = true;
+      // An overlay that leaves the document closes and restores focus.
+      element.remove();
+      // The containers are roots of their own: nothing else tells the directives in them.
+      for (const part of parts) part.setConnected(false);
+    },
+    update: (partial: Partial<O>): void => {
+      if (destroyed) return;
+      current = { ...current, ...partial };
+      show();
+    },
+  };
+  return { element, handle };
 }
