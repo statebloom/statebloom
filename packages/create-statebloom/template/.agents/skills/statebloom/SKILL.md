@@ -156,7 +156,7 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB202 (Inert key= attribute in an html template): Replace key= with keyedRepeat(items, keyFn, itemTemplate) from @statebloom/view.
 - [ ] No SB203 (Signal read at the top level of state()): Read the signal inside computed(), effect(), template() or a returned closure, or wrap a deliberate snapshot in untrack() or .peek().
 - [ ] No SB204 (Polling a signal with setInterval): Read the signal in effect(() => ...) to act when it changes, or derive a value with computed(), instead of polling it with setInterval.
-- [ ] No SB205 (Reactive cycle): Break the loop: write to a signal an effect does not read, move the write out of the effect, or read it with .peek() or untrack().
+- [ ] No SB205 (Reactive cycle): Break the loop: write to a signal an effect does not read, move the write out of the effect, or read it with .peek() or untrack(). A computed() that reads itself throws with those too.
 - [ ] No SB206 (onCleanup() outside a tracked scope): Call onCleanup() while an effect or computed is running, synchronously in its body or in a helper it calls.
 - [ ] No SB207 (styleProperties outside element position): Bind styleProperties() on the element itself, <div ${styleProperties(...)}>, never as an attribute value or child.
 - [ ] No SB208 (Script URL refused): Link to a URL with another scheme, or use a <button> for an action; safeUrl() refuses javascript:, vbscript: and data: URLs.

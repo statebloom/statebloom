@@ -470,8 +470,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     <strong>Fix:</strong> break the loop. Read the value you only need as a snapshot with
     <code>.peek()</code> or <code>untrack()</code>, derive it with <code>computed()</code> instead of
-    writing it from an effect, or write to a signal the effect does not read. The message names the
-    signal when it has a debug name.
+    writing it from an effect, or write to a signal the effect does not read. A
+    <code>computed()</code> cannot read itself at all, with <code>.peek()</code> and
+    <code>untrack()</code> neither. The message names the signal when it has a debug name.
   </p>
 
   <h3 id="cleanup-outside-scope"><span id="SB206"></span><code>onCleanup()</code> outside a tracked scope <code class="diag-code">{codeOf('cleanup-outside-scope')}</code></h3>

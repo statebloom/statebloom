@@ -173,7 +173,7 @@ export const REACTIVE_CYCLE = {
   code: 'SB205',
   name: 'REACTIVE_CYCLE',
   rewrite:
-    'Break the loop: write to a signal an effect does not read, move the write out of the effect, or read it with .peek() or untrack().',
+    'Break the loop: write to a signal an effect does not read, move the write out of the effect, or read it with .peek() or untrack(). A computed() that reads itself throws with those too.',
   sources: ['packages/view/src/signals.ts'],
   title: 'Reactive cycle',
   url: 'https://docs.statebloom.dev/diagnostics/#reactive-cycle',
