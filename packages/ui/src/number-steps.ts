@@ -15,6 +15,9 @@ export const denoise = (raw: number, ...operands: readonly number[]): number => 
   return Number(raw.toFixed(places));
 };
 
+/** The step of Page Up and Page Down where the author sets none: ten steps, on the tenth one. */
+export const defaultLargeStep = (step: number): number => denoise(step * 10, step);
+
 /** The limits of a number. The steps are counted from `min`, or from 0 without one, as in HTML. */
 export interface NumberLimits {
   readonly max?: number | undefined;
