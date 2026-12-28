@@ -283,8 +283,15 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
           ? carryOffset(before, rows, offset)
           : rows.offsetOf(anchor.to) + offset - before.offsetOf(anchor.from)
       );
-      const by = anchor === null ? 0 : anchor.to - anchor.from;
-      aim = aimed === null ? null : { offset: s.scroll.offset, rank: aimed + by };
+      // The aim is at a row, not at a rank: it ends when that row is gone, and when the row left the others
+      // in view for another place, where the list does not go.
+      aim = null;
+      if (aimed === null) return;
+      const rank = anchor === null ? aimed : aimed + anchor.to - anchor.from;
+      const row = prevRows[aimed - prevStart] ?? null;
+      if (rank < count && (row === null || ranks.get(rowId(row)) === rank)) {
+        aim = { offset: s.scroll.offset, rank };
+      }
     },
     page(down) {
       const from = s.selected.peek();

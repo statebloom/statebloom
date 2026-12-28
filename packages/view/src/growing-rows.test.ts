@@ -286,6 +286,48 @@ describe('the place in rows that grow', () => {
     expect(inView(container)[0]).toMatchObject({ bottom: 100, rank: 0, top: 0 });
   });
 
+  /** Show the first `count` of the 400 rows, as a filter does. */
+  async function filter(list: VirtualList<Task>, count: number): Promise<void> {
+    list.apply({ result: { count, rows: tasks(count), start: 0 }, type: 'reset' });
+    await frames();
+  }
+  const ranksInView = (root: Element): number[] => inView(root).map(({ rank }) => rank);
+
+  it('stays when filtered rows come back, not at a cursor row that was filtered out', async () => {
+    const { container, list } = mount();
+    list.selectIndex(300);
+    await frames();
+    await filter(list, 50);
+    const before = ranksInView(container);
+    expect(before).toContain(49);
+    await filter(list, 400);
+    expect(ranksInView(container)).toEqual(before);
+    expectFilled(container);
+  });
+
+  it('stays at the first row when all but three rows were filtered out after End', async () => {
+    const { container, list } = mount();
+    container.focus();
+    await userEvent.keyboard('{End}');
+    await frames();
+    await filter(list, 3);
+    expect(ranksInView(container)).toEqual([0, 1, 2]);
+    await filter(list, 400);
+    expectShown(container, 0);
+    expectFilled(container);
+  });
+
+  it('does not follow the cursor row to its new rank in a sort', async () => {
+    const { container, list } = mount();
+    list.selectIndex(20);
+    await frames();
+    const before = inView(container)[0]!.rank;
+    list.apply({ result: { count: 400, rows: tasks(400).toReversed(), start: 0 }, type: 'reset' });
+    await frames();
+    expect(list.selectedRank).toBe(379);
+    expect(Math.abs(inView(container)[0]!.rank - before)).toBeLessThanOrEqual(1);
+  });
+
   it('is the same rank after a sort, with the height of each row by its id', async () => {
     const { container, list } = mount();
     const before = await scrolled(container, list);
