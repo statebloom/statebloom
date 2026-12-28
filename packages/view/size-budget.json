@@ -1,15 +1,15 @@
 {
   "entries": {
-    ".": 20400,
+    ".": 20500,
     "./signals": 4000,
     "./element": 14500,
     "./messages": 3000,
     "./async": 2500,
     "./controllers": 3450,
-    "./primitives": 15300,
+    "./primitives": 15800,
     "./latency-budget": 1600,
     "./forms": 20700,
-    "./overlays": 51300,
+    "./overlays": 51400,
     "./virtual-list": 35600,
     "./table": 36250,
     "./growing-rows": 16200,

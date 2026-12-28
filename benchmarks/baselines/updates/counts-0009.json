@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 9,
+  "previous": "648e540d26eda350494b6ae08dbf28452e668397d8d5f2b9c51e4046d942807e",
+  "sha256": "e5e1328740aa3c922f40104e741cd896813781926cd96f313a21e066a5f7ed7d",
+  "date": "2026-12-28",
+  "version": "0.1.0",
+  "reason": "The list of written ARIA values in AriaDefaults adds about 80 bytes to the bundle; the rest came with earlier changes within the tolerance. Every operation count is unchanged."
+}
