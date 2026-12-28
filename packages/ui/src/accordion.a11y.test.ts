@@ -66,7 +66,7 @@ function mount(attributes: Readonly<Record<string, string>> = {}, styled = true)
 const triggersOf = (root: HTMLElement): CompoundHostElement[] =>
   Array.from(root.querySelectorAll<CompoundHostElement>('[role="button"]'));
 const panelsOf = (root: HTMLElement): CompoundHostElement[] =>
-  Array.from(root.querySelectorAll<CompoundHostElement>('[role="region"]'));
+  Array.from(root.querySelectorAll<CompoundHostElement>('[data-accordion-panel]'));
 
 describe('accordion styling: roles, ARIA and custom states match the plain primitive', () => {
   it('a styled and a plain accordion expose the same attributes and states; only class differs', () => {

@@ -111,9 +111,11 @@ describe('a compound whose parts are defined before its Root', () => {
       items.map((i) => i.panelId)
     );
     expect(panels.map((x) => x.id)).toEqual(items.map((i) => i.panelId));
-    expect(panels.map((x) => x.getAttribute('aria-labelledby'))).toEqual(
-      items.map((i) => i.triggerId)
-    );
+    // Only an open panel is a region with a name.
+    expect(panels.map((x) => x.getAttribute('aria-labelledby'))).toEqual([
+      items[0]!.triggerId,
+      null,
+    ]);
     expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
     expect(panels.map((x) => x.hasAttribute('hidden'))).toEqual([false, true]);
 
