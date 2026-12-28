@@ -27,9 +27,12 @@
 //   - ENTRIES() IDENTITY: `entries()` returns a fresh array, but each element is the same
 //     `{ key, value }` object for as long as that key lives.
 //   - `get(key)` is untracked, like `peek()`; the signal it returns tracks normally.
-//   - Sync order: validate, create or update values, dispose removed keys, then write the
-//     structural signal only if the sequence changed. A `peek()`/`get()` from another effect
-//     mid-sync must never see a stale value or a key about to disappear.
+//   - Sync order: validate, create the records of new keys, update values, dispose removed keys,
+//     then write the structural signal only if the sequence changed. A `peek()`/`get()` from another
+//     effect mid-sync must never see a stale value or a key about to disappear.
+//   - A mapper that throws changes nothing: the new keys' scopes are released and the map stays as it
+//     was. A cleanup that throws strands no other key and is rethrown once the sync or the dispose is
+//     complete (`releaseAll`).
 //
 // No product call site, by intent (the README's "Core by design: `reducerSignal` and `keyedMap`");
 // the gallery's `mountKeyedMap()` makes the channel split observable.
@@ -39,6 +42,7 @@
 import {
   batch,
   effect,
+  onCleanup,
   readonly,
   signal,
   unowned,
@@ -90,6 +94,23 @@ function sameKeyOrder<K>(a: readonly K[], b: readonly K[]): boolean {
   return true;
 }
 
+/** Run every disposer by the rule for the cleanups of one scope, by making them that: one that throws
+ * does not stop the others, and the errors are thrown afterwards (several as an `AggregateError`). */
+function releaseAll(disposers: readonly Dispose[]): void {
+  unowned(() => effect(() => disposers.forEach(onCleanup)))();
+}
+
+/** {@link releaseAll}, then throw `error`, with whatever a disposer threw after it. */
+function releaseAndThrow(error: unknown, disposers: readonly Dispose[]): never {
+  releaseAll([
+    () => {
+      throw error;
+    },
+    ...disposers,
+  ]);
+  throw error;
+}
+
 interface KeyRecord<T, K, V> {
   readonly entry: KeyedEntry<K, V>;
   /** Set only when a mapper was given — see the module header's owner-scope section. */
@@ -134,12 +155,23 @@ function createKeyedMap<T, K, V>(
     return { valueSignal, ownerDispose, entry: { key, value: mapped } };
   }
 
+  /** The disposes of the owner scopes of `from`; empty without a mapper. */
+  function scopesOf(from: Iterable<KeyRecord<T, K, V>>): Dispose[] {
+    const scopes: Dispose[] = [];
+    for (const { ownerDispose } of from) if (ownerDispose !== undefined) scopes.push(ownerDispose);
+    return scopes;
+  }
+
   function syncFromSource(items: readonly T[]): void {
     // (1) Validate the full incoming key set before mutating anything, so a duplicate-key source
     // never leaves the map partially synced (module header, "Duplicate keys throw").
     const nextKeys: K[] = [];
     const seen = new Set<K>();
-    const pairs: Array<{ readonly item: T; readonly key: K }> = [];
+    const pairs: Array<{
+      readonly existing: KeyRecord<T, K, V> | undefined;
+      readonly item: T;
+      readonly key: K;
+    }> = [];
     for (const item of items) {
       const key = keyOf(item);
       if (seen.has(key)) {
@@ -147,41 +179,61 @@ function createKeyedMap<T, K, V>(
       }
       seen.add(key);
       nextKeys.push(key);
-      pairs.push({ item, key });
+      pairs.push({ existing: records.get(key), item, key });
     }
 
-    // (2) Create new / update existing per-key value signals.
-    for (const { item, key } of pairs) {
-      const existing = records.get(key);
-      if (existing) {
-        existing.valueSignal.set(item);
-      } else {
-        records.set(key, createRecord(item, key));
+    // (2) Create the new keys' records aside, so a mapper that throws leaves the map as it was; then
+    // add them and update the existing per-key value signals.
+    const created: Array<KeyRecord<T, K, V>> = [];
+    try {
+      for (const { existing, item, key } of pairs) {
+        if (existing === undefined) created.push(createRecord(item, key));
       }
+    } catch (error) {
+      releaseAndThrow(error, scopesOf(created));
     }
+    for (const record of created) records.set(record.entry.key, record);
+    for (const { existing, item } of pairs) existing?.valueSignal.set(item);
 
     // (3) Dispose and remove keys no longer present.
-    for (const [key, record] of records) {
-      if (!seen.has(key)) {
-        record.ownerDispose?.();
-        records.delete(key);
-      }
-    }
+    const removed: Array<KeyRecord<T, K, V>> = [];
+    for (const [key, record] of records) if (!seen.has(key)) removed.push(record);
+    commitKeys(removed, nextKeys);
+  }
 
-    // (4) Write the structural signal only if the key sequence actually changed: this check keeps a
-    // pure value update from ever touching the collection's subscribers.
-    const prevKeys = keysSignal.peek();
-    if (!sameKeyOrder(prevKeys, nextKeys)) {
-      keysSignal.set(nextKeys);
+  /** Release the scopes of `removed`, then, also when a cleanup threw, take those records out and
+   * write the structural signal if the key sequence changed. That check keeps a pure value update
+   * from ever touching the collection's subscribers. */
+  function commitKeys(removed: ReadonlyArray<KeyRecord<T, K, V>>, nextKeys: readonly K[]): void {
+    try {
+      const scopes = scopesOf(removed);
+      if (scopes.length > 0) releaseAll(scopes);
+    } finally {
+      for (const { entry } of removed) records.delete(entry.key);
+      if (!sameKeyOrder(keysSignal.peek(), nextKeys)) keysSignal.set(nextKeys);
     }
   }
 
-  const sourceEffectDispose = effect(() => {
-    const items = source(); // the one tracked read of `source` — see the module header's `source` rule
-    batch(() => {
-      syncFromSource(items);
+  // `batch()`: the scopes' cleanups are caller code that may write signals; one flush for all of it.
+  // The empty key array is written because a disposed map is empty for every accessor: `keys()`
+  // must not name keys that `get()` says do not exist, and `entries()` would throw its
+  // internal-invariant guard. An effect still subscribed to `entries()`/`keys()` re-runs once and sees
+  // an empty collection; a second `dispose()` notifies nobody.
+  const releaseRecords = (): void => batch(() => commitKeys([...records.values()], []));
+
+  let sourceEffectDispose: Dispose;
+  try {
+    sourceEffectDispose = effect(() => {
+      const items = source(); // the one tracked read of `source` — see the module header's `source` rule
+      batch(() => {
+        syncFromSource(items);
+      });
     });
-  });
+  } catch (error) {
+    // The caller gets no map to dispose. The keys may be live already: the flush at the end of the
+    // sync can throw too.
+    releaseAndThrow(error, [releaseRecords]);
+  }
 
   return {
     entries(): ReadonlyArray<KeyedEntry<K, V>> {
@@ -208,30 +260,7 @@ function createKeyedMap<T, K, V>(
       return records.get(key)?.entry.value; // untracked — see module header
     },
     dispose(): void {
-      sourceEffectDispose();
-      // `batch()`: the owner-scope teardowns below run arbitrary caller `onCleanup()` callbacks,
-      // which could themselves write signals; wrapping the whole teardown means at most one flush,
-      // matching every other multi-write sequence in this module (see `syncFromSource`).
-      batch(() => {
-        for (const record of records.values()) {
-          record.ownerDispose?.();
-        }
-        records.clear();
-        // A disposed map is empty from every accessor's point of view: `keys()`, `entries()`, and
-        // `get()` must agree. Otherwise `keys()` would name keys that `get()` says do not exist, and
-        // `entries()` would throw its internal-invariant guard, misreporting a
-        // `dispose()`-caused state as a library bug. Matches `computed()`'s `dispose` in
-        // `signals.ts`, which resets its own state so nothing downstream mistakes a disposed node for
-        // live work.
-        //
-        // This write notifies any effect still subscribed to `entries()`/`keys()`: it re-runs once
-        // and sees an empty collection, which is correct; leaving `keysSignal` holding the
-        // pre-dispose array would keep the disagreement above. Guarded by `sameKeyOrder` so a second,
-        // idempotent `dispose()` call does not re-notify.
-        if (!sameKeyOrder(keysSignal.peek(), [])) {
-          keysSignal.set([]);
-        }
-      });
+      releaseAll([sourceEffectDispose, releaseRecords]);
     },
   };
 }
