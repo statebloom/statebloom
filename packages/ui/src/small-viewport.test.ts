@@ -1,19 +1,27 @@
 // Reflow (WCAG 1.4.10) at 320x256, a 1280x1024 window at 400% zoom, with the real elements and the
-// checked-in stylesheet: everything in a popup or dialog can be brought on screen by keyboard.
+// checked-in stylesheet: everything in a popup or dialog can be brought on screen by keyboard. The
+// popups also at 200% text (WCAG 1.4.4), where sizes in rem are wider than the screen.
 import './test-setup.js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { html, render } from '@statebloom/view';
 import {
+  combobox,
+  defineCombobox,
   defineContextMenu,
   defineMenu,
   defineMenubar,
   definePopover,
+  defineSelect,
+  defineTooltip,
 } from '@statebloom/view/overlays';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
 import { dialog, type DialogHandle } from './dialog.js';
 import { drawer, type DrawerHandle, type DrawerPlacement } from './drawer.js';
 import { menuContentClass, menuItemClass, menuTriggerClass } from './menu.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
+import { selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
+import { tooltipContentClass } from './tooltip.js';
 
 const WIDTH = 320;
 const HEIGHT = 256;
@@ -33,6 +41,9 @@ beforeAll(async () => {
   defineMenubar();
   definePopover();
   defineDatePicker();
+  defineSelect();
+  defineCombobox();
+  defineTooltip();
 });
 
 beforeEach(() => page.viewport(WIDTH, HEIGHT));
@@ -42,6 +53,7 @@ afterEach(() => {
   handle?.destroy();
   handle = undefined;
   document.body.replaceChildren();
+  document.documentElement.style.fontSize = '';
 });
 
 /** Whether `inner` is wholly inside `outer` and the viewport, to a pixel. */
@@ -265,6 +277,96 @@ describe('a date picker calendar', () => {
     await expect.poll(() => insideViewport(calendar)).toBe(true);
     await expect.poll(() => calendar.contains(document.activeElement)).toBe(true);
     await expect.poll(() => shown(document.activeElement!, calendar)).toBe(true);
+  });
+});
+
+describe('a popup at 200% text', () => {
+  const name = 'Quarterly reconciliation of the northern accounts';
+  const numbers = Array.from({ length: 12 }, (_, i) => String(i));
+  const popups: ReadonlyArray<readonly [name: string, view: unknown, popup: string]> = [
+    [
+      'date range calendar',
+      html`<sb-date-picker label="Stay" locale="en-US" mode="range"></sb-date-picker>`,
+      '[data-dp-dialog]',
+    ],
+    [
+      'menu',
+      html`<sb-menu>
+        <button type="button" data-menu-trigger>Actions</button>
+        <div data-menu-content class=${menuContentClass()}>
+          ${numbers.map(() => html`<button type="button" data-menu-item class=${menuItemClass()}>${name}</button>`)}
+        </div>
+      </sb-menu>`,
+      '[data-menu-content]',
+    ],
+    [
+      'popover',
+      html`<sb-popover>
+        <button type="button" data-popover-trigger>Terms</button>
+        <div data-popover-content class=${popoverContentClass()}>
+          ${numbers.map(() => html`<p>${name}</p>`)}
+        </div>
+      </sb-popover>`,
+      '[data-popover-content]',
+    ],
+    [
+      'select',
+      html`<sb-select aria-label="Account">
+        <sb-select-trigger class=${selectTriggerClass()}>Choose</sb-select-trigger>
+        <sb-select-content class=${selectContentClass()}>
+          ${numbers.map((value) => html`<sb-select-item value=${value} class=${selectItemClass()}>${name}</sb-select-item>`)}
+        </sb-select-content>
+      </sb-select>`,
+      'sb-select-content',
+    ],
+    [
+      'combobox',
+      combobox({ label: 'Account', options: numbers.map((value) => ({ label: name, value })) }),
+      '[role="listbox"]',
+    ],
+    [
+      'tooltip',
+      html`<sb-tooltip>
+        <button type="button" data-tooltip-trigger>Help</button>
+        <div data-tooltip-content class=${tooltipContentClass()}>${name}</div>
+      </sb-tooltip>`,
+      '[data-tooltip-content]',
+    ],
+  ];
+
+  it.each(popups)('keeps a %s inside the screen', async (_name, view, selector) => {
+    document.documentElement.style.fontSize = '200%';
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(view, host);
+    await expect.poll(() => host.querySelector('button, input, [tabindex="0"]')).not.toBeNull();
+    const trigger = host.querySelector<HTMLElement>(
+      '[data-dp-trigger], [aria-haspopup]:not(sb-select), [role="combobox"], button'
+    )!;
+    trigger.focus();
+    if (selector !== '[data-tooltip-content]') trigger.click();
+    await expect.poll(() => host.querySelector(`${selector}[data-placement]`)).not.toBeNull();
+    const popup = host.querySelector(selector)!;
+    await expect.poll(() => insideViewport(popup)).toBe(true);
+  });
+
+  it('brings every weekday of the calendar on screen by keyboard', async () => {
+    document.documentElement.style.fontSize = '200%';
+    // Letters as wide as in some fonts of Linux and Windows, and more.
+    const host = mount<DatePickerElement>(
+      '<sb-date-picker label="Start" locale="en-US" value="2026-06-14" style="letter-spacing:0.5em"></sb-date-picker>',
+      8
+    );
+    host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
+    await userEvent.keyboard('{Enter}');
+    const calendar = await vi.waitUntil(() => host.querySelector('[data-dp-dialog]'));
+    for (let day = 14; day <= 20; day += 1) {
+      const cell = calendar.querySelector(`[data-date="2026-06-${String(day)}"]`)!;
+      await expect.poll(() => document.activeElement).toBe(cell);
+      await expect.poll(() => shown(cell, calendar)).toBe(true);
+      if (day < 20) await userEvent.keyboard('{ArrowRight}');
+    }
+    expect(insideViewport(calendar)).toBe(true);
   });
 });
 

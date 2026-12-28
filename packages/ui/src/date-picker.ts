@@ -884,7 +884,13 @@ export class DatePickerElement
     }
     if (this.#focusGridPending) {
       this.#focusGridPending = false;
-      this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.focus();
+      const day = this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
+      day?.focus();
+      // Chromium and Firefox leave a day that shows in part where it is when it gets focus.
+      // Not before the calendar has its place: that would scroll the page.
+      if (day?.closest('[data-dp-dialog][data-placement]')) {
+        day.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     }
   }
 

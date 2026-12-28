@@ -111,15 +111,21 @@ element's own computed `max-height` when that is smaller, read once at `start()`
 it, a consumer's own styles included. The Popover API's user agent style makes the content scroll; a
 surface without the `popover` attribute gets `overflow-y: auto` when it is cut.
 
+The width limit. Sizes in `rem` grow with the reader's text size, so at 200% text a calendar or a
+listbox can be wider than a phone, and `shift` can only choose which edge is lost. The controller
+writes an inline `max-width` of the viewport less its padding, and lowers a `min-width` that would win
+over it. It does so before the position is computed, because the width decides the height. What does
+not wrap scrolls sideways inside the surface.
+
 Two layouts leave no usable space beside the reference. When it nearly fills the viewport's height (a
 context menu opened by keyboard on a large target), the surface may cover it: focus is in the menu by
 then. A `left` or `right` placement too wide for both sides (a submenu at 320 px) goes to `bottom`,
 keeping its alignment, so the owning item stays visible.
 
 The primitives place focus or the highlight before the asynchronous first positioning, when the
-element still has its full height. So whenever the limit makes the element shorter, the controller
+element still has its full height. So whenever a limit makes the element smaller, the controller
 scrolls the focused or `[data-highlighted]` descendant back into view. It sets the element's own
-`scrollTop`, since `scrollIntoView()` could move the page too.
+`scrollTop` and `scrollLeft`, since `scrollIntoView()` could move the page too.
 
 ## announcer.ts
 
