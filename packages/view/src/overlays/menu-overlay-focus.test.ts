@@ -42,13 +42,14 @@ describe('modal opened from a menu item restores focus to the menu trigger', () 
     const menu = document.createElement('sb-menu');
     menu.innerHTML = `<button data-menu-trigger id="t">Actions</button><div data-menu-content><button data-menu-item id="edit">Edit</button></div>`;
     document.body.append(menu);
-    const overlay = wireModal(menu);
     const trigger = menu.querySelector<HTMLElement>('#t')!;
     let menuHiddenInHandler: boolean | null = null;
     menu.querySelector('#edit')!.addEventListener('click', () => {
       // AC2: the item's handler still runs while the menu is open.
       menuHiddenInHandler = menu.querySelector<HTMLElement>('[data-menu-content]')!.hidden === true;
     });
+    // After the listener above: the focus going into the modal closes the menu.
+    const overlay = wireModal(menu);
     trigger.click();
     await userEvent.click(menu.querySelector('#edit')!);
     expect(menuHiddenInHandler).toBe(false);

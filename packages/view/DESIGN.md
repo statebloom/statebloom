@@ -1386,6 +1386,8 @@ Escape closes the layer that opened last, one per press. Every open `sb-popover`
 
 A layer passes the key on when the focus is in something unrelated, so a search field or a modal dialog on top keeps its Escape. A tooltip never does, because a hovered one must close wherever the focus is (WCAG 1.4.13). Menus and tooltip triggers also hand the key to the list from their own listener, before it bubbles to an element around them that has a use for it, such as a grid. `sb-select` and `sb-combobox` keep the focus in their field and use the key there.
 
+A menu closes when the focus goes to something outside its element, as a popover and a select do (#806). Focus going to nothing or to an element around the menu keeps it open: that is a click on something that takes no focus, or the window losing it. Escape closes such a menu through the list above, since no key reaches its popup then. The handler of an item that opens a dialog or focuses a field moves the focus out itself, so the menu is closed by the time the click reaches it, and it does not take the focus back.
+
 ## overlays/menubar-element.ts
 
 A menubar is a row of top-level commands with roving tabindex across the row and lateral ArrowLeft/ArrowRight traversal between dropdowns while one is open. That lateral traversal is what makes it a single composite widget rather than several independent, adjacent `MenuElement`s.

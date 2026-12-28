@@ -152,8 +152,11 @@ export class MenubarElement extends HTMLElementBase {
     );
   }
 
+  // Nothing to do when closed: the handler of an item has moved the focus out, which closed the menu, and
+  // keeps it.
   #closeAll(focusTop: boolean): void {
-    this.#tree?.closeFrom(0);
+    if (!this.#tree?.isOpen) return;
+    this.#tree.closeFrom(0);
     this.#disposeOutside?.();
     this.#disposeOutside = null;
     if (focusTop) this.#topItems()[this.#activeTopIndex]?.focus();
