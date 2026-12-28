@@ -189,6 +189,23 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
     });
   });
 
+  it('bundles what it imports before the first request, which would reload the page otherwise', async () => {
+    const server = await createServer({
+      root: makeApp(),
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false },
+      plugins: [statebloomDefineViewHmr()],
+    });
+    try {
+      await expect
+        .poll(() => Object.keys(server.environments.client.depsOptimizer?.metadata.optimized ?? {}))
+        .toContain('@statebloom/view/dev');
+    } finally {
+      await server.close();
+    }
+  });
+
   it('every scaffold component module is its own HMR boundary, so a new one needs no accept list', async () => {
     const app = makeApp();
     const server = await createServer({

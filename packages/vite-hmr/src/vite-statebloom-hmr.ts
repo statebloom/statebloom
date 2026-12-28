@@ -123,6 +123,10 @@ export function statebloomDefineViewHmr(): Plugin {
     name: 'statebloom-defineview-hmr',
     apply: 'serve',
     enforce: 'post',
+    // Vite looks for dependencies in the source as it is written, where this import does not show. It
+    // would find it at the first request, bundle again and reload the page, and a chunk the page was
+    // still loading would be gone.
+    config: () => ({ optimizeDeps: { include: ['@statebloom/view/dev'] } }),
     configResolved(config) {
       assertRuntimeCompatibility(config.root);
     },
