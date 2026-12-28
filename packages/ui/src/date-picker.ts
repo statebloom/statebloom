@@ -101,6 +101,20 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-siz
 // the overlay modules' `tabbable.ts` handles arbitrary slotted content and is not exported.
 const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
 
+/** Whether `outer` is around `node`, across the shadow roots between them. */
+function surrounds(outer: Node, node: Node): boolean {
+  if (outer.contains(node)) return true;
+  const root = node.getRootNode();
+  return 'host' in root && surrounds(outer, (root as ShadowRoot).host);
+}
+
+/** The focused element as `node` sees it: in its own tree, or in the nearest one around it. The document
+ * alone would name the outermost shadow host for anything inside. */
+function focusedAround(node: Node): Element | null {
+  const root = node.getRootNode() as Document | ShadowRoot;
+  return root.activeElement ?? ('host' in root ? focusedAround(root.host) : null);
+}
+
 /** The pause between closing the dialog and announcing the chosen range, in which the trigger that focus
  * returned to is read out. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
 const RANGE_ANNOUNCE_DELAY_MS = 500;
@@ -1338,7 +1352,8 @@ export class DatePickerElement
   }
 
   readonly #onOutsidePointer = (event: Event): void => {
-    if (!this.contains(event.target as Node)) this.#closeDialog(false);
+    // The path, because a listener on the document gets a shadow host as the target.
+    if (!event.composedPath().includes(this)) this.#closeDialog(false);
   };
 
   readonly #onTriggerKeydown = (event: KeyboardEvent): void => {
@@ -1358,7 +1373,7 @@ export class DatePickerElement
    * nearest focusable ancestor, such as a `<main tabindex="-1">`. Tab never lands on an ancestor. */
   readonly #onFocusout = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
-    if (!this.#open || next === null || next.contains(this) || this.contains(next)) return;
+    if (!this.#open || next === null || surrounds(next, this) || this.contains(next)) return;
     this.#closeDialog(false);
   };
 
@@ -1373,8 +1388,8 @@ export class DatePickerElement
    */
   readonly #onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
-    const active = document.activeElement;
-    const unfocused = active === null || active.contains(this);
+    const active = focusedAround(this);
+    const unfocused = active === null || surrounds(active, this);
     if (event.key === 'Escape') {
       if (!unfocused && !this.contains(active)) return;
       event.preventDefault();
@@ -1403,7 +1418,7 @@ export class DatePickerElement
     if (stops.length === 0) return;
     event.preventDefault();
     const backward = event.shiftKey;
-    const active = document.activeElement;
+    const active = focusedAround(this);
     const index =
       active !== null && dialog.contains(active) ? stops.indexOf(active as HTMLElement) : -2;
     let target: HTMLElement | undefined;
