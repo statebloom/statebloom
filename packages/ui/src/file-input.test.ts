@@ -330,6 +330,25 @@ describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
     expect(await report([b, { status: 'uploading' }])).toEqual(['Uploading b.txt']);
   });
 
+  it('formats no size anew for a step of an upload, and looks at the limits once', async () => {
+    const wrongType = vi.fn(() => 'Not a PDF.');
+    const { el } = mount(form, { accept: '.pdf', maxSize: 5, multiple: true });
+    el.messages = { wrongType };
+    const [large, text] = [file('a.pdf', 1500), file('b.txt', 1, 'text/plain')];
+    el.files = [large, text];
+    el.fileStates = new Map([[large, { progress: 1, status: 'uploading' }]]);
+    await taskEnd();
+    const formatter = vi.spyOn(Intl, 'NumberFormat');
+    wrongType.mockClear();
+
+    el.fileStates = new Map([[large, { progress: 2, status: 'uploading' }]]);
+    await taskEnd();
+
+    expect(el.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('2');
+    expect(formatter).not.toHaveBeenCalled();
+    expect(wrongType).toHaveBeenCalledTimes(1);
+  });
+
   it('comes back with its files after it was taken out of the page', async () => {
     const { el, input, owner } = mount(form);
     el.remove();
