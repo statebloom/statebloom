@@ -359,12 +359,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
-    // `#setOpen(true)` early-return without reinstalling the outside listener disposed below. Reset
-    // directly rather than via `#setOpen(false)`, which would move focus to the trigger.
-    this.#openSig.set(false);
-    this.#highlightedSig.set(null);
-    this.#disposeOutside?.();
-    this.#disposeOutside = null;
+    // `#setOpen(true)` early-return without reinstalling the outside listener that closing disposes.
+    this.#close();
     if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
     this.disconnectHost();
   }
@@ -462,11 +458,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.#disabledSig.set(disabled);
     this.syncForm();
     if (!disabled) return;
-    this.#openSig.set(false);
-    this.#highlightedSig.set(null);
-    this.#disposeOutside?.();
-    this.#disposeOutside = null;
-    this.#anchor.stop();
+    this.#close();
     this.#typeahead = '';
     if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
     this.#typeaheadTimer = undefined;
@@ -575,17 +567,25 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       this.#highlightedSig.set(start);
       this.#disposeOutside ??= listenOutsidePointer(
         (target) => this.contains(target),
-        () => this.#setOpen(false)
+        () => this.#close()
       );
       this.#anchor.start();
       this.#scrollHighlightedIntoView();
     } else {
-      this.#highlightedSig.set(null);
-      this.#disposeOutside?.();
-      this.#disposeOutside = null;
-      this.#anchor.stop();
+      this.#close();
       this.#trigger?.focus();
     }
+  }
+
+  /** Close the list and release what only an open one holds, leaving focus where it is. Escape, a
+   * choice and the trigger give focus back to the trigger through `#setOpen(false)`; a close because
+   * focus or a press went elsewhere must not. */
+  #close(): void {
+    this.#openSig.set(false);
+    this.#highlightedSig.set(null);
+    this.#disposeOutside?.();
+    this.#disposeOutside = null;
+    this.#anchor.stop();
   }
 
   #select(value: string): void {
@@ -762,7 +762,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   readonly #onFocusout = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
     if (next && this.contains(next)) return; // focus stayed inside the compound
-    if (this.#openSig.peek()) this.#setOpen(false);
+    if (this.#openSig.peek()) this.#close();
   };
 
   /** Whether a registered, enabled item carries `value`, the condition for submitting it. */

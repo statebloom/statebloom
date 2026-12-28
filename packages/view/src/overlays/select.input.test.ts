@@ -1,0 +1,69 @@
+// `<sb-select>` driven by real input: where focus ends up, what a held key does, type-ahead, and the
+// highlight while the set of options changes.
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { defineSelect, SelectElement } from './select.js';
+import { toast } from './toast.js';
+import { ToasterElement } from './toaster-element.js';
+
+beforeAll(() => {
+  defineSelect('sb');
+  if (!customElements.get('sb-toaster')) customElements.define('sb-toaster', ToasterElement);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+function mount(items: string, attributes = '') {
+  document.body.innerHTML = `<input id="other" /><div id="to"></div><sb-select ${attributes}>
+    <sb-select-trigger>Choose</sb-select-trigger>
+    <sb-select-content>${items}</sb-select-content>
+  </sb-select>`;
+  const select = document.querySelector<SelectElement>('sb-select')!;
+  const trigger = select.querySelector<HTMLElement>('sb-select-trigger')!;
+  const content = select.querySelector<HTMLElement>('sb-select-content')!;
+  const changes: string[] = [];
+  select.addEventListener('change', () => changes.push(select.values.join(',')));
+  return { changes, content, select, trigger };
+}
+
+const item = (value: string, label = value, attributes = ''): string =>
+  `<sb-select-item value="${value}" ${attributes}>${label}</sb-select-item>`;
+
+const LETTERS = item('a', 'Alpha') + item('b', 'Beta') + item('c', 'Bravo');
+
+const highlighted = (trigger: Element): string | null => {
+  const id = trigger.getAttribute('aria-activedescendant');
+  return id === null ? null : (document.getElementById(id)?.getAttribute('value') ?? `gone:${id}`);
+};
+
+describe('Select: closing because focus left does not take it back', () => {
+  it('leaves focus where a script moves it', async () => {
+    const { content, trigger } = mount(LETTERS);
+    await userEvent.click(trigger);
+    const other = document.getElementById('other')!;
+    other.focus();
+    expect(content.hidden).toBe(true);
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('lets F6 reach a toast', async () => {
+    const toaster = document.createElement('sb-toaster');
+    const { content, trigger } = mount(LETTERS);
+    document.body.append(toaster);
+    toast.error('Failed');
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{F6}');
+    expect(content.hidden).toBe(true);
+    expect(toaster.contains(document.activeElement)).toBe(true);
+    await userEvent.click(toaster.querySelector('button')!);
+  });
+
+  it('returns focus to the trigger on Escape', async () => {
+    const { trigger } = mount(LETTERS);
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(trigger);
+  });
+});
