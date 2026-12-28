@@ -720,6 +720,10 @@ export function signal<T>(initial: T, options?: SignalOptions<T>): Signal<T> {
  * Its sources hold it only while an effect or another observed computed reads it: once the
  * last observer is disposed or stops reading it, the sources release it, so it needs no `dispose()`
  * to be collected. Read again after that, it recomputes only if a source changed in the meantime.
+ *
+ * `fn` should only derive. If it does write a signal it has read (under `untrack()`, or through an
+ * effect its write wakes), it runs again until it returns the value for what is committed; one that
+ * never settles throws `ReactiveCycleError` after 10,000 runs.
  */
 export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T> {
   // Dev only: records each evaluation for `inspectNode` (see `signal-graph-inspect.ts`).
@@ -745,6 +749,10 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
   // while verifying keeps its last run, which recovering to `value` must not re-run. Unlike
   // `failed`, only a successful recompute clears it.
   let errored = false;
+  // Set when a write reaches this node while it computes or checks its sources: it then holds, or is
+  // about to hold, a value from before that write. `refresh` runs it again, as `staleDuringRun` does
+  // for an effect.
+  let staleDuringRun = false;
 
   const recompute = (): void => {
     // Mirrors effect()'s run() shape: registered cleanups from the previous recompute run first,
@@ -759,6 +767,7 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
     currentObserver = node;
     currentReaction = node;
     currentOwner = node;
+    staleDuringRun = false;
     node.computing = true; // mark this node as on-stack for the duration of fn()
     let next: T;
     try {
@@ -772,6 +781,7 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
       // released computed downstream) is released once the outermost run has ended.
       if (isUnobserved(node)) releaseCandidates.push(node);
     }
+    if (staleDuringRun) return; // superseded: `refresh` runs `fn` again, observers see only the result
     if (!hasValue || errored || !isUnchanged(next, value, options)) {
       value = next;
       hasValue = true;
@@ -814,6 +824,7 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
       // A disposed node must never re-colour, even if reached indirectly (e.g. a downstream
       // observer's `verifySources` still holds a reference to it); see `disposed` above.
       if (node.disposed) return;
+      if (node.computing) staleDuringRun = true;
       // `failed`: our last refresh threw and left us DIRTY while the downstream reaction that
       // pulled us still ran to completion and reset itself CLEAN. `state < next` alone would then
       // be false for every later write (DIRTY is already the ceiling), so the CHECK would never
@@ -836,19 +847,34 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
         );
       }
       try {
-        if (node.state === CHECK) {
-          // maybe-dirty: may promote us to DIRTY. A released node was told of no write, so it
-          // compares its sources' versions instead. Neither throws, so the flag needs no `finally`.
-          node.computing = true;
-          if (node.linked) verifySources(node, true);
-          else verifyReleased(node);
-          node.computing = false;
-        }
-        if (node.state === DIRTY) recompute();
+        let runs = 0;
+        do {
+          if (runs++ === MAX_FLUSH_WAVES) {
+            staleDuringRun = false;
+            throw new ReactiveCycleError(
+              `${namedNoun('computed', node.name)} still wrote to a signal it reads after ${MAX_FLUSH_WAVES} runs`
+            );
+          }
+          if (node.state === CHECK) {
+            // maybe-dirty: may promote us to DIRTY. A released node was told of no write, so it
+            // compares its sources' versions instead. Neither throws, so the flag needs no `finally`.
+            staleDuringRun = false;
+            node.computing = true;
+            if (node.linked) verifySources(node, true);
+            else verifyReleased(node);
+            node.computing = false;
+          }
+          if (node.state === DIRTY) recompute();
+        } while (staleDuringRun);
       } catch (err) {
         // Stay DIRTY/CHECK so the next read re-evaluates (and re-throws) rather than serving a stale
         // value, but remember the failure so `markStale` still notifies subscribers.
         failed = true;
+        if (staleDuringRun) {
+          // The run failed on a value its own write replaced: tell the readers of the failure.
+          staleDuringRun = false;
+          node.markStale(DIRTY);
+        }
         throw err;
       }
       failed = false;
@@ -884,6 +910,7 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
     // before dispose ran: `disposed` makes that terminal, and resetting `state` to CLEAN clears any
     // stale colour so nothing downstream mistakes this node for still-pending work.
     node.disposed = true;
+    staleDuringRun = false; // disposed by its own `fn`: this run is the last
     node.state = CLEAN;
     node.linked = false;
     node.sourceVersions = undefined;

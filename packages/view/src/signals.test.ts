@@ -3151,3 +3151,109 @@ describe('a computed cycle that subscribe() cannot see', () => {
     expect(() => a()).toThrow(ReactiveCycleError);
   });
 });
+
+describe('a computed that writes a signal it read', () => {
+  /** `c` clamps a negative `s` to 0 by writing `s` itself. */
+  const clamped = () => {
+    const s = signal(-1);
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) untrack(() => s.set(0));
+      return v;
+    });
+    return { s, c };
+  };
+
+  it('unobserved: the read that makes the write returns the value for the written signal', () => {
+    const { s, c } = clamped();
+    expect(c()).toBe(0);
+    s.set(5);
+    expect(c()).toBe(5);
+    s.set(-2);
+    expect(c()).toBe(0);
+    expect(s()).toBe(0);
+  });
+
+  it('observed: an effect sees only the value for the written signal, also on later writes', () => {
+    const { s, c } = clamped();
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(c()));
+    s.set(5);
+    s.set(-2);
+    expect(c()).toBe(0);
+    s.set(6);
+    expect(seen).toEqual([0, 5, 0, 6]);
+    stop();
+  });
+
+  it('the write can come from an effect that the computed wakes', () => {
+    const s = signal(-1);
+    const request = signal(false);
+    const stop = effect(() => {
+      if (request()) untrack(() => s.set(0));
+    });
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) untrack(() => request.set(true));
+      return v;
+    });
+    expect(c()).toBe(0);
+    stop();
+  });
+
+  it('a write to a source of a computed it already verified is not lost', () => {
+    const s = signal(0);
+    const t = signal(0);
+    const first = computed(() => s());
+    const second = computed(() => {
+      if (t() === 1) untrack(() => s.set(1));
+      return 0;
+    });
+    const sum = computed(() => first() + second());
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(sum()));
+    t.set(1);
+    expect(sum()).toBe(1);
+    expect(seen).toEqual([0, 1]);
+    stop();
+  });
+
+  it('an effect that met the failure of such a run sees the value for the written signal', () => {
+    const s = signal(-1);
+    const c = computed(() => {
+      const v = s();
+      if (v < 0) {
+        untrack(() => s.set(0));
+        throw new Error('negative');
+      }
+      return v;
+    });
+    const seen: Array<number | string> = [];
+    const stop = effect(() => {
+      try {
+        seen.push(c());
+      } catch (err) {
+        seen.push((err as Error).message);
+      }
+    });
+    expect(seen).toEqual(['negative', 0]); // caught in the body of the first run
+    s.set(5);
+    expect(() => s.set(-1)).toThrow('negative'); // met while the effect checked its sources
+    expect(seen).toEqual(['negative', 0, 5, 0]);
+    stop();
+  });
+
+  it('a write that never settles throws ReactiveCycleError naming the computed', () => {
+    const s = signal(0);
+    const c = computed(
+      () => {
+        const v = s();
+        untrack(() => s.set(v + 1));
+        return v;
+      },
+      { name: 'runaway' }
+    );
+    expect(() => c()).toThrow(ReactiveCycleError);
+    expect(() => c()).toThrow(/computed "runaway"/);
+  });
+});
