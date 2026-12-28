@@ -731,7 +731,10 @@ Only the inline axis is direction-sensitive (design_system_authoring.md §5j rul
 `overlays/menubar-element.ts` follows). Under `dir=rtl` the primary pane renders on the visual right,
 so ArrowLeft grows it. The pointer-to-percentage math reads a physical `clientX`, which CSS cannot
 fix; `ui/slider.ts`'s header describes the same constraint. Direction is resolved per interaction
-because a runtime `dir` flip or a `dir="ltr"` island must take effect immediately.
+because a runtime `dir` flip or a `dir="ltr"` island must take effect immediately. A drag is one
+interaction: direction, border and padding are read when it begins, and a move writes only the pane size,
+the separator's value and the bound state of the step buttons. The host's box is measured on every move,
+because the page may scroll under the pointer.
 `resizable.rtl.test.ts` asserts that ArrowUp/ArrowDown and Home/End never invert.
 
 The element never announces. A splitter emits a continuous stream of values under drag and one per
