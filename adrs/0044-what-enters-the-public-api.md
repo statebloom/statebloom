@@ -7,8 +7,8 @@
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (how a name changes after
   it is published) and [ADR-0043](0043-what-statebloom-is-for.md) (what StateBloom is for).
 
-> **One-line rule.** A public name needs a user who needs it now, or a written reason why it cannot wait.
-> Adding a name later breaks nobody. Removing one always does.
+> **One-line rule.** A component is in the catalog because the audience needs it and it is built well. Any
+> other public name needs a user who needs it now, or a written reason why it cannot wait.
 
 ## Context
 
@@ -22,9 +22,27 @@ found none, and ADR-0042 then removed the runtime before its first release. No r
 
 ## Decision
 
-### 1. The test for a new name
+### 1. Components are judged by quality
 
-A new public name is accepted when one of these is true, and the issue says which:
+A component is an element or a template function that a person sees or operates, with its options, events and
+styling hooks. A catalog is useful because the part is there before somebody needs it, so the lack of a user is
+no reason to leave a component out, and never a reason to remove one.
+
+A component belongs in the catalog when both are true:
+
+1. **The audience of ADR-0043 commonly needs it.** Other catalogs for the same kind of application have it, or a
+   screen of such an application is hard to build without it.
+2. **It meets the bar.** It follows the component contract (ADR-0041), its keyboard, focus and name behavior is
+   tested in three engines, it has a conformance record that says what was not tested, it works in every
+   theme, with a coarse pointer and from right to left, and it has a usage page.
+
+A component that falls below the bar is repaired. It is removed only when it cannot be repaired, or when another
+component replaces it.
+
+### 2. The test for any other new name
+
+A helper, a type, an entry point, a store function, a command or a lint rule is accepted when one of these is
+true, and the issue says which:
 
 1. **An application needs it.** The issue names the application or describes the screen, and says what its
    authors have to do without the name. An example written for the purpose does not count.
@@ -36,14 +54,17 @@ A new public name is accepted when one of these is true, and the issue says whic
 These are not reasons: another library has it, it completes a list, it was easy to write, or it might be
 useful. The answer to those is "not yet", and the issue stays open or is closed with that reason.
 
-A change that adds no public name does not need this test.
+Why the difference: a component that nobody has used yet stands by itself, and its bar can be checked without a
+user. A helper or a type shapes the code around it, and only use shows whether its shape is right.
 
-### 2. The test comes before the code
+A change that adds no public name needs neither test.
+
+### 3. The test comes before the code
 
 The issue answers the test before work starts. A pull request that adds a name its issue did not mention says
 so in its description, and answers the test there. A reviewer declines a name with no answer.
 
-### 3. Every name has one address
+### 4. Every name has one address
 
 - The root entry of `@statebloom/view` holds what the author of a component calls. Everything else is on a
   subpath with one subject. `entry-surface.node.test.ts` lists the names, so that adding one is a decision.
@@ -52,30 +73,34 @@ so in its description, and answers the test there. A reviewer declines a name wi
 - An `/internal` entry is for the packages of this repository and for the author of a store core. It
   carries no promise of stability and its documentation says so.
 
-### 4. A name without a user is marked
+### 5. A name without a user is marked
 
-An element or a function that ships before an application has used it is listed under "Unproven surface" in
-the README of its package. It leaves the list when an application uses it, or leaves the package.
+What ships before an application has used it is listed under "Unproven surface" in the README of its package.
+The list is a statement to the reader: its tests pass, and no real screen has tried it. It is no list of things
+to remove.
 
-### 5. Before each minor release, look for names to remove
+### 6. Before each minor release, read the helpers again
 
-Below 1.0 a name can still go in a minor release (ADR-0040). Before each one, the unproven list and the
-names no document mentions are read again, and each is kept for a stated reason or removed.
+Below 1.0 a name can still go in a minor release (ADR-0040). Before each one, the names that are not components
+and have no known user are read again, and each is kept for a stated reason or removed.
 
 ## Applied to the current API
 
-| Name                                 | Test                                                                                                         | Result                  |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| `on`                                 | No use outside its own tests. `effect` and `untrack` do the same in one line.                                | Removed (#1012)         |
-| `reducerSignal`                      | No use outside its own tests, and no peer ships one.                                                         | Removed (#1012)         |
-| `keyedMap`                           | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.    | Stays, marked unproven  |
-| `createDebouncedCallback`            | An application uses it.                                                                                      | Stays on `/async`       |
-| `fromObject`                         | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622. | Stays in the root entry |
-| `createMultiTabRuntime` and election | No application uses them.                                                                                    | Removed (#1007)         |
+| Name                                                                                     | Test                                                                                                         | Result                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `on`                                                                                     | No use outside its own tests. `effect` and `untrack` do the same in one line.                                | Removed (#1012)         |
+| `reducerSignal`                                                                          | No use outside its own tests, and no peer ships one.                                                         | Removed (#1012)         |
+| `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.    | Stays, marked unproven  |
+| `createDebouncedCallback`                                                                | An application uses it.                                                                                      | Stays on `/async`       |
+| `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622. | Stays in the root entry |
+| `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                    | Removed (#1007)         |
+| The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                         | Stay                    |
 
 ## Consequences
 
-- Some good ideas wait for a second person to ask.
+- The catalog may be ahead of the applications that use it. The cost is evidence for each component, which has to
+  be kept current.
+- Some good ideas for helpers wait for a second person to ask.
 - A maintainer can say "not yet" by pointing at one page.
 - The first users shape the API. A need that only one application has can still pass the test, so its name
   and form should suit the audience of ADR-0043 and carry nothing of that application's domain.
@@ -86,6 +111,8 @@ names no document mentions are read again, and each is kept for a stated reason 
 
 - **Freeze the API until 1.0.** It would hold back names that a real screen needs, in the period when change
   is cheapest.
+- **One test for everything, a named user.** It would remove good components from the catalog for the wrong reason,
+  and an adopter who looks for one would find the shelf empty.
 - **Two applications for every name.** A better proof, and not reachable while there are few adopters.
 - **Publish everything as experimental.** People depend on what they can import, whatever the label says.
 - **A script that finds unused exports and fails.** It cannot tell a missing user from a new one. It may

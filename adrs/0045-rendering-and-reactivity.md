@@ -64,16 +64,21 @@ So the dependency graph is fine-grained and the DOM update is per element. An au
 making elements smaller, or with the virtual list. A directive that binds one signal to one place in the DOM
 is proposed in #702. It waits for a measurement that shows what the difference costs.
 
-### 6. An error in a template is not caught
+### 6. An error in a template stays in its element
 
-An exception from `template()` leaves through the `set()` that caused it. The element keeps what it showed
-before. Another element that read the same signal may already show the new value, so the page can be half
-updated. An application that needs more catches the error where it writes, or listens for `error` on the window
-and tells the user.
+When a `template()` or `state()` throws, the element contains the error. It renders the `fallback` that its
+`defineView()` names, or nothing. The error goes to `console.error` with a code and to the handler that the
+application gave to `onRenderError()`. `set()` returns, the other elements that read the signal are updated, and
+the next change of something the template read tries again.
 
-Catching it in the renderer is the better end state, because only the renderer knows which element failed. It
-needs a decision on what to show, how to recover and what `updateComplete` reports, and it gets a record of its
-own.
+One row with unexpected data must not stop the code that delivered it, such as a synced batch. Only the renderer
+knows which element failed, so only it can contain the error and name the element.
+
+A contained error may never be silent. `mount()` of `@statebloom/testing` and `statebloom-verify` fail on one.
+
+**#701 builds this, before the first release.** Until then the error leaves through the `set()` that caused it, and
+other elements that read the same signal may already show the new value. Changing that later would be a breaking
+change.
 
 ## Consequences
 
@@ -93,5 +98,7 @@ own.
 - **Signals from Preact or the TC39 polyfill.** Both work. The diagnostics, the graph in the devtools and the
   grouping in `render()` need hooks that neither offers, and the proposal can still change.
 - **A template language of our own.** The largest part of the work, for the least gain.
+- **Errors that leave through `set()`.** The writer learns of the error, and seldom knows anything about the element
+  that threw. A setting to choose between the two would make every component author plan for both.
 - **Updates on a microtask.** It groups writes without `batch()`. In exchange, code that measures or moves the
   focus after a write has to wait, and a mistake there shows up as a flicker.
