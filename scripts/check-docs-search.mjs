@@ -17,6 +17,8 @@
 //     (the link covers the whole row), opens that result's page, and a click outside the search
 //     closes the list and keeps the query. Safari does not focus a clicked link, so a list that
 //     closes when the field loses focus would close there before the click landed;
+//   - in the same engines, results or an error that arrive after Tab has left the search leave the list
+//     closed until focus returns, and an arrow key with Shift, Alt, Ctrl or Meta is left to the browser;
 //   - the page logs no console error and no page error, and nothing the policy would block (a
 //     `'wasm-unsafe-eval'` missing from `script-src` shows up as a console error), and no request
 //     fails.
@@ -54,8 +56,8 @@ const QUERIES = [
 ];
 /** Pages whose header must carry the search box. */
 const PAGES = ['/', '/getting-started/', '/api/view/', '/404.html'];
-/** The engines the mouse-click checks run in. */
-const CLICK_ENGINES = [chromium, firefox, webkit];
+/** The engines the mouse-click and focus checks run in. */
+const ENGINES = [chromium, firefox, webkit];
 /** The query whose results the mouse-click checks click. */
 const CLICK_QUERY = 'defineView';
 
@@ -166,6 +168,84 @@ async function checkClicks(browser, baseUrl, failures) {
     else console.log(`ok   ${engine}: a click outside closes the list and keeps the query`);
   } else fail(noResults(CLICK_QUERY));
 
+  await context.close();
+}
+
+/** Late answers and modified arrow keys, in one engine; pushes a message per failure. */
+async function checkFocus(browser, baseUrl, failures) {
+  const engine = browser.browserType().name();
+  const context = await browser.newContext();
+  const fail = (message) => failures.push(`${engine}: ${message}`);
+
+  // The index is held back until focus has left, so the answer is late on any machine.
+  for (const answer of ['results', 'error']) {
+    const page = await context.newPage();
+    const { promise: released, resolve: release } = Promise.withResolvers();
+    await page.route('**/pagefind/pagefind.js', async (route) => {
+      await released;
+      await (answer === 'results' ? route.continue() : route.abort());
+    });
+    await page.goto(`${baseUrl}/`, { waitUntil: 'load' });
+    await page.getByRole('searchbox', { name: BOX_NAME }).click();
+    await page.keyboard.type('signal');
+    // On macOS, WebKit's Tab skips links unless Option is held.
+    const isMacWebkit = engine === 'webkit' && process.platform === 'darwin';
+    await page.keyboard.press(isMacWebkit ? 'Alt+Tab' : 'Tab');
+    const hasLeft = await page.evaluate(
+      () => !globalThis.document.activeElement.closest('.search-form')
+    );
+    release();
+    const isShown = () =>
+      globalThis.document.querySelector('#docs-search-status').textContent !== '';
+    await page.waitForFunction(isShown, null, { timeout: 10_000 });
+    if (!hasLeft) fail('Tab from the search box did not leave the search.');
+    else if (!(await page.evaluate(inPage.panelHidden)))
+      fail(`a late answer (${answer}) opened the list after Tab had left the search.`);
+    else {
+      await page.getByRole('searchbox', { name: BOX_NAME }).focus();
+      if (await page.evaluate(inPage.panelHidden))
+        fail(`a late answer (${answer}) is not shown when focus returns to the search box.`);
+      else console.log(`ok   ${engine}: a late answer (${answer}) waits for focus to return`);
+    }
+    await page.close();
+  }
+
+  const page = await context.newPage();
+  await page.goto(`${baseUrl}/`, { waitUntil: 'load' });
+  await page.getByRole('searchbox', { name: BOX_NAME }).click();
+  const hrefs = await typeQuery(page, 'signal');
+  if (hrefs === null) fail(noResults('signal'));
+  else {
+    await page.evaluate(() => {
+      globalThis.taken = [];
+      globalThis.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented) globalThis.taken.push(event.key);
+      });
+    });
+    const focused = () =>
+      page.evaluate(() => {
+        const { activeElement } = globalThis.document;
+        return activeElement.getAttribute('href') ?? activeElement.id;
+      });
+    const before = failures.length;
+    for (const start of ['docs-search-input', hrefs[0]]) {
+      if (start === hrefs[0]) await page.keyboard.press('ArrowDown');
+      await page.evaluate(() => (globalThis.taken = []));
+      for (const modifier of ['Shift', 'Alt', 'Control', 'Meta']) {
+        for (const key of ['ArrowDown', 'ArrowUp']) {
+          await page.keyboard.press(`${modifier}+${key}`);
+          const now = await focused();
+          const taken = await page.evaluate(() => globalThis.taken.length > 0);
+          if (now === start && !taken) continue;
+          fail(`${modifier}+${key} on ${start} was taken from the browser; focus is on ${now}.`);
+          await page.locator(`[id="${start}"], a[href="${start}"]`).first().focus();
+          await page.evaluate(() => (globalThis.taken = []));
+        }
+      }
+    }
+    if (failures.length === before)
+      console.log(`ok   ${engine}: an arrow key with a modifier is left to the browser`);
+  }
   await context.close();
 }
 
@@ -314,9 +394,12 @@ async function main() {
   try {
     server = await startStaticServer(DIST_DIR, policy);
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
-    for (const engine of CLICK_ENGINES) browsers.push(await launch(engine));
+    for (const engine of ENGINES) browsers.push(await launch(engine));
     await checkPages(browsers[0], baseUrl, policy, failures);
-    for (const browser of browsers) await checkClicks(browser, baseUrl, failures);
+    for (const browser of browsers) {
+      await checkClicks(browser, baseUrl, failures);
+      await checkFocus(browser, baseUrl, failures);
+    }
   } finally {
     await closeAll();
   }
