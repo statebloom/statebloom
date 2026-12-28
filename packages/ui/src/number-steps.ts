@@ -2,7 +2,7 @@
 // `number-input.ts`. No DOM.
 
 /** How many decimals `n` is written with. */
-export const decimalPlaces = (n: number): number => {
+const decimalPlaces = (n: number): number => {
   const [mantissa = '', exponent = '0'] = String(n).split('e');
   const fraction = mantissa.split('.')[1]?.length ?? 0;
   return Math.max(0, fraction - Number(exponent));
