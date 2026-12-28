@@ -1622,7 +1622,9 @@ WebKit fills in an `<input>` whatever the form says. Use the attribute form of t
 A subclass of `FormAssociatedElement` chooses its own restorable state by overriding the protected
 `restorableState(draft, formValue)` hook and reads it back in `restoreDraft(draft, state)`. The
 default returns `formValue`, the `serializeFormValue(draft)` result the submission value was just
-built from, so the draft is serialised once per edit; return `null` to restore nothing. The browser may
+built from, so the draft is serialised once per edit. It leaves out a member that holds a `File`, a `Blob`
+or a buffer, which JSON cannot write: after a restore the form keeps its own value there. Return `null` to
+restore nothing. The browser may
 still write the submission value to its session files. A form whose
 draft should never be restored overrides `restoresFormState()` to return `false`: the browser is
 given no state, `restorableState` is not called, and a state handed back is ignored.

@@ -197,10 +197,42 @@ function jsonTypeOf(value: unknown): string {
   return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
 }
 
+/** The members of the JSON object `state`, or `null` when it is not one. */
+function parseMembers(state: string): Record<string, unknown> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(state);
+  } catch {
+    return null;
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : null;
+}
+
+/** Whether `value` is or holds a file or another object of the platform that JSON writes as `{}`. */
+const holdsPlatformContent = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  (platformContent(value) !== undefined ||
+    Object.values(listed(value) as object).some(holdsPlatformContent));
+
+/** `state` without the members of `draft` that {@link holdsPlatformContent}, where they stand in it as
+ * {@link serializeJson} writes them. A serialisation of its own, which may keep a file, stays. */
+function withoutPlatformContent(draft: object, state: string): string {
+  const lost = Object.entries(draft).filter(([, value]) => holdsPlatformContent(value));
+  const members = lost.length === 0 ? null : parseMembers(state);
+  if (members === null) return state;
+  for (const [name, value] of lost) {
+    if (JSON.stringify(members[name]) === serializeJson(value)) delete members[name];
+  }
+  return JSON.stringify(members);
+}
+
 /**
  * `current` with the members of a serialised draft (`state`, as `serializeFormValue`'s default wrote
  * it) that `accepts` laid over it, or `null` when `state` is not a JSON object. A member whose current
- * value is one of the structured-clone values JSON cannot round-trip (`Set`, `Map`, `Date`, bigint)
+ * value is one of the structured-clone values JSON cannot round-trip (`Set`, `Map`, `Date`, bigint, a file)
  * keeps its current value: the serialised form is lossy for them. `__proto__` is never copied:
  * assigning it would replace the draft's prototype.
  */
@@ -209,15 +241,8 @@ function mergeSerialisedDraft<Draft extends object>(
   state: string,
   accepts: (name: string, value: unknown) => boolean
 ): Draft | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(state);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return null;
-  }
+  const parsed = parseMembers(state);
+  if (parsed === null) return null;
   const merged = { ...current } as Record<string, unknown>;
   for (const [key, member] of Object.entries(parsed)) {
     if (key === '__proto__') {
@@ -226,9 +251,10 @@ function mergeSerialisedDraft<Draft extends object>(
     const existing = merged[key];
     const lossy =
       typeof existing === 'bigint' ||
+      holdsPlatformContent(existing) ||
       (typeof existing === 'object' &&
         existing !== null &&
-        (isSet(existing) || isMap(existing) || isDate(existing)));
+        (listed(existing) !== existing || isDate(existing)));
     if (!lossy && accepts(key, member)) {
       merged[key] = member;
     }
@@ -261,18 +287,19 @@ function unorderedEqual<T>(
   });
 }
 
+/** `value`, with a `Set` or a `Map` as an array of its members or `[key, value]` entries. */
+const listed = (value: unknown): unknown =>
+  typeof value === 'object' && value !== null && (isSet(value) || isMap(value))
+    ? [...value]
+    : value;
+
 /** The default form/commit value serialisation: JSON, with the structured-clone values JSON cannot
  * represent written out instead of throwing (a bigint, as its decimal string) or collapsing to `{}`
- * (a `Set`, as an array of its members; a `Map`, as an array of `[key, value]` entries). */
+ * (a `Set` or a `Map`, see {@link listed}). */
 function serializeJson(value: unknown): string {
-  return JSON.stringify(value, (_key, member: unknown) => {
-    if (typeof member === 'bigint') {
-      return member.toString();
-    }
-    return typeof member === 'object' && member !== null && (isSet(member) || isMap(member))
-      ? [...member]
-      : member;
-  });
+  return JSON.stringify(value, (_key, member: unknown) =>
+    typeof member === 'bigint' ? member.toString() : listed(member)
+  );
 }
 
 /** A native form control, or an element with the same members (`form-control.ts`). Feature-detected
@@ -646,8 +673,8 @@ export abstract class FormAssociatedElement<
    * Turn a restored `state` (what {@link restorableState} produced; `null` when it was empty) into
    * the draft to restore over `draft`, or `null` to ignore it. The default is the inverse of the
    * default JSON serialisation: the members of a JSON object that {@link restoresMember} accepts are
-   * laid over `draft` (`Set`/`Map`/`Date`/bigint members keep their current value, JSON being lossy
-   * for them), and anything else is ignored. A subclass that overrides `restorableState` (or `serializeFormValue`, which it defaults
+   * laid over `draft` (`Set`/`Map`/`Date`/bigint/`File`/`Blob`/buffer members keep their current value, JSON
+   * being lossy for them), and anything else is ignored. A subclass that overrides `restorableState` (or `serializeFormValue`, which it defaults
    * to) overrides this too. A state can arrive before the first {@link configure}; it is then passed
    * here once the configuration is set, so `currentConfiguration` is always readable. A control
    * whose value must never be restored (a password) returns `null` here as well, which also discards
@@ -898,7 +925,8 @@ export abstract class FormAssociatedElement<
    * (`ElementInternals.setFormValue(value, state)`), which it persists with the session-history entry
    * and gives back through `formStateRestoreCallback` ({@link restoreDraft}). `formValue` is what
    * {@link serializeFormValue} just returned for `draft`, and the default returns it, so the draft is
-   * serialised once per change. Return `null` for a value that must not come back, such as a
+   * serialised once per change. The default leaves out a member that holds a `File`, a `Blob` or a buffer,
+   * which JSON writes as `{}`: after a restore the form keeps its own value there. Return `null` for a value that must not come back, such as a
    * password or a one-time code. That alone does not keep it off the disk: Chromium and Firefox also
    * write the submission value to their session files, unless the owning form has
    * `autocomplete="off"`. A form that nothing submits overrides {@link formSubmission} to pass no
@@ -906,8 +934,8 @@ export abstract class FormAssociatedElement<
    * may depend on `currentConfiguration`; a submit stores the last result again. Not called while
    * {@link restoresFormState} returns `false`.
    */
-  protected restorableState(_draft: Draft, formValue: string | null): string | null {
-    return formValue;
+  protected restorableState(draft: Draft, formValue: string | null): string | null {
+    return formValue === null ? null : withoutPlatformContent(draft, formValue);
   }
 
   /**
