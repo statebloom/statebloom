@@ -945,12 +945,14 @@ export class DatePickerElement
   /**
    * Enter in a text entry: the field has already committed in place, so the keypress is not
    * allowed to reach implicit submission with unparsed text. Once the commit was accepted the
-   * owning form is submitted here instead (`requestSubmit()`, so validation runs), which is what
-   * Enter does in every other text field; a rejected entry keeps the form from submitting and
+   * calendar closes and the owning form is submitted here instead (`requestSubmit()`, so validation runs),
+   * which is what Enter does in every other text field; a rejected entry keeps the form from submitting and
    * shows its inline error.
    */
   #submitAfterCommit(accepted: boolean): void {
-    if (accepted) this.form?.requestSubmit();
+    if (!accepted) return;
+    this.#closeDialog(false);
+    this.form?.requestSubmit();
   }
 
   #locale(): string {
@@ -1008,11 +1010,13 @@ export class DatePickerElement
   }
 
   /**
-   * The one path of every choice: a picked day, a preset, typed text and Clear. It closes the calendar
-   * and gives focus back first, so that a listener finds the picker settled, and reports `input` and
-   * `change` unless this is the value already held. A consumer cannot tell which route a value took.
+   * The one path of every choice: a picked day, a preset, typed text and Clear. It reports `input` and
+   * `change` unless this is the value already held. A choice made in the calendar closes it and gives focus
+   * back first, so that a listener finds the picker settled. `typed` text leaves both alone: the user may
+   * be on the way to another control or into the calendar, and {@link #onFocusout} closes it when they leave
+   * the picker.
    */
-  #commit(next: DatePickerValue): void {
+  #commit(next: DatePickerValue, typed = false): void {
     const changed = String(next) !== this.#held;
     const wasOpen = this.#open;
     // Before the write, which would take it for the host's.
@@ -1020,7 +1024,7 @@ export class DatePickerElement
     this.#dropEntry();
     this.value = next;
     this.requestUpdate();
-    this.#closeDialog(true);
+    if (!typed) this.#closeDialog(true);
     if (changed) {
       this.emit('input');
       this.emit('change');
@@ -1101,12 +1105,12 @@ export class DatePickerElement
     if (draft === null) return this.#entryError === null;
     const raw = draft.trim();
     if (raw === '') {
-      this.#commit('');
+      this.#commit('', true);
       return true;
     }
     const parsed = this.#parseEntry(raw);
     if (parsed && !outOfBounds(parsed, this.#bounds)) {
-      this.#commit(toISO(parsed));
+      this.#commit(toISO(parsed), true);
       return true;
     }
     this.#entryError = parsed ? 'range' : 'format';
@@ -1272,7 +1276,7 @@ export class DatePickerElement
     if (rawStart === '' && rawEnd === '') {
       // Both fields emptied is a clear. One field emptied is not; that is a half-entered range,
       // handled below.
-      this.#commit(NO_RANGE);
+      this.#commit(NO_RANGE, true);
       return true;
     }
 
@@ -1300,7 +1304,7 @@ export class DatePickerElement
     if (compareDate(start.date, end.date) > 0) {
       return refuse({ end: null, reversed: true, start: null });
     }
-    this.#commit([toISO(start.date), toISO(end.date)]);
+    this.#commit([toISO(start.date), toISO(end.date)], true);
     return true;
   }
 
