@@ -525,7 +525,11 @@ export function createSyncBackSink<V extends object>(
         `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string or integer "${idColumn}" or a numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
       );
     }
-    const batch: SyncedBatch<V> = lastReset >= 0 ? { entries, reset: entityTable } : { entries };
+    const batch: SyncedBatch<V> = {
+      entries,
+      table: entityTable,
+      ...(lastReset >= 0 && { reset: entityTable }),
+    };
     if (own !== undefined && isTransactional(base)) {
       await own.applySynced(
         batch,
@@ -611,7 +615,11 @@ function inTurn(
         run({
           adopts,
           store: (also) =>
-            own.storeRows(() => store(also), since, adopts === undefined ? undefined : table),
+            own.storeRows(
+              () => store(also),
+              since,
+              adopts && { isReset: adopts.some((it) => it.op === 'reset'), table }
+            ),
         }),
       betweenChunks
     );

@@ -259,6 +259,10 @@ export interface StoreAdmin {
    * Remove one project the user lost access to: its rows and the writes for its entities (the project
    * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. Stop
    * the project's sync feed first. It resolves and rejects as {@link evict} does.
+   *
+   * What depends on a row the store does not have, such as a comment whose task has not arrived, may be
+   * the project's and goes too, with the writes to it. Start the feed again afterwards, from a snapshot, for
+   * the rows of other projects among them. `applyChanges` rejects changes to their table until a `reset`.
    */
   evictProject(projectId: ProjectId): Promise<void>;
   /**

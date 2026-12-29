@@ -1267,7 +1267,12 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     await internalsOf(c).evict(async () => {
       ops.push('purge');
-      return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
+      return {
+        entities: [{ id: A, table: 'tasks' }],
+        incomplete: [],
+        intents: [],
+        namesProject: () => false,
+      };
     });
     held.resolve({ type: 'reject' });
     await inFlight;
@@ -1314,7 +1319,12 @@ describe('eviction while a flush is parked mid-submit', () => {
 
       await internalsOf(c).evict(async () => {
         ops.push('purge');
-        return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
+        return {
+          entities: [{ id: A, table: 'tasks' }],
+          incomplete: [],
+          intents: [],
+          namesProject: () => false,
+        };
       });
       held.resolve();
       await inFlight;

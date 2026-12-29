@@ -246,6 +246,11 @@ async function syncedOwners(
 
 /** What {@link evictedConflicts} ties to the evicted project. */
 export interface EvictedConflicts {
+  /**
+   * The {@link idKey}s of the rows without a synced row that says so, and that a write puts in another
+   * project alone, by table.
+   */
+  readonly elsewhere: ReadonlyMap<string, ReadonlyArray<string>>;
   /** Entities whose logged writes go, as the log spells them. */
   readonly entities: ReadonlyArray<EvictedEntity>;
   /** The conflicts whose intents go, whatever their entity. */
@@ -287,7 +292,9 @@ export async function evictedConflicts(
     id,
     record: isRecord(value) ? value : {},
   }));
-  if (conflicts.length === 0) return { entities: [], intents: [], unsynced: new Map() };
+  if (conflicts.length === 0) {
+    return { elsewhere: new Map(), entities: [], intents: [], unsynced: new Map() };
+  }
   const creates = (
     await tx.query<{ change: JsonRecord; id: string; table: string }>(
       `SELECT entity_table AS table, entity_id AS id, change FROM intents WHERE op = 'create'`
@@ -388,13 +395,22 @@ export async function evictedConflicts(
   // An entity whose synced row resolves is the caller's to evict: it read those rows itself.
   const isUnsyncedHere = ({ id, table }: { id: string; table: string }): boolean =>
     synced.get(table)?.has(idKey(id)) !== true && resolve(table, idKey(id)).has(project);
-  const unsynced = new Map(
-    [...tables].map((table) => {
-      const written = evidence.flatMap(({ owners }) => [...(owners.get(table)?.keys() ?? [])]);
-      return [table, written.filter((id) => isUnsyncedHere({ id, table }))] as const;
-    })
-  );
+  const elsewhere = new Map<string, string[]>();
+  const unsynced = new Map<string, string[]>();
+  for (const table of tables) {
+    const written = evidence.flatMap(({ owners }) => [...(owners.get(table)?.keys() ?? [])]);
+    const loose = written.filter((id) => synced.get(table)?.has(id) !== true);
+    elsewhere.set(
+      table,
+      loose.filter((id) => !resolve(table, id).has(project))
+    );
+    unsynced.set(
+      table,
+      loose.filter((id) => resolve(table, id).has(project))
+    );
+  }
   return {
+    elsewhere,
     entities: logged.filter(isUnsyncedHere).map(({ id, table }) => ({ id: asEntityId(id), table })),
     intents: conflicts.filter(goes).map(({ id }) => asIntentId(id)),
     unsynced,

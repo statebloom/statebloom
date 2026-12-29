@@ -118,8 +118,6 @@ export interface PlayOptions {
   /** Counts what the sequence reaches. */
   readonly coverage?: Coverage;
   readonly defect?: Defect;
-  /** Holds a revocation also to what it cannot attribute to a project (`KNOWN_GAPS`). */
-  readonly isStrict?: boolean;
 }
 
 /** The failure of an invariant. fast-check prints it below the seed and the shrunk sequence. */
@@ -227,7 +225,9 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^SELECT "id"::text AS id FROM "tasks" WHERE \("id"/,
   /^SELECT "id"::text AS id FROM "tasks" WHERE \("project_id"/,
   /^SELECT entity_id AS id .*\(entity_id = /,
-  /^SELECT entity_id AS id .*'project_id'/,
+  /^SELECT entity_id AS id FROM .*'project_id'/,
+  /^SELECT entity_id AS id, .*'project_id'/,
+  /^SELECT DISTINCT entity_id AS id, op/,
   /^SELECT entity_id AS id .*'task_id'/,
   /^SELECT id, entity_table AS table, .* conflict_snapshot/,
   /^SELECT DISTINCT entity_table/,
@@ -237,7 +237,8 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^SELECT d\."id"/,
   /^DELETE FROM intents WHERE \[entities\] RETURNING/,
   /^DELETE FROM intents WHERE .*\(id = /,
-  /^DELETE FROM "comments" WHERE \("task_id"/,
+  /^DELETE FROM "comments" WHERE \("task_id" IN/,
+  /^DELETE FROM "comments" WHERE \("task_id"::text IS/,
   /^DELETE FROM "projects" WHERE \("id"/,
   /^DELETE FROM "tasks" WHERE \("project_id"/,
   // The queries of the page.
@@ -259,6 +260,7 @@ const shapeOf = (sql: string): string =>
       / OR (?:false|\((?:"task_id"::text|change->>'task_id') = ANY\(\$::text\[\]\)\))/g,
       ''
     )
+    .replaceAll(/ AND NOT (?:false|\([^()]* = ANY\(\$::text\[\]\)\))/g, '')
     .replaceAll(
       /( OR )?\(entity_table = ANY\(\$::text\[\]\)\) AND \(entity_id = ANY\(\$::text\[\]\)\)/g,
       '[entities]'
@@ -332,10 +334,10 @@ class Run {
   private nextId = 0;
   /**
    * Entities of which the store holds neither a row nor a create: the feed took the row away or has not
-   * delivered it yet, or the user dismissed the refused create. A project's eviction cannot tell whose the
-   * writes to them are, nor what depends on them (the README's "What it cannot see", and `KNOWN_GAPS` in
-   * store-invariants.corpus.ts). The test holds it to those only when it is `isStrict`. A row that arrives
-   * ends it.
+   * delivered it yet, the create was not stored, or the user dismissed the refused one. A project's eviction
+   * cannot tell whose they are. It leaves the edits of such a task, and takes such a comment and those on such
+   * a task, whichever project they are of (the README's "What it cannot see" and "A row of unknown project").
+   * A row that arrives ends it.
    */
   private readonly orphans = new Set<string>();
   /** The requests to the server without an answer, oldest first. */
@@ -362,18 +364,16 @@ class Run {
   private readonly ids: IdScheme;
   private readonly coverage: Coverage;
   private readonly defect: Defect;
-  private readonly isStrict: boolean;
 
   constructor(
     engine: PgliteEngine,
     ids: IdScheme,
-    { coverage = emptyCoverage(), defect = {}, isStrict = false }: PlayOptions
+    { coverage = emptyCoverage(), defect = {} }: PlayOptions
   ) {
     this.engine = engine;
     this.ids = ids;
     this.coverage = coverage;
     this.defect = defect;
-    this.isStrict = isStrict;
     const createCore = createStoreCore<Fields, Table>({
       openEngine: () => Promise.resolve(this.faulty()),
       projections: [...TABLES.map((table) => this.projection(table)), this.capture()],
@@ -697,11 +697,12 @@ class Run {
     else this.save({ ...row, revision: row.revision + 1, title: `theirs ${(this.nextId += 1)}` });
   }
 
-  /** Whether a revocation is not held to what the store has of the entity. */
-  private isOrphan(entity: Entity): boolean {
-    return !this.isStrict && this.hasLostRow(entity);
+  /** Whether a revocation is not held to what the store has of the entity: the edits of a task. */
+  private isOrphan({ n, table }: Entity): boolean {
+    return table === 'tasks' && this.orphans.has(keyOf({ n, table }));
   }
 
+  /** Whether nothing in the store may say which project the entity is of. */
   private hasLostRow({ table, n, task }: Entity): boolean {
     return (
       this.orphans.has(keyOf({ n, table })) ||
@@ -733,6 +734,7 @@ class Run {
   ): boolean {
     const feed = this.feeds[table];
     let batch: RowChange[];
+    const omitted: string[] = [];
     if (feed.isBroken) {
       feed.isBroken = false;
       feed.rest = [];
@@ -754,12 +756,13 @@ class Run {
       const created = [...this.writes.values()]
         .filter((it) => it.op === 'create' && it.entity.table === table && this.applied.has(it.id))
         .map((it) => keyOf(it.entity));
-      for (const key of [...feed.seen, ...created]) if (!kept.has(key)) this.orphans.add(key);
+      omitted.push(...[...feed.seen, ...created].filter((key) => !kept.has(key)));
     }
     batch = batch.filter((it) => {
       const entity = this.entityOfChange(table, it);
       return entity === undefined || !this.revoking.has(entity.project);
     });
+    for (const key of omitted) this.orphans.add(key);
     for (const it of batch) {
       const entity = this.entityOfChange(table, it);
       if (entity === undefined) continue;
@@ -780,7 +783,8 @@ class Run {
         const entity = it.op === 'upsert' ? this.entityOfChange(table, it) : undefined;
         if (entity !== undefined) this.orphans.delete(keyOf(entity));
       }
-      // Its last word on a row counts.
+      // Its last word on a row counts, whatever a batch before it, stored meanwhile, said.
+      for (const key of omitted) this.orphans.add(key);
       for (const it of batch) {
         const entity = it.op === 'delete' ? this.entityOfChange(table, it) : undefined;
         if (entity !== undefined) this.orphans.add(keyOf(entity));
@@ -843,6 +847,10 @@ class Run {
         ts: this.nextId,
       },
     });
+    if (op === 'create') {
+      if (written.isStored) this.orphans.delete(keyOf(entity));
+      else if (!this.isShown(entity)) this.orphans.add(keyOf(entity));
+    }
     return written.isStored;
   }
 
@@ -940,12 +948,22 @@ class Run {
         return;
       }
       this.refusedRevocations.delete(scope);
-      if (scope === 'workspace') this.orphans.clear(); // nothing is left to tell apart
       for (const it of projects) this.revoked.add(it);
       for (const it of this.writes.values()) {
-        // A conflict that cannot be attributed to any project goes with every one, as the README says.
-        const isLoose = this.answered.get(it.id) === 'conflict' && this.hasLostRow(it.entity);
+        // What cannot be attributed to any project goes with every one, as the README says.
+        const isLoose =
+          this.hasLostRow(it.entity) &&
+          (it.entity.table === 'comments' || this.answered.get(it.id) === 'conflict');
         if (projects.includes(it.entity.project) || isLoose) it.removed ??= 'revoked';
+      }
+      if (scope === 'workspace') {
+        this.orphans.clear(); // nothing is left to tell apart
+        return;
+      }
+      for (const it of this.entities.values()) {
+        if (it.table !== 'comments' || !this.hasLostRow(it)) continue;
+        this.orphans.add(keyOf(it));
+        this.lacksComments = true;
       }
     });
     return true;
@@ -969,11 +987,18 @@ class Run {
     const { conflicts, intents, rejects } = this.coordinator.snapshot();
     const { rows: tasks } = await this.engine.query<{ id: unknown }>('SELECT id FROM tasks');
     const held = new Set(tasks.map(({ id }) => id));
-    // A comment without its task here cannot be told to be another project's, so it may go too.
+    const { rows: comments } = await this.engine.query<{ id: string }>(
+      `SELECT id::text AS id FROM comments
+       UNION SELECT entity_id FROM intents WHERE entity_table = 'comments' AND op = 'create'`
+    );
+    const known = new Set(comments.map(({ id }) => id));
+    // A comment without its task here cannot be told to be another project's, so it may go too. Nor can
+    // one with neither a row nor a create.
     const mine = [...this.entities.values()].filter(
       (it) =>
         !without.includes(it.project) &&
-        (it.task === undefined || held.has(this.idOf('tasks', it.task)))
+        (it.task === undefined ||
+          (held.has(this.idOf('tasks', it.task)) && known.has(String(this.idOf('comments', it.n)))))
     );
     const isMine = (table: string, id: unknown): boolean =>
       mine.some((it) => it.table === table && String(this.idOf(it.table, it.n)) === String(id));
@@ -1132,6 +1157,8 @@ class Run {
 
   // The sequence.
 
+  /** A revocation may have taken comments of the other project, which only a snapshot brings back. */
+  private lacksComments = false;
   private readonly refusedRevocations = new Set<Project | 'workspace'>();
 
   /** Boots the store and syncs two projects, with two tasks each and a comment on every task. */
@@ -1229,6 +1256,9 @@ class Run {
     if (pending > 0) {
       throw new Violation('unsent writes get sent', `${pending} still wait`, this.step);
     }
+    // The page starts the feed again after a revocation. Here it does so at the end alone, so that the
+    // sequence also delivers changes to a table that waits for a snapshot.
+    if (this.lacksComments) this.feeds.comments.isBroken = true;
     for (const table of TABLES) {
       const feed = this.feeds[table];
       while (feed.isBroken || feed.rest.length + feed.events.length > 0) {

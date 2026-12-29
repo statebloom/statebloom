@@ -572,11 +572,57 @@ describe('evictProject and rows on a task with no synced row', () => {
 
     const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
 
-    expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([ON_KEPT, ON_UNKNOWN]);
+    // The comment whose task nothing ties to a project may be the revoked one's.
+    expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([ON_KEPT]);
     expect(await idsLeft(engine, EDGES_OF_T2A)).toEqual([T2B, NEW_KEPT]);
-    expect(idsOf(evicted)).toEqual(expect.arrayContaining([NEW_EVICTED, ON_EVICTED]));
+    expect(idsOf(evicted)).toEqual(expect.arrayContaining([NEW_EVICTED, ON_EVICTED, ON_UNKNOWN]));
+    expect(evicted.incomplete).toEqual(['comments']);
     // The edit of the comment goes with it.
     expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM intents')).toEqual([NEW_KEPT]);
+    await engine.close();
+  });
+
+  it('deletes what names a task nothing ties to a project, and keeps what something does', async () => {
+    const engine = await seedDependents();
+    await engine.exec('ALTER TABLE comments ALTER task_id DROP NOT NULL;');
+    await engine.query(
+      `INSERT INTO comments (id, workspace_id, task_id, body) VALUES ($1, $2, NULL, 'on no task')`,
+      [NEW_EVICTED, WS]
+    );
+    const conflict = (table: string, entity: string, value: object): StoredWrite => ({
+      change: {},
+      entity,
+      revision: 1,
+      snapshot: { value },
+      table,
+    });
+    const TASK_BY_CONFLICT = '00000024-1111-4111-8111-111111111111';
+    const [CREATE_GONE, EDIT_GONE, ON_CONFLICTED, OF_NO_TASK, MOVED] = [
+      '00000041-1111-4111-8111-111111111111',
+      '00000042-1111-4111-8111-111111111111',
+      '00000043-1111-4111-8111-111111111111',
+      '00000044-1111-4111-8111-111111111111',
+      '00000045-1111-4111-8111-111111111111',
+    ] as const;
+    await storeWrites(engine, [
+      conflict('tasks', TASK_BY_CONFLICT, { project_id: PROJECT_KEPT }),
+      { change: { body: 'mine', task_id: UNKNOWN }, entity: CREATE_GONE, table: 'comments' },
+      { change: { body: 'mine' }, entity: EDIT_GONE, revision: 1, table: 'comments' },
+      {
+        change: { body: 'mine', task_id: TASK_BY_CONFLICT },
+        entity: ON_CONFLICTED,
+        table: 'comments',
+      },
+      { change: { body: 'mine' }, entity: OF_NO_TASK, table: 'comments' },
+      conflict('comments', MOVED, { task_id: T2A }),
+      { change: { body: 'mine' }, entity: MOVED, revision: 1, table: 'comments' },
+    ]);
+
+    await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+
+    expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([NEW_EVICTED, ON_KEPT]);
+    const left = await idsLeft(engine, 'SELECT DISTINCT entity_id AS id FROM intents ORDER BY id');
+    expect(left).toEqual([NEW_KEPT, TASK_BY_CONFLICT, ON_CONFLICTED, OF_NO_TASK, MOVED]);
     await engine.close();
   });
 
