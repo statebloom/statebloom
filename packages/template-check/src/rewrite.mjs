@@ -11,8 +11,11 @@
 //
 // where `$` is `TemplateChecks` of `@statebloom/view/element`. The values stay where they are, so they
 // keep their scope and what TypeScript narrowed, and a handler's parameter gets its type from the event.
+// A value in the text, `<b>${count}</b>`, becomes `$.child($.read((count)))`, which refuses a signal.
 // The names go into a function nobody calls. TypeScript reads its body last, when it knows the type of
 // the component the template belongs to; that component can be in the tag map itself.
+//
+// The elements that `defineView` makes get their entry on `HTMLElementTagNameMap` after the last line.
 //
 // Pure: `parsed` is what ast-grep found in the file, so no JavaScript is parsed here.
 
@@ -36,8 +39,12 @@ const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
  *   `text` is undefined when one `${…}` is the whole value
  * @typedef {{ name: string, at: number, foreign: boolean, attributes: Attribute[] }} Tag
  *   `foreign`: an element of SVG or MathML
- * @typedef {{ kind: string, name: string, tag: string, at: number, element: number, naming?: boolean }} Origin
- *   `naming`: the call is about the name, so an error means that it is unknown
+ * @typedef {{ kind: string, name: string, tag: string, at: number, element: number, naming?: boolean, value?: Range }} Origin
+ *   `naming`: the call is about the name, so an error means that it is unknown; `value`: what is inside
+ *   the `${…}`
+ * @typedef {{ key: string, start: number, value: string, variable: string | undefined }} View
+ *   a `defineView` call at `start` for the tag map: `key` and `value` are the member name and the
+ *   expression whose type is the class, as code; `variable`: the name to give the class first
  * @typedef {{ start: number, end: number, from: number, origin: Origin | undefined, copy: boolean }} Segment
  *   `copy`: the text is the source's own, at `from`; otherwise it was inserted there
  */
@@ -49,11 +56,13 @@ const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
  * @param {Range} markup
  * @param {readonly Range[]} values
  * @param {boolean} foreign whether the markup is inside an `<svg>` or a `<math>` already
- * @returns {Tag[]}
+ * @returns {{ tags: Tag[], texts: Range[] }} `texts` are the values outside every tag and comment
  */
 export function readTags(source, { start, end }, values, foreign) {
   /** @type {Tag[]} */
   const tags = [];
+  /** @type {Range[]} */
+  const texts = [];
   let at = start;
   let next = 0;
   const valueHere = () => {
@@ -66,12 +75,14 @@ export function readTags(source, { start, end }, values, foreign) {
     if (found !== undefined) at += found.length;
     return found;
   };
-  /** Move past the next match of `pattern`, or to the end of the markup. */
-  const skipPast = (pattern) => {
+  /** Move past the next match of `pattern`, or to the end of the markup. The values go to `into`. */
+  const skipPast = (pattern, into) => {
     while (at < end) {
       const value = valueHere();
-      if (value !== undefined) at = value.end;
-      else if (match(pattern) !== undefined) return;
+      if (value !== undefined) {
+        into?.push(value);
+        at = value.end;
+      } else if (match(pattern) !== undefined) return;
       else at++;
     }
   };
@@ -101,6 +112,7 @@ export function readTags(source, { start, end }, values, foreign) {
   while (at < end) {
     const value = valueHere();
     if (value !== undefined) {
+      texts.push(value);
       at = value.end;
       continue;
     }
@@ -137,6 +149,7 @@ export function readTags(source, { start, end }, values, foreign) {
         continue;
       }
       skipSpace();
+      /** @type {Pick<Attribute, 'text' | 'values'>} */
       let read = { text: '', values: [] };
       if (source[at] === '=') {
         at++;
@@ -148,19 +161,19 @@ export function readTags(source, { start, end }, values, foreign) {
     at++;
     if (closes) continue;
     tags.push(tag);
-    if (RAW_TEXT.test(name)) skipPast(new RegExp(`</${name}(?=[\\s/>])`, 'iy'));
+    if (RAW_TEXT.test(name)) skipPast(new RegExp(`</${name}(?=[\\s/>])`, 'iy'), texts);
   }
-  return tags;
+  return { tags, texts };
 }
 
 /**
  * @param {string} source
- * @param {{ templates: (Range & { foreign: boolean })[], strings: Range[], values: Range[], lives: Range[] }} parsed
+ * @param {{ templates: (Range & { foreign: boolean })[], strings: Range[], values: Range[], lives: Range[], views?: readonly View[] }} parsed
  *   `templates` are the tagged calls, `strings` every template literal, `values` every `${…}`, `lives`
  *   the `live` of a `live(…)` that is a whole value
  * @returns {{ text: string, segments: Segment[], tags: Tag[], bindings: (Range & { origin: Origin })[] }}
  */
-export function rewriteTemplates(source, { templates, strings, values, lives }) {
+export function rewriteTemplates(source, { templates, strings, values, lives, views = [] }) {
   /** @type {{ at: number, closes: boolean, depth: number, text: string, origin?: Origin }[]} */
   const edits = [];
   const bindings = [];
@@ -184,10 +197,13 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
     if (literal === undefined) continue;
     const own = (valuesOf.get(literal) ?? []).toSorted((a, b) => a.start - b.start);
     const markup = { start: literal.start + 1, end: literal.end - 1 };
-    const found = readTags(source, markup, own, template.foreign);
-    if (found.length === 0) continue;
+    const { tags: found, texts } = readTags(source, markup, own, template.foreign);
     const depth =
       2 * strings.filter(({ start, end }) => start < literal.start && end > literal.end).length;
+    for (const text of texts) {
+      wrapText(text, { name: '', tag: '', at: text.start, element: 0 }, depth);
+    }
+    if (found.length === 0) continue;
     const open = (text, origin) =>
       edits.push({ at: template.start, closes: false, depth, text, origin });
     open('(()=>{');
@@ -202,11 +218,13 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
         // lit reads `.`, `?` and `@` only before a value. In static markup they are part of the name.
         const sigil = bound.length === 0 ? undefined : /^[.?@]/.exec(name)?.[0];
         const kind = KINDS.get(sigil);
-        // The DOM types know no attribute of SVG or MathML.
-        if (tag.foreign && !tag.name.includes('-') && (kind === 'attribute' || kind === 'flag'))
-          continue;
-        const known = JSON.stringify(sigil === undefined ? name.toLowerCase() : name.slice(1));
         const its = origin(kind, name, at);
+        // The DOM types know no attribute of SVG or MathML.
+        if (tag.foreign && !tag.name.includes('-') && (kind === 'attribute' || kind === 'flag')) {
+          if (kind === 'attribute') for (const part of bound) wrapText(part, its, depth);
+          continue;
+        }
+        const known = JSON.stringify(sigil === undefined ? name.toLowerCase() : name.slice(1));
         open(`${CHECKS}.${kind}Name<${named}>({name:${known}});`, { ...its, naming: true });
         if (text === undefined)
           wrap(
@@ -225,11 +243,31 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
     edits.push({ at: template.end, closes: true, depth, text: ')' });
   }
 
-  function wrap(value, before, origin, depth) {
-    const inner = { start: value.start + 2, end: value.end - 1 };
-    bindings.push({ ...inner, origin });
-    edits.push({ at: inner.start, closes: false, depth: depth + 1, text: before, origin });
-    edits.push({ at: inner.end, closes: true, depth: depth + 1, text: '))', origin });
+  for (const { start, variable } of views) {
+    if (variable !== undefined) {
+      edits.push({ at: start, closes: false, depth: -1, text: `const ${variable} = ` });
+    }
+  }
+
+  function enclose({ start, end }, before, after, about, depth) {
+    const value = { start: start + 2, end: end - 1 };
+    const origin = { ...about, value };
+    edits.push({ at: value.start, closes: false, depth: depth + 1, text: before, origin });
+    edits.push({ at: value.end, closes: true, depth: depth + 1, text: after, origin });
+    return { ...value, origin };
+  }
+
+  /** A value whose place takes anything but a signal. What else `tsc` says inside it is about the code
+   * of the project, so it is no binding. */
+  function wrapText(value, about, depth) {
+    const origin = { ...about, kind: 'child' };
+    enclose(value, `${CHECKS}.child(${CHECKS}.read((`, ')))', origin, depth);
+  }
+
+  function wrap(value, before, about, depth) {
+    const inner = enclose(value, before, '))', about, depth);
+    const { origin } = inner;
+    bindings.push(inner);
     const live = lives.find(
       ({ start, end }) =>
         start >= inner.start && end <= inner.end && source.slice(inner.start, start).trim() === ''
@@ -261,5 +299,20 @@ export function rewriteTemplates(source, { templates, strings, values, lives }) 
     append(edit.text, edit.at, edit.origin, false);
   }
   append(source.slice(copied), copied, undefined, true);
+  if (views.length > 0) {
+    // An interface of its own for each: `tsc` compares the members of the map, also while it still works
+    // out the type of the class, and it can do that with an interface without looking into it.
+    const named = views.map((view) => ({ ...view, element: `__StatebloomElement${view.start}` }));
+    const entry = [
+      ...named.map(
+        ({ element, value }) =>
+          `interface ${element} extends __StatebloomElement<typeof ${value}> {}`
+      ),
+      'declare global { interface HTMLElementTagNameMap {',
+      ...named.map(({ element, key }) => `${key}: ${element};`),
+      '} }',
+    ];
+    append(`\n${entry.join('\n')}\n`, source.length, undefined, false);
+  }
   return { text, segments, tags, bindings };
 }

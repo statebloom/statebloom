@@ -1,4 +1,4 @@
-// template-diagnostics.mjs: the fixtures that prove `statebloom-templates` works, for two callers:
+// template-diagnostics.mjs: the fixtures that prove `statebloom-template-check` works, for two callers:
 //   - `create-statebloom-smoke`'s `template-diagnostics` step, in a real install outside this workspace;
 //   - scripts/statebloom-guards/templates.test.ts, against the package sources, in seconds.
 //
@@ -41,6 +41,9 @@ export const FINDING_ROWS = Object.freeze([
     markup: '<button type="button" disabled=${false}>always disabled</button>',
   },
   { rule: 'wrong-type', markup: '<p class="a ${{ b: true }}">object</p>' },
+  // A signal that is not called.
+  { rule: 'bare-signal-read', markup: '<p>${count}</p>' },
+  { rule: 'bare-signal-read', markup: '<p title="${count} left"></p>' },
   // Tags.
   { rule: 'unknown-tag', markup: '<sb-not-registered foo="bar"></sb-not-registered>' },
   { rule: 'missing-import', markup: '<my-theme-panel></my-theme-panel>' },
@@ -72,9 +75,11 @@ export const FINDING_ROWS = Object.freeze([
 /** Build the findings fixture and the `{ file, line, rule }` list (1-based lines) it must produce. */
 export function buildFindingsFixture() {
   const header = [
-    "import { html } from '@statebloom/view';",
+    "import { html, signal } from '@statebloom/view';",
     "import './acme-elements.js';",
     "import './color-field.js';",
+    '',
+    'const count = signal(0);',
     '',
     'export const findings = html`',
   ];
@@ -87,7 +92,7 @@ export function buildFindingsFixture() {
   return { source: lines.join('\n'), expected };
 }
 
-/** The `{ file, line, rule }` of each finding in the output of `statebloom-templates`. */
+/** The `{ file, line, rule }` of each finding in the output of `statebloom-template-check`. */
 export function parseTemplateFindings(output) {
   return [...output.matchAll(/^(.+?)\((\d+),\d+\): error ([a-z-]+): /gm)].map(
     ([, file, line, rule]) => ({ file: file.replaceAll('\\', '/'), line: Number(line), rule })

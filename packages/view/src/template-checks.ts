@@ -1,6 +1,6 @@
 // What a template may write on a tag, as types. No runtime code.
 //
-// `statebloom-templates` (packages/statebloom-lint-preset/templates) rewrites each binding of an html``
+// `statebloom-template-check` (packages/template-check) rewrites each binding of an html``
 // template as a call on `TemplateChecks` and lets `tsc` judge it. The types are here, beside the
 // declarations they read, so an element and the check of its templates change together.
 //
@@ -15,6 +15,7 @@
 //     event also reaches the elements around the one that fires it.
 import type { noChange, nothing } from 'lit-html';
 import type { DirectiveResult } from 'lit-html/directive.js';
+import type { ReadonlySignal } from './signals.js';
 
 // lit-html leaves this member out of its declarations. `DirectiveResult` is then an empty interface,
 // which every value fits, and a wrong one would pass as a directive.
@@ -212,6 +213,22 @@ type EventFor<K, N extends string> = N extends keyof DeclaredEvents<ElementFor<K
       ? Event
       : ValuesOfUnion<EventMaps, N>;
 
+// --- Text -----------------------------------------------------------------------------------------
+
+interface SignalNotCalled {
+  readonly signalNotCalled: true;
+}
+interface TextValue {
+  readonly signalNotCalled?: never;
+}
+/** Whether `T` can be a signal. `any` passes: nothing is known of it. The result is compared and never
+ * the value, so that a value whose type is a type parameter passes too. */
+type Read<T> = 0 extends 1 & T
+  ? TextValue
+  : T extends ReadonlySignal<unknown>
+    ? SignalNotCalled
+    : TextValue;
+
 /** An object, because TypeScript then names the nearest member of the union in its message. */
 interface OneOf<Names> {
   readonly name: Names;
@@ -224,6 +241,8 @@ export interface TemplateChecks {
   /** `<tag name=${value}>`. A boolean attribute is written `?name=`. */
   attribute<K, N>(value: Handled | typeof nothing | BoundText<K, AttributeValue<K, N>, N>): unknown;
   attributeName<K>(attribute: OneOf<keyof Attributes<K>>): void;
+  /** A value between the tags, given through `read`. A signal has to be called there. */
+  child(value: TextValue): unknown;
   /** `<tag @name=${value}>` */
   event<K, N extends string>(listener: Listener<EventFor<K, N>>): unknown;
   eventName<K>(
@@ -239,6 +258,7 @@ export interface TemplateChecks {
   /** `<tag .name=${value}>` */
   property<K, N>(value: Handled | PropertyValue<ElementFor<K>, N>): unknown;
   propertyName<K>(property: OneOf<keyof ElementFor<K>>): void;
+  read<T>(value: T): Read<T>;
   tag(tag: OneOf<TagName>): void;
   /** A value inside the text of an attribute. */
   text(value: Handled | Text | typeof nothing | null | undefined): unknown;

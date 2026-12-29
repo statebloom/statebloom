@@ -1,11 +1,11 @@
-// `statebloom-templates` against the package sources: what the docs teach gives no finding, and each
+// `statebloom-template-check` against the package sources: what the docs teach gives no finding, and each
 // planted mistake gives one. The same fixtures run in a real install in create-statebloom-smoke.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkTemplates } from '../../packages/statebloom-lint-preset/templates/check.mjs';
-import { rewriteTemplates } from '../../packages/statebloom-lint-preset/templates/rewrite.mjs';
+import { checkTemplates } from '../../packages/template-check/src/check.mjs';
+import { rewriteTemplates } from '../../packages/template-check/src/rewrite.mjs';
 import { codeBlocks } from '../lib/doc-code.mjs';
 import {
   buildFindingsFixture,
@@ -341,6 +341,230 @@ declare global { interface HTMLElementTagNameMap { 'my-volume': ElementOf<typeof
   });
 });
 
+describe('a signal that is not called', () => {
+  const counts = `import { computed, signal } from '@statebloom/view';
+export const count = signal(0);
+export const label = computed(() => \`\${count()} left\`);
+export const store = { count };
+`;
+  const found = (template: string) =>
+    check({
+      'src/counts.ts': counts,
+      'src/a.ts': `import { html, nothing } from '@statebloom/view';\nimport '@statebloom/ui';\nimport { count, label, store } from './counts.js';\nexport const a = html\`${template}\`;\nvoid [count, label, nothing, store];\n`,
+    });
+
+  it.each([
+    ['between the tags', '<p>${count}</p>'],
+    ['with no tag around it', '${label}'],
+    ['read from an object', '<p>${store.count}</p>'],
+    ['in one branch', '<p>${Math.random() ? count : nothing}</p>'],
+    ['in a template inside', '<ul>${[1].map((n) => html`<li>${n}: ${count}</li>`)}</ul>'],
+    ['as an attribute', '<p title=${label}></p>'],
+    ['in the text of an attribute', '<p title="${label}!"></p>'],
+    ['as an attribute of a component', '<sb-button label=${label}></sb-button>'],
+    ['as an attribute of SVG', '<svg><circle r=${count}></circle></svg>'],
+    ['in the text of a <title>', '<title>${label}</title>'],
+  ])('is SB201 %s, also when it is imported', (_place, template) => {
+    const findings = found(template);
+    expect(findings.map(({ line, rule }) => ({ line, rule }))).toEqual([
+      { line: 4, rule: 'bare-signal-read' },
+    ]);
+    expect(findings[0]!.message).toContain('[SB201]');
+  });
+
+  it('is reported at the signal, with the call to write', () => {
+    found('<p>${  count}</p>');
+    const [finding] = checkTemplates(join(project, 'tsconfig.json')).findings;
+    expect(finding).toMatchObject({
+      code: 'SB201',
+      column: 'export const a = html`<p>${  c'.length,
+    });
+    expect(finding!.message).toContain('`${count()}`');
+  });
+
+  it.each([
+    ['called', '<p title=${label()}>${count()}</p>'],
+    ['in a comment', '<!-- ${count} -->'],
+    ['given to a function', '<p>${String(count.peek())}</p>'],
+  ])('is no finding when it is %s', (_place, template) => {
+    expect(found(template)).toEqual([]);
+  });
+
+  it('is no finding for a value that could be anything', () => {
+    expect(
+      check({
+        'src/a.ts': `import { html, type Renderable } from '@statebloom/view';
+export const any = (value: any) => html\`<p>\${value}</p>\`;
+export const unknown = (value: unknown) => html\`<p>\${value}</p>\`;
+export const open = <T,>(value: T) => html\`<p>\${value}</p>\`;
+export const bound = <T extends Renderable>(value: T) => html\`<p>\${value}</p>\`;
+`,
+      })
+    ).toEqual([]);
+  });
+});
+
+describe('an element made with defineView', () => {
+  const options = `{
+  TAG,
+  props: { heading: '' },
+  properties: { rows: [] as readonly number[] },
+  events: { 'row-pick': eventType<{ row: number }>() },
+  state: () => ({}),
+  template: () => html\`<p></p>\`,
+}`;
+  const card = (define: string, tag = "tag: 'my-card'") =>
+    `import { defineView, eventType, html } from '@statebloom/view';\n${define.replace('OPTIONS', options.replace('TAG', tag))}\n`;
+  const use = (attributes: string, line = "import './card.js';") =>
+    `import { html } from '@statebloom/view';\n${line}\nexport const a = html\`<my-card ${attributes}></my-card>\`;\n`;
+  const right = 'heading="x" .rows=${[1]} @row-pick=${(event) => event.detail.row}';
+  const wrong = 'headng="x" .rows=${1} @row-pick=${(event) => event.detail.rwo}';
+  const rules = (files: Record<string, string>) => check(files).map(({ rule }) => rule);
+
+  it.each([
+    ['a variable', card('export const Card = defineView(OPTIONS);')],
+    ['a variable of its own module', card('const Card = defineView(OPTIONS);\nvoid Card;')],
+    ['a statement', card('defineView(OPTIONS);')],
+    ['the default export', card('export default defineView(OPTIONS);')],
+    [
+      'a constant tag',
+      card("const TAG = 'my-card';\nexport const Card = defineView(OPTIONS);", 'tag: TAG'),
+    ],
+    [
+      'a constant tag of that name',
+      card("const tag = 'my-card' as const;\nexport const Card = defineView(OPTIONS);", 'tag'),
+    ],
+    [
+      'a tag in an object',
+      card(
+        "const TAGS = { card: 'my-card' } as const;\nexport const Card = defineView(OPTIONS);",
+        'tag: TAGS.card'
+      ),
+    ],
+  ])('is checked with no declaration as %s', (_form, source) => {
+    expect(rules({ 'src/card.ts': source, 'src/use.ts': use(right) })).toEqual([]);
+    expect(rules({ 'src/card.ts': source, 'src/use.ts': use(wrong) })).toEqual([
+      'unknown-attribute',
+      'wrong-type',
+      'wrong-type',
+    ]);
+  });
+
+  it('has to be imported, also when its tag is a constant of another module', () => {
+    const files = {
+      'src/card.ts': card(
+        "import { CARD as TAG } from './tags.js';\nexport const Card = defineView(OPTIONS);",
+        'tag: TAG'
+      ),
+      'src/tags.ts': "export const CARD = 'my-card';\n",
+    };
+    expect(rules({ ...files, 'src/use.ts': use('') })).toEqual([]);
+    expect(rules({ ...files, 'src/use.ts': use('', '') })).toEqual(['missing-import']);
+  });
+
+  it('keeps the declaration a project wrote', () => {
+    const declared = `${card('export const Card = defineView(OPTIONS);')}declare global { interface HTMLElementTagNameMap { 'my-card': HTMLElement } }\n`;
+    expect(rules({ 'src/card.ts': declared, 'src/use.ts': use('.rows=${[1]}') })).toEqual([
+      'unknown-property',
+    ]);
+  });
+
+  it('can be used in its own template, and have a value of a form', () => {
+    expect(
+      rules({
+        'src/tree.ts': `import { defineView, html, nothing, type TemplateResult } from '@statebloom/view';
+import { formValue } from '@statebloom/view/forms';
+export const Tree = defineView({
+  tag: 'my-tree',
+  props: { depth: 0 },
+  formAssociated: formValue({ default: 0, isEmpty: (value) => value === 0 }),
+  state: (_inputs, { field }) => ({ field }),
+  template: ({ field }, { depth }): TemplateResult =>
+    html\`\${field.value()}\${depth() > 0 ? html\`<my-tree depth=\${depth() - 1} zz="x"></my-tree>\` : nothing}\`,
+});
+`,
+      })
+    ).toEqual(['unknown-attribute']);
+  });
+
+  it('says what to do when its type depends on itself', () => {
+    const findings = check({
+      'src/tree.ts': `import { defineView, html, nothing } from '@statebloom/view';
+export const Tree = defineView({
+  tag: 'my-tree',
+  props: { depth: 0 },
+  state: () => ({}),
+  template: (_state, { depth }) =>
+    html\`\${depth() > 0 ? html\`<my-tree depth=\${depth() - 1}></my-tree>\` : nothing}\`,
+});
+`,
+    });
+    expect(findings.map(({ line, rule }) => ({ line, rule }))).toEqual([
+      { line: 2, rule: 'unchecked' },
+      { line: 6, rule: 'unchecked' },
+    ]);
+    expect(findings[0]!.message).toContain('Give its template the return type TemplateResult');
+  });
+});
+
+describe('the command', () => {
+  const bin = join(REPO_ROOT, 'packages/template-check/bin/statebloom-template-check.mjs');
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [bin, ...args], { cwd: project, encoding: 'utf8' });
+
+  it('prints a finding as text and as JSON, with the same message', () => {
+    check({
+      'src/a.ts': example('${s}<p zz="x"></p>', 'const s = signal(0);\n').replace(
+        'html,',
+        'html, signal,'
+      ),
+    });
+    const text = run();
+    const json = run('--json');
+    expect([text.status, json.status]).toEqual([1, 1]);
+    const { findings, ...rest } = JSON.parse(json.stdout) as {
+      findings: { column: number; file: string; line: number; message: string; rule: string }[];
+    };
+    expect(rest).toEqual({ files: 1, templates: 1, version: 1 });
+    expect(findings).toEqual([
+      expect.objectContaining({
+        code: 'SB201',
+        file: 'src/a.ts',
+        line: 8,
+        rule: 'bare-signal-read',
+      }),
+      expect.not.objectContaining({ code: expect.anything() }),
+    ]);
+    expect(text.stdout.split('\n').slice(0, 2)).toEqual(
+      findings.map(
+        ({ column, file, line, message, rule }) =>
+          `${file}(${line},${column}): error ${rule}: ${message}`
+      )
+    );
+  });
+
+  it('exits 2 with nothing on stdout when it could not check', () => {
+    check({ 'src/a.ts': example('<p></p>') });
+    writeFileSync(join(project, 'src/a.ts'), 'export const = 1;\n');
+    for (const args of [['--json'], ['--nonsense'], ['--lsp', '--json'], ['-p', 'missing.json']]) {
+      const { status, stdout } = run(...args);
+      expect({ args, status, stdout }).toEqual({ args, status: 2, stdout: '' });
+    }
+  });
+});
+
+// The versions packages/template-check/README.md names.
+it.each(['typescript-5', 'typescript-6', 'typescript'])('checks with %s', (name) => {
+  const { expected, source } = buildFindingsFixture();
+  mkdirSync(join(project, 'node_modules'), { recursive: true });
+  symlinkSync(
+    join(REPO_ROOT, 'packages/template-check/node_modules', name),
+    join(project, 'node_modules/typescript')
+  );
+  const findings = check({ ...readmeFiles(README), [FIXTURE_FINDINGS_PATH]: source });
+  expect(findings.map(({ file, line, rule }) => ({ file, line, rule }))).toEqual(expected);
+});
+
 describe('markup', () => {
   it('is read as HTML reads it', () => {
     expect(
@@ -369,7 +593,7 @@ describe('markup', () => {
     expect(
       check({
         'src/a.ts': `import { html } from '@statebloom/view';
-// statebloom-templates-ignore: the element comes from a script of the host page
+// statebloom-template-check-ignore: the element comes from a script of the host page
 export const a = html\`<host-widget></host-widget>\`;
 export const b = html\`<host-widget></host-widget>\`;
 `,
@@ -395,7 +619,7 @@ describe('a line end other than a line feed', () => {
   it('keeps the ignore comment on the line above its finding', () => {
     expect(
       check({
-        'src/a.ts': `${head}export const s = '\u2028';\n// statebloom-templates-ignore\n${wrong}`,
+        'src/a.ts': `${head}export const s = '\u2028';\n// statebloom-template-check-ignore\n${wrong}`,
       })
     ).toEqual([]);
   });

@@ -9,7 +9,8 @@
       "@statebloom/ui",
       "@statebloom/router",
       "@statebloom/devtools",
-      "@statebloom/vite-hmr"
+      "@statebloom/vite-hmr",
+      "@statebloom/template-check"
     ]
   ],
   "access": "public",

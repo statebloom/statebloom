@@ -489,6 +489,28 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
+  packages/template-check:
+    dependencies:
+      '@ast-grep/cli':
+        specifier: '>=0.51.3'
+        version: 0.51.3
+      '@statebloom/view':
+        specifier: workspace:^0.1.0
+        version: link:../view
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.11
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      typescript-5:
+        specifier: npm:typescript@~5.9.3
+        version: typescript@5.9.3
+      typescript-6:
+        specifier: npm:typescript@~6.0.3
+        version: typescript@6.0.3
+
   packages/testing:
     devDependencies:
       '@types/node':
@@ -3789,6 +3811,16 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+  typescript@6.0.3:
+    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
@@ -6851,6 +6883,10 @@ snapshots:
       prelude-ls: 1.2.1
 
   typescript@5.6.1-rc: {}
+
+  typescript@5.9.3: {}
+
+  typescript@6.0.3: {}
 
   typescript@7.1.2:
     optionalDependencies:

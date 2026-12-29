@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/statebloom-guards/templates.mjs — checks the html`…` templates of this repository against the
-// types of the elements, with the tool an adopter gets (`statebloom-templates`, from
-// packages/statebloom-lint-preset): an unknown tag, attribute, property or event, and a value of the
+// types of the elements, with the tool an adopter gets (`statebloom-template-check`, from
+// packages/template-check): an unknown tag, attribute, property or event, and a value of the
 // wrong type.
 //
 // Usage: node scripts/statebloom-guards/templates.mjs   (pnpm run check:templates)
@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { transformSync } from 'esbuild';
-import { checkTemplates } from '../../packages/statebloom-lint-preset/templates/check.mjs';
+import { checkTemplates } from '../../packages/template-check/src/check.mjs';
 import { codeBlocks } from '../lib/doc-code.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { corpusOf } from '../lib/statebloom-prose.mjs';
@@ -90,6 +90,8 @@ function checkDocs(root) {
     join(dir, 'elements.ts'),
     ['ui', 'view/overlays', 'view/primitives', 'view/table', 'view/virtual-list']
       .map((entry) => `import '@statebloom/${entry}';\n`)
+      // The element of the page "Forms", which prints its source and then uses it.
+      .concat("import '../../examples/devtools-demo/src/docs/star-rating.js';\n")
       .join('')
   );
   const config = join(dir, 'tsconfig.json');
