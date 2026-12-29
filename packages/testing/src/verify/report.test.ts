@@ -12,6 +12,7 @@ import {
   parseOxlintUnix,
   parseTemplateOutput,
   parseTscOutput,
+  toVerifyDocument,
 } from './report.js';
 import type { BootReport, HelpLookup, RungResult } from './report.js';
 
@@ -32,6 +33,10 @@ describe('typecheck rung', () => {
       "src/verify-seed.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.\n";
     expect(parseTscOutput(output)).toEqual([
       {
+        code: 'TS2322',
+        column: 14,
+        file: 'src/verify-seed.ts',
+        line: 1,
         location: 'src/verify-seed.ts:1',
         message: "TS2322: Type 'string' is not assignable to type 'number'.",
         fix: 'Make the value and the declared type agree.',
@@ -58,6 +63,10 @@ describe('template rung', () => {
   it('names the template line, the rule and how to register or correct the tag', () => {
     const [finding, ...others] = parseTemplateOutput(report);
     expect(finding).toEqual({
+      column: 27,
+      file: 'src/verify-seed.ts',
+      line: 2,
+      rule: 'unknown-tag',
       location: 'src/verify-seed.ts:2',
       message:
         'unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
@@ -97,6 +106,13 @@ describe('lint rung', () => {
     expect(parsed?.errors).toHaveLength(1);
     const [error] = parsed?.errors ?? [];
     expect(error?.location).toBe('src/verify-seed.ts:3');
+    expect(error).toMatchObject({
+      code: 'SB201',
+      column: 31,
+      file: 'src/verify-seed.ts',
+      line: 3,
+      rule: 'bare-signal-read',
+    });
     expect(error?.fix).toContain('Write ${count()} instead of ${count}');
     expect(error?.fix).toContain('`npx --no statebloom-help SB201`');
     expect(error?.fix).toContain('property binding');
@@ -152,6 +168,10 @@ describe('lint rung', () => {
     const { errors, warnings } = parseOxlintUnix(output);
     expect(errors).toEqual([
       {
+        column: 3,
+        file: 'src/a.ts',
+        line: 2,
+        rule: 'eslint(no-debugger)',
         location: 'src/a.ts:2',
         message: 'eslint(no-debugger): `debugger` statement is not allowed',
         fix: "Change the line so eslint(no-debugger) no longer reports it; `npx --no oxlint .` prints the rule's help.",
@@ -188,6 +208,7 @@ describe('boot rung', () => {
     expect(notes).toEqual([]);
     expect(findings).toEqual([
       {
+        code: 'SB203',
         message: `${SB203} (2 times)`,
         fix: `${REWRITES.SB203} \`npx --no statebloom-help SB203\` prints the details.`,
       },
@@ -204,6 +225,7 @@ describe('boot rung', () => {
     const { findings } = bootFindings(report as BootReport, lookup);
     expect(findings).toEqual([
       {
+        code: 'SB107',
         message: `${SB107} TypeError: x is null`,
         fix: `${REWRITES.SB107} \`npx --no statebloom-help SB107\` prints the details.`,
       },
@@ -244,6 +266,8 @@ describe('boot rung', () => {
         '[SB101] <sb-todo-veiw> is in the page, and no custom element is registered for it.',
       ],
     ]);
+    expect(findings[0]?.file).toBe('src/app.ts');
+    expect(findings[1]).toMatchObject({ code: 'SB101', selector: 'sb-todo-veiw' });
     expect(findings[1]?.fix).toContain(REWRITES.SB101);
     expect(notExercised).toEqual([
       "boot: https://cdn.example/legacy.js was not loaded (only scripts in the app's own files are)",
@@ -282,6 +306,8 @@ describe('a11y rung', () => {
       },
     ]);
     expect(finding).toEqual({
+      rule: 'label',
+      selector: 'input',
       location: 'input',
       message: 'axe label: Form elements must have labels',
       fix:
@@ -370,10 +396,56 @@ describe('the report', () => {
     expect(lines.at(-1)).toBe('statebloom-verify: ok');
     expect(lines).toContain('  skip  browser    check browser');
   });
+
+  it('gives the same results as data, with the checks left to a person', () => {
+    const results: RungResult[] = [
+      pass('typecheck'),
+      {
+        ...pass('lint'),
+        status: 'fail',
+        findings: [
+          {
+            code: 'SB201',
+            file: 'src/a.ts',
+            line: 3,
+            location: 'src/a.ts:3',
+            message: 'm',
+            fix: 'f',
+          },
+        ],
+        notes: ['a warning'],
+        notExercised: ['lint: oxlint is not installed'],
+      },
+      { ...pass('boot'), rerun: '', status: 'not-run' },
+    ];
+    const document = toVerifyDocument(results);
+    expect(document).toMatchObject({ version: 1, ok: false, failedAt: 'lint' });
+    expect(document.steps[1]).toEqual({
+      name: 'lint',
+      status: 'fail',
+      rerun: 'check lint',
+      findings: [{ code: 'SB201', file: 'src/a.ts', line: 3, message: 'm', fix: 'f' }],
+      notes: ['a warning'],
+      notExercised: ['lint: oxlint is not installed'],
+    });
+    expect(document.steps[2]).not.toHaveProperty('rerun');
+    const listed = formatReport(results);
+    expect(document.handChecks).toHaveLength(5);
+    for (const { area, check } of document.handChecks) {
+      expect(listed).toContain(`  - a11y: ${area}. By hand: ${check}`);
+    }
+    expect(toVerifyDocument([pass('typecheck')])).toMatchObject({ ok: true });
+    expect(toVerifyDocument([pass('typecheck')])).not.toHaveProperty('failedAt');
+  });
 });
 
 describe('arguments', () => {
-  it('reads --browser and --root, and rejects anything else', () => {
+  it('reads --browser, --json and --root, and rejects anything else', () => {
+    expect(parseVerifyArgs(['--json'], '/work')).toEqual({
+      browser: false,
+      json: true,
+      root: '/work',
+    });
     expect(parseVerifyArgs(['--browser', '--root', 'app'], '/work')).toEqual({
       browser: true,
       root: '/work/app',

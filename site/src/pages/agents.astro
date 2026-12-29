@@ -29,6 +29,12 @@ const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
 await devSnapshot({ signal: 'count' });`;
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
+const TESTING_README_JSON = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#json-output',
+});
+const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
+  suffix: '#json-output-of-statebloom-help',
+});
 const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   suffix: '#using-statebloom-with-a-coding-agent',
 });
@@ -83,7 +89,8 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       such as <code>listbox</code>, lists the exports whose description mentions it, and
       <code>--list</code> lists every code. It reads <code>help-exports.json</code>, the export index
       that ships in the package and is written from the same declarations as the
-      <a href="/api-reference/">API reference</a>, and it needs no network.
+      <a href="/api-reference/">API reference</a>, and it needs no network. With <code>--json</code> the answer is
+      one <a href="#json">JSON document</a>.
     </li>
   </ul>
 
@@ -125,7 +132,8 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       fix. Its report lists what it could not check, and on every run the accessibility checks left to
       do by hand: keyboard operation, focus order, content that opens on interaction, other routes and
       the wording of alt text. <code>npm run verify -- --browser</code> also loads the dev server in
-      Chromium through Playwright.
+      Chromium through Playwright, and <code>npx --no statebloom-verify --json</code> prints the report as one
+      <a href="#json">JSON document</a>.
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
@@ -193,6 +201,34 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   <p>The corrected line, as the counter has it:</p>
   <CodeBlock lang="html" code={exchange.corrected} />
   <p><a href="/diagnostics/">Diagnostics</a> lists every code with its rewrite and a fix section.</p>
+
+  <h2 id="json">JSON output</h2>
+
+  <p>
+    <code>statebloom-verify</code>, <code>statebloom-help</code> and <code>statebloom-template-check</code> take
+    <code>--json</code>. Each then prints one JSON document and nothing else on stdout, and exits as it does without the
+    flag. <code>version</code> is <code>1</code> in all three. It changes when a field is removed or changes its meaning.
+  </p>
+  <ul>
+    <li>
+      <code>statebloom-verify --json</code>: <code>ok</code>, <code>failedAt</code>, the <code>steps</code> with
+      their <code>status</code> and <code>findings</code>, and in <code>handChecks</code> the accessibility checks left to a
+      person. A finding has <code>message</code> and <code>fix</code>, and <code>code</code>, <code>rule</code>,
+      <code>file</code>, <code>line</code>, <code>column</code> and <code>selector</code> when the step knows them.
+      <code>toolFailed</code> marks a tool that crashed or ran out of time.
+      (<a href={TESTING_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-help --json &lt;code|export&gt;</code>: <code>match</code> says whether the name was found
+      (<code>exact</code>, <code>description</code> or <code>none</code>). <code>diagnostics</code> and
+      <code>exports</code> have the facts of the text output, and <code>suggestions</code> has close names when nothing
+      matched. (<a href={VIEW_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-template-check --json</code>: the <code>findings</code> with <code>rule</code>, <code>file</code>,
+      <code>line</code>, <code>column</code>, <code>message</code> and, for a coded mistake, <code>code</code>.
+    </li>
+  </ul>
 
   <h2 id="snapshot">Read what a running page did</h2>
 
