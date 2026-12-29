@@ -52,7 +52,7 @@ const MAX_TABS = 6;
 const QUERIES = [
   { query: 'SB201', page: '/diagnostics/' },
   { query: 'keyedRepeat', page: '/templates/' },
-  { query: 'createLocalStore', page: '/api/local-first/functions/local-store/' },
+  { query: 'createLocalStore', page: '/api/store/functions/local-store/' },
 ];
 /** Pages whose header must carry the search box. */
 const PAGES = ['/', '/getting-started/', '/api/view/', '/404.html'];

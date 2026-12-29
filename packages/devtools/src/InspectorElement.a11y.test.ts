@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
-import type { InspectionSnapshot } from '@statebloom/local-first';
-import { StoreHandle } from '@statebloom/local-first';
+import type { InspectionSnapshot } from '@statebloom/store';
+import { StoreHandle } from '@statebloom/store';
 // Store wiring goes through the package's own store seam: storeSourceFromHandle assigned directly
 // onto the element's public, per-instance `storeSource` property.
 import { storeSourceFromHandle } from './store-source.js';

@@ -46,7 +46,7 @@ describe('the definition guard', () => {
     const file = join(root, rel);
     const text = readFileSync(file, 'utf8');
     expect(text).toContain(DEFINITION);
-    writeFileSync(file, text.replace(DEFINITION, 'StateBloom is a local-first UI toolkit.'));
+    writeFileSync(file, text.replace(DEFINITION, 'StateBloom is a small UI toolkit.'));
     const stale = await check(root);
     expect(stale.map(({ path }) => path)).toEqual([rel]);
     expect(readFileSync(file, 'utf8')).toBe(text);
@@ -58,7 +58,7 @@ describe('the definition guard', () => {
     const text = readFileSync(file, 'utf8');
     // Every use of DEFINITION after the import becomes a sentence of its own.
     const importEnd = text.indexOf("intro.mjs';") + "intro.mjs';".length;
-    const own = "'StateBloom is a local-first UI toolkit.'";
+    const own = "'StateBloom is a small UI toolkit.'";
     writeFileSync(
       file,
       text.slice(0, importEnd) + text.slice(importEnd).replaceAll(/\bDEFINITION\b/g, own)

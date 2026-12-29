@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
-import type {
-  CommandDefinition,
-  Intent,
-  ProjectionDelta,
-  ProjectionResult,
-  ProjectionSource,
-} from './index.js';
+import type { Intent, ProjectionDelta, ProjectionResult, ProjectionSource } from './index.js';
 
 // These contracts are types only. The tests below prove they are *consumable* — a
 // generic consumer drives an in-memory implementation with zero coupling to any engine
@@ -89,7 +83,7 @@ describe('ProjectionDelta', () => {
   });
 });
 
-describe('Intent + CommandDefinition', () => {
+describe('Intent', () => {
   it('an Intent carries branded ids and a lifecycle status', () => {
     const intent: Intent<{ status: string }> = {
       id: asIntentId('intent_1'),
@@ -102,30 +96,5 @@ describe('Intent + CommandDefinition', () => {
       ts: 0,
     };
     expect(intent.status).toBe('queued');
-  });
-
-  it('a CommandDefinition emits an Intent from projection context, never the DOM', () => {
-    const block: CommandDefinition<{ reason: string }> = {
-      id: 'task.block',
-      label: 'command.task.block',
-      auditLabel: 'task.status.blocked',
-      precondition: (ctx) => ctx.now >= 0,
-      execute: (ctx) => ({
-        id: asIntentId(`intent_${ctx.now}`),
-        entityTable: 'tasks',
-        entityId: ctx.target.id,
-        change: { status: 'blocked', reason: ctx.params.reason },
-        expectedRevision: ctx.target.revision,
-        auditLabel: 'task.status.blocked',
-        status: 'queued',
-        ts: ctx.now,
-      }),
-    };
-    const intent = block.execute({
-      now: 5,
-      target: { id: asEntityId('task_1'), revision: 2 },
-      params: { reason: 'waiting on api' },
-    });
-    expect(intent && intent.entityId).toBe('task_1');
   });
 });

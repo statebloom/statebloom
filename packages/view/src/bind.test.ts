@@ -145,7 +145,7 @@ describe('bindProjection', () => {
     list.destroy();
   });
 
-  // rAF is suspended for hidden/backgrounded tabs, but this is a sync-driven local-first app, so a
+  // rAF is suspended for hidden/backgrounded tabs, but this is a sync-driven app, so a
   // backgrounded tab keeps receiving deltas indefinitely. Buffering each delta until the suspended
   // frame fires would grow memory linearly with sync traffic while hidden, and the eventual flush
   // would run `coalesce()` over the entire accumulated batch. The binding folds each delta into a

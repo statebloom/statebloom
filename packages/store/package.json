@@ -1,7 +1,7 @@
 {
-  "name": "@statebloom/local-first",
+  "name": "@statebloom/store",
   "version": "0.1.0",
-  "description": "Local-first data for StateBloom: an in-memory intent-log store, and an experimental worker store on PGlite that syncs to your server.",
+  "description": "The data store of StateBloom: an in-memory intent-log store, and an experimental worker store on PGlite that syncs to your server.",
   "files": [
     "dist",
     "API.md",
@@ -19,7 +19,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statebloom/statebloom.git",
-    "directory": "packages/local-first"
+    "directory": "packages/store"
   },
   "private": true,
   "publishConfig": {

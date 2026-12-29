@@ -26,8 +26,8 @@ import {
   subscribeInspectable,
   type InspectableComponent,
 } from '@statebloom/view/dev';
-import type { InspectedIntent } from '@statebloom/local-first';
-import { InspectionSnapshot, StoreHandle, TraceEvent } from '@statebloom/local-first';
+import type { InspectedIntent } from '@statebloom/store';
+import { InspectionSnapshot, StoreHandle, TraceEvent } from '@statebloom/store';
 import { resourceUsage } from '@statebloom/observe';
 import type { StoreSource } from './store-source.js';
 import { createInspectionStore, type InspectionStore } from './createInspectionStore.js';

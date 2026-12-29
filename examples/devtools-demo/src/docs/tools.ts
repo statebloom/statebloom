@@ -1,7 +1,7 @@
 // The devtools sample of the docs site's Tools page (site/src/pages/tools.astro), a `docgen-example`
 // region (site/scripts/lib/doc-examples.mjs) the page prints as is. tools.test.ts checks that it
 // installs the panels.
-import type { LocalStore } from '@statebloom/local-first';
+import type { LocalStore } from '@statebloom/store';
 
 // Vite (and Vitest) define `import.meta.env.DEV`; this example package does not load Vite's client
 // types, so it declares the one field the sample reads, in the same shape as `vite/client`.

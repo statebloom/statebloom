@@ -1,6 +1,6 @@
-# @statebloom/local-first
+# @statebloom/store
 
-`@statebloom/local-first` is the data layer: a store in the page's memory with optimistic writes that sync to a server.
+`@statebloom/store` is the data layer: a store in the page's memory with optimistic writes that sync to a server.
 
 It holds the local store handle, the projection registry, the optimism-as-join intent machine, the
 write-path coordinator, the schema loader and sync. It contains no app-specific code, so any app
@@ -19,7 +19,7 @@ and what your server has to do.
 ## The worker store is experimental
 
 `createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction and everything in
-`@statebloom/local-first/internal` are experimental. `createLocalStore` is not: it has no worker
+`@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
 and no protocol.
 
 Any release may change:
@@ -50,12 +50,12 @@ This notice goes after one release that changes none of these.
 
 ## Two entry points
 
-| Entry point                        | For                                                                                                                                                                                             | Stability                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `@statebloom/local-first`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not. |
-| `@statebloom/local-first/internal` | A composition root wiring its own store worker: the default store core and `runStoreCore`, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction.   | Experimental: the seam below the worker store.                                   |
+| Entry point                  | For                                                                                                                                                                                             | Stability                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not. |
+| `@statebloom/store/internal` | A composition root wiring its own store worker: the default store core and `runStoreCore`, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction.   | Experimental: the seam below the worker store.                                   |
 
-`src/index.guard.test.ts` pins what the `@statebloom/local-first` entry exports: it fails when an
+`src/index.guard.test.ts` pins what the `@statebloom/store` entry exports: it fails when an
 export names an app entity, or when one of the deliberately excluded adapters or sources returns.
 The other two generic-core packages, `@statebloom/view` (signals + owned renderer) and `@statebloom/boundaries`
 (boundary contract types), sit alongside this one; together the three form the whole kernel.
@@ -67,11 +67,11 @@ Compatibility and deprecation expectations for this entry-point table are define
 
 The kernel's external runtime dependencies match `package.json`:
 
-- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/local-first/internal`).
-  An **optional peer dependency** (`^0.6.0`): only `@statebloom/local-first/internal`'s `openEngine` loads it, so
+- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/store/internal`).
+  An **optional peer dependency** (`^0.6.0`): only `@statebloom/store/internal`'s `openEngine` loads it, so
   install it yourself (`npm i @electric-sql/pglite`) if you import `/internal`; the root entry (`createLocalStore`,
-  the intent machine) never does and `npm i @statebloom/local-first` does not install it.
-- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/local-first/internal`).
+  the intent machine) never does and `npm i @statebloom/store` does not install it.
+- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/store/internal`).
 
 Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@statebloom/boundaries`) supply common types, observability hooks, and boundary contracts.
 
@@ -83,7 +83,7 @@ reconciles it with `project(entityId)`. Its readers subscribe to reactive cells 
 `@statebloom/view`, so it cannot create a signal itself:
 
 ```ts
-import { createLocalStore } from '@statebloom/local-first';
+import { createLocalStore } from '@statebloom/store';
 import { computed, signal } from '@statebloom/view';
 
 const store = createLocalStore<Todo>({ signalFactory: signal });
@@ -134,7 +134,7 @@ subscription ids as tags such as `‹entity 1›`, which stay the same until the
 since an id can be personal data. Projection names and statuses stay readable. `createStoreCore`'s
 `showRawIds: true` shows the ids: set it in development only. A core of your own is wrapped at its factory:
 `withTracing((emit, begin) => createCore(emit, begin), { sink })` (from
-`@statebloom/local-first/internal`) opens a `worker/<kind>` span for each request as a child of the
+`@statebloom/store/internal`) opens a `worker/<kind>` span for each request as a child of the
 request's `trace`, hands the core that span's context as the request's `trace`, and stamps the
 events the core emits for it, so the page's handling of a reply joins the same trace. The core calls
 `begin(req)` (`BeginRequest`) when it starts a request and runs the request it returns; the span
@@ -161,7 +161,7 @@ A missing or malformed `trace` yields no parent and never throws (`traceParent`)
 
 ## Boot timing
 
-A store core times its boot with `createBootTimer` (from `@statebloom/local-first/internal`): it
+A store core times its boot with `createBootTimer` (from `@statebloom/store/internal`): it
 marks `engine-ready` when the engine is open, `schema-loaded` when the boot schema is applied and
 `first-query` when the first query has returned, then sends `finish()`'s `BootTiming` (each phase's
 time since the timer started, and `totalMs`) as the `ready` event's `timing`. `createStoreCore` marks the
@@ -169,7 +169,7 @@ first two. The package sets no boot budget: your schema, engine and the devices 
 boot should cost, so measure them and check the timing in your core.
 
 ```ts
-import { createBootTimer } from '@statebloom/local-first/internal';
+import { createBootTimer } from '@statebloom/store/internal';
 
 const BUDGET_MS = 2000; // measured for this application, not a default
 
@@ -186,13 +186,13 @@ if (timing.totalMs > BUDGET_MS) {
 ## A store worker
 
 The synced store runs in a worker. `createStoreCore`, from
-`@statebloom/local-first/internal`, is everything such a worker needs but the parts that are yours: the
+`@statebloom/store/internal`, is everything such a worker needs but the parts that are yours: the
 schema, the tables, the projections and the way a write reaches your server. This is a complete one, for
 an application with notes. Its schema:
 
 ```ts
 // schema.ts
-import type { ClientSchema } from '@statebloom/local-first';
+import type { ClientSchema } from '@statebloom/store';
 
 export const schema = {
   entities: { notes: 'id' },
@@ -216,13 +216,13 @@ import {
   type EntityMutationAdapter,
   type EntityOverlayDescriptor,
   type ProjectionDefinition,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createQueryBuilder,
   createStoreCore,
   runStoreCore,
   type StoreRequest,
-} from '@statebloom/local-first/internal';
+} from '@statebloom/store/internal';
 import { schema } from './schema.js';
 
 interface NoteRow {
@@ -337,7 +337,7 @@ export const startStoreWorker = (): Worker =>
 
 ```ts
 // page.ts
-import { createStore } from '@statebloom/local-first';
+import { createStore } from '@statebloom/store';
 import type { schema } from './schema.js';
 import { startStoreWorker } from './start-store-worker.js';
 
@@ -417,7 +417,7 @@ into the page:
 
 ```ts
 // note-rows.ts
-import type { OptimisticProjection } from '@statebloom/local-first';
+import type { OptimisticProjection } from '@statebloom/store';
 
 export interface NoteRow {
   id: string;
@@ -439,7 +439,7 @@ The page passes it on, and uses the store as before:
 
 ```ts
 // page.ts
-import { createOptimisticStore } from '@statebloom/local-first';
+import { createOptimisticStore } from '@statebloom/store';
 import { noteRows } from './note-rows.js';
 import type { schema } from './schema.js';
 import { startStoreWorker } from './start-store-worker.js';
@@ -807,7 +807,7 @@ version and no migration.
 
 ```ts
 // schema.ts
-import type { ClientSchema } from '@statebloom/local-first';
+import type { ClientSchema } from '@statebloom/store';
 
 export const schema = {
   entities: { notes: 'id' },
@@ -862,7 +862,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 
 This section states what the package does and does not do when a write meets a server. Each claim
 names the code or test that proves it; paths are relative to `src/`. The same statement is on the
-docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-sync/).
+docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/).
 
 ### Conflict policy: the server decides, the client never merges
 
@@ -1079,7 +1079,7 @@ The package ships no server, no wire format and no transport. The application su
 ### Evicting a workspace or a project
 
 `createStoreCore` runs both evictions with the columns of its table map. A core of your own calls
-`revokeWorkspace` and `evictProject` from `@statebloom/local-first/internal`:
+`revokeWorkspace` and `evictProject` from `@statebloom/store/internal`:
 
 ```ts
 await revokeWorkspace({
@@ -1151,7 +1151,7 @@ the staged rows are deleted, and `applyChanges` rejects, for every table given t
 ### Showing it to the user
 
 This section is about `@statebloom/ui`, which ships two primitives for the states above. They take
-plain data and callbacks and do not import `@statebloom/local-first`; the write-path coordinator,
+plain data and callbacks and do not import `@statebloom/store`; the write-path coordinator,
 the worker store handle and `createLocalStore` fit their `store` option as they are. The
 `@statebloom/ui` README, "`rejectNotice` and `syncStatus`", has the details.
 
@@ -1172,7 +1172,7 @@ posted before it. Delivery stops when the listener is unsubscribed and when the 
 waiting `syncState()` then rejects (`client.sync-state.test.ts`).
 
 `createStoreCore` answers these reads. A core of your own does it with `createSyncStateFeed` from
-`@statebloom/local-first/internal`:
+`@statebloom/store/internal`:
 
 ```ts
 // Once `bootCoordinator` has returned `coordinator`:
@@ -1244,4 +1244,4 @@ turns it off.
 No concrete projection, mutation adapter, or schema is baked in. `SYNC_TABLES`, the client DDL, and
 every concrete projection (task-window, comments, risk-signals, …) are supplied by the consumer —
 an application's own bindings live in the application. This package imports no app
-code; `packages/local-first/src/index.guard.test.ts` enforces that mechanically.
+code; `packages/store/src/index.guard.test.ts` enforces that mechanically.

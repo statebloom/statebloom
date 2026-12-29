@@ -978,7 +978,7 @@ describe('docs-site-build-output', () => {
     'conformance',
     'conformance/features',
     'api/view',
-    'api/local-first',
+    'api/store',
     'api/boundaries',
     'api/core',
     'api/observe',
@@ -1800,22 +1800,22 @@ describe('size-budget', async () => {
 
   // Two exports, one much larger than the other: text that gzip cannot shrink to nothing.
   const bulk = Array.from({ length: 200 }, (_, i) => ((i + 1) * 2_654_435_761).toString(36));
-  const localFirstEntry = [
+  const storeEntry = [
     'export const small = () => 1;',
     `export const large = () => '${bulk.join('')}';`,
   ].join('\n');
-  const localFirstBudget = '{"entries": {".#small": 1000000}}';
+  const storeBudget = '{"entries": {".#small": 1000000}}';
 
   // A tree with every package's budget file, measured for real.
-  const budgetTree = (uiBudget: string, localFirst = localFirstBudget) =>
+  const budgetTree = (uiBudget: string, store = storeBudget) =>
     fixture({
-      'packages/local-first/package.json': JSON.stringify({
-        name: '@statebloom/local-first',
+      'packages/store/package.json': JSON.stringify({
+        name: '@statebloom/store',
         exports: { '.': { default: './dist/index.js' } },
         sideEffects: false,
       }),
-      'packages/local-first/dist/index.js': localFirstEntry,
-      'packages/local-first/size-budget.json': localFirst,
+      'packages/store/dist/index.js': storeEntry,
+      'packages/store/size-budget.json': store,
       'packages/view/package.json': JSON.stringify({
         name: '@statebloom/view',
         exports: { './signals': { default: './dist/signals.js' } },
@@ -1861,9 +1861,9 @@ describe('size-budget', async () => {
       '--root',
       budgetTree('{"entries": {"./input": 1}}', '{"entries": {".#small": 60, ".#large": 60}}'),
     ]);
-    expect(result.out).toContain('size-budget: @statebloom/local-first#small: budget too loose');
-    expect(result.out).toContain('size-budget: @statebloom/local-first#large: over budget');
-    expect(result.out).toContain('".#large" in packages/local-first/size-budget.json');
+    expect(result.out).toContain('size-budget: @statebloom/store#small: budget too loose');
+    expect(result.out).toContain('size-budget: @statebloom/store#large: over budget');
+    expect(result.out).toContain('".#large" in packages/store/size-budget.json');
   });
 
   it('cannot run on an export the entry point does not have', () => {
@@ -1873,7 +1873,7 @@ describe('size-budget', async () => {
     ]);
     expect(result.status).toBe(2);
     expect(result.out).toContain(
-      'packages/local-first/size-budget.json: @statebloom/local-first "." has no export "absent"'
+      'packages/store/size-budget.json: @statebloom/store "." has no export "absent"'
     );
   });
 

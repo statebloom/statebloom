@@ -14,7 +14,7 @@
 // `@statebloom/vite-hmr` makes the module its own hot-reload boundary. To add a component, create a
 // module like hello-counter.ts and import it here; nothing else needs editing.
 //
-// src/app.test.ts checks that `<sb-todo-view>` renders the store. The docs site's Local-first data
+// src/app.test.ts checks that `<sb-todo-view>` renders the store. The docs site's Data store
 // guide prints the code between the docgen-example markers.
 import { defineView, html, installUnregisteredElementCheck, skipLink } from '@statebloom/view';
 import './hello-counter';

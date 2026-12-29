@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { InspectionSnapshot } from '@statebloom/local-first';
-import { StoreHandle } from '@statebloom/local-first';
+import type { InspectionSnapshot } from '@statebloom/store';
+import { StoreHandle } from '@statebloom/store';
 import { createInspectionStore } from './createInspectionStore.js';
 
 const SNAP: InspectionSnapshot = { intents: [], conflicts: [], subscriptions: [], traces: [] };

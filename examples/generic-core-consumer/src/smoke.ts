@@ -1,14 +1,14 @@
 // generic-core-consumer: packaging smoke test for the generic-core ESM packages. It proves the
 // packaging shape, which is a different axis from examples/reference-consumer (that one proves
-// @statebloom/local-first's entity genericity for a non-task entity). Here we assert only that:
+// @statebloom/store's entity genericity for a non-task entity). Here we assert only that:
 //
 // 1. All three packages import and run from a workspace with no app coupling: the only
 //      cross-package imports below are @statebloom/view / @statebloom/boundaries /
-// @statebloom/local-first (+ the shared @statebloom/core id brands), never an application
+// @statebloom/store (+ the shared @statebloom/core id brands), never an application
 // package.
 //   2. Both the bare package root and the tree-shakeable subpath entries resolve
 //      (`@statebloom/view/signals`, `@statebloom/view/latency-budget`).
-//   3. The latency-budget instrumentation works end to end wrapping a real @statebloom/local-first
+//   3. The latency-budget instrumentation works end to end wrapping a real @statebloom/store
 //      operation.
 //
 // The imports below are what the smoke test checks: if the exports maps or the built
@@ -16,7 +16,7 @@
 
 import { signal, effect } from '@statebloom/view/signals'; // subpath entry: proves granular resolution
 import { measureBudget, type BudgetReport } from '@statebloom/view/latency-budget'; // subpath entry
-import { createProjectionRegistry, type ProjectionRegistry } from '@statebloom/local-first'; // package root
+import { createProjectionRegistry, type ProjectionRegistry } from '@statebloom/store'; // package root
 import type { ProjectionResult, ProjectionSource, Unsubscribe } from '@statebloom/boundaries'; // types-only
 
 /** Panel-open ideal budget in milliseconds, expressed as runtime data. */
@@ -49,7 +49,7 @@ export function makeInMemorySource<Row>(rows: readonly Row[]): ProjectionSource<
   };
 }
 
-/** (3) A real @statebloom/local-first operation wrapped in the latency-budget gate, showing the
+/** (3) A real @statebloom/store operation wrapped in the latency-budget gate, showing the
  *  instrumentation as working example code, not just a unit test. `reports`
  *  collects the measurement the way a production telemetry sink would. */
 export function buildRegistryWithinBudget(reports: BudgetReport[] = []): ProjectionRegistry {

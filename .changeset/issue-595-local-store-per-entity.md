@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 `createLocalStore` keeps its writes apart by entity. A write no longer costs more with more other

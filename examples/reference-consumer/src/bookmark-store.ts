@@ -1,14 +1,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The reference consumer's store: what a second app gives the default store core. An app has one such
 // module, which its store worker loads (store.worker.ts). It builds on
-// `@statebloom/local-first/internal`, the documented seam with the store core and the query builder;
-// feature code and the write path use the stable `@statebloom/local-first` barrel (see bookmark-app.ts).
+// `@statebloom/store/internal`, the documented seam with the store core and the query builder;
+// feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
 // reaches its server. Booting, sync, eviction and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { optimisticEntity } from '@statebloom/local-first';
+import { optimisticEntity } from '@statebloom/store';
 import type {
   CoordinatorProjectionDefinition,
   MutationSender,
@@ -16,14 +16,14 @@ import type {
   ProjectionResult,
   ProjectionWindow,
   WritePathCoordinator,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createQueryBuilder,
   createStoreCore,
   type PgliteEngine,
   type StoreSession,
   type StoreTables,
-} from '@statebloom/local-first/internal';
+} from '@statebloom/store/internal';
 import {
   bookmarkOverlay,
   BOOKMARK_OVERLAY_COLUMNS,

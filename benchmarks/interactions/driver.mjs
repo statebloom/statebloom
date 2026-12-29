@@ -69,7 +69,7 @@ const INPUTS = {
 export function buildPackages() {
   const built = spawnSync(
     'pnpm',
-    ['--filter', '@statebloom/ui...', '--filter', '@statebloom/local-first...', 'run', 'build'],
+    ['--filter', '@statebloom/ui...', '--filter', '@statebloom/store...', 'run', 'build'],
     { cwd: REPO_ROOT, stdio: 'inherit' }
   );
   if (built.status !== 0) throw new Error('building the packages failed');

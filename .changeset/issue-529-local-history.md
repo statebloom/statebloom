@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 The newest step of a `createLocalStore` history shows the same field values as `project()` (#529).

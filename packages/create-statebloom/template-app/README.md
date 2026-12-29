@@ -5,8 +5,8 @@ tasks you can filter and sort, a dialog that edits one, a save that takes time a
 page, and a theme the user chooses. It uses ready-made components, a router and a local store, and it
 has no sign-in and no real server.
 
-The worker store of `@statebloom/local-first` is experimental:
-[what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental).
+The worker store of `@statebloom/store` is experimental:
+[what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental).
 This app uses `createLocalStore`, which is not.
 
 ## Run it
@@ -97,7 +97,7 @@ Cloudflare Pages and Netlify read. On another host, set the same header yourself
 
 - [Components](https://docs.statebloom.dev/components/): what `@statebloom/ui` has, with live demos.
 - [Routing](https://docs.statebloom.dev/routing/), [forms](https://docs.statebloom.dev/forms/) and
-  [local-first data](https://docs.statebloom.dev/local-first-data/).
+  [data store](https://docs.statebloom.dev/data-store/).
 - [Editor support](https://docs.statebloom.dev/editor-support/): the template check in your editor, and
   how to declare your own elements for it.
 - `AGENTS.md` and `.agents/skills/statebloom/`: the rules for a coding agent that works here.

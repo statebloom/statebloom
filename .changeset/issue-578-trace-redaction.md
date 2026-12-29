@@ -1,6 +1,6 @@
 ---
 '@statebloom/observe': minor
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 `redact` now tags numbers and bigints by default, so a phone or account number no longer reaches a trace or an inspection snapshot. A number stays only when it is a direct member of the params, is named `changes`, `count`, `deltas`, `end`, `limit`, `offset` or `start`, and is an integer from 0 to 10,000,000. The main-thread durations from `observeMainThread` stay readable.

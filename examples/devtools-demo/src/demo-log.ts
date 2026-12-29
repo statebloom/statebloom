@@ -3,7 +3,7 @@
 // intents are enough to show both time-travel (stepping through history) and the projection
 // inspector (multiple tracked entities at once) without a real backend.
 import { asEntityId, asIntentId } from '@statebloom/core';
-import { createIntent, createLog, submit, type IntentLog } from '@statebloom/local-first';
+import { createIntent, createLog, submit, type IntentLog } from '@statebloom/store';
 
 export interface DemoTask {
   readonly status: string;

@@ -25,7 +25,7 @@
 //     drain finishes, then rethrows (several errors as an `AggregateError`, as `flush()` does).
 //   - The drain is not capped, unlike `flush()`'s `MAX_FLUSH_WAVES`: downstream effects that
 //     dispatch unconditionally loop forever, and that is the caller's bug.
-//   - Do not convert `packages/local-first/src/intent/machine.ts` to this; it is pure by design.
+//   - Do not convert `packages/store/src/intent/machine.ts` to this; it is pure by design.
 //   - Known limitation: `getNodeName(state)` is `undefined` even with `options.name`, because
 //     `state` is a `readonly()` view. Pinned by a test.
 //

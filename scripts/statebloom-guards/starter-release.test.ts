@@ -97,7 +97,7 @@ describe('starter-release', () => {
     const root = resolve(HERE, '../..');
     const carried = starterPackages(readWorkspaceManifests(root), readTemplates(root));
     // view and its own dependencies are the bundle; the others are named by a template.
-    for (const name of ['view', 'observe', 'core', 'ui', 'router', 'local-first', 'testing']) {
+    for (const name of ['view', 'observe', 'core', 'ui', 'router', 'store', 'testing']) {
       expect(carried, name).toContain(`@statebloom/${name}`);
     }
     expect(carried).toContain('statebloom-lint-preset');

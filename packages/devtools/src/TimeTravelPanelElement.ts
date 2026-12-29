@@ -24,7 +24,7 @@
 //                  fabricates a projected value it was not sent.
 import { HTMLElementBase } from './html-element-base.js';
 import { html, nothing, render, styleProperties } from '@statebloom/view';
-import { logAtStep, project, type IntentLog, type ProjectedEntity } from '@statebloom/local-first';
+import { logAtStep, project, type IntentLog, type ProjectedEntity } from '@statebloom/store';
 import {
   entitiesInLog,
   type FullIntentLogSource,

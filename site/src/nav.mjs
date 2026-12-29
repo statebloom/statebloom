@@ -53,7 +53,7 @@ export const NAV = [
   {
     group: 'Guides',
     pages: [
-      { href: '/local-first-data/', title: 'Local-first data' },
+      { href: '/data-store/', title: 'Data store' },
       { href: '/routing/', title: 'Routing' },
       { href: '/testing/', title: 'Testing components' },
       {
@@ -112,7 +112,7 @@ export const NAV = [
       { href: '/diagnostics/', title: 'Diagnostics' },
       { href: '/glossary/', title: 'Glossary' },
       { href: '/security/', title: 'Security model' },
-      { href: '/local-first-sync/', title: 'Sync Policy' },
+      { href: '/sync-policy/', title: 'Sync Policy' },
       { href: '/editor-support/', title: 'Editor Support' },
     ],
   },

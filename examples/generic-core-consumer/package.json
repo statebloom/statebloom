@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "Isolated packaging smoke test for the generic-core ESM packages: imports @statebloom/view, @statebloom/boundaries, and @statebloom/local-first via their built dist output — bare and tree-shakeable subpath specifiers — with no app coupling.",
+  "description": "Isolated packaging smoke test for the generic-core ESM packages: imports @statebloom/view, @statebloom/boundaries, and @statebloom/store via their built dist output — bare and tree-shakeable subpath specifiers — with no app coupling.",
   "main": "./dist/smoke.js",
   "types": "./dist/smoke.d.ts",
   "scripts": {
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@statebloom/core": "workspace:*",
-    "@statebloom/local-first": "workspace:*",
+    "@statebloom/store": "workspace:*",
     "@statebloom/boundaries": "workspace:*",
     "@statebloom/view": "workspace:*"
   },

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import { asEntityId } from '@statebloom/core';
-import { createLocalStore, plainSignalFactory } from '@statebloom/local-first';
+import { createLocalStore, plainSignalFactory } from '@statebloom/store';
 import { localStoreIntentLogSource, type IntentLogSource } from './intent-log-source.js';
 import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
 

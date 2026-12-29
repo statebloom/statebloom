@@ -1,7 +1,7 @@
 // The unit tests CI must keep (.github/workflows/ci.yml). The ruleset of `main` requires the check
 // "Unit tests" by name, and a skipped required check counts as passing. So the job of that name always
-// runs, needs every job with unit tests, and fails unless each passed or the local-first job was skipped
-// because the `changes` job said so. The local-first package is the only one the other job leaves out,
+// runs, needs every job with unit tests, and fails unless each passed or the store job was skipped
+// because the `changes` job said so. The store package is the only one the other job leaves out,
 // so no test of a package, a new one included, is in neither. The rerun workflow leaves the gathering
 // job out of the jobs that ran, or one job without a runner would keep the run from its rerun.
 import { spawnSync } from 'node:child_process';
@@ -30,9 +30,7 @@ describe('the required unit tests of CI', () => {
 
   it('are gathered by a job that always runs, under the name the ruleset requires', () => {
     expect(required.keys).toContain('name: Unit tests');
-    expect(required.keys).toContain(
-      'needs: [changes, unit-tests-packages, unit-tests-local-first]'
-    );
+    expect(required.keys).toContain('needs: [changes, unit-tests-packages, unit-tests-store]');
     expect(required.optional).toEqual(['if: ${{ always() }}']);
   });
 
@@ -40,13 +38,13 @@ describe('the required unit tests of CI', () => {
     const packages = job('unit-tests-packages');
     expect(packages.optional).toEqual([]);
     expect(packages.lines).toContain(
-      "- run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test"
+      "- run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/store' run test"
     );
-    const localFirst = job('unit-tests-local-first');
-    expect(localFirst.keys).toContain('needs: changes');
-    expect(localFirst.optional).toEqual(["if: ${{ needs.changes.outputs.local_first == 'true' }}"]);
-    expect(localFirst.lines).toContain('- run: pnpm --filter @statebloom/local-first run test');
-    expect(job('changes').lines).toContain('local_first: ${{ steps.scope.outputs.local_first }}');
+    const store = job('unit-tests-store');
+    expect(store.keys).toContain('needs: changes');
+    expect(store.optional).toEqual(["if: ${{ needs.changes.outputs.store_tests == 'true' }}"]);
+    expect(store.lines).toContain('- run: pnpm --filter @statebloom/store run test');
+    expect(job('changes').lines).toContain('store_tests: ${{ steps.scope.outputs.store_tests }}');
   });
 
   it('are left out of the jobs whose failure stops a rerun, and the gathered ones are not', () => {
@@ -58,29 +56,24 @@ describe('the required unit tests of CI', () => {
   // The runners have jq. A machine without it leaves these out.
   const hasJq = spawnSync('jq', ['--version']).status === 0;
   const script = required.lines.slice(required.lines.indexOf('run: |') + 1).join('\n');
-  const passed = { packages: 'success', localFirst: 'success', changes: 'success' };
+  const passed = { packages: 'success', store: 'success', changes: 'success' };
   it.skipIf(!hasJq).each([
     ['passes when every job passed', passed, 'true', true],
-    ['passes when local-first was skipped on purpose', { localFirst: 'skipped' }, 'false', true],
-    [
-      'fails when local-first was skipped although affected',
-      { localFirst: 'skipped' },
-      'true',
-      false,
-    ],
-    ['fails when local-first failed', { localFirst: 'failure' }, 'true', false],
-    ['fails when local-first was cancelled', { localFirst: 'cancelled' }, 'true', false],
+    ['passes when store was skipped on purpose', { store: 'skipped' }, 'false', true],
+    ['fails when store was skipped although affected', { store: 'skipped' }, 'true', false],
+    ['fails when store failed', { store: 'failure' }, 'true', false],
+    ['fails when store was cancelled', { store: 'cancelled' }, 'true', false],
     ['fails when the packages failed', { packages: 'failure' }, 'true', false],
     ['fails when the packages were cancelled', { packages: 'cancelled' }, 'true', false],
     [
       'fails when the packages were skipped',
-      { localFirst: 'skipped', packages: 'skipped' },
+      { store: 'skipped', packages: 'skipped' },
       'false',
       false,
     ],
     [
       'fails when the changes job failed',
-      { changes: 'failure', localFirst: 'skipped' },
+      { changes: 'failure', store: 'skipped' },
       undefined,
       false,
     ],
@@ -88,11 +81,11 @@ describe('the required unit tests of CI', () => {
     const results = { ...passed, ...changed };
     const RESULTS = JSON.stringify({
       changes: {
-        outputs: affected === undefined ? {} : { local_first: affected },
+        outputs: affected === undefined ? {} : { store_tests: affected },
         result: results.changes,
       },
       'unit-tests-packages': { outputs: {}, result: results.packages },
-      'unit-tests-local-first': { outputs: {}, result: results.localFirst },
+      'unit-tests-store': { outputs: {}, result: results.store },
     });
     const { status } = spawnSync('bash', ['-e', '-c', script], {
       env: { ...process.env, RESULTS },

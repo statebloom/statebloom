@@ -1,4 +1,4 @@
-// The worker store of `@statebloom/local-first` is experimental, and every place that introduces the
+// The worker store of `@statebloom/store` is experimental, and every place that introduces the
 // package says so (#587). The one text that says what may change is the package README's; the others
 // carry one line and a link to it. This fails when a place loses the status or the link. Remove it
 // with the notice. Each case reads the committed files.
@@ -27,23 +27,23 @@ const SKILL = '.agents/skills/statebloom/SKILL.md';
 const PAGES = 'site/src/pages';
 
 const PLACES: readonly Place[] = [
-  { path: 'packages/local-first/package.json', part: ['"description"', '\n'], unlinked: true },
+  { path: 'packages/store/package.json', part: ['"description"', '\n'], unlinked: true },
   {
-    path: 'packages/local-first/README.md',
+    path: 'packages/store/README.md',
     part: ['## The worker store is', '## Two entry points'],
     unlinked: true,
   },
   {
-    path: 'packages/local-first/README.md',
+    path: 'packages/store/README.md',
     part: ['## Two entry points', '## External dependencies'],
     unlinked: true,
   },
-  { path: 'packages/local-first/CHANGELOG.md' },
+  { path: 'packages/store/CHANGELOG.md' },
   { path: 'README.md' },
   { path: `${PAGES}/comparison.astro`, part: ['<td>Ships a local data store</td>', '</tr>'] },
   { path: `${PAGES}/comparison.astro`, part: ['id="not-database"', 'id="not-framework"'] },
-  { path: `${PAGES}/local-first-data.astro` },
-  { path: `${PAGES}/local-first-sync.astro` },
+  { path: `${PAGES}/data-store.astro` },
+  { path: `${PAGES}/sync-policy.astro` },
   { path: `${PAGES}/api-reference.astro` },
   { path: `${PAGES}/index.astro` },
   { path: `${PAGES}/getting-started.astro` },

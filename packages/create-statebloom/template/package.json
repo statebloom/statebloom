@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@statebloom/core": "^0.1.0",
-    "@statebloom/local-first": "^0.1.0",
+    "@statebloom/store": "^0.1.0",
     "@statebloom/view": "^0.1.0"
   },
   "devDependencies": {

@@ -63,7 +63,7 @@ script runs, and markup inside it stays as ADR-0017 describes.
 ### The names follow the purpose
 
 StateBloom and its store are not called "local-first". Readers take that as a promise that an application
-works offline, and it does not. The package `@statebloom/local-first` becomes `@statebloom/store` before the
+works offline, and it does not. The package is `@statebloom/store`, renamed before the
 first release (#1011).
 
 ## Consequences

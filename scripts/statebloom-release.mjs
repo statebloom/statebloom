@@ -19,9 +19,9 @@
 //      and with lifecycle scripts off (`pnpm_config_ignore_scripts`), so it publishes the output
 //      step 1 built and checked. `changeset publish` publishes the packages of one dependency
 //      level in parallel, and it orders levels by run-time dependencies only: `@statebloom/view`
-//      and `@statebloom/local-first` share a level although local-first's build type-checks
+//      and `@statebloom/store` share a level although store's build type-checks
 //      against view's `dist/`, so running each `prepack` there would race view's `clean-dist`
-//      against local-first's build. Step 1 builds in `PUBLIC_PACKAGES` order, one at a time.
+//      against store's build. Step 1 builds in `PUBLIC_PACKAGES` order, one at a time.
 //
 // Under pnpm, `changeset publish` publishes each package with `pnpm publish`. Inside GitHub Actions
 // with `id-token: write`, `pnpm publish` exchanges the job's OIDC token for a short-lived npm token

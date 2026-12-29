@@ -59,7 +59,7 @@ const repoRoot = join(__dirname, '..');
 // (`site/scripts/gen-api-reference.mjs`'s `PACKAGES` list).
 const DOCS_BUNDLE_PACKAGES = [
   '@statebloom/view',
-  '@statebloom/local-first',
+  '@statebloom/store',
   '@statebloom/boundaries',
   '@statebloom/core',
   '@statebloom/observe',
@@ -580,7 +580,7 @@ async function closureImportSmoke(scratchRoot, tarballPaths) {
   );
 
   const smokeSource = `import { signal } from '@statebloom/view';
-import { stepCount } from '@statebloom/local-first';
+import { stepCount } from '@statebloom/store';
 // Proves a packed subpath, a SEPARATE package.json exports entry from the root import above, resolves
 // both its ESM output and its TypeScript declarations from the real npm-installed tarball, not just
 // from the workspace. Both entries hand out one signal implementation.
@@ -601,7 +601,7 @@ if (runtimeValue !== 41) {
   throw new Error(\`@statebloom/view signal produced \${runtimeValue}, expected 41\`);
 }
 if (typeof stepCount !== 'function') {
-  throw new Error(\`@statebloom/local-first stepCount is \${typeof stepCount}, expected function\`);
+  throw new Error(\`@statebloom/store stepCount is \${typeof stepCount}, expected function\`);
 }
 if (typeof keyedMap !== 'function' || subpathSignal !== signal) {
   throw new Error(
@@ -640,7 +640,7 @@ if (lintPreset?.rules?.['typescript/no-explicit-any'] !== 'warn') {
   throw new Error(\`statebloom-lint-preset's preset is \${JSON.stringify(lintPreset)}\`);
 }
 console.log(\`[smoke] @statebloom/view signal -> \${runtimeValue}\`);
-console.log(\`[smoke] @statebloom/local-first stepCount -> \${typeof stepCount}\`);
+console.log(\`[smoke] @statebloom/store stepCount -> \${typeof stepCount}\`);
 console.log(
   \`[smoke] @statebloom/view/signals keyedMap/signal -> \${typeof keyedMap}/\${typeof subpathSignal}\`
 );

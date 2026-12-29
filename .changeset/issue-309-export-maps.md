@@ -1,6 +1,6 @@
 ---
 '@statebloom/core': patch
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 'statebloom-lint-preset': patch
 '@statebloom/observe': minor
 ---

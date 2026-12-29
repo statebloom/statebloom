@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 `evictProject` compares an id only with the ids of the table it refers to. With integer ids, revoking

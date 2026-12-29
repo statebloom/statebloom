@@ -10,7 +10,7 @@
 //   - `pnpm smoke:create-statebloom` (scripts/create-statebloom-smoke.mjs), which then installs,
 //     builds, lints, tests and runs the project.
 // Packing is `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
-// `@statebloom/local-first` and `@statebloom/observe` to installable pinned versions.
+// `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -22,11 +22,11 @@ export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // The internal packages the install of either project can reach: the declared @statebloom/* and
 // statebloom-lint-preset dependencies plus their workspace-internal dependencies
-// (@statebloom/boundaries and @statebloom/observe, through @statebloom/local-first and
+// (@statebloom/boundaries and @statebloom/observe, through @statebloom/store and
 // @statebloom/view). Build order matters:
 // each package's tsconfig `references` only its own upstream deps, and `build` is plain `tsc` (not
 // `tsc -b`), so a dependency's dist/ must exist before its dependents type-check against it. This
-// list is in topological order (core -> boundaries -> observe -> view -> local-first, router, ui);
+// list is in topological order (core -> boundaries -> observe -> view -> store, router, ui);
 // statebloom-lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
 // to dist/oxlint/preset.js; see the smoke header).
 // @statebloom/devtools is not listed: the template neither declares nor reaches it.
@@ -35,7 +35,7 @@ export const PACKAGES = [
   { name: '@statebloom/boundaries', build: true },
   { name: '@statebloom/observe', build: true },
   { name: '@statebloom/view', build: true },
-  { name: '@statebloom/local-first', build: true },
+  { name: '@statebloom/store', build: true },
   // @statebloom/router and @statebloom/ui: the application declares both, and the `--minimal` project
   // neither. They are packed and pinned for both, so that `pnpm add @statebloom/router` in a minimal
   // project made from a checkout installs it. Their only internal reference is a peer on
@@ -147,7 +147,7 @@ export function scaffoldProject(projectDir, { minimal = false } = {}) {
  * Point the internal package names at the packed tarballs without touching the scaffold's
  * package.json. None of these packages is on a registry, so the install needs a redirect;
  * a pnpm `overrides` entry is one that only applies where the graph already asks for the name (the
- * template's own declarations, or @statebloom/local-first's and @statebloom/view's dependencies on
+ * template's own declarations, or @statebloom/store's and @statebloom/view's dependencies on
  * @statebloom/boundaries/@statebloom/observe/@statebloom/core). The layout is pinned to pnpm's
  * defaults explicitly (isolated, no shameful hoisting) so a user-level pnpm config cannot loosen it.
  * The values are JSON strings, which YAML reads verbatim. The lines are appended to the scaffold's

@@ -25,7 +25,7 @@ export const MOVED_ANCHORS = {
     { id: 'lists', to: '/templates/#lists', title: 'Lists and keyedRepeat' },
     { id: 'classes', to: '/templates/#classes', title: 'Classes with cx' },
     { id: 'from-object', to: '/signals/#from-object', title: 'Several fields with fromObject' },
-    { id: 'kernel', to: '/local-first-data/', title: 'Data that is shared or stored: Local-first data' },
+    { id: 'kernel', to: '/data-store/', title: 'Data that is shared or stored: Data store' },
     { id: 'mount-star', to: '/tutorial/#stage-2--stage-3-the-eject', title: 'mount* functions: the tutorial’s eject stage' },
     { id: 'no-build-step', to: '/no-build/', title: 'Without a build step' },
     { id: 'hot-reloading-statebloom-vite-hmr', to: '/tools/#hot-reloading', title: 'Hot reloading' },

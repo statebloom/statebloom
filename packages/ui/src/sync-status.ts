@@ -1,8 +1,8 @@
 // SyncStatus primitive: a stateless lit-html template function, `syncStatus(opts) =>
 // TemplateResult`, one line saying whether the writes made on this device have reached the server:
 // offline, saving N changes, retrying, or N changes not sent. The numbers come from the application;
-// `syncStatusState()` derives them from a local-first intent log or the worker store handle's sync
-// state, with no dependency on `@statebloom/local-first`.
+// `syncStatusState()` derives them from an intent log or the worker store handle's sync
+// state, with no dependency on `@statebloom/store`.
 //
 // Rules:
 //   - Quiet when synced: the line renders empty. It keeps its one-line height in every phase, so
@@ -119,7 +119,7 @@ export type SyncStatusSource = {
 );
 
 /**
- * The numbers for `syncStatus()` from a local-first intent log or sync state: `pending` counts the
+ * The numbers for `syncStatus()` from an intent log or sync state: `pending` counts the
  * `queued` and `pending` intents (or is the given count), `retrying` the retried writes and
  * `unanswered` the rejects with reason `'unanswered'`.
  *

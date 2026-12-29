@@ -221,7 +221,7 @@
   },
   {
     "file": "site/src/pages/concepts.astro",
-    "text": "The guides apply the model to one job each: Local-first data , Routing , Testing components and Accessible Components .",
+    "text": "The guides apply the model to one job each: Data store , Routing , Testing components and Accessible Components .",
     "reason": "The title of the guide about building your own components, or a link to it."
   },
   {

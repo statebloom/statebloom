@@ -1295,7 +1295,7 @@ intended configuration model.
 
 ### Why this is a positioning decision, not just a CSS one
 
-StateBloom is published as a general-purpose OSS runtime for desktop-class local-first web apps. "No stated
+StateBloom is published as a general-purpose OSS runtime for desktop-class web apps. "No stated
 position" is the worst of the three available answers: an adopter cannot tell whether RTL works, is
 intended to work, or is unsupported, and the count of physical directional utilities grows silently.
 Choosing **supported** is a small, bounded cost and gives a durable invariant that new primitives are
@@ -1912,10 +1912,10 @@ picker component, moved through `defineView` → `defineView` + a controller →
   story in the `@statebloom/devtools` README.
 - **Data layer** ("where's my Redux/Zustand store, and its DevTools time-travel?"): StateBloom's data layer
   offers **three tiers** you can adopt as needed: (1) local `signal` state (`defineView`),
-  (2) an in-memory **intent-log store** (`createLocalStore({ signalFactory: signal })` from `@statebloom/local-first`) that gives you
+  (2) an in-memory **intent-log store** (`createLocalStore({ signalFactory: signal })` from `@statebloom/store`) that gives you
   `project()` reconciliation + time-travel with **zero infrastructure**, (3) the full **synced projection**
   (kernel + the sync layer). Each step up is **additive**; the same intents ride from tier 2 into tier 3, you add
-  transport rather than rewriting. Start at whichever rung the screen needs. The `@statebloom/local-first`
+  transport rather than rewriting. Start at whichever rung the screen needs. The `@statebloom/store`
   README describes each tier.
 - **Design handoff:** Figma/AI codegen emit React/JSX, which needs conversion to lit-html. Both use
   **Tailwind**, so the _styling transfers 1:1_; paste the classes, rewrap the tags.

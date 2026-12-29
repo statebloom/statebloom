@@ -1,6 +1,6 @@
-# @statebloom/local-first
+# @statebloom/store
 
-Changes to `@statebloom/local-first`, newest first. [Changesets](https://github.com/changesets/changesets) writes
+Changes to `@statebloom/store`, newest first. [Changesets](https://github.com/changesets/changesets) writes
 each section from the changesets committed with the changes it lists. Before 1.0 a breaking change
 ships in a minor version, and its entry starts with **Breaking:** and ends with a `Migration:`
 sentence; a deprecation starts with **Deprecated:** and names the replacement
@@ -10,4 +10,4 @@ sentence; a deprecation starts with **Deprecated:** and names the replacement
 
 First published version. No earlier version was published, so there is nothing to migrate from.
 
-The worker store of `@statebloom/local-first` is experimental: [what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental). `createLocalStore` is not.
+The worker store of `@statebloom/store` is experimental: [what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental). `createLocalStore` is not.

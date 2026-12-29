@@ -1,12 +1,12 @@
 # StateBloom app
 
 A minimal [StateBloom](https://github.com/statebloom/statebloom) app: no virtual DOM, no framework
-— two idioms to learn, `defineView` for components and `createLocalStore` for local-first,
+— two idioms to learn, `defineView` for components and `createLocalStore` for data,
 signals-reactive data. This scaffold puts both to work in a few files. It is the project
 `create-statebloom` writes with `--minimal`; without that option you get a small styled application.
 
-The worker store of `@statebloom/local-first` is experimental:
-[what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental).
+The worker store of `@statebloom/store` is experimental:
+[what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental).
 This app uses `createLocalStore`, which is not.
 
 ## Run it
@@ -102,7 +102,7 @@ the behavior it's tested against.
 sync/Postgres/worker required — "time-travel your todo app in ~20 lines". `signalFactory` is a
 required option: passing `@statebloom/view`'s `signal` makes every projection signals-reactive, so a
 `computed` over `store.project(id)` re-runs on every `update`, with no manual subscription wiring.
-(`plainSignalFactory` from `@statebloom/local-first` is for a store read only through `subscribe()`.)
+(`plainSignalFactory` from `@statebloom/store` is for a store read only through `subscribe()`.)
 
 ```ts
 const store = createLocalStore<Todo>({ signalFactory: signal });
@@ -123,7 +123,7 @@ round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavi
 against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
 conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
 `listConflicts(store.log)`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
-[Local-first data guide](https://docs.statebloom.dev/local-first-data/) walks through these files
+[Data store guide](https://docs.statebloom.dev/data-store/) walks through these files
 and says where a server plugs in.
 
 ## Keyboard, focus and an accessibility test
@@ -165,7 +165,7 @@ is blocked, the browser's console names the directive.
   that file. On another host, set the same header in the host's configuration: without the header there
   is no policy. `npm run preview` serves the build with it.
 - **A worker.** A worker follows the policy of its own response. The store worker of
-  `@statebloom/local-first` needs another one: see "Content-Security-Policy" in that package's README.
+  `@statebloom/store` needs another one: see "Content-Security-Policy" in that package's README.
 
 The docs page [Security model](https://docs.statebloom.dev/security/#policy) lists each directive with the
 package that needs it.

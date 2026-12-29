@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 A page can show a synced write in the frame it is made in, however busy the store worker is (#594).

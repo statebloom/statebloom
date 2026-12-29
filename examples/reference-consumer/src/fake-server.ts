@@ -9,7 +9,7 @@
 //     rather than applying twice (invariant I3 replay-safety, e.g. after an offline reconnect).
 //
 // It imports only the kernel's public transport types.
-import type { MutationResponse, MutationSender } from '@statebloom/local-first';
+import type { MutationResponse, MutationSender } from '@statebloom/store';
 
 interface StoredBookmark {
   folder_id: string;

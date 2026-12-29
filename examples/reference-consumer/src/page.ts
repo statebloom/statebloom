@@ -7,7 +7,7 @@ import {
   type ProjectionSource,
   type RowChange,
   type StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createBookmarkIntent,
   renameBookmarkIntent,

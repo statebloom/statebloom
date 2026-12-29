@@ -24,7 +24,7 @@ import {
   type IntentLog,
   type LocalStore,
   type StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import { createInspectionStore } from './createInspectionStore.js';
 import type { StoreSource } from './store-source.js';
 

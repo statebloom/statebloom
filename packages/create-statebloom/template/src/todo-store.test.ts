@@ -2,8 +2,8 @@
 // projections with `@statebloom/view`'s real `signal`/`computed`, and time-travel over the intent
 // log. The last test answers one more write as a server would, with `store.resolve`, and gets a
 // conflict.
-// The docs site's Local-first data guide prints the code between the docgen-example markers.
-import { listConflicts } from '@statebloom/local-first';
+// The docs site's Data store guide prints the code between the docgen-example markers.
+import { listConflicts } from '@statebloom/store';
 import { describe, expect, it } from 'vitest';
 import { createTodoStore } from './todo-store.js';
 

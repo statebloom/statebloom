@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** `evictProject` now also deletes the conflicts whose server row is in the revoked

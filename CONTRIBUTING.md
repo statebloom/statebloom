@@ -120,16 +120,16 @@ never load, such as the screen reader harness, the conformance records, the text
 and the packages the components do not depend on. A path it does not list starts them. The rest of
 `site/` starts only the job that checks the docs search.
 
-The tests of `packages/local-first` have a CI job of their own, since they take longer than those of all
-other packages together. A pull request skips that job unless it changes `local-first`, a workspace
+The tests of `packages/store` have a CI job of their own, since they take longer than those of all
+other packages together. A pull request skips that job unless it changes `store`, a workspace
 package it depends on, directly or through others, or setup that every package shares: the lockfile, a
 root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
 dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
 does a change set that cannot be read. A push to `main` and a manual run always start it. The job "Unit
 tests of the packages" runs on every pull request and tests every package and example but
-`local-first`, so a new package needs no change there. The required check "Unit tests" passes when both
-jobs passed, or when the `local-first` job was skipped for this reason. Locally, `pnpm test` runs both
-parts, and `pnpm --filter @statebloom/local-first test` runs the `local-first` part once `pnpm build` has
+`store`, so a new package needs no change there. The required check "Unit tests" passes when both
+jobs passed, or when the `store` job was skipped for this reason. Locally, `pnpm test` runs both
+parts, and `pnpm --filter @statebloom/store test` runs the `store` part once `pnpm build` has
 built the packages.
 
 ### One pull request per epic
@@ -543,7 +543,7 @@ npm asks for it). That version has no provenance attestation. Then add the trust
 publish every later version through the workflow.
 
 Publish only through `pnpm release`. A bare `pnpm changeset publish` runs each package's
-`prepack` in parallel within a dependency level, and `@statebloom/local-first` builds against
+`prepack` in parallel within a dependency level, and `@statebloom/store` builds against
 `@statebloom/view`'s output while view's `prepack` deletes and rebuilds it.
 
 Each package's `prepack` runs its `clean-dist` and `build` scripts, so every tarball carries freshly

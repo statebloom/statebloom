@@ -26,7 +26,7 @@ export const PUBLIC_PACKAGES = Object.freeze([
   '@statebloom/observe',
   '@statebloom/testing',
   '@statebloom/view',
-  '@statebloom/local-first',
+  '@statebloom/store',
   '@statebloom/ui',
   '@statebloom/router',
   '@statebloom/devtools',

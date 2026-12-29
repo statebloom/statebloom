@@ -125,7 +125,7 @@ const MIRROR_SLUGS = [
   // One page or index per package and per subpath entry point; the pages an index splits into
   // depend on the exports, so they are not listed (the word-count check covers them).
   'api/view',
-  'api/local-first',
+  'api/store',
   'api/boundaries',
   'api/core',
   'api/observe',

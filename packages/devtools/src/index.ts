@@ -1,6 +1,6 @@
 // @statebloom/devtools: StateBloom's dev-only debugging surface as a shippable package. Time-travel
 // over an intent log, plus the inspector and render-HUD profiler, enabled with one documented call.
-// Depends on @statebloom/view (owned renderer) + @statebloom/local-first (time-travel primitives +
+// Depends on @statebloom/view (owned renderer) + @statebloom/store (time-travel primitives +
 // StoreHandle). Dev-only; a production build tree-shakes the whole thing out.
 //
 // The runnable proofs are in examples/devtools-demo.

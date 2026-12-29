@@ -25,11 +25,11 @@ function examplesOf(heading: string): string[] {
 
 // What the examples leave to the application.
 const APPLICATION = {
-  'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/local-first/internal';
+  'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/store/internal';
 export declare function createCore(emit: (event: StoreEvent) => void): StoreCore;`,
   'app.d.ts': `declare const userId: string;
 declare const workspaceId: import('@statebloom/core').WorkspaceId;
-declare function startSync(store: import('@statebloom/local-first').StoreHandle): void;
+declare function startSync(store: import('@statebloom/store').StoreHandle): void;
 declare module '*?worker&url' { const url: string; export default url; }`,
 };
 
@@ -44,8 +44,8 @@ function typeCheck(examples: Record<string, string>): string[] {
     moduleResolution: ModuleResolutionKind.Bundler,
     noEmit: true,
     paths: {
-      '@statebloom/local-first': [`${SRC}index.ts`],
-      '@statebloom/local-first/internal': [`${SRC}internal.ts`],
+      '@statebloom/store': [`${SRC}index.ts`],
+      '@statebloom/store/internal': [`${SRC}internal.ts`],
     },
     skipLibCheck: true,
     strict: true,
@@ -92,7 +92,7 @@ describe('the README worker wiring', () => {
   });
 
   it('would report an example that does not compile', () => {
-    const wrong = `import { runStoreCore } from '@statebloom/local-first/internal';
+    const wrong = `import { runStoreCore } from '@statebloom/store/internal';
 runStoreCore('core', () => {});`;
     expect(typeCheck({ 'store.worker.ts': wrong })).toEqual([
       expect.stringContaining("Argument of type 'string' is not assignable"),

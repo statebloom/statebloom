@@ -8,10 +8,10 @@
 // `local-store-todo.ts`.
 //
 // The `Todo` entity type lives here, in the app, not the kernel (the store is generic over `V`).
-// The docs site's Local-first data guide prints the code between the docgen-example markers.
+// The docs site's Data store guide prints the code between the docgen-example markers.
 // docgen-example:start todo-store
 import { asEntityId, type EntityId } from '@statebloom/core';
-import { createLocalStore, type LocalStore } from '@statebloom/local-first';
+import { createLocalStore, type LocalStore } from '@statebloom/store';
 import { computed, signal, type Computed } from '@statebloom/view';
 
 /** A todo's overlayable value. Lives in the app, not the kernel (the store is generic over `V`). */

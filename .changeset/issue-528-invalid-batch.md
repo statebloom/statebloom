@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 `applySyncBatch` on a write-path coordinator refuses a batch with an invalid `revision` whole. The
