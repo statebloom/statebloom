@@ -766,7 +766,8 @@ without credentials does.
 A revocation happens when your application asks for it, so it reaches a device that is connected.
 
 - **A workspace.** `store.evict(workspaceId)` deletes the workspace's rows, its writes, unsent ones
-  included, and its conflicts from the open store. The store stays open, so call `destroy()` when there is
+  included, and its conflicts from the open store. Every write made in the store is the workspace's, also one to
+  a table with `workspace: null`, whose rows stay. The store stays open, so call `destroy()` when there is
   nothing left to show.
 - **A project.** `store.evictProject(projectId)` deletes the project's rows, the writes to its entities and
   its conflicts, and leaves the rest of the workspace.
@@ -1410,6 +1411,9 @@ registry.
   batches, revocations and failing statements (`store-invariants.property.test.ts`), and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
   [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three
   browsers.
+- **Review.** Coding agents read the package in eight rounds on 2026-12-29, the last at `a3319d24`, for defects
+  that lose or expose data. They traced the code, and each such defect they found has a test. No person has
+  reviewed it, and the smaller defects they found are still open.
 - **Use.** No application outside this project has adopted it, and the API has not been through a public
   breaking-change cycle. What the page and its worker say to each other and the columns of the `intents` table
   are no interface: any release may change them. An application whose worker is written as in "A store
