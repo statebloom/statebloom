@@ -102,7 +102,7 @@ export const NAV = [
       { href: '/coming-from-angular/', title: 'Coming from Angular' },
       { href: '/coming-from-solid/', title: 'Coming from Solid' },
       { href: '/context/', title: "Where's context?" },
-      { href: '/comparison/', title: 'Compared with Lit, Solid, Preact' },
+      { href: '/comparison/', title: 'Comparisons' },
     ],
   },
   ...componentNavGroups(componentSections, componentGroups),

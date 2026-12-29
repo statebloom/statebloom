@@ -16,6 +16,7 @@
     "NOTICE",
     "CHANGELOG.md",
     "custom-elements.json",
+    "vscode.html-data.json",
     "web-types.json",
     "!dist/**/*.test.*",
     "!dist/**/*.d.ts.map",

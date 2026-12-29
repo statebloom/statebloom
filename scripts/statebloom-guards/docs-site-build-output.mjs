@@ -284,7 +284,11 @@ function htmlFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return htmlFiles(path);
-    return entry.name.endsWith('.html') ? [path] : [];
+    // try/frame/ is not a page: it is the empty document that the editable example of /no-build/
+    // loads into its sandboxed frame.
+    return entry.name.endsWith('.html') && !path.endsWith(join('try', 'frame', 'index.html'))
+      ? [path]
+      : [];
   });
 }
 

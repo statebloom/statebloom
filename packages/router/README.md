@@ -8,6 +8,27 @@ It is deliberately un-opinionated about composition: it gives you the matcher, t
 implementations, and the active-match signal, and leaves _how you wire them_ (singleton navigator,
 environment detection, dependency-injection binder) entirely to the host.
 
+## Start the router
+
+```ts
+const stop = startRouter({
+  navigator: createHistoryNavigator(),
+  container: document.querySelector('main')!,
+  routes: [
+    { path: '/', mount: mountHome },
+    { path: '/settings', lazy: () => import('./settings-page.js') },
+  ],
+  loadError: mountLoadError,
+  title: (match) => (match?.route.path === '/settings' ? 'Settings' : 'Home'),
+});
+```
+
+`startRouter` matches each location, mounts the route's view, moves focus, announces the page, sets
+`document.title` and follows clicks on same-origin links. A `lazy` route names a module that exports
+`mount`; the old view stays until it has loaded, and the scroll position is restored after that. The
+parts below stay exported for a loop of your own. The
+[Routing guide](https://docs.statebloom.dev/routing/) shows both.
+
 ## Seven concerns, one flat public surface
 
 | Concern        | Exports                                                                                                                                                                     | For                                                                                                                                        |

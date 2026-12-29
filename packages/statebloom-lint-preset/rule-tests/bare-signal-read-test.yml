@@ -31,6 +31,23 @@ valid:
       return html`<button>${count()}</button>`;
     }
     export const badge = (count: number) => html`<span class="badge">${count}</span>`;
+  # Shadowed names, which `fix:` must leave alone: a parameter, a destructured one, a variable and
+  # an arrow parameter that reuse the name of a signal declared further out.
+  - |
+    const count = signal(0);
+    const badge = (count: number) => html`<span>${count}</span>`;
+  - |
+    const count = signal(0);
+    const badge = ({ count }: Props) => html`<span>${count}</span>`;
+  - |
+    const count = signal(0);
+    function badge() {
+      const count = items.length;
+      return html`<span>${count}</span>`;
+    }
+  - |
+    const item = signal(0);
+    const rows = items.map(item => html`<li>${item}</li>`);
 invalid:
   # A signal of an enclosing function, and an exported one of the module, in a nested template.
   - |

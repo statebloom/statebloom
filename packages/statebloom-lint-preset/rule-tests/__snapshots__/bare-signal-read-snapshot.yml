@@ -1,6 +1,9 @@
 id: bare-signal-read
 snapshots:
   "const count = signal(0);\nhtml`<p>Count: ${count}</p>`;\n":
+    fixed: |
+      const count = signal(0);
+      html`<p>Count: ${count()}</p>`;
     labels:
       - source: count
         style: primary
@@ -45,6 +48,9 @@ snapshots:
         start: 0
         end: 55
   "const count = signal(0);\nmathml`<mn>${count}</mn>`;\n":
+    fixed: |
+      const count = signal(0);
+      mathml`<mn>${count()}</mn>`;
     labels:
       - source: count
         style: primary
@@ -89,6 +95,9 @@ snapshots:
         start: 0
         end: 52
   "const count = signal(0);\nsvg`<text>${count}</text>`;\n":
+    fixed: |
+      const count = signal(0);
+      svg`<text>${count()}</text>`;
     labels:
       - source: count
         style: primary
@@ -133,6 +142,9 @@ snapshots:
         start: 0
         end: 53
   "const name = signal('');\nraw`<ul>${items.map(() => html`<li>${name}</li>`)}</ul>`;\n":
+    fixed: |
+      const name = signal('');
+      raw`<ul>${items.map(() => html`<li>${name()}</li>`)}</ul>`;
     labels:
       - source: name
         style: primary
@@ -177,6 +189,9 @@ snapshots:
         start: 0
         end: 83
   "const total = computed(() => 1);\nhtml`<p class=${total}></p>`;\n":
+    fixed: |
+      const total = computed(() => 1);
+      html`<p class=${total()}></p>`;
     labels:
       - source: total
         style: primary
@@ -221,6 +236,12 @@ snapshots:
         start: 0
         end: 63
   "defineView({\n  tag: 'x-counter',\n  state: () => ({ count: signal(0) }),\n  template: (s) => html`<p>${s.count}</p>`,\n});\n":
+    fixed: |
+      defineView({
+        tag: 'x-counter',
+        state: () => ({ count: signal(0) }),
+        template: (s) => html`<p>${s.count()}</p>`,
+      });
     labels:
       - source: s.count
         style: primary
@@ -276,6 +297,12 @@ snapshots:
         start: 11
         end: 117
   "defineView({\n  tag: 'x-counter',\n  state: () => ({ count: signal(0) }),\n  template: ({ count }) => html`<p>${count}</p>`,\n});\n":
+    fixed: |
+      defineView({
+        tag: 'x-counter',
+        state: () => ({ count: signal(0) }),
+        template: ({ count }) => html`<p>${count()}</p>`,
+      });
     labels:
       - source: count
         style: primary
@@ -327,6 +354,9 @@ snapshots:
         start: 11
         end: 123
   "export const total = signal(0);\nexport const view = () => html`<p>${total}</p>`;\n":
+    fixed: |
+      export const total = signal(0);
+      export const view = () => html`<p>${total()}</p>`;
     labels:
       - source: total
         style: primary
@@ -375,6 +405,11 @@ snapshots:
         start: 0
         end: 81
   "function list() {\n  const count = signal(0);\n  return () => html`<ul>${items.map(() => html`<li>${count}</li>`)}</ul>`;\n}\n":
+    fixed: |
+      function list() {
+        const count = signal(0);
+        return () => html`<ul>${items.map(() => html`<li>${count()}</li>`)}</ul>`;
+      }
     labels:
       - source: count
         style: primary
