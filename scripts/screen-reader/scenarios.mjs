@@ -741,7 +741,7 @@ export const SCENARIOS = {
       hear: ['Menu', say.button, say.collapsed],
     }),
     // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
-    ...['native', 'early', 'late', 'scripted', 'manual', 'unlinked', 'delayed'].map((way) =>
+    ...['native', 'early', 'late', 'scripted', 'manual', 'held', 'unlinked'].map((way) =>
       overlay(
         `for comparison, a plain popover that Escape closes, ${way}`,
         [focus(`button|Reference ${way}`), press('Enter'), press('Tab'), escape()],
