@@ -549,14 +549,15 @@ the rules it has to keep. `expectStoreCore` of `@statebloom/testing` checks them
 
 ```ts
 // store-core.test.ts
-import { expectStoreCore } from '@statebloom/testing';
+import { expectStoreCore, scriptedSubmitPort } from '@statebloom/testing';
 import { it } from 'vitest';
-import { createCore } from './store-core.js'; // yours: (emit) => StoreCore
+import { createCore } from './store-core.js'; // yours: (emit, submit) => StoreCore
 
 const workspaceId = '7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b';
 
-it('keeps the rules of a store core', () =>
-  expectStoreCore(createCore, {
+it('keeps the rules of a store core', () => {
+  const submit = scriptedSubmitPort<{ title: string }>(); // in place of your server
+  return expectStoreCore((emit) => createCore(emit, submit), {
     boot: { userId: 'user-1', workspaceId },
     // A write and a synced batch that each change the projection's window.
     emit: {
@@ -570,6 +571,7 @@ it('keeps the rules of a store core', () =>
       ts: 1,
     },
     projection: { name: 'notes', params: { limit: 10 } },
+    submit,
     sync: {
       changes: [
         {
@@ -584,12 +586,14 @@ it('keeps the rules of a store core', () =>
       ],
       table: 'notes',
     },
-  }));
+  });
+});
 ```
 
 It throws an error that lists every rule the core breaks. It checks that a `setAuth` for another user or
-workspace is refused, and that a `flush` with no write to send is answered. It does not test a `flush`
-that sends a write, whose answer waits for a server.
+workspace is refused. It asks for a `flush` with no write to send, and for one that sends the write of `emit`:
+the core serves a read while the server is slow, and answers the `flush` once the server has. So let
+`createCore` take the submit port, and give it `submit`.
 
 What the two lanes of `runStoreCore` may do to your core:
 
