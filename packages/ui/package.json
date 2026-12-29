@@ -84,7 +84,7 @@
     "!dist/test-setup.*"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.theme.json",
     "clean-dist": "rm -rf dist",
     "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/statebloom-package-lifecycle.mjs stamp-web-types",
     "dev": "tsc -w",
