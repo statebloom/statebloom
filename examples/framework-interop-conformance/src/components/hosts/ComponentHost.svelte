@@ -56,6 +56,7 @@
   onform-cancel={onEvent}
   oninput={onEvent}
   onitem-activate={onEvent}
+  onloading-change={onEvent}
   onoverlay-close={onEvent}
   onpage-change={onEvent}
   onquery-change={onEvent}
