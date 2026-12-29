@@ -1767,8 +1767,8 @@ html`${declarativeForm({
 ```
 
 - **Required** are `fields`, `initialValues`, `parse`, `commit` and `submitLabel`. The form shows nothing
-  until it has all of them. `submit-label`, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`
-  and `readonly` are attributes too; the others are properties.
+  until it has all of them. `submit-label`, `submitting-label`, `cancel-label`, `hide-cancel`,
+  `hide-actions`, `form-id`, `disabled` and `readonly` are attributes too; the others are properties.
 - **`parse` and `commit` are functions whose results the form uses**, so they are options and not events.
   `commit` receives what `parse` returned, and the form is busy until its promise settles. `commitError`
   receives what it threw and can return the messages to show.
@@ -1784,6 +1784,40 @@ html`${declarativeForm({
   work as before, and `parse` still decides what is valid. As HTML does for a read-only control, a field
   is not validated on blur, the form's own checks of a required `select` and of a half-typed number are
   left out, and a surrounding `<form>` does not validate the element. The element is `:state(readonly)`.
+
+## `DeclarativeFormElement`: buttons outside the form
+
+`hideActions` leaves Submit and Cancel out, and `formId` sets the `id` of the `<form>` the element renders.
+A button anywhere in the same tree then acts on the form through its `form` attribute: `type="submit"`
+submits it, and Enter in a field does too, and `type="reset"` puts the initial values back. A dialog keeps
+such buttons in view under a long form:
+
+```ts
+const actions = (loading = false): DialogAction[] => [
+  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.destroy() },
+  { id: 'save', label: 'Save', type: 'submit', form: 'edit-task', loading, onSelect: () => {} },
+];
+const handle = dialog({
+  heading: 'Edit task',
+  actions: actions(),
+  body: declarativeForm({
+    formId: 'edit-task',
+    hideActions: true,
+    onLoadingChange: ({ loading }) => handle.update({ actions: actions(loading) }),
+    fields,
+    initialValues,
+    parse,
+    commit,
+    submitLabel: 'Save',
+  }),
+});
+```
+
+While `commit` runs the form is busy: `loading` is `true`, the element is `:state(loading)`, and
+`loading-change` has fired with `{ loading: true }`; it fires again with `false` when the commit settles.
+Give your buttons that state yourself. The form refuses a second submit and a reset meanwhile. Hold a button
+of yours that closes something still yourself. `disabled` on the element disables its fields and leaves
+buttons outside it enabled, though their submit is refused.
 
 ## `DeclarativeFormElement`: field names and ids
 
@@ -1866,7 +1900,7 @@ your code has changed it since.
 While `commit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
 (text fields are `readonly`, a checkbox or select change is undone, Cancel and a second submit do
 nothing). They are not natively disabled, so the control that had focus keeps it; style the in-flight
-state with the host's `:state(loading)`. `disabled` and a disabled `<fieldset>`
+state with the host's `:state(loading)`, and read it in code from `loading` or `loading-change`. `disabled` and a disabled `<fieldset>`
 still disable the controls natively.
 
 When a submit fails, focus moves to the first invalid field, or to the summary above the fields when

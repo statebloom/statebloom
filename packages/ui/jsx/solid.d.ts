@@ -744,6 +744,10 @@ export interface SolidUiElements {
       'cancel-label'?: HTMLElementTagNameMap['sb-declarative-form']['cancelLabel'] | undefined;
       /** Leaves the cancel button out. */
       'hide-cancel'?: HTMLElementTagNameMap['sb-declarative-form']['hideCancel'] | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'hide-actions'?: HTMLElementTagNameMap['sb-declarative-form']['hideActions'] | undefined;
+      /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it. */
+      'form-id'?: HTMLElementTagNameMap['sb-declarative-form']['formId'] | undefined;
       /** The name the form around the element submits the values under, as JSON. */
       'name'?: HTMLElementTagNameMap['sb-declarative-form']['name'] | undefined;
       'disabled'?: HTMLElementTagNameMap['sb-declarative-form']['disabled'] | undefined;
@@ -773,6 +777,10 @@ export interface SolidUiElements {
       'prop:cancelLabel'?: HTMLElementTagNameMap['sb-declarative-form']['cancelLabel'] | undefined;
       /** Leaves the cancel button out. */
       'prop:hideCancel'?: HTMLElementTagNameMap['sb-declarative-form']['hideCancel'] | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'prop:hideActions'?: HTMLElementTagNameMap['sb-declarative-form']['hideActions'] | undefined;
+      /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it. */
+      'prop:formId'?: HTMLElementTagNameMap['sb-declarative-form']['formId'] | undefined;
       /** The name the form around the element submits the values under, as JSON. */
       'prop:name'?: HTMLElementTagNameMap['sb-declarative-form']['name'] | undefined;
       'prop:disabled'?: HTMLElementTagNameMap['sb-declarative-form']['disabled'] | undefined;
@@ -812,6 +820,12 @@ export interface SolidUiElements {
       'attr:hide-cancel'?: '' | undefined;
       /** Leaves the cancel button out. */
       'bool:hide-cancel'?: boolean | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'attr:hide-actions'?: '' | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'bool:hide-actions'?: boolean | undefined;
+      /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it. */
+      'attr:form-id'?: string | undefined;
       /** The name the form around the element submits the values under, as JSON. */
       'attr:name'?: string | undefined;
       'attr:disabled'?: '' | undefined;
@@ -832,6 +846,7 @@ export interface SolidUiElements {
       'bool:required'?: boolean | undefined;
       'on:draft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<Readonly<Record<string, boolean | string | string[]>>>> | undefined;
       'on:form-cancel'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent> | undefined;
+      'on:loading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<{ readonly loading: boolean }>> | undefined;
     }
   >;
   'sb-empty-state': Tag<

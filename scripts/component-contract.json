@@ -139,6 +139,8 @@
         "submitting-label",
         "cancel-label",
         "hide-cancel",
+        "hide-actions",
+        "form-id",
         "disabled",
         "readonly"
       ],
@@ -149,9 +151,10 @@
         "commit",
         "commitError",
         "body",
-        "testIds"
+        "testIds",
+        "loading"
       ],
-      "events": ["draft-change", "form-cancel"]
+      "events": ["draft-change", "form-cancel", "loading-change"]
     },
     "sb-empty-state": {
       "attributes": ["heading", "description", "heading-level", "size", "announce"],

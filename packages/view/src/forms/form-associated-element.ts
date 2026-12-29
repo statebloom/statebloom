@@ -820,9 +820,10 @@ export abstract class FormAssociatedElement<
     this.requestRender();
   };
 
-  // A primary-button press inside this element starts; its end is watched on the document, so a
-  // release outside this element ends it too.
-  private readonly onPointerDown = (event: PointerEvent): void => {
+  /** A primary-button press starts: one inside this element, or one a subclass passes on from a button
+   * outside that acts on it. Its end is watched on the document, so a release anywhere ends it, and a
+   * blur during the press shows its error only then, so that the button does not move under the pointer. */
+  protected readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) {
       return;
     }

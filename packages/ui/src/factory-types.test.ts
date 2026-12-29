@@ -179,6 +179,7 @@ const callbacks: {
       exactly<CustomEvent<Draft>>()(event);
     },
     onFormCancel: (_detail, event) => exactly<CustomEvent<null>>()(event),
+    onLoadingChange: (detail) => exactly<{ readonly loading: boolean }>()(detail),
   },
   emptyState: {},
   errorState: {

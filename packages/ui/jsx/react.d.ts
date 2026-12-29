@@ -399,6 +399,10 @@ export interface ReactUiElements {
       'cancelLabel'?: HTMLElementTagNameMap['sb-declarative-form']['cancelLabel'] | undefined;
       /** Leaves the cancel button out. */
       'hideCancel'?: HTMLElementTagNameMap['sb-declarative-form']['hideCancel'] | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'hideActions'?: HTMLElementTagNameMap['sb-declarative-form']['hideActions'] | undefined;
+      /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it. */
+      'formId'?: HTMLElementTagNameMap['sb-declarative-form']['formId'] | undefined;
       /** The name the form around the element submits the values under, as JSON. */
       'name'?: HTMLElementTagNameMap['sb-declarative-form']['name'] | undefined;
       'disabled'?: HTMLElementTagNameMap['sb-declarative-form']['disabled'] | undefined;
@@ -436,6 +440,10 @@ export interface ReactUiElements {
       'cancel-label'?: string | undefined;
       /** Leaves the cancel button out. */
       'hide-cancel'?: boolean | undefined;
+      /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name. */
+      'hide-actions'?: boolean | undefined;
+      /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it. */
+      'form-id'?: string | undefined;
       /** The fields take no edits, and their values are still submitted. The element is `:state(readonly)` meanwhile. */
       'readonly'?: boolean | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -444,6 +452,7 @@ export interface ReactUiElements {
       'defer-hydration'?: boolean | undefined;
       'ondraft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<Readonly<Record<string, boolean | string | string[]>>>> | undefined;
       'onform-cancel'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent> | undefined;
+      'onloading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<{ readonly loading: boolean }>> | undefined;
     }
   >;
   'sb-empty-state': Tag<
