@@ -176,7 +176,7 @@ const id = values.run ?? drive(values.section ?? '');
 const downloads = mkdtempSync(join(tmpdir(), 'statebloom-transcripts-'));
 try {
   downloadTranscripts({ dir: downloads, id, repository: REPOSITORY, run: execInRoot });
-  const transcripts = readdirSync(downloads, { recursive: true })
+  const transcripts = readdirSync(downloads, { encoding: 'utf8', recursive: true })
     .filter((name) => name.endsWith('.json'))
     .map((name) => JSON.parse(readFileSync(join(downloads, name), 'utf8')))
     .filter(({ section }) => wanted.includes(section));
@@ -200,7 +200,7 @@ try {
         platform: READERS.find(
           ({ browser, tool }) =>
             browser === environment.browser.name && tool === environment.tool.name
-        ).platform,
+        )?.platform,
         date: date.slice(0, 10),
         result,
         notes,

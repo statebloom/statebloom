@@ -16,7 +16,11 @@ const CONTENT_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-/** Listens on a free port; `policy`, when given, is sent as the Content-Security-Policy. */
+/**
+ * Listens on a free port; `policy`, when given, is sent as the Content-Security-Policy.
+ *
+ * @returns {Promise<import('node:http').Server>}
+ */
 export function startStaticServer(root, policy) {
   const server = createServer(async (req, res) => {
     try {
@@ -45,8 +49,10 @@ export function startStaticServer(root, policy) {
 }
 
 export function stopStaticServer(server) {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
-    server.closeAllConnections();
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    })
+  );
 }

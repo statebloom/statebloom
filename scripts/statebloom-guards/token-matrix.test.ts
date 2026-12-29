@@ -70,12 +70,9 @@ describe('toneMatrix', () => {
 
   it('matches the contrast table in the tokens guide', () => {
     const guide = readFileSync(resolve(ROOT, 'guides/design_system_tokens.md'), 'utf8');
-    const row = rows.find(
-      (r: { theme: string; tone: string }) =>
-        r.theme === 'dark-high-contrast' && r.tone === 'warning'
-    );
+    const row = rows.find((r) => r.theme === 'dark-high-contrast' && r.tone === 'warning');
     expect(guide).toContain(
-      `| \`dark-high-contrast\` | \`warning\`     | ${row.primary.toFixed(2)}:1`
+      `| \`dark-high-contrast\` | \`warning\`     | ${row!.primary.toFixed(2)}:1`
     );
   });
 });

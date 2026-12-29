@@ -97,7 +97,9 @@ const FORCED_MARKS = [
 const inPage = {
   /** Colour arithmetic for functions in the page, as `window.__contrast`. */
   install: () => {
-    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const context = /** @type {CanvasRenderingContext2D} */ (
+      document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    );
     /** Any CSS colour as sRGB: `[r, g, b, alpha]`, the alpha from 0 to 1. */
     const rgba = (colour) => {
       context.clearRect(0, 0, 1, 1);

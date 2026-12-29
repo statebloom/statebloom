@@ -259,7 +259,7 @@ function findRegistrations(sf) {
         found.push({
           line: sf.text.slice(0, n.expression.getStart(sf)).split('\n').length,
           fn: statement,
-          fnName: statement.name.text,
+          fnName: statement.name?.text,
           tag: evaluateTag(n.arguments[0], statement, sf.fileName),
           className: n.arguments[1].text,
         });
@@ -867,7 +867,7 @@ function scanParsed(parsed, parsedBases) {
       for (const [name, type] of isForm ? Object.entries(FORM_ATTRIBUTES) : []) {
         const index = attributes.findIndex((attribute) => attribute.name === name);
         if (index !== -1 && declared !== undefined) continue;
-        const { description } = members.find((member) => member.name === name);
+        const { description } = /** @type {any} */ (members.find((member) => member.name === name));
         const attribute = { name, type: { text: type }, description, fieldName: name };
         attributes.splice(index === -1 ? attributes.length : index, 1, attribute);
       }
@@ -875,7 +875,9 @@ function scanParsed(parsed, parsedBases) {
         .map((link) => superclassOf(link))
         .find((type) => type !== undefined && MESSAGE_BASES.has(type.name));
       if (textBase !== undefined && !declared?.members.some(({ name }) => name === 'messages')) {
-        const { index, initial } = MESSAGE_BASES.get(textBase.name);
+        const { index, initial } = /** @type {{ index: number, initial: string }} */ (
+          MESSAGE_BASES.get(textBase.name)
+        );
         const argument = textBase.type.typeArguments?.[index];
         const type = {
           text: `Partial<${argument === undefined ? initial : squash(argument.getText())}> | undefined`,
@@ -891,7 +893,7 @@ function scanParsed(parsed, parsedBases) {
         tagName: tag,
         defineFunction: fnName,
         superclass:
-          object === undefined || superclassOf(cls).name === FORM_BASE
+          object === undefined || superclassOf(cls)?.name === FORM_BASE
             ? (superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement')
             : 'DeclaredElement',
         attributes,

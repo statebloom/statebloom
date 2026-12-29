@@ -149,6 +149,7 @@ function makePacker(manifestPath, pkg, files, read) {
   const exclude = pkg.files.filter((g) => g.startsWith('!')).map((g) => globPattern(g.slice(1)));
   const packed = (path) =>
     include.some((re) => re.test(path)) && !exclude.some((re) => re.test(path));
+  /** @type {(path: string) => string | null} */
   let compile = () => null;
   const tsconfigPath = `${prefix}tsconfig.json`;
   if (files.includes(tsconfigPath)) {

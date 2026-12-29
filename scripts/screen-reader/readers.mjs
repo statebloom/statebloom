@@ -75,7 +75,7 @@ function listenToNvda(log) {
   });
   socket.on('data', (chunk) => {
     const lines = (rest + chunk).split('\n');
-    rest = lines.pop();
+    rest = lines.pop() ?? '';
     for (const line of lines) {
       if (line.trim() === '') continue;
       const message = JSON.parse(line);
@@ -110,7 +110,7 @@ end repeat`;
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk) => {
       const lines = (rest + chunk).split('\n');
-      rest = lines.pop();
+      rest = lines.pop() ?? '';
       for (const line of lines) if (line !== 'missing value') log.add(line);
     });
     child.on('exit', () => {
@@ -143,7 +143,7 @@ function followSynthesizer() {
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     const parts = (rest + chunk).split('\n');
-    rest = parts.pop();
+    rest = parts.pop() ?? '';
     lines.push(...parts);
     for (const line of parts) {
       if (line.includes('Run Item =>')) {
@@ -199,7 +199,7 @@ async function readCaption() {
   const picture = join(mkdtempSync(join(tmpdir(), 'sr-caption-')), 'caption.png');
   await run('/usr/sbin/screencapture', ['-x', '-o', '-l', id, picture]);
   // At its own size the fast level splits words: "text f ield".
-  await run('/usr/bin/sips', ['--resampleWidth', String(width * 3), picture]);
+  await run('/usr/bin/sips', ['--resampleWidth', String(Number(width) * 3), picture]);
   // The first character is the panel's close button.
   return (await jxa(RECOGNISE, picture)).replace(/^[×Xx] /, '');
 }
@@ -221,8 +221,10 @@ function parkPointer(id) {
 }
 
 function windowsProgram(...names) {
-  const roots = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']].filter(Boolean);
-  const found = roots.flatMap((root) => names.map((name) => join(root, name))).find(existsSync);
+  const roots = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']];
+  const found = roots
+    .flatMap((root) => (root ? names.map((name) => join(root, name)) : []))
+    .find((path) => existsSync(path));
   if (!found) throw new Error(`no ${names[0]} on this machine`);
   return found;
 }
@@ -374,7 +376,7 @@ export async function startReader(browser, server, firstUrl) {
   const speechLog = () =>
     id === 'nvda'
       ? readFileSync(join(tmpdir(), 'nvda.log'), 'utf8')
-      : `${synthesizer.lines.join('\n')}\n`;
+      : `${synthesizer?.lines.join('\n')}\n`;
   const quietly = { capture: false };
 
   return {
@@ -399,7 +401,10 @@ export async function startReader(browser, server, firstUrl) {
     },
     async focusMode() {
       if (id !== 'nvda') return;
-      await reader.perform(reader.keyboardCommands.toggleBetweenBrowseAndFocusMode, quietly);
+      await reader.perform(
+        /** @type {any} */ (reader.keyboardCommands).toggleBetweenBrowseAndFocusMode,
+        quietly
+      );
     },
     id,
     log,
@@ -418,7 +423,7 @@ export async function startReader(browser, server, firstUrl) {
     async readTimes() {
       await sleep(1500);
       if (id === 'nvda') timeNvda(log.phrases, speechLog());
-      else timeVoiceOver(log.phrases, synthesizer.lines);
+      else timeVoiceOver(log.phrases, synthesizer?.lines);
     },
     speechLog,
     async stop() {

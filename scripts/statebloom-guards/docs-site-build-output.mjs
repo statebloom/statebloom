@@ -174,6 +174,7 @@ const SHIPPED_LINK_FILES = [
 ];
 
 /** Text no built page may contain, each with what to write instead. */
+/** @type {[RegExp, string][]} */
 const WITHDRAWN_TERMS = [
   [/\bhost app\b/i, '"host app" (name the application or say "an application")'],
   [/\bAC2\b/, '"AC2" (an internal acceptance-criterion label)'],
@@ -181,14 +182,15 @@ const WITHDRAWN_TERMS = [
 ];
 
 const ADOPTER_PAGES = ['tokens', 'theming', 'overrides', 'override-contract'];
-const STATE_HOOKS_DECISION = publicSourceUrl(
-  'adrs/0008-headless-state-exposure-styling-contract.md'
+const STATE_HOOKS_DECISION = /** @type {string} */ (
+  publicSourceUrl('adrs/0008-headless-state-exposure-styling-contract.md')
 );
 const OTHER_SITE_URL = new RegExp(
   `https?://(?!${PUBLIC_REPO.slice('https://'.length)})[^\\s)]+`,
   'g'
 );
 /** What an adopter page may not contain, each with its name. */
+/** @type {[RegExp, string][]} */
 const MAINTAINER_NOTES = [
   [/\bADR[- ]?\d+/, 'a decision record by number'],
   [/[\w*-]\.(?:test|spec)\.[cm]?[jt]sx?\b|\bcheck:[a-z][\w-]*/, 'a test or check'],

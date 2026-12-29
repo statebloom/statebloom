@@ -205,7 +205,7 @@ async function collectClosure(rootDir, rootManifest, reachedPackages) {
   const found = new Map();
   const queue = [{ fromDir: rootDir, manifest: rootManifest }];
   while (queue.length > 0) {
-    const { fromDir, manifest } = queue.shift();
+    const { fromDir, manifest } = /** @type {(typeof queue)[number]} */ (queue.shift());
     const optionalPeers = new Set(
       Object.entries(manifest.peerDependenciesMeta ?? {})
         .filter(([, meta]) => meta?.optional)
@@ -437,7 +437,11 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
   return { serverRoot, uiRoot };
 }
 
-/** Starts a plain static file server over `serverRoot` on an OS-assigned free port. */
+/**
+ * Starts a plain static file server over `serverRoot` on an OS-assigned free port.
+ *
+ * @returns {Promise<import('node:http').Server>}
+ */
 function startStaticServer(serverRoot) {
   return new Promise((resolvePromise, reject) => {
     const server = createServer((req, res) => {
@@ -462,9 +466,11 @@ function startStaticServer(serverRoot) {
 }
 
 function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => (error ? reject(error) : resolvePromise()));
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolvePromise, reject) => {
+      server.close((error) => (error ? reject(error) : resolvePromise()));
+    })
+  );
 }
 
 /**
@@ -604,12 +610,16 @@ async function runBrowserCheck(baseUrl) {
 
     // 4. The plain form validates the empty required field and submits both fields once.
     await page.fill(nameSelector, '');
-    const emptyIsValid = await page.$eval('#profile', (form) => form.checkValidity());
+    const emptyIsValid = await page.$eval('#profile', (form) =>
+      /** @type {HTMLFormElement} */ (form).checkValidity()
+    );
     if (emptyIsValid) throw new Error('expected the empty required name to make the form invalid');
     await page.fill(nameSelector, INITIAL_VALUE);
     const entries = await page.$eval('#profile', (form) =>
       // oxlint-disable-next-line no-undef -- see comment above
-      new URLSearchParams(new FormData(form)).toString()
+      new URLSearchParams(
+        /** @type {any} */ (new FormData(/** @type {HTMLFormElement} */ (form)))
+      ).toString()
     );
     const expected = new URLSearchParams({
       email: 'ada@example',
@@ -656,7 +666,9 @@ async function main() {
     });
   }
 
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   try {
     failedStep = 'build';

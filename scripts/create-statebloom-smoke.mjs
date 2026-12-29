@@ -737,6 +737,7 @@ async function main() {
 
   const tarballDir = join(scratchRoot, 'tarballs');
 
+  /** @type {string | null} */
   let failedStep = null;
   try {
     failedStep = 'build';

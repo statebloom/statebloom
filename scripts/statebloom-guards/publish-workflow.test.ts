@@ -50,7 +50,7 @@ const INSTALL_OR_BUILD = /\bpnpm\b|\bnpx\b|\bnpm (?:install|i|ci|run|exec|rebuil
  */
 function publishWorkflowFindings(text: string): string[] {
   const lines = text.split('\n');
-  const findings = [];
+  const findings: string[] = [];
 
   const triggers = lines.filter((line) => /^["']?(?:on|true)["']?\s*:/.test(line));
   const on = lineAt(lines, /^on:$/, 0);

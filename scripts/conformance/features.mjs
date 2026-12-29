@@ -51,7 +51,8 @@ const GALLERY_PROOFS = {
 
 const screenReader = (tool, platform, browser) => ({ browser, platform, tool });
 
-const technologyNamed = (name) => TECHNOLOGIES.find((item) => item.name === name);
+const technologyNamed = (name) =>
+  /** @type {(typeof TECHNOLOGIES)[number]} */ (TECHNOLOGIES.find((item) => item.name === name));
 
 /** A row for a technology that is not required: "not tested" until a record of it exists. */
 const unscripted = (name, more) => ({
@@ -175,7 +176,7 @@ const readJson = (root, file) => JSON.parse(readFileSync(join(root, file), 'utf8
 /** The files under `dir` that ship markup: its sources, without tests. */
 const sourcesUnder = (root, dir) =>
   existsSync(join(root, dir))
-    ? readdirSync(join(root, dir), { recursive: true })
+    ? readdirSync(join(root, dir), { encoding: 'utf8', recursive: true })
         .filter((name) => /(?<!\.test)\.ts$/.test(name))
         .map((name) => `${dir}/${name}`)
     : [];

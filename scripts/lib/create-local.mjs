@@ -192,6 +192,10 @@ export function installInApp(projectDir, extraArgs = []) {
  * Pack, scaffold and pin: leaves `projectDir` ready for `pnpm install`. `onStep` is told which of
  * 'pack', 'scaffold' and 'pin-tarballs' is about to run, so the smoke can name the failing step.
  * Returns the packed tarballs; pass them as `tarballs` to make another project from the same packs.
+ *
+ * @param {string} projectDir
+ * @param {string} tarballDir
+ * @param {{ minimal?: boolean, onStep?: (step: string) => void, tarballs?: Record<string, string> }} [options]
  */
 export async function createLocalProject(
   projectDir,

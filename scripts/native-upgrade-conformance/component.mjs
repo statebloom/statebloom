@@ -12,7 +12,9 @@
 //
 // It also exports the two halves of a compound family, RadioGroup, registered separately so the
 // page can define the part's tag before the Root's (scenario 10).
+// @ts-expect-error The conformance server puts the built package at this address.
 import { RadioElement, RadioGroupElement } from '/runtime-dist/radio-group.js';
+// @ts-expect-error As above.
 import { defineView, html } from '/runtime-dist/index.js';
 
 export const FIXTURE_TAG = 'sb-upgrade-fixture';

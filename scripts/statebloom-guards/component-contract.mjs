@@ -117,7 +117,7 @@ export function readAdrTables(markdown, notGrid) {
     if (header === undefined || /^-+$/.test(cells[0])) continue;
     const cell = (name) => cells[header.indexOf(name)] ?? '';
     const tag = quoted(cells[0])[0];
-    const grid = (column, key) =>
+    const grid = (key) =>
       (elements['sb-table']?.[key] ?? []).filter((name) => !notGrid[key].includes(name));
 
     const attributes = cell('Attributes')
@@ -131,16 +131,13 @@ export function readAdrTables(markdown, notGrid) {
         }
         const gridOf = /^(.*) and the grid attributes of `sb-table`$/.exec(part);
         if (gridOf) {
-          return [
-            ...cellNames(gridOf[1], `the attributes of ${tag}`),
-            ...grid('Attributes', 'attributes'),
-          ];
+          return [...cellNames(gridOf[1], `the attributes of ${tag}`), ...grid('attributes')];
         }
         return cellNames(part, `the attributes of ${tag}`);
       });
     const properties =
       cell('Properties only') === 'the grid properties of `sb-table`'
-        ? grid('Properties only', 'properties')
+        ? grid('properties')
         : cell('Properties only')
             .split(';')
             // "rich `message`" is a property of an attribute the row already lists.
@@ -200,7 +197,8 @@ export function driftProblems(contract, markdown) {
  * The problems of every rule over `modules`, the manifest modules of the packages, each
  * `{ path, fired, declarations }` with `fired` the event names its source fires.
  *
- * @param {Set<string>} htmlMembers the members of `HTMLElement`
+ * @param {{ contract: any, htmlMembers: Set<string>, modules: any[] }} input `htmlMembers`: the members of
+ *   `HTMLElement`
  */
 export function contractProblems({ contract, htmlMembers, modules }) {
   const problems = [];
