@@ -14,6 +14,13 @@ import { idKey, UUID_KEY } from './id-key.js';
 import { isRecord } from './protocol.js';
 import { quoteIdent } from './store-tables.js';
 
+/**
+ * The creates in the log, of each entity the newest one alone. The user can make a row again in another
+ * project, after the create before it was refused or while it was unsent.
+ */
+export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) entity_table, entity_id, change
+  FROM intents WHERE op = 'create' ORDER BY entity_table, entity_id, ts DESC) AS created`;
+
 type JsonRecord = Readonly<Record<string, unknown>>;
 
 /** An entity as an eviction names it: its table, and its id as the log or its row spells it. */
@@ -297,7 +304,7 @@ export async function evictedConflicts(
   }
   const creates = (
     await tx.query<{ change: JsonRecord; id: string; table: string }>(
-      `SELECT entity_table AS table, entity_id AS id, change FROM intents WHERE op = 'create'`
+      `SELECT entity_table AS table, entity_id AS id, change FROM ${NEWEST_CREATES}`
     )
   ).rows.map(({ change, id, table }): LoggedWrite => ({
     entity: { id: idKey(id), table },

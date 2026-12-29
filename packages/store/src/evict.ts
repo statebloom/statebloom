@@ -9,7 +9,12 @@ import {
   type WorkspaceId,
 } from '@statebloom/core';
 import type { PgliteTransaction } from './engine.js';
-import { evictedConflicts, projectNamer, type EvictedEntity } from './evict-conflicts.js';
+import {
+  evictedConflicts,
+  NEWEST_CREATES,
+  projectNamer,
+  type EvictedEntity,
+} from './evict-conflicts.js';
 import { canonicalId, idKey, UUID_KEY } from './id-key.js';
 import { DROP_STAGED_ROWS, quoteIdent, quoteLiteral } from './store-tables.js';
 
@@ -274,7 +279,7 @@ async function dropSynced(
   for (const row of synced.rows) keys.delete(idKey(row.id));
 }
 
-/** The entities of `table` with an unsynced create in the log that meets `condition`. */
+/** The entities of `table` whose newest create in the log meets `condition`. */
 async function createsOf(
   tx: PgliteTransaction,
   table: string,
@@ -282,8 +287,8 @@ async function createsOf(
 ): Promise<ReadonlyArray<string>> {
   const params = new Params();
   const creates = await tx.query<{ id: string }>(
-    `SELECT entity_id AS id FROM intents WHERE op = 'create' ` +
-      `AND ${params.isAnyOf('entity_table', [table])} AND (${condition(params)})`,
+    `SELECT entity_id AS id FROM ${NEWEST_CREATES} ` +
+      `WHERE ${params.isAnyOf('entity_table', [table])} AND (${condition(params)})`,
     params.values
   );
   return creates.rows.map((row) => row.id);
@@ -309,8 +314,8 @@ async function loggedPivots(
     const params = new Params();
     const named = params.isAnyOf(`change->>${quoteLiteral(pivot.projectColumn)}`, [project]);
     const { rows } = await tx.query<{ id: string; isOfProject: boolean | null }>(
-      `SELECT entity_id AS id, ${named} AS "isOfProject" FROM intents WHERE op = 'create' ` +
-        `AND ${params.isAnyOf('entity_table', [pivot.table])}`,
+      `SELECT entity_id AS id, ${named} AS "isOfProject" FROM ${NEWEST_CREATES} ` +
+        `WHERE ${params.isAnyOf('entity_table', [pivot.table])}`,
       params.values
     );
     const ofProject = rows.filter((row) => row.isOfProject === true).map((row) => idKey(row.id));

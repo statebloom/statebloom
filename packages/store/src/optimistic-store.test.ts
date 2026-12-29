@@ -316,6 +316,16 @@ describe('a write the worker has not answered', () => {
     expect(notes.seen).toEqual(['one', 'mine', 'later']);
   });
 
+  it('shows no row of what was revoked before it', async () => {
+    const { block, notes, store } = await opened();
+    await store.evict(WS);
+    expect(notes.rows()).toEqual([]);
+    block();
+    void store.emit(write({ title: 'mine' })).catch(() => {});
+    await beforePaint();
+    expect(notes.seen).toEqual(['one', undefined]);
+  });
+
   it('goes back when the worker stops before answering, and shows again if it was stored after all', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { block, notes, store, tick } = await opened();

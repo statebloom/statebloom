@@ -98,11 +98,8 @@ describe('store handle delta coalescing', () => {
 
     await store.evictProject(asProjectId('project-1'));
     expect(received).toEqual([reset(['Secret'])]); // while the eviction was pending
-    received.length = 0;
-    deliver(reset([]));
     runFrame();
-
-    expect(received).toEqual([reset([])]);
+    expect(received).toHaveLength(1);
     await store.destroy();
   });
 

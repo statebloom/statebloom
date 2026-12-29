@@ -44,6 +44,7 @@ import {
   collectGarbage,
   createIntent,
   createLog,
+  findIntent,
   project,
   submit,
   syncBase,
@@ -310,6 +311,10 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     };
   }
 
+  // Of an entity with a conflict, the revision at which a delete was acknowledged since: its row is gone, and
+  // the conflict's may be older.
+  const deletedAt = new Map<string, number>();
+
   const listeners = new Set<(log: IntentLog<V>) => void>();
   // The `ts` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
   // writes before it have settled or not: the step history holds those too, and projects them by `ts`.
@@ -340,6 +345,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       else rows.set(key, row);
       if (next.intents.length + next.conflicts.length + next.rejects.length === 0) logs.delete(key);
       else logs.set(key, next);
+      if (next.conflicts.length === 0) deletedAt.delete(key);
       whole = undefined;
       version += 1;
       // A reader that writes from here re-enters; the later `set` then carries its version.
@@ -454,6 +460,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     const prev = entityLog(key);
     // Nor is a row older than the live base's: the history must not take what the live base refuses.
     adopt &&= conflict.serverRevision >= (prev.base.get(key)?.revision ?? 0);
+    adopt &&= conflict.serverRevision > (deletedAt.get(key) ?? 0);
     const { entityId, entityTable, serverRevision, serverValue } = conflict;
     const adopted = adopt
       ? syncBase(prev, entityTable, entityId, serverValue, serverRevision)
@@ -563,6 +570,10 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       const key = entityKey(intent);
       const prev = entityLog(key);
       const next = submitReleased(applyServerResult(prev, intentId, result));
+      const settled = findIntent(next, intentId);
+      if (settled?.op === 'delete' && settled.serverRevision !== undefined) {
+        deletedAt.set(key, settled.serverRevision);
+      }
       record(next);
       commit(key, prev, compact(next));
     },

@@ -225,7 +225,7 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^SELECT "id"::text AS id FROM "comments" WHERE \("task_id"/,
   /^SELECT "id"::text AS id FROM "tasks" WHERE \("id"/,
   /^SELECT "id"::text AS id FROM "tasks" WHERE \("project_id"/,
-  /^SELECT entity_id AS id FROM .*'project_id'/,
+  /^SELECT entity_id AS id FROM \(.*'project_id'/,
   /^SELECT entity_id AS id, .*'project_id'/,
   /^SELECT DISTINCT entity_id AS id, op/,
   /^SELECT entity_id AS id .*'task_id'/,

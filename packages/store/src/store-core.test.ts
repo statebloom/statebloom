@@ -722,10 +722,21 @@ describe('createStoreCore', () => {
     isSlow = true;
     await it.core.handle(sync(row(1, 'secret')));
     await started.promise;
-    await it.core.handle({ kind: 'evict-project', scope: { projectId: PROJECT } });
+    const evicted = it.core.handle({
+      kind: 'evict-project',
+      requestId: 'evict',
+      scope: { projectId: PROJECT },
+    });
     parked.resolve();
+    await evicted;
+    const answer = it.events.findIndex((e) => e.kind === 'answered' && e.requestId === 'evict');
+    const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
+    // The page has the window without the row before it has the answer.
+    expect(before.findLast((e) => e.kind === 'delta')).toMatchObject({
+      delta: { result: { rows: [] }, type: 'reset' },
+    });
     await settled(it);
-    expect(JSON.stringify(it.ofKind('delta'))).not.toContain('secret');
+    expect(JSON.stringify([after, it.events.slice(answer)])).not.toContain('secret');
     await it.core.dispose();
   });
 

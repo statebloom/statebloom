@@ -251,7 +251,8 @@ export interface StoreAdmin {
    * workspace, {@link destroy} the store. Stop the sync feed first: a batch applied afterwards writes its
    * rows again.
    *
-   * It resolves once nothing of the workspace is left in the store, which stays open, and rejects with
+   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
+   * subscriptions have been read again. It rejects with
    * {@link EvictError} when that failed or the store closed first.
    */
   evict(workspaceId: WorkspaceId): Promise<void>;
