@@ -1,6 +1,6 @@
 # StateBloom
 
-> <!-- generated:definition -->StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
+> <!-- generated:definition -->StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
 
 Every page linked below describes the real, shipped API and design system; none of it is
 aspirational. The "Install" section of Getting Started says what works from a source checkout
@@ -37,7 +37,7 @@ today.
 
 ## Reference
 
-- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-hmr`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1212 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 51, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 43, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 346, `@statebloom/view` 459, `@statebloom/vite-hmr` 6)<!-- /generated:exports -->.
+- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-hmr`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1214 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 51, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 45, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 346, `@statebloom/view` 459, `@statebloom/vite-hmr` 6)<!-- /generated:exports -->.
 - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
 - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
 - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract, and which way of passing content fits which case.
@@ -58,7 +58,7 @@ today.
 - [Coming from Svelte](https://docs.statebloom.dev/coming-from-svelte/)
 - [Coming from Angular](https://docs.statebloom.dev/coming-from-angular/)
 - [Coming from Solid](https://docs.statebloom.dev/coming-from-solid/)
-- [Compared with Lit, Solid and Preact Signals](https://docs.statebloom.dev/comparison/): where StateBloom differs from each, where it deliberately matches them, when each is the better choice, and what StateBloom is not: a CRDT library, a database or a full framework.
+- [Compared with other libraries](https://docs.statebloom.dev/comparison/): where StateBloom differs from Lit, Solid, Preact Signals and Remix 3, `@statebloom/ui` beside [component libraries](https://docs.statebloom.dev/comparison/#component-libraries) (Web Awesome, shadcn/ui, Ark UI), `@statebloom/store` beside [sync engines](https://docs.statebloom.dev/comparison/#sync-engines) (TanStack DB, Zero, ElectricSQL, PowerSync, LiveStore), when each is the better choice, and what StateBloom is not.
 
 ## Optional
 

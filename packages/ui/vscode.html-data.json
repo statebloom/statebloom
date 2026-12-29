@@ -1,0 +1,1850 @@
+{
+  "version": 1.1,
+  "tags": [
+    {
+      "name": "sb-app-shell",
+      "description": "Default tag registered by `defineAppShell()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-avatar",
+      "description": "Default tag registered by `defineAvatar()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "alt",
+          "description": "Accessible name. Present and non-empty: meaningful (`role=\"img\"` in the fallback case); absent or empty: decorative (the fallback gets `aria-hidden`), per WAI-ARIA conventions."
+        },
+        {
+          "name": "src",
+          "description": "Image URL. Without it the fallback shows directly, with no `<img>`."
+        },
+        {
+          "name": "initials",
+          "description": "Fallback text when there is no usable image, such as \"JP\". The caller decides the format."
+        },
+        {
+          "name": "size",
+          "description": "sm is 2rem, md 2.5rem and lg 3rem.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-badge",
+      "description": "Default tag registered by `defineBadge()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "tone",
+          "description": "Semantic intent.",
+          "values": [
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            },
+            {
+              "name": "destructive"
+            }
+          ]
+        },
+        {
+          "name": "label",
+          "description": "Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role=\"img\"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-breadcrumb",
+      "description": "Default tag registered by `defineBreadcrumb()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Breadcrumb\"."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-button",
+      "description": "Default tag registered by `defineButton()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The text of the button."
+        },
+        {
+          "name": "variant",
+          "description": "Visual weight.",
+          "values": [
+            {
+              "name": "primary"
+            },
+            {
+              "name": "outline"
+            },
+            {
+              "name": "ghost"
+            },
+            {
+              "name": "subtle"
+            }
+          ]
+        },
+        {
+          "name": "tone",
+          "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
+          "values": [
+            {
+              "name": "accent"
+            },
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            },
+            {
+              "name": "destructive"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "type",
+          "description": "The native `type`.",
+          "values": [
+            {
+              "name": "button"
+            },
+            {
+              "name": "submit"
+            },
+            {
+              "name": "reset"
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "description": "The native `name`: with `type=\"submit\"` and `value`, part of what the form submits when this button is the submitter."
+        },
+        {
+          "name": "value",
+          "description": "The native `value`; see `name`."
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": "Busy: shows a spinner over the content and stops activation. The button keeps its size, its colours and focus, so it is not natively disabled.",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "form",
+          "description": "The id of the form the button belongs to, when it is outside of it."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-callout",
+      "description": "Default tag registered by `defineCallout()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "tone",
+          "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
+          "values": [
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            },
+            {
+              "name": "destructive"
+            }
+          ]
+        },
+        {
+          "name": "heading",
+          "description": "The title. An attribute takes text; the property also takes a template or a DOM element."
+        },
+        {
+          "name": "description",
+          "description": "Text under the title. The property also takes a template or a DOM element."
+        },
+        {
+          "name": "heading-level",
+          "description": "Makes the title a heading of this rank, 2 to 6, the one that follows the page's outline. Without it the title is plain text, since not every message starts a section."
+        },
+        {
+          "name": "announce",
+          "description": "Announce the message, politely, when it appears and when a render changes its text. Set it on a callout that answers something the user did; one that is in the page as it loads is read in place. The action is not announced.",
+          "valueSet": "v"
+        },
+        {
+          "name": "dismissible",
+          "description": "Shows a close button.",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-card",
+      "description": "Default tag registered by `defineCard()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "size",
+          "description": "The padding.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "tone",
+          "description": "Semantic intent.",
+          "values": [
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            },
+            {
+              "name": "destructive"
+            }
+          ]
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-checkbox-group",
+      "description": "Default tag registered by `defineCheckboxGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The group's name, shown as the `<legend>`."
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits every checked item under."
+        },
+        {
+          "name": "disabled",
+          "description": "Disables every box, \"select all\" included.",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": "At least one item has to be checked for the form to be valid. Shows a ` *` after the label, and the group's accessible name ends with the `required` message.",
+          "valueSet": "v"
+        },
+        {
+          "name": "layout",
+          "description": "The label beside each box, or a card around both that is one click target.",
+          "values": [
+            {
+              "name": "card"
+            },
+            {
+              "name": "inline"
+            }
+          ]
+        },
+        {
+          "name": "select-all-label",
+          "description": "The name of the \"select all\" box, in place of the built-in text."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-checkbox",
+      "description": "Default tag registered by `defineCheckbox()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The text beside the box, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the box, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the box."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the box while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the box as invalid. The page decides when.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits `value` under."
+        },
+        {
+          "name": "value",
+          "description": "What the form submits while the box is checked."
+        },
+        {
+          "name": "required",
+          "description": "The box has to be checked for its form to be valid.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "checked",
+          "description": "Whether the box is checked. The attribute sets `defaultChecked`, which a form reset restores.",
+          "valueSet": "v"
+        },
+        {
+          "name": "layout",
+          "description": "The label beside the box, or a card around both that is one click target.",
+          "values": [
+            {
+              "name": "card"
+            },
+            {
+              "name": "inline"
+            }
+          ]
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-conflict-notice",
+      "description": "Default tag registered by `defineConflictNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-data-list",
+      "description": "Default tag registered by `defineDataList()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-date-picker",
+      "description": "Default tag registered by `defineDatePicker()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible label of the picker, and its name. In range text entry it names the group of the two fields."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the picker, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the picker."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the picker and in its description."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown while `invalid` is set and the picker has nothing to say about typed text itself."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the picker as invalid. The page decides when. The trigger is a button, which takes no `aria-invalid`, so its description carries `errorMessage` or the `invalidValue` message.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the date under. A range submits `{name}-start` and `{name}-end`."
+        },
+        {
+          "name": "value",
+          "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "value-start",
+          "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "value-end",
+          "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a date here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "mode",
+          "description": "One date, or a range with a start and an end.",
+          "values": [
+            {
+              "name": "range"
+            },
+            {
+              "name": "single"
+            }
+          ]
+        },
+        {
+          "name": "min",
+          "description": "The first date that can be chosen, as `YYYY-MM-DD`. Earlier days cannot be picked, and typed ones are refused. A `value` before it is kept and makes the form invalid."
+        },
+        {
+          "name": "max",
+          "description": "The last date that can be chosen; see `min`."
+        },
+        {
+          "name": "locale",
+          "description": "The language of month and day names, the calendar, its digits, the first day of the week and the order typed dates are read in. `fa-IR` shows Persian months and `fa-IR-u-ca-gregory` Gregorian ones; the value is Gregorian in both. Default: `messageLocale` of the message catalog, else the browser's."
+        },
+        {
+          "name": "size",
+          "description": "Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "placeholder",
+          "description": "Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in the text under the field, because a placeholder goes as soon as typing starts."
+        },
+        {
+          "name": "autocomplete",
+          "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also leaves the picker empty after the user goes Back."
+        },
+        {
+          "name": "text-entry",
+          "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order and the calendar `locale` writes it in (`20/06/2026` for `fr-FR`), in any decimal digits.",
+          "valueSet": "v"
+        },
+        {
+          "name": "start-label",
+          "description": "The label of the start field of a range. Default: the `start` message."
+        },
+        {
+          "name": "end-label",
+          "description": "The label of the end field of a range. Default: the `end` message."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-empty-state",
+      "description": "Default tag registered by `defineEmptyState()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "heading",
+          "description": "The title, as a heading. An attribute takes text; the property also takes a template or a DOM element."
+        },
+        {
+          "name": "description",
+          "description": "A sentence under the title. The property also takes a template or a DOM element."
+        },
+        {
+          "name": "heading-level",
+          "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title."
+        },
+        {
+          "name": "size",
+          "description": "`lg` (icon, heading and body) or `sm` (one compact line).",
+          "values": [
+            {
+              "name": "lg"
+            },
+            {
+              "name": "sm"
+            }
+          ]
+        },
+        {
+          "name": "announce",
+          "description": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text. Set it when it answers something the user did, such as a filter or a search that matches nothing. The action is not announced.",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-error-state",
+      "description": "Default tag registered by `defineErrorState()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "message",
+          "description": "What went wrong. An attribute takes text; the property also takes a template or a DOM element."
+        },
+        {
+          "name": "layout",
+          "description": "`page` (centered, replaces the view body) or `banner` (compact strip above content).",
+          "values": [
+            {
+              "name": "page"
+            },
+            {
+              "name": "banner"
+            }
+          ]
+        },
+        {
+          "name": "action-label",
+          "description": "The label of the primary recovery button, such as \"Retry\". It has no button without one. Keep it the same while the action is pending (see the file header)."
+        },
+        {
+          "name": "action-pending",
+          "description": "The action is running: the button stays focusable and ignores activation.",
+          "valueSet": "v"
+        },
+        {
+          "name": "secondary-action-label",
+          "description": "The label of a second button, such as \"Go back\", with less visual weight."
+        },
+        {
+          "name": "secondary-action-pending",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-file-input",
+      "description": "Default tag registered by `defineFileInput()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the field and in its description. State the limits here."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the field while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the field as invalid. A file that breaks a limit does so by itself.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits each file under."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a file here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "accept",
+          "description": "The types to choose from, as on `<input type=\"file\">`: `.pdf,image/*`. The browser only filters its dialog by them; the element also gives a file of another type a message."
+        },
+        {
+          "name": "multiple",
+          "description": "Takes several files. A choice then adds to the files that are there.",
+          "valueSet": "v"
+        },
+        {
+          "name": "max-size",
+          "description": "The largest size of one file, in bytes."
+        },
+        {
+          "name": "max-files",
+          "description": "How many files `multiple` takes."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-declarative-form",
+      "description": "Default tag registered by `defineDeclarativeForm()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "submit-label",
+          "description": "The text of the submit button."
+        },
+        {
+          "name": "submitting-label",
+          "description": "Shown on the submit button while a commit is in flight, in place of `submitLabel`. The element is `:state(loading)` meanwhile."
+        },
+        {
+          "name": "cancel-label",
+          "description": "The text of the cancel button. Default: the `cancel` message, \"Cancel\"."
+        },
+        {
+          "name": "hide-cancel",
+          "description": "Leaves the cancel button out.",
+          "valueSet": "v"
+        },
+        {
+          "name": "hide-actions",
+          "description": "Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "form-id",
+          "description": "The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it."
+        },
+        {
+          "name": "name",
+          "description": "The name the form around the element submits the values under, as JSON."
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": "The fields take no edits, and their values are still submitted. The element is `:state(readonly)` meanwhile.",
+          "valueSet": "v"
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-input",
+      "description": "Default tag registered by `defineInput()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the field and in its description."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the field while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the text under."
+        },
+        {
+          "name": "value",
+          "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a text here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "type",
+          "description": "The kind of text. The text of a `password` does not come back when the user goes Back.",
+          "values": [
+            {
+              "name": "email"
+            },
+            {
+              "name": "password"
+            },
+            {
+              "name": "search"
+            },
+            {
+              "name": "tel"
+            },
+            {
+              "name": "text"
+            },
+            {
+              "name": "url"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "description": "Height, padding and type size: 32, 40 or 48 pixels high.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "autocomplete",
+          "description": "What the browser may fill in: `on`, `off` or an autofill token such as `email`."
+        },
+        {
+          "name": "inputmode",
+          "description": "The on-screen keyboard a touch device shows.",
+          "values": [
+            {
+              "name": "decimal"
+            },
+            {
+              "name": "email"
+            },
+            {
+              "name": "none"
+            },
+            {
+              "name": "numeric"
+            },
+            {
+              "name": "search"
+            },
+            {
+              "name": "tel"
+            },
+            {
+              "name": "text"
+            },
+            {
+              "name": "url"
+            }
+          ]
+        },
+        {
+          "name": "enterkeyhint",
+          "description": "The label of the Enter key on an on-screen keyboard.",
+          "values": [
+            {
+              "name": "done"
+            },
+            {
+              "name": "enter"
+            },
+            {
+              "name": "go"
+            },
+            {
+              "name": "next"
+            },
+            {
+              "name": "previous"
+            },
+            {
+              "name": "search"
+            },
+            {
+              "name": "send"
+            }
+          ]
+        },
+        {
+          "name": "maxlength",
+          "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-item",
+      "description": "Default tag registered by `defineItem()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "heading",
+          "description": "The row's primary line: text renders as a non-heading title line. Through the property, pass a heading element or template when the page outline needs one."
+        },
+        {
+          "name": "description",
+          "description": "Secondary content under the title: text renders as a muted paragraph. The property also takes a template or a DOM element."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-number-input",
+      "description": "Default tag registered by `defineNumberInput()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the field and in its description. State the limits here."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the field while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the field as invalid. Text that is not a number does so by itself.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the number under."
+        },
+        {
+          "name": "value",
+          "description": "The number in the field, or `null`. The attribute takes it as in JavaScript (`1234.5`) and sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a number here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "min",
+          "description": "The smallest number that is valid. The steps are counted from it."
+        },
+        {
+          "name": "max",
+          "description": "The largest number that is valid."
+        },
+        {
+          "name": "step",
+          "description": "How far an arrow key and a button change the number. Once set, a number between two steps is not valid. Without it they change by 1, and any number is valid."
+        },
+        {
+          "name": "large-step",
+          "description": "How far Page Up and Page Down change the number. Default: ten steps."
+        },
+        {
+          "name": "locale",
+          "description": "The BCP 47 locale the number is read and written in. Default: `messageLocale` of the message catalog, else the browser's."
+        },
+        {
+          "name": "size",
+          "description": "Height, padding and type size: 32, 40 or 48 pixels high.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "autocomplete",
+          "description": "What the browser may fill in, as an autofill token. Default: `off`."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-otp-input",
+      "description": "Default tag registered by `defineOtpInput()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the boxes and in the field's description."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the boxes while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the code under."
+        },
+        {
+          "name": "value",
+          "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a code here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "length",
+          "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-pagination",
+      "description": "Default tag registered by `definePagination()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "page",
+          "description": "Current page, 1-based. Clamped into `[1, pageCount]` for display."
+        },
+        {
+          "name": "page-count",
+          "description": "Total pages. `0` (no results) renders the controls disabled with no \"Page N of M\" text."
+        },
+        {
+          "name": "sibling-count",
+          "description": "Pages shown on each side of the current one."
+        },
+        {
+          "name": "label",
+          "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\"."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-progress",
+      "description": "Default tag registered by `defineProgress()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The accessible name, written as `aria-label`; see the file header for why there is no default."
+        },
+        {
+          "name": "value",
+          "description": "Determinate value; clamped to `[0, max]`."
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "indeterminate",
+          "description": "Indeterminate mode: ignores `value`, omits `aria-value*` and animates the fill.",
+          "valueSet": "v"
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "tone",
+          "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
+          "values": [
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            },
+            {
+              "name": "destructive"
+            }
+          ]
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-reject-notice",
+      "description": "Default tag registered by `defineRejectNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-side-nav",
+      "description": "Default tag registered by `defineSideNav()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-skeleton",
+      "description": "Default tag registered by `defineSkeleton()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "shape",
+          "description": "The silhouette.",
+          "values": [
+            {
+              "name": "text"
+            },
+            {
+              "name": "block"
+            },
+            {
+              "name": "circle"
+            }
+          ]
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-slider",
+      "description": "Default tag registered by `defineSlider()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible label of the slider, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the slider, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the slider."
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the value under. A range submits `{name}-lower` and `{name}-upper`."
+        },
+        {
+          "name": "value",
+          "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range."
+        },
+        {
+          "name": "value-lower",
+          "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range."
+        },
+        {
+          "name": "value-upper",
+          "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range."
+        },
+        {
+          "name": "required",
+          "description": "A slider always has a value, so this never makes a form invalid.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "mode",
+          "description": "One thumb, or two that hold a lower and an upper value.",
+          "values": [
+            {
+              "name": "range"
+            },
+            {
+              "name": "single"
+            }
+          ]
+        },
+        {
+          "name": "min"
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "step",
+          "description": "How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`, so choose a `max` that is on one."
+        },
+        {
+          "name": "large-step",
+          "description": "How far Page Up, Page Down and Shift with an arrow key move a thumb. Default: ten steps."
+        },
+        {
+          "name": "lower-label",
+          "description": "The name of the lower thumb of a range, which screen readers say after the name of the slider: \"Price Minimum\". Default: the `lower` message."
+        },
+        {
+          "name": "upper-label",
+          "description": "The name of the upper thumb; see `lowerLabel`."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-sparkline",
+      "description": "Default tag registered by `defineSparkline()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "Accessible name. Given, the chart is exposed as an image with this name (`role=\"img\"`, also on the placeholder shown without enough data); omitted or empty, the drawing is hidden from assistive technology and the caller describes the data in adjacent text."
+        },
+        {
+          "name": "color",
+          "description": "The line's CSS colour, such as `var(--sb-accent-strong)`."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-spinner",
+      "description": "Default tag registered by `defineSpinner()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "Text announced when the spinner appears, rendered inside its `role=\"status\"` node as visually hidden text. Default: the `label` message, \"Loading\". A spinner inside `aria-hidden=\"true\"`, `hidden` or `inert` is not announced."
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-switch",
+      "description": "Default tag registered by `defineSwitch()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The text beside the control, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the control, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the control."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the control while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the control as invalid. The page decides when.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits `value` under."
+        },
+        {
+          "name": "value",
+          "description": "What the form submits while the switch is on."
+        },
+        {
+          "name": "required",
+          "description": "The switch has to be on for its form to be valid.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "checked",
+          "description": "Whether the switch is on. The attribute sets `defaultChecked`, which a form reset restores.",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-sync-status",
+      "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "offline",
+          "description": "No connection.",
+          "valueSet": "v"
+        },
+        {
+          "name": "pending",
+          "description": "Writes the server has not confirmed yet: queued, or sent and not answered."
+        },
+        {
+          "name": "retrying",
+          "description": "Of those, the writes being retried after a failed attempt."
+        },
+        {
+          "name": "unanswered",
+          "description": "Of those, the writes the store stopped sending after its retry cap."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-tabs",
+      "description": "Default tag registered by `defineTabs()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value",
+          "description": "The selected tab's `value`. The attribute sets the default, as on `<input>`; a choice of the user or a write of the property replaces it."
+        },
+        {
+          "name": "label",
+          "description": "Accessible name of the tablist, when there is no visible heading for `labelledby`."
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the visible heading that names the tablist."
+        },
+        {
+          "name": "orientation",
+          "description": "Which arrow keys navigate the tablist: `ArrowLeft`/`ArrowRight` when `horizontal`, `ArrowUp`/`ArrowDown` when `vertical`. The other pair keeps the browser's own action, such as page scroll. In a right-to-left document the horizontal pair inverts.",
+          "values": [
+            {
+              "name": "horizontal"
+            },
+            {
+              "name": "vertical"
+            }
+          ]
+        },
+        {
+          "name": "tab-class",
+          "description": "Classes for every tab button. Style the selected one with `data-[selected]:…` and a disabled one with `data-[disabled]:…` (ADR-0008)."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-textarea",
+      "description": "Default tag registered by `defineTextarea()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name, for a dense layout.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "hint",
+          "description": "Help that is always there, under the field and in its description."
+        },
+        {
+          "name": "error-message",
+          "description": "Shown under the field while `invalid` is set, and announced when it appears."
+        },
+        {
+          "name": "invalid",
+          "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the text under."
+        },
+        {
+          "name": "value",
+          "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a text here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "rows",
+          "description": "The lines of text it is high to start with. The browser takes 2."
+        },
+        {
+          "name": "size",
+          "description": "Least height, padding and type size.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            }
+          ]
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "autocomplete",
+          "description": "What the browser may fill in: `on`, `off` or an autofill token such as `street-address`."
+        },
+        {
+          "name": "maxlength",
+          "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    }
+  ]
+}

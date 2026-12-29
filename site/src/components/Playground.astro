@@ -1,0 +1,97 @@
+---
+// The editable example of /no-build/: the counter's page in a text area, run in a sandboxed frame
+// (public/try/frame/) against the site's own copy of `@statebloom/view`. Without script the section
+// stays hidden and the page reads as it did. scripts/check-docs-playground.mjs drives it.
+interface Props {
+  source: string;
+}
+const { source } = Astro.props;
+---
+<section class="playground" hidden aria-labelledby="try">
+  <h2 id="try">Try it here</h2>
+  <p>
+    Change the page and run it. The code runs in a sandboxed frame that cannot read this page, and
+    nothing leaves your browser. Control or Command with Enter runs it too.
+  </p>
+  <label for="playground-source">Source of the example page</label>
+  <textarea id="playground-source" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"
+    >{source}</textarea>
+  <p>
+    <button type="button" data-run>Run</button>
+    <button type="button" data-reset>Reset</button>
+  </p>
+  <iframe title="Result of the example" sandbox="allow-scripts"></iframe>
+  <ul class="playground-errors" aria-live="polite" aria-label="Errors of the example"></ul>
+</section>
+
+<script>
+  const section = document.querySelector<HTMLElement>('.playground')!;
+  const source = section.querySelector('textarea')!;
+  const frame = section.querySelector('iframe')!;
+  const errors = section.querySelector('ul')!;
+
+  /** Loads the frame anew for each run, so that no element stays registered from the last one. */
+  const run = (): void => {
+    errors.replaceChildren();
+    frame.src = '/try/frame/';
+  };
+
+  addEventListener('message', (event) => {
+    if (event.source !== frame.contentWindow) return;
+    if (event.data?.statebloomReady) {
+      // The frame's origin is opaque, so it can only be addressed as '*'. It gets the example alone.
+      frame.contentWindow!.postMessage({ statebloomSource: source.value }, '*');
+    } else if (typeof event.data?.statebloomError === 'string') {
+      const text: string = event.data.statebloomError;
+      const item = document.createElement('li');
+      item.textContent = text;
+      for (const code of new Set(text.match(/\bSB\d{3}\b/g))) {
+        const link = document.createElement('a');
+        link.href = `/diagnostics/#${code}`;
+        link.textContent = `About ${code}`;
+        item.append(' ', link);
+      }
+      errors.append(item);
+    }
+  });
+
+  section.querySelector('[data-run]')!.addEventListener('click', run);
+  section.querySelector('[data-reset]')!.addEventListener('click', () => {
+    source.value = source.defaultValue;
+    run();
+  });
+  source.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      run();
+    }
+  });
+  section.hidden = false;
+  run();
+</script>
+
+<style>
+  textarea,
+  iframe {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--docs-border);
+    border-radius: 8px;
+  }
+  textarea {
+    display: block;
+    padding: 0.75rem;
+    font: 0.875rem/1.5 ui-monospace, monospace;
+    background: transparent;
+    color: inherit;
+  }
+  iframe {
+    height: 10rem;
+    background: #fff;
+  }
+  button {
+    min-height: 2rem;
+    padding: 0.25rem 1rem;
+    margin-right: 0.5rem;
+  }
+</style>

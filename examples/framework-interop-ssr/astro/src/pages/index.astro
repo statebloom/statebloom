@@ -1,0 +1,17 @@
+---
+import '@statebloom/ui/styles.css';
+// The server runs this import: the module has to load there.
+import '@statebloom/view';
+import { Elements } from '../components/Elements.jsx';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link href="data:," rel="icon" />
+    <title>Astro host</title>
+  </head>
+  <body>
+    <Elements client:load />
+  </body>
+</html>

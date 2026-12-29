@@ -179,6 +179,25 @@ an overlay the library primitives cannot express. `ast-grep scan` fails on an er
 warning without failing. To keep a flagged line, put `// ast-grep-ignore: <rule-id>` on the line
 above it (ast-grep 0.51 honors it; the scaffold pins `@ast-grep/cli` ^0.51.3).
 
+**Fixes.** `ast-grep scan --update-all` applies the `fix:` of a rule, which only a rule whose
+rewrite is the same for every match has: `bare-signal-read` turns `${count}` into `${count()}`. The
+others keep their message, since the rewrite needs a judgement:
+
+| Rule                                                 | Why it has no fix                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `inert-key-attribute`                                | `keyedRepeat` needs the list and a key function, which the attribute does not give   |
+| `signal-polling`                                     | an effect or a `computed()`, depending on what the timer does                        |
+| `effect-without-disposer`                            | `host.addDisposer()` or a controller, and `state` may have no `host` in reach        |
+| `hand-built-overlay`                                 | which primitive fits depends on the overlay                                          |
+| `store-data-any-cast`                                | the type to give the store, or a parser, is the application's                        |
+| `mount-host-compose`                                 | the function has to be written around `MountHost`                                    |
+| `no-bare-custom-element-define`, `.tsx`              | the call to use and its import depend on the file                                    |
+| `custom-element-registration`, `.tsx`                | a marker for the duplicate check, and no mistake by itself                           |
+| `click-on-non-interactive`                           | a `<button>`, a link or a role with keys, depending on what the element does         |
+| `event-handler-attribute`                            | `@click=` fits a function, and the value may be a string of code                     |
+| `unmarked-markup-binding`, `unmarked-script-address` | adding `trustedHtml()` or `trustedUrl()` says the value is safe, which only you know |
+| `unsafe-directive-import`                            | the markup has to be written as a template, or its value checked                     |
+
 **What ast-grep can and cannot see.** ast-grep has no types and does not parse the markup inside a
 template, so each rule trades some reach for precision:
 
@@ -187,9 +206,9 @@ template, so each rule trades some reach for precision:
   arrives as a prop, an import or a store field is left to `statebloom-template-check`
   (`@statebloom/template-check`), which has the types, and to the runtime check
   (`SignalStringifiedError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
-  which pass the signal on purpose. The one false positive left, also of `signal-polling`, is a
-  shadowed name: a parameter or variable that is no signal and reuses the name of a signal declared in
-  a scope that encloses it.
+  which pass the signal on purpose. A parameter or variable that reuses the name of a signal declared
+  further out is skipped, so that the fix never rewrites it. `signal-polling` still reports such a
+  shadowed name, its one false positive of this kind.
 - `inert-key-attribute` and `hand-built-overlay` match the template's literal text pieces
   (`string_fragment`) with a regex, and only inside an open tag: `key` for the first, `role`,
   `aria-modal` and `popover` for the second. The same text inside a quoted attribute value is a false

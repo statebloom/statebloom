@@ -299,6 +299,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
+      - run: pnpm run check:docs-playground
       - run: pnpm run check:audit:site
 
   browser-checks:
@@ -355,6 +356,8 @@ jobs:
       - run: pnpm run check:element-conformance
       - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop
+      # Next, Nuxt and Astro pages; check:framework-interop has built the packages they load.
+      - run: pnpm run check:ssr-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
       - run: pnpm run check:benchmark-counts

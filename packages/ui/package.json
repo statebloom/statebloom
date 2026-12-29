@@ -245,6 +245,7 @@
     "styles.entry.css",
     "styles.css",
     "custom-elements.json",
+    "vscode.html-data.json",
     "web-types.json",
     "README.md",
     "LICENSE",

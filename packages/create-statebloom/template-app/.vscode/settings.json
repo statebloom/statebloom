@@ -1,0 +1,6 @@
+{
+  "html.customData": [
+    "./node_modules/@statebloom/view/vscode.html-data.json",
+    "./node_modules/@statebloom/ui/vscode.html-data.json"
+  ]
+}

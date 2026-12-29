@@ -41,3 +41,5 @@ src/pages/components/
 # component, from the records in packages/ui/conformance/. Regenerated on every build, never committed.
 src/pages/conformance/
 
+# Written by scripts/gen-playground.mjs: the bundle of @statebloom/view the editable example runs.
+public/try/frame/statebloom-view.js

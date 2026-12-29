@@ -42,3 +42,13 @@
 
 /*.md
   Content-Type: text/markdown; charset=utf-8
+
+# The frame of the editable example on /no-build/ runs what the reader types, so it alone allows
+# inline script. `sandbox` gives it an opaque origin, also when it is opened by itself: the code
+# cannot read this site's pages or storage, and `default-src 'none'` stops it from loading or sending
+# anything but this site's scripts. The module it imports is fetched from that opaque origin, which
+# needs the Access-Control-Allow-Origin header. `!` detaches the site's policy first.
+/try/frame/*
+  ! Content-Security-Policy
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  Access-Control-Allow-Origin: *

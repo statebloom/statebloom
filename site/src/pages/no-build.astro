@@ -1,5 +1,6 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
+import Playground from '../components/Playground.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // Without a build step: the page create-statebloom ships and its script, read verbatim at build time
 // from packages/create-statebloom/template (`?raw` imports, so they cannot drift), and how they are
@@ -8,6 +9,13 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 import noBuildSource from '../../../packages/create-statebloom/template/no-build.html?raw';
 import noBuildScript from '../../../packages/create-statebloom/template/no-build.js?raw';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+
+// The same element and script as one page, which the editable example holds in one text area.
+const playgroundSource = `<sb-hello-counter></sb-hello-counter>
+<script type="module">
+${noBuildScript.replace(/^\/\/.*\n/gm, '').replace('./vendor/statebloom-view.js', './statebloom-view.js').trim()}
+</script>
+`;
 ---
 <DocsLayout
   title="Without a build step"
@@ -31,6 +39,8 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <code>create-statebloom</code> builds it when it is released. The page uses no import map and
     loads nothing from another origin.
   </p>
+
+  <Playground source={playgroundSource} />
 
   <h2 id="run">Run it</h2>
 
