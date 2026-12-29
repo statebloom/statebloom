@@ -420,11 +420,11 @@ describe.each<[string, BrowserType]>([
       };
       await openPanel(page);
       await walk();
-      expect(await lastInView()).toBe(true);
+      await expect.poll(lastInView).toBe(true);
       await page.keyboard.press('Escape');
       await resize(page, WIDE);
       await walk();
-      expect(await lastInView()).toBe(true);
+      await expect.poll(lastInView).toBe(true);
       await page.context().close();
     });
 
