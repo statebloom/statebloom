@@ -24,7 +24,7 @@ import {
   SNAPSHOT_MODULE_SOURCE,
 } from './dev-snapshot-endpoint.js';
 import { definesView, exportedState } from './exported-state.js';
-import { assertRuntimeCompatibility } from './runtime-compatibility.js';
+import { assertRuntimeCompatibility, isRuntimeLinked } from './runtime-compatibility.js';
 
 // Two named runtime helpers the injected code references — imported under reserved `__statebloom*` aliases
 // so they never collide with anything the authored module already imports from `@statebloom/view`.
@@ -155,8 +155,12 @@ export function statebloomDefineViewHmr(): Plugin {
     enforce: 'post',
     // Vite looks for dependencies in the source as it is written, where this import does not show. It
     // would find it at the first request, bundle again and reload the page, and a chunk the page was
-    // still loading would be gone.
-    config: () => ({ optimizeDeps: { include: ['@statebloom/view/dev'] } }),
+    // still loading would be gone. A linked `@statebloom/view` is served from its own files: a bundle of this
+    // entry would be a second runtime beside them, and the snapshot and the hot swap would act on that one.
+    config: ({ resolve, root = '.' }) =>
+      resolve?.preserveSymlinks !== true && isRuntimeLinked(path.resolve(root))
+        ? undefined
+        : { optimizeDeps: { include: ['@statebloom/view/dev'] } },
     configResolved(config) {
       assertRuntimeCompatibility(config.root);
       projectDir = findProjectDir(config.root);
