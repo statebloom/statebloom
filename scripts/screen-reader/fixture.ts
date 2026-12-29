@@ -300,7 +300,7 @@ CASES['reference-details'] = () =>
 
 /**
  * File inputs with each way to a label, with and without a description, for the authored form of the file
- * input. The last two have their label around them and are tied to it a second time.
+ * input. The last four have their label around them and are named a second time.
  */
 CASES['reference-files'] = () =>
   html`<p>
@@ -328,6 +328,15 @@ CASES['reference-files'] = () =>
       <label id="reference-file-label">
         Reference labelledby <input type="file" aria-labelledby="reference-file-label" />
       </label>
+    </p>
+    <p>
+      <label>
+        <span id="reference-file-text">Reference text</span>
+        <input type="file" aria-labelledby="reference-file-text" />
+      </label>
+    </p>
+    <p>
+      <label>Reference aria <input type="file" aria-label="Reference aria" /></label>
     </p>
     <p id="reference-file-hint">Reference file hint.</p>`;
 
