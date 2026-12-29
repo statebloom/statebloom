@@ -34,7 +34,7 @@ export function setDefineViewInstrumentationHook(hook: DefineViewInstrumentation
 // implementation behind it (its `state`/`template`) and re-render its live instances in place
 // instead.
 //
-// Only the HMR steps in `define-view-element.ts` read this slot, and `defineView` and the element
+// Only the HMR steps in `define-view-hot-steps.ts` read this slot, and `defineView` and the element
 // reach those steps only through `viewHotReload`, which is assigned in a bare
 // `process.env.NODE_ENV !== 'production'` branch. A production build folds that branch, so the
 // steps, the `activeOptions` writer, the live-instance sets and this slot lose every reference and
