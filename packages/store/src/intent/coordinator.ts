@@ -1430,17 +1430,18 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         'emit',
         () => {
           // As the log holds it now: an answer stored while this waited may have rebased or refused
-          // it. A write superseded meanwhile is stored `queued`: the emit that replaced it is behind
-          // this one, and gives it up when it is stored itself.
+          // it. A write superseded meanwhile is stored `queued`, or `rejected` when it was refused since:
+          // the emit that replaced it is behind this one, and gives it up when it is stored itself.
           const current = state.get(created.id);
           if (current === undefined) {
             settled(); // evicted while it waited
             return undefined;
           }
+          const status = refusedWhileSuperseded.has(current.id) ? 'rejected' : 'queued';
           const changes: IntentChange<V>[] = [
             {
               op: 'insert',
-              intent: current.status === 'superseded' ? { ...current, status: 'queued' } : current,
+              intent: current.status === 'superseded' ? { ...current, status } : current,
             },
           ];
           // In one write with the insert, so the replaced writes stay stored until it is.
