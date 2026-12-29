@@ -47,6 +47,7 @@ import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
+import { choiceValue } from './invalid-value.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -135,7 +136,7 @@ export class AccordionElement extends CompoundHostElement {
   #contextProvider: ContextProvider<AccordionContext> | null = null;
 
   readonly #context: AccordionContext = {
-    collapsible: false, // updated to the resolved value in connectedCallback/attributeChangedCallback
+    collapsible: false, // kept up to date by #setCollapsible
     disabled: readonly(this.#disabledSig),
     expandedValues: readonly(this.#expandedSig),
     isExpanded: (value) => this.#expandedSig.peek().includes(value),
@@ -143,30 +144,31 @@ export class AccordionElement extends CompoundHostElement {
     registerTrigger: (handle) => this.#registerTrigger(handle),
     reveal: (value) => this.#open(value),
     toggle: (value) => this.#toggle(value),
-    type: 'single', // updated to the resolved value in connectedCallback/attributeChangedCallback
+    type: 'single', // kept up to date by #setType
   };
 
   public static get observedAttributes(): readonly string[] {
     return ['type', 'collapsible', 'value', 'disabled'];
   }
 
-  /** `"single"` (default) or `"multiple"` — mirrors the `type` attribute. */
+  /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
   public get type(): 'multiple' | 'single' {
     return this.#type;
   }
 
   public set type(next: 'multiple' | 'single') {
-    reflectAttribute(this, 'type', next);
+    // `''` is how a framework clears a property.
+    this.#setType(next || undefined);
   }
 
-  /** Whether the single open item can be closed to an all-closed state — mirrors the `collapsible`
-   * boolean attribute. Ignored in `type="multiple"`. */
+  /** Whether the single open item can be closed to an all-closed state, from the `collapsible`
+   * boolean attribute or a write; not reflected. Ignored in `type="multiple"`. */
   public get collapsible(): boolean {
     return this.#collapsible;
   }
 
   public set collapsible(next: boolean) {
-    reflectAttribute(this, 'collapsible', next);
+    this.#setCollapsible(Boolean(next));
   }
 
   /** Whether every item is disabled: mirrors the `disabled` boolean attribute. */
@@ -199,10 +201,6 @@ export class AccordionElement extends CompoundHostElement {
 
   public connectedCallback(): void {
     this.upgradeProperties('type', 'collapsible', 'disabled');
-    this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
-    (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
-    this.#collapsible = this.hasAttribute('collapsible');
-    (this.#context as { collapsible: boolean }).collapsible = this.#collapsible;
     this.#syncOpenLocked();
     // The authored `value` is the initial state, read on the first connect only, so a re-insertion
     // keeps a panel the user collapsed (an empty set cannot tell that apart from "never touched").
@@ -244,24 +242,9 @@ export class AccordionElement extends CompoundHostElement {
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (name === 'type') {
-      this.#type = value === 'multiple' ? 'multiple' : 'single';
-      (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
-      this.#syncOpenLocked();
-      // `value` may have been parsed while the mode was still the default: re-parse the authored
-      // pair so attribute order never changes the result. Skipped once a user toggle/setter
-      // replaced it.
-      const attrValue = this.getAttribute('value');
-      if (
-        attrValue !== null &&
-        attrValue !== '' &&
-        this.#expandedSig.peek() === this.#attributeParsed
-      ) {
-        this.#applyValueAttribute(attrValue);
-      }
+      this.#setType(value);
     } else if (name === 'collapsible') {
-      this.#collapsible = value !== null;
-      (this.#context as { collapsible: boolean }).collapsible = this.#collapsible;
-      this.#syncOpenLocked();
+      this.#setCollapsible(value !== null);
     } else if (name === 'value') {
       if (value === null || value === '') {
         this.#attributeParsed = null;
@@ -272,6 +255,30 @@ export class AccordionElement extends CompoundHostElement {
     } else if (name === 'disabled') {
       this.#disabledSig.set(value !== null);
     }
+  }
+
+  // Neither setter is reflected (ADR-0041 §2), so the field is what the accordion goes by.
+  #setType(raw: unknown): void {
+    this.#type = choiceValue(this, 'type', raw, ['single', 'multiple'], 'single');
+    (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
+    this.#syncOpenLocked();
+    // `value` may have been parsed while the mode was still the default: re-parse the authored
+    // pair so attribute order never changes the result. Skipped once a user toggle/setter
+    // replaced it.
+    const attrValue = this.getAttribute('value');
+    if (
+      attrValue !== null &&
+      attrValue !== '' &&
+      this.#expandedSig.peek() === this.#attributeParsed
+    ) {
+      this.#applyValueAttribute(attrValue);
+    }
+  }
+
+  #setCollapsible(collapsible: boolean): void {
+    this.#collapsible = collapsible;
+    (this.#context as { collapsible: boolean }).collapsible = collapsible;
+    this.#syncOpenLocked();
   }
 
   #syncOpenLocked(): void {
@@ -535,13 +542,13 @@ export class AccordionItemElement extends CompoundHostElement {
 
   /** The value this item represents, read by the `trigger`/`panel` parts via
    * `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when
-   * a recycled item is re-keyed. */
+   * a recycled item is re-keyed. From the `value` attribute or a write; not reflected. */
   public get value(): string {
     return this.#valueSig();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#valueSig.set(String(next ?? ''));
   }
 
   /** Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled`

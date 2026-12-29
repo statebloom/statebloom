@@ -1279,9 +1279,12 @@ element remembers it and sets it again.
 
 Both answer how frameworks put an element together. React, Preact and Vue write `value="a"` as a property when
 the element has one of that name; a getter without a setter made React throw while rendering
-`<sb-radio value="a">` and Vue warn and drop it. A property that mirrors an attribute therefore always
-has a setter, which writes the attribute. Svelte looks for accessors on the prototype and writes a plain
-field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip` are accessors.
+`<sb-radio value="a">` and Vue warn and drop it. A property that takes what an attribute takes
+therefore always has a setter. It writes the attribute only where HTML reflects it (`disabled`;
+ADR-0041 §2), through `reflect-attribute.ts`; any other setter keeps the value in a field, so
+`connectedCallback` must not read the attribute again over it. Svelte looks for accessors on the
+prototype and writes a plain field as an attribute, so `align` on `sb-popover` and `placement` on
+`sb-tooltip` are accessors.
 
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
 popup and finds neither waits for the next change to its children, once, and looks again.

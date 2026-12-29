@@ -113,6 +113,9 @@ not exist. Names of the types and the helper are left to #559.
   `caption` or `heading` below is required like any option. `defaultValue` satisfies a required `value`.
 - **Only attributes that HTML itself reflects are reflected:** `name`, `disabled`, `required`,
   `readonly`, `open` and similar. Other state stays in `:state()` (ADR-0008).
+- **The two rules above, on invalid values and reflection, hold for every element either package
+  publishes,** the compound elements outside the rest of this record included. A property that an
+  attribute also sets reads what was written last.
 - **No option reuses a member of `HTMLElement` for something else.** `title` becomes `heading`, since a
   `title` attribute is a tooltip. `role` and `ariaLabel` are not options, and `content` becomes `body`
   because `defineView` reserves it.

@@ -304,10 +304,7 @@ export const INVALID_ATTRIBUTE_VALUE = {
   name: 'INVALID_ATTRIBUTE_FALLBACK',
   rewrite:
     'Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.',
-  sources: [
-    'packages/view/src/define-view-attributes.ts',
-    'packages/view/src/declared-element-checks.ts',
-  ],
+  sources: ['packages/view/src/define-view-attributes.ts', 'packages/view/src/invalid-value.ts'],
   title: 'Invalid attribute value',
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-attribute-value',
 } as const satisfies DiagnosticEntry;

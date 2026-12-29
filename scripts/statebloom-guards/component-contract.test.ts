@@ -11,6 +11,8 @@ import {
   firedEvents,
   htmlElementMembers,
   pageProblems,
+  validatedAttributes,
+  writtenAttributes,
 } from './component-contract.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,6 +24,7 @@ const htmlMembers = await htmlElementMembers();
 /** The vocabulary with a table of one element and no exception. */
 const contract = () => ({
   ...data(),
+  anyValue: [],
   exceptions: [],
   elements: { 'sb-thing': { attributes: ['heading', 'open'], events: ['thing-close'] } },
 });
@@ -73,6 +76,8 @@ const problemsOf = (
     fired?: string[];
     part?: (element: Element) => void;
     thing?: (element: Element) => void;
+    validated?: string[];
+    written?: string[];
   } = {}
 ): string[] => {
   const one = part();
@@ -83,7 +88,13 @@ const problemsOf = (
     contract: { ...contract(), exceptions: change.exceptions ?? [] },
     htmlMembers,
     modules: [
-      { path: 'part.ts', declarations: [one], fired: new Set(change.fired ?? ['part-toggle']) },
+      {
+        path: 'part.ts',
+        declarations: [one],
+        fired: new Set(change.fired ?? ['part-toggle']),
+        validated: new Set(change.validated ?? ['value']),
+        written: new Set(change.written ?? ['disabled']),
+      },
       { path: 'thing.ts', declarations: [two], fired: new Set(['thing-close']) },
     ],
   });
@@ -133,6 +144,16 @@ describe('component-contract rules', () => {
       /\[boolean-default\].*`closable`/,
     ],
     [
+      'an attribute written that HTML does not reflect',
+      { written: ['value'] },
+      /<sb-part> \[reflects\].*`value`/,
+    ],
+    [
+      'an attribute whose invalid value goes unreported',
+      { validated: [] },
+      /<sb-part> \[invalid-value\].*`value`/,
+    ],
+    [
       'an attribute without a property',
       { part: (e) => e.attributes.push(attribute('placement')) },
       /\[property\].*`placement`/,
@@ -176,6 +197,19 @@ describe('component-contract rules', () => {
   it('takes an exception that gives its reason', () => {
     const exceptions = [{ element: 'sb-part', rule: 'attributes', reason: 'A part.' }];
     expect(problemsOf({ exceptions, part: (e) => (e.attributes = []) })).toEqual([]);
+  });
+
+  it('reads the attributes a module writes and those it validates', () => {
+    const code = `
+      // this.setAttribute('not-this', '')
+      reflectAttribute(this, 'a', next); this.toggleAttribute('b', on); item.setAttribute('c', '');
+      const props = { largeStep: { validate: (n) => { return n > 0; }, reflect: true } };
+      choiceValue(
+        this,
+        'd', value, CHOICES, 'x'); numberValue(host, 'e', value, 1);
+    `;
+    expect([...writtenAttributes(code)].sort()).toEqual(['a', 'b', 'large-step']);
+    expect([...validatedAttributes(code)].sort()).toEqual(['d', 'e']);
   });
 
   it('reads the events a module fires, and none from its comments', () => {

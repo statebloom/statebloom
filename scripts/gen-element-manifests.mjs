@@ -34,7 +34,7 @@
 //     literals): the attributes. A class that does not declare one inherits its same-file base's. An
 //     attribute the class only reads, `this.getAttribute('name')` or `this.hasAttribute('name')`, is one
 //     too; `role`, `tabindex`, `dir`, `class`, `id` and `aria-*` are HTML's own and are left out. An
-//     attribute read with `hasAttribute` alone is a boolean.
+//     attribute read with `hasAttribute` alone is a boolean, as is one whose property is.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
 //     properties. A getter without a setter is `readonly`. One of the
 //     `MESSAGE_BASES` types `messages` with a type argument.
@@ -852,7 +852,15 @@ function scanParsed(parsed, parsedBases) {
       const members = membersOf([...chain, ...outerLinks, ...(isForm ? [formMembers] : [])]).filter(
         ({ name }) => declared?.members.every((member) => member.name !== name) ?? true
       );
-      const attributes = declared?.attributes ?? classAttributes(sf, chain);
+      // An attribute whose property is a boolean is one, however the class reads it.
+      const booleans = new Set(
+        members.filter(({ type }) => type?.text === 'boolean').map(({ name }) => name)
+      );
+      const attributes =
+        declared?.attributes ??
+        classAttributes(sf, chain).map((attribute) =>
+          booleans.has(attribute.name) ? { ...attribute, type: { text: 'boolean' } } : attribute
+        );
       for (const [name, type] of isForm ? Object.entries(FORM_ATTRIBUTES) : []) {
         const index = attributes.findIndex((attribute) => attribute.name === name);
         if (index !== -1 && declared !== undefined) continue;

@@ -47,7 +47,7 @@
               "type": {
                 "text": "'multiple' | 'single'"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute."
+              "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -55,7 +55,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`."
+              "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored in `type=\"multiple\"`."
             },
             {
               "kind": "field",
@@ -133,7 +133,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed."
+              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed. From the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -1287,7 +1287,7 @@
             {
               "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -1541,7 +1541,8 @@
               "name": "value",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The value the select submits for this option, from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -1904,7 +1905,8 @@
               "name": "value",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The value the group selects this radio by, from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2542,7 +2544,7 @@
               "type": {
                 "text": "'horizontal' | 'vertical'"
               },
-              "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`."
+              "description": "`\"horizontal\"` (default) or `\"vertical\"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`."
             },
             {
               "kind": "field",
@@ -2550,7 +2552,7 @@
               "type": {
                 "text": "'multiple' | 'single'"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute."
+              "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2634,7 +2636,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this toggle registers under when grouped (ignored when standalone)."
+              "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
