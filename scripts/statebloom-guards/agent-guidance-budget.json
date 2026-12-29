@@ -1,0 +1,10 @@
+{
+  "packages/create-statebloom/template/AGENTS.md": {
+    "ceiling": 8500,
+    "reason": "8,034 bytes after the accessibility rules, which the skill has word for word, became a pointer to it, and 5% for a new rule that no tool reports. It is in the context of every task in a scaffolded project."
+  },
+  "packages/view/skills/statebloom/SKILL.md": {
+    "ceiling": 28500,
+    "reason": "27,167 bytes and 5%. It gains one line for each new diagnostic code and one row for each new need, about 200 bytes each. Moving the lines of the codes behind `statebloom-help --list` waits for the agent eval to show that nothing is lost."
+  }
+}
