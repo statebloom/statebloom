@@ -1,12 +1,12 @@
-// What `store-invariants.property.test.ts` generates, checks and counts (#691). It is fixed here, apart from
-// the test, and was committed before any run: a list or a size that is changed to make a run pass shows in
-// the history of this file.
+// What `store-invariants.property.test.ts` generates, checks and counts (#691). The owner agreed the lists on
+// 2026-12-29. They are fixed here, apart from the test, and were committed before any run: one that is changed
+// to make a run pass shows in the history of this file.
 
 /**
  * How many sequences a run plays, and how long each may be. The size of CI is the largest that keeps the test
  * under 60 seconds there, and a release plays 100 times as many.
  */
-export const CI = { maxActions: 24, sequences: 200 };
+export const CI = { maxActions: 24, sequences: 600 };
 export const RELEASE = { ...CI, sequences: CI.sequences * 100 };
 
 /** The seed of both sizes. A failure prints it with the shrunk sequence. */

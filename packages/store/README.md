@@ -1377,7 +1377,8 @@ registry.
 
 - **Tests.** `pnpm --filter @statebloom/store test` runs the suites of the package: the write path, sync,
   eviction and the store core over a real PGlite database, the history of `createLocalStore` under random
-  sequences of writes, and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
+  sequences of writes, six invariants of the store core under random sequences of writes, answers, sync
+  batches, revocations and failing statements (`store-invariants.property.test.ts`), and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
   [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three
   browsers.
 - **Use.** No application outside this project has adopted it, and the API has not been through a public
