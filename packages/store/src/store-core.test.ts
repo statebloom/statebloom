@@ -699,6 +699,47 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
+  it('sends no row of a revoked project after its eviction was answered, from a query under way', async () => {
+    const started = Promise.withResolvers<void>();
+    const parked = Promise.withResolvers<void>();
+    let isSlow = false;
+    const slow: ProjectionDefinition<unknown, Row> = {
+      name: 'slow',
+      async query(engine) {
+        const { rows } = await engine.query<Row>('SELECT id, title AS text FROM notes ORDER BY id');
+        if (isSlow) {
+          isSlow = false;
+          started.resolve();
+          await parked.promise; // as a projection that counts the rows in a second query
+        }
+        return { count: rows.length, rows, start: 0 };
+      },
+      rowEq,
+      tables: ['notes'],
+    };
+    const it = await booted({ projections: [slow] });
+    await it.core.handle(subscribe('slow'));
+    isSlow = true;
+    await it.core.handle(sync(row(1, 'secret')));
+    await started.promise;
+    const evicted = it.core.handle({
+      kind: 'evict-project',
+      requestId: 'evict',
+      scope: { projectId: PROJECT },
+    });
+    parked.resolve();
+    await evicted;
+    const answer = it.events.findIndex((e) => e.kind === 'answered' && e.requestId === 'evict');
+    const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
+    // The page has the window without the row before it has the answer.
+    expect(before.findLast((e) => e.kind === 'delta')).toMatchObject({
+      delta: { result: { rows: [] }, type: 'reset' },
+    });
+    await settled(it);
+    expect(JSON.stringify([after, it.events.slice(answer)])).not.toContain('secret');
+    await it.core.dispose();
+  });
+
   it('gives the submit port the credentials of its user and workspace, and refuses those of another', async () => {
     const auths: unknown[] = [];
     const it = await booted({
@@ -945,7 +986,12 @@ describe('the table map of a store core', () => {
       ],
       projectTables: {
         comments: { column: 'task_key', idColumn: null, kind: 'via-pivot', pivot },
-        links: { columns: ['from_key', 'to_key'], kind: 'pivot-endpoints', pivot },
+        links: {
+          columns: ['from_key', 'to_key'],
+          idColumn: null,
+          kind: 'pivot-endpoints',
+          pivot,
+        },
         projects: { idColumn: 'id', kind: 'self' },
         tasks: { column: 'project_id', idColumn: 'key', kind: 'direct' },
       },

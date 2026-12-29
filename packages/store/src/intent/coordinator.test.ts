@@ -1267,7 +1267,12 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     await internalsOf(c).evict(async () => {
       ops.push('purge');
-      return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
+      return {
+        entities: [{ id: A, table: 'tasks' }],
+        incomplete: [],
+        intents: [],
+        namesProject: () => false,
+      };
     });
     held.resolve({ type: 'reject' });
     await inFlight;
@@ -1314,7 +1319,12 @@ describe('eviction while a flush is parked mid-submit', () => {
 
       await internalsOf(c).evict(async () => {
         ops.push('purge');
-        return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
+        return {
+          entities: [{ id: A, table: 'tasks' }],
+          incomplete: [],
+          intents: [],
+          namesProject: () => false,
+        };
       });
       held.resolve();
       await inFlight;
@@ -3258,6 +3268,165 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     await c.flush();
     expect(ops).toEqual(['submit:create', 'submit:rename']); // POST before PATCH
     expect(statusOf(c, asIntentId('rename'))).toBe('confirmed');
+  });
+
+  it('keeps an edit the store has when its create was not stored and is made again', async () => {
+    type Row = { note?: string; title?: string };
+    const sent: string[] = [];
+    const { persistence } = fakePersistence();
+    let isBroken = true;
+    const c = createWritePathCoordinator<Row, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          if (isBroken) throw new Error('the insert failed');
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return { rebaseSiblings: true, serverRevision: sent.length, type: 'ack' };
+        },
+      },
+    });
+    const make = (id: string, ts: number) =>
+      c.emit({ ...create(id, ts), change: { title: 'mine' } });
+    await expect(make('create', 1)).rejects.toThrow('the insert failed');
+    isBroken = false;
+    await c.emit({
+      ...create('note', 2),
+      auditLabel: 'task.note.update',
+      change: { note: 'kept' },
+      expectedRevision: 1,
+      op: 'update',
+    });
+    await make('create again', 3);
+
+    expect(c.project('tasks', NOTE)?.value).toEqual({ note: 'kept', title: 'mine' });
+    await c.flush();
+    expect(sent).toEqual(['create again', 'note']);
+    expect(c.listRejects()).toEqual([]);
+  });
+
+  it('sends an edit first that comes back because its replacement was not stored', async () => {
+    type Row = { done?: boolean; note?: string; title?: string };
+    const sent: Array<[string, number]> = [];
+    const { persistence } = fakePersistence();
+    const c = createWritePathCoordinator<Row, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          await Promise.resolve();
+          if (changes.some((it) => it.op === 'insert' && it.intent.id === 'b')) {
+            throw new Error('the insert failed');
+          }
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit({ expectedRevision, id }) {
+          sent.push([id, expectedRevision]);
+          return { rebaseSiblings: true, serverRevision: expectedRevision + 1, type: 'ack' };
+        },
+      },
+    });
+    const edit = (id: string, change: Row) =>
+      c.emit({
+        ...create(id, 1),
+        auditLabel: 'task.edit',
+        change,
+        expectedRevision: 1,
+        op: 'update',
+      });
+    await edit('a', { done: true, title: 'a' });
+    await edit('c', { note: 'n', title: 'c' });
+    const flushed = c.flush();
+    const replacing = edit('b', { done: false, title: 'b' }); // replaces `a` alone
+    await expect(replacing).rejects.toThrow('the insert failed');
+    await flushed;
+
+    expect(sent).toEqual([
+      ['a', 1],
+      ['c', 2],
+    ]);
+  });
+
+  it('takes the answer to an edit that was on its way when its row was made again', async () => {
+    const sent: string[] = [];
+    const { persistence } = fakePersistence();
+    const parked = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    let isParked = false;
+    const c = createWritePathCoordinator<Task, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          if (isParked) {
+            isParked = false;
+            reached.resolve();
+            await parked.promise;
+          }
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return intent.id === 'edit'
+            ? { type: 'reject' }
+            : { rebaseSiblings: true, serverRevision: 1, type: 'ack' };
+        },
+      },
+    });
+    await c.emit({
+      ...create('edit', 1),
+      auditLabel: 'task.status.update',
+      expectedRevision: 1,
+      op: 'update',
+    });
+    isParked = true;
+    const flushed = c.flush();
+    await reached.promise; // its claim is being stored
+    const made = c.emit({ ...create('again', 2), change: {} });
+    parked.resolve();
+    await Promise.all([flushed, made]);
+    await c.flush();
+
+    expect(sent).toEqual(['edit', 'again']);
+    expect(c.listRejects().map((it) => it.intentId)).toEqual(['edit']);
+  });
+
+  it('ignores an emit that is repeated after its write was replaced and collected', async () => {
+    const sent: string[] = [];
+    const c = createWritePathCoordinator<Task, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: fakePersistence().persistence,
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
+        },
+      },
+    });
+    const edit = (id: string, status: string) =>
+      c.emit({
+        ...create(id, 1),
+        auditLabel: 'task.status.update',
+        change: { status },
+        expectedRevision: 1,
+        op: 'update',
+      });
+    await edit('older', 'x');
+    await edit('newer', 'y');
+    await c.flush();
+    await edit('older', 'x');
+    await c.flush();
+    expect(sent).toEqual(['newer']);
   });
 
   it('a second genuine create still supersedes a queued create', async () => {

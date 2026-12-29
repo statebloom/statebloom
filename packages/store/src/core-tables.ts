@@ -156,12 +156,12 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
   };
   const resolution = (table: string, rule: ProjectRule): ProjectScopedResolution => {
     if (rule === 'self') return { idColumn: idColumn(table), kind: 'self' };
-    if ('columns' in rule) {
-      const pivot = pivotOf(table, rule.through);
-      return { columns: rule.columns, kind: 'pivot-endpoints', pivot };
-    }
     // Only a table that takes writes has rows the intent log may name.
     const entityId = Object.hasOwn(schema.entities, table) ? idColumn(table) : null;
+    if ('columns' in rule) {
+      const pivot = pivotOf(table, rule.through);
+      return { columns: rule.columns, idColumn: entityId, kind: 'pivot-endpoints', pivot };
+    }
     if (rule.through === undefined) {
       return { column: rule.column, idColumn: entityId, kind: 'direct' };
     }

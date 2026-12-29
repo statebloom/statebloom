@@ -51,6 +51,18 @@ export interface IntentPersistence<V extends object> {
   ): Promise<void>;
 }
 
+/**
+ * `row` as JSON that `jsonb` takes. It refuses U+0000 and half a surrogate pair, which a JavaScript server
+ * can send, and a conflict that cannot be stored would hold up every write behind it. An eviction reads the
+ * ids alone, and the page gets the row from memory.
+ */
+function snapshotJson(row: ConflictServerRow): string {
+  // The first alternative skips an escaped backslash, which may stand before the letters `u0000`.
+  return JSON.stringify(row).replaceAll(/\\\\|\\u(?:0000|d[89a-f][0-9a-f]{2})/g, (it) =>
+    it.length > 2 ? String.raw`\ufffd` : it
+  );
+}
+
 /** The SQL of one change; `bind` adds a parameter and returns its placeholder. */
 function changeStatement<V extends object>(
   change: IntentChange<V>,
@@ -89,7 +101,7 @@ function changeStatement<V extends object>(
       }
       if (op !== undefined) assignments.push(`op = ${bind(op)}`);
       if (conflict !== undefined) {
-        assignments.push(`conflict_snapshot = ${bind(JSON.stringify(conflict))}::jsonb`);
+        assignments.push(`conflict_snapshot = ${bind(snapshotJson(conflict))}::jsonb`);
       }
       return `UPDATE intents SET ${assignments.join(', ')} WHERE id = ANY(${bind(change.ids)})`;
     }

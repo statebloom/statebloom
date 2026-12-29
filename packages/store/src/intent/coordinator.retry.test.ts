@@ -250,6 +250,32 @@ describe('the attempts that count towards the cap', () => {
   });
 });
 
+describe('an attempt whose flush ends after a later attempt', () => {
+  it('leaves the write to wait out the delay that the later one got', async () => {
+    vi.useFakeTimers();
+    const slow = Promise.withResolvers<Answer>();
+    const { c, edit, sentNow } = setup(['a', 'b'], (id, attempt) => {
+      if (id === 'b') return slow.promise;
+      if (attempt === 1) throw new Error('offline');
+      return shed(60_000);
+    });
+    await edit('a', 'b');
+    const first = c.flush();
+    await vi.waitFor(() => expect(sentNow()).toContain('b'));
+    await c.flush();
+    expect(c.listRetrying()).toMatchObject([{ attempt: 1, intentId: 'a' }]);
+    sentNow();
+
+    slow.resolve(ACK);
+    await first;
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(sentNow()).toEqual([]);
+    expect(c.listRetrying()).toMatchObject([{ attempt: 1, intentId: 'a' }]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sentNow()).toEqual(['a']);
+  });
+});
+
 describe('a write that is listed as retrying', () => {
   const reset = (): never => {
     throw new TypeError('Failed to fetch');

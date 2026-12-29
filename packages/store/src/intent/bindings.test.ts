@@ -929,6 +929,27 @@ describe('an answer that is not stored', () => {
     }
   );
 
+  it('a conflict whose row holds text jsonb refuses is stored, and holds up no other write', async () => {
+    const engine = await intentsEngine();
+    const title = 'a\u0000b \ud83d \\u0000 \u{1f600}';
+    const coordinator = await boot(engine, async ({ id }) =>
+      id === EDIT_1
+        ? { currentRevision: 2, currentValue: { status: 'open', title }, type: 'conflict' }
+        : { rebaseSiblings: false, serverRevision: 2, type: 'ack' }
+    );
+    await coordinator.emit(write(EDIT_1, TASK, { title: 'mine' }, 1, 1));
+    await coordinator.emit(write(LATE, OTHER, { title: 'mine' }, 1, 2));
+    await coordinator.flush();
+    expect(coordinator.listConflicts()).toMatchObject([{ serverValue: { title } }]);
+    expect(coordinator.syncState().pending).toBe(0);
+    const { rows: stored } = await engine.query(
+      `SELECT conflict_snapshot->'value'->>'title' AS title FROM intents WHERE id = $1`,
+      [EDIT_1]
+    );
+    expect(stored).toEqual([{ title: 'a\ufffdb \ufffd \\u0000 \u{1f600}' }]);
+    await engine.close();
+  });
+
   it('an edit made while the refusal of its create is being stored is refused with it, stored and in memory', async () => {
     const engine = await intentsEngine();
     const parked = Promise.withResolvers<void>();
@@ -993,6 +1014,45 @@ describe('an answer that is not stored', () => {
       [CREATE, 'rejected', 0],
       [EDIT_1, 'rejected', 1],
     ]);
+    expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([CREATE, EDIT_1]);
+    await engine.close();
+  });
+
+  it('a write refused before it was stored is stored as refused when its replacement fails', async () => {
+    const engine = await intentsEngine();
+    const answer = Promise.withResolvers<Verdict>();
+    const received = Promise.withResolvers<void>();
+    const parked = Promise.withResolvers<void>();
+    const BESIDE = asIntentId('66666666-3333-4111-8111-111111111111');
+    const slow: PgliteEngine = {
+      ...engine,
+      async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
+        if (params.includes(BESIDE)) await parked.promise;
+        return engine.query<Row>(sql, params);
+      },
+    };
+    const coordinator = await boot(slow, async () => {
+      received.resolve();
+      return answer.promise;
+    });
+    await coordinator.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
+    const flushed = coordinator.flush();
+    await received.promise;
+    await engine.exec(`ALTER TABLE intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`);
+    const beside = coordinator.emit(write(BESIDE, OTHER, { title: 'other' }, 1, 2));
+    answer.resolve({ type: 'reject' });
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the refusal waits behind that step
+    const edit = coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 3));
+    const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 4));
+    parked.resolve();
+    const outcomes = await Promise.allSettled([beside, edit, late, flushed]);
+    expect(outcomes.map((it) => it.status).slice(0, 3)).toEqual([
+      'fulfilled',
+      'fulfilled',
+      'rejected',
+    ]);
+
+    expect((await rows(engine)).find(([id]) => id === EDIT_1)).toEqual([EDIT_1, 'rejected', 1]);
     expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([CREATE, EDIT_1]);
     await engine.close();
   });

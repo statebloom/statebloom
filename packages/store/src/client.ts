@@ -251,7 +251,8 @@ export interface StoreAdmin {
    * workspace, {@link destroy} the store. Stop the sync feed first: a batch applied afterwards writes its
    * rows again.
    *
-   * It resolves once nothing of the workspace is left in the store, which stays open, and rejects with
+   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
+   * subscriptions have been read again. It rejects with
    * {@link EvictError} when that failed or the store closed first.
    */
   evict(workspaceId: WorkspaceId): Promise<void>;
@@ -259,6 +260,10 @@ export interface StoreAdmin {
    * Remove one project the user lost access to: its rows and the writes for its entities (the project
    * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. Stop
    * the project's sync feed first. It resolves and rejects as {@link evict} does.
+   *
+   * What depends on a row the store does not have, such as a comment whose task has not arrived, may be
+   * the project's and goes too, with the writes to it. Start the feed again afterwards, from a snapshot, for
+   * the rows of other projects among them. `applyChanges` rejects changes to their table until a `reset`.
    */
   evictProject(projectId: ProjectId): Promise<void>;
   /**
@@ -422,6 +427,9 @@ export function createStore<Table extends string = never>(
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
   >();
+  // The writes the worker has not told the outcome of, for the unload guard: a watchdog miss ends the wait of
+  // an `emit()`, and the write is still in the worker's queue.
+  const unheard = new Set<string>();
   // `evict()` and `evictProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
   // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
@@ -620,7 +628,7 @@ export function createStore<Table extends string = never>(
   /** The browser asks before the page unloads while the worker or the server has yet to answer a write. */
   function updateUnloadGuard(): void {
     if (!warnsBeforeUnload) return;
-    const unanswered = pendingEmits.size + (latestSyncState?.pending ?? 0);
+    const unanswered = unheard.size + (latestSyncState?.pending ?? 0);
     guardUnload(!destroyed && unanswered > 0);
   }
 
@@ -661,10 +669,11 @@ export function createStore<Table extends string = never>(
     intentId: string, // parse-once-exempt: postMessage wire boundary
     error: Error | undefined
   ): void {
+    if (!(error instanceof EmitError && error.failure === 'unresponsive')) unheard.delete(intentId);
+    updateUnloadGuard();
     const waiter = pendingEmits.get(intentId);
     if (!waiter) return;
     pendingEmits.delete(intentId);
-    updateUnloadGuard();
     if (error === undefined) waiter.resolve();
     else waiter.reject(error);
   }
@@ -700,8 +709,11 @@ export function createStore<Table extends string = never>(
     const waiter = pendingAnswers.get(requestId);
     if (!waiter) return;
     pendingAnswers.delete(requestId);
-    if (failure === undefined) waiter.resolve();
-    else waiter.reject(failure);
+    if (failure === undefined) {
+      // What waits for a frame was read before the eviction: no subscriber may get it after the promise.
+      tell([...channels.keys()].map((id) => () => flush(id)));
+      waiter.resolve();
+    } else waiter.reject(failure);
   }
 
   function rejectPendingAnswers(): void {
@@ -1000,6 +1012,7 @@ export function createStore<Table extends string = never>(
         if (waiting) return waiting.promise;
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingEmits.set(spec.id, { promise, reject, resolve });
+        unheard.add(spec.id);
         try {
           // From the first write on. Listening twice is listening once.
           if (warnsBeforeUnload) subscribeSyncState(updateUnloadGuard);
