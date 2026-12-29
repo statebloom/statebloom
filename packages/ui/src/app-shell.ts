@@ -309,7 +309,11 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   /** Before the panel is hidden: focus inside it goes to the button. */
   #leave(): void {
     this.#whileOpen?.abort();
-    if (this.#narrow && this.#nav?.contains(this.#active) === true) this.#toggle?.focus();
+    if (!this.#narrow || this.#nav?.contains(this.#active) !== true) return;
+    // The button says collapsed before it takes the focus, or a screen reader can say "expanded".
+    this.#setOpen(false);
+    this.flushUpdate();
+    this.#toggle?.focus();
   }
 
   #close(): void {

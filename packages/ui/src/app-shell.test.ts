@@ -2,6 +2,7 @@
 // and work with the keyboard is in app-shell.browser.test.ts.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { html, render } from '@statebloom/view';
 import { appShell, defineAppShell, type AppShellElement } from './app-shell.js';
 import { renderInto, taskEnd } from './declared.test.support.js';
@@ -149,6 +150,19 @@ describe('<sb-app-shell>', () => {
     expect(toggleOf(shell)).toHaveAttribute('aria-expanded', 'false');
     toggleOf(shell)!.click();
     expect(nav.matches(':popover-open')).toBe(true);
+  });
+
+  it('says collapsed before Escape returns the focus to the button', async () => {
+    const shell = mount();
+    await userEvent.click(toggleOf(shell)!);
+    await expect.poll(() => toggleOf(shell)!.getAttribute('aria-expanded')).toBe('true');
+    shell.querySelector('a')!.focus();
+    let atFocus: string | null = null;
+    toggleOf(shell)!.addEventListener('focus', () => {
+      atFocus = toggleOf(shell)!.getAttribute('aria-expanded');
+    });
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => atFocus).toBe('false');
   });
 
   it('gives the <nav> back when it is removed', () => {

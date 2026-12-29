@@ -724,7 +724,7 @@ export const SCENARIOS = {
     ...tabIntoPanel(),
     overlay('Escape closes it and goes back to the button', [escape()], {
       dom: activeIs('Menu'),
-      hear: ['Menu', say.button],
+      hear: ['Menu', say.button, say.collapsed],
     }),
   ],
   'side-nav': [
