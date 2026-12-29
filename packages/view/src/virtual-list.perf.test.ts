@@ -586,11 +586,15 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
       await element.updateComplete;
       const grid = element.querySelector<HTMLElement>('[role="grid"]')!;
       grid.focus();
-      const middle = (): HTMLElement | undefined =>
-        [...grid.querySelectorAll<HTMLElement>('[data-rowindex][aria-selected="true"]')].find(
-          (row) =>
-            Math.abs(Number(row.dataset['rowindex']) - N / 2) < 1000 && row.textContent !== ''
-        );
+      // The row in the middle of the grid, once the rows near the middle of the result are there. A row
+      // at the edge or out of view would make the click scroll, load a window and correct the position (#1018).
+      const middle = (): HTMLElement | undefined => {
+        const { height, left, top, width } = grid.getBoundingClientRect();
+        const row = document
+          .elementFromPoint(left + width / 2, top + height / 2)
+          ?.closest<HTMLElement>('[data-rowindex][aria-selected="true"]');
+        return row && Math.abs(Number(row.dataset['rowindex']) - N / 2) < 1000 ? row : undefined;
+      };
       const largest = await largestCollection(async () => {
         await userEvent.keyboard('{Shift>}{End}{/Shift}');
         await expect.poll(() => grid.textContent).toContain(`Task ${N - 1}`);
