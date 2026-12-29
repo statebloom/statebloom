@@ -1,0 +1,19 @@
+{
+  "name": "statebloom-framework-interop-ssr-example",
+  "private": true,
+  "description": "Three hosts that render on a server and hydrate (Next with the App Router, Nuxt and Astro), each serving shipped elements in its HTML. scripts/check-ssr-interop-conformance.mjs builds and drives them.",
+  "type": "module",
+  "dependencies": {
+    "@statebloom/ui": "workspace:*",
+    "@statebloom/view": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/react": "^7.1.0",
+    "astro": "^7.0.0",
+    "next": "^16.5.0",
+    "nuxt": "^4.7.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vue": "^3.5.44"
+  }
+}

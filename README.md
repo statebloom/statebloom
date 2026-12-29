@@ -61,7 +61,8 @@ export const HelloCounter = defineView({
 - **Adopt one element at a time.** A StateBloom element is a custom element an existing app renders
   like any other tag,
   [tested inside eight hosts](examples/framework-interop-conformance): plain DOM, React, Vue, Svelte,
-  Solid, Angular, Lit and Preact.
+  Solid, Angular, Lit and Preact. Three elements are also
+  [tested in pages that Next, Nuxt and Astro render on a server](examples/framework-interop-ssr).
 - **Leave one component at a time.** The [tutorial](https://docs.statebloom.dev/tutorial/) ejects a
   component into a hand-written `HTMLElement` subclass that you own.
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
