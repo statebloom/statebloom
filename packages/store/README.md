@@ -605,8 +605,9 @@ it('keeps the rules of a store core', () =>
   }));
 ```
 
-It throws an error that lists every rule the core breaks. It does not test `flush`, whose answer waits
-for a server.
+It throws an error that lists every rule the core breaks. It checks that a `setAuth` for another user or
+workspace is refused, and that a `flush` with no write to send is answered. It does not test a `flush`
+that sends a write, whose answer waits for a server.
 
 What the two lanes of `runStoreCore` may do to your core:
 

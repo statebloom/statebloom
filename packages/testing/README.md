@@ -163,7 +163,8 @@ import {
   during a sync. It throws an `Error` that lists every rule of `StoreCore.handle` the core breaks: an answer that is missing or does
   not name its request, an open subscription that is not told of a write or a synced batch, a `delta` that
   does not name the write its window contains, a query that does not see a batch reported as synced, rows
-  left after a revoked workspace. `samples` holds a user, a
+  left after a revoked workspace, a `flush` without an answer, a `setAuth` of another user or workspace that
+  is not refused. It does not test a `flush` that sends a write, whose answer waits for a server. `samples` holds a user, a
   workspace, a projection, a write and a synced batch of your schema. The README of
   `@statebloom/store` has an example, in "A core of your own". The default core, `createStoreCore`,
   needs no such test.

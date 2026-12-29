@@ -54,6 +54,7 @@ interface Reply {
   /** What the core sent before `handle` settled, with the id of the request. */
   readonly answers: ReadonlyArray<StoreCoreEvent>;
   readonly rejected: boolean;
+  readonly requestId: string; // parse-once-exempt: worker-protocol request id, compared for equality only
 }
 
 function drive(
@@ -75,7 +76,7 @@ function drive(
       rejected = true;
     }
     const answers = events.slice(sentBefore).filter((it) => it.requestId === requestId);
-    return { answers, rejected };
+    return { answers, rejected, requestId };
   }
 
   /** Asks `req` and notes a rule broken when no answer of `kind` came with it. */
@@ -144,6 +145,9 @@ const deltaOf =
     event['subscriptionId'] === subscriptionId &&
     event['delta'] !== undefined;
 
+/** No sample can have it: the nil UUID names nothing. */
+const OTHER_WORKSPACE = '00000000-0000-0000-0000-000000000000';
+
 /** Whether an event names the write `id` as one its window contains. */
 const namesWrite =
   (
@@ -171,8 +175,9 @@ const namesWrite =
  * ```
  *
  * It asks for one request at a time and, as `runStoreCore` does, for a write while a `sync` is
- * under way. It does not send a `flush`, whose answer waits for the server, and it cannot see
- * whether a large batch holds up a write.
+ * under way. It asks for a `flush` while there is no write to send, and for none that needs an answer of
+ * the server. It cannot see whether a large batch holds up a write, nor whether the submit port ever
+ * gets the credentials of a refused `setAuth`.
  */
 export async function expectStoreCore(
   createCore: (emit: (event: StoreCoreEvent) => void) => StoreCoreLike,
@@ -188,6 +193,17 @@ export async function expectStoreCore(
     broken
   );
   if (await boot()) {
+    // Not awaited by `handle`: a core may answer a flush later.
+    const flush = await ask({ kind: 'flush' });
+    if (flush.rejected) broken.push('`flush` was rejected');
+    else {
+      await expectEvent(
+        0,
+        (it) => it['kind'] === 'answered' && it['requestId'] === flush.requestId,
+        '`flush` is answered with an `answered` event that carries its requestId, also when there is no write to send'
+      );
+    }
+
     const before = await subscribe('live');
     await subscribe('closed');
     await expectAnswer({ kind: 'unsubscribe', subscriptionId: 'closed' }, 'answered');
@@ -256,10 +272,23 @@ export async function expectStoreCore(
     ]) {
       await expectAnswer({ kind, intentId: '00000000-0000-4000-8000-000000000000' }, 'answered');
     }
-    await expectAnswer(
-      { apiBaseUrl: 'https://api.invalid', kind: 'setAuth', token: null, userId, workspaceId },
-      'answered'
-    );
+    const auth = { apiBaseUrl: 'https://api.invalid', kind: 'setAuth', token: null };
+    await expectAnswer({ ...auth, userId, workspaceId }, 'answered');
+    for (const [whose, failure, other] of [
+      ['user', 'store-owner', { userId: `not ${userId}`, workspaceId }],
+      ['workspace', 'store-workspace', { userId, workspaceId: OTHER_WORKSPACE }],
+    ] as const) {
+      const { answers: told } = await ask({ ...auth, ...other });
+      const isRefused = told.some((it) => {
+        const { context, kind } = fieldsOf(it);
+        return kind === 'error' && (context as Fields | undefined)?.['failure'] === failure;
+      });
+      if (!isRefused || told.some((it) => it.kind === 'answered')) {
+        broken.push(
+          `a \`setAuth\` for another ${whose} than the store's is answered with an \`error\` whose \`context.failure\` is \`'${failure}'\``
+        );
+      }
+    }
 
     const refused = await ask({
       kind: 'subscribe',
