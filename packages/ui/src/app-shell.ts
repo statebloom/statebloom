@@ -32,6 +32,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 import type { AppShellMessages } from './messages.js';
 
 const appShellText: MessageSource<AppShellMessages> = /* @__PURE__ */ messageSource({
@@ -121,6 +122,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   #parts: MutationObserver | undefined;
 
   protected override decorateTag(): Additions {
+    stylesheetCheck?.();
     const popover = hasPopover();
     return {
       attributes: { 'data-testid': this.testId },

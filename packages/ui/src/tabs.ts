@@ -44,6 +44,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 import { hasCommandModifier } from './modifier-keys.js';
 // What a CSS reset takes off a `<button>`, so the tabs are the same with and without one, and the
 // smallest target. Like every `sb:` class they have no specificity: every class of the page wins, in
@@ -232,6 +233,7 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
   }
 
   protected override template(): TemplateResult {
+    stylesheetCheck?.();
     const tabs = this.tabs!;
     const { label, labelledby, rootClass, tabClass, testId, value } = this;
     // The roving tab stop is distinct from the selection. When the selected tab is disabled or

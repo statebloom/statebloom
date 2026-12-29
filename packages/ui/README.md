@@ -18,7 +18,8 @@ npm install @statebloom/ui @statebloom/view
 
 **1. Tailwind v4 entry (copy-paste).** Tailwind v4 does not scan `node_modules`, and every utility the
 components use is a string literal inside `dist/*.js`. Without the two `@source` lines the components
-render **unstyled, with no warning**. `@statebloom/view` needs one too: the overlay/dialog surface
+render **unstyled**. Development reports it once in the console and names the missing line (SB415). If you style
+the elements yourself, switch that check off with `:root { --sb-styles: own }`. `@statebloom/view` needs one too: the overlay/dialog surface
 classes and the icon mirror utility live in its `dist`. Paths are relative to this CSS file:
 
 ```css

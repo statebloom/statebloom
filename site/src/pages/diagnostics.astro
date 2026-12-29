@@ -160,6 +160,9 @@ measureBudget('render-list', 50, () => renderList(rows));
 // Report overruns without throwing, for every gate or for one.
 setBudgetMode('lenient');
 measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onReport: log });`;
+const tailwindEntry = `@import '@statebloom/ui/variants.css';
+@source '../node_modules/@statebloom/ui/dist';
+@source '../node_modules/@statebloom/view/dist';`;
 ---
 <DocsLayout
   title="Diagnostics"
@@ -1027,6 +1030,28 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     <strong>Fix:</strong> write the keys as in <a href="/shortcuts/#keys"><code>mod+shift+k</code>, <code>g i</code>
     or <code>?</code></a>, give one of the two other keys, or give one the <code>scope</code> of an element.
+  </p>
+
+  <h3 id="missing-stylesheet"><span id="SB415"></span>Stylesheet of the components is missing <code class="diag-code">{codeOf('missing-stylesheet')}</code></h3>
+
+  <p>
+    Components of <code>@statebloom/ui</code> are on the page, and their styles are not, so they show as bare
+    controls. Development builds check this once per page, after it has loaded. The message says which part is
+    missing. Only a browser can tell: <code>npm run verify -- --browser</code> fails on it, and the steps that run in
+    happy-dom say nothing.
+  </p>
+  <p>
+    <strong>Fix, without Tailwind:</strong> load <code>@statebloom/ui/styles.css</code>, with an import or a
+    <code>&lt;link&gt;</code>.
+  </p>
+  <p>
+    <strong>Fix, with Tailwind:</strong> Tailwind does not read <code>node_modules</code>, so its CSS file needs
+    these three lines. The paths start at that file:
+  </p>
+  <CodeBlock lang="css" code={tailwindEntry} />
+  <p>
+    <strong>Styles of your own:</strong> if your application styles the elements itself, switch the check off in
+    its stylesheet with <code>{':root { --sb-styles: own }'}</code>.
   </p>
 
   <h2 id="store-data">Store data</h2>

@@ -16,6 +16,7 @@ import {
   type Additions,
   type FactoryOptions,
 } from '@statebloom/view/element';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 import { defineElement, tag as resolveTag, type TemplateResult } from '@statebloom/view';
 
 /** What `<sb-side-nav>` takes: the shared options of every element. The rest is its children. */
@@ -65,6 +66,7 @@ export class SideNavElement extends /* @__PURE__ */ declaredElement(sideNavDecla
   readonly #links = new MutationObserver(() => this.#mark());
 
   protected override decorateTag(): Additions {
+    stylesheetCheck?.();
     return { attributes: { 'data-testid': this.testId }, class: sideNavClass };
   }
 

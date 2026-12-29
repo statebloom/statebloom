@@ -629,6 +629,18 @@ export const SHORTCUT_SETUP = {
   url: 'https://docs.statebloom.dev/diagnostics/#shortcut-setup',
 } as const satisfies DiagnosticEntry;
 
+/** SB415: components of `@statebloom/ui` on a page without their stylesheet. */
+export const MISSING_STYLESHEET = {
+  anchor: 'missing-stylesheet',
+  code: 'SB415',
+  name: 'MISSING_STYLESHEET',
+  rewrite:
+    'Without Tailwind, load @statebloom/ui/styles.css. In a Tailwind CSS file, import @statebloom/ui/variants.css and add an @source line for the dist of @statebloom/ui and of @statebloom/view. With styles of your own, set :root { --sb-styles: own }.',
+  sources: ['packages/ui/src/stylesheet-check.ts'],
+  title: 'Stylesheet of the components is missing',
+  url: 'https://docs.statebloom.dev/diagnostics/#missing-stylesheet',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -707,6 +719,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   FORM_WITHOUT_NOVALIDATE,
   PINNED_COLUMN_ORDER,
   SHORTCUT_SETUP,
+  MISSING_STYLESHEET,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

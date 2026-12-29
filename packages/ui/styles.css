@@ -1355,6 +1355,12 @@
     -webkit-user-select: none;
     user-select: none;
   }
+  :where(.sb\:\[--sb-styles-ui\:1\]) {
+    --sb-styles-ui: 1;
+  }
+  :where(.sb\:\[--sb-styles-view\:1\]) {
+    --sb-styles-view: 1;
+  }
   :where(.sb\:\[--spacing\:0\.25rem\]) {
     --spacing: 0.25rem;
   }
@@ -3521,6 +3527,9 @@
   [readonly] ~ :where(.sb\:\[\[readonly\]\~\&\]\:invisible) {
     visibility: hidden;
   }
+}
+:root {
+  --sb-variants: 1;
 }
 @layer theme {
   :where(:root, [data-theme='light'], [data-theme='system']) {
