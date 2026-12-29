@@ -61,13 +61,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bootCheck } from './lib/boot-server.mjs';
-import {
-  createLocalProject,
-  installInApp,
-  PACKAGES,
-  repoRoot,
-  runInherit,
-} from './lib/create-local.mjs';
+import { createLocalProject, installInApp, PACKAGES, repoRoot } from './lib/create-local.mjs';
+import { runInherit } from './lib/run.mjs';
 import { checkBrandedApp, checkScaffoldApp } from './lib/scaffold-app.mjs';
 import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';

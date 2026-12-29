@@ -36,13 +36,13 @@
 // `pkill -f` pattern match.
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
-import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { constants as osConstants, tmpdir } from 'node:os';
-import { dirname, extname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit } from './lib/run.mjs';
+import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -50,36 +50,6 @@ const repoRoot = join(__dirname, '..');
 
 const UI_PACKAGE_DIR = join(repoRoot, 'packages/ui');
 const ISLAND_HTML_SRC = join(repoRoot, 'examples/statebloom-island/index.html');
-
-const CONTENT_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-/** Run a command, streaming its output live; throw on non-zero exit. */
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout (still printing it); throw on non-zero exit. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
 
 /** `@statebloom/ui...` is @statebloom/ui and every workspace package it depends on, built in order. */
 function buildPackages() {
@@ -404,42 +374,6 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
   await writeFile(join(serverRoot, 'index.html'), rewrittenHtmlWithLocalStyles, 'utf8');
 
   return { serverRoot, uiRoot };
-}
-
-/**
- * Starts a plain static file server over `serverRoot` on an OS-assigned free port.
- *
- * @returns {Promise<import('node:http').Server>}
- */
-function startStaticServer(serverRoot) {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((req, res) => {
-      (async () => {
-        try {
-          const url = new URL(req.url ?? '/', 'http://localhost');
-          const requestPath = url.pathname === '/' ? '/index.html' : url.pathname;
-          const filePath = join(serverRoot, decodeURIComponent(requestPath));
-          const body = await readFile(filePath);
-          const contentType = CONTENT_TYPES[extname(filePath)] ?? 'application/octet-stream';
-          res.writeHead(200, { 'Content-Type': contentType });
-          res.end(body);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('not found');
-        }
-      })();
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function stopStaticServer(server) {
-  return /** @type {Promise<void>} */ (
-    new Promise((resolvePromise, reject) => {
-      server.close((error) => (error ? reject(error) : resolvePromise()));
-    })
-  );
 }
 
 /**

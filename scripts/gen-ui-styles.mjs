@@ -26,13 +26,13 @@
 // Both paths must go through this one script: post-processing added only to the file-writing path
 // would regenerate styles.css correctly while the drift gate compared against untransformed output
 // and failed on a correctly generated file.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { classRuns, componentCode } from './lib/component-classes.mjs';
+import { runInherit, runRead } from './lib/run.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -121,25 +121,6 @@ function ownKeyframes(css) {
   }, css);
 }
 
-/** Run a command with inherited stdio (progress/errors visible); throw on non-zero exit. */
-function runInherit(cmd, args) {
-  const result = spawnSync(cmd, args, { stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout as a string (stderr still inherited); throw on non-zero exit. */
-function runCaptureStdout(cmd, args) {
-  const result = spawnSync(cmd, args, { stdio: ['inherit', 'pipe', 'inherit'] });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} exited with code ${result.status}`);
-  }
-  return result.stdout.toString('utf8');
-}
-
 const { values: flags } = parseCliArgsOrExit(
   { stdout: { type: 'boolean' } },
   { usage: 'Usage: node scripts/gen-ui-styles.mjs [--stdout]' }
@@ -155,7 +136,7 @@ function compile() {
       join(dir, 'entry.css'),
       `@import ${JSON.stringify(join(ROOT, 'packages/ui/styles.entry.css'))};\n@source './classes.txt';\n`
     );
-    return runCaptureStdout('tailwindcss', ['-i', join(dir, 'entry.css'), '-o', '-']);
+    return runRead('tailwindcss', ['-i', join(dir, 'entry.css'), '-o', '-']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

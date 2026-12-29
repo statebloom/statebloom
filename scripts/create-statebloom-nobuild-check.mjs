@@ -15,7 +15,8 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { repoRoot, runInherit } from './lib/create-local.mjs';
+import { repoRoot } from './lib/create-local.mjs';
+import { runInherit } from './lib/run.mjs';
 import { ENGINES, recordViolations, requestedEngines } from './lib/scaffold-policy.mjs';
 import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 import { bundleView, VENDOR_PATH } from './lib/vendor-view.mjs';
