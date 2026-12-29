@@ -283,7 +283,7 @@ export function conformanceIndex(sections, evidence) {
     return [
       `[${title}](${conformanceRoute(id)})`,
       ...METHODS.map(({ method }) => tally(entries.filter((entry) => entry.method === method))),
-      issues.length === 0 ? 'none' : issues.map(issueLink).join(' '),
+      issues.length === 0 ? 'none' : issues.map(issueLink).join('<br>'),
     ];
   });
   return page({
