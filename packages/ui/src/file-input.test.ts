@@ -3,7 +3,7 @@
 // `form-control.conformance.test.ts`; a real server, Back and the page policy are in
 // `file-input.browser.test.ts`.
 import './test-setup.js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { signal } from '@statebloom/view';
 import { taskEnd, renderInto } from './declared.test.support.js';
@@ -404,6 +404,36 @@ describe('an authored input', () => {
     expect(el.files).toEqual([]);
     expect(rows(el)).toEqual([]);
     expect(el.validity.valid).toBe(true);
+  });
+});
+
+describe('the label of an authored input', () => {
+  const sheet = document.createElement('link');
+  beforeAll(async () => {
+    sheet.rel = 'stylesheet';
+    sheet.href = new URL('../styles.css', import.meta.url).href;
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    sheet.addEventListener('load', () => resolve());
+    sheet.addEventListener('error', reject);
+    document.head.append(sheet);
+    await promise;
+  });
+  afterAll(() => sheet.remove());
+
+  it('looks the same beside the input as around it, and yields to a class of the author', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <sb-file-input><label>Around <input type="file"></label></sb-file-input>
+      <sb-file-input><label for="beside">Beside</label><input type="file" id="beside"></sb-file-input>
+      <sb-file-input><label class="font-normal" for="own">Own</label><input type="file" id="own"></sb-file-input>`;
+    document.body.append(host);
+    const [around, beside, own] = [...host.querySelectorAll('label')].map((label) => {
+      const { color, fontSize, fontWeight } = getComputedStyle(label);
+      return { color, fontSize, fontWeight };
+    });
+    expect(beside).toEqual(around);
+    expect(beside!.fontWeight).toBe('600');
+    expect(own!.fontWeight).toBe('400');
   });
 });
 

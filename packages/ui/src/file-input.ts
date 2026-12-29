@@ -137,7 +137,7 @@ export const fileInputDeclaration = /* @__PURE__ */ declareElement({
   rootClass: true,
   control: {
     authored: 'input[type="file"]',
-    markup: '<label>… <input type="file"></label>',
+    markup: '<label for="file">…</label> <input type="file" id="file">',
     native: ['name', 'required', 'disabled', 'accept', 'multiple'],
     rendered: 'input[id^="sb-file-input-"]',
   },
@@ -156,6 +156,11 @@ const invalidClass =
 // An outline takes no space, so nothing moves while files are held over the field.
 const dropClass =
   'data-[dragging]:rounded-control data-[dragging]:outline-2 data-[dragging]:outline-offset-4 data-[dragging]:outline-dashed data-[dragging]:outline-focus-ring forced-colors:data-[dragging]:[outline-color:Highlight]';
+
+// The author's `<label for>` beside their input. A wrapping one gets `labelClass`; this one is styled from
+// the tag, at no specificity, so that a class of the author's wins.
+const separateLabelClass =
+  '[:where(&>label)]:text-sm [:where(&>label)]:font-semibold [:where(&>label)]:text-app-fg';
 
 const rowErrorClass = 'mt-1 mb-0 text-xs font-medium text-destructive-soft-text wrap-anywhere';
 
@@ -421,7 +426,7 @@ export class FileInputElement
   }
 
   protected override decorateTag(): { readonly class: string } {
-    return { class: dropClass };
+    return { class: `${dropClass} ${separateLabelClass}` };
   }
 
   protected override decorate(control: HTMLElement): ControlAdditions {

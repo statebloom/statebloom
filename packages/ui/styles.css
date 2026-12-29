@@ -3625,6 +3625,17 @@
   :where(.\[\:where\(\&\)\]\:\[font\:inherit\]) {
     font: inherit;
   }
+  :where(.\[\:where\(\&\>label\)\]\:text-sm > label) {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  :where(.\[\:where\(\&\>label\)\]\:font-semibold > label) {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+  :where(.\[\:where\(\&\>label\)\]\:text-app-fg > label) {
+    color: var(--sb-app-fg);
+  }
   [dir='rtl']
     .\[\[dir\=rtl\]_\&\:not\(\[dir\=rtl\]_\[dir\=ltr\]_\*\)\]\:translate-x-1\/2:not(
       [dir='rtl'] [dir='ltr'] *
