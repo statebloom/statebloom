@@ -238,9 +238,10 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   /** The primary pane's size, as a percentage of the host's content box along the split axis.
-   * Setting it clamps into `[min, max]` and emits `change` when the clamped value actually moves.
-   * Not reflected to the `value` attribute: the attribute is the initial/controlled input, the
-   * property is the live state (as `ToggleGroupElement.value`). */
+   * Setting it clamps into `[min, max]` and fires no event: a write from code reports neither
+   * `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute:
+   * the attribute is the initial/controlled input, the property is the live state (as
+   * `ToggleGroupElement.value`). */
   public get value(): number {
     return this.#value;
   }
