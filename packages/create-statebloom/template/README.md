@@ -118,7 +118,8 @@ the same subscribe-on-read behavior as the counter's `count()` above, just sourc
 round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavior it's tested
 against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
 conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
-`listConflicts(store.log)`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
+`listConflicts(store.log)`. Its last test scripts the answers of a server with `scriptedSubmitPort`
+from `@statebloom/testing` and waits for them with `storeSettled`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
 [Data store guide](https://docs.statebloom.dev/data-store/) walks through these files
 and says where a server plugs in.
 

@@ -1,11 +1,12 @@
 // The kernel-lite todo example: create + update through `createLocalStore`, signals-reactive
 // projections with `@statebloom/view`'s real `signal`/`computed`, and time-travel over the intent
-// log. The last test answers one more write as a server would, with `store.resolve`, and gets a
-// conflict.
-// The docs site's Data store guide prints the code between the docgen-example markers.
+// log. The last two tests answer more writes as a server would: one with `store.resolve`, and one with
+// a scripted submit port from `@statebloom/testing`.
+// The docs site's Data store and Testing guides print the code between the docgen-example markers.
 import { listConflicts } from '@statebloom/store';
+import { scriptedSubmitPort, storeSettled } from '@statebloom/testing';
 import { describe, expect, it } from 'vitest';
-import { createTodoStore } from './todo-store.js';
+import { createTodoStore, type Todo } from './todo-store.js';
 
 describe('kernel-lite todo example', () => {
   it('creates then updates the todo, and the derived reads reflect the latest projection', () => {
@@ -57,4 +58,29 @@ describe('kernel-lite todo example', () => {
     ]);
   });
   // docgen-example:end conflict
+
+  // docgen-example:start scripted-server
+  it('shows a write at once, through a retry, until a newer row of the server wins', async () => {
+    const { store, todo, title } = createTodoStore();
+    const server = scriptedSubmitPort<Todo>(
+      { type: 'retry', retryAfterMs: 10 }, // the server is busy
+      { type: 'ack', serverRevision: 3, rebaseSiblings: true },
+      { type: 'conflict', currentRevision: 5, currentValue: { title: 'Their title', done: true } }
+    );
+    const stop = server.serve(store);
+
+    store.update(todo, { title: 'My title' });
+    expect(title()).toBe('My title'); // before any answer
+    await storeSettled(store);
+    expect(title()).toBe('My title');
+    expect(server.submitted).toHaveLength(2); // the same write twice
+
+    store.update(todo, { title: 'My next title' });
+    expect(title()).toBe('My next title');
+    await storeSettled(store);
+    expect(title()).toBe('My title'); // the write that lost no longer shows
+    expect(store.log.conflicts).toHaveLength(1);
+    stop();
+  });
+  // docgen-example:end scripted-server
 });

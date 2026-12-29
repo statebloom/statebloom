@@ -60,6 +60,7 @@ package, so the app uses no kernel internals.
 
 `fake-server.conformance.test.ts` runs `expectSyncServer` of `@statebloom/testing` on the server through
 those two seams, then on the same server with one fault at a time.
+
 `reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. Each has a store of its
 own, and a write in one reaches the other through the server. A second test stops the worker, renames a
 bookmark and reads the new title from the frame painted next.

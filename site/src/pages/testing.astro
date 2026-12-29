@@ -1,23 +1,26 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Testing components with @statebloom/testing: mount, settle, cleanup, a keyboard test, and where
-// happy-dom differs from a browser. Every code sample is a docgen-example block of the scaffold's
+// Testing components with @statebloom/testing: mount, settle, cleanup, a keyboard test, a store test, and
+// where happy-dom differs from a browser. Every code sample is a docgen-example block of the scaffold's
 // own test files (site/scripts/lib/doc-examples.mjs), read at build time; the scaffold smoke runs
 // them. The happy-dom limits are stated in full in packages/testing/README.md, "Where happy-dom
 // differs from a browser"; keep the summary below in step with it.
 import counterTestSource from '../../../packages/create-statebloom/template/src/hello-counter.test.ts?raw';
 import a11yTestSource from '../../../packages/create-statebloom/template/src/rename-title.a11y.test.ts?raw';
+import storeTestSource from '../../../packages/create-statebloom/template/src/todo-store.test.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const TEMPLATE = 'packages/create-statebloom/template';
 const COUNTER_TEST = `${TEMPLATE}/src/hello-counter.test.ts`;
 const A11Y_TEST = `${TEMPLATE}/src/rename-title.a11y.test.ts`;
+const STORE_TEST = `${TEMPLATE}/src/todo-store.test.ts`;
 
 const mountSample = exampleFromText(counterTestSource, COUNTER_TEST, 'mount-test');
 const keyboardSetup = exampleFromText(a11yTestSource, A11Y_TEST, 'keyboard-setup');
 const keyboardTest = exampleFromText(a11yTestSource, A11Y_TEST, 'keyboard-test');
+const storeSample = exampleFromText(storeTestSource, STORE_TEST, 'scripted-server');
 const TESTING_README = publicSourceUrl('packages/testing/README.md');
 ---
 <DocsLayout
@@ -115,6 +118,40 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
     </li>
   </ul>
 
+  <h2 id="store">Test a store</h2>
+
+  <p>
+    A test of a <a href="/data-store/">store</a> needs a server that answers as the test says.
+    <code>scriptedSubmitPort(...answers)</code> gives each write that is sent the next answer:
+    <code>ack</code>, <code>reject</code>, <code>conflict</code> or <code>retry</code>, after
+    <code>delayMs</code> if you set it. <code>storeSettled(store)</code> waits until every write has its
+    answer. Neither needs a DOM.
+    <a href={publicSourceUrl(STORE_TEST)}><code>src/todo-store.test.ts</code></a>:
+  </p>
+
+  <CodeBlock lang="ts" code={storeSample} />
+
+  <ul>
+    <li>
+      <code>server.serve(store)</code> is for a <code>createLocalStore</code>, which has no submit port of
+      its own. For the synced store, return the port from the <code>submit</code> option of
+      <code>createStoreCore</code>, and call <code>store.flush()</code> before you wait.
+    </li>
+    <li>
+      A write that is sent when the script is used up waits for <code>server.answer(...)</code>, so a test
+      can look at the store in between. <code>server.submitted</code> lists what was sent.
+    </li>
+    <li>
+      <code>pushedSyncSource()</code> stands in for the server's feed of the synced store. Start it with the
+      store, <code>await feed.start(store)</code>, then
+      <code>await feed.push('todos', ...changes)</code> resolves once the store has the rows.
+    </li>
+    <li>
+      <code>storeSettled</code> rejects after 5 seconds, or after <code>timeoutMs</code>, and says how many
+      writes have no answer. A conflict and a refusal are answers.
+    </li>
+  </ul>
+
   <h2 id="happy-dom">Where happy-dom differs from a browser</h2>
 
   <p>
@@ -156,7 +193,8 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
   <p>
     An application that writes a store core of its own for <code>@statebloom/store</code> checks
     it with <code>expectStoreCore(createCore, samples)</code>, which lists the rules it breaks. See
-    <a href="/sync-policy/#store-worker">The store worker</a>.
+    <a href="/sync-policy/#store-worker">The store worker</a>. <code>expectSyncServer(samples)</code> does the
+    same for its server: see <a href="/sync-policy/#check-your-server">Check your server</a>.
   </p>
 
   <p>

@@ -151,6 +151,16 @@ export const HOW_DO_I = [
     from: '@statebloom/testing',
   },
   {
+    need: "Tests of an application's store, with a scripted server",
+    guide: { title: 'Test a store', path: '/testing/#store' },
+    example: {
+      label: 'todo-store.test.ts',
+      repoPath: 'packages/create-statebloom/template/src/todo-store.test.ts',
+    },
+    exports: ['scriptedSubmitPort', 'pushedSyncSource', 'storeSettled'],
+    from: '@statebloom/testing',
+  },
+  {
     need: 'A data store with optimistic writes and surfaced conflicts',
     guide: { title: 'Data store', path: '/data-store/' },
     example: { label: 'todo-store.ts', repoPath: 'packages/create-statebloom/template/src/todo-store.ts' },
