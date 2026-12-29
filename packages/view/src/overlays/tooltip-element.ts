@@ -14,6 +14,7 @@
 import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { nameCheck } from '../name-check-gate.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import type { Dispose } from '../signals.js';
@@ -129,6 +130,8 @@ export class TooltipElement extends HTMLElementBase {
     // (without having re-entered the trigger) schedules the same graced close.
     this.content.addEventListener('pointerenter', this.showFromPointer);
     this.content.addEventListener('pointerleave', this.hideFromPointer);
+    // The tooltip describes the trigger and does not name it.
+    nameCheck?.(this, { targets: '[data-tooltip-trigger]' });
   }
 
   public disconnectedCallback(): void {

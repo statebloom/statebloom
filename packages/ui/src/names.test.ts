@@ -280,6 +280,14 @@ const rows: readonly Row[] = [
     },
   },
   {
+    element: 'the trigger of sb-tooltip',
+    fix: 'write text in the button',
+    markup: `<sb-tooltip data-it><button data-tooltip-trigger>${icon}</button><div data-tooltip-content>Save plan</div></sb-tooltip>`,
+    named: {
+      markup: `<sb-tooltip data-it><button data-tooltip-trigger aria-label="Save">${icon}</button><div data-tooltip-content>Save plan</div></sb-tooltip>`,
+    },
+  },
+  {
     element: 'the trigger of sb-context-menu',
     fix: 'write text in the button',
     markup:

@@ -442,10 +442,14 @@ const rejected: { [F in Factory]: () => void } = {
     skeleton({ shape: 'star' });
   },
   slider: () => {
+    slider({ label: 'Volume' });
+    slider({ labelledby: 'heading', value: 40 });
     // @ts-expect-error -- no such option
-    slider({ nope: 1 });
+    slider({ label: 'Volume', nope: 1 });
     // @ts-expect-error -- not a number
-    slider({ min: '0' });
+    slider({ label: 'Volume', min: '0' });
+    // @ts-expect-error -- `label` or `labelledby` names the slider
+    slider({ value: 40 });
   },
   sparkline: () => {
     // @ts-expect-error -- no such option

@@ -1043,8 +1043,8 @@ extensions they do not understand. A tool that ignores `app.statebloom.themes` s
 
 A form control takes it from `label` (with `hide-label` to hide it), `labelledby`, a `<label>`
 outside it, or the authored control's own label. A button takes it from its `label` or its content.
-`tabs()` asks for a `label` or a `labelledby`, since no `<label>` can name the tablist. A development
-build warns about a control without a name (SB405); see
+`tabs()` asks for a `label` or a `labelledby`, since no `<label>` can name the tablist, and `slider()`
+asks for one of the two as well. A development build warns about a control without a name (SB405); see
 [Name every control](../view/README.md#name-every-control).
 
 ## Text the elements bring themselves

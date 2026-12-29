@@ -39,6 +39,7 @@ import {
   declaredElement,
   declareElement,
   elementFactory,
+  type FactoryOptions,
 } from '@statebloom/view/element';
 import { formControl, type FormSubmission } from '@statebloom/view/forms';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
@@ -673,13 +674,15 @@ export class SliderElement
 
 /**
  * `<sb-slider>` for a lit template. `onInput` receives the value while a thumb moves, `onChange` when it
- * is let go:
+ * is let go. It takes a `label` or a `labelledby`:
  *
  * ```ts
  * slider({ label: 'Volume', value: volume(), onInput: (value) => volume.set(value) });
  * ```
  */
-export const slider = /* @__PURE__ */ elementFactory(SliderElement, 'slider');
+export const slider = /* @__PURE__ */ elementFactory(SliderElement, 'slider') as (
+  options: FactoryOptions<typeof sliderDeclaration> & ({ label: string } | { labelledby: string })
+) => TemplateResult;
 
 /** StateBloom's default tag for the slider (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineSlider} to register under another. */
