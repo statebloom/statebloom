@@ -140,8 +140,10 @@ Playwright's Chromium and counts, for each, the DOM calls and document changes, 
 recomputations, effect runs and flushes, and the template evaluations. They must equal
 `baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
 Node versions bundle different zlib builds and every byte of a runtime change would otherwise need a
-new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
-that is matched by position in place of `keyedRepeat`.
+new baseline. Each run repeats the counts three times and proves that it can fail, by planting four
+regressions and requiring the counts to show each: a list that is matched by position in place of
+`keyedRepeat`, a row pool that is rebuilt on every scroll, a field that renders twice and a dialog that
+renders its page.
 
 The same command counts a second page (`gate/components-page.ts`) with published components: a table
 of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, the same

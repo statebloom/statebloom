@@ -74,8 +74,11 @@ afterEach(async () => {
   engine = undefined;
 });
 
-/** A store of three notes whose subscription shows the first two. */
-async function subscribed() {
+/**
+ * A store of three notes whose subscription shows the first two. With `secondDelta` the core posts
+ * every `delta` twice: the regression the exact lists below have to show.
+ */
+async function subscribed({ secondDelta = false } = {}) {
   /** Every message since the last `splice`, by direction: its kind, and a `delta`'s content. */
   const toWorker: string[] = [];
   const toPage: string[] = [];
@@ -89,13 +92,14 @@ async function subscribed() {
     schema: SCHEMA,
     submit: () => ({ submit: () => new Promise(() => {}) }),
     tables: TABLES,
-  })((event) => {
+  })(function post(event, again = secondDelta) {
     toPage.push(
       event.kind === 'delta'
         ? `delta: ${event.delta?.type ?? 'no change'}, ${event.writes?.length ?? 0} write(s)`
         : event.kind
     );
     onmessage?.({ data: structuredClone(event) as never });
+    if (again && event.kind === 'delta') post(event, false);
   });
   const handle = await createStore<'notes'>({
     schedule: (flush) => flush(),
@@ -170,6 +174,15 @@ describe('messages for one emit with one open subscription', () => {
       toPage: ['emitted', 'delta: patch, 1 write(s)'],
       toWorker: ['emit'],
     });
+  });
+
+  it('show a second delta when one is planted', async () => {
+    const { edit } = await subscribed({ secondDelta: true });
+    expect((await edit('1', 'edited')).toPage).toEqual([
+      'emitted',
+      'delta: patch, 1 write(s)',
+      'delta: patch, 1 write(s)',
+    ]);
   });
 
   it('are the same, with an empty delta, when the write leaves the window as it was', async () => {
