@@ -356,7 +356,7 @@ jobs:
       - run: pnpm run check:element-conformance
       - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop
-      # Next, Nuxt and Astro pages; check:framework-interop has built the packages they load.
+      # Next and Astro pages; check:framework-interop has built the packages they load.
       - run: pnpm run check:ssr-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild

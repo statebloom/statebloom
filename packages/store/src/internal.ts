@@ -32,13 +32,8 @@ export {
 // Boot timer (the `BootTiming` type is public via ./index).
 export { createBootTimer } from './boot.js';
 
-// Inspection snapshot builder + subscription info (the snapshot type is public via ./index).
-export {
-  buildInspectionSnapshot,
-  createIdTags,
-  type IdTags,
-  type SubscriptionInfo,
-} from './inspect.js';
+// The inspection snapshot builder is `@statebloom/store/internal/inspect`: it needs no database engine, and
+// this entry loads PGlite (an optional peer).
 
 // The trace a request or an event carries (the messages themselves are in ./worker).
 export type { TraceCarrier } from './protocol.js';

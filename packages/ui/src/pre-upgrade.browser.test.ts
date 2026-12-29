@@ -57,6 +57,7 @@ const SCRIPT_CONTENT = [
   'message',
   'prefixAddon',
   'rejects',
+  'conflicts',
   'rows',
   'suffixAddon',
   'tabs',

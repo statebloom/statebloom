@@ -96,6 +96,18 @@ describe('an application schema with a mistake about the tables', () => {
     await expect(boot(await open(), { ...SCHEMA, sql })).rejects.toBeInstanceOf(ClientSchemaError);
   });
 
+  it.each([
+    'CREATE TABLE public.intents (id text);',
+    'create table if not exists "public"."intents" (id text);',
+    'CREATE TABLE public . tags (id text);',
+  ])('refuses a schema-qualified name: %s', async (statement) => {
+    const engine = await open();
+    await expect(boot(engine, { ...SCHEMA, sql: `${NOTES}\n${statement}` })).rejects.toThrow(
+      /write the bare table name/
+    );
+    expect(await tables(engine)).toEqual([]);
+  });
+
   it('does not take a comment or another name for it', async () => {
     const sql = `-- CREATE TABLE intents (…) is the library's\n${NOTES}\nCREATE TABLE intents_archive (id text);`;
     await expect(boot(await open(), { ...SCHEMA, sql })).resolves.toBeDefined();

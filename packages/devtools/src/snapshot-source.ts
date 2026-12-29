@@ -2,7 +2,7 @@
 // `globalThis`, since that package does not depend on this one. Each log leaves here with the redaction of the
 // inspector: a synced store redacts in its worker, and the log of a local store, which holds the values, goes
 // through the same function first.
-import { buildInspectionSnapshot, createIdTags } from '@statebloom/store/internal';
+import { buildInspectionSnapshot, createIdTags } from '@statebloom/store/internal/inspect';
 import type { DevSnapshotStore } from '@statebloom/view/dev';
 import type { IntentLogSource } from './intent-log-source.js';
 import type { StoreSource } from './store-source.js';
