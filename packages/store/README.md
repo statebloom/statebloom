@@ -1063,8 +1063,9 @@ store.
 ### The server is bring-your-own
 
 The package ships no server, no wire format and no transport. `expectSyncServer` of `@statebloom/testing`
-runs your server through the rules of this section: see [Check your server](#check-your-server). The
-application supplies:
+runs your server through the rules of this section: see [Check your server](#check-your-server).
+[`examples/reference-server`](../../examples/reference-server) is a small server that keeps them, over SQLite
+and HTTP, and its README names the code for each. The application supplies:
 
 - `IntentSubmitPort.submit(intent, signal)` (`intent/coordinator.ts`), which sends one write and returns
   `ack`, `reject`, `conflict` or `retry`. An `ack` states with `rebaseSiblings` whether its
@@ -1358,8 +1359,7 @@ turns it off.
 - The package does not detect connectivity.
 - Writes are not guaranteed to be idempotent by the package; that depends on the server's handling of
   `intent_id`.
-- No server is provided, so there is no reference implementation of the revision check in this
-  package.
+- The package has no server. `examples/reference-server` is one to read, for a single process.
 - A confirmed create whose row a snapshot omits is collected only when the feed sends
   `snapshot-end` and the snapshot started after the sink was created. Without the marker, it keeps
   showing until a `delete` for it arrives, its workspace is evicted or the store closes. A create the

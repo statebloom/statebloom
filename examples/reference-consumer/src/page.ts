@@ -1,6 +1,8 @@
-// The page of `reference-consumer.browser.test.ts`: one tab of the app. It opens the store in a worker
-// of its own, shows the folder's bookmarks, lets the user settle the conflicts, and writes; it knows nothing
-// of the engine.
+// The page of the browser tests: one tab of the app. It opens the store in a worker of its own, shows the
+// folder's bookmarks, lets the user settle the conflicts, and writes; it knows nothing of the engine.
+//
+// Its server is the one that served it, whose rows a test asks for with `sync()`, or, when `open` gets an
+// address, examples/reference-server there, whose feed the page follows.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
@@ -22,6 +24,7 @@ import {
 } from './bookmark-app';
 import { bookmarkRows } from './bookmark-rows';
 import type { BookmarksParams } from './bookmark-store';
+import { createBookmarkFeed } from './feed';
 import type { ReferenceTable } from './schema';
 
 const WORKSPACE = '11111111-1111-4111-8111-111111111111';
@@ -29,6 +32,7 @@ const FOLDER = '22222222-2222-4222-8222-222222222222';
 const API = `/api/v1/workspaces/${WORKSPACE}`;
 
 let store: StoreHandle<ReferenceTable> | undefined;
+let stopFeed: (() => void) | undefined;
 const errors: string[] = [];
 /** Every state of the page, in order. */
 const history: string[] = [];
@@ -86,7 +90,7 @@ function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): vo
 }
 
 const app = {
-  async open(userId: string, token: string): Promise<void> {
+  async open(userId: string, token: string, apiBaseUrl = ''): Promise<void> {
     store = await createOptimisticStore<ReferenceTable>({
       optimistic: [bookmarkRows],
       userId,
@@ -94,9 +98,17 @@ const app = {
       workspaceId: asWorkspaceId(WORKSPACE),
     });
     store.onWorkerError((message) => errors.push(message));
-    store.setAuth({ apiBaseUrl: '', token, userId, workspaceId: WORKSPACE });
+    store.setAuth({ apiBaseUrl, token, userId, workspaceId: WORKSPACE });
     showBookmarks(store.source<BookmarksParams, BookmarkRow>('bookmarks'));
     store.subscribeSyncState<BookmarkValue>((state) => showConflicts(state.conflicts));
+    if (apiBaseUrl === '') return;
+    const feed = createBookmarkFeed({
+      apiBaseUrl,
+      onConnected: () => opened().flush(), // the writes made while there was no connection
+      token,
+      workspaceId: WORKSPACE,
+    });
+    stopFeed = await feed.start(store);
   },
   async create(bookmarkId: string, title: string): Promise<void> {
     await opened().emit(
@@ -134,7 +146,10 @@ const app = {
       { op: 'snapshot-end' },
     ]);
   },
-  close: () => opened().destroy(),
+  close(): Promise<void> {
+    stopFeed?.();
+    return opened().destroy();
+  },
   errors: () => errors,
   history: () => history,
   shown: () => bookmarks,
