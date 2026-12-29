@@ -1205,7 +1205,13 @@ the wait is still 120 ms, because `scrollTop` could run out there before the row
 1,000,000 px map one to one, so the wheel reaches both ends without a correction. A press compares the list's
 position and not `scrollTop`, so a correction does not cancel a tap. The rows are laid out in the same task as
 the write: until they are, Firefox finds what is under the mouse at the new `scrollTop` among rows still drawn
-for the old one, and the click is lost.
+for the old one, and the click is lost. Firefox may also draw the rows a fraction of a pixel off after the
+write, which puts a mouse at the edge of a row over the next one. So a mouse that did not move, over a list that
+did not scroll, is released on the row it pressed, and only another release is hit-tested (#1018).
+
+A press acts on the row that was pressed or on none. Rows that arrive before the release change nothing while
+that row stays at its rank. When they move it, or leave its rank without data, the press is dropped: another
+row, or none, is under the mouse then, and a click must not open what the user did not aim at.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
