@@ -44,6 +44,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining, parseValueList, toggleInList } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { choiceValue } from './invalid-value.js';
@@ -292,47 +293,23 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   #applyValueAttribute(raw: string): void {
-    const parsed = this.#parseValueAttribute(raw);
+    const parsed = parseValueList(raw, this.#type === 'multiple');
     this.#attributeParsed = parsed;
     this.#expandedSig.set(parsed);
   }
 
-  /** `type="multiple"` accepts a comma-separated initial value list; `type="single"` takes the whole
-   * attribute as one value (same split as `ToggleGroupElement#parseValueAttribute`). */
-  #parseValueAttribute(raw: string): readonly string[] {
-    if (this.#type !== 'multiple') return [raw];
-    return raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v !== '');
-  }
-
-  /** Registered triggers in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered triggers in DOM order. */
   #orderedTriggers(): AccordionTriggerHandle[] {
-    return [...this.#triggers].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#triggers);
   }
 
   #enabledTriggers(): AccordionTriggerHandle[] {
     return this.#orderedTriggers().filter((trigger) => !trigger.disabled());
   }
 
-  /** The registered handle whose trigger is, or contains, `node`, or `undefined` when `node` is not
-   * inside one of ours (or not a node at all, e.g. `document.activeElement` is `null` before any
-   * focus). An icon or label span inside a trigger resolves to that trigger. A node inside an
-   * editable control nested in the trigger resolves to nothing, so its caret keys stay its own. */
+  /** The trigger that `node` is in; see {@link itemContaining}. */
   #triggerAt(node: EventTarget | null): AccordionTriggerHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const trigger of this.#triggers) {
-      if (!trigger.element.contains(target)) continue;
-      return isInsideEditableControl(target, trigger.element) ? undefined : trigger;
-    }
-    return undefined;
+    return itemContaining(this.#triggers, node);
   }
 
   #registerTrigger(handle: AccordionTriggerHandle): () => void {
@@ -351,13 +328,14 @@ export class AccordionElement extends CompoundHostElement {
     }
     // A single, non-collapsible accordion cannot close its open item.
     if (this.#openLockedSig.peek()) return;
-    this.#setOpen(current.filter((v) => v !== value));
+    // Closes this item alone, also when a page opened several in a single accordion.
+    this.#setOpen(toggleInList(current, value, true));
   }
 
   #open(value: string): void {
     const current = this.#expandedSig.peek();
     if (current.includes(value)) return;
-    this.#setOpen(this.#type === 'multiple' ? [...current, value] : [value]);
+    this.#setOpen(toggleInList(current, value, this.#type === 'multiple'));
   }
 
   /** Every change that comes from the user. */
