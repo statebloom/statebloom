@@ -1,7 +1,7 @@
 import { useQuery, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from './components/ui/button';
+import { Input } from './components/ui/input';
 
 interface Song {
   id: string;
