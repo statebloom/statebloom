@@ -5,7 +5,9 @@
 //
 // A large batch is written in chunks, one transaction each, since the engine runs nothing else during a
 // transaction. A snapshot must not show half done: with more than one chunk of
-// rows, they go to a table beside the store's own, and one last transaction replaces the rows.
+// rows, they go to a table beside the store's own, and one last transaction replaces the rows. No query
+// reads that table, so its rows are written many to a statement, as they come. The last transaction works
+// out what is left of them.
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { DROP_STAGED_ROWS, quoteIdent, STAGED_ROWS_TABLE } from '../store-tables.js';
 import type { ChunkedSyncSink, RowChange, SyncChunk } from './sync-source.js';
@@ -33,17 +35,31 @@ export interface BaseTableSinkEntry {
   table: string;
 }
 
+/** How many parameters one statement may have: the protocol counts them in 16 bits. */
+const MAX_PARAMETERS = 65_535;
+
+/** The column of {@link STAGED_ROWS_TABLE} that holds the order in which the changes came. */
+const STAGED_ORDER = 'statebloom_order';
+
 interface TableStatements {
   clear: string;
   /** Every column an upsert binds, in parameter order: the key, the revision, then `columns`. */
   columns: ReadonlyArray<string>;
-  /** Creates {@link STAGED_ROWS_TABLE} for this table, empty: its columns, without its constraints. */
+  /**
+   * Creates {@link STAGED_ROWS_TABLE} for this table, empty: its columns, without its constraints, and
+   * {@link STAGED_ORDER}.
+   */
   createStaged: string;
   idColumn: string;
   remove: string;
-  /** Puts the staged rows in the place of the table's own. */
+  /**
+   * Puts what the staged changes add up to in the place of the table's own rows: of each key, the row with
+   * the highest revision, the later one of two that are equal, unless a delete came after it.
+   */
   replace: string;
   revisionColumn: string;
+  /** Writes `rows` changes to {@link STAGED_ROWS_TABLE}, each as {@link stagedValues} gives it. */
+  stage: (rows: number) => string;
   upsert: string;
 }
 
@@ -55,6 +71,8 @@ function tableStatements(entry: BaseTableSinkEntry): TableStatements {
   const id = quoteIdent(idColumn);
   const revision = quoteIdent(revisionColumn);
   const names = columns.map(quoteIdent).join(', ');
+  const placeholders = (row: number): string =>
+    `(${columns.map((_, index) => `$${row * columns.length + index + 1}`).join(', ')})`;
   const assignments = columns
     .slice(1)
     .map((column) => `${quoteIdent(column)} = EXCLUDED.${quoteIdent(column)}`);
@@ -62,17 +80,26 @@ function tableStatements(entry: BaseTableSinkEntry): TableStatements {
     clear: `DELETE FROM ${table}`,
     createStaged: `${DROP_STAGED_ROWS}
       CREATE TABLE ${STAGED_ROWS_TABLE} AS SELECT ${names} FROM ${table} WITH NO DATA;
-      ALTER TABLE ${STAGED_ROWS_TABLE} ADD PRIMARY KEY (${id});`,
+      ALTER TABLE ${STAGED_ROWS_TABLE} ADD COLUMN ${STAGED_ORDER} bigserial;`,
     columns,
     idColumn,
     remove: `DELETE FROM ${table} WHERE ${id} = $1`,
     replace: `DELETE FROM ${table};
-      INSERT INTO ${table} (${names}) SELECT ${names} FROM ${STAGED_ROWS_TABLE};
+      INSERT INTO ${table} (${names})
+        SELECT DISTINCT ON (${id}) ${names} FROM ${STAGED_ROWS_TABLE} AS staged
+        WHERE ${revision} IS NOT NULL AND NOT EXISTS (
+          SELECT FROM ${STAGED_ROWS_TABLE} AS deleted
+          WHERE deleted.${revision} IS NULL AND deleted.${id} = staged.${id}
+            AND deleted.${STAGED_ORDER} > staged.${STAGED_ORDER})
+        ORDER BY ${id}, ${revision} DESC, ${STAGED_ORDER} DESC;
       ${DROP_STAGED_ROWS}`,
     revisionColumn,
+    stage: (rows) =>
+      `INSERT INTO ${STAGED_ROWS_TABLE} (${names}) ` +
+      `VALUES ${Array.from({ length: rows }, (_, row) => placeholders(row)).join(', ')}`,
     upsert:
       `INSERT INTO ${table} (${names}) ` +
-      `VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')}) ` +
+      `VALUES ${placeholders(0)} ` +
       `ON CONFLICT (${id}) DO UPDATE SET ${assignments.join(', ')} ` +
       `WHERE ${table}.${revision} <= EXCLUDED.${revision}`,
   };
@@ -95,6 +122,35 @@ function checkRevisions(
   }
 }
 
+/** What the upsert of `row` binds: a column the row does not carry is NULL. */
+const upsertValues = ({ columns }: TableStatements, row: Record<string, unknown>): unknown[] =>
+  columns.map((column) => row[column] ?? null);
+
+/** A staged change: the row of an upsert. A delete is a key alone, since every upsert has a revision. */
+function stagedValues(statements: TableStatements, change: RowChange): unknown[] {
+  if (change.op === 'upsert') return upsertValues(statements, change.row);
+  const { idColumn } = statements;
+  return change.op === 'delete'
+    ? upsertValues(statements, { [idColumn]: change.key[idColumn] })
+    : [];
+}
+
+/** Writes the upserts and deletes `changes` to {@link STAGED_ROWS_TABLE}. */
+async function stageChanges(
+  tx: PgliteTransaction,
+  statements: TableStatements,
+  changes: ReadonlyArray<RowChange>
+): Promise<void> {
+  const atOnce = Math.max(1, Math.floor(MAX_PARAMETERS / statements.columns.length));
+  for (let from = 0; from < changes.length; from += atOnce) {
+    const some = changes.slice(from, from + atOnce);
+    await tx.query(
+      statements.stage(some.length),
+      some.flatMap((change) => stagedValues(statements, change))
+    );
+  }
+}
+
 async function applyChange(
   tx: PgliteTransaction,
   statements: TableStatements,
@@ -102,10 +158,7 @@ async function applyChange(
 ): Promise<void> {
   switch (change.op) {
     case 'upsert':
-      await tx.query(
-        statements.upsert,
-        statements.columns.map((column) => change.row[column] ?? null)
-      );
+      await tx.query(statements.upsert, upsertValues(statements, change.row));
       return;
     case 'delete':
       await tx.query(statements.remove, [change.key[statements.idColumn]]);
@@ -151,15 +204,7 @@ export function createBaseTableSink(
   entries: ReadonlyArray<BaseTableSinkEntry>,
   { chunkRows = SYNC_CHUNK_ROWS }: { readonly chunkRows?: number } = {}
 ): ChunkedSyncSink {
-  const byTable = new Map(
-    entries.map((entry) => [
-      entry.table,
-      {
-        own: tableStatements(entry),
-        staged: tableStatements({ ...entry, table: STAGED_ROWS_TABLE }),
-      },
-    ])
-  );
+  const byTable = new Map(entries.map((entry) => [entry.table, tableStatements(entry)]));
   function statementsOf(table: string) {
     const statements = byTable.get(table);
     if (statements === undefined) {
@@ -182,7 +227,7 @@ export function createBaseTableSink(
 
   /** The chunks of a batch, each made once the one before it is stored. */
   function* split(table: string, changes: ReadonlyArray<RowChange>): Generator<SyncChunk> {
-    const { own, staged } = statementsOf(table);
+    const own = statementsOf(table);
     checkRevisions(table, own, changes);
     // A `reset` empties the table, so nothing before the last one is worth writing.
     const reset = changes.findLastIndex((change) => change.op === 'reset');
@@ -201,7 +246,7 @@ export function createBaseTableSink(
             store: () =>
               engine.transaction(async (tx) => {
                 if (at === first) await tx.exec(own.createStaged);
-                for (const change of rows) await applyChange(tx, staged, change);
+                await stageChanges(tx, own, rows);
               }),
           };
         }
@@ -244,7 +289,7 @@ export function createBaseTableSink(
     applyChanges: (table, changes, betweenChunks) =>
       applyInChunks(table, changes, (chunk) => chunk.store(), betweenChunks),
     async applyChangesWith(table, changes, also) {
-      const { own } = statementsOf(table);
+      const own = statementsOf(table);
       checkRevisions(table, own, changes);
       await write(own, changes, also);
     },

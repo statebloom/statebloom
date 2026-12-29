@@ -529,7 +529,8 @@ core share the work out:
 - **A fair share.** While requests of the page keep coming, one chunk runs after every 32 of them, so
   the feed goes on.
 
-A snapshot of 50,000 rows takes 26 transactions, one more than its rows need. A table never shows half a
+A snapshot of 50,000 rows takes 26 transactions, one more than its rows need, and one statement in each to
+write 2,000 rows, or a few for a table with more than 30 columns. A table never shows half a
 snapshot: when the rows after a `reset` are more than one chunk, they go to a table of the library's own,
 `statebloom_staged_rows`, and the last transaction puts them in place of the old ones. This happens at
 the `snapshot-end`, or at the end of a batch without one. When a transaction fails before that, the

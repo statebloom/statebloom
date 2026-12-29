@@ -183,7 +183,6 @@ describe('revokeWorkspace', () => {
       transaction: (fn) =>
         engine.transaction(async (tx) => {
           const counted: PgliteTransaction = {
-            copyFrom: (target, data) => tx.copyFrom(target, data),
             exec: async (sql) => {
               step();
               await tx.exec(sql);
