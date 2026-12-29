@@ -13,28 +13,23 @@
 import { AriaDefaults } from './aria-defaults.js';
 import { ControllerRegistry } from './controller-registry.js';
 import { CustomStates } from './custom-states.js';
-import {
-  resolveViewDefinition,
-  type ViewDefinition,
-  type ViewInputDefinition,
-} from './define-view-definition.js';
+import type { ViewDefinition, ViewInputDefinition } from './define-view-definition.js';
 import { UNDECLARED_EVENT } from './diagnostic-registry.js';
 import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { nothing } from 'lit-html';
-import { hotReloadHook, instrumentationHook } from './define-view-hooks.js';
+import { instrumentationHook } from './define-view-hooks.js';
+import { viewHotReload } from './define-view-hot-steps.js';
 import { applyAttributeChange, installInputAccessors } from './define-view-inputs.js';
+import { createInstrumentationTarget } from './define-view-inspection.js';
 import {
-  createInstrumentationTarget,
-  restoreStateSignals,
-  snapshotStateSignals,
-  stateSignalKeys,
-} from './define-view-inspection.js';
+  isolateTeardownStage,
+  rethrowTeardownErrors,
+  type ViewElement,
+  type ViewInstance,
+} from './define-view-instance.js';
 import type {
   DefinedViewConstructor,
-  DefineViewHost,
-  DefineViewOptions,
-  HotReloadInstanceControls,
   InputAccessors,
   Renderable,
   ViewCssStates,
@@ -81,7 +76,7 @@ const settledUpdate: Promise<boolean> = Promise.resolve(true);
 // named identically collides with the pre-upgrade property capture (which would delete the real
 // field and reroute internal writes through the consumer signal). These are instance fields, not
 // prototype members, so they can't be discovered by walking the prototype chain; keep this list in
-// sync with the `ViewElement` fields below.
+// sync with `ViewInstance` and `ViewElement` in `define-view-instance.ts`.
 const RESERVED_VIEW_FIELDS: ReadonlySet<string> = new Set([
   'propSignals',
   'inputAccessors',
@@ -119,18 +114,6 @@ export function reservedViewInputNames(ctor: { readonly prototype: object }): Se
   return names;
 }
 
-/** Dev-only: maps a live `DefinedView` element to its HMR controls, so `disconnectedCallback` can
- * deregister it without an instance field (which would ship in production). Read and written only
- * by the HMR steps, which a production build compiles out (see `viewHotReload`), so it goes with
- * them. */
-const hotControlsByInstance = new WeakMap<object, HotReloadInstanceControls>();
-
-/** Dev-only: each definition's live-instance HMR controls, the set its registry entry swaps
- * (`DefineViewHotReloadRegistration.instances`). Kept off `ViewDefinition` so a production
- * definition carries no HMR field. Created on first use (see `hotInstancesOf`), and compiled out
- * with the HMR steps, like `hotControlsByInstance`. */
-const hotInstancesByDefinition = new WeakMap<object, Set<HotReloadInstanceControls>>();
-
 /** The failure of a source reaches the template that reads it, which the element contains. */
 const RENDER_EFFECT: RenderEffectOptions = { bodyGetsSourceErrors: true };
 
@@ -138,20 +121,6 @@ const RENDER_EFFECT: RenderEffectOptions = { bodyGetsSourceErrors: true };
  * from `viewState`'s value, and module-private rather than an instance field, so it adds no
  * reserved input name (`RESERVED_VIEW_FIELDS`). */
 const stateDerived = new WeakSet<object>();
-
-/** Dev-only: the options object each element's current `viewState` was derived from. A hot swap
- * repoints `activeOptions` but refreshes only the instances connected at that moment; comparing this
- * record with `activeOptions` on connect is how an element that was detached across a swap is found
- * (see `refreshStaleGeneration`). Written and read only by the HMR steps, so it is compiled out
- * with `hotControlsByInstance`. */
-const stateGeneration = new WeakMap<object, object>();
-
-/** Dev-only: the controllers each element's current `state()` attached (those it added to the
- * registry while it ran). A hot swap releases every controller but drops only these, so what was
- * attached from outside `state()` (before connect, by the instrumentation hook, by application code
- * calling `addController`) survives the swap and is re-acquired by the rebuild. Recorded and read
- * only by the HMR steps, so it is compiled out with `stateGeneration`. */
-const stateControllers = new WeakMap<object, readonly ReactiveController[]>();
 
 /** What an update threw, boxed so a thrown `undefined` still counts. */
 interface RenderFailure {
@@ -176,117 +145,6 @@ const focusedContent = new WeakMap<object, HTMLElement>();
  * `trackDeferredCommit`). Module-private rather than an instance field, so it adds no reserved
  * input name (`RESERVED_VIEW_FIELDS`). */
 const commitTrackers = new WeakMap<object, Dispose>();
-
-/** The generated element's instance state and internal methods, as the lifecycle functions see it. */
-interface ViewElement<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
-> extends DefineViewHost<E, C> {
-  /**
-   * The element's ARIA-default writer, created on first use (see `viewAriaDefaults`). It owns the
-   * element's single `ElementInternals` handle; `cssStateWriter` borrows it. Both writers stay
-   * `undefined`, and no handle is attached, for the whole lifetime of an element whose definition
-   * declares no `cssStates` and whose `state()` never touches `host.ariaDefaults`.
-   */
-  ariaDefaultsWriter: AriaDefaults | undefined;
-  /**
-   * The one-time captured light-DOM children backing `inputAccessors.content`. `undefined` means
-   * "not yet captured"; set once, on the first connect whose `state()` returns, with the same "set once,
-   * survives disconnect/reconnect" guard shape as `viewState`. See the capture block in
-   * `connectView` for the rationale. An array of the nodes is used instead of a `DocumentFragment`: lit-html
-   * re-inserts live `Node` values on every commit, whereas a fragment is emptied by its first
-   * insert, so a template that stops rendering `${content}` and renders it again would get nothing
-   * back.
-   */
-  capturedContent: readonly Node[] | undefined;
-  commitRender(runCommit?: RunCommit): void;
-  /** Whether a commit is already scheduled. With `latestTemplate`, the coalescing point: N rapid
-   * writes recompute the template N times but schedule at most once. */
-  commitScheduled: boolean;
-  /** Gates post-disconnect stragglers. */
-  connected: boolean;
-  /** The attached reactive controllers, fanned the lifecycle edges. */
-  readonly controllers: ControllerRegistry;
-  /** The declared-CSS-state writer, created on first use; borrows `ariaDefaultsWriter`'s handle
-   * (see `viewCssStates`). */
-  cssStateWriter: CustomStates | undefined;
-  deriveState(): S;
-  /** The per-connection render effect's disposer (unlike `viewState`, which survives a reconnect). */
-  disposeEffect: Dispose | undefined;
-  /**
-   * Component-owned lifecycle cleanup: everything `state()` registers via `host.addDisposer(...)`.
-   * `disposersRan` is true from the moment this element's terminal teardown runs them, after a real
-   * disconnect that no reconnect follows within the same microtask (see `scheduleTerminalTeardown`
-   * and the design comment above `addViewDisposer` for the ownership-interval semantics), until the
-   * element connects again: every connect opens a new ownership interval (`connectView`), so a
-   * disposer registered from then on waits for the next removal. A live HMR swap
-   * (`teardownGeneration`) runs a generation's disposers without setting it, since that swap is not
-   * the element's terminal teardown.
-   */
-  readonly disposers: Dispose[];
-  /** See `disposers`. */
-  disposersRan: boolean;
-  /**
-   * Re-entrancy guard for the render drain, the `defineView` counterpart of MountHost's
-   * `flushing`/`pendingFlush` pair. `flushing` is true only for the duration of the effect body's
-   * drain loop; a controller that calls `requestUpdate()` from `hostUpdate`/`hostUpdated` while it
-   * is set records the request on `pendingRerender` (instead of writing `renderTick`) so the loop
-   * drains it in place. Under the synchronous scheduler this is what averts the crash:
-   * `commitRender` (and so `hostUpdated`) runs inside the effect run, so a `renderTick.set` there
-   * would be the effect writing a signal it reads, and the signals re-entrancy guard
-   * (`ReactiveCycleError`) would throw. Under an async scheduler `hostUpdated` runs later, in the
-   * scheduler callback, with `flushing === false`, so its `requestUpdate()` falls through to
-   * `renderTick.set` and schedules an ordinary follow-up render.
-   */
-  flushing: boolean;
-  /**
-   * `latestTemplate` is `Renderable`, which includes `undefined` as a real, author-returned value
-   * ("render nothing", e.g. a conditional empty root), not just its own pre-first-render default.
-   * `hasLatestTemplate` is therefore a separate boolean tracking "has `template()` been evaluated
-   * at least once", independent of what that evaluation returned. Never use `latestTemplate ===
-   * undefined` as that signal: it cannot distinguish "nothing computed yet" from "a template
-   * computed to undefined", so the commit guard would skip a real `render(undefined, this)` call
-   * and leave stale, previously rendered DOM on screen.
-   */
-  hasLatestTemplate: boolean;
-  /**
-   * The read-only accessor object handed to `state()`/`template()`, backed by `propSignals`.
-   * Created in the constructor so a property/attribute written before connect (the custom-element
-   * upgrade case) already has a signal to land in, read on first render.
-   */
-  readonly inputAccessors: InputAccessors<P, R>;
-  /** Returns whether the first run rendered; see `installRenderEffect`. */
-  installRenderEffect(state: S): boolean;
-  /** The latest computed template awaiting a DOM commit; see `hasLatestTemplate`. */
-  latestTemplate: Renderable;
-  /** See `flushing`. */
-  pendingRerender: boolean;
-  /** Per-instance backing signals for every declared input (`props` and `properties`), read and
-   * written by the input accessors on the class prototype; see `inputAccessors`. */
-  readonly propSignals: Map<string, Signal<unknown>>;
-  /** The force-render channel `requestUpdate()` bumps; the render effect reads it unconditionally.
-   * */
-  readonly renderTick: Signal<number>;
-  /**
-   * Resolves the current `updatePromise`, when one is open. Only `requestUpdate()` opens one (an
-   * ordinary template-read signal write is not tied to `updateComplete`); the deferred commit
-   * settles it once the scheduler flushes.
-   */
-  resolveUpdate: ((value: boolean) => void) | undefined;
-  runDisposers(): void;
-  scheduleCommit(): void;
-  /** `updateComplete`'s value. */
-  updatePromise: Promise<boolean>;
-  /**
-   * Created lazily on first connect and kept across disconnect/reconnect so state survives a move in
-   * the DOM tree; the render effect, by contrast, is per-connection. May legitimately be `undefined`
-   * (`state()` returning nothing): whether it was derived is `stateDerived`'s answer.
-   */
-  viewState: S | undefined;
-}
 
 /**
  * Build the element class for one definition. It creates its state once on first connect, renders
@@ -474,7 +332,7 @@ try {
 }
 
 /**
- * This element's ARIA-default writer per {@link DefineViewHost.ariaDefaults}, and the owner of its
+ * This element's ARIA-default writer per `DefineViewHost.ariaDefaults`, and the owner of its
  * single `ElementInternals` handle. Built on first use, so an element that never touches it (or
  * `cssStates`) attaches nothing; that laziness keeps both channels additive, and the "declaring
  * neither channel is unchanged" suite asserts an attach count of zero across a full
@@ -488,13 +346,7 @@ try {
  * it cannot see that class of bug; `define-view-internals.test.ts` runs under jsdom for this
  * reason.)
  */
-function viewAriaDefaults<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): AriaDefaults {
+function viewAriaDefaults(el: ViewInstance): AriaDefaults {
   return (el.ariaDefaultsWriter ??= new AriaDefaults(el));
 }
 
@@ -507,13 +359,7 @@ function viewAriaDefaults<
  * `attachInternals` at all); `CustomStates` keeps its `has()` answers truthful in all three
  * environments (see its module header).
  */
-function viewCssStates<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): ViewCssStateWriter<C> {
+function viewCssStates<C extends ViewCssStates>(el: ViewInstance): ViewCssStateWriter<C> {
   if (el.cssStateWriter === undefined) {
     el.cssStateWriter = new CustomStates(() => el.ariaDefaults.internals);
   }
@@ -632,7 +478,7 @@ function connectView<
     // live instance in place (preserving its state). `viewHotReload` is `undefined` in a production
     // build, which compiles this step out. Before the controllers, whose `hostConnected` can remove
     // the element: its disconnect then finds the handle to take back.
-    viewHotReload?.register(el, def);
+    viewHotReload?.register(el, def, () => connectView(el, def));
     // hostConnected fires after the first render: unlike a shadow-DOM Lit element, this element's
     // controllers manage its freshly rendered light-DOM children (RovingTabindex reads its items in
     // hostConnected), so the nodes must exist by then. Controllers attached later get their acquire
@@ -643,7 +489,7 @@ function connectView<
     if (rendered && !el.commitScheduled) restoreFocus(el);
   } else if (el.isConnected) {
     // `state()` threw. An edit that corrects it reaches this element too, and so does a new input.
-    viewHotReload?.register(el, def);
+    viewHotReload?.register(el, def, () => connectView(el, def));
     retryOnInput(el, def);
   }
 }
@@ -753,270 +599,6 @@ function restoreFocus(el: HTMLElement): void {
   focusedContent.delete(el);
   const { activeElement, body } = document;
   if (el.contains(child) && (activeElement ?? body) === body) child.focus();
-}
-
-/**
- * Release one generation of an instance: dispose its render effect, release every controller, drop
- * the ones the generation's `state()` attached, and run and clear its registered disposers, so no
- * old implementation, listener or disposable outlives the swap. Controllers attached from outside
- * `state()` are released but stay registered: the next `controllers.connect()` (the rebuild's, or
- * the reconnect's) acquires them again, in their original relative order and ahead of the next
- * generation's `state()` controllers. Shared by a live swap (`registerHotControls`) and the connect
- * of an element a swap skipped while it was detached (`refreshStaleGeneration`), so both release a
- * generation the same way. Safe on an element that is already disconnected, or torn down already:
- * its effect is gone, its controllers were released by that disconnect or teardown (a release fires
- * once per acquire, so none is released twice), its `state()` controllers are already dropped, and
- * its disposers either ran in the terminal teardown or run here, once.
- *
- * Same as a real disconnect (minus the updateComplete settling and the terminal flag), with every
- * stage isolated as in `disconnectView`, so a throwing effect cleanup or controller
- * `hostDisconnected` cannot skip the dropping of the `state()` controllers or the disposers. The
- * error is rethrown after all of them ran: the HMR apply seam recovers a live swap's throw to a
- * full reload, and a connect surfaces it as any other connect error.
- */
-function teardownGeneration<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): void {
-  el.connected = false;
-  const errors: unknown[] = [];
-  const disposeEffect = el.disposeEffect;
-  el.disposeEffect = undefined;
-  isolateTeardownStage(errors, () => disposeEffect?.());
-  isolateTeardownStage(errors, () => el.controllers.disconnect());
-  // Dropped after the release fan-out above, which reaches them too. A `state()` controller that
-  // was removed since is no longer attached, so it is not put back.
-  el.controllers.detach(stateControllers.get(el) ?? []);
-  stateControllers.delete(el);
-  // Run and clear this generation's registered disposers before a fresh `viewState` (and so a
-  // fresh set of `addDisposer` registrations) is derived. Uses the same `runDisposers()` as a real
-  // disconnect, but does not set `disposersRan`: this swap is not the element's terminal teardown,
-  // so the next generation's disposers must still register normally instead of firing immediately.
-  isolateTeardownStage(errors, () => el.runDisposers());
-  // A commit still with the scheduler was handed to the old one, which the edit may have replaced
-  // because it never ran it. The next generation schedules its own.
-  el.commitScheduled = false;
-  rethrowTeardownErrors(errors, 'hot-reload teardown');
-}
-
-/**
- * Dev-only. A hot swap refreshes only the instances connected when it ran, so an element detached
- * across one comes back holding the previous generation's state, controllers and disposers while
- * `activeOptions` already points at the new template. When the options this element's state was
- * derived from are no longer the active ones, run the live swap's steps here, before the render
- * effect is installed: snapshot the state, release the old generation, derive the active one, and
- * carry compatible values back. An element detached across several swaps derives once, under the
- * latest generation. A swap the compatibility gate rejected never repoints `activeOptions`, so such
- * an element reconnects exactly as a live one stayed: untouched.
- *
- * The record moves only when a derive succeeds, so an element whose swap or re-derive threw (the
- * apply seam recovers the former to a full reload) is still stale on its next connect and retries
- * `state()` there instead of rendering the new template over the old state.
- */
-function refreshStaleGeneration<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  if (hotReloadHook === null) return;
-  const derivedFrom = stateGeneration.get(el);
-  if (derivedFrom === undefined || derivedFrom === def.activeOptions) return;
-  const carried = snapshotStateSignals(el.viewState);
-  teardownGeneration(el);
-  el.viewState = el.deriveState();
-  restoreStateSignals(el.viewState, carried);
-}
-
-/** Register this live instance's HMR controls. A no-op until the HMR hook is installed, and for the
- * connect that ends a hot swap, whose instance is registered. */
-function registerHotControls<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  if (hotReloadHook === null || hotControlsByInstance.has(el)) return;
-  const controls: HotReloadInstanceControls = {
-    snapshotState: () => snapshotStateSignals(el.viewState),
-    stateKeys: () => stateSignalKeys(el.viewState),
-    restoreState: (values) => restoreStateSignals(el.viewState, values),
-    teardown: () => teardownGeneration(el),
-    rederive: () => {
-      // Re-run the swapped-in state factory (attaches the new generation's self-attached
-      // controllers after the surviving external ones, with `connected === false`, so they get their
-      // acquire edge from `rebuild`'s fan with the externals, not here).
-      el.viewState = el.deriveState();
-    },
-    // Nothing when the new `state()` removed the element, or moved it, which connected it again.
-    rebuild: () => untrack(() => connectView(el, def)),
-  };
-  hotControlsByInstance.set(el, controls);
-  hotInstancesOf(def).add(controls);
-}
-
-/** Stop tracking a disconnected instance: it has no DOM for a hot swap to refresh. A no-op until
- * the HMR hook is installed. */
-function deregisterHotControls<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  if (hotReloadHook === null) return;
-  const controls = hotControlsByInstance.get(el);
-  if (controls === undefined) return;
-  hotInstancesByDefinition.get(def)?.delete(controls);
-  hotControlsByInstance.delete(el);
-}
-
-/** Record which generation a successful `state()` derived from, and the controllers it attached
- * (those added since `attachedBefore`); see `stateGeneration` and `stateControllers`. A no-op until
- * the HMR hook is installed. */
-function recordStateGeneration<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(
-  el: ViewElement<S, P, R, E, C>,
-  def: ViewDefinition<S, P, R, E, C>,
-  attachedBefore: readonly ReactiveController[]
-): void {
-  if (hotReloadHook === null) return;
-  stateGeneration.set(el, def.activeOptions);
-  stateControllers.set(el, el.controllers.addedSince(attachedBefore));
-}
-
-/** `def`'s live-instance set, created on first use. */
-function hotInstancesOf(def: object): Set<HotReloadInstanceControls> {
-  let instances = hotInstancesByDefinition.get(def);
-  if (instances === undefined) {
-    instances = new Set();
-    hotInstancesByDefinition.set(def, instances);
-  }
-  return instances;
-}
-
-/**
- * `defineView`'s step before it registers a tagged definition. With the HMR hook installed, a
- * re-definition of an already-registered tag is a hot update and never a registration collision: the
- * hook swaps the live implementation behind the stable class (which the platform forbids
- * re-registering), and this returns that stable class for `defineView` to return instead. Returns
- * `undefined`, so `defineView` registers `stableClass` as usual, when the hook is not installed or
- * the tag is seen for the first time.
- */
-function registerHotDefinition<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(
-  tag: string,
-  def: ViewDefinition<S, P, R, E, C>,
-  stableClass: DefinedViewConstructor<P, R, E>
-): DefinedViewConstructor<P, R, E> | undefined {
-  if (hotReloadHook === null) return undefined;
-  const decision = hotReloadHook(
-    {
-      tag,
-      propKeys: def.propEntries.map(([key]) => key),
-      propertyKeys: def.propertyEntries.map(([key]) => key),
-      // The declared events/cssStates maps, so the gate can compare them the same way it compares
-      // propKeys/propertyKeys. Built from the entries arrays rather than read off the options: both
-      // are already validated (empty-name / CSS-<custom-ident> checks in `resolveViewDefinition`),
-      // and reusing the entries keeps one source of truth with `eventDeclarationOf`/the
-      // constructor's cssStates loop.
-      events: Object.fromEntries(def.eventEntries),
-      cssStates: Object.fromEntries(def.cssStateEntries),
-      stableClass,
-      // Validated dev-only boundary: HMR feeds a structurally-compatible options object for the
-      // same tag; the compatibility gate in define-view-hmr.ts rejects declared-input and declared-
-      // events/cssStates changes before this ever repoints a live definition.
-      applyOptions: (next) => {
-        const { activeOptions, propertyEntries, redactSet, schedule } = resolveViewDefinition(
-          next as unknown as DefineViewOptions<S, P, R, E, C>
-        );
-        Object.assign(def, { activeOptions, propertyEntries, redactSet, schedule });
-      },
-      instances: hotInstancesOf(def),
-    },
-    // The options this `defineView` call was given: nothing has repointed a definition built a
-    // moment ago.
-    def.activeOptions as unknown as DefineViewOptions<
-      unknown,
-      ViewProps,
-      ViewProperties,
-      ViewEvents,
-      ViewCssStates
-    >
-  );
-  // `swapped`: the stable class of this tag, whose declared inputs/events the compatibility gate
-  // has just confirmed unchanged. `reload`: the page is about to reload, discarding this module.
-  // `register`: the first definition of this tag, which `defineView` registers.
-  if (decision.kind === 'register') return undefined;
-  return decision.stableClass as DefinedViewConstructor<P, R, E>;
-}
-
-/** The HMR steps `defineView` and the lifecycle functions take, each a no-op until the HMR hook is
- * installed. */
-interface ViewHotReload {
-  /** `defineView`, before registering a tagged definition: {@link registerHotDefinition}. */
-  readonly define: typeof registerHotDefinition;
-  /** `disconnectView`: {@link deregisterHotControls}. */
-  readonly deregister: typeof deregisterHotControls;
-  /** `deriveViewState`, once `state()` has returned: {@link recordStateGeneration}. */
-  readonly recordDerivation: typeof recordStateGeneration;
-  /** `connectView`, on a reconnect, before the render effect: {@link refreshStaleGeneration}. */
-  readonly refresh: typeof refreshStaleGeneration;
-  /** `connectView`, last: {@link registerHotControls}. */
-  readonly register: typeof registerHotControls;
-}
-
-const HOT_RELOAD_STEPS: ViewHotReload = {
-  define: registerHotDefinition,
-  deregister: deregisterHotControls,
-  recordDerivation: recordStateGeneration,
-  refresh: refreshStaleGeneration,
-  register: registerHotControls,
-};
-
-/**
- * Dev-only: the HMR steps, `undefined` in a production build. `defineView` and the lifecycle
- * functions reach every HMR step through this binding and nothing else, so it decides whether the
- * HMR machinery is in a bundle.
- *
- * The branch below is a bare `process.env.NODE_ENV` read inside a `try`, the gate this package's
- * other dev-only code uses (see `signals.ts`'s), so the one define that removes the rest of it
- * removes this too. A production bundle folds the branch away, which leaves an empty `try` that the
- * bundler drops with its `catch`; then nothing references `HOT_RELOAD_STEPS`, and the steps, the
- * per-instance and per-definition records only they touch, the `activeOptions` writer and the
- * hook slot they read (`define-view-hooks.ts`) are all dropped.
- * `define-view-hmr.prod-bundle.node.test.ts` shows this for esbuild and Vite.
- *
- * The `catch` is reached only where `process` itself is missing: an unbundled consumer (a no-build
- * import map), whose modules are never tree-shaken. Unlike the diagnostics, HMR stays available
- * there: with no production signal, this takes the development posture `isProductionEnvironment()`
- * takes (`environment.ts`). The steps still do nothing until the HMR hook is installed.
- */
-export let viewHotReload: ViewHotReload | undefined;
-try {
-  if (process.env.NODE_ENV !== 'production') {
-    viewHotReload = HOT_RELOAD_STEPS;
-  }
-} catch (error) {
-  if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
-    throw error;
-  }
-  viewHotReload = HOT_RELOAD_STEPS;
 }
 
 // Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `strict-read-check.ts`). The branch is a
@@ -1197,28 +779,6 @@ function disconnectView<
 }
 
 /**
- * Run one teardown stage, recording (instead of propagating) its throw so the stages after it still
- * run. Paired with {@link rethrowTeardownErrors}, called once every stage has had its turn. Shared
- * by the real disconnect and the HMR `teardown` so both follow the same all-stages-run rule.
- */
-function isolateTeardownStage(errors: unknown[], stage: () => void): void {
-  try {
-    stage();
-  } catch (err) {
-    errors.push(err);
-  }
-}
-
-/** Rethrow what {@link isolateTeardownStage} collected: the lone error as-is, several aggregated.
- * */
-function rethrowTeardownErrors(errors: readonly unknown[], phase: string): void {
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) {
-    throw new AggregateError(errors, `${errors.length} teardown stage(s) threw during ${phase}`);
-  }
-}
-
-/**
  * Hand the latest computed template to `schedule` for a coalesced commit. Re-entrant calls while a
  * commit is already outstanding are no-ops: `commitRender` reads `latestTemplate` fresh when it
  * runs, so one outstanding callback picks up every write that landed since it was scheduled,
@@ -1255,13 +815,7 @@ function scheduleCommit<
 /** Patch the DOM with `latestTemplate` and fan `hostUpdated`: the deferred half of a render. Runs
  * synchronously (in the same call stack as the triggering write) under the default scheduler; runs
  * later, once, under an injected coalescing one. */
-function commitRender<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, runCommit?: RunCommit): void {
+function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
   el.commitScheduled = false;
   if (!el.connected) {
     // Disconnected between scheduling and the scheduler firing (e.g. a pending rAF): no DOM to
@@ -1337,13 +891,11 @@ function commitTemplate(
  * A commit that throws keeps what it read before the throw tracked, as the render effect does for
  * a throwing render, so a change of that tries again.
  */
-function trackDeferredCommit<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, template: Renderable, runCommit: RunCommit | undefined): void {
+function trackDeferredCommit(
+  el: ViewInstance,
+  template: Renderable,
+  runCommit: RunCommit | undefined
+): void {
   releaseCommitTracking(el);
   const { disposeEffect } = el;
   let committed = false;
@@ -1379,13 +931,7 @@ function releaseCommitTracking(el: object): void {
 }
 
 /** `requestUpdate()`'s body. */
-function requestViewUpdate<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): void {
+function requestViewUpdate(el: ViewInstance): void {
   // A straggler (in-flight reader emission, queued microtask) can call this after disconnect, and
   // rendering would touch detached DOM. No-op and settle `updateComplete` false, as disconnect
   // does.
@@ -1458,13 +1004,7 @@ const terminalTeardownQueued = new WeakSet<object>();
  * registration time. A disposer that throws here throws from the microtask, i.e. to the global
  * error handler, since no caller is on the stack any more.
  */
-function scheduleTerminalTeardown<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>): void {
+function scheduleTerminalTeardown(el: ViewInstance): void {
   if (el.disposersRan || !stateDerived.has(el) || terminalTeardownQueued.has(el)) return;
   terminalTeardownQueued.add(el);
   queueMicrotask(() => {
@@ -1478,7 +1018,7 @@ function scheduleTerminalTeardown<
 }
 
 /**
- * Register a disposer per {@link DefineViewHost.addDisposer}. Pushes to the pending collection
+ * Register a disposer per `DefineViewHost.addDisposer`. Pushes to the pending collection
  * while the element's ownership interval is open; between its terminal teardown and its next
  * connect (`disposersRan`), a registration (a straggling async `.then` resolving post-disconnect)
  * has nothing left to wait for, so it runs immediately rather than being dropped or leaking. The
@@ -1486,13 +1026,7 @@ function scheduleTerminalTeardown<
  * (it runs now instead of being a no-op) because a disposer, unlike a render, has real cleanup work
  * to do.
  */
-function addViewDisposer<
-  S,
-  P extends ViewProps,
-  R extends ViewProperties,
-  E extends ViewEvents,
-  C extends ViewCssStates,
->(el: ViewElement<S, P, R, E, C>, dispose: Dispose): void {
+function addViewDisposer(el: ViewInstance, dispose: Dispose): void {
   if (el.disposersRan) {
     dispose();
     return;
@@ -1527,7 +1061,7 @@ function runDisposers(disposers: Dispose[]): void {
 }
 
 /**
- * Dispatch one of the definition's declared events. See {@link DefineViewHost.emit}.
+ * Dispatch one of the definition's declared events. See `DefineViewHost.emit`.
  *
  * The undeclared-name branch is the JS-consumer safety net (a TS caller cannot reach it). It
  * follows this package's fail-loud-dev / fail-soft-prod policy, the same split `handleInvalidAttr`

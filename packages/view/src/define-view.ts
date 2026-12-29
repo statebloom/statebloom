@@ -38,7 +38,7 @@
 // (`define-view-types.ts`), the two error classes (`define-view-errors.ts`) and the dev hook setters
 // (`define-view-hooks.ts`). `defineView` sequences definition validation
 // (`define-view-definition.ts`, `define-view-form-check.ts`), the element class
-// (`define-view-element.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
+// (`define-view-element.ts`, `define-view-instance.ts`, `define-view-hot-steps.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
 // `define-view-inspection.ts`), the classes `shadow` and `formAssociated` make of it, the reserved-name
 // guard, the dev diagnostics and registration.
 //
@@ -52,11 +52,8 @@ import { installCallbackCollisionCheck } from './define-view-callback-collision-
 import { resolveViewDefinition } from './define-view-definition.js';
 // Dev-only, like the check above.
 import { assertFormAssociation } from './define-view-form-check.js';
-import {
-  createDefinedViewClass,
-  reservedViewInputNames,
-  viewHotReload,
-} from './define-view-element.js';
+import { createDefinedViewClass, reservedViewInputNames } from './define-view-element.js';
+import { viewHotReload } from './define-view-hot-steps.js';
 import { installInputPrototypeAccessors } from './define-view-inputs.js';
 import type {
   DefinedViewConstructor,
@@ -254,7 +251,7 @@ export function defineView<
     // Dev-only HMR. When the hook is installed, a re-definition of an already-registered tag is a
     // hot update, not a registration collision: the hook swaps the live implementation behind the
     // stable class (which the platform forbids re-registering), and that stable class is returned
-    // instead of registering this one (`registerHotDefinition` in `define-view-element.ts`). A
+    // instead of registering this one (`registerHotDefinition` in `define-view-hot-steps.ts`). A
     // first-seen tag falls through to the normal `defineElement` path below. `viewHotReload` is
     // `undefined` in a production build, which compiles this step out.
     const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);

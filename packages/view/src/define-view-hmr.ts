@@ -4,7 +4,7 @@
 // Vite plugin's install runs only in dev, behind `apply: 'serve'` / `import.meta.env.DEV`) drops
 // this whole file: the registry, the swap algorithm, the compatibility gate, and the Vite glue. The
 // element-side steps the hook drives are a separate matter: they sit behind
-// `define-view-element.ts`'s `viewHotReload`, which a production build compiles out whether or not
+// `define-view-hot-steps.ts`'s `viewHotReload`, which a production build compiles out whether or not
 // this file is bundled.
 //
 // See ADR-0006 §2, "Hot reload does not trip the collision error", for the mechanism and the
@@ -194,7 +194,7 @@ function sameKeySet(a: readonly string[], b: readonly string[]): boolean {
  * nothing live behind it, and its state still recorded as derived from the old options. It stays
  * tracked as live, so the next compatible swap retries it, and if it is removed and connected
  * again first, that connect re-derives it under the active options (`refreshStaleGeneration` in
- * `define-view-element.ts`). A throw from the first render leaves it rebuilt on the new
+ * `define-view-hot-steps.ts`). A throw from the first render leaves it rebuilt on the new
  * generation, its render effect alive, as for any first render that throws.
  */
 function hotReplaceInstance(controls: HotReloadInstanceControls): readonly string[] {
@@ -232,14 +232,14 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * crashing.
  *
  * A changed `schedule`, `properties` default or `devtools.redact` is applied by the swap
- * (`applyOptions` in `define-view-element.ts`): the next commit goes through the new
+ * (`applyOptions` in `define-view-hot-steps.ts`): the next commit goes through the new
  * scheduler, a new element starts with the new default while a live one keeps its value, and the
  * inspector redacts the new names.
  *
  * An instance that is detached when a compatible update runs is not touched here (running its
  * `state()` on a detached node would have side effects with nothing to render); it catches up on
  * its next connect, which re-derives it under the repointed options (`refreshStaleGeneration` in
- * `define-view-element.ts`). An incompatible update repoints nothing, so a detached instance
+ * `define-view-hot-steps.ts`). An incompatible update repoints nothing, so a detached instance
  * reconnects as a live one stayed: untouched.
  */
 export function applyDefineViewHotUpdate<
@@ -401,7 +401,7 @@ const hook: DefineViewHotReloadHook = (
  * registration-collision error. Idempotent. The create-statebloom Vite plugin injects a call to
  * this (dev only) before a component module's `defineView` calls run. In a production build it
  * changes nothing, since `defineView` and the element never consult the hook there (see
- * `viewHotReload` in `define-view-element.ts`), but a call still keeps this module in the bundle:
+ * `viewHotReload` in `define-view-hot-steps.ts`), but a call still keeps this module in the bundle:
  * call it only in development. */
 export function installDefineViewHotReload(): void {
   setDefineViewHotReloadHook(hook);
