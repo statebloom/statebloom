@@ -119,6 +119,10 @@ import {
   expectFocusContained,
   focusedStop,
   expectStoreCore,
+  expectSyncServer,
+  scriptedSubmitPort,
+  pushedSyncSource,
+  storeSettled,
 } from '@statebloom/testing';
 ```
 
@@ -163,11 +167,20 @@ import {
   during a sync. It throws an `Error` that lists every rule of `StoreCore.handle` the core breaks: an answer that is missing or does
   not name its request, an open subscription that is not told of a write or a synced batch, a `delta` that
   does not name the write its window contains, a query that does not see a batch reported as synced, rows
-  left after a revoked workspace, a `flush` without an answer, a `setAuth` of another user or workspace that
-  is not refused. It does not test a `flush` that sends a write, whose answer waits for a server. `samples` holds a user, a
-  workspace, a projection, a write and a synced batch of your schema. The README of
+  left after a revoked workspace, a `flush` that sends nothing, holds up a read while the server is slow or
+  gets no answer, a `setAuth` of another user or workspace that is not refused. `samples` holds a user, a
+  workspace, a projection, a write and a synced batch of your schema, and `submit`, a `scriptedSubmitPort()`
+  that your core sends its writes through. The README of
   `@statebloom/store` has an example, in "A core of your own". The default core, `createStoreCore`,
   needs no such test.
+- **`expectSyncServer(samples)`**: for the server of an application that uses `@statebloom/store`. It sends
+  writes through your submit port, opens your sync source and checks the rules the store relies on: revisions,
+  conflicts, a repeated `intent_id`, deletes and the order of a snapshot. It prints one entry for each rule
+  with what the server did, throws the same report when one is broken, and lists the rules it cannot see.
+  `samples` has the two adapters, a table, and functions that give the fields of a new row and of an edit. The
+  README of `@statebloom/store` has an example and the list of cases, in "Check your server".
+- **`scriptedSubmitPort(...answers)`, `pushedSyncSource()`, `storeSettled(store, { timeoutMs? })`**: for the
+  tests of an application that uses `@statebloom/store`. See "Testing a store" below.
 
 ## Keyboard checks in a real browser
 
@@ -220,6 +233,39 @@ after the last stop of the page; the walk tells that apart from focus falling to
 pressing Tab once more, which at the end of the page reaches the first stop again or, on a walk from
 a focused element, a stop earlier in the Tab order. In this repository
 `pnpm check:gallery` runs both helpers over the component gallery.
+
+## Testing a store
+
+These stand in for the server of a store of `@statebloom/store`. They need no DOM.
+
+- **`scriptedSubmitPort<Row>(...answers)`** is an `IntentSubmitPort`. Each write that is sent gets the next
+  answer, a `ServerResult` with an optional `delayMs`: `ack`, `reject`, `conflict` or `retry`. When none is
+  left a write waits for `answer(...more)`. `submitted` lists the writes in the order they were sent, one that
+  was sent again each time.
+- **`port.serve(store)`** answers the writes of a `createLocalStore`, which has no submit port. It returns the
+  function that ends it.
+- **`pushedSyncSource()`** is a `SyncSource`. `push(table, ...changes)` delivers a batch to the stores it was
+  started with and resolves once they have it.
+- **`storeSettled(store)`** resolves once every write has its answer, and rejects with the number of those that
+  have none after `timeoutMs` (5000). It takes a store handle, a coordinator or a `createLocalStore`. A handle
+  sends its writes on `flush()`, so call that first.
+
+```ts
+import { pushedSyncSource, scriptedSubmitPort, storeSettled } from '@statebloom/testing';
+
+const server = scriptedSubmitPort<Note>({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+const store = await openStore({ submit: () => server }); // yours: createStore over createStoreCore
+const feed = pushedSyncSource();
+await feed.start(store);
+
+await feed.push('notes', { op: 'upsert', row: { id, revision: 1, title: 'From the server' } });
+await store.emit(renameNote(id, 'Mine', 1));
+store.flush();
+await storeSettled(store);
+```
+
+`packages/store/src/testing-helpers.test.ts` has such an `openStore`, which runs the store core in the
+process of the test.
 
 ## Worked example (`defineView`)
 

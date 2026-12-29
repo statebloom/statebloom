@@ -25,8 +25,12 @@ function examplesOf(heading: string): string[] {
 
 // What the examples leave to the application.
 const APPLICATION = {
-  'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/store/worker';
-export declare function createCore(emit: (event: StoreEvent) => void): StoreCore;`,
+  'store-core.ts': `import type { IntentSubmitPort } from '@statebloom/store';
+import type { StoreCore, StoreEvent } from '@statebloom/store/worker';
+export declare function createCore(
+  emit: (event: StoreEvent) => void,
+  submit: IntentSubmitPort<{ title: string }>
+): StoreCore;`,
   'app.d.ts': `declare const userId: string;
 declare const workspaceId: import('@statebloom/core').WorkspaceId;
 declare function startSync(store: import('@statebloom/store').StoreHandle): void;

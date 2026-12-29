@@ -1,6 +1,7 @@
 // Checks a store core of the application's own against the rules `@statebloom/store` states for
 // `StoreCore.handle`. Like the keyboard helpers it names what it needs by shape, so this package does
 // not depend on that one.
+import type { ScriptedAnswer } from './store-helpers.js';
 
 /** An event of the core, as far as every kind has it. */
 export interface StoreCoreEvent {
@@ -38,6 +39,14 @@ export interface StoreCoreSamples {
   };
   readonly projection: { readonly name: string; readonly params?: unknown };
   /**
+   * The port the core sends its writes through: a `scriptedSubmitPort()` without answers, which
+   * `createCore` gives the core in place of the application's own.
+   */
+  readonly submit: {
+    answer(...answers: ReadonlyArray<ScriptedAnswer<never>>): void;
+    readonly submitted: ReadonlyArray<{ readonly id: string }>; // parse-once-exempt: compared for equality only
+  };
+  /**
    * A batch, as `applyChanges` takes it, that adds rows of the workspace in `boot` to the window of
    * `projection`. They are not the row `emit` writes to.
    */
@@ -65,6 +74,7 @@ function drive(
   const events: StoreCoreEvent[] = [];
   const core = createCore((event) => events.push(event));
   let asked = 0;
+  const timeoutMs = samples.timeoutMs ?? 5000;
 
   async function ask(req: StoreCoreRequest & Fields): Promise<Reply> {
     const requestId = `check-${asked++}`;
@@ -77,6 +87,16 @@ function drive(
     }
     const answers = events.slice(sentBefore).filter((it) => it.requestId === requestId);
     return { answers, rejected, requestId };
+  }
+
+  /** Waits until `isDone`; whether it was in time. */
+  async function until(isDone: () => boolean): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (!isDone()) {
+      if (Date.now() > deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    return true;
   }
 
   /** Asks `req` and notes a rule broken when no answer of `kind` came with it. */
@@ -98,15 +118,9 @@ function drive(
     matches: (event: Fields) => boolean,
     rule: string
   ): Promise<boolean> {
-    const deadline = Date.now() + (samples.timeoutMs ?? 5000);
-    while (!events.slice(since).some((it) => matches(fieldsOf(it)))) {
-      if (Date.now() > deadline) {
-        broken.push(rule);
-        return false;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    return true;
+    const came = await until(() => events.slice(since).some((it) => matches(fieldsOf(it))));
+    if (!came) broken.push(rule);
+    return came;
   }
 
   /** Opens a subscription and gives its first window as text. */
@@ -133,6 +147,7 @@ function drive(
     expectAnswer,
     expectEvent,
     subscribe,
+    until,
   };
 }
 
@@ -170,24 +185,29 @@ const namesWrite =
  * environment the core's engine works in:
  *
  * ```ts
- * it('keeps the rules of a store core', () =>
- *   expectStoreCore(createMyStoreCore, { boot, emit, projection, sync }));
+ * it('keeps the rules of a store core', () => {
+ *   const submit = scriptedSubmitPort<Note>();
+ *   return expectStoreCore((emit) => createMyStoreCore(emit, submit), {
+ *     boot, emit, projection, submit, sync,
+ *   });
+ * });
  * ```
  *
  * It asks for one request at a time and, as `runStoreCore` does, for a write while a `sync` is
- * under way. It asks for a `flush` while there is no write to send, and for none that needs an answer of
- * the server. It cannot see whether a large batch holds up a write, nor whether the submit port ever
- * gets the credentials of a refused `setAuth`.
+ * under way and for a read while a `flush` waits for the server. It asks for a `flush` with no write to
+ * send, and for one that sends the write of `emit`, which it answers through `submit`. It cannot see
+ * whether a large batch holds up a write, nor whether the submit port ever gets the credentials of a
+ * refused `setAuth`.
  */
 export async function expectStoreCore(
   createCore: (emit: (event: StoreCoreEvent) => void) => StoreCoreLike,
   samples: StoreCoreSamples
 ): Promise<void> {
   const broken: string[] = [];
-  const { emit, sync } = samples;
+  const { emit, submit, sync } = samples;
   const { userId, workspaceId } = samples.boot;
 
-  const { ask, boot, events, expectAnswer, expectEvent, subscribe } = drive(
+  const { ask, boot, events, expectAnswer, expectEvent, subscribe, until } = drive(
     createCore,
     samples,
     broken
@@ -261,6 +281,45 @@ export async function expectStoreCore(
     if (events.slice(since).some((it) => deltaOf('closed')(fieldsOf(it)))) {
       broken.push('a subscription is told nothing after its `unsubscribe`');
     }
+
+    // The flush that sends the write. The server is slow: it answers once the core has served a read.
+    await expectAnswer({ kind: 'subscribeSyncState', subscriptionId: 'sent' }, 'syncState');
+    since = events.length;
+    const sending = ask({ kind: 'flush' }); // may resolve before the server answers, or after
+    const isSent = await until(() => submit.submitted.some((it) => it.id === emit.id));
+    if (!isSent) broken.push('a `flush` sends the writes the server has not answered');
+    else {
+      let isServed = false;
+      void ask({ kind: 'inspect' }).then(({ answers }) => {
+        isServed = answers.length > 0;
+      });
+      if (!(await until(() => isServed))) {
+        broken.push('a read is answered while a `flush` waits for the server');
+      }
+      submit.answer({
+        rebaseSiblings: true,
+        serverRevision: emit.expectedRevision + 1,
+        type: 'ack',
+      });
+      const sent = await sending;
+      if (sent.rejected) broken.push('`flush` was rejected');
+      else {
+        await expectEvent(
+          since,
+          (it) => it['kind'] === 'answered' && it['requestId'] === sent.requestId,
+          'a `flush` that sent a write is answered with an `answered` event that carries its requestId, once the server has answered'
+        );
+      }
+      await expectEvent(
+        since,
+        (it) =>
+          it['kind'] === 'syncState' &&
+          it['subscriptionId'] === 'sent' &&
+          (it['state'] as Fields | undefined)?.['pending'] === 0,
+        'an open sync-state subscription is told of the answer of the server'
+      );
+    }
+    await expectAnswer({ kind: 'unsubscribeSyncState', subscriptionId: 'sent' }, 'answered');
 
     const { answers, rejected } = await ask({
       kind: 'setWindow',

@@ -2,7 +2,6 @@
 // and the app's server behind HTTP between them. No test reaches past the page.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
 import {
   chromium,
   firefox,
@@ -11,8 +10,8 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
-import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { buildApp, contentTypeOf } from './build-app';
 import { createFakeBookmarkServer, type FakeBookmarkServer } from './fake-server';
 import type { App } from './page';
 
@@ -26,8 +25,6 @@ declare module 'vitest' {
 declare const app: App; // in the page: the functions given to `evaluate` run there
 
 const scaled = (ms: number): number => ms * inject('timeoutScale');
-const source = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
-const TYPES: Record<string, string> = { js: 'text/javascript', wasm: 'application/wasm' };
 const B1 = '33333333-3333-4333-8333-333333333333';
 const USER = 'user-a';
 
@@ -59,27 +56,7 @@ async function bodyOf(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 beforeAll(async () => {
-  const built = await build({
-    build: {
-      minify: false,
-      rollupOptions: {
-        input: { page: source('page.ts'), worker: source('store.worker.ts') },
-        output: { entryFileNames: '[name].js' },
-      },
-      target: 'esnext',
-      write: false,
-    },
-    configFile: false,
-    envFile: false,
-    logLevel: 'silent',
-    root: source('.'),
-  });
-  const files = new Map<string, string | Uint8Array>();
-  for (const result of [built].flat()) {
-    for (const file of 'output' in result ? result.output : []) {
-      files.set(`/${file.fileName}`, file.type === 'chunk' ? file.code : file.source);
-    }
-  }
+  const files = await buildApp();
   files.set('/app-worker.js', files.get('/worker.js') ?? '');
   files.set('/prologue.js', PROLOGUE);
   files.set('/worker.js', "import './prologue.js';\nimport './app-worker.js';\n");
@@ -87,13 +64,8 @@ beforeAll(async () => {
     void (async () => {
       const path = new URL(req.url ?? '/', 'http://localhost').pathname;
       const file = files.get(path);
-      if (path === '/') {
-        res.setHeader('content-type', 'text/html');
-        res.end(
-          '<!doctype html><title>Marks</title><script type="module" src="/page.js"></script>'
-        );
-      } else if (file !== undefined) {
-        res.setHeader('content-type', TYPES[path.split('.').at(-1) ?? ''] ?? 'application/wasm');
+      if (file !== undefined) {
+        res.setHeader('content-type', contentTypeOf(path));
         res.end(file);
       } else if (path === '/blocked') {
         workerBlocked.resolve(res);
