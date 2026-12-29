@@ -824,7 +824,7 @@ export function createStore<Table extends string = never>(
           const own = [
             new ClientSchemaError(event.message),
             new WasmBlockedError(),
-            new WasmDownloadError(),
+            new WasmDownloadError(event.context?.['file'] as string | undefined),
           ].find((error) => error.failure === event.context?.['failure']);
           failBoot(own ?? new Error(event.message));
         }

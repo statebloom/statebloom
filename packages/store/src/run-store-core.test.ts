@@ -246,16 +246,16 @@ describe('a request the core rejects', () => {
   });
 
   it.each([
-    new ClientSchemaError('remove intents'),
-    new WasmBlockedError(),
-    new WasmDownloadError(),
-  ])('names what a boot failed with: $name', async (error) => {
+    { context: {}, error: new ClientSchemaError('remove intents') },
+    { context: {}, error: new WasmBlockedError() },
+    { context: { file: 'initdb.wasm' }, error: new WasmDownloadError('initdb.wasm') },
+  ])('names what a boot failed with: $error.name', async ({ context, error }) => {
     const { end, events, send } = setup();
     await send({ kind: 'boot', requestId: 'boot', userId: 'user-a', workspaceId: WS });
     await end('boot', error);
     expect(events).toEqual([
       {
-        context: { failure: error.failure },
+        context: { failure: error.failure, ...context },
         kind: 'error',
         message: error.message,
         requestId: 'boot',

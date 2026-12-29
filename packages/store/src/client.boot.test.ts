@@ -55,12 +55,13 @@ describe('the boot of createStore', () => {
     await expect(boot(blocked.worker)).rejects.toBeInstanceOf(WasmBlockedError);
   });
 
-  it('rejects a boot whose worker could not load pglite.wasm with WasmDownloadError', async () => {
-    const { failure, message } = new WasmDownloadError();
-    const failed = makeWorker(() => [{ kind: 'error', message, context: { failure } }]);
+  it('rejects a boot whose worker could not load a file with WasmDownloadError, which names it', async () => {
+    const { failure, file, message } = new WasmDownloadError('initdb.wasm');
+    const failed = makeWorker(() => [{ kind: 'error', message, context: { failure, file } }]);
     const error: unknown = await boot(failed.worker).catch((e) => e);
     expect(error).toBeInstanceOf(WasmDownloadError);
-    expect(error).toMatchObject({ message: expect.stringContaining('pglite.wasm') });
+    expect(error).toMatchObject({ message });
+    expect(message).toContain('initdb.wasm');
   });
 
   it('rejects a boot whose schema has a mistake with ClientSchemaError, which says what to change', async () => {

@@ -57,14 +57,30 @@ function assertWasmAllowed(): void {
   }
 }
 
+/** PGlite's WebAssembly files; none where it reads them without `fetch`, as in Node. */
+interface WasmModules {
+  /** Creates a new database; not needed for a dump. */
+  readonly initdb?: Promise<WebAssembly.Module>;
+  readonly pglite?: Promise<WebAssembly.Module>;
+}
+
+async function compiled(file: string, request: Promise<Response>): Promise<WebAssembly.Module> {
+  try {
+    return await WebAssembly.compileStreaming((await request).clone());
+  } catch (cause) {
+    throw new WasmDownloadError(file, { cause });
+  }
+}
+
 /**
- * Downloads and compiles PGlite's `pglite.wasm`. PGlite drops the rejection when it does so itself, and
- * then never settles. Only it knows the file's address, which a bundler rewrites in PGlite's own code, so
- * this starts a PGlite that opens nothing and takes over its request. Given an `fs`, PGlite asks for its
- * files before the constructor returns, `pglite.wasm` first, and stops at `init`. It keeps the responses,
- * so none is asked for twice. Undefined where it reads the file without `fetch`, as in Node.
+ * Downloads and compiles PGlite's `pglite.wasm` and `initdb.wasm`. PGlite drops the rejection when it does
+ * so itself, and then never settles (its open pull request 1304 would repair that, and this can go once the
+ * supported versions reject). Only PGlite knows the addresses, which a bundler rewrites in PGlite's own code, so
+ * this starts a PGlite that opens nothing and takes over its requests. Given an `fs`, PGlite asks for its
+ * files before the constructor returns, these two first, and stops at `init`. It keeps the responses,
+ * so none is asked for twice.
  */
-async function loadWasm(): Promise<WebAssembly.Module | undefined> {
+function loadWasm(): WasmModules {
   const { fetch } = globalThis;
   const requests: Promise<Response>[] = [];
   globalThis.fetch = (...args) => {
@@ -79,30 +95,37 @@ async function loadWasm(): Promise<WebAssembly.Module | undefined> {
   } finally {
     globalThis.fetch = fetch;
   }
-  const [request] = requests;
-  if (request === undefined) return undefined;
-  try {
-    return await WebAssembly.compileStreaming((await request).clone());
-  } catch (cause) {
-    throw new WasmDownloadError({ cause });
-  }
+  const [pglite, initdb] = requests;
+  if (pglite === undefined || initdb === undefined) return {};
+  const modules = {
+    initdb: compiled('initdb.wasm', initdb),
+    pglite: compiled('pglite.wasm', pglite),
+  };
+  // Each is awaited by the opens that need it, which may be none.
+  for (const module of Object.values(modules)) module.catch(() => {});
+  return modules;
 }
 
 /** The one {@link loadWasm} of this worker: PGlite would not ask for a file that failed again. */
-let wasm: ReturnType<typeof loadWasm> | undefined;
+let wasm: WasmModules | undefined;
 
 /**
  * Opens a PGlite engine in memory. Rejects with {@link WasmBlockedError} where the
- * Content-Security-Policy blocks WebAssembly, and with {@link WasmDownloadError} when `pglite.wasm` cannot
- * be loaded.
+ * Content-Security-Policy blocks WebAssembly, and with {@link WasmDownloadError} when `pglite.wasm` or, for a
+ * new database, `initdb.wasm` cannot be loaded.
  */
 export async function openEngine(options: OpenEngineOptions = {}): Promise<PgliteEngine> {
   assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
-  const pgliteWasmModule = await (wasm ??= loadWasm());
+  wasm ??= loadWasm();
+  const [pgliteWasmModule, initdbWasmModule] = await Promise.all([
+    wasm.pglite,
+    options.loadDataDir === undefined ? wasm.initdb : undefined,
+  ]);
   const db = await PGlite.create({
     ...options,
     dataDir: 'memory://',
     ...(pgliteWasmModule && { pgliteWasmModule }),
+    ...(initdbWasmModule && { initdbWasmModule }),
   });
   return {
     close: () => db.close(),

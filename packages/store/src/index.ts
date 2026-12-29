@@ -62,7 +62,7 @@ export { STORE_OWNER_FAILURE, STORE_WORKSPACE_FAILURE } from './auth-refusal.js'
 // The application's schema declares a table of the library, or names an entity table it lacks.
 export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 // A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting, and so does a
-// `pglite.wasm` that the server does not have.
+// WebAssembly file of PGlite that the server does not have.
 export {
   WASM_BLOCKED_FAILURE,
   WASM_DOWNLOAD_FAILURE,

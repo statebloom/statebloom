@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
-// A store whose `pglite.wasm` the server does not give, or gives slowly, in real browsers. PGlite never
-// settles without it.
+// A store with a WebAssembly file that the server does not give, or gives slowly, in real browsers. PGlite
+// never settles without `pglite.wasm`, nor without `initdb.wasm`, which every new database needs.
 import { chromium, firefox, webkit, type Page } from '@playwright/test';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -30,19 +30,25 @@ const boot = (page: Page, options: OpenOptions) =>
 describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (type) => {
   const suite = browserSuite(type, served);
   const engine = type.name();
-  const { failure, message, name } = new WasmDownloadError();
-  const FAILED = { failure, message, name };
+  const failed = (file: string) => {
+    const { failure, message, name } = new WasmDownloadError(file);
+    return { failure, message, name };
+  };
   // `createStore` rejects with another error once this has passed.
   const bootTimeoutMs = scaled(10_000);
 
-  const isWasm = (path: string): boolean => /\/pglite\b[^/]*\.wasm$/.test(path);
+  /** Whether `path` is the file `name` in the build, which adds a hash to the name. */
+  const isFile = (path: string, file: string): boolean => {
+    const [base = '', type = ''] = file.split('.');
+    return path.startsWith(`/assets/${base}-`) && path.endsWith(`.${type}`);
+  };
   let restore = (): void => {};
   afterEach(() => restore());
-  /** Serves the first `length` bytes of `pglite.wasm` until the test ends; a 404 for none. */
-  function cut(length: number): void {
-    const [path, file] = Object.entries(files).find(([it]) => isWasm(it)) ?? [];
+  /** Serves the first `length` bytes of the file `name` until the test ends; a 404 for none. */
+  function cut(name: string, length: number): void {
+    const [path, file] = Object.entries(files).find(([it]) => isFile(it, name)) ?? [];
     if (path === undefined || typeof file === 'string' || file === undefined) {
-      throw new Error('the build has no pglite.wasm');
+      throw new Error(`the build has no ${name}`);
     }
     restore = () => (files[path] = file);
     if (length === 0) delete files[path];
@@ -54,7 +60,7 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
     const asked = Promise.withResolvers<void>();
     const arrives = Promise.withResolvers<void>();
     await page.context().route(
-      (url) => isWasm(url.pathname),
+      (url) => isFile(url.pathname, 'pglite.wasm'),
       async (route) => {
         asked.resolve();
         await arrives.promise;
@@ -64,15 +70,18 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
     return { asked: asked.promise, release: arrives.resolve };
   }
 
-  it(`is missing rejects, in ${engine}`, async () => {
-    cut(0);
-    expect(await boot(await suite.tab(), { bootTimeoutMs })).toEqual(FAILED);
-  });
+  it.each(['pglite.wasm', 'initdb.wasm'])(
+    `%s is missing rejects and names it, in ${engine}`,
+    async (file) => {
+      cut(file, 0);
+      expect(await boot(await suite.tab(), { bootTimeoutMs })).toEqual(failed(file));
+    }
+  );
 
-  it(`is cut short rejects, in ${engine}`, async () => {
-    cut(100_000);
+  it.each(['pglite.wasm', 'initdb.wasm'])(`%s is cut short rejects, in ${engine}`, async (file) => {
+    cut(file, 100_000);
     const page = await suite.tab();
-    expect(await boot(page, { bootTimeoutMs })).toEqual(FAILED);
+    expect(await boot(page, { bootTimeoutMs })).toEqual(failed(file));
   });
 
   it(
