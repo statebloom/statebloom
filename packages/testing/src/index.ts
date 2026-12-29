@@ -41,6 +41,14 @@ export type {
   StoreCoreRequest,
   StoreCoreSamples,
 } from './store-core.js';
+export { pushedSyncSource, scriptedSubmitPort, storeSettled } from './store-helpers.js';
+export type {
+  LocalStoreLike,
+  PushedSyncSource,
+  ScriptedAnswer,
+  ScriptedSubmitPort,
+  SettlingStore,
+} from './store-helpers.js';
 export { expectSyncServer } from './sync-server.js';
 export type { SyncServerSamples } from './sync-server.js';
 export type { SubmitAnswer, SubmittedWrite, SyncedChange, SyncTarget } from './store-seams.js';
