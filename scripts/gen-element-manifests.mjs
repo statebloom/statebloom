@@ -5,6 +5,7 @@
 // source, so it cannot drift from the elements it describes:
 //   - packages/{view,ui}/custom-elements.json  a Custom Elements Manifest (schema 2.1.0)
 //   - packages/{view,ui}/web-types.json        JetBrains web-types, derived from that manifest
+//   - packages/{view,ui}/vscode.html-data.json VS Code HTML custom data, derived from that manifest
 //   - the `<!-- generated:ui-styling-hooks -->` region of packages/ui/README.md, the per-element
 //     table of tag, `:state()`, `data-*`, tokens and sizes
 //   - packages/{view,ui}/jsx/{react,preact,solid}.d.ts  the JSX types (scripts/lib/element-jsx-types.mjs)
@@ -86,6 +87,7 @@ export const ELEMENT_MANIFEST_ARTIFACTS = [
   ...ELEMENT_PACKAGES.flatMap((pkg) => [
     `packages/${pkg}/custom-elements.json`,
     `packages/${pkg}/web-types.json`,
+    `packages/${pkg}/vscode.html-data.json`,
     ...jsxTypeArtifacts(pkg),
   ]),
   ...README_TABLES.map(({ path }) => path),
@@ -1017,6 +1019,43 @@ export function buildWebTypes(manifest, { name, version }) {
   };
 }
 
+/** The values of a type that is a union of string literals, else undefined. */
+function literalValues(type) {
+  const parts = type
+    .split('|')
+    .map((part) => part.trim())
+    .filter((part) => part !== 'undefined');
+  return parts.every((part) => /^'[^']*'$/.test(part))
+    ? parts.map((part) => ({ name: part.slice(1, -1) }))
+    : undefined;
+}
+
+/**
+ * The VS Code HTML custom-data document for a manifest
+ * (https://github.com/microsoft/vscode-html-languageservice/blob/main/docs/customData.md). `v` is the
+ * value set VS Code itself uses for an attribute without a value.
+ */
+export function buildVsCodeData(manifest) {
+  return {
+    version: 1.1,
+    tags: manifest.modules.flatMap((module) =>
+      module.declarations.map((declaration) => ({
+        name: declaration.tagName,
+        description: declaration.description,
+        attributes: declaration.attributes.map(({ description, name, type }) => {
+          const values = literalValues(type.text);
+          return {
+            name,
+            ...(description !== undefined && { description }),
+            ...(type.text === 'boolean' && { valueSet: 'v' }),
+            ...(values !== undefined && { values }),
+          };
+        }),
+      }))
+    ),
+  };
+}
+
 const code = (names, wrap = (n) => n) =>
   names.length === 0 ? 'none' : names.map((name) => `\`${wrap(name)}\``).join(' ');
 
@@ -1068,6 +1107,7 @@ export function renderElementManifests({ root }) {
       out.set(path, text);
     }
     out.set(`packages/${pkg}/custom-elements.json`, json(buildManifest(modules)));
+    out.set(`packages/${pkg}/vscode.html-data.json`, json(buildVsCodeData(buildManifest(modules))));
     const webTypesPath = `packages/${pkg}/web-types.json`;
     const previous = JSON.parse(readFileSync(join(root, webTypesPath), 'utf8'));
     const manifest = JSON.parse(readFileSync(join(root, `packages/${pkg}/package.json`), 'utf8'));
