@@ -6,7 +6,8 @@
   `createLocalStore` is in memory already and does not change.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
-- Amended: 2026-12-29. Point 7 is new: the store sends deletes (#1024).
+- Amended: 2026-12-29. Points 7 and 8 are new: the store sends deletes (#1024), and what counts as a failed
+  attempt at a write (#715, #1025).
 - Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
   tag `last-disk-store` names the last commit that has it.
 
@@ -58,6 +59,14 @@ a format on disk.
      2xx may come from a proxy, so the delete is sent again.
    - A 404 is a refusal. It can also mean a wrong path or missing access, which the store cannot tell from a
      row that is gone, so the server accepts the delete of a row that is gone.
+8. **A write stops being sent only while the server decides others.** After a number of failed attempts the
+   store lists a write as unanswered and leaves it to the user. An attempt counts when the server decided
+   another write in the same flush. One that the server answered without deciding it, a 5xx for example, also
+   counts when the server decided any write since the attempt before. Without that, a write that always gets a
+   500 is sent for ever in flushes of its own while the rest of the user's work is saved. An outage decides
+   nothing, so it uses up no attempts. A failed connection and a 429 say nothing about the write, so they
+   count only within a flush. The accepted cost: a write is retried without end while the user makes no
+   other one.
 
 ### What leaves the package
 

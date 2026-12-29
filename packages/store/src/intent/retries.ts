@@ -10,32 +10,50 @@ import type { Intent } from '@statebloom/boundaries';
 import type { IntentRetrying, SurfacedReject } from './coordinator.js';
 import { rejectOf } from './machine.js';
 
-/** Where a write stands after a failed attempt. `counted` are the attempts that count towards the cap. */
+/** The attempts made at a write so far. */
+interface Tries {
+  /** Those that count towards the cap. */
+  readonly counted: number;
+  /** `FailedRound.decisions` of the last one; undefined until the flush of the first has ended. */
+  readonly decisions: number | undefined;
+}
+
+/** Where a write stands after a failed attempt. */
 export type RetryState<V> =
   /**
    * On no list. Either the flush that got a `retry` verdict on it has not ended (`dueAt` is `Infinity`), or
    * its submit threw while the server decided nothing, and any flush may send it (`dueAt` is 0).
    */
-  | { readonly counted: number; readonly dueAt: number; readonly kind: 'unlisted' }
+  | (Tries & { readonly dueAt: number; readonly kind: 'unlisted' })
   /** Listed as retrying. No flush sends it before `dueAt`, `Infinity` while the flush goes on. */
-  | {
-      readonly counted: number;
+  | (Tries & {
       readonly dueAt: number;
       readonly kind: 'waiting';
       readonly listed: IntentRetrying<V>;
-    }
+    })
   /** Listed as retrying: any flush may send it, or one has. */
-  | { readonly counted: number; readonly kind: 'retrying'; readonly listed: IntentRetrying<V> }
+  | (Tries & { readonly kind: 'retrying'; readonly listed: IntentRetrying<V> })
   /** At the cap: no flush sends it until the user chooses. */
   | { readonly kind: 'unanswered'; readonly listed: SurfacedReject<V> };
 
-/** What a flush knows of a failed attempt once it has ended. */
+/** One attempt of a flush that left its write undecided. */
+export interface FailedAttempt<V extends object> {
+  readonly it: Intent<Partial<V>>;
+  /** Whether the server limits the rate of every write, which says nothing about this one. */
+  readonly rateLimited: boolean;
+  /** The delay of a `retry` verdict; undefined for a submit that threw. */
+  readonly retryAfterMs: number | undefined;
+}
+
+/** What a flush knows of its failed attempts once it has ended. */
 export interface FailedRound {
   /** When it ended. */
   readonly at: number;
   readonly cap: number;
-  /** Whether the server decided another write in it, so that the attempt counts. */
-  readonly counts: boolean;
+  /** Whether the server decided another write in it. */
+  readonly decided: boolean;
+  /** How many writes the server has decided so far, in this flush or any other. */
+  readonly decisions: number;
 }
 
 /** When a write in `state` may be sent, `Infinity` when a flush may not decide that. */
@@ -54,10 +72,15 @@ function dueAtOf(state: RetryState<unknown> | undefined): number {
 /** A `retry` verdict arrived: no flush sends the write before the one that got the verdict has ended. */
 export function onVerdict<V>(state: RetryState<V> | undefined): RetryState<V> {
   const dueAt = Number.POSITIVE_INFINITY;
-  if (state?.kind === 'waiting' || state?.kind === 'retrying') {
-    return { counted: state.counted, dueAt, kind: 'waiting', listed: state.listed };
+  switch (state?.kind) {
+    case 'waiting':
+    case 'retrying':
+      return { ...state, dueAt, kind: 'waiting' };
+    case 'unlisted':
+      return { ...state, dueAt };
+    default:
+      return { counted: 0, decisions: undefined, dueAt, kind: 'unlisted' };
   }
-  return { counted: state?.kind === 'unlisted' ? state.counted : 0, dueAt, kind: 'unlisted' };
 }
 
 /** A flush sends the write: it waits for no delay any more. */
@@ -65,27 +88,39 @@ export function onSent<V>(state: RetryState<V> | undefined): RetryState<V> | und
   switch (state?.kind) {
     case 'unlisted':
       return { ...state, dueAt: 0 };
-    case 'waiting':
-      return { counted: state.counted, kind: 'retrying', listed: state.listed };
+    case 'waiting': {
+      const { counted, decisions, listed } = state;
+      return { counted, decisions, kind: 'retrying', listed };
+    }
     default:
       return state;
   }
 }
 
 /**
- * The flush in which an attempt at `it` failed has ended. `retryAfterMs` is the delay of a `retry` verdict,
- * undefined for a submit that threw. A throw that does not count takes the write off the list, since
- * nothing but the application sends it again.
+ * The flush of a failed attempt has ended. The attempt counts when the server decided another write in that
+ * flush. A `retry` verdict that is no rate limit also counts when the server decided any write since the
+ * attempt before: it works, and still has no answer for this write, which a flush of its own would never
+ * show. A throw does not, since a connection that comes and goes has decisions in between too. Each attempt
+ * needs a decision of its own, so an outage uses up one attempt at the most.
+ *
+ * A throw that does not count takes the write off the list, since nothing but the application sends it again.
  */
 export function onFailed<V extends object>(
   state: RetryState<V> | undefined,
-  it: Intent<Partial<V>>,
-  retryAfterMs: number | undefined,
-  { at, cap, counts }: FailedRound
-): RetryState<V> | undefined {
-  const before = state === undefined || state.kind === 'unanswered' ? 0 : state.counted;
+  { it, rateLimited, retryAfterMs }: FailedAttempt<V>,
+  { at, cap, decided, decisions }: FailedRound
+): RetryState<V> {
+  const tries: Tries =
+    state === undefined || state.kind === 'unanswered'
+      ? { counted: 0, decisions: undefined }
+      : state;
+  const before = tries.counted;
+  const isAnswer = retryAfterMs !== undefined && !rateLimited;
+  const counts =
+    decided || (isAnswer && tries.decisions !== undefined && decisions > tries.decisions);
   if (!counts && retryAfterMs === undefined) {
-    return before === 0 ? undefined : { counted: before, dueAt: 0, kind: 'unlisted' };
+    return { counted: before, decisions, dueAt: 0, kind: 'unlisted' };
   }
   const attempts =
     state?.kind === 'waiting' || state?.kind === 'retrying' ? state.listed.attempt : before;
@@ -95,8 +130,8 @@ export function onFailed<V extends object>(
   }
   const listed = { ...rejectOf(it), attempt: attempts + 1 };
   return retryAfterMs === undefined
-    ? { counted, kind: 'retrying', listed }
-    : { counted, dueAt: at + retryAfterMs, kind: 'waiting', listed };
+    ? { counted, decisions, kind: 'retrying', listed }
+    : { counted, decisions, dueAt: at + retryAfterMs, kind: 'waiting', listed };
 }
 
 /** The list a write in `state` is on. */
@@ -123,7 +158,7 @@ export interface Retries<V extends object> {
   /** When the write may be sent: 0 for at once, `Infinity` for not before its flush or the user says so. */
   dueAt(id: IntentId): number;
   /** Applies {@link onFailed}. True when a list changed. */
-  fail(it: Intent<Partial<V>>, retryAfterMs: number | undefined, round: FailedRound): boolean;
+  fail(attempt: FailedAttempt<V>, round: FailedRound): boolean;
   /** Forgets everything about the write, whichever state it is in. */
   forget(id: IntentId): void;
   isUnanswered(id: IntentId): boolean;
@@ -168,8 +203,8 @@ export function createRetries<V extends object>(): Retries<V> {
       unanswered = undefined;
     },
     dueAt: (id) => dueAtOf(states.get(id)),
-    fail: (it, retryAfterMs, round) =>
-      set(it.id, onFailed(states.get(it.id), it, retryAfterMs, round)),
+    fail: (attempt, round) =>
+      set(attempt.it.id, onFailed(states.get(attempt.it.id), attempt, round)),
     forget(id) {
       set(id, undefined);
     },
