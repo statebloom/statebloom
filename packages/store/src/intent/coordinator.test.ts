@@ -3270,6 +3270,46 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     expect(statusOf(c, asIntentId('rename'))).toBe('confirmed');
   });
 
+  it('keeps an edit the store has when its create was not stored and is made again', async () => {
+    type Row = { note?: string; title?: string };
+    const sent: string[] = [];
+    const { persistence } = fakePersistence();
+    let isBroken = true;
+    const c = createWritePathCoordinator<Row, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          if (isBroken) throw new Error('the insert failed');
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return { rebaseSiblings: true, serverRevision: sent.length, type: 'ack' };
+        },
+      },
+    });
+    const make = (id: string, ts: number) =>
+      c.emit({ ...create(id, ts), change: { title: 'mine' } });
+    await expect(make('create', 1)).rejects.toThrow('the insert failed');
+    isBroken = false;
+    await c.emit({
+      ...create('note', 2),
+      auditLabel: 'task.note.update',
+      change: { note: 'kept' },
+      expectedRevision: 1,
+      op: 'update',
+    });
+    await make('create again', 3);
+
+    expect(c.project('tasks', NOTE)?.value).toEqual({ note: 'kept', title: 'mine' });
+    await c.flush();
+    expect(sent).toEqual(['create again', 'note']);
+    expect(c.listRejects()).toEqual([]);
+  });
+
   it('a second genuine create still supersedes a queued create', async () => {
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },

@@ -955,7 +955,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   same-field edits still supersede; durable rows match memory"). The replacement is stored and the
   replaced writes are given up in one statement: a failed save leaves the earlier writes
   stored and queued, and a rejected `emit` never costs a write saved before it
-  (`intent/bindings.test.ts`, suite "replacing an unsent write").
+  (`intent/bindings.test.ts`, suite "replacing an unsent write"). A create also replaces an unsent create of its
+  row, whatever that one writes. An edit that stays beside a later create is sent after it
+  (`intent/coordinator.test.ts`, "keeps an edit the store has when its create was not stored and is made
+  again").
 - The coordinator deletes the writes that will never be sent or shown again, from the log and from
   `intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`. A write replaced by an emit that is still being stored
@@ -1258,11 +1261,10 @@ reject (`evict.test.ts`, "evictProject and the intent log").
   another project is lost.
 - **What it cannot see.** An edit of a `kind: 'direct'` entity, a task for example, with no row and no
   create left in the log, names no project and stays. So does a row of a `kind: 'pivot-endpoints'` table whose
-  two ends are not known to be in the project. A create emitted while the
+  two ends are not known to be in the project, with the writes to it. A create emitted while the
   eviction runs stays too: the next flush sends it and the server refuses it.
-- **`idColumn`.** Each `kind: 'direct'` and `kind: 'via-pivot'` entry names the column of its rows'
-  entities, or `null` for a table whose rows are not entities the intent log writes to (a link table with
-  no single id column).
+- **`idColumn`.** Each entry names the column of its rows' entities, or `null` for a table whose rows are
+  not entities the intent log writes to (a link table with no single id column).
 - **Conflicts.** A conflict holds the server's row, and that row can be in the project when the local one
   is gone or still names another project. The conflict is deleted when its row names the project or one of
   its entities, and when it cannot be attributed to any project, such as a comment whose task is not in
@@ -1276,8 +1278,7 @@ reject (`evict.test.ts`, "evictProject and the intent log").
   stored whole. So the server has to check access before it answers with a conflict, and must not put a
   row in it that the user may no longer read.
 - **The user's own words stay.** A `change` that moves an entity of another project into the revoked one
-  stays, since it holds the project's id and the user's words only. The other writes to a row of a
-  `kind: 'pivot-endpoints'` table stay, since such an entry names no entity.
+  stays, since it holds the project's id and the user's words only.
 
 **Stop the feed first.** Once an eviction is done, nothing remembers what was revoked. A sync batch applied
 after it, one already queued behind it included, writes the rows again. Stop the feed, wait for the

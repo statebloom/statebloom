@@ -112,6 +112,7 @@ const SCOPED_TABLES: EvictProjectScopedTables = {
   },
   task_dependencies: {
     kind: 'pivot-endpoints',
+    idColumn: null,
     columns: ['blocker_task_id', 'blocked_task_id'],
     pivot: TASK_PIVOT,
   },
@@ -313,7 +314,12 @@ describe('evictProject with names that need quoting', () => {
   const QUOTED: EvictProjectScopedTables = {
     [`a"b's`]: { column: PIVOT.projectColumn, idColumn: PIVOT.idColumn, kind: 'direct' },
     [`c"d`]: { column: `up"to's`, idColumn: `k"'`, kind: 'via-pivot', pivot: PIVOT },
-    [`e"f`]: { columns: [`from"'`, `to"'`], kind: 'pivot-endpoints', pivot: PIVOT },
+    [`e"f`]: {
+      columns: [`from"'`, `to"'`],
+      idColumn: null,
+      kind: 'pivot-endpoints',
+      pivot: PIVOT,
+    },
     [`p"q`]: { idColumn: `i"d's`, kind: 'self' },
   };
 
@@ -520,7 +526,7 @@ describe('evictProject and the intent log', () => {
       SCOPED_TABLES
     );
 
-    expect(evicted).toMatchObject({ entities: [], intents: [] });
+    expect(evicted.intents).toEqual([]);
     expect(await countRows(engine, 'intents')).toBe(1);
     await engine.close();
   });

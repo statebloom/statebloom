@@ -76,7 +76,7 @@ const ids = async (engine: PgliteEngine, table: 'intents' | 'tasks'): Promise<st
   (await engine.query<{ id: string }>(`SELECT id FROM ${table} ORDER BY id`)).rows.map(
     (row) => row.id
   );
-const pending = (coordinator: Coordinator) =>
+const pending = (coordinator: Pick<Coordinator, 'snapshot'>) =>
   coordinator
     .snapshot()
     .intents.map((it) => it.id)
@@ -103,6 +103,90 @@ describe('evictProject on an open store', () => {
     expect(pending(coordinator)).toEqual(['other']);
     expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['other']);
     expect(coordinator.syncState().pending).toBe(0);
+    await engine.close();
+  });
+
+  it('deletes the writes to the project itself once the feed has taken its row away', async () => {
+    const engine = await openEngine();
+    const coordinator = await bootCoordinator<Row, 'projects'>({
+      engine,
+      schema: {
+        entities: { projects: 'id' },
+        sql: 'CREATE TABLE projects (\n  id text PRIMARY KEY\n);\n',
+      },
+      submit: { submit: async () => ({ type: 'reject' }) },
+      workspaceId: WS,
+    });
+    const rename = (id: string, project: string) =>
+      coordinator.emit({ ...edit(id, project), entityTable: 'projects' });
+    await rename('refused', REVOKED);
+    await coordinator.flush();
+    await rename('unsent', REVOKED);
+    await rename('other', 'project-2');
+
+    await evictProject({
+      coordinator,
+      engine,
+      projectId: REVOKED,
+      scopedTables: { projects: { idColumn: 'id', kind: 'self' } },
+    });
+
+    expect(pending(coordinator)).toEqual(['other']);
+    expect(await ids(engine, 'intents')).toEqual(['other']);
+    expect(coordinator.listRejects()).toEqual([]);
+    await engine.close();
+  });
+
+  it('drops the links of the project from memory too, with the writes to them', async () => {
+    const engine = await openEngine();
+    const coordinator = await bootCoordinator<Row, 'links'>({
+      engine,
+      schema: {
+        entities: { links: 'id' },
+        sql: `${SCHEMA.sql}
+CREATE TABLE links (
+  id text PRIMARY KEY,
+  from_id text NOT NULL,
+  to_id text NOT NULL,
+  revision integer NOT NULL,
+  title text
+);
+`,
+      },
+      submit: { submit: async () => ({ type: 'reject' }) },
+      workspaceId: WS,
+    });
+    await engine.exec(`INSERT INTO tasks VALUES
+      ('1', '${WS}', '${REVOKED}', 'secret'), ('2', '${WS}', 'project-2', 'kept');`);
+    const sink = createSyncBackSinks(
+      createBaseTableSink(engine, [{ columns: ['from_id', 'to_id', 'title'], table: 'links' }]),
+      [{ coordinator, overlayTable: 'links' }]
+    );
+    const link = (id: string, to: string) =>
+      ({ op: 'upsert', row: { from_id: '2', id, revision: 1, title: id, to_id: to } }) as const;
+    await sink.applyChanges('links', [link('crossing', '1'), link('kept', '2')]);
+    for (const id of ['crossing', 'kept']) {
+      await coordinator.emit({ ...edit(`edit of ${id}`, id), entityTable: 'links' });
+    }
+
+    await evictProject({
+      coordinator,
+      engine,
+      projectId: REVOKED,
+      scopedTables: {
+        ...TABLES,
+        links: {
+          columns: ['from_id', 'to_id'],
+          idColumn: 'id',
+          kind: 'pivot-endpoints',
+          pivot: { idColumn: 'id', projectColumn: 'project_id', table: 'tasks' },
+        },
+      },
+    });
+
+    const { base } = coordinator.snapshot();
+    expect([...base.values()].map((row) => row.entityId)).toEqual(['kept']);
+    expect(pending(coordinator)).toEqual(['edit of kept']);
     await engine.close();
   });
 

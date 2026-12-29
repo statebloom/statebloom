@@ -10,7 +10,7 @@ import {
 } from '@statebloom/core';
 import type { PgliteTransaction } from './engine.js';
 import { evictedConflicts, projectNamer, type EvictedEntity } from './evict-conflicts.js';
-import { idKey, UUID_KEY } from './id-key.js';
+import { canonicalId, idKey, UUID_KEY } from './id-key.js';
 import { DROP_STAGED_ROWS, quoteIdent, quoteLiteral } from './store-tables.js';
 
 /**
@@ -44,11 +44,10 @@ export interface ProjectPivot {
  *   is unreachable. Anything narrower leaves the client holding an edge that names a row it can no
  *   longer see.
  *
- * Every `direct` and `via-pivot` entry names its entity key. The rows of a `self` table, and of a
- * `direct` or `via-pivot` table whose `idColumn` is a column name, are entities the intent log may
- * hold writes for, keyed by that column. A `direct` or `via-pivot` entry with `idColumn: null` is
- * still deleted but contributes no entities and no unsynced-create condition, and an edge table's
- * rows never do. The key is required rather than defaulted: a default of `'id'` fails the query on
+ * Every entry names its entity key. The rows of a `self` table, and of any other whose `idColumn` is a
+ * column name, are entities the intent log may
+ * hold writes for, keyed by that column. An entry with `idColumn: null` is
+ * still deleted but contributes no entities and no unsynced-create condition. The key is required rather than defaulted: a default of `'id'` fails the query on
  * a link table with no single id column (a `(task_id, user_id)` follower table, say) and rolls back
  * the whole eviction, and no default leaves the writes of an omitted entity table in the log after
  * a revocation. A create the server has not synced yet has no row, so its
@@ -66,6 +65,7 @@ export type ProjectScopedResolution =
     }
   | {
       readonly columns: readonly [string, string];
+      readonly idColumn: string | null;
       readonly kind: 'pivot-endpoints';
       readonly pivot: ProjectPivot;
     };
@@ -202,10 +202,7 @@ function inProject(
   };
   switch (resolution.kind) {
     case 'self':
-      // A create of the project itself is a write to that entity.
-      return params.isAnyOf(source === 'rows' ? read(resolution.idColumn) : 'entity_id', [
-        evicted.project,
-      ]);
+      return params.isAnyOf(read(resolution.idColumn), [evicted.project]);
     case 'direct':
       return params.isAnyOf(read(resolution.column), [evicted.project]);
     case 'via-pivot':
@@ -258,11 +255,6 @@ function isUnattributed(
     conditions.push(`NOT ${params.isAnyOf(id, elsewhere.get(table) ?? [])}`);
   }
   return `(${conditions.join(' AND ')})`;
-}
-
-/** The entity key of an entry's rows; `undefined` when the entry names none (always so for an edge table). */
-function entityKey(resolution: ProjectScopedResolution): string | undefined {
-  return resolution.kind === 'pivot-endpoints' ? undefined : (resolution.idColumn ?? undefined);
 }
 
 /** Drop from `keys`, a set of {@link idKey}s, those of the rows `table` holds. */
@@ -364,8 +356,13 @@ async function evictedEntities(
 ): Promise<ReadonlyArray<EvictedEntity>> {
   const entities: EvictedEntity[] = [];
   for (const [table, resolution] of Object.entries(scopedTables)) {
-    const key = entityKey(resolution);
-    if (key === undefined) continue;
+    if (resolution.kind === 'self') {
+      // The project itself, whether or not it has a row: its id says so.
+      entities.push({ id: asEntityId(canonicalId(evicted.project)), table });
+      continue;
+    }
+    const key = resolution.idColumn;
+    if (key === null) continue;
     const goes = (source: 'creates' | 'rows', params: Params): string => {
       const ofProject = inProject(resolution, source, evicted, params);
       if (resolution.kind !== 'via-pivot') return ofProject;

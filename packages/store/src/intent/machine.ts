@@ -215,7 +215,9 @@ export function isUnackedInsert<V extends object>(
  * Exception: an unacknowledged insert is never superseded by an update. That update is a write to
  * the row the insert creates, so it queues behind the insert instead of replacing it; superseding
  * it would leave the update to PATCH an entity that was never created. An insert
- * (`op` `'create'`) is a whole-row write and replaces every queued intent. Among updates to the same
+ * (`op` `'create'`) is a whole-row write and replaces a queued insert, whatever that one writes. An update made
+ * before it was made on another insert, which was replaced or could not be stored: one that writes a key the
+ * new insert does not stays, and is sent after it (`awaitsInsert`). Among updates to the same
  * keys, the last writer wins. A delete, whose `change` is empty, writes no key, so the edits made before
  * it are sent before it: if the server refuses the delete, the row returns with them. Shared by
  * `createIntent` (which marks these `superseded` in the returned log) and the coordinator's `emit`
@@ -230,7 +232,7 @@ export function supersededBy<V extends object>(
 ): ReadonlyArray<IntentId> {
   const replacesInsert = op === 'create';
   const overwrites = (it: Intent<Partial<V>>): boolean =>
-    replacesInsert ||
+    (replacesInsert && it.op === 'create') ||
     change === undefined ||
     Object.keys(it.change).every((key) => Object.hasOwn(change, key));
   return log.intents
@@ -247,7 +249,8 @@ export function supersededBy<V extends object>(
 
 /**
  * True iff `intentId` is a write queued behind an unacknowledged insert of its entity: an
- * earlier intent in the log that still has to create the row this one writes to. Such an intent is
+ * intent that still has to create the row this one writes to. It is an earlier one in the log, or for an
+ * update or a delete also a later one, when the insert it was made on is gone (see `supersededBy`). Such an intent is
  * held: `submit` leaves it queued and the coordinator's flush skips it, until the insert confirms
  * (an ack that proves its revision rebases the held write onto it, see `rebaseOnAck`) or
  * fails (`applyServerResult` then rejects the held write, recorded). Never sent first, never lost.
@@ -257,9 +260,9 @@ export function awaitsInsert<V extends object>(log: IntentLog<V>, intentId: Inte
   const target = log.intents[index];
   if (target === undefined) return false;
   const key = entityKey(target);
-  return log.intents
-    .slice(0, index)
-    .some((it) => entityKey(it) === key && isUnackedInsert(log, it));
+  return (target.op === 'create' ? log.intents.slice(0, index) : log.intents).some(
+    (it) => entityKey(it) === key && isUnackedInsert(log, it)
+  );
 }
 
 /**
