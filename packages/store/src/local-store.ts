@@ -131,7 +131,8 @@ export interface LocalStore<V extends object> {
   /** Clear a surfaced conflict without adopting its server row (discard): drops the `IntentConflict`
    *  and its rejected intent, and leaves the base as it is. Thin wrapper over machine
    *  `clearConflict`. To keep the user's change instead, `update` again with the conflict's
-   *  `serverRevision` as `expectedRevision`, then clear. No-op if the id is not a surfaced conflict. */
+   *  `serverRevision` as `expectedRevision`, then clear: that `update` makes the server row the base, since it
+   *  is a write to that row. No-op if the id is not a surfaced conflict. */
   clearConflict(intentId: IntentId): void;
   /** Append + submit an already-built intent spec (the escape hatch that shares the synced tier's own
    *  `NewIntent` builders verbatim), a delete (`op` `'delete'`) for example. Returns the intent id. */
@@ -168,7 +169,8 @@ export interface LocalStore<V extends object> {
    *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
    *  ack is its handoff: the change is applied to the entity's base at the acknowledged
    *  revision (or the held one, if higher), or the base row goes for a delete, and the confirmed intent
-   *  leaves the live log. Afterwards every queued intent of the entity that is no longer held behind an
+   *  leaves the live log. So acknowledge with the revision this write produced: one that includes the
+   *  write of somebody else would have the next edit overwrite it without a conflict. Afterwards every queued intent of the entity that is no longer held behind an
    *  unacknowledged insert is submitted: a write waiting on a create goes pending once the create acks,
    *  and a `retry` verdict's intent goes pending again, so both can be resolved in turn. A reject records an observable
    *  `IntentReject` in `log.rejects` (the "no silent revert" record) and the overlay drops. This is
@@ -446,34 +448,41 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     };
   }
 
+  /** `log` over the server row of `conflict`, or as it is when that row may not become the base. */
+  function withServerRow(log: IntentLog<V>, conflict: IntentConflict<V>): IntentLog<V> {
+    const { entityId, entityTable, serverRevision, serverValue } = conflict;
+    // A custom submit port can report a conflict without a server row: there is none to adopt.
+    const row: unknown = serverValue;
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) return log;
+    // Nor is a row older than the live base's: the history must not take what the live base refuses.
+    const key = entityKey(conflict);
+    const isOlder =
+      serverRevision < (log.base.get(key)?.revision ?? 0) ||
+      serverRevision <= (deletedAt.get(key) ?? 0);
+    return isOlder ? log : syncBase(log, entityTable, entityId, serverValue, serverRevision);
+  }
+
+  // An adopted row has no step, so it goes into the history's base too, and `projectionAt(entity,
+  // stepCount())` agrees with `project(entity)`.
+  function recordAdopted(key: string, adopted: IntentLog<V>): void {
+    const row = adopted.base.get(key);
+    if (row === undefined) return;
+    historyBase.set(key, row);
+    for (const step of steps.values()) {
+      if (step.intent.status === 'confirmed' && entityKey(step.intent) === key)
+        step.replaced = true;
+    }
+  }
+
   // Clear a surfaced conflict, first adopting its server row into base when `adopt`. The conflict's
-  // rejected intent leaves the history with it, as an acknowledged reject's does. An adopted row
-  // has no step, so it goes into the history's base too, and `projectionAt(entity, stepCount())` agrees
-  // with `project(entity)`.
+  // rejected intent leaves the history with it, as an acknowledged reject's does.
   function dropConflict(intentId: IntentId, adopt: boolean): void {
     const conflict = conflicts.get(intentId);
     if (conflict === undefined) return;
-    // A custom submit port can report a conflict without a server row: there is none to adopt.
-    const row: unknown = conflict.serverValue;
-    adopt &&= typeof row === 'object' && row !== null && !Array.isArray(row);
     const key = entityKey(conflict);
     const prev = entityLog(key);
-    // Nor is a row older than the live base's: the history must not take what the live base refuses.
-    adopt &&= conflict.serverRevision >= (prev.base.get(key)?.revision ?? 0);
-    adopt &&= conflict.serverRevision > (deletedAt.get(key) ?? 0);
-    const { entityId, entityTable, serverRevision, serverValue } = conflict;
-    const adopted = adopt
-      ? syncBase(prev, entityTable, entityId, serverValue, serverRevision)
-      : prev;
-    const adoptedRow = adopted.base.get(key);
-    if (adopt && adoptedRow !== undefined) {
-      historyBase.set(key, adoptedRow);
-      for (const step of steps.values()) {
-        if (step.intent.status === 'confirmed' && entityKey(step.intent) === key) {
-          step.replaced = true;
-        }
-      }
-    }
+    const adopted = adopt ? withServerRow(prev, conflict) : prev;
+    if (adopted !== prev) recordAdopted(key, adopted);
     const next = clearConflictTx(adopted, intentId);
     steps.delete(intentId); // it leaves the history as it leaves the live log
     record(next);
@@ -496,7 +505,15 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);
     const ts = Math.max(spec.ts, clock + 1);
-    const next = submitReleased(createIntent(prev, { ...spec, ts }));
+    // A write made on the row of a conflict ("keep mine") goes over that row: with the base left as it was, the
+    // ack would give the base's other fields the revision of a row that has other values.
+    const { revision = 0 } = prev.base.get(key) ?? {};
+    const answered = prev.conflicts.find(
+      (it) => it.serverRevision === spec.expectedRevision && it.serverRevision > revision
+    );
+    const over = answered === undefined ? prev : withServerRow(prev, answered);
+    const next = submitReleased(createIntent(over, { ...spec, ts }));
+    if (over !== prev) recordAdopted(key, over);
     clock = ts;
     record(next, spec.id);
     commit(key, prev, compact(next));

@@ -178,7 +178,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * atomic write that stores it (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
    * append is undone: the intent leaves the log (never sent) and the writes it superseded are
    * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
-   * id is already in the log is ignored; while the first emit of that id is still persisting, a
+   * id is already in the log is ignored, and so is one that was accepted or replaced and has left it; while the first emit of that id is still persisting, a
    * second one settles as the first does, so a resolved `emit` always means the write is stored.
    *
    * The log and `intents` hold the same copy of `change`, the one JSON reads back: keys holding
@@ -754,11 +754,19 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     if (entries.length > 0) await applySynced({ entries });
   }
 
+  // The writes that were collected once they were settled or replaced. An application that repeats an emit it
+  // got no answer to may do so after that, and an old write must not come after the ones made since.
+  const collected = new Set<IntentId>();
+
   // Removes the intents `ids` from the in-memory log, whatever their status, with their notices and
   // bookkeeping. Their rows are gone already, or are the caller's to delete.
   function dropIntents(ids: ReadonlyArray<IntentId>): void {
     if (ids.length === 0) return;
     const dropped = new Set(ids);
+    for (const id of dropped) {
+      const status = state.get(id)?.status;
+      if (status === 'confirmed' || status === 'superseded') collected.add(id);
+    }
     state.log = {
       base: state.base,
       intents: state.log.intents.filter((it) => !dropped.has(it.id)),
@@ -1034,11 +1042,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     return parent.intents.some((write) => isUnackedInsert(parent, write)) ? parentKey : undefined;
   }
 
+  // The last failed attempt at each write whose flush has not ended.
+  const lastFailed = new Map<IntentId, FailedAttempt<V>>();
+  function failed(round: Round<V>, attempt: FailedAttempt<V>): void {
+    round.failed.push(attempt);
+    lastFailed.set(attempt.it.id, attempt);
+  }
+
   // Settles a failed attempt once its flush, `ended`, is over, by the flush rules above `flush`.
   // An intent that left the queue meanwhile (an overlapping flush claimed it, an eviction dropped it)
-  // is left alone.
+  // is left alone. So is one that an overlapping flush has made another attempt at since, which decides.
   function endFailedAttempt(attempt: FailedAttempt<V>, ended: FailedRound): void {
     const { id } = attempt.it;
+    if (lastFailed.get(id) !== attempt) return;
+    lastFailed.delete(id);
     if (state.get(id)?.status !== 'queued' || claimed.has(id)) return;
     if (retries.fail(attempt, ended)) syncStateChanged();
   }
@@ -1220,7 +1237,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         sampleQueued();
         // Reported, not swallowed: the coordinator cannot tell offline from a port that
         // throws for this intent every time, so it hands the adopter the error to tell apart.
-        round.failed.push({ it, rateLimited: false, retryAfterMs: undefined });
+        failed(round, { it, rateLimited: false, retryAfterMs: undefined });
         options.onSubmitError?.(it.id, error);
         continue;
       }
@@ -1243,7 +1260,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         requeued(it.id);
         sampleQueued();
         retries.verdict(it.id);
-        round.failed.push({
+        failed(round, {
           it,
           rateLimited: result.rateLimited === true,
           retryAfterMs: timerDelay(result.retryAfterMs),
@@ -1371,7 +1388,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // An id already in the log is that intent again (an application that repeats an emit it got no
       // answer to), not a new write: appending it would duplicate the
       // row, and a failed insert would roll back the original.
-      if (state.get(spec.id) !== undefined) return;
+      if (state.get(spec.id) !== undefined || collected.has(spec.id)) return;
       // Before the log changes, so a refused change leaves nothing behind.
       const change = jsonChange(spec.entityId, spec.change);
       // The prior not-yet-submitted writes to the entity that this one supersedes, persisted with

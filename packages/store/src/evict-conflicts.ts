@@ -164,6 +164,8 @@ export function projectNamer(
 
 /** One row of an owner query. */
 interface OwnerRow {
+  /** False for a dependent row that names a pivot with no row here. */
+  readonly hasPivot: boolean;
   readonly id: string;
   /** The pivot row a dependent row names; null for a table that carries its project itself. */
   readonly pivot: string | null;
@@ -185,7 +187,7 @@ function ownerQueries(
     `translate(lower(${id}::text), '{}-', '') = ANY($1::text[])`;
   const addOwned = (table: string, id: string, project: string): void => {
     queries.set(
-      `SELECT ${quoteIdent(id)}::text AS id, ${quoteIdent(project)}::text AS project, NULL::text AS pivot ` +
+      `SELECT ${quoteIdent(id)}::text AS id, ${quoteIdent(project)}::text AS project, NULL::text AS pivot, true AS "hasPivot" ` +
         `FROM ${quoteIdent(table)} WHERE ${matches(quoteIdent(id))}`,
       { table }
     );
@@ -205,7 +207,8 @@ function ownerQueries(
       const key = `d.${quoteIdent(resolution.column)}`;
       queries.set(
         `SELECT ${id}::text AS id, p.${quoteIdent(pivot.projectColumn)}::text AS project, ` +
-          `${key}::text AS pivot FROM ${quoteIdent(table)} d ` +
+          `${key}::text AS pivot, ${key} IS NULL OR p.${quoteIdent(pivot.idColumn)} IS NOT NULL AS "hasPivot" ` +
+          `FROM ${quoteIdent(table)} d ` +
           `LEFT JOIN ${quoteIdent(pivot.table)} p ON p.${quoteIdent(pivot.idColumn)} = ${key} ` +
           `WHERE ${matches(id)}`,
         { pivot, table }
@@ -215,17 +218,22 @@ function ownerQueries(
   return queries;
 }
 
-function addOwner(by: OwnersBy, table: string, id: string, project: string): void {
+/** The projects of a row in `by`, which has the row from then on. */
+function ownersOf(by: OwnersBy, table: string, id: string): Set<string> {
   let owners = by.get(table);
   if (owners === undefined) by.set(table, (owners = new Map()));
-  const projects = owners.get(id);
-  if (projects === undefined) owners.set(id, new Set([project]));
-  else projects.add(project);
+  let projects = owners.get(id);
+  if (projects === undefined) owners.set(id, (projects = new Set()));
+  return projects;
+}
+
+function addOwner(by: OwnersBy, table: string, id: string, project: string): void {
+  ownersOf(by, table, id).add(project);
 }
 
 /**
- * What the project-scoped tables say about `ids`: the projects of the rows with one, by table, and
- * the pivot key of each dependent row whose pivot has no row (or no project) here.
+ * What the project-scoped tables say about `ids`: the projects of their rows, by table, none for a row that is
+ * in no project, and the pivot key of each dependent row whose pivot has no row here.
  */
 async function syncedOwners(
   tx: PgliteTransaction,
@@ -245,6 +253,7 @@ async function syncedOwners(
       const key = idOf(row.pivot);
       if (id === undefined) continue;
       if (project !== undefined) addOwner(synced, table, id, project);
+      else if (row.hasPivot) ownersOf(synced, table, id);
       else if (pivot !== undefined && key !== undefined) dangling.push({ id, key, pivot, table });
     }
   }
@@ -389,7 +398,9 @@ export async function evictedConflicts(
     resolution.kind === 'pivot-endpoints' ? [resolution.columns] : []
   );
   const isAttributed = ({ entity: { id, table }, record }: LoggedWrite): boolean =>
-    resolve(table, id).size > 0 ||
+    scopedTables[table]?.kind === 'self' ||
+    // Also what the server says of a row that is in no project here.
+    strongestFirst.some((by) => (by.get(table)?.get(id)?.size ?? 0) > 0) ||
     edges.some((edge) =>
       edge.every((column) => resolvePivot(columnRef(table, column), record[column]).size > 0)
     );
@@ -400,8 +411,11 @@ export async function evictedConflicts(
     );
 
   // An entity whose synced row resolves is the caller's to evict: it read those rows itself.
+  // Nor are the writes of a table the map leaves out: only its conflicts are judged.
   const isUnsyncedHere = ({ id, table }: { id: string; table: string }): boolean =>
-    synced.get(table)?.has(idKey(id)) !== true && resolve(table, idKey(id)).has(project);
+    Object.hasOwn(scopedTables, table) &&
+    synced.get(table)?.has(idKey(id)) !== true &&
+    resolve(table, idKey(id)).has(project);
   const elsewhere = new Map<string, string[]>();
   const unsynced = new Map<string, string[]>();
   for (const table of tables) {

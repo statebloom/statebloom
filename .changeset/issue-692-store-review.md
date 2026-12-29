@@ -18,6 +18,14 @@ Defects found in the review of the store (#692):
   The edit now stays and is sent after the create.
 - The eviction of a project deleted an unsent create of another project when an earlier create of the same row
   named the revoked one. The newest create of a row now decides.
+- It also deleted the writes to a row that is in no project any more, when an earlier conflict had named the
+  revoked one.
+- An `emit` repeated after its write had been replaced and collected was stored as a new write, which could
+  overwrite the newer one without a conflict. A repeated id is now ignored while the page is open.
+- An attempt at a write could end a delay, or the wait for the user, that a later attempt had got.
+- With `createLocalStore`, a write made on the row of a conflict ("keep mine") left the other fields of the old
+  row at the new revision, so the next edit could overwrite the server's without a conflict. Such a write now
+  makes the server's row the base.
 - `adoptConflict` of `createLocalStore` brought back a row that had been deleted after the conflict.
 - With two stores in one page, the browser no longer asked before the page unloads once one of them had its
   answers. It also stopped asking when the worker did not answer in time and still had the write.

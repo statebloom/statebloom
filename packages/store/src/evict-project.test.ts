@@ -261,9 +261,10 @@ CREATE TABLE links (
     await engine.close();
   });
 
-  it.each<[string, { comments?: string; tasks: string }]>([
+  it.each<[string, { comments?: string; tasks?: string }]>([
     ['takes writes', { comments: 'id', tasks: 'id' }],
     ['takes none', { tasks: 'id' }],
+    ['is in a store without writes', {}],
   ])(
     'refuses changes to a table that may lack rows of another project, until a snapshot: one that %s',
     async (_, entities) => {
@@ -286,7 +287,8 @@ CREATE TABLE comments (
       await engine.exec(`INSERT INTO tasks VALUES ('2', '${WS}', 'project-2', 'kept');`);
       const sink = createSyncBackSinks(
         createBaseTableSink(engine, [{ columns: ['task_id'], table: 'comments' }]),
-        Object.keys(entities).map((overlayTable) => ({ coordinator, overlayTable }))
+        Object.keys(entities).map((overlayTable) => ({ coordinator, overlayTable })),
+        coordinator
       );
       const comment = (id: string, task: string) =>
         ({ op: 'upsert', row: { id, revision: 1, task_id: task } }) as const;
