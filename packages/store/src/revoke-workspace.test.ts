@@ -152,6 +152,16 @@ describe('revokeWorkspace', () => {
     await engine.close();
   });
 
+  it('keeps the rows of a table that is not scoped to the workspace, in memory too', async () => {
+    const { coordinator, engine } = await seed();
+    await coordinator.applySync('notes', asEntityId(NOTE), { title: 'shared' }, 3);
+    await revoke(engine, coordinator, { scopedTables: { ...SCOPED, notes: null } });
+    expect(await contents(engine)).toEqual({ ...REVOKED, notes: 1 });
+    expect(coordinator.snapshot().intents).toEqual([]);
+    expect(coordinator.project('notes', asEntityId(NOTE))).toMatchObject({ revision: 3 });
+    await engine.close();
+  });
+
   it('names the tables that are not listed', async () => {
     const { coordinator, engine } = await seed();
     await expect(

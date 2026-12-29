@@ -525,7 +525,11 @@ export function createSyncBackSink<V extends object>(
         `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string or integer "${idColumn}" or a numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
       );
     }
-    const batch: SyncedBatch<V> = lastReset >= 0 ? { entries, reset: entityTable } : { entries };
+    const batch: SyncedBatch<V> = {
+      entries,
+      table: entityTable,
+      ...(lastReset >= 0 && { reset: entityTable }),
+    };
     if (own !== undefined && isTransactional(base)) {
       await own.applySynced(
         batch,
@@ -611,7 +615,11 @@ function inTurn(
         run({
           adopts,
           store: (also) =>
-            own.storeRows(() => store(also), since, adopts === undefined ? undefined : table),
+            own.storeRows(
+              () => store(also),
+              since,
+              adopts && { isReset: adopts.some((it) => it.op === 'reset'), table }
+            ),
         }),
       betweenChunks
     );
@@ -646,21 +654,25 @@ export interface SyncBackSinkEntry<V extends object> {
  * irrelevant. Name a table once per coordinator.
  *
  * Over a {@link ChunkedSyncSink}, a batch for a table that no entry names is stored in turn with the
- * steps of the first entry's coordinator, so a revocation ends such a batch too.
+ * steps of `coordinator`, the first entry's by default, so a revocation ends such a batch too. A store in
+ * which no table takes writes has no entry: name its coordinator.
  */
 export function createSyncBackSinks<V extends object>(
   base: ChunkedSyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator?: Pick<WritePathCoordinator<V>, 'applySyncBatch'>
 ): ChunkedSyncSink;
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator?: Pick<WritePathCoordinator<V>, 'applySyncBatch'>
 ): SyncSink;
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator = entries[0]?.coordinator
 ): SyncSink {
-  const own = entries[0] && findInternals(entries[0].coordinator);
+  const own = coordinator && findInternals(coordinator);
   const overlaid = new Set(entries.map((entry) => entry.overlayTable));
   return entries.reduce<SyncSink>(
     (sink, entry) =>

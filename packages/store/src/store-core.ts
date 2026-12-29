@@ -203,7 +203,7 @@ function buildCore<V extends object, Table extends string>(
   let synced: Set<string> | undefined;
   const subscriptions = new Map<string, Subscription>();
   const due = new Set<Subscription>();
-  let isReading = false;
+  let reading: Promise<void> | undefined;
   // The writes `onCommit` has told of whose `emit` request is not answered yet.
   const storedNow = new Set<string>();
   const tagOf = createIdTags({ showRawIds: options.showRawIds === true });
@@ -252,9 +252,13 @@ function buildCore<V extends object, Table extends string>(
     return run;
   }
 
+  /** Resolves once no subscription is due. */
   async function readDue(store: Opened<V, Table>): Promise<void> {
-    if (isReading) return;
-    isReading = true;
+    if (due.size > 0) reading ??= readEach(store);
+    await reading;
+  }
+
+  async function readEach(store: Opened<V, Table>): Promise<void> {
     for (const it of due) {
       try {
         await read(store, it);
@@ -270,7 +274,7 @@ function buildCore<V extends object, Table extends string>(
         });
       }
     }
-    isReading = false;
+    reading = undefined; // in the same step as the last look at `due`
   }
 
   /**
@@ -326,7 +330,8 @@ function buildCore<V extends object, Table extends string>(
         registry,
         sink: createSyncBackSinks(
           createBaseTableSink(engine, tables.sink),
-          tables.entities.map((entity) => ({ ...entity, coordinator }))
+          tables.entities.map((entity) => ({ ...entity, coordinator })),
+          coordinator
         ),
         tables,
         userId,
@@ -493,21 +498,25 @@ function buildCore<V extends object, Table extends string>(
           );
         return;
       case 'evict': {
-        const { coordinator, engine, tables } = openStore();
+        const store = openStore();
+        const { coordinator, engine, tables } = store;
         const { workspaceId } = req.scope;
         const { scopedTables } = tables;
         const { schema } = options;
         await revokeWorkspace({ coordinator, engine, schema, scopedTables, workspaceId });
+        await readDue(store); // the page has windows without its rows before it has the answer
         break;
       }
       case 'evict-project': {
-        const { coordinator, engine, tables } = openStore();
+        const store = openStore();
+        const { coordinator, engine, tables } = store;
         const { projectTables: scopedTables } = tables;
         if (Object.keys(scopedTables).length === 0) {
           throw new Error('[store] no table of the store core has a project rule');
         }
         const { projectId } = req.scope;
         await evictProject({ coordinator, engine, projectId, scopedTables });
+        await readDue(store);
         break;
       }
       case 'setAuth': {

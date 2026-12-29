@@ -115,6 +115,34 @@ describe('asking before the page unloads', () => {
     expect(asks()).toBe(false);
   });
 
+  it('goes on asking when a worker that does not answer has the write', async () => {
+    let tick = (): void => {};
+    const watchdog = {
+      missThreshold: 1,
+      startTimer: (run: () => void) => {
+        tick = run;
+        return () => {};
+      },
+    };
+    const opened = await boot({ watchdog });
+    const written = write(opened);
+    tick();
+    tick();
+    expect(await written).toMatchObject({ failure: 'unresponsive' });
+    expect(asks()).toBe(true); // it may still be stored and sent
+    answer({ kind: 'emitted', intentId: 'w-1' });
+    expect(asks()).toBe(false);
+  });
+
+  it('asks for each of two stores in one page', async () => {
+    const first = await boot();
+    void write(first);
+    const second = await boot();
+    void write(second);
+    await first.destroy();
+    expect(asks()).toBe(true);
+  });
+
   it('does not ask once the store is destroyed', async () => {
     const opened = await boot();
     void write(opened);

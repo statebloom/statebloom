@@ -738,6 +738,41 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     expect(store.projectionAt(DOC, store.stepCount())).toEqual(store.project(DOC));
   });
 
+  it('a write that keeps mine goes over the server row, so a later edit overwrites none of it', () => {
+    const store = seeded();
+    const id = conflict(store);
+    const mine = store.update(DOC, { title: 'mine' }, { expectedRevision: 5 });
+    expect(store.project(DOC)?.value).toEqual({ title: 'mine', status: 'done' });
+    store.clearConflict(id);
+    store.resolve(mine, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    expect(store.project(DOC)).toEqual({
+      value: { title: 'mine', status: 'done' },
+      revision: 6,
+      optimistic: false,
+    });
+    expect(store.projectionAt(DOC, store.stepCount())?.value).toEqual(store.project(DOC)?.value);
+  });
+
+  it('adoptConflict brings back no row that was deleted since', () => {
+    const store = seeded();
+    const id = conflict(store);
+    const remove = store.dispatch({
+      auditLabel: 'doc.delete',
+      change: {},
+      entityId: DOC,
+      entityTable: 'local',
+      expectedRevision: 5,
+      id: asIntentId('remove'),
+      op: 'delete',
+      ts: 1,
+    });
+    store.resolve(remove, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    store.adoptConflict(id);
+    expect(store.log.conflicts).toEqual([]);
+    expect(store.project(DOC)).toBeUndefined();
+    expect(store.projectionAt(DOC, store.stepCount())).toBeUndefined();
+  });
+
   it('a later write after adopting is computed against the adopted revision', () => {
     const store = seeded();
     store.adoptConflict(conflict(store));

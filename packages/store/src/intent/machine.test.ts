@@ -1829,7 +1829,7 @@ describe('queued intents that write different fields', () => {
     ]);
   });
 
-  it("updates behind an insert don't replace it; a second insert replaces all queued writes", () => {
+  it("updates behind an insert don't replace it; a second insert replaces it and what it covers", () => {
     const insertSpec = {
       ...spec('insert', { title: 'New', status: 'todo' }, 1, 0),
       auditLabel: 'task.create',
@@ -1840,6 +1840,9 @@ describe('queued intents that write different fields', () => {
     expect(statusOf(log, 'u1')).toBe('queued');
     expect(awaitsInsert(log, asIntentId('u1'))).toBe(true);
     expect(supersededBy(log, rowKey('tasks', A), 'create', { title: 'Again' })).toEqual([
+      asIntentId('insert'),
+    ]);
+    expect(supersededBy(log, rowKey('tasks', A), 'create', { assignee: null })).toEqual([
       asIntentId('insert'),
       asIntentId('u1'),
     ]);

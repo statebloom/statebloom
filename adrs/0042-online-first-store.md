@@ -7,7 +7,7 @@
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
 - Amended: 2026-12-29. Points 7 and 8 are new: the store sends deletes (#1024), and what counts as a failed
-  attempt at a write (#715, #1025).
+  attempt at a write (#715, #1025). Point 5 says what a revocation does with a comment of an unknown task (#691).
 - Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
   tag `last-disk-store` names the last commit that has it.
 
@@ -46,7 +46,10 @@ a format on disk.
    listener exists only during that time. It is on without any code of the application's, and
    `warnBeforeUnload: false` turns it off.
 5. **Conflicts and revocation stay.** A stale write is reported and never overwrites a newer one. Losing
-   access to a workspace or a project removes its data from the open store.
+   access to a workspace or a project removes its data from the open store. A comment whose task the store does
+   not know may be of the revoked project, so it goes with every write to it, whichever project it is of (owner,
+   2026-12-29, #691). The feed brings back the rows of other projects, from a snapshot. The writes that the
+   server had not accepted are lost.
 6. **PGlite stays the engine.** One file imports it (`packages/store/src/engine.ts`), and the
    projections are SQL.
 7. **A write creates, updates or deletes its row, and says which in `op`.** A delete hides the row at once. It
