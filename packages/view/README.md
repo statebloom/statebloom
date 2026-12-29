@@ -1713,35 +1713,84 @@ over a stylesheet, so the layout properties themselves are not a theming hook.
 ### Columns out of view
 
 When the columns together are wider than the grid, a row renders only the cells in view and two more on
-each side. The header renders every cell. Always rendered are the active cell, a cell with focus or an open
-editor in it, so nothing typed there is lost, and the checkbox column. A grid whose columns fit renders all
+each side. The header renders every cell. Always rendered are the [pinned columns](#pinned-columns), the active
+cell, a cell with focus or an open editor in it, so nothing typed there is lost, and the checkbox column. A grid whose columns fit renders all
 of them, and so does one whose [rows grow](#rows-that-grow-with-their-text): there the height of a row would
 change while the user scrolls sideways.
 
 A cell's place among its siblings then does not tell its column. In your own code and tests, find it by
 `aria-colindex` or by the class with the column's key, and expect that a cell out of view is not there.
 Find in page does not find it either. Hide a column in the header and in the rows with the same rule, since
-the header says where each column is. A cell that your CSS pins with `position: sticky` leaves the page when
-its column scrolls out of view.
+the header says where each column is. To keep a column in view, [pin it](#pinned-columns): a cell that your CSS
+pins with `position: sticky` leaves the page when its column scrolls out of view.
 
 What a screen reader hears, as the code has it (no screen reader was tried with such a grid):
 
 - **On a row**, which the arrow keys Up and Down reach, the name of the row is the text of its rendered
-  cells: the columns in view, up to two on each side, and the checkbox. It is not the whole row, and after a
-  scroll sideways the first column is not in it. To name each row by what the user knows it by, return
-  an `aria-label` from `rowAttrs`: `rowAttrs: (task) => ({ 'aria-label': task.title })`.
+  cells: the pinned columns, the columns in view, up to two on each side, and the checkbox. It is not the whole
+  row, and after a scroll sideways the first column is in it only when it is pinned. To name each row by what the
+  user knows it by, return an `aria-label` from `rowAttrs`: `rowAttrs: (task) => ({ 'aria-label': task.title })`.
 - **On a cell**, which Left and Right reach, nothing is missing. They go through every shown column, each cell
   is rendered before `aria-activedescendant` names it, and `aria-colindex` and `aria-colcount` count all
   columns.
 - **In browse mode**, which reads the page without the keys of the grid, only the rendered cells are there,
   as only the rendered rows are.
 
+### Pinned columns
+
+In a grid that scrolls sideways, pin the column that names the row, so that the user knows which row the other
+cells belong to:
+
+```ts
+table.columns = [
+  { key: 'title', header: 'Task', cell: (task) => task.title, pinned: true },
+  { key: 'owner', header: 'Owner', cell: (task) => task.owner },
+  // more columns
+];
+```
+
+A pinned column stays at the start edge, the left one or in right-to-left text the right one, in the header and
+in every row. The other cells pass under it. The checkboxes of `selectionColumn` stay beside it.
+
+- **Declare pinned columns first.** The order of `columns` is the one the eye, the keyboard and a screen reader
+  follow, so the grid does not move a column. One that is declared after a column that is not pinned scrolls with
+  the others, and development builds say so once
+  ([SB413](https://docs.statebloom.dev/diagnostics/#pinned-column-order)).
+- **They take at most half of the grid.** While they, with the checkboxes, are together wider than that, as on a
+  phone or at 400% zoom, all of them scroll with the other columns. They are pinned again once there is room.
+- **The keys keep the active cell clear of them.** So does the browser with a control that gets focus. A cell
+  that is wider than the room beside them shows its start.
+
+A pinned cell needs an opaque background to cover what passes under it. It is the token `--sb-surface`, or the
+system color `Canvas` on a page without the tokens of `@statebloom/ui`. For rows with another background, set the
+token on them, in each state that changes it:
+
+```css
+[data-vlist] [data-selected] {
+  --sb-surface: var(--sb-accent-soft);
+  background: var(--sb-surface);
+}
+```
+
+A pinned cell also covers an `outline` of its row. Draw the mark of the cursor row above the cells instead:
+
+```css
+[data-vlist] [data-cursor]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--sb-focus-ring);
+  pointer-events: none;
+}
+```
+
 ## Beyond `applyTableQuery`: composing a real row model
 
 `applyTableQuery` (`src/table-query.ts`) is the opt-in, tree-shakable in-memory row model shipped
 with `createTable`. It is **deliberately minimal**, and its doc comment states the ceiling
-explicitly so a reader can tell a scope boundary from a missing feature: no column resize/reorder/
-pin, no grouping or aggregation, no cell selection or spanning, no server-side row-model contract.
+explicitly so a reader can tell a scope boundary from a missing feature: no column resize or
+reorder, no grouping or aggregation, no cell selection or spanning, no server-side row-model contract.
 
 **Compose, do not compete.** TanStack Table **v9** ships ten framework adapters, and one of them is
 Lit: _"Lit Table supports Lit 3.1 and newer through a `TableController` reactive controller."_ A
@@ -1965,5 +2014,5 @@ _runtime behavior_.
   own can opt in with `/shadow`. One element of this package has a
   shadow root, `<sb-select-trigger>`, to show the selected label and leave your text alone; scoped registries are an explicit future opt-in tier that this package does not ship.
 - No general-purpose data-grid row model: `applyTableQuery` is deliberately minimal and stops short
-  of column resize/reorder/pin, grouping/aggregation, cell selection/spanning, and any server-side
+  of column resize/reorder, grouping/aggregation, cell selection/spanning, and any server-side
   row-model contract. Compose a row model instead; see "Beyond `applyTableQuery`" above.

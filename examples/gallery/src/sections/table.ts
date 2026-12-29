@@ -58,6 +58,31 @@ function elementDemo(): HTMLElement {
   return element;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August'];
+
+/** `<sb-table>` that scrolls sideways under the column that names the row. */
+function pinnedDemo(): HTMLElement {
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-vlist gallery-vlist-pinned';
+  Object.assign(element, {
+    caption: 'Hours per month',
+    columns: [
+      { key: 'title', header: 'Task', cell: (row: Task) => row.title, pinned: true },
+      ...MONTHS.map((header, month) => ({
+        cell: (row: Task) => `${(Number(row.id.slice('task-'.length)) * (month + 3)) % 40} h`,
+        header,
+        key: header,
+      })),
+    ],
+    gridTemplateColumns: `12rem repeat(${MONTHS.length}, 8rem)`,
+    overscan: 0,
+    rowHeight: 'calc(1lh + 0.75rem)',
+    rowId: (row: Task) => row.id,
+    rows: makeTasks(200),
+  });
+  return element;
+}
+
 const NOTES = [
   'Waiting for the figures of the last quarter.',
   'Send it to the whole team once the two open questions about the date and the place are settled.',
@@ -185,6 +210,10 @@ export const section: GallerySection = {
       </div>
       <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementDemo()}
+      <h3 class="sb-heading text-sm text-text-muted">
+        Scroll sideways: the first column is pinned
+      </h3>
+      ${pinnedDemo()}
       <h3 class="sb-heading text-sm text-text-muted">Rows as high as their text</h3>
       ${growingDemo()}
     </div>`;

@@ -460,7 +460,12 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       viewportHeight,
       multiselectable,
       options.selectionColumn,
-      columns.map((column) => [column.key, column.header, column.edit !== undefined]),
+      columns.map((column) => [
+        column.key,
+        column.header,
+        column.edit !== undefined,
+        column.pinned === true,
+      ]),
       keymap && [keymap.keepSelection, keymap.preview?.key, keymap.toggleSelection],
       this.#host.shape?.(columns),
     ];

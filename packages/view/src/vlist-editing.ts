@@ -4,6 +4,7 @@ import {
   focusedElement,
   focusIsNowhere,
   releaseCell,
+  reserveEdge,
   scrollActiveCellIntoView,
 } from './vlist-cells.js';
 import { remapEditingIdentity, type WindowIdentity } from './vlist-identity.js';
@@ -120,6 +121,7 @@ export function endEdit<Row>(s: VListState<Row>, refocus = true): void {
   s.editDraft = null;
   s.keptRows = -Infinity;
   s.editing.set(null);
+  reserveEdge(s);
   if (refocus) s.container.focus();
 }
 

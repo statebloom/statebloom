@@ -89,6 +89,7 @@ describe('design-tokens', () => {
         "export const s = 'shadow-raised shadow-sticky shadow-overlay shadow-toast';",
         "export const t = 'hover:shadow-md shadow-none shadow-accent-strong';",
         "export const css = 'z-index: 1; box-shadow: none';",
+        "export const style = { 'z-index': '1' };",
         "export const f = 'drop-shadow-md inset-shadow-sm';",
         '',
       ].join('\n'),

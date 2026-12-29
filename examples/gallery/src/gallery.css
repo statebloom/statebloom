@@ -318,6 +318,29 @@ html[data-view='section']
   outline-offset: -2px;
 }
 
+/* A pinned cell covers what passes under it with --sb-surface, so a row of another background sets that. It
+   also covers an outline of the row, so the cursor row is marked above the cells. */
+.gallery-vlist-pinned [role='row'][aria-rowindex='1'] {
+  --sb-surface: var(--sb-surface-muted);
+}
+
+.gallery-vlist-pinned [data-selected] {
+  --sb-surface: var(--sb-accent-soft);
+}
+
+.gallery-vlist-pinned [data-cursor] {
+  outline: none;
+}
+
+.gallery-vlist-pinned [data-cursor]::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 2px solid var(--sb-focus-ring);
+  content: '';
+  pointer-events: none;
+}
+
 .gallery-vlist [data-sortable] {
   cursor: pointer;
 }

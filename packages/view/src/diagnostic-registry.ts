@@ -581,6 +581,17 @@ export const FORM_WITHOUT_NOVALIDATE = {
   url: 'https://docs.statebloom.dev/diagnostics/#form-without-novalidate',
 } as const satisfies DiagnosticEntry;
 
+/** SB413: a pinned column that is declared after one that is not pinned. */
+export const PINNED_COLUMN_ORDER = {
+  anchor: 'pinned-column-order',
+  code: 'SB413',
+  name: 'PINNED_COLUMN_ORDER',
+  rewrite: 'Declare the columns with pinned: true before all others in columns.',
+  sources: ['packages/view/src/vlist-columns.ts'],
+  title: 'Pinned column after others',
+  url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -655,6 +666,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   ROW_HEIGHT_LENGTH,
   ROW_GROWTH_SETUP,
   FORM_WITHOUT_NOVALIDATE,
+  PINNED_COLUMN_ORDER,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

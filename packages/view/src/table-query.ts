@@ -91,8 +91,9 @@ function compareValues(
  * be overkill. Everything past that trade is out of scope, and this primitive will not grow toward
  * it:
  *
- * - **No column resize, reorder, or pinning.** Those are header/layout state and fall outside a row model, and
- *   `createTable`'s header is deliberately minimal (sort affordance + `data-filtered` only).
+ * - **No column resize or reorder.** Those are header/layout state and fall outside a row model, and
+ *   `createTable`'s header is deliberately minimal (sort affordance + `data-filtered` only). Pinning is
+ *   `Column.pinned`, which the list lays out.
  * - **No grouping or aggregation.** No group rows, no subtotals, no aggregate accessors. The output
  *   is always a flat `Row[]` drawn from the input, never a synthesized row.
  * - **No cell selection or cell spanning.** `createTable` delegates row selection to `virtual-list`

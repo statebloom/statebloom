@@ -1122,6 +1122,29 @@ its own active, edited and focused cell.
 The columns that every row renders are one signal. A scroll that brings no other column into view changes
 nothing, and a new row renders its own cells alone.
 
+A pinned column (`Column.pinned`) sticks with `position: sticky`, so the browser moves it in step with the scroll,
+in the header and in rows that a transform places. Only the pinned columns that are declared first stick. The
+list could move the others, but then the order on the screen would no longer be that of `aria-colindex`, the
+keys and the application's own list. So a late one is reported (SB413) and left in its place.
+
+Gaps and padding belong to the theme, and a cell that passes behind would show in them. The pinned cells
+therefore stick side by side at the edge, each a pixel over the one before because widths are rounded, and they
+are as high as the row. They come to rest one after the other: until the last one sticks, the cells after it
+move along with it, so nothing passes before they have closed up.
+
+They need an opaque background, and a row's own cannot be told from the inside: `inherit` would take a
+transparent one, which forced colors leave transparent. So they read the token for that role, `--sb-surface`,
+with a system color behind it for a page without the tokens. A row of another color sets the token on itself. A
+property of the list's own would be one more public name for a role that has one (ADR-0046, §6).
+
+The room they cover is the grid's `scroll-padding-inline-start`. The browser uses it when it scrolls a focused
+control or typed text into view, and the list reads it for the active cell, so the two agree. It is dropped while
+a pinned cell itself has focus in it, since the browser takes a sticky cell for one that lies in that padding, and
+would scroll to get it out.
+
+The limit of half of the grid is the owner's choice (#662). It is compared with the width of the grid and not
+with that of the page, so zoom, a narrow window and a narrow panel need no rule of their own.
+
 ## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a

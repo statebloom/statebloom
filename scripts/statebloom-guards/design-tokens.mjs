@@ -128,10 +128,11 @@ const THEME_KEY_RULE = {
  * optional `/<n>` opacity for a shadow colour, optional variants (`focus:shadow-md`) and an
  * optional `!`. Numeric (`z-10`) and arbitrary (`z-[5]`) forms start with no letter and are the
  * z-index rule's business. The class must stand alone between whitespace or quotes, so
- * `drop-shadow-md`, `inset-shadow-sm` and a `z-index: 1` declaration in a CSS string do not match.
+ * `drop-shadow-md`, `inset-shadow-sm` and a `z-index: 1` declaration in a CSS string do not match. Nor does
+ * the property name alone, as `styleProperties` takes it.
  */
 const NAMED_LAYER_UTILITY =
-  /(?<=^|[\s'"`])(?:[^\s'"`]*:)?!?(?:z|shadow)-[A-Za-z][\w-]*(?:\/\d+)?!?(?=$|[\s'"`])/gm;
+  /(?<=^|[\s'"`])(?:[^\s'"`]*:)?!?(?!z-index\b)(?:z|shadow)-[A-Za-z][\w-]*(?:\/\d+)?!?(?=$|[\s'"`])/gm;
 
 /**
  * The named `z-*` / `shadow-*` classes in comment-blanked `code`, as `{ utility, line }`.
