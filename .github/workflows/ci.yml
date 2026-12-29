@@ -176,7 +176,9 @@ jobs:
     # only the macOS port is Safari's engine. A hosted runner is a loaded machine, so the test deadlines are
     # stretched with STATEBLOOM_TIMEOUT_SCALE (vitest.config.ts: an integer 1-8, deadlines only,
     # never a timing assertion). No test reads CI, GITHUB_ACTIONS or the platform, and the browser
-    # tests launch headless by default, so nothing else differs from a local run.
+    # tests launch headless by default, so nothing else differs from a local run. One is not headless:
+    # packages/view/src/vlist-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
+    # `xvfb-run` gives the job a display.
     name: Unit tests of the packages
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -196,7 +198,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
-      - run: pnpm -r --no-bail --filter '!@statebloom/local-first' run test
+      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test
 
   unit-tests-local-first:
     # The tests of packages/local-first, with the same settings as the job above. A pull request skips
