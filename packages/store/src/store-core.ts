@@ -330,7 +330,8 @@ function buildCore<V extends object, Table extends string>(
         registry,
         sink: createSyncBackSinks(
           createBaseTableSink(engine, tables.sink),
-          tables.entities.map((entity) => ({ ...entity, coordinator }))
+          tables.entities.map((entity) => ({ ...entity, coordinator })),
+          coordinator
         ),
         tables,
         userId,

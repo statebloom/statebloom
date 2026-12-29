@@ -654,21 +654,25 @@ export interface SyncBackSinkEntry<V extends object> {
  * irrelevant. Name a table once per coordinator.
  *
  * Over a {@link ChunkedSyncSink}, a batch for a table that no entry names is stored in turn with the
- * steps of the first entry's coordinator, so a revocation ends such a batch too.
+ * steps of `coordinator`, the first entry's by default, so a revocation ends such a batch too. A store in
+ * which no table takes writes has no entry: name its coordinator.
  */
 export function createSyncBackSinks<V extends object>(
   base: ChunkedSyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator?: Pick<WritePathCoordinator<V>, 'applySyncBatch'>
 ): ChunkedSyncSink;
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator?: Pick<WritePathCoordinator<V>, 'applySyncBatch'>
 ): SyncSink;
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
-  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>,
+  coordinator = entries[0]?.coordinator
 ): SyncSink {
-  const own = entries[0] && findInternals(entries[0].coordinator);
+  const own = coordinator && findInternals(coordinator);
   const overlaid = new Set(entries.map((entry) => entry.overlayTable));
   return entries.reduce<SyncSink>(
     (sink, entry) =>

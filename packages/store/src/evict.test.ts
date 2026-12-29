@@ -1125,6 +1125,25 @@ describe('evictProject and the conflicts of the project', () => {
     await engine.close();
   });
 
+  it('keeps the writes of a row that is in no project now, whatever project its conflict names', async () => {
+    const engine = await seed();
+    await engine.exec('ALTER TABLE tasks ALTER project_id DROP NOT NULL;');
+    const coordinator = await boot(engine, async () =>
+      conflict({ id: T1A, project_id: PROJECT_EVICTED })
+    );
+    await coordinator.emit(edit(1, T1A));
+    await coordinator.flush();
+    await engine.query('UPDATE tasks SET project_id = NULL WHERE id = $1', [T1A]);
+    await coordinator.emit(edit(2, T1A, { title: 'kept' }));
+
+    await revoke(engine, coordinator);
+
+    expect(coordinator.listConflicts()).toEqual([]);
+    expect((await stored(engine)).map((row) => row.title)).toEqual(['kept']);
+    expect(coordinator.snapshot().intents.map((it) => it.change['title'])).toEqual(['kept']);
+    await engine.close();
+  });
+
   it('evicts every write of an entity with no row that a conflict puts in the project', async () => {
     const engine = await seed();
     const coordinator = await boot(engine, async () =>

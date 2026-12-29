@@ -3310,6 +3310,35 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     expect(c.listRejects()).toEqual([]);
   });
 
+  it('ignores an emit that is repeated after its write was replaced and collected', async () => {
+    const sent: string[] = [];
+    const c = createWritePathCoordinator<Task, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: fakePersistence().persistence,
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
+        },
+      },
+    });
+    const edit = (id: string, status: string) =>
+      c.emit({
+        ...create(id, 1),
+        auditLabel: 'task.status.update',
+        change: { status },
+        expectedRevision: 1,
+        op: 'update',
+      });
+    await edit('older', 'x');
+    await edit('newer', 'y');
+    await c.flush();
+    await edit('older', 'x');
+    await c.flush();
+    expect(sent).toEqual(['newer']);
+  });
+
   it('a second genuine create still supersedes a queued create', async () => {
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
