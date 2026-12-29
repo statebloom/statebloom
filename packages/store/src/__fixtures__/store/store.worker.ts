@@ -1,12 +1,8 @@
 // The store worker of the `*.browser.test.ts` files, wired as an application's: the default store core, run
 // by `runStoreCore`. It sends each write to `/api/notes` of its own origin, which `test/store-browser.ts`
 // answers. What it does goes to the page on the `trace:` channel in its name, for the log of a failed test.
-import {
-  createHttpIntentSubmitPort,
-  createStoreCore,
-  runStoreCore,
-  type StoreRequest,
-} from '../../internal.js';
+import { createHttpIntentSubmitPort } from '../../index.js';
+import { createStoreCore, runStoreCore, type StoreRequest } from '../../worker.js';
 
 const trace = new BroadcastChannel(self.name);
 const note = (text: string): void =>

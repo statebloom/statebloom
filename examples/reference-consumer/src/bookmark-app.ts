@@ -15,9 +15,8 @@
 //   - the HTTP submit port, through which the store core sends the writes.
 //
 // The store core and the Kysely overlay query (bookmark-store.ts) use
-// `@statebloom/store/internal`, as an application's store worker and projection modules would;
-// that is the sanctioned composition seam, not a reach into internals. The overlay logic
-// (`optimisticEntity`) is public.
+// `@statebloom/store/worker`, the entry for an application's store worker and projection modules. The
+// overlay logic (`optimisticEntity`) is in the root entry.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';

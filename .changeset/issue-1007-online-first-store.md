@@ -11,6 +11,6 @@
 - `bootCoordinator` needs `schema`, and `openEngine` takes no `dataDir`.
 - The `ready` event has no `warm`.
 
-`runStoreCore`, new in `@statebloom/store/internal`, runs a store core in a worker: `const handle = runStoreCore(createCore, (event) => self.postMessage(event))`. `WorkerLike` accepts a platform `Worker` as it is, without a cast. The package no longer depends on Zod.
+`runStoreCore`, new in `@statebloom/store/worker`, runs a store core in a worker: `const handle = runStoreCore(createCore, (event) => self.postMessage(event))`. `WorkerLike` accepts a platform `Worker` as it is, without a cast. The package no longer depends on Zod.
 
 Migration: delete `dataDir`, `version` and the `onRole` listener, and pass each message of the page to the function `runStoreCore` returns. Start a sync feed in every tab. An application that has to keep unsent writes over a reload stores them itself.

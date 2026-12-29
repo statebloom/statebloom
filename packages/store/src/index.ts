@@ -1,7 +1,7 @@
 // @statebloom/store: the generic, app-agnostic public API surface of the desktop-native core.
 // This barrel is the intentional export boundary a consumer builds on without reaching into kernel
-// internals or importing app-specific projections. Composition roots that assemble their own store
-// worker use the deeper `@statebloom/store/internal` seam instead. It re-exports only
+// internals or importing app-specific projections. The module of a store worker also imports from
+// `@statebloom/store/worker`, and a store core of one's own from `@statebloom/store/internal`. It re-exports only
 // entity-agnostic kernel primitives:
 //
 //   - the projection contracts (ProjectionSource/ProjectionDelta, Intent, Command, re-exported

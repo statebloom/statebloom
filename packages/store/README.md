@@ -18,8 +18,8 @@ and what your server has to do.
 
 ## The worker store is experimental
 
-`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction and everything in
-`@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
+`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction, the store core of
+`@statebloom/store/worker` and everything in `@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
 and no protocol.
 
 Any release may change:
@@ -28,6 +28,11 @@ Any release may change:
 - `StoreCore`;
 - `IntentPersistence`;
 - the columns of the `intents` table.
+
+An application whose worker is written as in "A store worker" reads and writes none of these. The names it
+imports, from `@statebloom/store` and `@statebloom/store/worker`, change only with a changelog entry that
+says what to do ([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)). Names in
+`@statebloom/store/internal` may change in any release.
 
 An upgrade never meets old data, because every load starts with an empty store.
 
@@ -48,15 +53,19 @@ This notice goes after one release that changes none of these.
   `SharedWorker` of its own.
 - **Signing out is closing the store**: call `destroy()` (see "Users and sign-out").
 
-## Two entry points
+## Three entry points
 
-| Entry point                  | For                                                                                                                                                                                             | Stability                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not. |
-| `@statebloom/store/internal` | A composition root wiring its own store worker: the default store core and `runStoreCore`, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction.   | Experimental: the seam below the worker store.                                   |
+| Entry point                  | For                                                                                                                                                                                             | Stability                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not.        |
+| `@statebloom/store/worker`   | The module of a store worker, beside the root entry: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.                                                                   | Curated public API, for the experimental worker store.                                  |
+| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project eviction, the sync-state feed, tracing.                                 | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4). |
 
-`src/index.guard.test.ts` pins what the `@statebloom/store` entry exports: it fails when an
-export names an app entity, or when one of the deliberately excluded adapters or sources returns.
+A name is on one entry. A worker that runs the default store core imports nothing from `/internal`.
+
+`src/index.guard.test.ts` pins what the entries export: it fails when an export of the root names an app
+entity, when one of the deliberately excluded adapters or sources returns, when `/worker` gains a name that
+is not on its list, and when two entries have the same name.
 The other two generic-core packages, `@statebloom/view` (signals + owned renderer) and `@statebloom/boundaries`
 (boundary contract types), sit alongside this one; together the three form the whole kernel.
 
@@ -67,11 +76,11 @@ Compatibility and deprecation expectations for this entry-point table are define
 
 The kernel's external runtime dependencies match `package.json`:
 
-- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/store/internal`).
-  An **optional peer dependency** (`^0.6.0`): only `@statebloom/store/internal`'s `openEngine` loads it, so
-  install it yourself (`npm i @electric-sql/pglite`) if you import `/internal`; the root entry (`createLocalStore`,
+- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/store/worker`).
+  An **optional peer dependency** (`^0.6.0`): only the boot of a store core loads it, so
+  install it yourself (`npm i @electric-sql/pglite`) if you have a store worker; the root entry (`createLocalStore`,
   the intent machine) never does and `npm i @statebloom/store` does not install it.
-- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/store/internal`).
+- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/store/worker`).
 
 Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@statebloom/boundaries`) supply common types, observability hooks, and boundary contracts.
 
@@ -186,7 +195,7 @@ if (timing.totalMs > BUDGET_MS) {
 ## A store worker
 
 The synced store runs in a worker. `createStoreCore`, from
-`@statebloom/store/internal`, is everything such a worker needs but the parts that are yours: the
+`@statebloom/store/worker`, is everything such a worker needs but the parts that are yours: the
 schema, the tables, the projections and the way a write reaches your server. This is a complete one, for
 an application with notes. Its schema:
 
@@ -222,7 +231,7 @@ import {
   createStoreCore,
   runStoreCore,
   type StoreRequest,
-} from '@statebloom/store/internal';
+} from '@statebloom/store/worker';
 import { schema } from './schema.js';
 
 interface NoteRow {
@@ -552,7 +561,8 @@ the same class.
 ### A core of your own
 
 `StoreCore` is the interface between `runStoreCore` and a core. An application the default core does not
-fit writes its own, from the parts this package exports. The documentation of `StoreCore.handle` lists
+fit writes its own, from the parts `@statebloom/store/internal` exports. `StoreCore`, `StoreRequest`, `StoreEvent`
+and `runStoreCore` are in `@statebloom/store/worker`. The documentation of `StoreCore.handle` lists
 the rules it has to keep. `expectStoreCore` of `@statebloom/testing` checks them against a real engine:
 
 ```ts

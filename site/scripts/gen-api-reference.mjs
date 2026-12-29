@@ -83,7 +83,7 @@ const npmNameOf = (pkg) => `@statebloom/${pkg}`;
 // Adopter-facing subpath entry points beyond a package's root, from that package's `package.json`
 // `exports` map (not README prose, which only names them). `@statebloom/view/bundle` is excluded: its
 // README calls it "discouraged... not for production", so this reference does not present it as a
-// first-class entry point. `@statebloom/ui/*` (any built module) and `@statebloom/testing/setup` (a
+// first-class entry point. `@statebloom/store/internal` is excluded too: it promises no stability (ADR-0044 §4). `@statebloom/ui/*` (any built module) and `@statebloom/testing/setup` (a
 // module with side effects and no exports of its own to list) have no page of their own.
 const SUBPATHS = {
   view: [
@@ -107,6 +107,9 @@ const SUBPATHS = {
     { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
     { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },
     { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
+  ],
+  store: [
+    { entryRelative: 'src/worker.ts', slug: 'worker', summary: 'What the module of a store worker imports beside the root: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.' },
   ],
   ui: [
     { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `declarativeForm`, `DeclarativeFormElement` and `defineDeclarativeForm`. Separate from the root so a form that renders the input primitives sits above them.' },

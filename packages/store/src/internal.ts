@@ -1,23 +1,15 @@
-// @statebloom/store/internal: the surface for composition roots that assemble their own store
-// worker / store-core. The public API is `@statebloom/store` (./index): the curated,
-// documented, stable surface ordinary consumers build on. This `internal` entry additionally
-// exposes the low-level engine and worker building blocks (the PGlite engine handle, the
-// windowed-delta differ, workspace eviction, the worker wire-protocol types, …) that a consumer
-// wiring its own store worker needs. It is not app code (it imports no app projections or
-// adapters), but it is a deeper, less-stable seam than the public API. A consumer's store worker
-// and the reference consumer build on it; ordinary feature and UI code should use
-// `@statebloom/store` instead.
-export * from './index.js';
+// @statebloom/store/internal: the parts of a store core, for the author of one and for the packages of this
+// repository. It carries no promise of stability (ADR-0044 §4). An application whose worker runs the
+// default core needs none of it: `@statebloom/store` (./index) and `@statebloom/store/worker` (./worker)
+// have everything such a worker imports.
 
-// Engine handle + query builder.
+// Opening the engine.
 export {
   openEngine,
   type OpenEngineOptions,
-  type PgliteEngine,
   type PgliteTransaction,
   type QueryResult,
 } from './engine.js';
-export { createQueryBuilder } from './client-db.js';
 
 // Windowed-delta differ + workspace/project eviction.
 export { diffWindows } from './delta.js';
@@ -40,16 +32,6 @@ export {
 // Boot timer (the `BootTiming` type is public via ./index).
 export { createBootTimer } from './boot.js';
 
-// The default store core, and what runs a store core in a worker.
-export {
-  createStoreCore,
-  type StoreAuth,
-  type StoreCoreOptions,
-  type StoreSession,
-} from './store-core.js';
-export { runStoreCore } from './run-store-core.js';
-export type { ProjectRule, StoreTable, StoreTables } from './core-tables.js';
-
 // Inspection snapshot builder + subscription info (the snapshot type is public via ./index).
 export {
   buildInspectionSnapshot,
@@ -58,8 +40,8 @@ export {
   type SubscriptionInfo,
 } from './inspect.js';
 
-// Worker wire protocol + store-core contract (WireNewIntent is public via ./index).
-export type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
+// The trace a request or an event carries (the messages themselves are in ./worker).
+export type { TraceCarrier } from './protocol.js';
 // The store core's answers to a page's sync-state read (`StoreHandle.subscribeSyncState`).
 export { createSyncStateFeed, type SyncStateFeed, type SyncStateSource } from './sync-state.js';
 

@@ -108,7 +108,7 @@ const store = createLocalStore<Todo>({ signalFactory: signal });
 `plainSignalFactory` from `@statebloom/store` is for a store read only through
 `store.subscribe(listener)`: a template or `computed` that reads such a store never updates.
 
-The worker store of `@statebloom/store` (`createStore`, sync and `/internal`) is experimental: any
+The worker store of `@statebloom/store` (`createStore`, sync, `/worker`, `/internal`) is experimental: any
 release may change it. `createLocalStore` is not. What may change:
 https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental
 

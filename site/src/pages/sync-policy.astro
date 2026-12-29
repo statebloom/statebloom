@@ -112,7 +112,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   <h2 id="store-worker">The store worker</h2>
   <p>
     The synced store runs in a worker. <code>createStoreCore</code> from
-    <code>@statebloom/store/internal</code> builds the core of that worker from your schema, a map
+    <code>@statebloom/store/worker</code> builds the core of that worker from your schema, a map
     of its tables, your projections and a function that makes the submit port, and <code>runStoreCore</code>
     hands it the page's requests. The package README has a
     complete worker, in "A store worker", and the form in which a page starts it. The worker's response
