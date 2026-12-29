@@ -21,8 +21,8 @@ export interface BaseRow<V> {
 
 /**
  * The server's verdict on a submitted (pending) intent. `retry` is a distinct outcome from
- * `reject`: the server is shedding load under pool pressure without refusing the write as invalid,
- * so the intent must not revert, only requeue for a later replay. `rateLimited` says that the server
+ * `reject`: the server has not said whether it applied the write (it is shedding load, or failed while
+ * it handled it), so the intent must not revert, only requeue for a later replay under its id. `rateLimited` says that the server
  * would answer any other write the same way until `retryAfterMs` is over, so the coordinator sends
  * nothing until then; without it, only this write waits.
  *
@@ -59,7 +59,7 @@ export interface IntentConflict<V> {
 
 /**
  * A recorded plain reject: a pending intent the server refused with a non-409 status
- * (400/422/500), so its optimistic overlay stops applying and the projected value reverts to base.
+ * (400/422), so its optimistic overlay stops applying and the projected value reverts to base.
  * Unlike a 409 (which records an {@link IntentConflict} with the authoritative snapshot for the
  * resolver), a plain reject carries no server snapshot; it is recorded here so the revert is
  * observable (a calm "a change was rejected and reverted" notice), never silent.

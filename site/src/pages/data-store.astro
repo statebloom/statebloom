@@ -190,8 +190,9 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     <li>
       A server that keeps a revision per row, starting at 1, answers a write whose
       <code>expectedRevision</code> is stale with a conflict that carries the current row, reports
-      the revision a write produced, and treats a repeated <code>intent_id</code> as the same write,
-      because a write whose answer was lost is sent again.
+      the revision a write produced, and applies a repeated <code>intent_id</code> once,
+      because a write whose answer was lost is sent again. What it answers to the repeat is under
+      <a href="/sync-policy/#server">The server is bring-your-own</a>.
     </li>
     <li>
       A <code>SyncSource</code>: the feed of the server's rows. Its <code>start(sink)</code> calls
