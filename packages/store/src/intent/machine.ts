@@ -47,12 +47,14 @@ export type ServerResult<V> =
  * ConflictResolver.
  */
 export interface IntentConflict<V> {
-  /** The optimistic delta the rejected intent tried to apply (for field-level diffing). */
+  /** The optimistic delta the rejected intent tried to apply (for field-level diffing). Empty for a delete. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
   readonly entityTable: string;
   readonly expectedRevision: number;
   readonly intentId: IntentId;
+  /** What the write does: a `delete` made again needs it, since its `change` is empty. */
+  readonly op: IntentOp;
   readonly serverRevision: number;
   readonly serverValue: V;
 }
@@ -67,11 +69,13 @@ export interface IntentConflict<V> {
 export interface IntentReject<V> {
   /** Semantic label of the refused write, e.g. `task.status.update`; names *what* was reverted. */
   readonly auditLabel: string;
-  /** The optimistic delta the rejected intent tried to apply. */
+  /** The optimistic delta the rejected intent tried to apply. Empty for a delete. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
   readonly entityTable: string;
   readonly intentId: IntentId;
+  /** What the write does: a `delete` made again needs it, since its `change` is empty. */
+  readonly op: IntentOp;
 }
 
 /**
@@ -102,17 +106,23 @@ export interface ProjectedEntity<V> {
  */
 export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
+  /** The fields the write sets. `{}` for a `delete`. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
   /** The table the entity's row belongs to, by the name Postgres stores. */
   readonly entityTable: Table;
-  /** The revision of the row the write was made on: 0 for a `create`, 1 or more for an `update`. */
+  /**
+   * The revision of the row the write was made on: 0 for a `create`, 1 or more for an `update` or a
+   * `delete`.
+   */
   readonly expectedRevision: number;
   readonly id: IntentId;
   /**
-   * Whether the write makes the entity's row or changes it. The overlay shows a `create` as a row of its
-   * own until the server's row arrives, the writes made after it wait for its answer, and
-   * `createHttpIntentSubmitPort` sends it as a POST.
+   * Whether the write makes the entity's row, changes it or deletes it. The overlay shows a `create` as a
+   * row of its own until the server's row arrives, the writes made after it wait for its answer, and
+   * `createHttpIntentSubmitPort` sends it as a POST. A `delete` hides the row at once, until the server
+   * refuses it, and is the last write to its entity: `createIntent` refuses another one while it hides the
+   * row.
    */
   readonly op: IntentOp;
   /**
@@ -206,10 +216,11 @@ export function isUnackedInsert<V extends object>(
  * the row the insert creates, so it queues behind the insert instead of replacing it; superseding
  * it would leave the update to PATCH an entity that was never created. An insert
  * (`op` `'create'`) is a whole-row write and replaces every queued intent. Among updates to the same
- * keys, the last writer wins. Shared by `createIntent` (which marks these `superseded` in the returned log) and the
- * coordinator's `emit` (which persists these as `superseded` with the new intent) so the supersede
- * rule has exactly one definition and the in-memory transition and the stored log cannot drift
- * apart.
+ * keys, the last writer wins. A delete, whose `change` is empty, writes no key, so the edits made before
+ * it are sent before it: if the server refuses the delete, the row returns with them. Shared by
+ * `createIntent` (which marks these `superseded` in the returned log) and the coordinator's `emit`
+ * (which persists these as `superseded` with the new intent) so the supersede rule has exactly one
+ * definition and the in-memory transition and the stored log cannot drift apart.
  */
 export function supersededBy<V extends object>(
   log: IntentLog<V>,
@@ -279,6 +290,11 @@ export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: In
  * onto the entity's own confirmed write that still overlays (see `rebaseOnOwnConfirmed`). A create
  * rebased that way is stored as an update, since the row it would make is there.
  *
+ * Throws, changing nothing, for a write whose fields contradict each other (`assertOp`), a create of a
+ * row that is there, and any write to an entity whose row a delete still hides. The user cannot see that
+ * row, and a write queued behind the delete could only be refused. Once the server refuses the delete the
+ * row takes writes again.
+ *
  * The stored `ts` is strictly increasing across the log: a `ts` at or before the newest
  * intent's is bumped to one millisecond past it. Two writes in the same millisecond otherwise tie,
  * and neither the SQL overlay (`entity-overlay.ts`) nor the stored log
@@ -292,6 +308,9 @@ export function createIntent<V extends object>(
 ): IntentLog<V> {
   assertOp(spec);
   const key = rowKey(spec.entityTable, spec.entityId);
+  if (overlayingIntents(log, key, log.base.get(key)).some((it) => it.op === 'delete')) {
+    throw new Error(`intent for ${spec.entityId} writes to a row that is being deleted`);
+  }
   if (spec.op === 'create' && log.base.has(key)) {
     throw new Error(
       `intent for ${spec.entityId} is a create of a row that exists: make it an update`
@@ -307,7 +326,7 @@ export function createIntent<V extends object>(
     id: spec.id,
     entityTable: spec.entityTable,
     entityId: spec.entityId,
-    op: expectedRevision === spec.expectedRevision ? spec.op : 'update',
+    op: spec.op === 'create' && expectedRevision !== BASELESS_REVISION ? 'update' : spec.op,
     change: spec.change,
     expectedRevision,
     auditLabel: spec.auditLabel,
@@ -323,15 +342,22 @@ export function createIntent<V extends object>(
 }
 
 /**
- * Refuses a write whose `op` and `expectedRevision` say different things, or whose `op` is neither: a
- * create at the revision of a row, or an update of no row.
+ * Refuses a write whose `op` and `expectedRevision` say different things, or whose `op` is none: a
+ * create at the revision of a row, or an update or a delete of no row. Also a delete with a `change`,
+ * which nothing would apply.
  */
-function assertOp({ entityId, expectedRevision, op }: NewIntent<object>): void {
+function assertOp({ change, entityId, expectedRevision, op }: NewIntent<object>): void {
   const isCreate = expectedRevision === BASELESS_REVISION;
-  if (op !== (isCreate ? 'create' : 'update') || !(expectedRevision >= BASELESS_REVISION)) {
+  if (
+    (isCreate ? op !== 'create' : op !== 'update' && op !== 'delete') ||
+    !(expectedRevision >= BASELESS_REVISION)
+  ) {
     throw new Error(
-      `intent for ${entityId} has op ${op} and expectedRevision ${expectedRevision}: a create expects 0, an update the revision of its row, 1 or more`
+      `intent for ${entityId} has op ${op} and expectedRevision ${expectedRevision}: a create expects 0, an update or a delete the revision of its row, 1 or more`
     );
+  }
+  if (op === 'delete' && Object.keys(change).length > 0) {
+    throw new Error(`intent for ${entityId} is a delete with a change: give it {}`);
   }
 }
 
@@ -366,6 +392,7 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
     intentId: it.id,
     entityTable: it.entityTable,
     entityId: it.entityId,
+    op: it.op,
     change: it.change,
     auditLabel: it.auditLabel,
   });
@@ -451,6 +478,9 @@ export function cancel<V extends object>(log: IntentLog<V>, intentId: IntentId):
  *
  * `isWaiting` says which writes an ack may rebase (see `rebaseOnAck`): the queued ones, and for the
  * coordinator also those it may have to queue again.
+ *
+ * An acked delete confirms above the revision it expected, whatever the ack says: a server may report the
+ * revision of the row it deleted, and the row must stay hidden until the feed removes it.
  */
 export function applyServerResult<V extends object>(
   log: IntentLog<V>,
@@ -479,6 +509,7 @@ export function applyServerResult<V extends object>(
             intentId,
             entityTable: target.entityTable,
             entityId: target.entityId,
+            op: target.op,
             change: target.change,
             expectedRevision: target.expectedRevision,
             serverRevision: result.currentRevision,
@@ -502,7 +533,10 @@ export function applyServerResult<V extends object>(
     const confirmed = Object.freeze({
       ...it,
       status: 'confirmed' as const,
-      serverRevision: result.serverRevision,
+      serverRevision:
+        it.op === 'delete'
+          ? Math.max(result.serverRevision, it.expectedRevision + 1)
+          : result.serverRevision,
     });
     if (result.rebaseSiblings) provenRevision.add(confirmed);
     return confirmed;
@@ -686,6 +720,10 @@ function handedOff(confirmed: Intent<unknown>, revision: number | undefined): bo
  * {@link FIRST_STORED_REVISION}, so an edit pinned at it queues behind the insert. The insert is
  * recognized by its `op`, which the SQL overlay's create branch reads too. With neither a base nor an overlaying
  * insert there is no row to overlay, so it returns `undefined`, as SQL returns no row.
+ *
+ * An overlaying delete takes the row away, with every write before it. Only a create after it shows a row
+ * again, which `createIntent` allows once the delete has settled: the step history of `createLocalStore`
+ * holds both.
  */
 export function project<V extends object>(
   log: IntentLog<V>,
@@ -693,21 +731,21 @@ export function project<V extends object>(
   entityId: EntityId
 ): ProjectedEntity<V> | undefined {
   const key = rowKey(entityTable, entityId);
-  const base = log.base.get(key);
-  const overlaying = overlayingIntents(log, key, base);
-  if (overlaying.length === 0) {
+  const row = log.base.get(key);
+  const overlaying = overlayingIntents(log, key, row);
+  const deleted = overlaying.findLastIndex((it) => it.op === 'delete');
+  const base = deleted === -1 ? row : undefined;
+  const writes = overlaying.slice(deleted + 1);
+  if (writes.length === 0) {
     return base === undefined
       ? undefined
       : { value: base.value, revision: base.revision, optimistic: false };
   }
-  const insert =
-    base === undefined
-      ? overlayingIntents(log, key, base, (it) => it.op === 'create').at(-1)
-      : undefined;
+  const insert = base === undefined ? writes.findLast((it) => it.op === 'create') : undefined;
   const baseValue = base?.value ?? (insert?.change as V | undefined);
   if (baseValue === undefined) return undefined;
   return {
-    value: overlaying.reduce<V>((value, it) => ({ ...value, ...it.change }), baseValue),
+    value: writes.reduce<V>((value, it) => ({ ...value, ...it.change }), baseValue),
     revision: base?.revision ?? FIRST_STORED_REVISION,
     optimistic: true,
   };
@@ -715,8 +753,8 @@ export function project<V extends object>(
 
 /**
  * The ids of intents whose `expectedRevision` differs between `before` and `after`: the queued
- * writes an `applyServerResult` ack rebased (see `rebaseOnAck`), each now an `update` expecting the
- * ack's `serverRevision`. The coordinator persists them in the same write as the ack.
+ * writes an `applyServerResult` ack rebased (see `rebaseOnAck`), each now an `update` or a `delete`
+ * expecting the ack's `serverRevision`. The coordinator persists them in the same write as the ack.
  */
 export function rebasedIds<V extends object>(
   before: IntentLog<V>,
@@ -844,7 +882,8 @@ function rebaseOnAck<V extends object>(
   );
   if (expectedRevision === it.expectedRevision) return it;
   // An insert behind an acked insert of its entity: the row is there, so it changes that row.
-  return carrySent(it, Object.freeze({ ...it, expectedRevision, op: 'update' as const }));
+  const op = it.op === 'create' ? 'update' : it.op;
+  return carrySent(it, Object.freeze({ ...it, expectedRevision, op }));
 }
 
 /**
@@ -982,22 +1021,20 @@ function transition<V extends object>(
 }
 
 /**
- * Every overlaying intent for the entity of `key`, among those `include` accepts, oldest first by
- * `ts` (equal `ts` keep log order, so the later-appended write layers on top; `createIntent` keeps
- * `ts` strictly increasing, so only a log built some other way has ties).
+ * Every overlaying intent for the entity of `key`, oldest first by `ts` (equal `ts` keep log order, so
+ * the later-appended write layers on top; `createIntent` keeps `ts` strictly increasing, so only a log
+ * built some other way has ties).
  */
 function overlayingIntents<V extends object>(
   log: IntentLog<V>,
   key: string,
-  base: BaseRow<V> | undefined,
-  include: (it: Intent<Partial<V>>) => boolean = () => true
+  base: BaseRow<V> | undefined
 ): ReadonlyArray<Intent<Partial<V>>> {
   const baseRevision = base?.revision ?? Number.NEGATIVE_INFINITY;
   return log.intents
     .filter(
       (it) =>
         entityKey(it) === key &&
-        include(it) &&
         (it.status === 'queued' ||
           it.status === 'pending' ||
           (it.status === 'confirmed' &&

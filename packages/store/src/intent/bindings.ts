@@ -77,7 +77,7 @@ function retryOf(response: MutationResponse): ServerResult<never> {
 /** The injected HTTP call: issue a mutation request and resolve its (already-parsed) response. */
 export type MutationSender = (request: {
   body: Record<string, unknown>;
-  method: 'PATCH' | 'POST';
+  method: 'DELETE' | 'PATCH' | 'POST';
   path: string;
   /** Aborted when the coordinator gives the request up: pass it to `fetch`. */
   signal?: AbortSignal;
@@ -92,8 +92,8 @@ export interface HttpSubmitPortOptions {
 
 /**
  * The entity-specific shape of the mutation API the submit port speaks to: how to build the
- * create/update request paths from the workspace + intent, and how to read the new revision / a revision-conflict snapshot out of the response body.
- * Lifting these out keeps the port's logic (idempotency, the causal base (invariant I3), and never
+ * request paths from the workspace + intent, and how to read the new revision / a revision-conflict
+ * snapshot out of the response body. Lifting these out keeps the port's logic (idempotency, the causal base (invariant I3), and never
  * silently applying a conflict (invariant I4)) entity-agnostic. The concrete adapter is supplied by
  * the consuming app (e.g. one adapter for tasks and one for comments).
  */
@@ -122,14 +122,15 @@ export interface EntityMutationAdapter {
    * advance, so the write is sent again under its `intent_id`.
    */
   readRevision(body: unknown): number | undefined;
-  /** Build the update PATCH path for an existing entity. */
+  /** Build the path of an existing entity, to which an update is sent as a PATCH and a delete as a DELETE. */
   updatePath(workspaceId: WorkspaceId, entityId: EntityId): string;
 }
 
 /**
- * The HTTP-status to ServerResult decision table, shared by the create (POST) and
- * update (PATCH) branches of `createHttpIntentSubmitPort.submit`. Only "the server evaluated this
- * write and applied nothing" rejects; an answer that does not say so keeps the optimistic write.
+ * The HTTP-status to ServerResult decision table, shared by the create (POST), update (PATCH) and delete
+ * (DELETE) branches of `createHttpIntentSubmitPort.submit`, which acks a delete answered 204 itself. Only
+ * "the server evaluated this write and applied nothing" rejects; an answer that does not say so keeps the
+ * optimistic write.
  *
  * | Status                                | Result                                              |
  * | ------------------------------------- | --------------------------------------------------- |
@@ -199,17 +200,18 @@ export function toServerResult<V>(
 }
 
 /**
- * An IntentSubmitPort over an HTTP mutation API. The intent's `change` is the PATCH body;
- * `expected_revision` carries the causal base (invariant I3) and `intent_id` makes the request
+ * An IntentSubmitPort over an HTTP mutation API. The intent's `change` is the PATCH body, and a DELETE has
+ * none of it; `expected_revision` carries the causal base (invariant I3) and `intent_id` makes the request
  * idempotent against retries. The server's verdict becomes a ServerResult the machine applies: ack
  * advances to the returned revision, a revision mismatch surfaces the authoritative snapshot as a
  * conflict (never silently applied, invariant I4), an answer that leaves open whether the write was
  * applied retries (see `toServerResult`), and any other refusal rejects. An `options.mutation` callback
  * that throws is logged with `console.error`. The write is then refused, except when `readAck` or
  * `readRevision` throws or reads no revision in a 2xx response: the server may have applied that write, so
- * it is sent again under its `intent_id`. A rejection from `send` propagates, as a transport failure the coordinator requeues; so
- * does a 401: the server never evaluated the write, so it stays queued instead of being
- * reverted. The entity-specific routing/envelope lives in `options.mutation`; the mapping from HTTP
+ * it is sent again under its `intent_id`. A delete answered 204 is accepted without a revision: the row is
+ * gone, so there is none to read. A rejection from `send` propagates, as a transport failure the
+ * coordinator requeues; so does a 401: the server never evaluated the write, so it stays queued instead of
+ * being reverted. The entity-specific routing/envelope lives in `options.mutation`; the mapping from HTTP
  * outcome to ServerResult is `toServerResult` above.
  */
 export function createHttpIntentSubmitPort<V extends object>(
@@ -220,7 +222,7 @@ export function createHttpIntentSubmitPort<V extends object>(
     async submit(it: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>> {
       // A create intent POSTs the full entity: `entityId` is the client-assigned id so the
       // synced row reconciles to the same intent; `intent_id` keeps the replay idempotent.
-      // Everything else is a field update PATCH against an existing entity.
+      // Everything else is a PATCH or a DELETE of an existing entity.
       const create = it.op === 'create';
       const change = it.change as Record<string, unknown>;
       // Only `send` is transport. A path builder that throws, on a missing field for example, does so
@@ -236,7 +238,7 @@ export function createHttpIntentSubmitPort<V extends object>(
               : { method: 'POST', path, body: { ...change, id: it.entityId, intent_id: it.id } };
         } else {
           request = {
-            method: 'PATCH',
+            method: it.op === 'delete' ? 'DELETE' : 'PATCH',
             path: mutation.updatePath(workspaceId, it.entityId),
             body: { ...change, expected_revision: it.expectedRevision, intent_id: it.id },
           };
@@ -256,6 +258,9 @@ export function createHttpIntentSubmitPort<V extends object>(
       // it reaches the coordinator's requeue path instead of becoming a reject.
       if (response.status === 401) {
         throw new Error('mutation not delivered: 401 Unauthorized (session expired)');
+      }
+      if (it.op === 'delete' && response.status === 204) {
+        return { type: 'ack', serverRevision: it.expectedRevision + 1, rebaseSiblings: false };
       }
       const accepted = response.status >= 200 && response.status < 300;
       try {
@@ -318,7 +323,7 @@ export interface SyncBackSinkOptions {
   idColumn?: string;
   /**
    * The store table whose authoritative upserts drive the overlay handoff. A completed snapshot
-   * (`snapshot-end`) collects only confirmed creates whose `entityTable` it is.
+   * (`snapshot-end`) collects only confirmed creates and deletes whose `entityTable` it is.
    */
   overlayTable: string;
   /** The overlaid table's monotonic version column; match `EntityOverlayDescriptor.revisionColumn`. Default `'revision'`. */
@@ -356,8 +361,8 @@ type AlsoWrite = Parameters<TransactionalSyncSink['applyChangesWith']>[2];
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
   /**
-   * The table's entities whose create was confirmed when the `reset` arrived, by `idKey`: the creates
-   * the completed snapshot may collect.
+   * The table's entities whose create or delete was confirmed when the `reset` arrived, by `idKey`: those
+   * whose writes the completed snapshot may collect.
    */
   readonly eligible: ReadonlyMap<string, EntityId>;
   /**
@@ -374,14 +379,14 @@ interface SnapshotTracking {
  * I5). The batch goes unchanged to the underlying sink, so the base store table
  * reconciles as it would without the wrapper. A hard delete of an overlaid row is handed on in
  * batch order too: it drops the coordinator's base row for it, so that map does not keep every row
- * ever synced, and an entity the batch leaves deleted loses its confirmed intents (a
+ * ever synced, and an entity the batch leaves deleted loses its confirmed intents (an acked delete, and a
  * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
  * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
  * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
  * continue in later batches, so an entity missing from this one may still arrive. The sink records
- * which of the creates confirmed before the `reset` arrived the snapshot delivers, and its
- * `snapshot-end` collects the confirmed intents of every entity whose create it did not
- * deliver, as a delete would. After a second `reset` only the snapshot it started is judged (see
+ * which of the entities with a create or a delete confirmed before the `reset` arrived the snapshot
+ * delivers, and its `snapshot-end` collects the confirmed intents of every one it did not deliver, as a
+ * delete would. After a second `reset` only the snapshot it started is judged (see
  * `RowChange`). Other tables pass straight through. The overlaid table is the caller's to name (`overlayTable`).
  *
  * `base` writes the table the SQL overlay reads; `createBaseTableSink` is a `base` that applies the
@@ -435,10 +440,10 @@ export function createSyncBackSink<V extends object>(
       : base.applyChanges(entityTable, changes);
   }
 
-  /** The creates a snapshot in `changes` may collect: those confirmed when its `reset` arrives. */
+  /** The entities a snapshot in `changes` may collect: see {@link SnapshotTracking.eligible}. */
   function eligibleIn(changes: ReadonlyArray<RowChange>): SnapshotTracking['eligible'] {
     return changes.some((change) => change.op === 'reset')
-      ? (own?.confirmedCreates(entityTable) ?? new Map())
+      ? (own?.confirmedWithoutRow(entityTable) ?? new Map())
       : new Map();
   }
 

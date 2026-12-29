@@ -185,6 +185,7 @@ describe('the tags of a session', () => {
       entityTable: 'tasks',
       entityId: asEntityId(upper),
       change: {},
+      op: 'update' as const,
       expectedRevision: 1,
       serverRevision: 2,
       serverValue: {},

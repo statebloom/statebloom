@@ -6,6 +6,7 @@
   `createLocalStore` is in memory already and does not change.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
+- Amended: 2026-12-29. Point 7 is new: the store sends deletes (#1024).
 - Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
   tag `last-disk-store` names the last commit that has it.
 
@@ -47,6 +48,16 @@ a format on disk.
    access to a workspace or a project removes its data from the open store.
 6. **PGlite stays the engine.** One file imports it (`packages/store/src/engine.ts`), and the
    projections are SQL.
+7. **A write creates, updates or deletes its row, and says which in `op`.** A delete hides the row at once. It
+   can be answered with a conflict, refused, sent again and revoked like any other write, and the row returns
+   when the server does not accept it. The rules that are particular to it:
+   - It is the last write to its row: while it hides the row, the store refuses another one. The user cannot
+     see the row, and the server could only refuse a write queued behind the delete.
+   - Unsent edits made before it are sent before it and not dropped, so a refused delete loses none.
+   - The server says that it applied a delete with a 204, or with a revision like any other write. Any other
+     2xx may come from a proxy, so the delete is sent again.
+   - A 404 is a refusal. It can also mean a wrong path or missing access, which the store cannot tell from a
+     row that is gone, so the server accepts the delete of a row that is gone.
 
 ### What leaves the package
 
@@ -85,6 +96,9 @@ with `fetch` and `keepalive`, would cover part of the rest: #1008.
 
 ## Rejected alternatives
 
+- **Leave deletes to the application** (#1024). A delete sent beside the store does not hide the row until the
+  feed removes it, and a soft delete made as an update shows the row until the server answers. Adding the kind
+  after the first release would change `emit`, every submit port, the intents table and every server.
 - **Keep both jobs.** The code exists and most of it is tested. Nobody was found who needs it, and it is
   where the risk and the remaining work of the first release are.
 - **Keep the disk as an option, off by default.** Every step of a write would still have to be right in both

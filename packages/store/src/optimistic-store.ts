@@ -145,9 +145,13 @@ function received(
   return { ...event, delta: { changes, count: window.count, type: 'patch' } };
 }
 
-/** The write as the store keeps it; none for one it will refuse, which its `emit` then tells. */
+/**
+ * The write as the store keeps it; none for one it will refuse, which its `emit` then tells, and none for a
+ * delete, which changes no row: the worker takes the row out of the window.
+ */
 function writeOf(spec: WireNewIntent): Write | undefined {
-  const { change, entityId, entityTable, id } = spec;
+  const { change, entityId, entityTable, id, op } = spec;
+  if (op === 'delete') return undefined;
   try {
     return {
       // A copy as `postMessage` makes it, then as the coordinator does.
@@ -279,7 +283,8 @@ function overlay(
  * The rows are the worker's again as soon as it has read the write, and also when `emit` rejects.
  *
  * It changes rows that a subscription already shows. A row that the write creates, moves, adds to a filter
- * or removes does so when the worker answers. Projections not in `optimistic` behave as with `createStore`.
+ * or deletes does so when the worker answers, which does not wait for the server. Projections not in
+ * `optimistic` behave as with `createStore`.
  *
  * The store core has to name the writes a `delta` contains, as `createStoreCore` does.
  */

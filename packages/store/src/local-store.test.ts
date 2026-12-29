@@ -465,7 +465,7 @@ describe('queued intents and edits of a local create', () => {
       base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } },
     });
     expect(() => seeded.update(DOC, { status: 'done' }, { expectedRevision: 0 })).toThrow(
-      /already has a base row/
+      /a create of a row that exists/
     );
   });
 

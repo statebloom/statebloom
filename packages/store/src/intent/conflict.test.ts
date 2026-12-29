@@ -109,6 +109,7 @@ describe('resolveConflict', () => {
         entityTable: 'tasks',
         expectedRevision: 1,
         intentId: asIntentId('i1'),
+        op: 'update',
         serverRevision: 2,
         serverValue: { meta: current },
       }).fields.length > 0;

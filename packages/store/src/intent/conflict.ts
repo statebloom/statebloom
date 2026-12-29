@@ -5,6 +5,7 @@
 // @statebloom/core). Pure: no DOM, no IO. The change is never silently applied; the user (or a
 // policy) decides from this view.
 
+import type { IntentOp } from '@statebloom/boundaries';
 import { conflictError, type ConflictError, type EntityId, type IntentId } from '@statebloom/core';
 import { entityKey, rowKey } from '../id-key.js';
 import type { IntentConflict, IntentLog } from './machine.js';
@@ -26,9 +27,11 @@ export interface ConflictResolution<V> {
   /** The matching taxonomy member, for traces/inspector and exhaustive handling. */
   readonly error: ConflictError;
   readonly expectedRevision: number;
-  /** Only the fields whose attempted value differs from the current authoritative value. */
+  /** Only the fields whose attempted value differs from the current authoritative value. None for a delete. */
   readonly fields: ReadonlyArray<FieldConflict<V>>;
   readonly intentId: IntentId;
+  /** What the write does. To keep a `delete` over the server's row, delete it again at `serverRevision`. */
+  readonly op: IntentOp;
   /** How far the server advanced past the base the intent was computed against (≥ 1). */
   readonly revisionGap: number;
   readonly serverRevision: number;
@@ -54,6 +57,7 @@ export function resolveConflict<V extends object>(
     change: conflict.change,
     intentId: conflict.intentId,
     entityId: conflict.entityId,
+    op: conflict.op,
     expectedRevision: conflict.expectedRevision,
     serverRevision: conflict.serverRevision,
     revisionGap: conflict.serverRevision - conflict.expectedRevision,

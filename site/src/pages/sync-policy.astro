@@ -57,6 +57,12 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   <p>
     different fields of one row still conflict, because the revision is per row.
   </p>
+  <h3 id="delete">Deleting a row</h3>
+  <ul>
+    <li>A write with <code>op</code> <code>'delete'</code> and an empty <code>change</code> hides its row at once, from every query over <code>optimisticEntity</code> and from the coordinator's <code>project</code> (<code>intent/delete.test.ts</code>). The row stays hidden while the server has not answered, and once it has accepted the delete, until the feed removes the row or sends a newer version of it.</li>
+    <li>When the server refuses the delete, or answers with a conflict, the row shows again. The entry on <code>listRejects</code> or <code>listConflicts</code> has <code>op: 'delete'</code>, so that the application can make the delete again.</li>
+    <li>Unsent edits made before the delete are sent before it, so a refused delete costs none of them. While the delete hides the row, <code>emit</code> rejects any other write to it.</li>
+  </ul>
   <h2 id="server">The server is bring-your-own</h2>
   <p>
     The package ships no server, no wire format and no transport. The application supplies:
@@ -65,6 +71,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li><code>IntentSubmitPort.submit(intent, signal)</code> (<code>intent/coordinator.ts</code>), which sends one write and returns <code>ack</code>, <code>reject</code>, <code>conflict</code> or <code>retry</code>. An <code>ack</code> states with <code>rebaseSiblings</code> whether its <code>serverRevision</code> is proven to be the revision this write produced. <code>createHttpIntentSubmitPort</code> and <code>toServerResult</code> (<code>intent/bindings.ts</code>) map HTTP statuses onto those results for a REST-style server; the table is pinned by <code>intent/bindings.test.ts</code> (<code>toServerResult</code>).</li>
     <li>A <code>SyncSource</code> (<code>sync/sync-source.ts</code>), which streams <code>upsert</code>, <code>delete</code>, <code>reset</code> and <code>snapshot-end</code> row changes into the store. Any feed that satisfies the interface works. After a <code>reset</code>, the adapter sends the snapshot's rows, then one <code>snapshot-end</code>, then the changes made since the snapshot was taken. It sends the <code>reset</code> once the server has fixed what the snapshot holds. Without <code>snapshot-end</code>, a <code>reset</code> collects no intent.</li>
     <li>A server that keeps a per-row revision, rejects a write whose expected revision is stale, and reports the revision a write produced. </li>
+    <li>For deletes, a server that takes a <code>DELETE</code> at the adapter's <code>updatePath</code> and answers 204, or another 2xx with a revision. It accepts the delete of a row that is already gone, since a 404 is a refusal.</li>
     <li>
       A server that applies each <code>intent_id</code> at most once. A write whose answer was lost, or did not say whether the write was applied, is sent again with the same <code>intent_id</code> while the page is open. The answer to the repeat depends on what became of the first one:
       <ul>
@@ -154,7 +161,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   <ul>
     <li>No automatic merge of concurrent edits; every stale write is surfaced to the application.</li>
     <li>Conflict resolution applies to a whole row; individual fields cannot be resolved separately.</li>
-    <li>A write creates or updates a row, as its <code>op</code> says. The store sends no hard delete, and a soft delete, an update that sets the deleted column, hides the row once the server's row says so.</li>
+    <li>A soft delete made as an update that sets the deleted column hides the row only once the server's row says so. A write with <code>op</code> <code>'delete'</code> hides it at once.</li>
     <li>A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read until it syncs, and a write the server had not answered is gone.</li>
     <li>Every load downloads the engine, from the browser's cache after the first, and syncs from the server. Each tab has its own database and its own sync.</li>
     <li>The package does not detect connectivity.</li>

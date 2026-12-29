@@ -32,6 +32,7 @@ type WireId = string;
  */
 export interface WireNewIntent<Table extends string = string> {
   auditLabel: string;
+  /** `{}` for a `delete`. */
   change: Record<string, unknown>;
   entityId: WireId;
   entityTable: Table;
