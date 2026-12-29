@@ -105,7 +105,7 @@ describe('popover styling: ARIA matches the plain element', () => {
     await toggle(trigger);
     expect(trigger.getAttribute('data-state')).toBe('open');
     expect(content.hidden).toBe(false);
-    expect(trigger.className).toContain('data-[state=open]:bg-surface-muted');
+    expect(trigger.className).toContain('sb:data-[state=open]:bg-surface-muted');
     await toggle(trigger);
     expect(trigger.getAttribute('data-state')).toBe('closed');
     expect(content.hidden).toBe(true);
@@ -114,7 +114,7 @@ describe('popover styling: ARIA matches the plain element', () => {
   it('the panel class sets no display, so the hidden attribute still hides a closed panel', () => {
     const { content } = mount(true);
     expect(content.hidden).toBe(true);
-    expect(content.className).not.toMatch(/(^|\s)(block|flex|grid)(\s|$)/);
+    expect(content.className).not.toMatch(/(^|\s)(?:sb:)?(block|flex|grid)(\s|$)/);
   });
 });
 

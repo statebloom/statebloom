@@ -70,10 +70,10 @@ describe('AvatarElement a11y', () => {
     const img = el.querySelector('img');
     expect(img).not.toBeNull();
     const container = img?.parentElement;
-    expect(container?.className).toContain('h-12');
-    expect(container?.className).toContain('w-12');
-    expect(container?.className).toContain('rounded-full');
-    expect(container?.className).toContain('overflow-hidden');
+    expect(container?.className).toContain('sb:h-12');
+    expect(container?.className).toContain('sb:w-12');
+    expect(container?.className).toContain('sb:rounded-full');
+    expect(container?.className).toContain('sb:overflow-hidden');
   });
 
   it('renders initials fallback with role=img and aria-label when no src but alt is meaningful', () => {
@@ -150,22 +150,22 @@ describe('AvatarElement a11y', () => {
   it('applies size classes to the container', () => {
     const el = mount({ size: 'lg' });
     const container = el.querySelector('[aria-hidden="true"]');
-    expect(container?.className).toContain('h-12');
-    expect(container?.className).toContain('w-12');
+    expect(container?.className).toContain('sb:h-12');
+    expect(container?.className).toContain('sb:w-12');
   });
 
   it('defaults to md size when not specified', () => {
     const el = mount({});
     const container = el.querySelector('[aria-hidden="true"]');
-    expect(container?.className).toContain('h-10');
-    expect(container?.className).toContain('w-10');
+    expect(container?.className).toContain('sb:h-10');
+    expect(container?.className).toContain('sb:w-10');
   });
 
   it('applies sm size classes when size=sm', () => {
     const el = mount({ size: 'sm' });
     const container = el.querySelector('[aria-hidden="true"]');
-    expect(container?.className).toContain('h-8');
-    expect(container?.className).toContain('w-8');
+    expect(container?.className).toContain('sb:h-8');
+    expect(container?.className).toContain('sb:w-8');
   });
 
   it('merges custom class via override contract', () => {

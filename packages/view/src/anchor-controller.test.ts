@@ -253,9 +253,9 @@ describe('AnchorController', () => {
       floating: () => floating,
       reference: () => reference,
     });
-    expect(floating.classList.contains('print:hidden')).toBe(false);
+    expect(floating.classList.contains('sb:print:hidden')).toBe(false);
     controller.start();
     await Promise.resolve();
-    expect(floating.classList.contains('print:hidden')).toBe(true);
+    expect(floating.classList.contains('sb:print:hidden')).toBe(true);
   });
 });

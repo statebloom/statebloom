@@ -171,10 +171,10 @@ export interface DialogHandle {
 
 // `space-y-6` between the message and the body. The actions wrap, since the footer does not scroll
 // sideways.
-const dialogBodyClass = 'space-y-6';
-const dialogActionsClass = 'flex flex-wrap justify-end gap-3';
+const dialogBodyClass = 'sb:space-y-6';
+const dialogActionsClass = 'sb:flex sb:flex-wrap sb:justify-end sb:gap-3';
 // `last:`, so that the spacing of the body stack still holds under a message that something follows.
-const dialogMessageClass = 'text-sm text-text-muted last:my-0';
+const dialogMessageClass = 'sb:text-sm sb:text-text-muted sb:last:my-0';
 
 // The `.catch` is a safety net for a caller that does not catch its own `onSelect` rejection: without
 // it a rejecting promise would be an unhandled rejection with no signal anywhere. It only logs via

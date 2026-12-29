@@ -55,9 +55,9 @@ export interface SelectTriggerClassOptions {
 
 // size → the minimum height every control of that size has, padding and type size.
 const selectTriggerSizes: Record<SelectSize, string> = {
-  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-sm`,
-  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-1 text-sm`,
-  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-1.5 text-base`,
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} sb:px-3 sb:py-0.5 sb:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} sb:px-3 sb:py-1 sb:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} sb:px-4 sb:py-1.5 sb:text-base`,
 };
 
 /** Options for `selectContentClass()`. */
@@ -85,7 +85,7 @@ export interface SelectItemClassOptions {
  * `display: inline`, so the full-width trigger has a box of its own to fill.
  */
 export function selectClass(options: SelectClassOptions = {}): string {
-  return cn('block w-full min-w-0', options.class);
+  return cn('sb:block sb:w-full sb:min-w-0', options.class);
 }
 
 /**
@@ -109,7 +109,7 @@ export function selectClass(options: SelectClassOptions = {}): string {
  */
 export function selectTriggerClass(options: SelectTriggerClassOptions = {}): string {
   return cn(
-    "flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-control border border-border-control bg-surface text-start text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none state-open:ring-focus state-open:ring-focus-ring state-open:after:translate-y-0.5 state-open:after:rotate-[225deg] state-placeholder:text-text-soft state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-disabled:border-dashed forced-colors:state-disabled:[color:GrayText]",
+    "sb:flex sb:w-full sb:min-w-0 sb:cursor-pointer sb:items-center sb:justify-between sb:gap-3 sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-start sb:text-app-fg sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:after:block sb:after:size-2 sb:after:shrink-0 sb:after:-translate-y-0.5 sb:after:rotate-45 sb:after:border-r-2 sb:after:border-b-2 sb:after:border-current sb:after:content-[''] sb:after:transition-[rotate,translate] sb:after:duration-fast sb:after:ease-standard sb:motion-reduce:after:transition-none sb:state-open:ring-focus sb:state-open:ring-focus-ring sb:state-open:after:translate-y-0.5 sb:state-open:after:rotate-[225deg] sb:state-placeholder:text-text-soft sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:state-disabled:border-dashed sb:forced-colors:state-disabled:[color:GrayText]",
     selectTriggerSizes[options.size ?? 'md'],
     options.class
   );
@@ -122,7 +122,7 @@ export function selectTriggerClass(options: SelectTriggerClassOptions = {}): str
  */
 export function selectContentClass(options: SelectContentClassOptions = {}): string {
   return cn(
-    'z-overlay max-h-60 min-w-48 overflow-auto rounded-control border border-border bg-surface py-1 text-sm text-app-fg shadow-overlay',
+    'sb:z-overlay sb:max-h-60 sb:min-w-48 sb:overflow-auto sb:rounded-control sb:border sb:border-border sb:bg-surface sb:py-1 sb:text-sm sb:text-app-fg sb:shadow-overlay',
     options.class
   );
 }
@@ -135,7 +135,7 @@ export function selectContentClass(options: SelectContentClassOptions = {}): str
  */
 export function selectItemClass(options: SelectItemClassOptions = {}): string {
   return cn(
-    `flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring state-selected:font-medium state-selected:before:border-r-2 state-selected:before:border-b-2 state-selected:before:border-current state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:data-[highlighted]:outline forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] forced-colors:state-disabled:line-through forced-colors:state-disabled:[color:GrayText]`,
+    `sb:flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:gap-2 sb:px-3 sb:py-2 sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:before:block sb:before:h-2.5 sb:before:w-1.5 sb:before:shrink-0 sb:before:-translate-y-0.5 sb:before:rotate-45 sb:before:content-[''] sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:state-selected:font-medium sb:state-selected:before:border-r-2 sb:state-selected:before:border-b-2 sb:state-selected:before:border-current sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:data-[highlighted]:outline sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] sb:forced-colors:state-disabled:line-through sb:forced-colors:state-disabled:[color:GrayText]`,
     options.class
   );
 }

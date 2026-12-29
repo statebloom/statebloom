@@ -305,7 +305,7 @@ describe('CheckboxElement a11y', () => {
   it('visually hides the label (sr-only) when hideLabel is set, while keeping the association', () => {
     const { control, el } = mount({ hideLabel: true, label: 'Subscribe' });
     const label = el.querySelector('label');
-    expect(label?.className).toContain('sr-only');
+    expect(label?.className).toContain('sb:sr-only');
     expect(control).toHaveAttribute('aria-labelledby', label!.id);
   });
 
@@ -393,7 +393,7 @@ describe('CheckboxElement — inline layout markup', () => {
   it('`rootClass` merges onto the button (the override contract)', () => {
     const { control } = mount({ rootClass: 'ring-4' });
     expect(control.className).toContain('ring-4');
-    expect(control.className).toContain('h-5 w-5'.split(' ')[0]!); // the boxBase-derived box survives
+    expect(control.className).toContain('sb:h-5 sb:w-5'.split(' ')[0]!); // the boxBase-derived box survives
   });
 });
 
@@ -441,13 +441,13 @@ describe('CheckboxElement — card layout', () => {
     const { el: mixedEl } = mount({ indeterminate: true, layout: 'card' });
     const checkedLabel = checkedEl.querySelector('label');
     const mixedLabel = mixedEl.querySelector('label');
-    expect(checkedLabel?.className).toContain('forced-colors:data-[state=checked]:border-2');
+    expect(checkedLabel?.className).toContain('sb:forced-colors:data-[state=checked]:border-2');
     expect(checkedLabel?.className).toContain(
-      'forced-colors:data-[state=checked]:[border-color:Highlight]'
+      'sb:forced-colors:data-[state=checked]:[border-color:Highlight]'
     );
-    expect(mixedLabel?.className).toContain('forced-colors:data-[state=indeterminate]:border-2');
+    expect(mixedLabel?.className).toContain('sb:forced-colors:data-[state=indeterminate]:border-2');
     expect(mixedLabel?.className).toContain(
-      'forced-colors:data-[state=indeterminate]:[border-color:Highlight]'
+      'sb:forced-colors:data-[state=indeterminate]:[border-color:Highlight]'
     );
   });
 
@@ -456,15 +456,15 @@ describe('CheckboxElement — card layout', () => {
     const label = el.querySelector('label');
     const span = el.querySelector('span[data-disabled]');
     expect(label?.className).not.toContain('opacity-');
-    expect(span?.className).toContain('data-[disabled]:text-text-muted');
+    expect(span?.className).toContain('sb:data-[disabled]:text-text-muted');
     expect(span).toHaveAttribute('data-disabled');
   });
 
   it('renders no fixed height utility on the card', () => {
     const { el } = mount({ label: 'Subscribe', layout: 'card' });
     const label = el.querySelector('label');
-    expect(label?.className).not.toMatch(/(^|\s)h-\d/);
-    expect(label?.className).not.toMatch(/(^|\s)h-\[/);
+    expect(label?.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(label?.className).not.toMatch(/(^|\s)(?:sb:)?h-\[/);
   });
 
   it('`rootClass` merges onto the CARD (the label), not the button, in card mode', () => {
@@ -478,7 +478,7 @@ describe('CheckboxElement — card layout', () => {
   it('the card shows a focus-visible ring via has-[:focus-visible] (visible on the CARD, not just the tiny box)', () => {
     const { el } = mount({ label: 'Subscribe', layout: 'card' });
     const label = el.querySelector('label');
-    expect(label?.className).toContain('has-[:focus-visible]:ring-focus');
+    expect(label?.className).toContain('sb:has-[:focus-visible]:ring-focus');
   });
 });
 

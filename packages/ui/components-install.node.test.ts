@@ -44,10 +44,10 @@ describe('the Tailwind entry', () => {
       { cwd: project, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
     );
     expect(built.status, built.stderr).toBe(0);
-    expect(hasRule(built.stdout, 'bg-success-strong')).toBe(true);
+    expect(hasRule(built.stdout, 'sb:bg-success-strong')).toBe(true);
     // `callout()`: its classes are only in its own module.
-    expect(hasRule(built.stdout, '[overflow-wrap:anywhere]')).toBe(true);
-    expect(hasRule(built.stdout, 'state-checked:bg-accent-soft')).toBe(true);
+    expect(hasRule(built.stdout, 'sb:[overflow-wrap:anywhere]')).toBe(true);
+    expect(hasRule(built.stdout, 'sb:state-checked:bg-accent-soft')).toBe(true);
   });
 
   it('is complete wherever the README prints one', () => {
@@ -96,7 +96,7 @@ describe('the Components page script', () => {
     const button = document.querySelector('button')!;
     expect(button.textContent?.trim()).toBe('Save');
     expect(button.classList).toContain('px-6');
-    expect(button.classList).not.toContain('px-4');
+    expect(button.classList).not.toContain('sb:px-4');
     expect(customElements.get('sb-date-picker')).toBeDefined();
   });
 });

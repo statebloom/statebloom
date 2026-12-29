@@ -201,7 +201,7 @@ describe('ComboboxElement a11y', () => {
       const { el, input } = mount();
       expect(status(el).getAttribute('role')).toBe('status');
       expect(status(el).getAttribute('aria-live')).toBe('polite');
-      expect(status(el).className).toContain('sr-only');
+      expect(status(el).className).toContain('sb:sr-only');
       expect(status(el).textContent?.trim()).toBe('');
       key(input, 'ArrowDown');
       expect(listbox(el)!.getAttribute('aria-label')).toBe('Assignee');

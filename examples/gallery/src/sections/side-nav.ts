@@ -18,8 +18,8 @@ export const section: GallerySection = {
     defineSideNav(); // registers <sb-side-nav>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">With groups</h3>
-        <nav class="w-full max-w-xs" aria-label="Project">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">With groups</h3>
+        <nav class="sb:w-full sb:max-w-xs" aria-label="Project">
           ${sideNav(
             {},
             html`<ul>
@@ -48,8 +48,8 @@ export const section: GallerySection = {
         </nav>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
-        <nav class="w-full max-w-xs" aria-label="Account">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
+        <nav class="sb:w-full sb:max-w-xs" aria-label="Account">
           <sb-side-nav>
             <ul>
               <li><a href="#side-nav" aria-current="page">Profile</a></li>

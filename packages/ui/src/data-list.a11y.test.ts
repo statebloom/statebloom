@@ -67,10 +67,10 @@ describe('dataList — <dl>/<dt>/<dd> structure and pairing', () => {
 describe('dataList — container query lives on a wrapper, not the <dl>', () => {
   it('the <dl> holds the grid + @min variant while a parent wrapper is the @container', () => {
     const el = mount(dataList({ items: ITEMS }));
-    expect(el.className).not.toContain('@container');
-    expect(el.className).toContain('grid-cols-1');
-    expect(el.className).toContain('@sb-sm:grid-cols-[max-content_1fr]');
-    expect(el.parentElement!.className).toContain('@container');
+    expect(el.className).not.toContain('sb:@container');
+    expect(el.className).toContain('sb:grid-cols-1');
+    expect(el.className).toContain('sb:@sb-sm:grid-cols-[max-content_1fr]');
+    expect(el.parentElement!.className).toContain('sb:@container');
   });
 });
 
@@ -120,7 +120,7 @@ describe('dataListClass — override contract', () => {
   it('lets a conflicting consumer utility deterministically win the primitive default', () => {
     const cls = dataListClass({ class: 'gap-x-2' });
     expect(cls).toContain('gap-x-2');
-    expect(cls).not.toContain('gap-x-6');
+    expect(cls).not.toContain('sb:gap-x-6');
   });
 
   it('appends a non-conflicting escape-hatch class', () => {
@@ -145,8 +145,8 @@ describe('data-list — print', () => {
     const cells = el.querySelectorAll('dt, dd');
     expect(cells).toHaveLength(3);
     // a term never ends a page apart from its value
-    expect(el.querySelector('dt')?.classList.contains('print:break-after-avoid')).toBe(true);
+    expect(el.querySelector('dt')?.classList.contains('sb:print:break-after-avoid')).toBe(true);
     for (const cell of cells)
-      expect(cell.classList.contains('print:break-inside-avoid')).toBe(true);
+      expect(cell.classList.contains('sb:print:break-inside-avoid')).toBe(true);
   });
 });

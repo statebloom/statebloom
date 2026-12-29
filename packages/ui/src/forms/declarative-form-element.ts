@@ -912,7 +912,7 @@ export class DeclarativeFormElement
     return html`
       <form
         autocomplete=${this.secretNames === undefined ? nothing : 'off'}
-        class="space-y-4 @container"
+        class="sb:space-y-4 sb:@container"
         data-testid=${this.currentConfiguration.testId ?? nothing}
         id=${this.currentConfiguration.formId ?? nothing}
         novalidate
@@ -932,7 +932,9 @@ export class DeclarativeFormElement
   }
 
   #actionsTemplate(disabled: boolean, busy: 'true' | undefined): TemplateResult {
-    return html`<div class="flex flex-col gap-2 pt-4 @sb-md:flex-row @sb-md:justify-end">
+    return html`<div
+      class="sb:flex sb:flex-col sb:gap-2 sb:pt-4 sb:@sb-md:flex-row sb:@sb-md:justify-end"
+    >
       ${
         this.currentConfiguration.hideCancel
           ? nothing
@@ -986,7 +988,7 @@ export class DeclarativeFormElement
       return nothing;
     }
     return html`<p
-      class="text-xs text-text-muted last:my-0"
+      class="sb:text-xs sb:text-text-muted sb:last:my-0"
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.hint`}
       id=${this.#fieldHintId(field.name)}
     >
@@ -1023,7 +1025,7 @@ export class DeclarativeFormElement
       return nothing;
     }
     return html`<p
-      class=${`${formClasses.invalidText} last:my-0`}
+      class=${`${formClasses.invalidText} sb:last:my-0`}
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.error`}
       id=${this.fieldErrorId(field.name)}
     >
@@ -1074,10 +1076,10 @@ export class DeclarativeFormElement
     if (field.kind === 'checkbox') {
       return html`
         <label
-          class="flex items-center gap-2 any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)] ${formClasses.label}"
+          class="sb:flex sb:items-center sb:gap-2 sb:any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)] ${formClasses.label}"
         >
           <input
-            class="m-0"
+            class="sb:m-0"
             aria-disabled=${ifDefined(busy)}
             aria-readonly=${ifDefined(readOnly)}
             aria-required=${ifDefined(required)}
@@ -1100,23 +1102,23 @@ export class DeclarativeFormElement
     if (field.kind === 'checkboxes') {
       const selected = Array.isArray(value) ? value : [];
       return html`
-        <fieldset class="mx-0 space-y-2 border-0 p-0" ?disabled=${disabled}>
-          <legend class=${`${formClasses.label} p-0`}>
+        <fieldset class="sb:mx-0 sb:space-y-2 sb:border-0 sb:p-0" ?disabled=${disabled}>
+          <legend class=${`${formClasses.label} sb:p-0`}>
             ${field.label}${groupRequiredMarker(
               field.required,
               field.requiredLabel ?? this.text.required
             )}
           </legend>
           <div
-            class="grid grid-cols-2 gap-2 rounded-[var(--sb-radius-sm)] border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)] p-3"
+            class="sb:grid sb:grid-cols-2 sb:gap-2 sb:rounded-[var(--sb-radius-sm)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface-muted)] sb:p-3"
           >
             ${field.options.map(
               (option) => html`
                 <label
-                  class="flex items-center gap-2 text-sm font-mono any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]"
+                  class="sb:flex sb:items-center sb:gap-2 sb:text-sm sb:font-mono sb:any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]"
                 >
                   <input
-                    class="m-0"
+                    class="sb:m-0"
                     aria-disabled=${ifDefined(busy)}
                     aria-readonly=${ifDefined(readOnly)}
                     .checked=${selected.includes(option.value)}
@@ -1154,7 +1156,7 @@ export class DeclarativeFormElement
         testId: field.testId,
       };
       if (field.kind === 'number') {
-        return html`<div class="space-y-2">
+        return html`<div class="sb:space-y-2">
           ${numberInput({
             ...shared,
             formatOptions: field.formatOptions,
@@ -1172,7 +1174,7 @@ export class DeclarativeFormElement
         onInput: (next: string) => this.updateDraft({ [field.name]: next }),
         value: typeof value === 'string' ? value : '',
       };
-      return html`<div class="space-y-2">
+      return html`<div class="sb:space-y-2">
         ${
           field.kind === 'input'
             ? input({
@@ -1195,7 +1197,7 @@ export class DeclarativeFormElement
       required: field.required,
     });
     return html`
-      <div class="space-y-2">
+      <div class="sb:space-y-2">
         ${label}
         <select
           aria-disabled=${ifDefined(busy)}

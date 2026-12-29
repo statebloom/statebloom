@@ -17,14 +17,14 @@ describe('skipLink', () => {
 
   it('is hidden until focused (visuallyHiddenClass focusable mode)', () => {
     const link = skipLink({ href: '#main-content', label: 'Skip to content' });
-    expect(link.className).toContain('sr-only');
-    expect(link.className).toContain('focus:not-sr-only');
+    expect(link.className).toContain('sb:sr-only');
+    expect(link.className).toContain('sb:focus:not-sr-only');
   });
 
   it('exposes the same focus-indicator contract as other StateBloom controls', () => {
     const link = skipLink({ href: '#main-content', label: 'Skip to content' });
-    expect(link.className).toContain('focus-visible:ring-focus');
-    expect(link.className).toContain('focus-visible:ring-focus-ring');
+    expect(link.className).toContain('sb:focus-visible:ring-focus');
+    expect(link.className).toContain('sb:focus-visible:ring-focus-ring');
   });
 
   it('appends a consumer `class` override last (§2522 override contract)', () => {

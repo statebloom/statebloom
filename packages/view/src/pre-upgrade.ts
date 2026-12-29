@@ -93,6 +93,9 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   toggle: [],
 };
 
+/** A declaration whose room depends on `box-sizing`. */
+const BOXED = /^(?:border|padding)/;
+
 /**
  * The stylesheet for `elements` under a tag prefix. Space is reserved in the `statebloom.base` layer
  * with no specificity, so any rule of the application wins. A popup is hidden with an animation:
@@ -127,8 +130,12 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
             ? `${selector}${part}`
             : `:where(${host} ${part}:not([hidden]))`;
         }
+        // The page sets no `box-sizing`, and the class that will is not there yet.
+        const boxed = rule.style.some((line) => BOXED.test(line))
+          ? [...new Set(['box-sizing: border-box', ...rule.style])]
+          : rule.style;
         (below?.reserved ?? (rule.coarse ? coarse : reserved)).push(
-          [`    ${selector} {`, ...rule.style.map((line) => `      ${line};`), '    }'].join('\n')
+          [`    ${selector} {`, ...boxed.map((line) => `      ${line};`), '    }'].join('\n')
         );
       }
     }

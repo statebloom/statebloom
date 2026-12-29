@@ -33,7 +33,7 @@ export const section: GallerySection = {
     const layout = signal<readonly string[]>(['bold']);
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
           Single, with a disabled segment (pressing the pressed one clears it)
         </h3>
         <sb-toggle-group
@@ -51,7 +51,7 @@ export const section: GallerySection = {
         ${readout('Current value', () => range() || '(none)')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Multiple</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Multiple</h3>
         <sb-toggle-group
           aria-label="Text style"
           class=${segmentedControlClass()}
@@ -66,7 +66,7 @@ export const section: GallerySection = {
         ${readout('Pressed', () => (layout().length > 0 ? layout().join(', ') : '(none)'))}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled group</h3>
         <sb-toggle-group
           aria-label="View"
           class=${segmentedControlClass()}

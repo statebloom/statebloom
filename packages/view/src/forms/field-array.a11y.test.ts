@@ -68,8 +68,8 @@ describe('fieldArray — group structure', () => {
     // stacked/labelled control does not pull the Remove button up to the label, which `items-start`
     // would do.
     const row = el.querySelector<HTMLButtonElement>('button[aria-label^="Remove"]')!.parentElement!;
-    expect(row.className).toContain('items-center');
-    expect(row.className).not.toContain('items-start');
+    expect(row.className).toContain('sb:items-center');
+    expect(row.className).not.toContain('sb:items-start');
   });
 
   it('renders zero rows and still shows the Add button when items is empty', () => {

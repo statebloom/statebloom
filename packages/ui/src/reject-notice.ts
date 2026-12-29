@@ -113,7 +113,7 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
 
 /** What `<sb-reject-notice>` takes: its properties and the shared options of `rejectNotice()`. */
 export const rejectNoticeDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   messages: rejectNoticeText,
   properties: {
     /** Every write to list, in order. */
@@ -135,20 +135,20 @@ export const rejectNoticeDeclaration = /* @__PURE__ */ declareElement({
 });
 
 const itemBase =
-  'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border p-3 text-sm focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'sb:flex sb:flex-wrap sb:items-center sb:gap-x-3 sb:gap-y-2 sb:rounded-control sb:border sb:p-3 sb:text-sm sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface';
 
 // A dotted or a dashed border under forced colors: the two backgrounds collapse to one system color
 // there, and the border style is not color-adjusted, so the two reasons stay apart.
 const itemReasons: Record<RejectNoticeReason, string> = {
   refused:
-    'border-danger-soft-border bg-danger-soft text-danger-soft-text forced-colors:border-dotted',
+    'sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text sb:forced-colors:border-dotted',
   unanswered:
-    'border-warning-soft-border bg-warning-soft text-warning-soft-text forced-colors:border-dashed',
+    'sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text sb:forced-colors:border-dashed',
 };
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
 export function rejectNoticeClass(options: { readonly class?: string | undefined } = {}): string {
-  return cn('flex flex-col focus:outline-hidden', options.class);
+  return cn('sb:flex sb:flex-col sb:focus:outline-hidden', options.class);
 }
 
 /** Compose the resolved class string for one listed write (exported for callers and tests). */
@@ -294,10 +294,10 @@ function noticeItem<R extends RejectNoticeReject>(
     data-reject-id=${reject.intentId}
     data-reason=${reason}
   >
-    <p id=${textId} class="m-0 min-w-0 grow basis-64">
+    <p id=${textId} class="sb:m-0 sb:min-w-0 sb:grow sb:basis-64">
       ${options.describe?.(reject) ?? messages[reason]}
     </p>
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="sb:flex sb:flex-wrap sb:items-center sb:gap-2">
       ${button(
         {
           attrs: { 'aria-describedby': textId },
@@ -357,7 +357,7 @@ export function rejectNotice<R extends RejectNoticeReject>(
       rejects.length === 0
         ? nothing
         : // No stylesheet reset ships with the package, so the list clears its own margin and indent.
-          html`<ul class="m-0 flex flex-col gap-2 p-0" aria-label=${messages.label}>
+          html`<ul class="sb:m-0 sb:flex sb:flex-col sb:gap-2 sb:p-0" aria-label=${messages.label}>
             ${keyedRepeat(
               rejects,
               (reject) => reject.intentId,

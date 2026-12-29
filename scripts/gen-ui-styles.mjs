@@ -9,11 +9,14 @@
 // file). A file regenerated that way would drop the banner and disagree with the drift gate's own
 // (oxfmt-formatted) comparison target.
 //
+// The entry names no content source either: this script hands Tailwind the `sb:` classes the components
+// use (scripts/lib/component-classes.mjs), so that no other word of their source becomes a rule.
+//
 // This wrapper does the complete job in one command: generate (capturing @tailwindcss/cli's
 // stdout rather than letting it write styles.css directly; see below), apply the shared
-// `applyLayeredThemeCascade` transform, prepend the banner (skipped if already present, so running
+// `applyLayeredThemeCascade` and `ownKeyframes` transforms, prepend the banner (skipped if already present, so running
 // it twice never double-prepends), then format. Run via `pnpm --filter @statebloom/ui run
-// gen:styles`, which sets cwd to packages/ui; hence the relative `styles.entry.css` path below.
+// gen:styles`, which sets cwd to packages/ui, where `styles.css` is written.
 //
 // `--stdout` (invoked by `gen:styles:stdout`, which `pnpm run check:ui-styles-drift` uses as the
 // pre-formatting half of its comparison) shares the same generate-then-transform code path and
@@ -24,8 +27,14 @@
 // would regenerate styles.css correctly while the drift gate compared against untransformed output
 // and failed on a correctly generated file.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
+import { classRuns, componentCode } from './lib/component-classes.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const BANNER = `/*
  * @statebloom/ui — no-build island stylesheet. GENERATED FILE — DO NOT EDIT.
@@ -94,6 +103,24 @@ function applyLayeredThemeCascade(css) {
   }, css);
 }
 
+/**
+ * Give the keyframes names of our own. Keyframes have one namespace per page and Tailwind writes them
+ * outside every layer, so its `spin` and `pulse` would replace a host page's (#1028). Throws when a name
+ * is new, so that it gets one too.
+ */
+function ownKeyframes(css) {
+  const names = [...css.matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name);
+  return names.reduce((text, name) => {
+    const use = new RegExp(`(--animate-${name}:\\s*)${name}(?=\\s)`, 'g');
+    if ((text.match(use) ?? []).length !== 1) {
+      throw new Error(`ownKeyframes: expected one \`--animate-${name}: ${name} …\` in the output.`);
+    }
+    return text
+      .replaceAll(use, `$1sb-${name}`)
+      .replace(`@keyframes ${name}`, `@keyframes sb-${name}`);
+  }, css);
+}
+
 /** Run a command with inherited stdio (progress/errors visible); throw on non-zero exit. */
 function runInherit(cmd, args) {
   const result = spawnSync(cmd, args, { stdio: 'inherit' });
@@ -119,8 +146,22 @@ const { values: flags } = parseCliArgsOrExit(
 );
 const stdoutMode = flags.stdout === true;
 
-const rawCss = runCaptureStdout('tailwindcss', ['-i', 'styles.entry.css', '-o', '-']);
-const layeredCss = applyLayeredThemeCascade(rawCss);
+/** Tailwind's output for the entry and the classes of the components. */
+function compile() {
+  const dir = mkdtempSync(join(tmpdir(), 'statebloom-ui-styles-'));
+  try {
+    writeFileSync(join(dir, 'classes.txt'), classRuns(componentCode(ROOT)));
+    writeFileSync(
+      join(dir, 'entry.css'),
+      `@import ${JSON.stringify(join(ROOT, 'packages/ui/styles.entry.css'))};\n@source './classes.txt';\n`
+    );
+    return runCaptureStdout('tailwindcss', ['-i', join(dir, 'entry.css'), '-o', '-']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const layeredCss = ownKeyframes(applyLayeredThemeCascade(compile()));
 
 if (stdoutMode) {
   process.stdout.write(layeredCss);

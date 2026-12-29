@@ -1,9 +1,9 @@
 /*
  * The skip link (added by src/app.ts) is hidden until it has focus. This scaffold ships no
- * stylesheet library, so this rule stands in for the `sr-only` utility the link's class names. With
- * Tailwind in the project, delete it.
+ * stylesheet library, so this rule stands in for the `sb:sr-only` class of the link. With
+ * `@statebloom/ui` in the project, delete it.
  */
-.sr-only:not(:focus) {
+.sb\:sr-only:not(:focus) {
   position: absolute;
   width: 1px;
   height: 1px;

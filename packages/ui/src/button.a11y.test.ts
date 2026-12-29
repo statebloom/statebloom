@@ -75,8 +75,8 @@ describe('button — loading state', () => {
     expect(btn.getAttribute('aria-disabled')).toBe('true');
     expect(btn.hasAttribute('disabled')).toBe(false);
     expect(btn.disabled).toBe(false);
-    expect(btn.className).toContain('pointer-events-none');
-    expect(btn.querySelector('.animate-spin')).not.toBeNull();
+    expect(btn.className).toContain('sb:pointer-events-none');
+    expect(btn.querySelector(String.raw`.sb\:animate-spin`)).not.toBeNull();
     // The original label stays in the DOM (inside an opacity-0 wrapper) so the button's content
     // reserves the same width as the loaded state: no layout shift.
     expect(btn.textContent?.trim()).toBe('Save');
@@ -93,7 +93,7 @@ describe('button — loading state', () => {
     const btn = mount(button({}, 'Save'));
     expect(btn.hasAttribute('aria-busy')).toBe(false);
     expect(btn.hasAttribute('aria-disabled')).toBe(false);
-    expect(btn.querySelector('.animate-spin')).toBeNull();
+    expect(btn.querySelector(String.raw`.sb\:animate-spin`)).toBeNull();
   });
 });
 
@@ -142,18 +142,18 @@ describe('button — DOM event handlers', () => {
 describe('buttonClass — icon gap convention', () => {
   it('includes a consistent gap utility alongside the flex layout', () => {
     const cls = buttonClass({});
-    expect(cls).toContain('gap-2');
+    expect(cls).toContain('sb:gap-2');
     expect(cls).toContain('inline-flex');
-    expect(cls).toContain('items-center');
-    expect(cls).toContain('justify-center');
+    expect(cls).toContain('sb:items-center');
+    expect(cls).toContain('sb:justify-center');
   });
 });
 
 describe('buttonClass — variant/size/tone mapping (bridged @theme utilities only)', () => {
   it('defaults to primary/md/accent, a filled accent button', () => {
     const cls = buttonClass({});
-    expect(cls).toContain('bg-accent-strong');
-    expect(cls).toContain('text-accent-contrast');
+    expect(cls).toContain('sb:bg-accent-strong');
+    expect(cls).toContain('sb:text-accent-contrast');
     expect(cls).toBe(buttonClass({ size: 'md', tone: 'accent', variant: 'primary' }));
   });
 
@@ -162,9 +162,9 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
   });
 
   it('maps each variant to its weight for the neutral tone', () => {
-    expect(buttonClass({ variant: 'ghost' })).toContain('bg-transparent');
-    expect(buttonClass({ variant: 'outline' })).toContain('border-border-strong');
-    expect(buttonClass({ variant: 'subtle' })).toContain('bg-surface-muted');
+    expect(buttonClass({ variant: 'ghost' })).toContain('sb:bg-transparent');
+    expect(buttonClass({ variant: 'outline' })).toContain('sb:border-border-strong');
+    expect(buttonClass({ variant: 'subtle' })).toContain('sb:bg-surface-muted');
   });
 
   // Low-emphasis variants must stay visually distinct: `subtle` carries a neutral
@@ -172,19 +172,23 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
   // `border-border-strong`/`-soft-border`), and `disabled` explicitly drops any border rather than
   // relying on the opacity fade alone.
   it('gives subtle a neutral border-control edge, distinct from outline’s tone-colored border', () => {
-    expect(buttonClass({ variant: 'subtle' })).toContain('border-border-control');
-    expect(buttonClass({ variant: 'subtle', tone: 'info' })).toContain('border-border-control');
-    expect(buttonClass({ variant: 'subtle', tone: 'success' })).toContain('border-border-control');
-    expect(buttonClass({ variant: 'subtle', tone: 'warning' })).toContain('border-border-control');
+    expect(buttonClass({ variant: 'subtle' })).toContain('sb:border-border-control');
+    expect(buttonClass({ variant: 'subtle', tone: 'info' })).toContain('sb:border-border-control');
+    expect(buttonClass({ variant: 'subtle', tone: 'success' })).toContain(
+      'sb:border-border-control'
+    );
+    expect(buttonClass({ variant: 'subtle', tone: 'warning' })).toContain(
+      'sb:border-border-control'
+    );
     expect(buttonClass({ variant: 'subtle', tone: 'destructive' })).toContain(
-      'border-border-control'
+      'sb:border-border-control'
     );
   });
 
   it('drops any border on disabled regardless of variant', () => {
-    expect(buttonClass({})).toContain('disabled:border-transparent');
-    expect(buttonClass({ variant: 'outline' })).toContain('disabled:border-transparent');
-    expect(buttonClass({ variant: 'subtle' })).toContain('disabled:border-transparent');
+    expect(buttonClass({})).toContain('sb:disabled:border-transparent');
+    expect(buttonClass({ variant: 'outline' })).toContain('sb:disabled:border-transparent');
+    expect(buttonClass({ variant: 'subtle' })).toContain('sb:disabled:border-transparent');
   });
 
   it('keeps outline/ghost/subtle/disabled-outline distinct by border-related classes for the neutral tone', () => {
@@ -197,19 +201,19 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
     const tokensOf = (cls: string) => cls.split(/\s+/);
 
     // outline: tone-colored border, no background tint at rest
-    expect(tokensOf(outline)).toContain('border-border-strong');
-    expect(tokensOf(outline)).not.toContain('border-border-control');
-    expect(tokensOf(outline)).not.toContain('bg-surface-muted');
+    expect(tokensOf(outline)).toContain('sb:border-border-strong');
+    expect(tokensOf(outline)).not.toContain('sb:border-border-control');
+    expect(tokensOf(outline)).not.toContain('sb:bg-surface-muted');
 
     // ghost: no border at all, no background tint at rest
-    expect(tokensOf(ghost)).not.toContain('border-border-strong');
-    expect(tokensOf(ghost)).not.toContain('border-border-control');
-    expect(tokensOf(ghost)).not.toContain('bg-surface-muted');
+    expect(tokensOf(ghost)).not.toContain('sb:border-border-strong');
+    expect(tokensOf(ghost)).not.toContain('sb:border-border-control');
+    expect(tokensOf(ghost)).not.toContain('sb:bg-surface-muted');
 
     // subtle: neutral border-control edge + background tint at rest
-    expect(tokensOf(subtle)).toContain('border-border-control');
-    expect(tokensOf(subtle)).not.toContain('border-border-strong');
-    expect(tokensOf(subtle)).toContain('bg-surface-muted');
+    expect(tokensOf(subtle)).toContain('sb:border-border-control');
+    expect(tokensOf(subtle)).not.toContain('sb:border-border-strong');
+    expect(tokensOf(subtle)).toContain('sb:bg-surface-muted');
 
     // all three differ from one another
     expect(outline).not.toBe(ghost);
@@ -228,31 +232,33 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
     ] as const) {
       for (const variant of ['primary', 'outline', 'ghost', 'subtle'] as const) {
         const tokens = buttonClass({ tone, variant }).split(/\s+/);
-        const rest = tokens.find((t) => t.startsWith('bg-'));
-        const hover = tokens.find((t) => t.startsWith('hover:bg-'));
+        const rest = tokens.find((t) => t.startsWith('sb:bg-'));
+        const hover = tokens.find((t) => t.startsWith('sb:hover:bg-'));
         expect(hover, `${tone} ${variant}`).toBeDefined();
-        expect(hover?.slice('hover:'.length), `${tone} ${variant}`).not.toBe(rest);
+        expect(hover?.replace('hover:', ''), `${tone} ${variant}`).not.toBe(rest);
         // The pressed state: a background for touch screens (no hover there) and the shift.
         expect(
-          tokens.some((t) => t.startsWith('active:bg-')),
+          tokens.some((t) => t.startsWith('sb:active:bg-')),
           `${tone} ${variant}`
         ).toBe(true);
-        expect(tokens, `${tone} ${variant}`).toContain('active:translate-y-px');
+        expect(tokens, `${tone} ${variant}`).toContain('sb:active:translate-y-px');
       }
     }
   });
 
   it('destructive tone uses the destructive token family', () => {
-    expect(buttonClass({ tone: 'destructive' })).toContain('bg-destructive');
+    expect(buttonClass({ tone: 'destructive' })).toContain('sb:bg-destructive');
     expect(buttonClass({ tone: 'destructive', variant: 'ghost' })).toContain(
-      'text-destructive-soft-text'
+      'sb:text-destructive-soft-text'
     );
   });
 
   it('info tone uses the real info token family (not the accent-soft borrow)', () => {
-    expect(buttonClass({ tone: 'info' })).toContain('bg-info-strong');
-    expect(buttonClass({ tone: 'info', variant: 'outline' })).toContain('border-info-soft-border');
-    expect(buttonClass({ tone: 'info', variant: 'ghost' })).toContain('text-info-soft-text');
+    expect(buttonClass({ tone: 'info' })).toContain('sb:bg-info-strong');
+    expect(buttonClass({ tone: 'info', variant: 'outline' })).toContain(
+      'sb:border-info-soft-border'
+    );
+    expect(buttonClass({ tone: 'info', variant: 'ghost' })).toContain('sb:text-info-soft-text');
   });
 
   it('appends escape-hatch class last', () => {
@@ -265,7 +271,7 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
   it('lets a conflicting consumer utility deterministically win the primitive default', () => {
     const cls = buttonClass({ class: 'px-8' });
     expect(cls).toContain('px-8');
-    expect(cls).not.toContain('px-4');
+    expect(cls).not.toContain('sb:px-4');
   });
 });
 

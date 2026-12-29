@@ -36,7 +36,7 @@ export type EmptyStateHeadingLevel = 2 | 3 | 4 | 5 | 6;
 /** What `<sb-empty-state>` takes: its attributes, its properties and the shared options of
  * `emptyState()`. */
 export const emptyStateDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The title, as a heading. An attribute takes text; the property also takes a template or a
      * DOM element. */
@@ -83,18 +83,20 @@ export interface EmptyStateOptions extends Omit<
 }
 
 const emptyStateBase =
-  'flex flex-col items-center justify-center border border-dashed border-border rounded-surface bg-surface text-center';
+  'sb:flex sb:flex-col sb:items-center sb:justify-center sb:border sb:border-dashed sb:border-border sb:rounded-surface sb:bg-surface sb:text-center';
 
 const emptyStateSizes: Record<EmptyStateSize, string> = {
-  lg: 'p-12',
-  sm: 'p-6',
+  lg: 'sb:p-12',
+  sm: 'sb:p-6',
 };
 
+const descriptionClass = 'sb:m-0 sb:text-sm sb:text-text-muted sb:max-w-[60ch] sb:text-start';
+
 const titleClasses: Record<EmptyStateSize, string> = {
-  lg: 'mt-0 mb-2 text-lg font-semibold text-app-fg',
+  lg: 'sb:mt-0 sb:mb-2 sb:text-lg sb:font-semibold sb:text-app-fg',
   // Upright, in the muted (not soft) text tone: easier to scan than italic soft text, and
   // consistent with `lg`'s upright title.
-  sm: 'm-0 text-sm font-normal text-text-muted',
+  sm: 'sb:m-0 sb:text-sm sb:font-normal sb:text-text-muted',
 };
 
 /** Compose the resolved class string for an empty state (exported for callers and tests). */
@@ -152,7 +154,7 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
     data-testid=${testId ?? nothing}
     ${ref(options.announce ? announcesContent(ANNOUNCED_PARTS) : undefined)}
   >
-    ${icon ? html`<div class="mb-4 opacity-40">${icon}</div>` : nothing}
+    ${icon ? html`<div class="sb:mb-4 sb:opacity-40">${icon}</div>` : nothing}
     ${emptyStateHeading(headingLevel, titleClasses[size], heading)}
     ${
       // The container keeps `text-center` (the title and action want it), but a description
@@ -164,11 +166,9 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
       // Applied unconditionally, not gated on `size`: `description` renders outside any size check,
       // and `sm` call sites pass descriptions too, so there is no size for which an unbounded
       // center-set description is the desired result.
-      description
-        ? html`<p class="m-0 text-sm text-text-muted max-w-[60ch] text-start">${description}</p>`
-        : nothing
+      description ? html`<p class=${descriptionClass}>${description}</p>` : nothing
     }
-    ${action ? html`<div class="mt-4">${action}</div>` : nothing}
+    ${action ? html`<div class="sb:mt-4">${action}</div>` : nothing}
   </div>`;
 }
 

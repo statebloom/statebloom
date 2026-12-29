@@ -76,7 +76,7 @@ const region = () => html\`
   \${at('checkbox-card', checkbox({ label: 'Accept', layout: 'card' }))}
   \${at('radio-card', html\`<div role="radio" aria-checked="false" class=\${radioCardClass()}>Plan</div>\`)}
   \${at('segment', html\`<button class=\${segmentedItemClass()}>Day</button>\`)}
-  \${at('tab', html\`<sb-tabs label="Views" value="all" .tabClass=\${'px-3 py-1.5 text-sm'} .tabs=\${[{ content: 'All', id: 'all-tab', value: 'all' }]}></sb-tabs>\`)}
+  \${at('tab', html\`<sb-tabs label="Views" value="all" .tabClass=\${'sb:px-3 sb:py-1.5 sb:text-sm'} .tabs=\${[{ content: 'All', id: 'all-tab', value: 'all' }]}></sb-tabs>\`)}
   \${at('accordion', html\`<div role="button" class=\${accordionTriggerClass()}>Shipping</div>\`)}
   \${at('menu-trigger', html\`<button class=\${menuTriggerClass()}>Actions</button>\`)}
   \${at('menu-item', html\`<button class=\${menuItemClass()}>Rename</button>\`)}

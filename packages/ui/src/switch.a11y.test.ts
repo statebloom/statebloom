@@ -134,7 +134,7 @@ describe('<sb-switch>, attribute form', () => {
 
   it('hides its label from sight only', () => {
     const { control, el } = mount('<sb-switch label="Dark mode" hide-label></sb-switch>');
-    expect(el.querySelector('label')!.className).toContain('sr-only');
+    expect(el.querySelector('label')!.className).toContain('sb:sr-only');
     expect(page.getByRole('switch', { name: 'Dark mode' }).elements()).toEqual([control]);
   });
 

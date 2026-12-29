@@ -107,6 +107,9 @@ the generic layer is portable and the styled layer is overridable without specif
    **token name is the utility name**: `--color-success-soft` → `bg-success-soft`/`text-success-soft`,
    `--spacing` → `p-2`, `--text-lg` → `text-lg`. This is the concrete mechanism that makes the naming spine real in CSS. The arbitrary
    form `bg-[color:var(--sb-accent-strong)]` resolves to the same property and remains valid.
+   **In a primitive, write every utility with `sb:` in front** (`sb:bg-success-soft`, `sb:hover:underline`;
+   ADR-0046 §7). This guide leaves the prefix out where it speaks of a utility. `styles.css` has no rule
+   for a class without it, and `check:design-tokens` fails on one.
 2. **OKLCH color tokens.** Tokens are authored in OKLCH (Tailwind v4's default color space) for perceptual
    uniformity and clean dark-mode / theme derivation.
 3. **Explicit cascade layers.** One ordered `@layer` declaration governs precedence so consumer overrides always
@@ -238,16 +241,15 @@ append:
 
 - The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; your app loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
   consumer utility **deterministically beats** the primitive's own default: `button({ class: 'px-8' })`
-  drops the built-in `px-4`, rather than emitting both and leaving the winner to fragile generated-CSS
-  source order. Non-conflicting extras are simply appended.
+  drops the built-in `sb:px-4`, rather than emitting both. Non-conflicting extras are simply appended.
 - That class-string merge is the whole guarantee for an adopter running their own Tailwind build, and it
-  holds under three conditions. The merge entry is loaded (without it both classes stay and CSS source
-  order picks the winner). The consumer class compiles to a rule: a Tailwind build scanning the adopter's
+  holds under two conditions. Without the merge entry both classes stay and the consumer's still wins,
+  because the rule of an `sb:` class has no specificity. The consumer class compiles to a rule: a Tailwind build scanning the adopter's
   sources generates it, but the island stylesheet (`styles.css`) is a closed set of the classes the
-  primitives use, so there a `class: 'px-10'` adds nothing. And the default it replaces is not keyed to a
-  state: `tailwind-merge` replaces `bg-surface` with a consumer `bg-accent-soft`, but a
-  `data-[state=checked]:bg-…` default (specificity 0-2-0) still beats a plain consumer class (0-1-0)
-  while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). An
+  primitives use, so there a `class: 'px-10'` adds nothing. The default it replaces is not keyed to a
+  state: `tailwind-merge` replaces `sb:bg-surface` with a consumer `bg-accent-soft`, but a
+  `sb:data-[state=checked]:bg-…` default is as specific as a plain consumer class and comes later, so it wins
+  while the state holds; override it with the same variant (`data-[state=checked]:bg-…`). An
   application may also declare its own order, such as `@layer tokens, base, primitives, app, overrides`
   (`overrides` last); a scaffolded project declares no layers of its own.
 - The island stylesheet's override path is plain CSS. Its utilities sit in `@layer

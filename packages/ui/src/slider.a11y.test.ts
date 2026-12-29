@@ -162,7 +162,7 @@ describe('SliderElement a11y', () => {
   it('carries a forced-colors outline treatment keyed off data-[dragging] on the thumb class', () => {
     const { thumb } = mount({ max: 100, min: 0, value: 40 });
     const cls = thumb.getAttribute('class') ?? '';
-    expect(cls).toContain('forced-colors:data-[dragging]:outline');
+    expect(cls).toContain('sb:forced-colors:data-[dragging]:outline');
     expect(cls).toContain('[outline-color:Highlight]');
     expect(cls).not.toContain('forced-color-adjust');
   });
@@ -406,7 +406,7 @@ describe('SliderElement marks/ticks', () => {
     });
     const wrapper = el.querySelector('[data-slider-marks]');
     expect(wrapper).toHaveAttribute('aria-hidden', 'true');
-    expect(wrapper?.className).toContain('pointer-events-none');
+    expect(wrapper?.className).toContain('sb:pointer-events-none');
 
     const marks = el.querySelectorAll<HTMLElement>('[data-slider-mark]');
     expect(marks).toHaveLength(3);
@@ -667,7 +667,7 @@ describe('SliderElement class override', () => {
   it('a conflicting consumer class replaces the track default, single and range', () => {
     for (const { track } of [mount({ rootClass: 'h-3' }), mountRange({ rootClass: 'h-3' })]) {
       expect(track.classList.contains('h-3')).toBe(true);
-      expect(track.classList.contains('h-2')).toBe(false);
+      expect(track.classList.contains('sb:h-2')).toBe(false);
     }
   });
 });
@@ -725,7 +725,7 @@ describe('from HTML alone', () => {
     const input = document.querySelector('input')!;
     expect(page.getByRole('slider', { exact: true, name: 'Volume' }).element()).toBe(input);
     expect(input.getAttribute('aria-describedby')).toBe('d');
-    expect(input.classList).toContain('h-6');
+    expect(input.classList).toContain('sb:h-6');
     el.valueText = (value) => `${value} percent`;
     await el.updateComplete;
     expect(input.getAttribute('aria-valuetext')).toBe('40 percent');

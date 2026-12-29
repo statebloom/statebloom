@@ -154,7 +154,7 @@ export const section: GallerySection = {
       list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
     });
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Click a row or Tab into the grid, then use the keys below
       </h3>
       ${grid}
@@ -162,7 +162,7 @@ export const section: GallerySection = {
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         As an element, with a checkbox for each row
       </h3>
       ${elementDemo()}

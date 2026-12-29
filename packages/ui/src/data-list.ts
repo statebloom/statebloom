@@ -43,7 +43,7 @@ export interface DataListItem {
 
 /** What `<sb-data-list>` takes: its property and the shared options of `dataList()`. */
 export const dataListDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   properties: {
     /** The ordered term/value pairs. An empty array renders a valid, empty `<dl>`. */
     items: undefined as readonly DataListItem[] | undefined,
@@ -67,14 +67,16 @@ export interface DataListOptions extends FactoryOptions<typeof dataListDeclarati
 // not the viewport (design_system_authoring.md §2.4); `26rem` is `pagination.ts`'s threshold. A
 // container query matches only descendants of the container, so the container must not be the `<dl>`
 // itself (as in `item.ts`).
-const wrapperClass = '@container';
-const dlBase = 'm-0 grid grid-cols-1 gap-x-6 gap-y-2 @sb-sm:grid-cols-[max-content_1fr]';
+const wrapperClass = 'sb:@container';
+const dlBase =
+  'sb:m-0 sb:grid sb:grid-cols-1 sb:gap-x-6 sb:gap-y-2 sb:@sb-sm:grid-cols-[max-content_1fr]';
 // `print:break-inside-avoid` on every `<dt>`/`<dd>`: a term or value is never split across printed
 // pages (the rows are direct grid children, so each cell is the unit that can be kept whole).
 // `print:break-after-avoid` on the `<dt>` keeps a term on the same page as its first value.
 const dtClass =
-  'text-sm font-medium text-text-muted print:break-inside-avoid print:break-after-avoid @sb-sm:col-start-1';
-const ddClass = 'm-0 text-sm text-app-fg print:break-inside-avoid @sb-sm:col-start-2';
+  'sb:text-sm sb:font-medium sb:text-text-muted sb:print:break-inside-avoid sb:print:break-after-avoid sb:@sb-sm:col-start-1';
+const ddClass =
+  'sb:m-0 sb:text-sm sb:text-app-fg sb:print:break-inside-avoid sb:@sb-sm:col-start-2';
 
 /** Compose the resolved class string for the `<dl>` (exported for callers and tests). */
 export function dataListClass(options: Pick<DataListOptions, 'class'>): string {

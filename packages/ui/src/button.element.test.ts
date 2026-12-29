@@ -133,8 +133,8 @@ describe.each(FORMS)('<sb-button>, %s form', (form, write) => {
     const spinner =
       form === 'authored'
         ? getComputedStyle(control, '::after')
-        : getComputedStyle(control.querySelector('.animate-spin')!);
-    expect([spinner.animationName, spinner.width]).toEqual(['spin', '16px']);
+        : getComputedStyle(control.querySelector(String.raw`.sb\:animate-spin`)!);
+    expect([spinner.animationName, spinner.width]).toEqual(['sb-spin', '16px']);
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard(' ');
     element.click();

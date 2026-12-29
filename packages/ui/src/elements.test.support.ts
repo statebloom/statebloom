@@ -172,8 +172,8 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-skeleton',
     defineSkeleton,
     '[aria-hidden]',
-    [{ shape: 'block' }, 'h-24'],
-    [{ shape: 'circle' }, 'w-10']
+    [{ shape: 'block' }, 'sb:h-24'],
+    [{ shape: 'circle' }, 'sb:w-10']
   ),
   fixture(
     'sb-sparkline',

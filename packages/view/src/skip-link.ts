@@ -27,7 +27,7 @@ import { visuallyHiddenClass } from './visually-hidden.js';
 /** The focus-indicator utilities every other StateBloom control uses (button/checkbox/switch/
  * date-picker), so a skip link has the same focus indicator. */
 const FOCUS_RING_CLASS =
-  'focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface';
 
 /** Options for {@link skipLink}. */
 export interface SkipLinkOptions {
@@ -77,10 +77,10 @@ export function skipLink(options: SkipLinkOptions): HTMLAnchorElement {
       // skip link belongs at the inline start, i.e. visually left in LTR and visually right in RTL,
       // because it is the first thing in reading order. Exactly one inline inset is set (never a
       // `start`+`end` pair), so `sr-only`'s `width:1px` is not over-constrained away.
-      'focus:fixed focus:start-2 focus:top-2 focus:z-toast',
-      'focus:rounded-control focus:bg-[color:var(--sb-surface)] focus:px-3 focus:py-2',
-      'focus:shadow-md',
-      'text-sm font-medium text-[color:var(--sb-app-fg)]',
+      'sb:focus:fixed sb:focus:start-2 sb:focus:top-2 sb:focus:z-toast',
+      'sb:focus:rounded-control sb:focus:bg-[color:var(--sb-surface)] sb:focus:px-3 sb:focus:py-2',
+      'sb:focus:shadow-md',
+      'sb:text-sm sb:font-medium sb:text-[color:var(--sb-app-fg)]',
       FOCUS_RING_CLASS,
       extra,
     ]

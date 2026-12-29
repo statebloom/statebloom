@@ -52,7 +52,7 @@ export interface SegmentedItemOptions {
  */
 export function segmentedControlClass(options: SegmentedControlOptions = {}): string {
   return cn(
-    'inline-flex flex-wrap items-center gap-1 rounded-control border border-border bg-surface-muted p-1',
+    'sb:inline-flex sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface-muted sb:p-1',
     options.class
   );
 }
@@ -72,7 +72,7 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  */
 export function segmentedItemClass(options: SegmentedItemOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--sb-radius-md)-4px)] px-3 py-1.5 text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-on:bg-surface state-on:font-semibold state-on:inset-ring state-on:inset-ring-border-control state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-on:border-2 forced-colors:state-on:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through`,
+    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     options.class
   );
 }

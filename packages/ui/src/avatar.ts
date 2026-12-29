@@ -45,7 +45,7 @@ import { cn } from './cn.js';
 
 /** What `<sb-avatar>` and `avatar()` take. */
 export const avatarDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** Accessible name. Present and non-empty: meaningful (`role="img"` in the fallback case);
      * absent or empty: decorative (the fallback gets `aria-hidden`), per WAI-ARIA conventions. */
@@ -64,9 +64,9 @@ export const avatarDeclaration = /* @__PURE__ */ declareElement({
 export type AvatarSize = ElementOptions<typeof avatarDeclaration>['size'];
 
 const sizeClasses: Record<AvatarSize, string> = {
-  sm: 'h-8 w-8 text-xs',
-  md: 'h-10 w-10 text-sm',
-  lg: 'h-12 w-12 text-base',
+  sm: 'sb:h-8 sb:w-8 sb:text-xs',
+  md: 'sb:h-10 sb:w-10 sb:text-sm',
+  lg: 'sb:h-12 sb:w-12 sb:text-base',
 };
 
 const sizeToIconSize: Record<AvatarSize, IconSize> = {
@@ -76,7 +76,7 @@ const sizeToIconSize: Record<AvatarSize, IconSize> = {
 };
 
 const containerBase =
-  'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-muted text-app-fg';
+  'sb:inline-flex sb:shrink-0 sb:items-center sb:justify-center sb:overflow-hidden sb:rounded-full sb:bg-surface-muted sb:text-app-fg';
 
 /** `<sb-avatar>`: an image with a text-initials fallback. */
 export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclaration) {
@@ -102,7 +102,7 @@ export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclara
       return html`<div class=${containerClasses} data-testid=${testId ?? nothing}>
         <img
           alt=${alt}
-          class="h-full w-full object-cover"
+          class="sb:h-full sb:w-full sb:object-cover"
           decoding="async"
           loading="lazy"
           src=${src}

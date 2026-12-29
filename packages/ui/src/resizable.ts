@@ -88,7 +88,7 @@ export interface ResizableStepClassOptions {
  */
 export function resizableClass(options: ResizableClassOptions = {}): string {
   return cn(
-    'w-full min-w-0 min-h-40 rounded-surface border border-border bg-surface text-app-fg state-horizontal:h-64',
+    'sb:w-full sb:min-w-0 sb:min-h-40 sb:rounded-surface sb:border sb:border-border sb:bg-surface sb:text-app-fg sb:state-horizontal:h-64',
     options.class
   );
 }
@@ -100,7 +100,7 @@ export function resizableClass(options: ResizableClassOptions = {}): string {
  */
 export function resizablePaneClass(options: ResizablePaneClassOptions = {}): string {
   return cn(
-    'min-h-0 min-w-0 overflow-auto p-4 text-sm text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-inset focus-visible:ring-focus-ring',
+    'sb:min-h-0 sb:min-w-0 sb:overflow-auto sb:p-4 sb:text-sm sb:text-app-fg sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-inset sb:focus-visible:ring-focus-ring',
     options.class
   );
 }
@@ -112,7 +112,7 @@ export function resizablePaneClass(options: ResizablePaneClassOptions = {}): str
  */
 export function resizableGutterClass(options: ResizableGutterClassOptions = {}): string {
   return cn(
-    'grid shrink-0 grid-rows-[minmax(0,1fr)_auto_auto] justify-items-center gap-1 bg-surface-muted p-1 [:state(horizontal)>&]:grid-cols-[minmax(0,1fr)_auto_auto] [:state(horizontal)>&]:grid-rows-none [:state(horizontal)>&]:items-center [:state(horizontal)>&]:justify-items-stretch',
+    'sb:grid sb:shrink-0 sb:grid-rows-[minmax(0,1fr)_auto_auto] sb:justify-items-center sb:gap-1 sb:bg-surface-muted sb:p-1 sb:[:state(horizontal)>&]:grid-cols-[minmax(0,1fr)_auto_auto] sb:[:state(horizontal)>&]:grid-rows-none sb:[:state(horizontal)>&]:items-center sb:[:state(horizontal)>&]:justify-items-stretch',
     options.class
   );
 }
@@ -139,7 +139,7 @@ export function resizableGutterClass(options: ResizableGutterClassOptions = {}):
  */
 export function resizableHandleClass(options: ResizableHandleClassOptions = {}): string {
   return cn(
-    `relative shrink-0 ${TARGET_SIZE_MIN_CLASS} touch-none rounded-control transition-colors duration-fast ease-standard hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:bg-accent-soft before:pointer-events-none before:absolute before:border-border-control before:content-[''] hover:before:border-[color:var(--sb-accent-strong)] data-[dragging]:before:border-[color:var(--sb-accent-strong)] forced-colors:data-[dragging]:before:[border-color:Highlight] data-[orientation=vertical]:w-6 data-[orientation=vertical]:self-stretch data-[orientation=vertical]:before:inset-x-0 data-[orientation=vertical]:before:inset-y-1 data-[orientation=vertical]:before:mx-auto data-[orientation=vertical]:before:w-0 data-[orientation=vertical]:before:border-s-2 data-[orientation=vertical]:data-[dragging]:before:border-s-4 data-[orientation=horizontal]:h-6 data-[orientation=horizontal]:self-stretch data-[orientation=horizontal]:before:inset-x-1 data-[orientation=horizontal]:before:inset-y-0 data-[orientation=horizontal]:before:my-auto data-[orientation=horizontal]:before:h-0 data-[orientation=horizontal]:before:border-t-2 data-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
+    `sb:relative sb:shrink-0 ${TARGET_SIZE_MIN_CLASS} sb:touch-none sb:rounded-control sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-accent-soft sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[dragging]:bg-accent-soft sb:before:pointer-events-none sb:before:absolute sb:before:border-border-control sb:before:content-[''] sb:hover:before:border-[color:var(--sb-accent-strong)] sb:data-[dragging]:before:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[dragging]:before:[border-color:Highlight] sb:data-[orientation=vertical]:w-6 sb:data-[orientation=vertical]:self-stretch sb:data-[orientation=vertical]:before:inset-x-0 sb:data-[orientation=vertical]:before:inset-y-1 sb:data-[orientation=vertical]:before:mx-auto sb:data-[orientation=vertical]:before:w-0 sb:data-[orientation=vertical]:before:border-s-2 sb:data-[orientation=vertical]:data-[dragging]:before:border-s-4 sb:data-[orientation=horizontal]:h-6 sb:data-[orientation=horizontal]:self-stretch sb:data-[orientation=horizontal]:before:inset-x-1 sb:data-[orientation=horizontal]:before:inset-y-0 sb:data-[orientation=horizontal]:before:my-auto sb:data-[orientation=horizontal]:before:h-0 sb:data-[orientation=horizontal]:before:border-t-2 sb:data-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
     options.class
   );
 }
@@ -152,7 +152,7 @@ export function resizableHandleClass(options: ResizableHandleClassOptions = {}):
  */
 export function resizableStepClass(options: ResizableStepClassOptions = {}): string {
   return cn(
-    `inline-flex size-6 ${TARGET_SIZE_MIN_CLASS} shrink-0 cursor-pointer items-center justify-center rounded-control border border-border-control bg-surface p-0 font-[family-name:inherit] text-sm leading-none text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text active:translate-y-px active:bg-accent-soft active:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-surface data-[disabled]:hover:text-text-muted data-[disabled]:active:translate-y-0 data-[disabled]:active:bg-surface data-[disabled]:active:text-text-muted forced-colors:data-[disabled]:[color:GrayText]`,
+    `sb:inline-flex sb:size-6 ${TARGET_SIZE_MIN_CLASS} sb:shrink-0 sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:p-0 sb:font-[family-name:inherit] sb:text-sm sb:leading-none sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-accent-soft sb:hover:text-accent-soft-text sb:active:translate-y-px sb:active:bg-accent-soft sb:active:text-accent-soft-text sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:hover:bg-surface sb:data-[disabled]:hover:text-text-muted sb:data-[disabled]:active:translate-y-0 sb:data-[disabled]:active:bg-surface sb:data-[disabled]:active:text-text-muted sb:forced-colors:data-[disabled]:[color:GrayText]`,
     options.class
   );
 }

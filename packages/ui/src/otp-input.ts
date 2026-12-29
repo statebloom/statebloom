@@ -42,7 +42,7 @@ import { TypedCommit } from './typed-commit.js';
 
 /** What `<sb-otp-input>` and `otpInput()` take. */
 export const otpInputDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible `<label>` of the field, and its name. */
     label: { type: 'string' },
@@ -130,17 +130,17 @@ function otpBoxClass(options: {
 }): string {
   const { active, disabled, filled, invalid } = options;
   return cn(
-    'flex min-h-[max(calc(var(--spacing)*12),var(--sb-target-min,24px))] min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
+    'sb:flex sb:min-h-[max(calc(var(--spacing)*12),var(--sb-target-min,24px))] sb:min-w-10 sb:items-center sb:justify-center sb:rounded-control sb:border sb:text-lg sb:font-semibold sb:tabular-nums',
     disabled
-      ? 'border-border-control bg-surface text-text-muted forced-colors:[border-color:GrayText] forced-colors:[color:GrayText]'
+      ? 'sb:border-border-control sb:bg-surface sb:text-text-muted sb:forced-colors:[border-color:GrayText] sb:forced-colors:[color:GrayText]'
       : filled
-        ? 'border-border-strong bg-surface-muted text-app-fg'
-        : 'border-border-control bg-surface text-app-fg',
+        ? 'sb:border-border-strong sb:bg-surface-muted sb:text-app-fg'
+        : 'sb:border-border-control sb:bg-surface sb:text-app-fg',
     active &&
       !disabled &&
-      'group-focus-within:outline group-focus-within:outline-focus group-focus-within:outline-offset-1 group-focus-within:outline-focus-ring forced-colors:group-focus-within:[outline-color:Highlight]',
-    invalid && 'border-2 border-destructive forced-colors:border-dashed',
-    disabled && !invalid && 'forced-colors:border-dotted'
+      'sb:group-focus-within/sb:outline sb:group-focus-within/sb:outline-focus sb:group-focus-within/sb:outline-offset-1 sb:group-focus-within/sb:outline-focus-ring sb:forced-colors:group-focus-within/sb:[outline-color:Highlight]',
+    invalid && 'sb:border-2 sb:border-destructive sb:forced-colors:border-dashed',
+    disabled && !invalid && 'sb:forced-colors:border-dotted'
   );
 }
 
@@ -271,7 +271,7 @@ export class OtpInputElement
     const { content: notes, errorId, hintId } = fieldNotes(id, this);
     return html`
       ${naming.label}
-      <div class="group relative inline-flex">
+      <div class="group/sb sb:relative sb:inline-flex">
         <input
           aria-describedby=${ifDefined(composeDescribedBy(this.describedby, hintId, errorId))}
           aria-invalid=${invalid ? 'true' : 'false'}
@@ -279,7 +279,7 @@ export class OtpInputElement
           aria-labelledby=${ifDefined(naming.ariaLabelledby)}
           autocomplete="one-time-code"
           ?autofocus=${this.autofocus}
-          class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent font-[family-name:inherit] text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
+          class="sb:absolute sb:inset-0 sb:z-raised sb:h-full sb:w-full sb:cursor-text sb:border-0 sb:bg-transparent sb:font-[family-name:inherit] sb:text-base sb:text-transparent sb:caret-transparent sb:forced-color-adjust-none sb:selection:bg-transparent sb:selection:text-transparent sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:forced-colors:focus:[outline-color:Highlight]"
           data-testid=${ifDefined(this.testId)}
           ?disabled=${disabled}
           id=${id}
@@ -296,7 +296,7 @@ export class OtpInputElement
         />
         <div
           aria-hidden="true"
-          class=${cn('pointer-events-none flex flex-wrap gap-2', this.rootClass)}
+          class=${cn('sb:pointer-events-none sb:flex sb:flex-wrap sb:gap-2', this.rootClass)}
         >
           ${Array.from({ length }, (_unused, index) => {
             const filled = index < shown.length;
