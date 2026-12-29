@@ -2,9 +2,9 @@
 
 Every change to a published package carries a changeset: a Markdown file in this directory naming
 each package it changes, the bump level, and the changelog entry. Create one with `pnpm changeset`
-and commit it with the change. `pnpm changeset version` turns the pending changesets into version
-bumps and `CHANGELOG.md` sections; `pnpm changeset publish` publishes the bumped packages. The
-convention is ADR-0040.
+and commit it with the change. `pnpm run version-packages` turns the pending changesets into version
+bumps and `CHANGELOG.md` sections (CONTRIBUTING.md, "Releasing"); `pnpm changeset publish` publishes
+the bumped packages. The convention is ADR-0040.
 
 ## Bump level
 
@@ -13,6 +13,10 @@ convention is ADR-0040.
   package is below 1.0, any breaking change.
 - `major`: a breaking change in a package at 1.0 or later. Below 1.0, `major` would publish `1.0.0`;
   do not use it there.
+
+A change to `view`, to a package the `create-statebloom` templates name, or to what one of those
+depends on also names `create-statebloom` here or in another pending changeset
+(`pnpm run check:starter-release`).
 
 `view`, `ui`, `router`, `devtools` and `vite-hmr` are a `linked` group: a `minor` of `view` gives the
 other four a minor as well, because their peer range on `view` moves. When their versions differ, since

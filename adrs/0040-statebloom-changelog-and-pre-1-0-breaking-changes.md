@@ -121,6 +121,13 @@ Alternatives:
   minor of a dependent does not release `view`. After such a minor the versions of the group differ,
   and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
   so give `view` a `minor` in that release, also when its change is a fix.
+- **Versions stay independent, and the starter is released with what it carries.** `create-statebloom`
+  carries a built copy of `view` and names StateBloom packages in its two template `package.json` files. A
+  release of any of those, or of what they depend on, needs a changeset of `create-statebloom`, and
+  its template ranges have to accept the new versions (`check:starter-release`; `version-packages`
+  moves the ranges). One `fixed` version for the starter and everything it names was rejected: a
+  breaking store change would move `view` and `ui` to a new minor as well, so an application that
+  uses only elements would have to change its ranges, and 1.0 could not be declared per package.
 - **What a version persists or exchanges is never a call-site change.** A change to data a package
   writes and a later version reads, or to messages exchanged between copies that may run different
   versions, ships with code that reads the old form, whatever the version number. No package does either

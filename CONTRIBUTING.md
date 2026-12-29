@@ -404,11 +404,20 @@ GitHub-hosted runners with npm trusted publishing: no npm token is stored anywhe
 published tarball carries a provenance attestation that names the commit and workflow it was built
 from. Its `dry-run` input is ticked by default.
 
-A release publishes the versions `pnpm changeset version` wrote. Commit and push that result to
+A release publishes the versions `pnpm run version-packages` wrote. Commit and push that result to
 `main`, run the timing gate and the screen reader pass below, then dispatch the workflow from `main`
 with `dry-run` ticked, then again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
+
+Versions are independent, so `create-statebloom` is released only by a changeset of its own, and
+needs one in every release of a package a new project gets: `@statebloom/view`, which the scaffold
+carries a built copy of, every package its two template `package.json` files name, and what those
+depend on. `pnpm run check:starter-release`, run by CI, `pnpm check` and `pnpm release`, fails
+while such a changeset is pending and none is for `create-statebloom`, or while a template range
+does not accept the version of its package. `pnpm run version-packages` runs that check, then
+`changeset version`, moves the template ranges to the new versions, updates `pnpm-lock.yaml` and builds the bundle; commit
+the template manifests and the lockfile with the version bumps.
 
 The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
 commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark
@@ -474,7 +483,8 @@ before anything is published:
 3. It checks the publish closure: no package in `PUBLIC_PACKAGES` is still `"private": true`, every
    workspace package a public package needs at run time is in `PUBLIC_PACKAGES` too, and no package
    outside the list would publish. Each failure names the package and the field to change. Until the
-   first release every package is still private, so this step fails and lists them.
+   first release every package is still private, so this step fails and lists them. It also fails on
+   what `check:starter-release` finds.
 4. `pnpm changeset publish`, with lifecycle scripts off, so it publishes the output step 2 built
    and checked. Arguments given to `pnpm release` are passed on, for example
    `pnpm release --otp 123456`. The workflow does not run this step: `--pack-only` packs instead,

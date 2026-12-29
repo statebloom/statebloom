@@ -12,7 +12,9 @@
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still
 //      `"private": true`, every workspace package a public package needs at run time is public
-//      too, and no unlisted package would publish;
+//      too, and no unlisted package would publish. Also here, `starterReleaseFindings`:
+//      create-statebloom's template ranges accept the versions of the workspace, and no pending
+//      changeset releases something a new project gets without releasing create-statebloom;
 //   3. `pnpm changeset publish`, with any arguments given to this script (for example `--otp`),
 //      and with lifecycle scripts off (`pnpm_config_ignore_scripts`), so it publishes the output
 //      step 1 built and checked. `changeset publish` publishes the packages of one dependency
@@ -50,7 +52,7 @@
 // `<name>@<version>` and the registry it would go to. `changeset publish` has no dry run.
 //
 // Usage: `pnpm release [--dry-run | --pack-only <dir> | --publish-packed <dir> |
-// <changeset publish arguments>]`, from the repository root, after `pnpm changeset version` has
+// <changeset publish arguments>]`, from the repository root, after `pnpm run version-packages` has
 // been committed. Exit: 0 when the publish, pack or dry run succeeded; 1 when a step failed, with
 // the step named.
 import { spawnSync } from 'node:child_process';
@@ -66,6 +68,7 @@ import {
   releaseArguments,
   releaseCheck,
 } from './lib/statebloom-publish.mjs';
+import { starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -152,6 +155,7 @@ function main() {
   console.log('\n[release] checking the publish closure');
   const workspace = readWorkspaceManifests(repoRoot);
   const { failures, blocksPublish } = releaseCheck(workspace, { dryRun });
+  failures.push(...starterReleaseFindings(repoRoot));
   if (failures.length > 0) {
     console.error('\n[release] FAILED at step "publish-closure"; nothing was published:');
     for (const finding of failures) console.error(`  - ${finding}`);
