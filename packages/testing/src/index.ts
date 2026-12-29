@@ -7,6 +7,9 @@
 // The keyboard helpers (tabWalk, expectTabWalk, expectFocusContained, focusedStop) drive a page in
 // a real browser through a Playwright-shaped `KeyboardPage`; they do not run under happy-dom.
 //
+// expectStoreCore and expectSyncServer check the two sides of `@statebloom/store` an application may write
+// itself: its store core and its server.
+//
 // DOM shims (ResizeObserver/isContentEditable/<dialog>) are a separate, opt-in subpath —
 // `@statebloom/testing/setup` — deliberately not re-exported here, so importing this entry never
 // mutates any global.
@@ -38,3 +41,6 @@ export type {
   StoreCoreRequest,
   StoreCoreSamples,
 } from './store-core.js';
+export { expectSyncServer } from './sync-server.js';
+export type { SyncServerSamples } from './sync-server.js';
+export type { SubmitAnswer, SubmittedWrite, SyncedChange, SyncTarget } from './store-seams.js';

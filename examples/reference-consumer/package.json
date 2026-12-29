@@ -19,6 +19,7 @@
     "@statebloom/view": "workspace:*"
   },
   "devDependencies": {
+    "@statebloom/testing": "workspace:*",
     "typescript": "^7.1.2"
   }
 }

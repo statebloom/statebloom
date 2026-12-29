@@ -13,7 +13,9 @@ function httpSender(session: StoreSession): MutationSender {
       headers: { authorization: `Bearer ${auth.token}`, 'content-type': 'application/json' },
       method,
     });
-    return { body: await response.json(), status: response.status };
+    const { status } = response;
+    // A 204, the answer to a delete, has no body to parse.
+    return { body: status === 204 ? undefined : await response.json(), status };
   };
 }
 
