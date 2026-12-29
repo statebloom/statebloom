@@ -325,7 +325,7 @@
     "sb-tabs": {
       "attributes": ["label", "labelledby", "value", "orientation", "tab-class"],
       "properties": ["tabs"],
-      "events": ["input", "change"]
+      "events": ["tab-change"]
     },
     "sb-textarea": {
       "attributes": [

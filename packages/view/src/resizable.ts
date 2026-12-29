@@ -60,7 +60,6 @@ import { hasCommandModifier } from './modifier-keys.js';
 import { nameCheck } from './name-check-gate.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
-import { reportChange, reportChoice, reportInput } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
 import { choiceValue, numberValue } from './invalid-value.js';
@@ -70,6 +69,15 @@ import { upgradeProperties } from './upgrade-properties.js';
  * bar between side-by-side panes; `'horizontal'` is a horizontal bar between stacked panes. Read the
  * module header's vocabulary warning before mapping this onto shadcn's `direction`. */
 export type ResizableOrientation = 'horizontal' | 'vertical';
+
+/** Detail of the `size-change` event of `<sb-resizable>`. */
+export interface ResizableSizeChangeDetail {
+  /** Whether the user is still dragging the separator. The end of a drag that moved it fires once more,
+   * with `false`; so does every key press and step button, which fire once. */
+  readonly dragging: boolean;
+  /** The size of the primary pane, in percent: the element's `value`. */
+  readonly value: number;
+}
 
 const DEFAULT_VALUE = 50;
 const DEFAULT_MIN = 10;
@@ -238,8 +246,8 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   /** The primary pane's size, as a percentage of the host's content box along the split axis.
-   * Setting it clamps into `[min, max]` and fires no event: a write from code reports neither
-   * `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute:
+   * Setting it clamps into `[min, max]` and fires no event: `size-change` reports
+   * the user's moves only. Not reflected to the `value` attribute:
    * the attribute is the initial/controlled input, the property is the live state (as
    * `ToggleGroupElement.value`). */
   public get value(): number {
@@ -290,7 +298,7 @@ export class ResizableElement extends HTMLElementBase {
       );
     } else {
       // Bounds written while detached are not re-clamped by `attributeChangedCallback`; settle here,
-      // silently (no `change`).
+      // silently (no `size-change`).
       this.#value = this.#clamp(this.#value);
     }
     this.#start();
@@ -485,9 +493,19 @@ export class ResizableElement extends HTMLElementBase {
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
 
+  #report(dragging: boolean): void {
+    this.dispatchEvent(
+      new CustomEvent<ResizableSizeChangeDetail>('size-change', {
+        bubbles: true,
+        composed: true,
+        detail: { dragging, value: this.#value },
+      })
+    );
+  }
+
   /** A step of the user's that is committed at once. */
   #userSet(next: number): void {
-    if (this.#setValue(next)) reportChoice(this);
+    if (this.#setValue(next)) this.#report(false);
   }
 
   /**
@@ -498,7 +516,7 @@ export class ResizableElement extends HTMLElementBase {
    */
   #setValue(next: number, options: { collapse?: boolean } = {}): boolean {
     const clamped = this.#clamp(next);
-    // A write that does not move the value (a host echoing `change` into the `value` attribute,
+    // A write that does not move the value (a host echoing `size-change` into the `value` attribute,
     // possibly asynchronously) must not discard the collapse memory.
     if (clamped === this.#value) return false;
     if (options.collapse !== true) this.#forgetCollapse();
@@ -527,7 +545,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
     this.customStates.set('collapsed', true);
-    reportChoice(this);
+    this.#report(false);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
@@ -736,7 +754,7 @@ export class ResizableElement extends HTMLElementBase {
   #commitDrag(): void {
     const start = this.#drag?.start;
     this.#endDrag();
-    if (start !== undefined && start !== this.#value) reportChange(this);
+    if (start !== undefined && start !== this.#value) this.#report(false);
   }
 
   #trackPointer(event: PointerEvent, drag: Drag): void {
@@ -748,7 +766,7 @@ export class ResizableElement extends HTMLElementBase {
     // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host. Back at the start the
     // value is the one it had there, which may be finer.
     const next = moved === 0 ? start : Math.round((start + (moved / size) * 100) * 100) / 100;
-    if (this.#setValue(next)) reportInput(this);
+    if (this.#setValue(next)) this.#report(true);
   }
 
   #endDrag(): void {
@@ -782,6 +800,9 @@ export function defineResizable(tag: `${string}-${string}` = resolveTag('resizab
 
 // The default-prefix tag (see `accordion.ts`).
 declare global {
+  interface HTMLElementEventMap {
+    'size-change': CustomEvent<ResizableSizeChangeDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-resizable': ResizableElement;
   }

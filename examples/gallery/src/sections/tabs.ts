@@ -57,7 +57,7 @@ function tabset(
       ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
     })),
   });
-  element.addEventListener('change', () => selected.set(element.value));
+  element.addEventListener('tab-change', () => selected.set(element.value));
   effect(() => {
     element.value = selected();
   });

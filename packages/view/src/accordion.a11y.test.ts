@@ -69,7 +69,7 @@ function mount(options: MountOptions = {}): Mounted {
   }
 
   const changes: Array<{ value: string; values: readonly string[] }> = [];
-  el.addEventListener('change', () => {
+  el.addEventListener('open-change', () => {
     changes.push({ value: el.value, values: el.values });
   });
 
@@ -729,11 +729,9 @@ describe('Accordion — a reveal inside an open panel', () => {
       </sb-accordion>`;
     const outer = document.querySelector<AccordionElement>('#outer')!;
     const reported = vi.fn();
-    for (const type of ['input', 'change']) {
-      outer.addEventListener(type, (event) => {
-        if (event.target === outer) reported(type);
-      });
-    }
+    outer.addEventListener('open-change', (event) => {
+      if (event.target === outer) reported();
+    });
     return { closed: outer.querySelector<HTMLElement>('[hidden]')!, outer, reported };
   }
 
@@ -1081,7 +1079,7 @@ describe('Accordion — attribute order never changes the authored mode/value pa
     document.body.innerHTML = MARKUP('value="a,b"');
     const el = document.body.querySelector('sb-accordion') as AccordionElement;
     const changes: unknown[] = [];
-    el.addEventListener('change', (event) => changes.push(event));
+    el.addEventListener('open-change', (event) => changes.push(event));
     el.setAttribute('type', 'multiple');
     expect(el.values).toEqual(['a', 'b']);
     expect(changes).toEqual([]);

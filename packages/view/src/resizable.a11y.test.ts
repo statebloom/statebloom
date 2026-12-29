@@ -76,7 +76,7 @@ function mount(attributes: Readonly<Record<string, string>> = {}): Mounted {
 
   el.append(primary, handle, secondary);
   const onChange = vi.fn();
-  el.addEventListener('change', onChange);
+  el.addEventListener('size-change', onChange);
   document.body.append(el);
 
   const steps = el.querySelectorAll<HTMLButtonElement>('[data-resizable-step]');
@@ -248,16 +248,17 @@ describe('resizable keyboard model (APG Window Splitter)', () => {
     expect(el.value).toBe(15); // collapses again rather than restoring the stale 48
   });
 
-  it('emits one change event per committed move', () => {
+  it('emits one size-change per key', () => {
     const { handle, onChange } = mount({ step: '5', value: '40' });
     key(handle, 'ArrowRight');
     key(handle, 'Home');
     expect(onChange).toHaveBeenCalledTimes(2);
-    const second = onChange.mock.calls[1]?.[0] as Event | undefined;
+    const second = onChange.mock.calls[1]?.[0] as CustomEvent | undefined;
+    expect(second?.detail).toEqual({ dragging: false, value: 10 });
     expect((second?.target as ResizableElement | undefined)?.value).toBe(10);
   });
 
-  it('does not emit change when a key would move the separator past a bound', () => {
+  it('does not emit size-change when a key would move the separator past a bound', () => {
     const { handle, onChange } = mount({ min: '20', value: '20' });
     key(handle, 'Home');
     key(handle, 'ArrowLeft');
@@ -449,7 +450,7 @@ describe('resizable step control order and bounds', () => {
     increase.textContent = '+';
     increase.setAttribute('aria-disabled', 'true');
     const changed = vi.fn();
-    el.addEventListener('change', changed);
+    el.addEventListener('size-change', changed);
     const press = async (): Promise<void> => {
       // `force`: Playwright waits for an `aria-disabled` control to be enabled before it clicks.
       await userEvent.click(increase, { force: true });
@@ -767,8 +768,7 @@ describe('resizable press without a drag', () => {
       </sb-resizable>`;
     const el = document.querySelector<ResizableElement>('sb-resizable')!;
     const reported = vi.fn();
-    el.addEventListener('input', reported);
-    el.addEventListener('change', reported);
+    el.addEventListener('size-change', reported);
     const handle = el.querySelector<HTMLElement>('[data-resizable-handle]')!;
     for (let i = 0; i < 4; i += 1) await userEvent.click(handle);
     expect(document.activeElement).toBe(handle);

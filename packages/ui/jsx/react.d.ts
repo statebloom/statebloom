@@ -36,6 +36,7 @@ import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
 import type { ErrorStateActionDetail } from '../dist/errorState.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
+import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
 type Tag<K extends keyof HTMLElementTagNameMap, Own> = Own &
@@ -1095,8 +1096,7 @@ export interface ReactUiElements {
       'test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'defer-hydration'?: boolean | undefined;
-      'oninput'?: Listener<HTMLElementTagNameMap['sb-tabs'], InputEvent> | undefined;
-      'onchange'?: Listener<HTMLElementTagNameMap['sb-tabs'], Event> | undefined;
+      'ontab-change'?: Listener<HTMLElementTagNameMap['sb-tabs'], CustomEvent<TabsTabChangeDetail>> | undefined;
     }
   >;
   'sb-textarea': Tag<

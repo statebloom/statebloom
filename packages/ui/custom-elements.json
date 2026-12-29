@@ -7135,18 +7135,11 @@
           ],
           "events": [
             {
-              "name": "input",
+              "name": "tab-change",
               "type": {
-                "text": "InputEvent"
+                "text": "CustomEvent<TabsTabChangeDetail>"
               },
-              "description": "The native event."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The native event."
+              "description": "bubbles: true, cancelable: false, composed: true"
             }
           ],
           "slots": [],
