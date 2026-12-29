@@ -41,6 +41,7 @@
     "check:element-registration": "node scripts/statebloom-guards/element-registration.mjs",
     "check:layout-animations": "node scripts/statebloom-guards/layout-animations.mjs",
     "check:templates": "node scripts/statebloom-guards/templates.mjs",
+    "check:usage-samples": "node scripts/check-usage-samples.mjs",
     "check:aria-styling": "node scripts/statebloom-guards/aria-styling.mjs",
     "check:built-in-text": "node scripts/statebloom-guards/built-in-text.mjs",
     "check:inline-style-attributes": "node scripts/statebloom-guards/inline-style-attributes.mjs",

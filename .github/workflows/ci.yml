@@ -328,7 +328,7 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs seven real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs eight real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
@@ -337,6 +337,10 @@ jobs:
     #   - check:element-conformance loads one plain HTML page that sets up every element of
     #     @statebloom/view and @statebloom/ui in the three engines, and checks each one's role, name
     #     and form value and that no development check reports anything.
+    #   - check:usage-samples mounts every complete sample of the component pages (site/usage) and of
+    #     the recipes page in Chromium, and fails on an element that is not upgraded, a coded
+    #     diagnostic or a console error; a block that is not complete code is listed. It runs the code
+    #     of the samples whose classes and templates `check:doc-examples` and `check:templates` read.
     #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
     #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
     #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
@@ -380,6 +384,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:native-upgrade
       - run: pnpm run check:element-conformance
+      - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
