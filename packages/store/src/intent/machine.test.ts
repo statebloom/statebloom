@@ -592,7 +592,7 @@ describe('revisions start at 1', () => {
         auditLabel: 'task.status.update',
         ts: 1,
       })
-    ).toThrow(/intent for A is a create.*already has a base row/);
+    ).toThrow(/intent for A is a create of a row that exists/);
   });
 
   it('a create at revision 0 with no base still supersedes queued intents', () => {
