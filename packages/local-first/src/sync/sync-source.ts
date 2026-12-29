@@ -22,8 +22,7 @@ export type Unsubscribe = () => void;
  * confirmed before the `reset` arrived; a create confirmed while the snapshot arrives is kept, since
  * its row may come after the snapshot. A feed that never sends `snapshot-end` gets no such
  * collection: the overlay keeps showing a confirmed create the snapshot omitted until a `delete`
- * for it arrives. A `snapshot-end` with no `reset` before it since the sink was created (a reload
- * in the middle of a snapshot) collects nothing, and a second `reset` before the `snapshot-end`
+ * for it arrives. A `snapshot-end` with no `reset` before it since the sink was created collects nothing, and a second `reset` before the `snapshot-end`
  * starts the snapshot again.
  */
 // docgen-example:start sync-source

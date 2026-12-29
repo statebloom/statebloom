@@ -1,16 +1,15 @@
 // `StoreHandle.subscribeSyncState` and `syncState()`: a worker-tier page reads the writes that did
 // not go through and the ones being retried from the handle, in the shapes the coordinator lists
 // them, so a reject notice and a sync status line need nothing else. The tests drive a store core
-// over a real coordinator and PGlite engine, through the multi-tab runtime, alone and as a follower.
+// over a real coordinator and PGlite engine.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { openEngine, type PgliteEngine } from './engine.js';
-import { bootCoordinator, wipeStore } from './intent/bindings.js';
+import { bootCoordinator } from './intent/bindings.js';
 import type { SyncState, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
-import { createMultiTabRuntime, type MultiTabRuntime } from './multitab/runtime.js';
-import { createChannelBus, makeFakeLockManager } from './multitab/testing.js';
+import { runStoreCore } from './run-store-core.js';
 import type { StoreCore, StoreEvent } from './protocol.js';
 import { createSyncStateFeed, type SyncStateFeed } from './sync-state.js';
 
@@ -61,7 +60,7 @@ const summary = (state: SyncState<unknown> | undefined): Summary | undefined =>
   };
 
 /**
- * The server and the coordinator's retry timer, shared by every tab's store core: `verdicts` are
+ * The server and the coordinator's retry timer: `verdicts` are
  * the server's answers in order (a submit with none left never answers), and `due` holds the
  * coordinator's delayed re-flushes, run by the test.
  */
@@ -92,11 +91,10 @@ function harness() {
                   return verdict === undefined ? new Promise(() => {}) : Promise.resolve(verdict);
                 },
               },
-              userId: req.userId,
               workspaceId: req.workspaceId,
             });
             feed = createSyncStateFeed(coordinator, emit);
-            emit({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+            emit({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
             return;
           }
           if (coordinator === undefined || feed === undefined) return;
@@ -116,13 +114,9 @@ function harness() {
             await coordinator.discardUnanswered(asIntentId(req.intentId));
           } else if (req.kind === 'subscribeSyncState' || req.kind === 'unsubscribeSyncState') {
             feed.handle(req);
-          } else if (req.kind === 'wipe') {
-            feed.close();
-            await wipeStore({ coordinator, engine, schema: SCHEMA });
-            emit({ kind: 'closed' });
           } else if (req.kind === 'dispose') {
             feed.close();
-            emit({ kind: 'closed' }); // the engine is shared by every tab here, so it stays open
+            emit({ kind: 'closed' });
           }
         },
         async dispose() {
@@ -139,46 +133,28 @@ afterEach(async () => {
   engine = undefined;
 });
 
-/** Tabs on one channel bus, lock manager and engine, each with a store handle over its runtime. */
-async function tabs() {
-  engine = await openEngine({ dataDir: 'memory://' });
-  const shared = engine;
+/** A store handle over a store core in this process. */
+async function open() {
+  engine = await openEngine();
   const h = harness();
-  const bus = createChannelBus();
-  const locks = makeFakeLockManager();
-  const schedule = (fn: () => void): void => fn();
-  const watchdog = { startTimer: () => () => {} };
-  return {
-    ...h,
-    async open(clientId: string) {
-      const posted: string[] = [];
-      const worker: WorkerLike = {
-        onmessage: null,
-        postMessage: (req) => {
-          posted.push(req.kind);
-          runtime.handleTabRequest(req);
-        },
-        terminate: () => {},
-      };
-      const runtime: MultiTabRuntime = createMultiTabRuntime({
-        channel: bus.open(),
-        clientId,
-        createCore: h.storeCore(shared),
-        dataDir: 'memory://notes',
-        emitToTab: (e) => worker.onmessage?.({ data: e }),
-        locks,
-      });
-      const store = await createStore<string>({
-        dataDir: 'memory://notes',
-        schedule,
-        userId: 'user-a',
-        watchdog,
-        worker,
-        workspaceId: WS,
-      });
-      return { posted, runtime, store };
+  const posted: string[] = [];
+  const worker: WorkerLike = {
+    onmessage: null,
+    postMessage: (req) => {
+      posted.push(req.kind);
+      handle(req);
     },
+    terminate: () => {},
   };
+  const handle = runStoreCore(h.storeCore(engine), (e) => worker.onmessage?.({ data: e }));
+  const store = await createStore<string>({
+    schedule: (fn) => fn(),
+    userId: 'user-a',
+    watchdog: { startTimer: () => () => {} },
+    worker,
+    workspaceId: WS,
+  });
+  return { ...h, posted, store };
 }
 
 /** The states one listener received, and the function that unsubscribes it. */
@@ -216,7 +192,7 @@ async function surface(actor: StoreHandle<string>, seen: Watched, t: Server, id:
 /**
  * Makes a refused write, an unanswered write that is retried, and an unanswered write that is
  * discarded, through `actor`'s handle, and checks each step in what `seen` receives. `due` runs the
- * coordinator's delayed re-flush, which sends a write without any request from a tab.
+ * coordinator's delayed re-flush, which sends a write without any request from the page.
  */
 async function rejectRetryDiscard(actor: StoreHandle<string>, seen: Watched, t: Server) {
   await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
@@ -250,9 +226,9 @@ async function rejectRetryDiscard(actor: StoreHandle<string>, seen: Watched, t: 
 }
 
 describe('StoreHandle sync state', () => {
-  it('lists a reject arriving, an unanswered write retried and one discarded, in a single tab', async () => {
-    const t = await tabs();
-    const { store } = await t.open('tab-a');
+  it('lists a reject arriving, an unanswered write retried and one discarded', async () => {
+    const t = await open();
+    const { store } = t;
     const seen = watch(store);
 
     await rejectRetryDiscard(store, seen, t);
@@ -267,19 +243,8 @@ describe('StoreHandle sync state', () => {
     expect(summary(await store.syncState())).toEqual(listed(0));
   });
 
-  it('lists the same in a follower tab, from the leader’s store core', async () => {
-    const t = await tabs();
-    await t.open('tab-a');
-    const b = await t.open('tab-b');
-    const seen = watch(b.store);
-
-    await rejectRetryDiscard(b.store, seen, t);
-    expect(summary(await b.store.syncState())).toEqual(listed(0));
-  });
-
   it('a second listener receives the latest state at once, and one subscription serves both', async () => {
-    const t = await tabs();
-    const { posted, store } = await t.open('tab-a');
+    const { posted, store } = await open();
     const first = watch(store);
     await vi.waitFor(() => expect(first.latest()).toEqual(listed(0)));
 
@@ -290,8 +255,7 @@ describe('StoreHandle sync state', () => {
   });
 
   it('stops delivering once unsubscribed', async () => {
-    const t = await tabs();
-    const { posted, store } = await t.open('tab-a');
+    const { posted, store } = await open();
     const seen = watch(store);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
 
@@ -303,56 +267,18 @@ describe('StoreHandle sync state', () => {
     expect(seen.states.map(summary)).toEqual([listed(0)]);
   });
 
-  it('a new leader sends its own state to every subscribed tab', async () => {
-    const t = await tabs();
-    const a = await t.open('tab-a');
-    const b = await t.open('tab-b');
-    const c = await t.open('tab-c');
-    const seenB = watch(b.store);
-    const seenC = watch(c.store);
-
-    // An unanswered write is held in the leader's memory only.
-    await c.store.emit(note(W2));
-    t.verdicts.push(RETRY);
-    c.store.flush();
-    await vi.waitFor(() => expect(seenC.latest()).toEqual(listed(1, [], [`${W2}:1`])));
-    await surface(c.store, seenC, t, W2);
-    await vi.waitFor(() => expect(seenB.latest()).toEqual(listed(1, [`${W2}:unanswered`])));
-
-    // Tab B takes the lock and boots its own coordinator, which loads the write as queued and
-    // sends it again (the server does not answer it); tab C stays a follower of B.
-    await a.runtime.dispose();
-
-    await vi.waitFor(() => expect(seenB.latest()).toEqual(listed(1)));
-    await vi.waitFor(() => expect(seenC.latest()).toEqual(listed(1)));
-  });
-
-  it('settles a read and stops on destroy, and rejects reads once another tab wiped the store', async () => {
-    const t = await tabs();
-    await t.open('tab-a');
-    const b = await t.open('tab-b');
-    const c = await t.open('tab-c');
-    const seen = watch(b.store);
+  it('settles a read and stops on destroy', async () => {
+    const { store } = await open();
+    const seen = watch(store);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
 
-    const read = b.store.syncState();
-    await b.store.destroy();
-
-    await expect(read).rejects.toThrow('destroyed before the read was answered');
-    await expect(b.store.syncState()).rejects.toThrow('called after destroy');
-    const after = watch(b.store);
-    expect(after.states).toEqual([]);
-
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const wiped = Promise.withResolvers<void>();
-    c.store.onWorkerError((_, context) => {
-      if (context?.['failure'] === 'store-wiped') wiped.resolve();
-    });
-    const d = await t.open('tab-d');
-    await d.store.wipe();
-    await wiped.promise;
-    await expect(c.store.syncState()).rejects.toThrow('closed');
-    error.mockRestore();
+    const read = store.syncState();
+    await Promise.all([
+      expect(read).rejects.toThrow('destroyed before the read was answered'),
+      store.destroy(),
+    ]);
+    await expect(store.syncState()).rejects.toThrow('called after destroy');
+    expect(watch(store).states).toEqual([]);
     expect(seen.states.map(summary)).toEqual([listed(0)]);
   });
 });

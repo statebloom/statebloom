@@ -56,7 +56,7 @@ const INPUTS = {
   },
   'cold-store': {
     ...click('Open the store'),
-    expected: () => `New store, ${DATA.firstNotes} notes, first Note 0`,
+    expected: () => `Open, ${DATA.firstNotes} notes, first Note 0`,
   },
 };
 

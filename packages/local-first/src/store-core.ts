@@ -13,19 +13,15 @@
 // comes in meanwhile waits for one query at most, and a subscription changed again before its turn is
 // read once. Closing the store waits for the one query that runs.
 //
-// Two requests can be handled at once, one of each lane (`multitab/lanes.ts`). What a request changed
+// Two requests can be handled at once, one of each lane (`lanes.ts`). What a request changed
 // is therefore known by the kind of step that was stored, not by which request came last.
-//
-// Past the offline limit (`offline-limit.ts`) the store ends every subscription and refuses reads and
-// writes. A query or a sync-state change that is ready by then is not sent. A `sync` that arrives while the
-// store is locked is refused as a write is: nothing is stored for a user whose access is in doubt, and the
-// feed, told so, delivers the batch again after `confirmAccess`. One already being stored goes on to its end.
 //
 // `writes` of a `delta`: the ids of the writes stored before its query ran. A write is noted on each
 // subscription that reads its table in the step that stores it, and named by the next event.
 import { asEntityId, asIntentId, type WorkspaceId } from '@statebloom/core';
 import type { ProjectionResult } from '@statebloom/boundaries';
 import { answering, requestFailedEvent } from './answer.js';
+import { refusalOf, type StoreIdentity } from './auth-refusal.js';
 import { createBootTimer } from './boot.js';
 import {
   checkProjectionTables,
@@ -35,17 +31,13 @@ import {
   type StoreTables,
 } from './core-tables.js';
 import { diffWindows } from './delta.js';
-import { openEngine, type OpenEngineOptions, type PgliteEngine } from './engine.js';
+import { openEngine, type PgliteEngine } from './engine.js';
 import { buildInspectionSnapshot, createIdTags } from './inspect.js';
-import {
-  bootCoordinator,
-  createSyncBackSinks,
-  wipeStore,
-  type BootBaseOptions,
-} from './intent/bindings.js';
+import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import {
   internalsOf,
   type Committed,
+  type CoordinatorOptions,
   type IntentSubmitPort,
   type Transition,
   type WritePathCoordinator,
@@ -57,14 +49,11 @@ import {
   type ProjectionWindow,
   type RegisteredProjection,
 } from './projection/registry.js';
-import { laneOf, type Lane } from './multitab/lanes.js';
-import { createOfflineLimit, type OfflineLimit } from './offline-limit.js';
+import { laneOf, type Lane } from './lanes.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { PROJECTION_FAILURE } from './request-failure.js';
 import { evictProject, revokeWorkspace } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
-import { StoreLockedError } from './store-locked.js';
-import { refusalOf, StoreOwnerError, type StoreIdentity } from './store-owner.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
 import type { ChunkedSyncSink } from './sync/sync-source.js';
 import { createSyncStateFeed, type SyncStateFeed } from './sync-state.js';
@@ -78,8 +67,8 @@ export type StoreAuth = Pick<Request<'setAuth'>, 'apiBaseUrl' | 'token' | 'userI
 /** The store a submit port sends the writes of. */
 export interface StoreSession {
   /**
-   * The credentials of the last `setAuth`, for the store's user and workspace; undefined before the first. The writes
-   * of an earlier session are sent at boot, before any: throw then, and they wait for the next `flush`.
+   * The credentials of the last `setAuth`, for the store's user and workspace; undefined before the first.
+   * Throw then, and the write waits for the next `flush`.
    */
   auth(): StoreAuth | undefined;
   readonly userId: string; // parse-once-exempt: the application's opaque user id
@@ -88,23 +77,14 @@ export interface StoreSession {
 
 /** What {@link createStoreCore} needs of the application. */
 export interface StoreCoreOptions<V extends object, Table extends string> extends Pick<
-  BootBaseOptions<V>,
-  'onBootReport' | 'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry' | 'submitTimeoutMs'
+  CoordinatorOptions<V>,
+  'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry' | 'submitTimeoutMs'
 > {
   /**
-   * How long the store may be used without a call of `StoreHandle.confirmAccess`, in ms. Past it the store
-   * is locked, in every tab: reads and writes fail with `StoreLockedError`, open subscriptions end with an
-   * empty result and nothing is sent, until `confirmAccess` is called. Nothing is deleted. The first boot
-   * with the option starts the count. An application that sets it has to call `confirmAccess` whenever its
-   * server has confirmed the user's access, or the store locks although the user is online. It is kept to
-   * the minute. It is a barrier in the application: the files stay readable. Absent: no limit, and nothing is stored.
+   * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, or to keep
+   * the engine for a query of the application's own.
    */
-  offlineLimitMs?: number;
-  /**
-   * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, to keep
-   * the engine for a query of the application's own, or to share one between boots in a test.
-   */
-  openEngine?: (options: OpenEngineOptions) => Promise<PgliteEngine>;
+  openEngine?: () => Promise<PgliteEngine>;
   /**
    * The projections a page may subscribe to, by their `name`. One of `kind` `'coordinator'` is given
    * the store's `WritePathCoordinator` as its state.
@@ -153,21 +133,10 @@ interface Opened<V extends object, Table extends string> extends StoreIdentity {
   readonly coordinator: WritePathCoordinator<V, Table>;
   readonly engine: PgliteEngine;
   readonly feed: SyncStateFeed;
-  /** What a projection's `query` is given. */
-  readonly projected: PgliteEngine;
   readonly registry: ProjectionRegistry;
   readonly sink: ChunkedSyncSink;
   readonly tables: CoreTables;
 }
-
-/** `engine` with a `query` that only reads, so that it does not flush. */
-const projectedBy = (engine: PgliteEngine): PgliteEngine => ({
-  close: () => engine.close(),
-  exec: (sql) => engine.exec(sql),
-  query: (sql, params) => engine.read(sql, params),
-  read: (sql, params) => engine.read(sql, params),
-  transaction: (fn) => engine.transaction(fn),
-});
 
 /** What a step changed: `intents` alone when no row an overlay shows can differ. */
 type Changed = ReadonlySet<string> | 'all';
@@ -197,19 +166,18 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
   tables === undefined || changed === 'all' || tables.some((table) => changed.has(table));
 
 /**
- * The store core of an application, for `createMultiTabRuntime`'s `createCore`:
+ * The store core of an application, for `runStoreCore`:
  *
  * ```ts
- * const runtime = createMultiTabRuntime({
- *   createCore: createStoreCore({ projections, schema, submit, tables }),
- *   …
- * });
+ * const createCore = createStoreCore({ projections, schema, submit, tables });
+ * const handle = runStoreCore(createCore, (event) => self.postMessage(event));
+ * self.onmessage = (event) => handle(event.data);
  * ```
  *
  * It answers every request as `StoreCore.handle` says, and re-runs the query of an open subscription
  * when a write, an answer of the server, a sync or an eviction changed a table its projection declares
- * in `tables`; a projection that declares none is re-run after every change. A teardown keeps the synced
- * rows. `flush` does not hold up the requests behind it, and neither does a large `sync`: its rows are
+ * in `tables`; a projection that declares none is re-run after every change. `flush` does not hold up the
+ * requests behind it, and neither does a large `sync`: its rows are
  * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
  */
 export function createStoreCore<V extends object, Table extends string>(
@@ -236,26 +204,15 @@ function buildCore<V extends object, Table extends string>(
   const subscriptions = new Map<string, Subscription>();
   const due = new Set<Subscription>();
   let isReading = false;
-  const limit: OfflineLimit | undefined =
-    options.offlineLimitMs === undefined
-      ? undefined
-      : createOfflineLimit({
-          limitMs: options.offlineLimitMs,
-          onChange({ locked, until }) {
-            if (locked) endSubscriptions(opened);
-            emit({ kind: 'access', locked, until });
-          },
-        });
-  const isLocked = (): boolean => limit?.isLocked() === true;
   // The writes `onCommit` has told of whose `emit` request is not answered yet.
   const storedNow = new Set<string>();
   const tagOf = createIdTags({ showRawIds: options.showRawIds === true });
 
   const isOpen = (it: Subscription): boolean => subscriptions.get(it.req.subscriptionId) === it;
 
-  /** Read `it` and tell its tab what changed. Resolves whether there was anything to tell. */
+  /** Read `it` and tell the page what changed. Resolves whether there was anything to tell. */
   function read(
-    { coordinator, projected }: Opened<V, Table>,
+    { coordinator, engine }: Opened<V, Table>,
     it: Subscription,
     req?: StoreRequest
   ): Promise<boolean> {
@@ -270,14 +227,14 @@ function buildCore<V extends object, Table extends string>(
         next =
           projection.kind === 'coordinator'
             ? projection.project(coordinator as never)
-            : await projection.query(projected, params as never, window);
+            : await projection.query(engine, params as never, window);
       } catch (error) {
         it.writes.unshift(...writes);
         it.hasFailed = true;
         throw error;
       }
       it.hasFailed = false;
-      if (isLocked() || !isOpen(it)) return false;
+      if (!isOpen(it)) return false;
       const delta = diffWindows(it.last, next, (a, b) => projection.rowEq(a, b));
       it.last = next;
       if (delta === null && writes.length === 0) return false;
@@ -345,41 +302,27 @@ function buildCore<V extends object, Table extends string>(
     for (const projection of projections) registry.register(projection);
 
     const timer = createBootTimer();
-    const engine = await (options.openEngine ?? openEngine)({ dataDir: req.dataDir });
+    const engine = await (options.openEngine ?? openEngine)();
     timer.mark('engine-ready');
     const { userId, workspaceId } = req;
-    let created = false;
     try {
       const coordinator = await bootCoordinator<V, Table>({
         engine,
         schema,
         submit: options.submit({ auth: () => auth, userId, workspaceId }),
-        userId,
         workspaceId,
         onFlushError: flushFailed,
-        ...(limit && { offlineLimit: limit }),
-        onBootReport(report) {
-          created = report.schema?.priorVersion === null; // no schema was ever stamped here
-          options.onBootReport?.(report);
-        },
         ...(options.onSubmitError && { onSubmitError: options.onSubmitError }),
         ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
-        revisionColumns: Object.fromEntries(
-          tables.entities.map((it) => [it.overlayTable, it.revisionColumn])
-        ),
         ...(options.scheduleRetry && { scheduleRetry: options.scheduleRetry }),
         ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
-        ...(req.takeOver && { takeOver: req.takeOver }),
         ...(tracing && { trace: tracing.settings }),
       });
       timer.mark('schema-loaded');
       const store: Opened<V, Table> = {
         coordinator,
         engine,
-        feed: createSyncStateFeed(coordinator, (event) => {
-          if (!isLocked()) emit(event);
-        }),
-        projected: projectedBy(engine),
+        feed: createSyncStateFeed(coordinator, emit),
         registry,
         sink: createSyncBackSinks(
           createBaseTableSink(engine, tables.sink),
@@ -414,11 +357,10 @@ function buildCore<V extends object, Table extends string>(
       }
       opened = store;
     } catch (error) {
-      limit?.close();
-      await engine.close(); // the next tab to lead opens the directory
+      await engine.close();
       throw error;
     }
-    emit({ kind: 'ready', created, timing: timer.finish(), warm: false, ...answering(req) });
+    emit({ kind: 'ready', timing: timer.finish(), ...answering(req) });
   }
 
   /** A flush no request waits for failed: its writes stay queued. */
@@ -433,32 +375,12 @@ function buildCore<V extends object, Table extends string>(
     return opened;
   }
 
-  function endSubscriptions(store: Opened<V, Table> | undefined): void {
-    subscriptions.clear();
-    due.clear();
-    store?.feed.close();
-  }
-
-  /** Nothing is told of the store any more. */
-  function silence(store: Opened<V, Table> | undefined): void {
-    limit?.close();
-    endSubscriptions(store);
-  }
-
-  /** Refuses what a locked store does not do. */
-  function admit(req: StoreRequest): void {
-    if (limit === undefined || opened === undefined || !limit.isLocked()) return;
-    // A write a follower sends again to a new leader may be stored already, and its tab is told so.
-    const isStored =
-      req.kind === 'emit' &&
-      opened.coordinator.snapshot().intents.some((it) => it.id === req.spec.id);
-    if (!isStored) limit.admit(req);
-  }
-
   async function close(): Promise<void> {
     const store = opened;
     opened = undefined;
-    silence(store);
+    subscriptions.clear();
+    due.clear();
+    store?.feed.close();
     await store?.engine.close();
   }
 
@@ -466,28 +388,17 @@ function buildCore<V extends object, Table extends string>(
     req: StoreRequest,
     betweenChunks: (() => Promise<void>) | undefined
   ): Promise<void> {
-    admit(req);
     switch (req.kind) {
       case 'boot':
         await boot(req);
         return;
-      case 'ping': // answered by the multi-tab runtime where there is one
+      case 'ping': // answered by `runStoreCore` where it drives the core
         emit({ kind: 'pong', ...answering(req) });
         return;
       case 'dispose':
         await close();
         emit({ kind: 'closed', ...answering(req) });
         return;
-      case 'wipe': {
-        const store = openStore();
-        if (req.userId !== undefined && req.userId !== store.userId) throw new StoreOwnerError();
-        silence(store);
-        const { coordinator, engine } = store;
-        await wipeStore({ coordinator, engine, schema: options.schema });
-        await close();
-        emit({ kind: 'closed', ...answering(req) });
-        return;
-      }
       case 'subscribe': {
         const store = openStore();
         const projection = store.registry.get<never, unknown>(req.projection);
@@ -508,7 +419,7 @@ function buildCore<V extends object, Table extends string>(
         };
         subscriptions.set(req.subscriptionId, it);
         // Left open when it fails, as the page's handle leaves it: the next change reads it again.
-        if (!(await read(store, it, req)) && isLocked()) throw new StoreLockedError();
+        await read(store, it, req);
         return;
       }
       case 'setWindow': {
@@ -539,8 +450,8 @@ function buildCore<V extends object, Table extends string>(
           id: asIntentId(id),
           ...(req.trace === undefined ? {} : { trace: req.trace }),
         });
-        // Known already, as for a write a follower sends again to a new leader: no step stored it, but
-        // its tab waits for an event that names it.
+        // Known already, as for a write the application emits again: no step stored it, but
+        // the page waits for an event that names it.
         if (!storedNow.delete(id)) {
           refresh(store, (it) => reads(it, withIntents([entityTable])), req.trace, id);
         }
@@ -584,11 +495,9 @@ function buildCore<V extends object, Table extends string>(
       case 'evict': {
         const { coordinator, engine, tables } = openStore();
         const { workspaceId } = req.scope;
-        if (req.reason === 'revoked') {
-          const { scopedTables } = tables;
-          const { schema } = options;
-          await revokeWorkspace({ coordinator, engine, schema, scopedTables, workspaceId });
-        } else await coordinator.evictWorkspace(workspaceId);
+        const { scopedTables } = tables;
+        const { schema } = options;
+        await revokeWorkspace({ coordinator, engine, schema, scopedTables, workspaceId });
         break;
       }
       case 'evict-project': {
@@ -609,16 +518,6 @@ function buildCore<V extends object, Table extends string>(
           return;
         }
         auth = { apiBaseUrl, token, userId, workspaceId };
-        break;
-      }
-      case 'confirmAccess': {
-        const store = openStore();
-        if (limit === undefined) break;
-        const wasLocked = limit.isLocked();
-        await limit.confirm(req.at);
-        if (limit.isLocked()) throw new StoreLockedError();
-        // The boot's own flush, and those asked for meanwhile, sent nothing.
-        if (wasLocked) void store.coordinator.flush().catch(flushFailed);
         break;
       }
       case 'resolveConflict':

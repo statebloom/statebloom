@@ -1,5 +1,5 @@
-// The reference consumer in real browsers: two tabs, each with a store worker, one store core between
-// them, and the app's server behind HTTP. No test reaches past the page.
+// The reference consumer in real browsers: two tabs, each with a store of its own in its worker,
+// and the app's server behind HTTP between them. No test reaches past the page.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -138,12 +138,12 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   });
   afterEach(() => context?.close(), scaled(30_000));
 
-  async function tab(token: string, userId = USER): Promise<Page> {
+  async function tab(token: string): Promise<Page> {
     if (context === undefined) throw new Error(`${type.name()} did not launch`);
     const page = await context.newPage();
     await page.goto(origin);
     await page.waitForFunction(() => 'app' in globalThis);
-    await page.evaluate(([user, given]) => app.open(user, given), [userId, token] as const);
+    await page.evaluate(([user, given]) => app.open(user, given), [USER, token] as const);
     return page;
   }
   const poll = <T>(page: Page, read: () => T) =>
@@ -152,56 +152,44 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   const conflicts = () => app.shown().conflicts.map((it) => it.serverTitle);
 
   it(
-    `share one store and follow its writes, answers and conflicts, in ${type.name()}`,
+    `have a store each, and a write in one reaches the other through the server, in ${type.name()}`,
     async () => {
       const a = await tab('token of a');
       const b = await tab('token of b');
-      await poll(a, () => app.isLeader()).toBe(true);
-      expect(await b.evaluate(() => app.isLeader())).toBe(false);
 
-      // Written in the tab that follows, sent by the one that leads, shown in both.
+      // Each tab sends its own writes. The other one shows them once its feed brings them.
       await b.evaluate((id) => app.create(id, 'Kernel docs'), B1);
-      await poll(a, titles).toEqual(['Kernel docs*']);
       await poll(b, titles).toEqual(['Kernel docs*']);
       await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(1);
-      expect(tokens).toEqual(['Bearer token of a']);
-      await a.evaluate(() => app.sync());
-      await poll(a, titles).toEqual(['Kernel docs']);
-      await poll(b, titles).toEqual(['Kernel docs']);
+      expect(tokens).toEqual(['Bearer token of b']);
+      expect(await a.evaluate(titles)).toEqual([]);
+      for (const page of [a, b]) {
+        await page.evaluate(() => app.sync());
+        await poll(page, titles).toEqual(['Kernel docs']);
+      }
 
-      // Someone else renames it, and this user's rename, made on the old row, loses. The refusal is the
-      // server's: no tab asks for the row or the conflict again.
+      // Someone else renames it, and this user's rename, made on the old row, loses. The page that made
+      // it gets the conflict without asking.
       bookmarks.rename(B1, 'Kernel guide');
       await b.evaluate((id) => app.rename(id, 'My docs', 1), B1);
-      await poll(a, conflicts).toEqual(['Kernel guide']);
       await poll(b, conflicts).toEqual(['Kernel guide']);
       await poll(b, titles).toEqual(['Kernel docs']);
+      expect(await a.evaluate(conflicts)).toEqual([]);
 
-      // The tab that led closes with a write the server never took. The other one leads, and sends it
-      // with the credentials its own page gave at the start. The page does nothing for it.
+      // One tab closes with a write the server never took. The write is gone, and the other tab goes on.
       await a.evaluate(() => app.sync());
-      await poll(b, titles).toEqual(['Kernel guide']);
       expired = 'Bearer token of a';
       tokens.length = 0;
-      await b.evaluate((id) => app.rename(id, 'My guide', 2), B1);
-      await poll(b, titles).toEqual(['My guide*']);
+      await a.evaluate((id) => app.rename(id, 'My guide', 2), B1);
+      await poll(a, titles).toEqual(['My guide*']);
       await expect.poll(() => tokens.length, { timeout: scaled(15_000) }).toBeGreaterThan(0);
-      expect(new Set(tokens)).toEqual(new Set(['Bearer token of a']));
-      expect(bookmarks.head(B1)?.rev).toBe(2);
       await a.evaluate(() => app.close());
-      await poll(b, () => app.isLeader()).toBe(true);
-      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(3);
-      // Sent once by the tab that leads now, and not again by the one that closed.
-      expect(tokens.indexOf('Bearer token of b')).toBe(tokens.length - 1);
       await b.evaluate(() => app.sync());
-      await poll(b, titles).toEqual(['My guide']);
+      await poll(b, titles).toEqual(['Kernel guide']);
+      await b.evaluate((id) => app.rename(id, 'Our guide', 2), B1);
+      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(3);
+      expect(bookmarks.head(B1)?.record.title).toBe('Our guide');
       expect(await b.evaluate(() => app.errors())).toEqual([]);
-
-      // Signing out leaves nothing for the next user.
-      await b.evaluate(() => app.signOut());
-      expect(await b.evaluate(() => app.stores())).toEqual([]);
-      const c = await tab('token of c', 'user-b');
-      expect(await c.evaluate(titles)).toEqual([]);
     },
     scaled(120_000)
   );

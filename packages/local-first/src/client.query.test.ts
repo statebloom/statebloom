@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, TabRequest } from './protocol.js';
+import type { StoreEvent, StoreRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
 
 interface Row {
@@ -11,7 +11,7 @@ interface Row {
 }
 
 async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) {
-  const posted: TabRequest[] = [];
+  const posted: StoreRequest[] = [];
   const frames: Array<() => void> = [];
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
   const reset = (subscriptionId: string, count: number): void =>
@@ -25,7 +25,7 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     postMessage(req) {
       posted.push(req);
       if (req.kind === 'boot') {
-        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
       } else if (req.kind === 'dispose') {
         answer({ kind: 'closed' });
       } else if (req.kind === 'subscribe' && options.answerInPost === true) {
@@ -35,7 +35,6 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     terminate() {},
   };
   const store = await createStore({
-    dataDir: 'memory://',
     schedule: (flush) => frames.push(flush),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },

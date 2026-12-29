@@ -1,6 +1,5 @@
-// What a revocation deletes from the store, inside the caller's transaction: `revoke.ts` runs it for
-// a store core, and `revocation.ts` for a boot that finds one interrupted. On access change, scoped
-// rows are deleted so a revoked workspace's data can never surface in a projection. Ids are always
+// What a revocation deletes from the store, inside the transaction of `revoke.ts`. On access change,
+// scoped rows are deleted so a revoked workspace's data can never surface in a projection. Ids are always
 // bound params.
 import {
   asEntityId,
@@ -10,10 +9,9 @@ import {
   type WorkspaceId,
 } from '@statebloom/core';
 import type { PgliteTransaction } from './engine.js';
-import { evictHeldWrites, projectNamer, type EvictedEntity } from './evict-quarantine.js';
+import { evictedConflicts, projectNamer, type EvictedEntity } from './evict-conflicts.js';
 import { idKey, UUID_KEY } from './id-key.js';
-import { clearQuarantine } from './intent/quarantine.js';
-import { DROP_STAGED_ROWS, dropRetiredTables, quoteIdent, quoteLiteral } from './store-tables.js';
+import { DROP_STAGED_ROWS, quoteIdent, quoteLiteral } from './store-tables.js';
 
 /**
  * Project-granular eviction.
@@ -255,7 +253,7 @@ async function createsOf(
 
 /**
  * The project's pivots that have no row, by the creates that name the project: those in the log,
- * and `held`, the {@link idKey}s of those the quarantine and the conflicts tie to it, by table. One
+ * and `held`, the {@link idKey}s of those the conflicts tie to it, by table. One
  * with a row is left out, since the row decides: it may have moved to another project since its
  * create.
  */
@@ -349,47 +347,22 @@ export interface EvictedWrites {
 }
 
 /**
- * Reject a table map that {@link deleteProject} cannot run on this store: one with a resolution cycle,
- * with a table or a column the store does not have, or with a key that cannot be compared with its
- * pivot's. Reads no row.
- */
-export async function probeProject(
-  tx: PgliteTransaction,
-  projectId: ProjectId,
-  scopedTables: EvictProjectScopedTables
-): Promise<void> {
-  const evicted: EvictedKeys = { pivots: new Map(), project: idKey(projectId) };
-  for (const table of projectEvictionOrder(scopedTables)) {
-    const resolution = scopedTables[table];
-    if (resolution === undefined) continue;
-    const key = entityKey(resolution);
-    const params = new Params();
-    const rows = inProject(resolution, 'rows', evicted, params);
-    await tx.query(
-      `SELECT ${key === undefined ? '1' : quoteIdent(key)} FROM ${quoteIdent(table)} WHERE ${rows} LIMIT 0`,
-      params.values
-    );
-  }
-}
-
-/**
- * Delete every row belonging to one project, every intent for its entities, and every conflict and
- * quarantined intent not known to be another project's, leaving the rest of the workspace in place.
+ * Delete every row belonging to one project, every intent for its entities, and every conflict not known
+ * to be another project's, leaving the rest of the workspace in place.
  *
- * The narrow sibling of {@link deleteWorkspace}, for `evictProject` (`revoke.ts`) and a boot. It reads
+ * The narrow sibling of {@link deleteWorkspace}, for `evictProject` (`revoke.ts`). It reads
  * the project's entities (see {@link ProjectScopedResolution}): with a map of `projects`, `tasks` and
  * `comments`, the project itself, its tasks and the comments on them. It deletes their rows in the
  * store's `intents`
  * table, queued and unsent writes included, then the project's rows table by table. An entity with a
  * synced row belongs to the project that row names, whatever its create in the log says, so a task
- * that moved to another project keeps its row and its writes. It also deletes the
- * quarantined rows (`readQuarantinedIntents`) and the conflicts, by the server's row in their
- * `conflict_snapshot`, that name the project or one of its entities, and those that cannot be
- * attributed to any project, since they may hold the project's content; one attributable to another
- * project stays (see `evictHeldWrites`). The entities of the project's quarantined creates count as
- * its entities, and so do those with no synced row that a conflict puts in it and those of the logged
- * creates that depend on either, so their logged writes go too. A synced row that depends on a pivot with no row
- * here (a comment that arrived before its task) goes when a logged or quarantined create of the
+ * that moved to another project keeps its row and its writes. It also deletes the conflicts, by the
+ * server's row in their `conflict_snapshot`, that name the project or one of its entities, and those that
+ * cannot be attributed to any project, since they may hold the project's content; one attributable to
+ * another project stays (see `evictedConflicts`). The entities with no synced row that a conflict puts in
+ * the project count as its entities, and so do those of the logged creates that depend on them, so their
+ * logged writes go too. A synced row that depends on a pivot with no row
+ * here (a comment that arrived before its task) goes when a logged create of the
  * pivot puts it in the project. It returns all those entities, with the conflicts that went while
  * their entity stayed.
  *
@@ -401,19 +374,15 @@ export async function probeProject(
  * A UUID matches in any spelling Postgres reads (upper case, without hyphens, in braces), whether
  * `projectId`, a project column or a write spells it so; any other id matches exactly.
  *
- * Not covered: an edit of an entity that has no row here and whose create is neither in the log nor
- * in the quarantine (a confirmed create collected before its row synced, or a quarantined one the
- * user dismissed), and a synced row that depends on such an entity. Nothing here ties them to the
+ * Not covered: an edit of an entity that has no row here and whose create is not in the log (a confirmed
+ * create collected before its row synced), and a synced row that depends on such an entity. Nothing here
+ * ties them to the
  * project: the edit's `change` names only the fields it edits, and the row only its missing pivot.
  * They stay, and the server refuses the edit. So does the user's own edit that moves an entity of
  * another project into this one: its `change` holds the project's id and the user's words. Nor is a
  * create emitted while this runs: it reads the `intents` table, and the coordinator, which holds the
  * create in memory, cannot tell which project it is for. The next flush sends it and the server refuses
  * it. Asking for the eviction again drops the create if it is still in the log.
- *
- * It reaches the tables of `scopedTables` only, so not one that an earlier schema version defined and
- * the current one does not: an application that retires a project-scoped table drops it in the same
- * version.
  *
  * The rows of a snapshot that is being applied (`STAGED_ROWS_TABLE`) go whole, whichever project they
  * are of: its batch fails, and the table keeps the rows it had.
@@ -432,8 +401,8 @@ export async function deleteProject(
   let pivots = await unsyncedPivots(tx, project, new Map(), scopedTables);
   let evicted: EvictedKeys = { pivots, project };
   let known = await projectEntities(tx, evicted, scopedTables);
-  // First: attributing a held write reads the rows and intents deleted below.
-  const held = await evictHeldWrites(tx, projectId, scopedTables);
+  // First: attributing a conflict reads the rows and intents deleted below.
+  const held = await evictedConflicts(tx, projectId, scopedTables);
   if (held.entities.length > 0 || [...held.unsynced.values()].flat().length > 0) {
     // Its entity can be a pivot too: find the synced rows that depend on it.
     pivots = await unsyncedPivots(tx, project, held.unsynced, scopedTables);
@@ -493,51 +462,20 @@ export async function deleteProject(
  */
 export type EvictScopedTables = Readonly<Record<string, string | null>>;
 
-/** The tables with rows of the workspace, `intents` among them, that the store has, with their column. */
-async function workspaceTables(
-  tx: PgliteTransaction,
-  scopedTables: EvictScopedTables
-): Promise<ReadonlyArray<[table: string, column: string]>> {
-  const scoped = Object.entries({ ...scopedTables, intents: 'workspace_id' }).filter(
-    (entry): entry is [string, string] => entry[1] !== null
-  );
-  const present = await tx.query<{ name: string }>(
-    'SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(quote_ident(name)) IS NOT NULL',
-    [scoped.map(([table]) => table)]
-  );
-  const names = new Set(present.rows.map((row) => row.name));
-  return scoped.filter(([table]) => names.has(table));
-}
-
-/** Reject a table map that names a column the store's table does not have. Reads no row. */
-export async function probeWorkspace(
-  tx: PgliteTransaction,
-  scopedTables: EvictScopedTables
-): Promise<void> {
-  for (const [table, column] of await workspaceTables(tx, scopedTables)) {
-    await tx.query(`SELECT ${quoteIdent(column)} FROM ${quoteIdent(table)} LIMIT 0`);
-  }
-}
-
 /**
  * Delete everything of the workspace: its rows in `intents` and in the tables `scopedTables` gives a
- * column for, the whole intent quarantine, the rows of a snapshot being applied, and the tables an earlier schema version defined and the
- * current one, whose tables are `defined`, does not. False when it left a table that nothing accounts
- * for.
+ * column for, and the rows of a snapshot being applied.
  */
 export async function deleteWorkspace(
   tx: PgliteTransaction,
   workspaceId: WorkspaceId,
-  defined: ReadonlyArray<string>,
   scopedTables: EvictScopedTables
-): Promise<boolean> {
-  const complete = await dropRetiredTables(tx, defined, Object.keys(scopedTables));
-  await clearQuarantine(tx);
+): Promise<void> {
   await tx.exec(DROP_STAGED_ROWS);
-  for (const [table, column] of await workspaceTables(tx, scopedTables)) {
+  for (const [table, column] of Object.entries({ ...scopedTables, intents: 'workspace_id' })) {
+    if (column === null) continue;
     const params = new Params();
     const ofWorkspace = params.isAnyOf(`${quoteIdent(column)}::text`, [idKey(workspaceId)]);
     await tx.query(`DELETE FROM ${quoteIdent(table)} WHERE ${ofWorkspace}`, params.values);
   }
-  return complete;
 }

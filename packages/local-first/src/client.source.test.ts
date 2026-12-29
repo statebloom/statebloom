@@ -3,18 +3,18 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, TabRequest } from './protocol.js';
+import type { StoreEvent, StoreRequest } from './protocol.js';
 
-function fakeWorker(): WorkerLike & { posted: TabRequest[] } {
-  const posted: TabRequest[] = [];
-  const worker: WorkerLike & { posted: TabRequest[] } = {
+function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
+  const posted: StoreRequest[] = [];
+  const worker: WorkerLike & { posted: StoreRequest[] } = {
     posted,
     onmessage: null,
     postMessage(message) {
       posted.push(message);
       const reply = (data: StoreEvent) => queueMicrotask(() => worker.onmessage?.({ data }));
       if (message.kind === 'boot') {
-        reply({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+        reply({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
       } else if (message.kind === 'subscribe') {
         reply({
           kind: 'delta',
@@ -33,7 +33,6 @@ describe('client source query vs live subscription', () => {
     const worker = fakeWorker();
     const store = await createStore({
       userId: 'user-1',
-      dataDir: 'memory://',
       worker,
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       schedule: (flush) => queueMicrotask(flush),
@@ -62,7 +61,7 @@ describe('client source query vs live subscription', () => {
 
 describe('setWindow is posted once per frame', () => {
   const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
-  const windows = (worker: { posted: TabRequest[] }) =>
+  const windows = (worker: { posted: StoreRequest[] }) =>
     worker.posted.filter((m) => m.kind === 'setWindow');
 
   it('a burst within one frame posts one setWindow, with the latest window', async () => {
@@ -70,7 +69,6 @@ describe('setWindow is posted once per frame', () => {
     const frames: Array<() => void> = [];
     const store = await createStore({
       userId: 'user-1',
-      dataDir: 'memory://',
       worker,
       workspaceId: WS,
       schedule: (flush) => frames.push(flush),
@@ -103,7 +101,6 @@ describe('setWindow is posted once per frame', () => {
     const worker = fakeWorker();
     const store = await createStore({
       userId: 'user-1',
-      dataDir: 'memory://',
       worker,
       workspaceId: WS,
       watchdog: { startTimer: () => () => {} },
@@ -123,7 +120,6 @@ describe('setWindow is posted once per frame', () => {
     const frames: Array<() => void> = [];
     const store = await createStore({
       userId: 'user-1',
-      dataDir: 'memory://',
       worker,
       workspaceId: WS,
       schedule: (flush) => frames.push(flush),
@@ -151,7 +147,7 @@ describe('reads pending at destroy()', () => {
         if (m.kind === 'boot') {
           queueMicrotask(() =>
             worker.onmessage?.({
-              data: { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false },
+              data: { kind: 'ready', timing: { phases: {}, totalMs: 0 } },
             })
           );
         }
@@ -167,7 +163,6 @@ describe('reads pending at destroy()', () => {
   const boot = () =>
     createStore({
       userId: 'user-1',
-      dataDir: 'x',
       worker: silentWorker(),
       workspaceId: WS,
       schedule: (f) => f(),
@@ -211,7 +206,6 @@ describe('reads pending at destroy()', () => {
     const worker = fakeWorker();
     const store = await createStore({
       userId: 'user-1',
-      dataDir: 'x',
       worker,
       workspaceId: WS,
       schedule: (f) => f(),

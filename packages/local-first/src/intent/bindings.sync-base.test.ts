@@ -15,7 +15,7 @@ import { bootCoordinator, createSyncBackSinks } from './bindings.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './coordinator.js';
 import type { SeedRows } from './machine.js';
 import { createPgliteIntentPersistence, type IntentPersistence } from './store.js';
-import { ensureIntentsTable } from './table.js';
+import { CREATE_INTENTS_TABLE } from './table.js';
 
 interface Item {
   title: string;
@@ -36,7 +36,9 @@ const table = (name: string): string => `CREATE TABLE ${name} (
   deleted_at timestamptz
 );`;
 const DDL = `${table('tasks')}
-${table('comments')}`;
+
+${table('comments')}
+`;
 
 const ENTITIES = { comments: 'id', tasks: 'id' };
 
@@ -65,8 +67,8 @@ const create = (id: string, entityId: string, entityTable = 'tasks') => ({
 });
 
 async function openTables(): Promise<PgliteEngine> {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  await ensureIntentsTable(engine);
+  const engine = await openEngine();
+  await engine.exec(CREATE_INTENTS_TABLE);
   await engine.exec(DDL);
   return engine;
 }
@@ -125,7 +127,7 @@ describe.each([
 ])(
   'createSyncBackSink when the create it collects cannot be deleted, $name',
   ({ transactional }) => {
-    const diskFull = new Error('QuotaExceededError');
+    const full = new Error('out of memory');
 
     async function setup() {
       const engine = await openTables();
@@ -158,7 +160,7 @@ describe.each([
       return { base, coordinator, deletes, engine, sink };
     }
 
-    /** Task A is gone everywhere, after a reload too, and comment B is untouched. */
+    /** Task A is gone everywhere, and comment B is untouched. */
     async function expectOnlyCommentLeft({
       coordinator,
       engine,
@@ -167,15 +169,6 @@ describe.each([
       expect(coordinator.project('comments', asEntityId(B))?.value.title).toBe('new');
       expect(await tableIds(engine, 'intents')).toEqual([INTENT_B]);
       expect(await overlaid(engine, A)).toEqual([]);
-      const reloaded = await bootCoordinator<Item, string>({
-        entities: ENTITIES,
-        engine,
-        submit: acks,
-        userId: 'user-1',
-        workspaceId: WS,
-      });
-      expect(reloaded.project('tasks', asEntityId(A))).toBeUndefined();
-      expect(reloaded.project('comments', asEntityId(B))?.value.title).toBe('new');
     }
 
     it.each<[string, ReadonlyArray<RowChange>, ReadonlyArray<RowChange>]>([
@@ -195,10 +188,12 @@ describe.each([
       const t = await setup();
       if (before.length > 0) await t.sink.applyChanges('tasks', before);
       t.base.applied.length = 0;
-      t.deletes.before = () => Promise.reject(diskFull);
+      t.deletes.before = () => Promise.reject(full);
 
-      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(diskFull);
-      expect(t.base.applied).toEqual([]);
+      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(full);
+      // Without a transaction the rows are there already.
+      expect(t.base.applied).toEqual(transactional ? [] : ['tasks']);
+      t.base.applied.length = 0;
       expect(t.coordinator.project('tasks', asEntityId(A))?.value.title).toBe('new');
       expect(await tableIds(t.engine, 'intents')).toEqual([INTENT_A, INTENT_B]);
 
@@ -210,10 +205,10 @@ describe.each([
 
     it('removes it when the base table refuses the first delivery', async () => {
       const t = await setup();
-      t.base.failure.next = diskFull;
+      t.base.failure.next = full;
       const batch: ReadonlyArray<RowChange> = [{ op: 'delete', key: { id: A } }];
 
-      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(diskFull);
+      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(full);
       await t.sink.applyChanges('tasks', batch);
 
       await expectOnlyCommentLeft(t);
@@ -226,8 +221,8 @@ describe.each([
       const later = 'cccccccc-1111-4111-8111-111111111111';
       await t.coordinator.emit(create(later, C));
       await t.coordinator.flush();
-      t.deletes.before = () => Promise.reject(diskFull);
-      await expect(t.sink.applyChanges('tasks', [{ op: 'snapshot-end' }])).rejects.toBe(diskFull);
+      t.deletes.before = () => Promise.reject(full);
+      await expect(t.sink.applyChanges('tasks', [{ op: 'snapshot-end' }])).rejects.toBe(full);
 
       const during = 'dddddddd-1111-4111-8111-111111111111';
       let emitted: Promise<void> | undefined;
@@ -251,9 +246,9 @@ describe.each([
 
     it('shows the entity again when the feed re-creates it afterwards', async () => {
       const t = await setup();
-      t.deletes.before = () => Promise.reject(diskFull);
+      t.deletes.before = () => Promise.reject(full);
       const batch: ReadonlyArray<RowChange> = [{ op: 'delete', key: { id: A } }];
-      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(diskFull);
+      await expect(t.sink.applyChanges('tasks', batch)).rejects.toBe(full);
       await t.sink.applyChanges('tasks', batch);
 
       await t.sink.applyChanges('tasks', [upsert(A, 1, 'again')]);
@@ -284,12 +279,11 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
       INSERT INTO comments VALUES ('${A}', '${WS}', 'seeded comment', 4),
         ('${B}', '${WS}', 'other comment', 4);`);
     const coordinator = await bootCoordinator<Item, string>({
-      entities: ENTITIES,
+      schema: { entities: ENTITIES, sql: DDL },
       base: SEED,
       engine,
       submit: { submit: async () => ({ type: 'retry', retryAfterMs: 60_000 }) },
       scheduleRetry: () => {},
-      userId: 'user-1',
       workspaceId: WS,
     });
     const base = baseTables(engine, true);

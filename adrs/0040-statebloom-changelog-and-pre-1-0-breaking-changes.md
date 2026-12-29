@@ -122,9 +122,9 @@ Alternatives:
   and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
   so give `view` a `minor` in that release, also when its change is a fix.
 - **What a version persists or exchanges is never a call-site change.** A change to data a package
-  writes and a later version reads (the local-first intent log or `statebloom_meta`), or to messages
-  exchanged between tabs that may run different versions, ships with code that reads the old form,
-  whatever the version number.
+  writes and a later version reads, or to messages exchanged between copies that may run different
+  versions, ships with code that reads the old form, whatever the version number. No package does either
+  today: the synced store keeps nothing on disk (ADR-0042).
 - **1.0 is declared per package,** in that package's changelog and README. From then on only a major
   version breaks, and every deprecation gets the policy's one-minor-release window.
 

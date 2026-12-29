@@ -1,17 +1,16 @@
 // The default store core with a sync batch and other requests at once: what waits for what, what a large
 // batch costs, and that the order the lanes choose leaves the store as the order of arrival would.
-import { PGlite } from '@electric-sql/pglite';
 import fc from 'fast-check';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import type { ServerResult } from './intent/machine.js';
-import { createLeader } from './multitab/leader.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import type { StoreEvent } from './protocol.js';
 import { evictProject } from './revoke.js';
-import { bootSchema } from './schema-loader.js';
+import { runStoreCore } from './run-store-core.js';
+import { loadSchema } from './schema-loader.js';
 import { createStoreCore } from './store-core.js';
 import { createBaseTableSink, SYNC_CHUNK_ROWS } from './sync/base-table-sink.js';
 import type { RowChange } from './sync/sync-source.js';
@@ -28,7 +27,6 @@ const SCHEMA = {
   deleted_at timestamptz
 );
 `,
-  version: 1,
 };
 const COLUMNS = ['workspace_id', 'project_id', 'title'];
 
@@ -55,10 +53,6 @@ function counting(engine: PgliteEngine) {
     query(sql, params) {
       count.statements += 1;
       return engine.query(sql, params);
-    },
-    read(sql, params) {
-      count.statements += 1;
-      return engine.read(sql, params);
     },
     transaction(fn) {
       count.transactions += 1;
@@ -95,10 +89,9 @@ describe('a batch of 50,000 rows', () => {
   ];
 
   it('lets a write in after one chunk, and shows the page the old rows, then the new ones', async () => {
-    const inner = await openEngine({ dataDir: 'memory://' });
+    const inner = await openEngine();
     engines.push(inner);
     const { count, engine } = counting(inner);
-    const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
     const total: ProjectionDefinition<unknown, number> = {
       name: 'total',
       async query(db) {
@@ -121,33 +114,27 @@ describe('a batch of 50,000 rows', () => {
       },
     });
     let before = 0;
-    const leader = createLeader({
-      channel: undefined,
-      clientId: 'tab-a',
-      createCore,
-      emitToTab(event) {
-        at.set(event, count.transactions - before);
-        events.push(event);
-      },
+    const handle = runStoreCore(createCore, (event) => {
+      at.set(event, count.transactions - before);
+      events.push(event);
     });
     const until = (kind: StoreEvent['kind']) =>
       vi.waitFor(() => expect(events.map((it) => it.kind)).toContain(kind), {
         interval: 1,
         timeout: 100_000,
       });
-    leader.handleTabRequest({
-      dataDir: 'memory://',
+    handle({
       kind: 'boot',
       userId: 'user-1',
       workspaceId: WS,
     });
-    leader.handleTabRequest({
+    handle({
       changes: [row('old')],
       kind: 'sync',
       requestId: 'old',
       table: 'notes',
     });
-    leader.handleTabRequest({
+    handle({
       kind: 'subscribe',
       params: {},
       projection: 'total',
@@ -158,13 +145,12 @@ describe('a batch of 50,000 rows', () => {
 
     before = count.transactions;
     const statements = count.statements;
-    flush.mockClear();
-    leader.handleTabRequest({ changes: batch, kind: 'sync', requestId: 'large', table: 'notes' });
+    handle({ changes: batch, kind: 'sync', requestId: 'large', table: 'notes' });
     await vi.waitFor(() => expect(count.transactions - before).toBe(3), {
       interval: 1,
       timeout: 100_000,
     });
-    leader.handleTabRequest({
+    handle({
       kind: 'emit',
       requestId: 'write',
       spec: {
@@ -192,17 +178,16 @@ describe('a batch of 50,000 rows', () => {
       expect(totals).toEqual([ROWS]);
     });
 
-    // As one transaction it was 50,001 statements, 1 transaction and 2 flushes.
     const chunks = Math.ceil(ROWS / SYNC_CHUNK_ROWS) + 1;
     expect(chunks).toBe(26);
     const others = 1; // the write
-    const reads = 2; // the query it and the batch each ran again, which flushes nothing
+    const reads = 2; // the query it and the batch each ran again
     expect({
-      flushes: flush.mock.calls.length - others,
       statements: count.statements - statements - others - reads,
       transactions: count.transactions - before,
-    }).toEqual({ flushes: 2 * chunks, statements: ROWS + 2, transactions: chunks });
-    await leader.dispose();
+    }).toEqual({ statements: ROWS + 2, transactions: chunks });
+    handle({ kind: 'dispose' });
+    await until('closed');
   }, 120_000);
 });
 
@@ -366,9 +351,8 @@ describe('every order the lanes allow', () => {
     const coordinator = await bootCoordinator<Note, 'notes'>({
       base: { notes: seed },
       engine,
-      entities: SCHEMA.entities,
+      schema: SCHEMA,
       submit: { submit: async (intent) => VERDICTS[intent.entityId] ?? { type: 'reject' } },
-      userId: 'user-1',
       workspaceId: WS,
     });
     const sink = createSyncBackSinks<Note>(
@@ -514,9 +498,9 @@ describe('every order the lanes allow', () => {
     // Tells a slow runner from a large draw. A failed program is shrunk, which tries more of them.
     const tried = { orders: 0, ordersAllowed: 0, programs: 0 };
     onTestFailed(() => console.error('the lane orders tried until the test failed:', tried));
-    const engine = await openEngine({ dataDir: 'memory://' });
+    const engine = await openEngine();
     engines.push(engine);
-    await bootSchema(engine, SCHEMA, 'user-1', WS);
+    await loadSchema(engine, SCHEMA);
     await fc.assert(
       fc.asyncProperty(programArb, async (generated) => {
         tried.programs += 1;

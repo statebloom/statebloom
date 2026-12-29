@@ -187,7 +187,7 @@ export function isUnackedInsert<V extends object>(
  * `expectedRevision` and writing `change`, would supersede: a `queued` intent the submit port has
  * never been handed, for the same entity, whose every written key the new change overwrites. A
  * queued intent that was handed to the port before (requeued after a transport failure or a `retry`
- * verdict, or rehydrated from a durable `pending` row, see `requeue`) is never superseded: the
+ * verdict, see `requeue`) is never superseded: the
  * server may already have applied it, and only replaying its `intent_id` lets the server's
  * idempotency answer for it. The new intent queues behind it instead. A queued intent that
  * writes a key the new change does not is not superseded (dropping it would silently lose that
@@ -203,7 +203,7 @@ export function isUnackedInsert<V extends object>(
  * intent. Among updates to the same keys, the last writer wins. An omitted `expectedRevision` is an
  * update. Shared by `createIntent` (which marks these `superseded` in the returned log) and the
  * coordinator's `emit` (which persists these as `superseded` with the new intent) so the supersede
- * rule has exactly one definition and the in-memory transition and the durable log cannot drift
+ * rule has exactly one definition and the in-memory transition and the stored log cannot drift
  * apart.
  */
 export function supersededBy<V extends object>(
@@ -276,9 +276,9 @@ export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: In
  *
  * The stored `ts` is strictly increasing across the log: a `ts` at or before the newest
  * intent's is bumped to one millisecond past it. Two writes in the same millisecond otherwise tie,
- * and neither the SQL overlay (`entity-overlay.ts`) nor the durable log (`store.ts` `LOG_ORDER`)
- * has a sequence column to recover append order from, so they fold or replay a tie by id. With
- * `ts` strictly increasing, log order, `ts` order and the store's replay order are one order. The
+ * and neither the SQL overlay (`entity-overlay.ts`) nor the stored log
+ * has a sequence column to recover append order from, so the overlay folds a tie by id. With
+ * `ts` strictly increasing, log order, `ts` order and the overlay's order are one order. The
  * bump moves a time by at most the number of same-millisecond writes, in milliseconds.
  */
 export function createIntent<V extends object>(
@@ -331,8 +331,7 @@ export function submit<V extends object>(log: IntentLog<V>, intentId: IntentId):
 
 /**
  * Revert a submitted intent (pending → queued) so a later flush re-submits it. Used when the
- * transport fails rather than the server rejecting, and at boot for an intent persisted as
- * `pending`: the write is not lost, it waits for a retry attempt. The submit port was handed it, so
+ * transport fails rather than the server rejecting: the write is not lost, it waits for a retry attempt. The submit port was handed it, so
  * the server may have applied it: the requeued intent is marked sent, and a later write never
  * supersedes it (see `supersededBy`). No-op once terminal.
  */
@@ -513,9 +512,9 @@ export function clearConflict<V extends object>(
 
 /**
  * Acknowledge a recorded plain reject, mirroring `clearConflict`: drop the IntentReject and
- * garbage-collect its (already `rejected`) intent so neither lingers or replays on reload. Pure and
+ * garbage-collect its (already `rejected`) intent so neither lingers. Pure and
  * idempotent: an unknown intentId returns the same log object identity (nothing to persist). The
- * revert to base already happened when the reject was recorded; this is the UI's durable "I have
+ * revert to base already happened when the reject was recorded; this is the UI's "I have
  * shown this notice", as `clearConflict` removes a resolved conflict's dead intent.
  */
 export function acknowledgeReject<V extends object>(
@@ -733,7 +732,7 @@ export function findIntent<V extends object>(
  *   - `confirmed` whose `serverRevision` is already at-or-below its entity's current
  *     `base.revision`: the watermark `syncBase` uses to decide an intent no longer overlays (I5
  *     handoff). This covers a confirmed intent whose entity base advanced by some means other than
- *     that intent's own `applySync` call (e.g. rehydrated at boot already past its own handoff),
+ *     that intent's own `applySync` call (e.g. its row was synced before the server's answer came),
  *     which `applySync`'s own per-call GC cannot have swept.
  * Excluded (the handoff invariant): `queued`/`pending` (always active overlays), `confirmed` above
  * base (still overlaying until its own handoff), and `rejected` (a plain reject or a surfaced
@@ -812,8 +811,7 @@ function acrossOwnWrite(expectedRevision: number, from: number, to: number): num
  * lowered, so a late/out-of-order ack is a no-op rather than a regression of the watermark.
  *
  * The coordinator persists the rebased `expectedRevision` together with the ack (`rebasedIds`), in
- * one `IntentPersistence.write`, so a reload between the ack and the sibling's flush replays the
- * rebased value.
+ * one `IntentPersistence.write`.
  */
 function rebaseOnAck<V extends object>(
   it: Intent<Partial<V>>,
@@ -835,9 +833,7 @@ function rebaseOnAck<V extends object>(
  * Intents the submit port has been handed at least once (see `requeue`), which `supersededBy`
  * never selects while they are queued. Every copy of a marked intent (`submit`, `rebaseOnAck`) is
  * marked too, except the one `release` makes. Held out of band like {@link provenRevision}, keyed
- * by the frozen intent, because the fact is not part of the exported `Intent` shape. Durably it is
- * the row's status: the coordinator leaves the row `pending` when it requeues the intent in memory, and boot
- * `requeue`s every `pending` row, which marks it again.
+ * by the frozen intent, because the fact is not part of the exported `Intent` shape.
  */
 const sentIntents = new WeakSet<object>();
 
@@ -886,8 +882,7 @@ export function release<V extends object>(log: IntentLog<V>, intentId: IntentId)
  * an ack with `rebaseSiblings: true` (see {@link ServerResult}). An ack that cannot prove it may
  * carry the row's current revision, which may include a foreign write, so it is never a rebase
  * target. Held out of band, keyed by the frozen confirmed intent, because the proof is not part of
- * the exported `Intent` shape and a rehydrated confirmed row (which has lost the ack that confirmed
- * it) must not count as proven. A WeakSet entry dies with the intent.
+ * the exported `Intent` shape. A WeakSet entry dies with the intent.
  */
 const provenRevision = new WeakSet<object>();
 

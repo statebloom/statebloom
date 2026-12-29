@@ -4679,14 +4679,6 @@
           "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
-              "name": "durability",
-              "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.",
-              "value": {
-                "kind": "plain",
-                "type": "'best-effort' | 'memory' | 'persistent'"
-              }
-            },
-            {
               "name": "offline",
               "description": "No connection.",
               "default": "false",
@@ -4749,11 +4741,6 @@
           ],
           "js": {
             "properties": [
-              {
-                "name": "durability",
-                "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.",
-                "type": "'best-effort' | 'memory' | 'persistent' | undefined"
-              },
               {
                 "name": "offline",
                 "description": "No connection.",

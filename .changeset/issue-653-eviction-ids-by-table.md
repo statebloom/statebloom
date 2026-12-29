@@ -3,7 +3,7 @@
 ---
 
 `evictProject` compares an id only with the ids of the table it refers to. With integer ids, revoking
-a project also deleted the writes, conflicts and quarantined writes of another project whose id
+a project also deleted the writes and conflicts of another project whose id
 equalled an id of the revoked one: revoking project 7, which has task 8, took the conflicts of
 project 8 along. Its synced rows stayed. Ids that are UUIDs are evicted as before. This replaces the rule that a non-UUID entity went
 with an equal id of another table, and an entity with a synced row in another project now keeps its

@@ -1,5 +1,5 @@
-// Serves the store page and worker of `__fixtures__/data-dir` to real browsers, for the
-// `*.browser.test.ts` files, under the policies of `@statebloom/view/content-security-policy`.
+// Serves the store page and worker of `__fixtures__/store` to real browsers, for the `*.browser.test.ts`
+// files, under the policies of `@statebloom/view/content-security-policy`, with a server that holds notes.
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, BrowserType, Page } from '@playwright/test';
 import {
@@ -18,7 +18,7 @@ import {
 import { scaledTimeout as scaled } from './timeout-scale.js';
 
 const fixture = (name: string): string =>
-  fileURLToPath(new URL(`../__fixtures__/data-dir/${name}`, import.meta.url));
+  fileURLToPath(new URL(`../__fixtures__/store/${name}`, import.meta.url));
 
 /** The page creates its worker through a Trusted Types policy of its own. */
 const STORE_PAGE_POLICY: ContentSecurityPolicy = {
@@ -32,6 +32,13 @@ interface BuiltFile {
   source?: string | Uint8Array;
 }
 
+/** A note as the server of {@link serveStorePage} holds it. */
+export interface ServedNote {
+  id: string;
+  revision: number;
+  title: string;
+}
+
 export interface ServeOptions extends Pick<PolicyPageOptions, 'deliberate'> {
   /** Changes the served files, by path, once they are built. */
   edit?: (files: Record<string, string | Uint8Array>) => void;
@@ -40,13 +47,16 @@ export interface ServeOptions extends Pick<PolicyPageOptions, 'deliberate'> {
 }
 
 /** Builds and serves the fixture for the calling file, which fails when a page or a worker breaks
- * its policy. The result gives the served page in a test. */
+ * its policy. `/api/notes` takes the writes to notes and gives them all; it has none at the start of each
+ * test. The result gives the served page in a test. */
 export function serveStorePage({
   deliberate,
   edit,
   workerPolicy = () => STORE_WORKER_POLICY,
 }: ServeOptions = {}): () => PolicyPage {
   let served: PolicyPage | undefined;
+  const notes = new Map<string, ServedNote>();
+  beforeEach(() => notes.clear());
 
   beforeAll(async () => {
     const result = await build({
@@ -74,9 +84,20 @@ export function serveStorePage({
     edit?.(files);
     served = await servePolicyPage(files, {
       ...(deliberate === undefined ? {} : { deliberate }),
-      handle(url, respond) {
-        if (url.pathname !== '/block') return false;
-        setTimeout(respond, Number(url.searchParams.get('ms')));
+      handle(url, respond, request) {
+        if (url.pathname !== '/api/notes') return false;
+        if (request.method === 'GET') {
+          respond(JSON.stringify([...notes.values()]));
+          return true;
+        }
+        let body = '';
+        request.on('data', (chunk) => (body += chunk));
+        request.on('end', () => {
+          const { id, title } = JSON.parse(body) as { id: string; title: string };
+          const revision = (notes.get(id)?.revision ?? 0) + 1;
+          notes.set(id, { id, revision, title });
+          respond(JSON.stringify({ revision }));
+        });
         return true;
       },
       policy: (path) => (path === '/worker.js' ? workerPolicy() : STORE_PAGE_POLICY),

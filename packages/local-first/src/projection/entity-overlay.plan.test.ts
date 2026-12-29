@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { ensureIntentsTable } from '../intent/table.js';
+import { CREATE_INTENTS_TABLE } from '../intent/table.js';
 import { optimisticEntity, type EntityOverlayDescriptor } from './entity-overlay.js';
 
 const WS = '22222222-2222-4222-8222-222222222222';
@@ -73,8 +73,8 @@ function nodesOf(node: PlanNode): PlanNode[] {
 describe('the plan of an overlaid page query', () => {
   let engine: PgliteEngine;
   beforeAll(async () => {
-    engine = await openEngine({ dataDir: 'memory://' });
-    await ensureIntentsTable(engine);
+    engine = await openEngine();
+    await engine.exec(CREATE_INTENTS_TABLE);
     await engine.exec(DDL);
     await engine.exec(SEED);
   });

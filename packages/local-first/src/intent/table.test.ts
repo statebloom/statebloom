@@ -1,5 +1,5 @@
-// The library owns `intents`: an application schema may not declare it, a later version of it keeps
-// what an existing store holds, and every write is stored with the table of its entity.
+// The library owns `intents`: an application schema may not declare it, and every write is stored with the
+// table of its entity.
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { createStore, type StoreHandle, type StoreOptions } from '../client.js';
@@ -7,17 +7,10 @@ import { createQueryBuilder } from '../client-db.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
-import { SchemaDowngradeError } from '../schema-downgrade.js';
-import {
-  discardStaleSchema,
-  loadSchema,
-  upgradeSchema,
-  type ClientSchema,
-} from '../schema-loader.js';
+import { loadSchema, type ClientSchema } from '../schema-loader.js';
 import { bootCoordinator } from './bindings.js';
 import type { WritePathCoordinator } from './coordinator.js';
 import type { NewIntent } from './machine.js';
-import { INTENTS_STEPS } from './table.js';
 
 interface Note {
   title: string;
@@ -32,14 +25,14 @@ const NOTES = `CREATE TABLE notes (
   deleted_at timestamptz
 );
 `;
-const SCHEMA = { entities: { notes: 'id' }, sql: NOTES, version: 1 } satisfies ClientSchema;
+const SCHEMA = { entities: { notes: 'id' }, sql: NOTES } satisfies ClientSchema;
 
 const engines: PgliteEngine[] = [];
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.close();
 });
 async function open(): Promise<PgliteEngine> {
-  const engine = await openEngine({ dataDir: 'memory://' });
+  const engine = await openEngine();
   engines.push(engine);
   return engine;
 }
@@ -49,7 +42,6 @@ const boot = <Table extends string>(engine: PgliteEngine, schema: ClientSchema<T
     engine,
     schema,
     submit: { submit: () => new Promise(() => {}) },
-    userId: 'user-1',
     workspaceId: WS,
   });
 
@@ -76,9 +68,7 @@ describe('an application schema with a mistake about the tables', () => {
     readonly [string, (engine: PgliteEngine, schema: ClientSchema) => Promise<unknown>]
   > = [
     ['bootCoordinator', boot],
-    ['upgradeSchema', upgradeSchema],
     ['loadSchema', loadSchema],
-    ['discardStaleSchema', discardStaleSchema],
   ];
 
   it.each(loaders)(
@@ -100,7 +90,7 @@ describe('an application schema with a mistake about the tables', () => {
   it.each([
     ['in the block of another table', NOTES + INTENTS],
     ['with a quoted name', `${NOTES}\ncreate table if not exists "intents" (id text);`],
-    ['the stamps', `${NOTES}\nCREATE TABLE statebloom_meta (key text);`],
+    ['for the staged rows', `${NOTES}\nCREATE TABLE statebloom_staged_rows (id text);`],
   ])('sees it %s', async (_, sql) => {
     await expect(boot(await open(), { ...SCHEMA, sql })).rejects.toBeInstanceOf(ClientSchemaError);
   });
@@ -116,117 +106,12 @@ describe('an application schema with a mistake about the tables', () => {
   });
 });
 
-describe('a later version of the `intents` table', () => {
-  const steps = INTENTS_STEPS as string[];
-  const released = steps.length;
-  afterEach(() => {
-    steps.length = released;
-  });
-
-  /** Everything a boot must not lose, without the made-up column or the status a boot's own flush changes. */
-  async function contents(engine: PgliteEngine) {
-    const intents = await engine.query<{ row: Record<string, unknown> }>(
-      "SELECT to_jsonb(i) - 'made_up' - 'status' AS row FROM intents i ORDER BY ts"
-    );
-    const notes = await engine.query('SELECT * FROM notes');
-    return { intents: intents.rows.map(({ row }) => row), notes: notes.rows };
-  }
-
-  async function seeded(): Promise<PgliteEngine> {
-    const engine = await open();
-    const coordinator = await boot(engine, SCHEMA);
-    await engine.exec(`INSERT INTO notes (id, title) VALUES ('${NOTE}', 'synced');`);
-    await coordinator.emit(edit(1));
-    await coordinator.emit(edit(2, '00000002-1111-4111-8111-111111111111'));
-    return engine;
-  }
-
-  it('keeps the unsent writes and the synced rows, and takes new writes', async () => {
-    const engine = await seeded();
-    const before = await contents(engine);
-    expect(before.intents).toHaveLength(2);
-    expect(before.notes).toHaveLength(1);
-
-    steps.push("ALTER TABLE intents ADD COLUMN made_up text NOT NULL DEFAULT 'none';");
-    const reports: unknown[] = [];
-    const coordinator = await bootCoordinator({
-      engine,
-      onBootReport: (report) => reports.push(report),
-      schema: SCHEMA,
-      submit: { submit: () => new Promise<never>(() => {}) },
-      userId: 'user-1',
-      workspaceId: WS,
-    });
-
-    expect(await contents(engine)).toEqual(before);
-    expect(reports).toEqual([
-      {
-        quarantinedAtLoad: 0,
-        revoked: [],
-        schema: { discarded: false, priorVersion: 1, reason: null },
-      },
-    ]);
-    expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual(['write-1', 'write-2']);
-    await coordinator.emit(edit(3));
-    const added = await engine.query('SELECT id, made_up FROM intents ORDER BY ts');
-    expect(added.rows.at(-1)).toEqual({ id: 'write-3', made_up: 'none' });
-  });
-
-  it('is refused by the version before it, which changes nothing', async () => {
-    const engine = await seeded();
-    steps.push('ALTER TABLE intents ADD COLUMN made_up text;');
-    await boot(engine, SCHEMA);
-    steps.length = released;
-    const before = await contents(engine);
-
-    const newer = { ...SCHEMA, version: 2 };
-    for (const refused of [
-      () => boot(engine, SCHEMA),
-      () => boot(engine, newer), // a new schema version does not get past it either
-      () => upgradeSchema(engine, newer),
-      () => discardStaleSchema(engine, newer),
-      () => loadSchema(engine, SCHEMA),
-    ]) {
-      await expect(refused()).rejects.toBeInstanceOf(SchemaDowngradeError);
-    }
-
-    expect(await contents(engine)).toEqual(before);
-    const column = await engine.query('SELECT made_up FROM intents');
-    expect(column.rows).toHaveLength(2);
-  });
-
-  it('that fails half way leaves the table and its version as they were', async () => {
-    const engine = await seeded();
-    const before = await contents(engine);
-    steps.push(
-      'ALTER TABLE intents ADD COLUMN made_up text;',
-      'ALTER TABLE missing ADD COLUMN a int;'
-    );
-    await expect(boot(engine, SCHEMA)).rejects.toThrow();
-    steps.length = released;
-
-    expect(await contents(engine)).toEqual(before);
-    expect((await boot(engine, SCHEMA)).snapshot().intents).toHaveLength(2);
-  });
-});
-
 describe('the table of a write', () => {
-  it('is stored with it, and a boot without the schema loads it back', async () => {
+  it('is stored with it', async () => {
     const engine = await open();
-    await loadSchema(engine, SCHEMA);
-    const options = {
-      engine,
-      entities: SCHEMA.entities,
-      submit: { submit: () => new Promise<never>(() => {}) },
-      userId: 'user-1',
-      workspaceId: WS,
-    };
-    await (await bootCoordinator<Note, 'notes'>(options)).emit(edit(1));
-
+    await (await boot(engine, SCHEMA)).emit(edit(1));
     const stored = await engine.query('SELECT entity_table, entity_id FROM intents');
     expect(stored.rows).toEqual([{ entity_table: 'notes', entity_id: NOTE }]);
-    const reloaded = await bootCoordinator<Note, 'notes'>(options);
-    expect(reloaded.snapshot().intents[0]?.entityTable).toBe('notes');
   });
 
   it.each(['folders', 'intents', 'toString'])(
@@ -266,7 +151,6 @@ describe('the table of a write', () => {
         engine: {} as PgliteEngine,
         schema: SCHEMA,
         submit: { submit: async (_: unknown) => ({ type: 'reject' as const }) },
-        userId: 'user-1',
         workspaceId: WS,
       });
     type Booted = Awaited<ReturnType<typeof booted>>;
@@ -295,7 +179,6 @@ describe('the ids of a write', () => {
     const schema = {
       entities: { items: 'id' },
       sql: NOTES.replace('notes', 'items').replace('uuid', type),
-      version: 1,
     } satisfies ClientSchema;
     return { coordinator: await boot(engine, schema), engine };
   };
@@ -339,18 +222,5 @@ describe('the ids of a write', () => {
     expect(coordinator.snapshot().intents).toEqual([]);
     expect((await engine.query('SELECT id FROM intents')).rows).toEqual([]);
     expect(await shown(engine)).toEqual([]);
-  });
-
-  it('finds the writes of a workspace booted with another spelling of its UUID', async () => {
-    const engine = await open();
-    await (await boot(engine, SCHEMA)).emit(edit(1));
-    const respelt = await bootCoordinator<Note, 'notes'>({
-      engine,
-      schema: SCHEMA,
-      submit: { submit: () => new Promise(() => {}) },
-      userId: 'user-1',
-      workspaceId: asWorkspaceId(WS.toUpperCase()),
-    });
-    expect(respelt.snapshot().intents).toHaveLength(1);
   });
 });

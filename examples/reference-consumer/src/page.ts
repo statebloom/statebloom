@@ -1,11 +1,8 @@
 // The page of `reference-consumer.browser.test.ts`: one tab of the app. It opens the store in a worker
-// of its own, shows the folder's bookmarks and the conflicts, and writes; it knows nothing of the engine
-// or of the other tabs.
+// of its own, shows the folder's bookmarks and the conflicts, and writes; it knows nothing of the engine.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
-  listStores,
-  wipeUser,
   type ProjectionDelta,
   type ProjectionSource,
   type RowChange,
@@ -26,8 +23,6 @@ const FOLDER = '22222222-2222-4222-8222-222222222222';
 const API = `/api/v1/workspaces/${WORKSPACE}`;
 
 let store: StoreHandle<ReferenceTable> | undefined;
-let signedIn = '';
-let isLeader = false;
 const errors: string[] = [];
 /** Every state of the page, in order. */
 const history: string[] = [];
@@ -64,7 +59,6 @@ function show<Params, Row>(
 
 const app = {
   async open(userId: string, token: string): Promise<void> {
-    signedIn = userId;
     store = await createOptimisticStore<ReferenceTable>({
       optimistic: [bookmarkRows],
       userId,
@@ -72,12 +66,7 @@ const app = {
       workspaceId: asWorkspaceId(WORKSPACE),
     });
     store.onWorkerError((message) => errors.push(message));
-    store.onRole((leads) => {
-      isLeader = leads;
-    });
-    // In every tab: the one that leads sends the writes of all, and any of them may lead later.
     store.setAuth({ apiBaseUrl: '', token, userId, workspaceId: WORKSPACE });
-    store.flush(); // what an earlier session left
     show(
       store.source<BookmarksParams, BookmarkRow>('bookmarks'),
       { folderId: FOLDER, limit: 50, start: 0, workspaceId: WORKSPACE },
@@ -116,7 +105,7 @@ const app = {
     );
     opened().flush();
   },
-  /** Reads the server's bookmarks into the store, as the leader's feed does. */
+  /** Reads the server's bookmarks into the store, as a feed does. */
   async sync(): Promise<void> {
     const rows = (await (await fetch(`${API}/bookmarks`)).json()) as Record<string, unknown>[];
     await opened().applyChanges('bookmarks', [
@@ -128,17 +117,7 @@ const app = {
   close: () => opened().destroy(),
   errors: () => errors,
   history: () => history,
-  isLeader: () => isLeader,
-  /** Removes the user's stores of every workspace, and closes them in every tab. */
-  async signOut(): Promise<void> {
-    try {
-      await wipeUser(signedIn);
-    } finally {
-      await opened().destroy();
-    }
-  },
   shown: () => shown,
-  stores: () => listStores(),
 };
 
 export type App = typeof app;

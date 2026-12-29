@@ -13,17 +13,9 @@ import {
 } from '@statebloom/observe';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
-import { createPgliteIntentPersistence, intentFromRow } from './intent/store.js';
+import { createPgliteIntentPersistence } from './intent/store.js';
 import type { PgliteEngine } from './engine.js';
-import { createLeader } from './multitab/leader.js';
-import { channelMessageSchema } from './multitab/protocol.js';
-import {
-  bootTabs,
-  createChannelBus,
-  flushAsync,
-  readyAtBoot,
-  waitFor,
-} from './multitab/testing.js';
+import { flushAsync, waitFor } from './test/wait.js';
 import type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
 import {
   traceNetwork,
@@ -49,7 +41,7 @@ function makeCore(
     async dispose() {},
     async handle(request) {
       const req = begin(request);
-      if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING, warm: false });
+      if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING });
       if (req.kind === 'subscribe') {
         emit({
           kind: 'delta',
@@ -120,7 +112,6 @@ async function boot(
   };
   const store = await createStore({
     userId: 'user-1',
-    dataDir: 'memory://',
     schedule: (fn) => fn(),
     worker,
     workspaceId: WS,
@@ -288,7 +279,7 @@ describe('a message without a usable trace context', () => {
       return {
         ...core,
         async handle(req) {
-          if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING, warm: false });
+          if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING });
           if (req.kind === 'sync' && req.requestId !== undefined) {
             emit({ kind: 'synced', requestId: req.requestId, trace: 'not/a/context' });
           }
@@ -799,34 +790,6 @@ describe('the write path', () => {
     expect(queries[0]?.sql).not.toMatch(/trace/i);
     expect(queries[1]).toEqual(queries[0]);
   });
-
-  it('reads an intent row that has no trace field', () => {
-    // The column set a row had before trace contexts: no `trace` key anywhere.
-    const legacyRow = {
-      id: intentId,
-      entity_table: 'notes',
-      entity_id: 'A',
-      workspace_id: WS,
-      change: { title: 'x' },
-      expected_revision: 3,
-      audit_label: 'task.update',
-      status: 'pending',
-      server_revision: null,
-      conflict_snapshot: null,
-      ts: 1700,
-    };
-
-    expect(intentFromRow<{ title: string }>(legacyRow)).toEqual({
-      id: intentId,
-      entityTable: 'notes',
-      entityId: 'A',
-      change: { title: 'x' },
-      expectedRevision: 3,
-      auditLabel: 'task.update',
-      status: 'pending',
-      ts: 1700,
-    });
-  });
 });
 
 describe('the inbound network', () => {
@@ -925,51 +888,5 @@ describe('the inbound network', () => {
       ['sync/snapshot', { kind: 'sync', message: 'request failed' }],
       ['sync/snapshot', { kind: 'sync', message: 'request failed' }],
     ]);
-  });
-});
-
-describe('across tabs', () => {
-  it('a follower\u2019s request and the leader\u2019s ack keep their trace context', async () => {
-    const bus = createChannelBus();
-    const leaderChannel = bus.open();
-    const followerChannel = bus.open();
-    const acks: unknown[] = [];
-    followerChannel.onmessage = (e) => {
-      const msg = channelMessageSchema.parse(e.data);
-      if (msg.type === 'event') acks.push(msg.event);
-    };
-    const handled: StoreRequest[] = [];
-    const leader = createLeader({
-      channel: leaderChannel,
-      clientId: 'leader',
-      emitToTab: () => {},
-      createCore: readyAtBoot((emit) => ({
-        async dispose() {},
-        async handle(req) {
-          handled.push(req);
-          if (req.kind === 'sync' && req.requestId !== undefined) {
-            emit({ kind: 'synced', requestId: req.requestId, trace: 'tr/leaderspan' });
-          }
-        },
-      })),
-    });
-    await bootTabs(leader, ['follower']);
-    acks.length = 0;
-
-    leader.onChannelMessage({
-      type: 'req',
-      clientId: 'follower',
-      req: {
-        kind: 'sync',
-        requestId: 'sync-1',
-        table: 'tasks',
-        changes: ROWS,
-        trace: 'tr/pagespan',
-      },
-    });
-    await waitFor(() => acks.length > 0);
-
-    expect(handled[0]?.trace).toBe('tr/pagespan');
-    expect(acks).toEqual([{ kind: 'synced', requestId: 'sync-1', trace: 'tr/leaderspan' }]);
   });
 });

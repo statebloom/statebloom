@@ -23,7 +23,7 @@ async function boot(options: Partial<StoreOptions> = {}): Promise<StoreHandle<st
     postMessage(req: StoreRequest) {
       requests.push(req);
       if (req.kind === 'boot') {
-        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
       }
       if (req.kind === 'dispose') answer({ kind: 'closed' });
     },
@@ -31,7 +31,6 @@ async function boot(options: Partial<StoreOptions> = {}): Promise<StoreHandle<st
   };
   answer = (event) => worker.onmessage?.({ data: event });
   store = await createStore<string>({
-    dataDir: 'memory://',
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
     worker,
@@ -125,8 +124,7 @@ describe('asking before the page unloads', () => {
 
   it.each<[Partial<StoreOptions>, boolean]>([
     [{ warnBeforeUnload: false }, false],
-    [{ dataDir: 'idb://notes' }, false],
-    [{ dataDir: 'idb://notes', warnBeforeUnload: true }, true],
+    [{}, true],
   ])('with %o asks: %s', async (options, expected) => {
     const opened = await boot(options);
     void write(opened);

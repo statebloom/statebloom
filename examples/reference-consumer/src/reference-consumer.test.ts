@@ -7,21 +7,10 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
+import { type RowChange, type StoreHandle } from '@statebloom/local-first';
 import {
-  SchemaDowngradeError,
-  StoreOwnerError,
-  type BootReport,
-  type MutationResponse,
-  type MutationSender,
-  type RowChange,
-  type StoreHandle,
-} from '@statebloom/local-first';
-import { openEngine, type PgliteEngine } from '@statebloom/local-first/internal';
-import {
-  bootFailureNotice,
   createBookmarkIntent,
   renameBookmarkIntent,
-  unrestoredNotice,
   type BookmarkRow,
   type ConflictRow,
 } from './bookmark-app';
@@ -40,13 +29,10 @@ const USER = 'user-1';
 type Bookmarks = StoreHandle<ReferenceTable>;
 
 let consumer: Bookmarks | undefined;
-let engine: PgliteEngine | undefined;
 
 afterEach(async () => {
   await consumer?.destroy();
   consumer = undefined;
-  await engine?.close();
-  engine = undefined;
 });
 
 /** The folder's window, read once. */
@@ -73,15 +59,6 @@ const deliver = (app: Bookmarks, ...rows: Record<string, unknown>[]): Promise<vo
     'bookmarks',
     rows.map((row): RowChange => ({ op: 'upsert', row }))
   );
-
-/**
- * One data directory that each boot opens again, as a reload does: an in-memory engine whose
- * `close` is left to the test, so a later boot sees what an earlier one left.
- */
-async function dataDir(): Promise<PgliteEngine> {
-  engine = await openEngine({ dataDir: 'memory://' });
-  return { ...engine, close: async () => {} };
-}
 
 async function boot(): Promise<{ app: Bookmarks; server: FakeBookmarkServer }> {
   const server = createFakeBookmarkServer();
@@ -254,29 +231,17 @@ describe('reference consumer: a write whose response was lost', () => {
   const rename = (id: typeof FIRST, title: string, ts: number) =>
     renameBookmarkIntent({ id, bookmarkId: asEntityId(B1), title, expectedRevision: 1, ts });
 
-  let engine: PgliteEngine | undefined;
-  afterEach(async () => {
-    await engine?.close();
-    engine = undefined;
-  });
-
   /**
    * The fake server behind a network that the test controls: `loseNext` lets the server apply
    * the next request and then throws instead of answering, as a timeout after the write landed
-   * does; `offline` throws before the server sees anything. `sent` records each request the
+   * does. `sent` records each request the
    * server received.
    */
   function flakyNetwork(server: FakeBookmarkServer) {
     const net = {
       loseNext: false,
-      offline: false,
-      refused: 0,
       sent: [] as Array<{ expected: unknown; intent: unknown }>,
       send: (async (request) => {
-        if (net.offline) {
-          net.refused += 1;
-          throw new TypeError('Failed to fetch');
-        }
         net.sent.push({
           intent: request.body['intent_id'],
           expected: request.body['expected_revision'],
@@ -327,64 +292,11 @@ describe('reference consumer: a write whose response was lost', () => {
     const projected = await shown(app);
     expect(projected.rows[0]).toMatchObject({ title: 'Second', optimistic: true });
   });
-
-  it('the same across a reload between the lost response and the next flush', async () => {
-    engine = await openEngine({ dataDir: 'memory://' });
-    const store: PgliteEngine = { ...engine, close: async () => {} };
-    const server = createFakeBookmarkServer();
-    const net = flakyNetwork(server);
-    const first = await openBookmarks({
-      engine: store,
-      userId: USER,
-      workspaceId: WS,
-      send: net.send,
-    });
-    await seedSyncedBookmark(first, server);
-    await first.emit(rename(FIRST, 'First', 2));
-    await loseResponse(first, net);
-    net.sent.length = 0;
-
-    // Reload while offline: the boot's own flush fails, and the edit is made after it.
-    net.offline = true;
-    const app = await openBookmarks({
-      engine: store,
-      userId: USER,
-      workspaceId: WS,
-      send: net.send,
-    });
-    await vi.waitFor(async () => {
-      expect(net.refused).toBe(1);
-      expect((await intentsOf(app)).map((it) => it.status)).toEqual(['queued']);
-    });
-    await app.emit(rename(SECOND, 'Second', 3));
-    expect((await intentsOf(app)).map((it) => it.status)).toEqual(['queued', 'queued']);
-
-    net.offline = false;
-    await flushed(app);
-
-    expect(net.sent).toEqual([
-      { intent: FIRST, expected: 1 },
-      { intent: SECOND, expected: 2 },
-    ]);
-    expect(await conflictsOf(app)).toEqual([]);
-    expect(server.head(B1)).toMatchObject({ rev: 3, record: { title: 'Second' } });
-  });
 });
 
 describe('reference consumer: an acknowledged create the feed deletes before delivering it', () => {
-  let engine: PgliteEngine | undefined;
-  afterEach(async () => {
-    await engine?.close();
-    engine = undefined;
-  });
-
-  it('stops showing the row, in the overlay, in the log and after a reload', async () => {
-    engine = await openEngine({ dataDir: 'memory://' });
-    const store: PgliteEngine = { ...engine, close: async () => {} };
-    const server = createFakeBookmarkServer();
-    const boot = () =>
-      openBookmarks({ engine: store, send: server.send, userId: USER, workspaceId: WS });
-    const app = await boot();
+  it('stops showing the row in the overlay and in the log', async () => {
+    const { app } = await boot();
     await app.emit(
       createBookmarkIntent({
         id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
@@ -405,26 +317,12 @@ describe('reference consumer: an acknowledged create the feed deletes before del
 
     expect((await shown(app)).rows).toEqual([]);
     expect(await intentsOf(app)).toEqual([]);
-    const reloaded = await boot();
-    expect(await intentsOf(reloaded)).toEqual([]);
-    expect((await shown(reloaded)).rows).toEqual([]);
   });
 });
 
 describe('reference consumer: an acknowledged create a completed snapshot omits', () => {
-  let engine: PgliteEngine | undefined;
-  afterEach(async () => {
-    await engine?.close();
-    engine = undefined;
-  });
-
-  it('stops showing the row at snapshot-end, in the overlay, in the log and after a reload', async () => {
-    engine = await openEngine({ dataDir: 'memory://' });
-    const store: PgliteEngine = { ...engine, close: async () => {} };
-    const server = createFakeBookmarkServer();
-    const boot = () =>
-      openBookmarks({ engine: store, send: server.send, userId: USER, workspaceId: WS });
-    const app = await boot();
+  it('stops showing the row at snapshot-end in the overlay and in the log', async () => {
+    const { app } = await boot();
     await app.emit(
       createBookmarkIntent({
         id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
@@ -457,9 +355,6 @@ describe('reference consumer: an acknowledged create a completed snapshot omits'
     expect(await shownIds(app)).toEqual([B2, B3]);
     // docgen-example:end snapshot-end
     expect(await intentsOf(app)).toEqual([]);
-    const reloaded = await boot();
-    expect(await intentsOf(reloaded)).toEqual([]);
-    expect(await shownIds(reloaded)).toEqual([B2, B3]);
   });
 });
 
@@ -496,311 +391,29 @@ describe('reference consumer: the synced table follows the feed', () => {
   });
 });
 
-describe('reference consumer: unsent writes survive a reload', () => {
-  const createIntent = createBookmarkIntent({
-    id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
-    bookmarkId: asEntityId(B1),
-    workspaceId: WS,
-    folderId: FOLDER,
-    title: 'Made offline',
-    url: 'https://example.test/docs',
-    sortOrder: 0,
-    ts: 1,
-  });
-
-  /**
-   * Boot the app again on `store` with a reachable server, flush, and check that the write made
-   * before the reload is sent exactly once and that its overlay clears once its row syncs.
-   */
-  async function reloadAndSend(store: PgliteEngine): Promise<void> {
-    const server = createFakeBookmarkServer();
-    const app = await openBookmarks({
-      engine: store,
-      send: server.send,
-      userId: USER,
-      workspaceId: WS,
-    });
-    const restored = await shown(app);
-    expect(restored.rows).toEqual([
-      expect.objectContaining({ id: B1, title: 'Made offline', optimistic: true }),
-    ]);
-
-    await flushed(app);
-    await vi.waitFor(async () =>
-      expect((await intentsOf(app)).map((it) => it.status)).toEqual(['confirmed'])
+describe('reference consumer: losing access to the workspace', () => {
+  it('deletes the unsent write and the bookmarks from the open store, and nothing is sent', async () => {
+    const { app, server } = await boot();
+    await deliver(app, bookmarkRow(B2, 1, 'synced'));
+    await app.emit(
+      createBookmarkIntent({
+        id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
+        bookmarkId: asEntityId(B1),
+        workspaceId: WS,
+        folderId: FOLDER,
+        title: 'Unsent',
+        url: 'https://example.test/docs',
+        sortOrder: 0,
+        ts: 1,
+      })
     );
-    expect(server.received()).toEqual([createIntent.id]);
+    expect((await shown(app)).rows).toHaveLength(2);
 
-    await deliver(app, bookmarkRow(B1, 1, 'Made offline'));
-    const synced = await shown(app);
-    expect(synced.rows).toEqual([
-      expect.objectContaining({ id: B1, title: 'Made offline', optimistic: false }),
-    ]);
+    await app.evict(asWorkspaceId(WS));
+
     expect(await intentsOf(app)).toEqual([]);
-  }
-
-  it('a write made offline is sent once after the app is rebuilt on the same store', async () => {
-    const store = await dataDir();
-    const offline = await openBookmarks({
-      engine: store,
-      send: async () => {
-        throw new Error('offline');
-      },
-      userId: USER,
-      workspaceId: WS,
-    });
-    await offline.emit(createIntent);
-
-    await reloadAndSend(store);
-  });
-
-  it('a write in flight when the app died is sent again once after the reload', async () => {
-    const store = await dataDir();
-    const dying = await openBookmarks({
-      engine: store,
-      send: () => new Promise(() => {}),
-      userId: USER,
-      workspaceId: WS,
-    });
-    await dying.emit(createIntent);
-    dying.flush();
-    await vi.waitFor(async () => {
-      const persisted = await store.query<{ status: string }>('SELECT status FROM intents');
-      expect(persisted.rows).toEqual([{ status: 'pending' }]);
-    });
-
-    await reloadAndSend(store);
-  });
-});
-
-describe('reference consumer: one store per user', () => {
-  const createIntent = createBookmarkIntent({
-    id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
-    bookmarkId: asEntityId(B1),
-    workspaceId: WS,
-    folderId: FOLDER,
-    title: 'Unsent at sign-out',
-    url: 'https://example.test/docs',
-    sortOrder: 0,
-    ts: 1,
-  });
-
-  it("refuses another user on the same store with a notice, and keeps the first user's unsent write", async () => {
-    const store = await dataDir();
-    const server = createFakeBookmarkServer();
-    const boot = (userId: string) =>
-      openBookmarks({ engine: store, send: server.send, userId, workspaceId: WS });
-    await (await boot(USER)).emit(createIntent);
-
-    const error: unknown = await boot('user-2').catch((e) => e);
-    expect(error).toBeInstanceOf(StoreOwnerError);
-    expect(bootFailureNotice(error)).toMatch(/another account/);
-    expect(bootFailureNotice(new Error('engine failed to open'))).toBeUndefined();
-    expect(server.head(B1)).toBeUndefined(); // the refused boot sent nothing
-
-    const again = await boot(USER);
-    consumer = again;
-    expect(await intentsOf(again)).toHaveLength(1);
-  });
-
-  it("B, refused, takes the store over: it boots empty and A's unsent write is never sent", async () => {
-    const store = await dataDir();
-    const server = createFakeBookmarkServer();
-    const boot = (userId: string, takeOver?: true) =>
-      openBookmarks({
-        engine: store,
-        send: server.send,
-        userId,
-        workspaceId: WS,
-        ...(takeOver === undefined ? {} : { takeOver }),
-      });
-    await (await boot(USER)).emit(createIntent);
-
-    await expect(boot('user-2')).rejects.toBeInstanceOf(StoreOwnerError);
-    const taken = await boot('user-2', true);
-    expect(await intentsOf(taken)).toEqual([]);
-    expect((await shown(taken)).rows).toEqual([]);
-    await flushed(taken);
-    expect(server.head(B1)).toBeUndefined();
-    // A, coming back, is refused: the store is B's, and A's write is gone, never sent.
-    await expect(boot(USER)).rejects.toBeInstanceOf(StoreOwnerError);
-    expect(server.head(B1)).toBeUndefined();
-  });
-
-  it('sign-out wipes the store, unsent writes included, and the next user starts empty', async () => {
-    const store = await dataDir();
-    const server = createFakeBookmarkServer();
-    const boot = (userId: string) =>
-      openBookmarks({ engine: store, send: server.send, userId, workspaceId: WS });
-    const first = await boot(USER);
-    await first.emit(createIntent);
-    await deliver(first, {
-      id: B1,
-      workspace_id: WS,
-      folder_id: FOLDER,
-      title: 't',
-      url: 'u',
-      sort_order: 0,
-      revision: 1,
-    });
-
-    await first.wipe();
-
-    const next = await boot('user-2');
-    expect(await intentsOf(next)).toEqual([]);
-    expect((await shown(next)).rows).toEqual([]);
-    expect(server.head(B1)).toBeUndefined();
-  });
-
-  it('a store a newer version of the app wrote is refused with a notice and kept as it was', async () => {
-    const store = await dataDir();
-    const server = createFakeBookmarkServer();
-    const reports: BootReport[] = [];
-    const boot = () =>
-      openBookmarks({
-        engine: store,
-        onBootReport: (report) => reports.push(report),
-        send: server.send,
-        userId: USER,
-        workspaceId: WS,
-      });
-    await (await boot()).emit(createIntent);
-    expect(reports.map(unrestoredNotice)).toEqual([undefined]);
-    // What a later release leaves behind: the same store stamped with its higher schema version.
-    await store.exec("UPDATE statebloom_meta SET value = '2' WHERE key = 'schema_version';");
-
-    const error: unknown = await boot().catch((e) => e);
-    expect(error).toBeInstanceOf(SchemaDowngradeError);
-    expect(bootFailureNotice(error)).toMatch(/newer version/);
-    expect(server.head(B1)).toBeUndefined(); // the refused boot sent nothing
-    const kept = await store.query<{ id: string }>('SELECT id::text AS id FROM intents');
-    expect(kept.rows.map((row) => row.id)).toEqual([createIntent.id]);
-  });
-});
-
-// Leaving a workspace (a workspace switch, an app dispose) keeps its unsent writes for its next
-// boot; only a confirmed access withdrawal deletes them.
-describe('reference consumer: leaving a workspace', () => {
-  const createIntent = createBookmarkIntent({
-    id: asIntentId('aaaaaaaa-0000-0000-0000-000000000001'),
-    bookmarkId: asEntityId(B1),
-    workspaceId: WS,
-    folderId: FOLDER,
-    title: 'Saved offline',
-    url: 'https://example.test/docs',
-    sortOrder: 0,
-    ts: 1,
-  });
-
-  let engine: PgliteEngine | undefined;
-  afterEach(async () => {
-    await engine?.close();
-    engine = undefined;
-  });
-
-  /** One data directory that each boot opens again, as a reload does (see above). */
-  async function dataDir(): Promise<PgliteEngine> {
-    engine = await openEngine({ dataDir: 'memory://' });
-    return { ...engine, close: async () => {} };
-  }
-
-  /** The fake server behind a connection the test turns on, recording each intent sent. */
-  function connection() {
-    const server = createFakeBookmarkServer();
-    const sent: unknown[] = [];
-    const link = { online: false, refused: 0 };
-    const send: MutationSender = async (request) => {
-      if (!link.online) {
-        link.refused += 1;
-        throw new TypeError('Failed to fetch');
-      }
-      sent.push(request.body['intent_id']);
-      return server.send(request);
-    };
-    return { link, send, sent, server };
-  }
-
-  it('a teardown keeps the unsent write, and the next boot of the workspace sends it', async () => {
-    const store = await dataDir();
-    const { link, send, server, sent } = connection();
-    const boot = () => openBookmarks({ engine: store, send, userId: USER, workspaceId: WS });
-    const first = await boot();
-    await first.emit(createIntent);
-    first.flush();
-    await vi.waitFor(async () => {
-      expect(link.refused).toBeGreaterThan(0);
-      expect((await intentsOf(first)).map((it) => it.status)).toEqual(['queued']); // offline
-    });
-
-    await first.evict(asWorkspaceId(WS), 'teardown');
-    expect(await intentsOf(first)).toEqual([]);
-
-    link.online = true;
-    await boot(); // its boot flush sends the rehydrated write
-    await vi.waitFor(() => expect(server.head(B1)?.record.title).toBe('Saved offline'));
-    expect(sent).toEqual([createIntent.id]);
-  });
-
-  it('a revoked eviction deletes the unsent write and the bookmarks; the next boot sends nothing', async () => {
-    const store = await dataDir();
-    const { link, send, server } = connection();
-    const boot = () => openBookmarks({ engine: store, send, userId: USER, workspaceId: WS });
-    const first = await boot();
-    await first.emit(createIntent);
-    await deliver(first, {
-      id: '44444444-4444-4444-4444-444444444444',
-      workspace_id: WS,
-      folder_id: FOLDER,
-      title: 'synced',
-      url: 'u',
-      sort_order: 1,
-      revision: 1,
-    });
-
-    await first.evict(asWorkspaceId(WS), 'revoked');
-
-    link.online = true;
-    const next = await boot();
-    await flushed(next);
-    expect(await intentsOf(next)).toEqual([]);
-    expect((await shown(next)).rows).toEqual([]);
-    expect(server.head(B1)).toBeUndefined();
-  });
-
-  it('a write on the wire during a teardown is applied once: not lost, and its resend is the same write', async () => {
-    const store = await dataDir();
-    const { link, send, server, sent } = connection();
-    link.online = true;
-    const answer = Promise.withResolvers<void>();
-    const parked: MutationSender = async (request) => {
-      const response: MutationResponse = await send(request);
-      await answer.promise;
-      return response;
-    };
-    const first = await openBookmarks({
-      engine: store,
-      send: parked,
-      userId: USER,
-      workspaceId: WS,
-    });
-    await first.emit(createIntent);
-    first.flush();
-    await vi.waitFor(() => expect(sent).toHaveLength(1));
-
-    await first.evict(asWorkspaceId(WS), 'teardown');
-    answer.resolve();
-    first.flush();
-    await first.syncState();
-    expect(sent).toHaveLength(1); // the released store sends nothing more
-
-    const next = await openBookmarks({
-      engine: store,
-      send,
-      userId: USER,
-      workspaceId: WS,
-    });
-    await vi.waitFor(async () => expect((await intentsOf(next))[0]?.status).toBe('confirmed'));
-    expect(sent).toEqual([createIntent.id, createIntent.id]); // the boot resends it once
-    expect(server.head(B1)?.rev).toBe(1); // and the server applied it once
+    expect((await shown(app)).rows).toEqual([]);
+    await flushed(app);
+    expect(server.received()).toEqual([]);
   });
 });

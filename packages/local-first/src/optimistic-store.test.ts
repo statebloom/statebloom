@@ -1,5 +1,5 @@
 // `createOptimisticStore`: a page that shows its own writes before the worker answers. Each way the page and
-// the worker can disagree is played over the real store core, engine and multi-tab runtime. Every value a
+// the worker can disagree is played over the real store core and engine. Every value a
 // row shows on the way is recorded, and at the end the page's rows are compared with a fresh read of the
 // worker's.
 import { asWorkspaceId } from '@statebloom/core';
@@ -9,13 +9,12 @@ import type { StoreHandle, WorkerLike } from './client.js';
 import { createQueryBuilder } from './client-db.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { ServerResult } from './intent/machine.js';
-import { createMultiTabRuntime } from './multitab/runtime.js';
-import { createChannelBus, makeFakeLockManager } from './multitab/testing.js';
+import { runStoreCore } from './run-store-core.js';
 import { createOptimisticStore } from './optimistic-store.js';
 import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
 import type { OptimisticProjection } from './projection/optimistic.js';
 import type { ProjectionDefinition } from './projection/registry.js';
-import type { StoreEvent, TabRequest } from './protocol.js';
+import type { StoreEvent, StoreRequest } from './protocol.js';
 import { createStoreCore } from './store-core.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
@@ -39,7 +38,6 @@ CREATE TABLE labels (
   deleted_at timestamptz
 );
 `,
-  version: 1,
 };
 type Table = keyof typeof SCHEMA.entities;
 
@@ -159,85 +157,74 @@ const write = (change: Partial<NoteValue>, id = 1, entityTable: Table = 'notes')
   ts: 1,
 });
 
-/** One data directory and the tabs on it. */
-async function browser() {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  closing.push(() => engine.close());
-  const bus = createChannelBus();
-  const locks = makeFakeLockManager();
+/** A page over a store core in this process, whose messages are copied. */
+async function openPage() {
+  const engine = await openEngine();
   const verdicts: ServerResult<NoteValue>[] = [];
-
-  async function tab(clientId: string) {
-    /** What the page posts while its worker is blocked. */
-    let held: TabRequest[] | undefined;
-    const worker: WorkerLike = {
-      onmessage: null,
-      postMessage(message) {
-        const data = structuredClone(message);
-        if (held === undefined) queueMicrotask(() => runtime.handleTabRequest(data));
-        else held.push(data);
-      },
-      terminate() {},
-    };
-    const runtime = createMultiTabRuntime({
-      channel: bus.open(),
-      clientId,
-      createCore: createStoreCore<NoteValue, Table>({
-        openEngine: async () => ({ ...engine, close: async () => {} }), // the next leader's too
-        projections: [notesProjection, titlesProjection, plainProjection],
-        schema: SCHEMA,
-        submit: () => ({
-          submit: () => {
-            const verdict = verdicts.shift();
-            return verdict === undefined ? new Promise(() => {}) : Promise.resolve(verdict);
-          },
-        }),
-        tables: {
-          labels: {
-            columns: ['title'],
-            overlay: labelsOverlay,
-            project: null,
-            workspace: 'workspace_id',
-          },
-          notes: {
-            columns: ['title', 'body'],
-            overlay: notesOverlay,
-            project: null,
-            workspace: 'workspace_id',
-          },
+  /** What the page posts while its worker is blocked. */
+  let held: StoreRequest[] | undefined;
+  const worker: WorkerLike = {
+    onmessage: null,
+    postMessage(message) {
+      const data = structuredClone(message);
+      if (held === undefined) queueMicrotask(() => handle(data));
+      else held.push(data);
+    },
+    terminate() {},
+  };
+  const handle = runStoreCore(
+    createStoreCore<NoteValue, Table>({
+      openEngine: async () => engine,
+      projections: [notesProjection, titlesProjection, plainProjection],
+      schema: SCHEMA,
+      submit: () => ({
+        submit: () => {
+          const verdict = verdicts.shift();
+          return verdict === undefined ? new Promise(() => {}) : Promise.resolve(verdict);
         },
       }),
-      dataDir: 'idb://notes',
-      emitToTab(event) {
-        const data = structuredClone(event);
-        queueMicrotask(() => worker.onmessage?.({ data }));
+      tables: {
+        labels: {
+          columns: ['title'],
+          overlay: labelsOverlay,
+          project: null,
+          workspace: 'workspace_id',
+        },
+        notes: {
+          columns: ['title', 'body'],
+          overlay: notesOverlay,
+          project: null,
+          workspace: 'workspace_id',
+        },
       },
-      locks,
-    });
-    const store = await createOptimisticStore<Table>({
-      dataDir: 'idb://notes',
-      optimistic: [noteRows, titleRows],
-      schedule: (flush) => setTimeout(flush, 0),
-      userId: 'user-a',
-      watchdog: { startTimer: () => () => {} },
-      worker,
-      workspaceId: WS,
-    });
-    closing.unshift(() => store.destroy());
-    return {
-      /** Keeps what the page posts from its worker until the returned function runs. */
-      block() {
-        const messages: TabRequest[] = [];
-        held = messages;
-        return () => {
-          held = undefined;
-          for (const message of messages) runtime.handleTabRequest(message);
-        };
-      },
-      store,
-    };
-  }
-  return { tab, verdicts };
+    }),
+    (event) => {
+      const data = structuredClone(event);
+      queueMicrotask(() => worker.onmessage?.({ data }));
+    }
+  );
+  const store = await createOptimisticStore<Table>({
+    optimistic: [noteRows, titleRows],
+    schedule: (flush) => setTimeout(flush, 0),
+    userId: 'user-a',
+    watchdog: { startTimer: () => () => {} },
+    worker,
+    workspaceId: WS,
+  });
+  closing.push(() => store.destroy());
+  return {
+    /** Keeps what the page posts from its worker until the returned function runs. */
+    block() {
+      const messages: StoreRequest[] = [];
+      held = messages;
+      return () => {
+        held = undefined;
+        for (const message of messages) handle(message);
+      };
+    },
+    store,
+    verdicts,
+  };
 }
 
 /** Subscribes to `name` and follows its rows, and each different value the note 1 shows. */
@@ -267,12 +254,11 @@ async function watch<Row extends TitleRow>(
   };
 }
 
-/** One tab that shows the notes 1, "one", and 2, "two". */
+/** A page that shows the notes 1, "one", and 2, "two". */
 async function opened(name = 'notes') {
-  const context = await browser();
-  const page = await context.tab('tab-a');
+  const page = await openPage();
   await page.store.applyChanges('notes', [note(1, 'one'), note(2, 'two')]);
-  return { ...context, ...page, notes: await watch(page.store, name) };
+  return { ...page, notes: await watch(page.store, name) };
 }
 
 /** Runs what `emit` left for before the next paint, and nothing of the worker. */
@@ -298,30 +284,6 @@ describe('a write the worker has not answered', () => {
     await plain.agrees();
     expect(notes.seen).toEqual(['one', 'mine']);
     expect(plain.seen).toEqual(['one', 'mine']);
-  });
-
-  it('gives way to the write another tab makes later, and stays over an earlier one', async () => {
-    const { store, notes, tab } = await opened();
-    const other = await tab('tab-b');
-    const theirs = await watch(other.store, 'notes');
-
-    await store.emit(write({ title: 'mine' }));
-    await other.store.emit(write({ title: 'theirs' }));
-    await notes.agrees();
-    await theirs.agrees();
-    expect(notes.seen).toEqual(['one', 'mine', 'theirs']);
-
-    const unblock = other.block();
-    const later = other.store.emit(write({ title: 'last' }));
-    await beforePaint();
-    await store.emit(write({ title: 'earlier' }));
-    await vi.waitFor(() => expect(notes.seen.at(-1)).toBe('earlier'));
-    unblock();
-    await later;
-    await theirs.agrees();
-    await notes.agrees();
-    expect(theirs.seen.slice(theirs.seen.indexOf('last'))).toEqual(['last']);
-    expect(notes.seen.slice(-2)).toEqual(['earlier', 'last']);
   });
 
   it('is dropped by write and not by row: the answer to the first keeps the second', async () => {
@@ -433,28 +395,13 @@ describe('a write the worker has not answered', () => {
     expect(notes.seen).toEqual(['one', 'mine', 'one']);
   });
 
-  it('stays while the leader changes, also in a subscription opened meanwhile', async () => {
-    const { store: leading, tab } = await opened();
-    const { store } = await tab('tab-b');
-    const notes = await watch(store, 'notes');
-    const closed = leading.destroy(); // it takes no further request
-    const emitted = store.emit(write({ title: 'mine' }));
-    await beforePaint();
-    const late = await watch(store, 'notes');
-    await closed;
-    await emitted;
-    await notes.agrees();
-    await late.agrees();
-    expect(notes.seen).toEqual(['one', 'mine']);
-    expect(late.seen).toEqual(['mine']);
-  });
-
   it('is dropped when the worker names it without a change of the window', async () => {
-    const { notes, store, tab } = await opened('titles');
-    const other = await tab('tab-b');
+    const { notes, store, verdicts } = await opened('titles');
+    verdicts.push({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
     await store.emit(write({ title: 'one' }));
     await notes.agrees();
-    await other.store.emit(write({ title: 'theirs' }));
+    store.flush();
+    await store.applyChanges('notes', [note(1, 'theirs', 3)]);
     await notes.agrees();
     expect(notes.seen).toEqual(['one', 'theirs']);
   });
@@ -502,7 +449,7 @@ describe('a write the worker has not answered', () => {
   });
 });
 
-// What the runtime cannot be made to do at a chosen moment, with the worker's part written out.
+// What the core cannot be made to do at a chosen moment, with the worker's part written out.
 describe('a worker that stops halfway', () => {
   interface Scripted {
     readonly answer: (event: StoreEvent) => void;
@@ -511,7 +458,7 @@ describe('a worker that stops halfway', () => {
     /** Subscribes once more. */
     readonly open: () => Pick<Scripted, 'seen' | 'subscribe'>;
     readonly seen: string[];
-    readonly subscribe: Extract<TabRequest, { kind: 'subscribe' }>;
+    readonly subscribe: Extract<StoreRequest, { kind: 'subscribe' }>;
     readonly tick: () => void;
   }
   const whole = (title: string) =>
@@ -519,21 +466,20 @@ describe('a worker that stops halfway', () => {
 
   /** A page that shows "one" and has written "mine". */
   async function written(): Promise<Scripted> {
-    const posted: TabRequest[] = [];
+    const posted: StoreRequest[] = [];
     let tick = (): void => {};
     const worker: WorkerLike = {
       onmessage: null,
       postMessage(message) {
         posted.push(message);
         if (message.kind === 'boot') {
-          answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+          answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
         }
       },
       terminate() {},
     };
     const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
     const store = await createOptimisticStore<Table>({
-      dataDir: 'memory://',
       optimistic: [titleRows],
       schedule: (flush) => flush(),
       userId: 'user-a',
@@ -565,19 +511,6 @@ describe('a worker that stops halfway', () => {
     expect(seen).toEqual(['one', 'mine']);
     return { answer, emitted, id: spec.id, open, seen, subscribe, tick: () => tick() };
   }
-
-  it('after storing the write: the window of the next leader ends it, and none before', async () => {
-    const { answer, emitted, id, seen, subscribe } = await written();
-    const { requestId = '', subscriptionId } = subscribe;
-    answer({ intentId: id, kind: 'emitted' });
-    await emitted;
-    // Read before the write was stored: it does not name it.
-    answer({ delta: whole('one'), kind: 'delta', subscriptionId });
-    expect(new Set(seen.slice(1))).toEqual(new Set(['mine']));
-    // The next leader answers the subscription again. Its log has a later write of another tab too.
-    answer({ delta: whole('theirs'), kind: 'delta', requestId, subscriptionId });
-    expect(seen.at(-1)).toBe('theirs');
-  });
 
   it('before storing the write: it stays over the first rows of a subscription whose query failed', async () => {
     const { answer, emitted, id, open } = await written();

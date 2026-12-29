@@ -13,8 +13,7 @@
     "!dist/**/*.d.ts.map",
     "!dist/.tsbuildinfo",
     "!dist/__fixtures__",
-    "!dist/test",
-    "!dist/multitab/testing.*"
+    "!dist/test"
   ],
   "license": "Apache-2.0",
   "repository": {
@@ -55,8 +54,7 @@
     "@statebloom/core": "workspace:*",
     "@statebloom/observe": "workspace:*",
     "@statebloom/boundaries": "workspace:*",
-    "kysely": "^0.29.7",
-    "zod": "^4.6.6"
+    "kysely": "^0.29.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

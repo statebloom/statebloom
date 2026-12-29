@@ -805,14 +805,14 @@ describe('edit after the entity own acked write', () => {
     expect(findIntent(log, I2)?.expectedRevision).toBe(1);
   });
 
-  it('ignores a confirmed row whose ack is not known (rehydrated)', () => {
+  it('ignores a confirmed row whose ack is not known', () => {
     const acked = ackedOnA({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
-    const rehydrated: IntentLog<Task> = {
+    const copied: IntentLog<Task> = {
       ...acked,
       intents: acked.intents.map((it) => ({ ...it })), // same row, but not the object the ack produced
     };
 
-    expect(findIntent(createIntent(rehydrated, edit(I2, A, 1, 2)), I2)?.expectedRevision).toBe(1);
+    expect(findIntent(createIntent(copied, edit(I2, A, 1, 2)), I2)?.expectedRevision).toBe(1);
   });
 
   it('ignores a rejected write', () => {
@@ -882,7 +882,7 @@ describe('collectGarbage', () => {
 
   it('collects a confirmed intent already at-or-below its entity base revision — the syncBase watermark', () => {
     // Simulates a confirmed intent whose base advanced by some means other than its own applySync
-    // (e.g. rehydrated at boot already past its own handoff) — applySync's own per-call GC never
+    // — applySync's own per-call GC never
     // swept it, so it would otherwise linger forever.
     let log = createLog<Task>({ tasks: { A: { value: { status: 'blocked' }, revision: 2 } } });
     log = createIntent(log, {

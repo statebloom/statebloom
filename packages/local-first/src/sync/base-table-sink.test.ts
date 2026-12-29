@@ -8,7 +8,6 @@ import { openEngine, type PgliteEngine } from '../engine.js';
 import { createSyncBackSink } from '../intent/bindings.js';
 import { createWritePathCoordinator } from '../intent/coordinator.js';
 import type { IntentPersistence } from '../intent/store.js';
-import { tableExists } from '../store-meta.js';
 import { quoteIdent, STAGED_ROWS_TABLE } from '../store-tables.js';
 import { createBaseTableSink } from './base-table-sink.js';
 import type { RowChange } from './sync-source.js';
@@ -42,7 +41,7 @@ afterEach(async () => {
 });
 
 async function store(): Promise<PgliteEngine> {
-  engine = await openEngine({ dataDir: 'memory://' });
+  engine = await openEngine();
   await engine.exec(SCHEMA);
   return engine;
 }
@@ -204,7 +203,8 @@ describe('createBaseTableSink with a batch of several chunks', () => {
     const old = ['old a', 'old'];
     expect(seen).toEqual([old, old, old, ['second', 'c'], ['second', 'd']]);
     expect(await titles(db)).toEqual(['second', 'd', 'e']);
-    expect(await tableExists(db, STAGED_ROWS_TABLE)).toBe(false);
+    const staged = await db.query('SELECT to_regclass($1) AS name', [STAGED_ROWS_TABLE]);
+    expect(staged.rows).toEqual([{ name: null }]);
   });
 
   it('replaces the table at the end of a batch without a marker, and the next batch adds to it', async () => {

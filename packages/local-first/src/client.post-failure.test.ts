@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
 import type { InspectionSnapshot } from './inspect.js';
-import { flushAsync } from './multitab/testing.js';
-import type { StoreEvent, TabRequest, WireNewIntent } from './protocol.js';
+import { flushAsync } from './test/wait.js';
+import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
 
 const spec: WireNewIntent = {
   id: 'i1',
@@ -21,8 +21,8 @@ const spec: WireNewIntent = {
 const cloneError = new Error('DataCloneError');
 
 async function boot(traced: boolean) {
-  const posted: TabRequest[] = [];
-  const refuse: { next: TabRequest['kind'] | undefined } = { next: undefined };
+  const posted: StoreRequest[] = [];
+  const refuse: { next: StoreRequest['kind'] | undefined } = { next: undefined };
   const worker: WorkerLike = {
     onmessage: null,
     postMessage(req) {
@@ -32,7 +32,7 @@ async function boot(traced: boolean) {
       }
       posted.push(req);
       if (req.kind === 'boot') {
-        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+        answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
       }
       if (req.kind === 'dispose') answer({ kind: 'closed' });
     },
@@ -40,7 +40,6 @@ async function boot(traced: boolean) {
   };
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
   const store: StoreHandle<string> = await createStore<string>({
-    dataDir: 'memory://',
     schedule: (flush) => flush(),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },

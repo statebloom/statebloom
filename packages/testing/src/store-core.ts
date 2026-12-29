@@ -21,9 +21,7 @@ export interface StoreCoreLike {
 
 /** What the check asks the core with: values that fit the application's own schema. */
 export interface StoreCoreSamples {
-  /** Default `dataDir`: `memory://`. The check boots two cores, one after the other. */
   readonly boot: {
-    readonly dataDir?: string;
     readonly userId: string; // parse-once-exempt: postMessage wire boundary
     readonly workspaceId: string; // parse-once-exempt: postMessage wire boundary
   };
@@ -37,12 +35,6 @@ export interface StoreCoreSamples {
     readonly id: string;
     readonly ts: number;
   };
-  /**
-   * For a core with an offline limit: moves the clock it reads past the limit, for example with
-   * `vi.useFakeTimers({ now: Date.now() + limit + 1, toFake: ['Date'] })`. The check then asks a locked
-   * store, and one unlocked again. Leave the clock there; put it back after the check.
-   */
-  readonly passOfflineLimit?: () => void;
   readonly projection: { readonly name: string; readonly params?: unknown };
   /**
    * A batch, as `applyChanges` takes it, that adds rows of the workspace in `boot` to the window of
@@ -132,7 +124,7 @@ function drive(
   return {
     ask,
     boot: () =>
-      expectAnswer({ dataDir: 'memory://', ...samples.boot, kind: 'boot' }, 'ready').then(
+      expectAnswer({ ...samples.boot, kind: 'boot' }, 'ready').then(
         ({ kind }) => kind !== undefined
       ),
     events,
@@ -167,47 +159,6 @@ const namesWrite =
     );
   };
 
-/** The rules of a core that is past its offline limit. */
-async function checkLock(
-  { ask, events, expectAnswer, subscribe }: ReturnType<typeof drive>,
-  { emit, passOfflineLimit, projection, sync }: StoreCoreSamples,
-  broken: string[]
-): Promise<void> {
-  const before = await subscribe('before');
-  const since = events.length;
-  const tells = (locked: boolean): boolean =>
-    events.slice(since).some((it) => it.kind === 'access' && fieldsOf(it)['locked'] === locked);
-  passOfflineLimit?.();
-
-  const intentId = '00000000-0000-4000-8000-0000000000ff';
-  const { name, params = {} } = projection;
-  for (const req of [
-    { kind: 'subscribe', params, projection: name, subscriptionId: 'locked' },
-    { kind: 'subscribeSyncState', subscriptionId: 'locked' },
-    { kind: 'inspect' },
-    { kind: 'emit', spec: { ...emit, id: intentId } },
-    { ...sync, kind: 'sync' },
-    ...['resolveConflict', 'acknowledgeReject', 'retryUnanswered', 'discardUnanswered'].map(
-      (kind) => ({ intentId, kind })
-    ),
-  ]) {
-    const { answers, rejected } = await ask(req);
-    if (!rejected || answers.length > 0) {
-      broken.push(`past the offline limit \`${req.kind}\` rejects and gets no answer`);
-    }
-  }
-  if (!tells(true)) broken.push('an `access` event tells that the store is locked');
-  if (events.slice(since).some((it) => ['delta', 'inspection', 'syncState'].includes(it.kind))) {
-    broken.push('a locked store sends no `delta`, `syncState` or `inspection`');
-  }
-
-  await expectAnswer({ at: Date.now(), kind: 'confirmAccess' }, 'answered');
-  if (!tells(false)) broken.push('an `access` event tells that `confirmAccess` unlocked the store');
-  if ((await subscribe('unlocked')) !== before) {
-    broken.push('a store that is unlocked has the rows and the writes it had');
-  }
-}
-
 /**
  * Runs the store core `createCore` returns through the requests of a page and throws an error that
  * lists every rule of `StoreCore.handle` it breaks. Run it in a test of the application, in an
@@ -218,9 +169,9 @@ async function checkLock(
  *   expectStoreCore(createMyStoreCore, { boot, emit, projection, sync }));
  * ```
  *
- * It asks for one request at a time and, as `createMultiTabRuntime` does, for a write while a `sync` is
+ * It asks for one request at a time and, as `runStoreCore` does, for a write while a `sync` is
  * under way. It does not send a `flush`, whose answer waits for the server, and it cannot see
- * that a revocation or a wipe left nothing on disk, nor whether a large batch holds up a write.
+ * whether a large batch holds up a write.
  */
 export async function expectStoreCore(
   createCore: (emit: (event: StoreCoreEvent) => void) => StoreCoreLike,
@@ -230,9 +181,12 @@ export async function expectStoreCore(
   const { emit, sync } = samples;
   const { userId, workspaceId } = samples.boot;
 
-  const first = drive(createCore, samples, broken);
-  if (await first.boot()) {
-    const { ask, events, expectAnswer, expectEvent, subscribe } = first;
+  const { ask, boot, events, expectAnswer, expectEvent, subscribe } = drive(
+    createCore,
+    samples,
+    broken
+  );
+  if (await boot()) {
     const before = await subscribe('live');
     await subscribe('closed');
     await expectAnswer({ kind: 'unsubscribe', subscriptionId: 'closed' }, 'answered');
@@ -317,10 +271,7 @@ export async function expectStoreCore(
     }
     await expectAnswer({ kind: 'inspect' }, 'inspection'); // and the next one is served
 
-    await expectAnswer({ at: Date.now(), kind: 'confirmAccess' }, 'answered');
-    if (samples.passOfflineLimit !== undefined) await checkLock(first, samples, broken);
-
-    await expectAnswer({ kind: 'evict', reason: 'revoked', scope: { workspaceId } }, 'answered');
+    await expectAnswer({ kind: 'evict', scope: { workspaceId } }, 'answered');
     if ((await subscribe('revoked')) !== before) {
       broken.push('a revoked workspace leaves none of its rows and writes in a window');
     }
@@ -328,12 +279,6 @@ export async function expectStoreCore(
     since = events.length;
     await new Promise((resolve) => setTimeout(resolve, 20));
     if (events.length > since) broken.push('nothing is sent after `closed`');
-  }
-
-  const second = drive(createCore, samples, broken);
-  if (await second.boot()) {
-    await second.expectAnswer({ kind: 'evict', scope: { workspaceId } }, 'answered');
-    await second.expectAnswer({ kind: 'wipe', userId }, 'closed');
   }
 
   if (broken.length > 0) {

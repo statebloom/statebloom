@@ -6,8 +6,8 @@ import type { ClientSchema } from '@statebloom/local-first';
 // its own tables, `intents` (the write-path log) among them, and refuses a schema that declares
 // one.
 //
-// Formatted as blank-line-separated per-table blocks so the kernel loader splits it into small,
-// crash-safe execs (see splitSchemaBlocks / partitionSchemaDdl in @statebloom/local-first's schema-loader).
+// Formatted as blank-line-separated per-table blocks so the kernel loader splits it into small
+// execs (see splitSchemaBlocks / partitionSchemaDdl in @statebloom/local-first's schema-loader).
 const REFERENCE_SCHEMA_SQL = `-- reference-consumer client schema
 
 CREATE TABLE bookmarks (
@@ -25,13 +25,11 @@ CREATE INDEX bookmarks_workspace_folder_idx ON bookmarks (workspace_id, folder_i
 
 /**
  * The reference consumer's own schema. `entities` names each table the app writes to, with its id
- * column. The kernel stamps the version with the DDL and compares it on boot, so it is bumped here,
- * with `REFERENCE_SCHEMA_SQL`, never in the kernel.
+ * column.
  */
 export const REFERENCE_SCHEMA = {
   entities: { bookmarks: 'id' },
   sql: REFERENCE_SCHEMA_SQL,
-  version: 1,
 } satisfies ClientSchema;
 
 /** The tables an intent of this app may be for. */

@@ -2,7 +2,6 @@
 // schemas these need not load.
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
-import { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
 
 /** A request, or an answer to one, as far as the id that pairs them. */
 interface Paired {
@@ -15,25 +14,18 @@ export function answering(req: Readonly<Paired>): Paired {
 }
 
 /**
- * The `error` a tab receives for a request the store core rejected. The text is fixed: the thrown
- * error's message may quote user data, so it never leaves the worker. Of `thrown` it says only whether the
- * store is locked.
+ * The `error` a page receives for a request the store core rejected. The text is fixed: the thrown
+ * error's message may quote user data, so it never leaves the worker.
  */
-export function requestFailedEvent(req: StoreRequest, thrown?: unknown): StoreEvent {
-  const isLocked = thrown instanceof StoreLockedError;
-  const context: Record<string, unknown> = {
-    failure: isLocked ? STORE_LOCKED_FAILURE : REQUEST_FAILURE,
-    request: req.kind,
-  };
+export function requestFailedEvent(req: StoreRequest): StoreEvent {
+  const context: Record<string, unknown> = { failure: REQUEST_FAILURE, request: req.kind };
   if (req.kind === 'emit') context['intentId'] = req.spec.id;
   if (req.kind === 'subscribe' || req.kind === 'subscribeSyncState') {
     context['subscriptionId'] = req.subscriptionId;
   }
   return {
     kind: 'error',
-    message: isLocked
-      ? new StoreLockedError().message
-      : '[store] the store core failed to handle a request',
+    message: '[store] the store core failed to handle a request',
     context,
     ...answering(req),
   };

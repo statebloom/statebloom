@@ -11,7 +11,7 @@ const opened: PgliteEngine[] = [];
 
 describe('in-memory PGlite template', () => {
   it('isolation, part 1: a write lands in this test’s engine', async () => {
-    const engine = await openEngine({ dataDir: 'memory://' });
+    const engine = await openEngine();
     opened.push(engine);
     await engine.exec(
       "CREATE TABLE isolation_probe (id text); INSERT INTO isolation_probe VALUES ('leak');"
@@ -23,7 +23,7 @@ describe('in-memory PGlite template', () => {
   });
 
   it('isolation, part 2: the next test’s engine starts without that table or row', async () => {
-    const engine = await openEngine({ dataDir: 'memory://' });
+    const engine = await openEngine();
     opened.push(engine);
     const { rows } = await engine.query<{ t: string | null }>(
       "SELECT to_regclass('isolation_probe')::text AS t"

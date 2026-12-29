@@ -6,7 +6,7 @@
 // A registered definition has one of two backing kinds: engine-backed (PGlite/Kysely or
 // server-materialized rows), or coordinator/in-memory-backed, whose data source is a state handle
 // supplied at reproject time (e.g. a write-path coordinator's conflict/intent log, data that lives
-// in no durable table). Both register and resolve by name identically; a caller dispatches on
+// in no table). Both register and resolve by name identically; a caller dispatches on
 // `kind`, never on the name.
 import type { ProjectionResult } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
@@ -37,9 +37,6 @@ export interface ProjectionDefinition<Params, Row> {
    * Author once with Kysely, compile, execute over PGlite. `window` is what the subscription last asked
    * for with `setWindow`, and absent until it did and for a one-shot read: the rows are then those the
    * `params` or the definition choose. A definition that takes no window ignores it.
-   *
-   * In a store core `engine.query` is `engine.read`: it writes nothing to storage, and a statement that
-   * would write rejects.
    */
   query(
     engine: PgliteEngine,

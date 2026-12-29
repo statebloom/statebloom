@@ -6,8 +6,8 @@
   `createLocalStore` is in memory already and does not change.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
-- Implementation: #1006 asks before the page unloads. #1007 removes the code this record takes out; until
-  it lands, the package still has that code and its README describes it.
+- Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
+  tag `last-disk-store` names the last commit that has it.
 
 > **One-line rule.** The synced store holds its data in the memory of the page's worker. It shows writes
 > at once, sends them through a brief disconnect and reports conflicts. It does not survive a reload.
@@ -57,7 +57,7 @@ a format on disk.
   since it also keeps one tab responsive during a sync.
 - The offline limit, the durability report and the sign-out across stores.
 
-The last commit with this code gets a tag before it is removed (#1007).
+The tag `last-disk-store` names the last commit with this code (#1007).
 
 ## What the dialog cannot do
 
@@ -97,7 +97,7 @@ with `fetch` and `keepalive`, would cover part of the rest: #1008.
 
 ## What would reopen this
 
-- An application that has to keep edits made offline across a reload names itself and the need. The tag is
-  the starting point.
+- An application that has to keep edits made offline across a reload names itself and the need. The tag
+  `last-disk-store` is the starting point.
 - The first load of a real application is too slow, and the engine is what makes it so. That reopens
   point 6 and not the rest.

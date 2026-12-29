@@ -25,7 +25,6 @@ const table = (name: string): string => `CREATE TABLE ${name} (
 const SCHEMA = {
   entities: { notes: 'id', tasks: 'id' },
   sql: `${table('tasks')}\n${table('notes')}`,
-  version: 1,
 };
 
 let engine: PgliteEngine | undefined;
@@ -52,7 +51,7 @@ const write = (
 
 /** Task 7 of project 1 and note 7 of project 2; `answers` are the server's, by intent id. */
 async function setup(answers: Record<string, ServerResult<Row>> = {}) {
-  engine = await openEngine({ dataDir: 'memory://' });
+  engine = await openEngine();
   const sent: string[] = [];
   const c = await bootCoordinator<Row, Table>({
     base: {
@@ -68,7 +67,6 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
       },
     },
     scheduleRetry: () => {},
-    userId: 'user-1',
     workspaceId: asWorkspaceId('workspace-1'),
   });
   await engine.exec(`INSERT INTO tasks VALUES ('7', 1, 1, 'task 7');

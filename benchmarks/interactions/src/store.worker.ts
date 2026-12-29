@@ -6,10 +6,10 @@ import {
   type ProjectionDefinition,
 } from '@statebloom/local-first';
 import {
-  createMultiTabRuntime,
   createQueryBuilder,
   createStoreCore,
-  type TabRequest,
+  runStoreCore,
+  type StoreRequest,
 } from '@statebloom/local-first/internal';
 import { schema, type Note, type NotesParams } from './note.js';
 
@@ -60,11 +60,5 @@ const createCore = createStoreCore<{ title: string }, 'notes'>({
   },
 });
 
-const runtime = createMultiTabRuntime({
-  createCore,
-  emitToTab: (event) => self.postMessage(event),
-  locks: navigator.locks,
-  openChannel: (name) => new BroadcastChannel(name),
-});
-
-self.onmessage = (event: MessageEvent<TabRequest>) => runtime.handleTabRequest(event.data);
+const handle = runStoreCore(createCore, (event) => self.postMessage(event));
+self.onmessage = (event: MessageEvent<StoreRequest>) => handle(event.data);

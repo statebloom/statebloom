@@ -5,7 +5,7 @@
 import { chromium, firefox, webkit, type Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 
-import type { Harness, OpenOptions } from './__fixtures__/data-dir/page.js';
+import type { Harness } from './__fixtures__/store/page.js';
 import { browserSuite, serveStorePage } from './test/store-browser.js';
 import { scaledTimeout as scaled } from './test/timeout-scale.js';
 
@@ -18,9 +18,9 @@ const TIMEOUT = scaled(90_000);
 describe.each([chromium, firefox, webkit])('leaving a page with unsaved writes', (type) => {
   const suite = browserSuite(type, served);
 
-  async function used(options: OpenOptions): Promise<Page> {
+  async function used(): Promise<Page> {
     const page = await suite.tab();
-    await page.evaluate((given) => harness.open(given), options);
+    await page.evaluate(() => harness.open({}));
     await page.mouse.click(10, 10);
     return page;
   }
@@ -33,8 +33,8 @@ describe.each([chromium, firefox, webkit])('leaving a page with unsaved writes',
   it(
     `asks before a reload and a close, and staying keeps the write, in ${type.name()}`,
     async () => {
-      const page = await used({ dataDir: 'memory://' });
-      await page.evaluate(() => harness.emit());
+      const page = await used();
+      await page.evaluate(() => harness.emit('mine'));
       await expect.poll(() => page.evaluate(() => harness.pending())).toBe(1);
 
       for (const leave of [reload, (it: Page) => it.close({ runBeforeUnload: true })]) {
@@ -49,18 +49,15 @@ describe.each([chromium, firefox, webkit])('leaving a page with unsaved writes',
     TIMEOUT
   );
 
-  it.each<[string, OpenOptions, number]>([
-    ['the server has answered every write', { dataDir: 'memory://', online: true }, 0],
-    ['the store keeps its writes', { dataDir: 'idb://notes' }, 1],
-  ])(
-    `does not ask when %s, in ${type.name()}`,
-    async (_, options, pending) => {
-      const page = await used(options);
+  it(
+    `does not ask when the server has answered every write, in ${type.name()}`,
+    async () => {
+      const page = await used();
       await page.evaluate(async () => {
-        await harness.emit();
+        await harness.emit('mine');
         harness.flush();
       });
-      await expect.poll(() => page.evaluate(() => harness.pending())).toBe(pending);
+      await expect.poll(() => page.evaluate(() => harness.pending())).toBe(0);
 
       const dialogs: string[] = [];
       page.on('dialog', (dialog) => {

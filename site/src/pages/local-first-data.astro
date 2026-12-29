@@ -169,7 +169,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
 
   <p>
     The package ships no server, wire format or transport. The synced store keeps its rows and its
-    intents in a local PGlite database in a worker, sends each write through a write-path
+    intents in a PGlite database in the memory of a worker, one for each tab, sends each write through a write-path
     coordinator (<code>createWritePathCoordinator</code>, or <code>bootCoordinator</code> at
     startup), and reads the server's rows from a feed. The intents from <code>store.log</code> have
     the same shape the coordinator takes, so the writes do not change when a server arrives. Each
@@ -191,7 +191,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       A server that keeps a revision per row, starting at 1, answers a write whose
       <code>expectedRevision</code> is stale with a conflict that carries the current row, reports
       the revision a write produced, and treats a repeated <code>intent_id</code> as the same write,
-      because writes are sent again after a crash.
+      because a write whose answer was lost is sent again.
     </li>
     <li>
       A <code>SyncSource</code>: the feed of the server's rows. Its <code>start(sink)</code> calls
@@ -278,24 +278,21 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       nothing is sent anywhere.
     </li>
     <li>
-      An application that is online-first can open the synced store's engine on
-      <code>memory://</code>. The owner, workspace and schema stamps, rehydration, quarantine and downgrade
-      refusal then find nothing to act on, and the host still passes a <code>userId</code>, a schema
-      <code>version</code> and the <code>entities</code> it writes to. The package README lists what stays inert and what still matters, in
-      <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#online-first-hosts-on-memory' })}>Online-first hosts on <code>memory://</code></a>.
+      The synced store is in memory too. A brief disconnect loses nothing while the page is open: unsent
+      writes keep showing and are sent again. A reload starts empty and syncs from the server, and a write
+      the server has not answered is lost with the page. The browser asks the user first. See
+      <a href="/local-first-sync/#in-memory">What the store keeps, and how long</a>.
+    </li>
+    <li>
+      Every tab has a store of its own. A write in one reaches the other through the server.
     </li>
     <li>
       Nothing is merged. Every stale write comes back as a conflict for your application to show,
       and a conflict is per row: two users editing different fields of one row still conflict.
     </li>
     <li>
-      A schema change discards the local database and syncs it again from the server, keeping the
-      writes not yet sent. A client that is offline at that moment has nothing to read until it
-      syncs.
-    </li>
-    <li>
       The package does not detect connectivity: the application calls <code>flush</code> when it
-      comes back online and at startup.
+      comes back online.
     </li>
     <li>
       There is no reference server, so no server-side revision check ships with the package.
@@ -304,6 +301,6 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
 
   <p>
     <a href="/local-first-sync/">Sync and conflict policy</a> states each of these with the test
-    that proves it, and what the synced store does offline, across tabs and at sign-out.
+    that proves it, and what the synced store does during a disconnect, after a revocation and at sign-out.
   </p>
 </DocsLayout>

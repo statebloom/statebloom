@@ -7,7 +7,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { bindProjection } from '@statebloom/view/virtual-list';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, TabRequest } from './protocol.js';
+import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
 
@@ -16,7 +16,7 @@ interface Row {
 }
 
 async function boundGrid() {
-  const posted: TabRequest[] = [];
+  const posted: StoreRequest[] = [];
   const worker: WorkerLike = {
     onmessage: null,
     postMessage(message) {
@@ -24,7 +24,7 @@ async function boundGrid() {
       if (message.kind === 'boot') {
         queueMicrotask(() =>
           worker.onmessage?.({
-            data: { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false },
+            data: { kind: 'ready', timing: { phases: {}, totalMs: 0 } },
           })
         );
       }
@@ -35,7 +35,6 @@ async function boundGrid() {
   const raf = (fn: () => void): void => void frameCallbacks.push(fn);
   const store = await createStore({
     userId: 'user-1',
-    dataDir: 'x',
     worker,
     workspaceId: WS,
     schedule: raf,

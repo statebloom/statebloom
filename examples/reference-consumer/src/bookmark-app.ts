@@ -23,9 +23,6 @@
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import {
   createHttpIntentSubmitPort,
-  SchemaDowngradeError,
-  StoreOwnerError,
-  type BootReport,
   type EntityMutationAdapter,
   type EntityOverlayDescriptor,
   type IntentSubmitPort,
@@ -227,35 +224,4 @@ export function createBookmarkSubmitPort(
     send,
     workspaceId,
   });
-}
-
-/**
- * What the app tells the user when its store cannot boot for them, or `undefined` when the failure
- * is not one the user can act on. A store of another account may hold writes that account has not
- * sent yet, so it is cleared only when the user says so: the app then boots again with `takeOver`.
- */
-export function bootFailureNotice(error: unknown): string | undefined {
-  if (error instanceof StoreOwnerError) {
-    return (
-      'This device holds data of another account, possibly changes it has not sent yet. Sign in ' +
-      'with that account, or clear its data from this device and continue.'
-    );
-  }
-  // A newer version of the app wrote the store: this one must not touch it, so it asks for a reload.
-  if (error instanceof SchemaDowngradeError) {
-    return 'This device holds data of a newer version of Marks. Reload the page to update.';
-  }
-  return undefined;
-}
-
-/**
- * What the app tells the user after a boot that could not load some stored changes into the log, or
- * `undefined` when it loaded every one. The changes are in the kernel's intent
- * quarantine (`readQuarantinedIntents`), where the user can export them before dismissing them
- * (`deleteQuarantinedIntents`). None of them was sent.
- */
-export function unrestoredNotice(report: BootReport): string | undefined {
-  const count = report.quarantinedAtLoad;
-  if (count === 0) return undefined;
-  return `${count} ${count === 1 ? 'change' : 'changes'} could not be restored and were not sent.`;
 }

@@ -5,7 +5,7 @@
 //   first-query    the first query against the opened store has returned.
 //
 // Each mark is the time since the timer was created; `finish()` adds the total. The core sends the
-// result as the `ready` event's `timing`, beside `warm` (whether the engine was already open). The
+// result as the `ready` event's `timing`. The
 // package sets no budget: a host compares these timings with a budget of its own.
 export type BootPhase = 'engine-ready' | 'schema-loaded' | 'first-query';
 

@@ -122,15 +122,10 @@ export const de: MessageCatalog = {
   slider: { lower: 'Minimum (von)', upper: 'Maximum (bis)' },
   spinner: { label: 'Wird geladen' },
   syncStatus: {
-    offline: (pending, mayBeDeleted) => {
-      if (pending === 0) {
-        return mayBeDeleted
-          ? 'Offline. Änderungen sind auf diesem Gerät gespeichert, der Browser kann sie aber löschen.'
-          : 'Offline. Änderungen bleiben auf diesem Gerät.';
-      }
-      const waiting = `Offline. Ausstehend: ${changes(pending)}.`;
-      return mayBeDeleted ? `${waiting} Der Browser kann sie bis dahin löschen.` : waiting;
-    },
+    offline: (pending) =>
+      pending === 0
+        ? 'Offline. Änderungen werden gesendet, sobald Sie wieder online sind.'
+        : `Offline. Ausstehend: ${changes(pending)}.`,
     retrying: () => 'Der Server hat nicht geantwortet. Neuer Versuch läuft.',
     saving: (pending) => `Wird gespeichert: ${changes(pending)}.`,
     stalled: (unanswered) => `Nicht gesendet: ${changes(unanswered)}.`,
