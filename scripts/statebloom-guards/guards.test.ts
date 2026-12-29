@@ -63,6 +63,28 @@ describe('guard options', () => {
   });
 });
 
+describe('agent-guidance', () => {
+  const budget = (ceiling: number, reason = 'why') => ({
+    'AGENTS.md': 'é\n',
+    'scripts/statebloom-guards/agent-guidance-budget.json': JSON.stringify({
+      'AGENTS.md': { ceiling, reason },
+    }),
+  });
+
+  it('counts bytes, and prints the size and the ceiling of a file that is over', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3))]).status).toBe(0);
+    const over = guard('agent-guidance', ['--root', fixture(budget(2))]);
+    expect(over.status).toBe(1);
+    expect(over.out).toContain('AGENTS.md: 3 bytes, ceiling 2, 1 over');
+  });
+
+  it('does not pass without a reason, or without the file', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3, ''))]).status).toBe(2);
+    const { 'AGENTS.md': _, ...noFile } = budget(3);
+    expect(guard('agent-guidance', ['--root', fixture(noFile)]).status).toBe(2);
+  });
+});
+
 describe('design-tokens', () => {
   // The shipped tokens.css: every named z-*/shadow-* utility is compiled against it.
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');

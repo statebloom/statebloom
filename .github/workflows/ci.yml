@@ -158,6 +158,7 @@ jobs:
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
+      - run: pnpm run check:agent-guidance
       # On a pull request, the update records of its base commit must be unchanged too.
       - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
         env:

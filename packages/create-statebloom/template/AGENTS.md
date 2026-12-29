@@ -32,30 +32,10 @@ Before you call a change done, run `npm run verify`. It type-checks, runs the te
 
 ## Accessibility
 
-Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself, keyboard
-and focus in a real browser.
-
-- **Names.** Every control, composite widget and dialog has an accessible name. Use visible text or a
-  `<label>`; use `aria-label` or `aria-labelledby` where no `<label>` or own text names it. The name
-  of a control that shows text contains that text. A placeholder is not a label.
-- **Native elements.** Use `<button>`, `<a href>`, `<input>`, `<select>`, `<table>` and headings before
-  ARIA: `@click` on a `<div>` gives no focus and no keys. For a composite widget (menu, listbox,
-  tabs), use a shipped primitive. A hand-built one needs the whole keyboard model of its WAI-ARIA
-  Authoring Practices pattern.
-- **Keyboard.** Everything a pointer can do, the keyboard can do. Tab follows the reading order (no
-  positive `tabindex`). A composite widget is one Tab stop with the arrow keys moving inside it
-  (`RovingTabindexController`). Escape closes what the user opened. Focus stays visible.
-- **Focus return.** When something opens for the user to work in, move focus into it (in a
-  `defineView` component, after `await host.updateComplete`). When it closes, move focus back to the
-  control that opened it. When the focused element is removed, move focus to a logical neighbor,
-  so it never falls to `<body>`. `dialog()`, `drawer()` and `sb-menu` handle opening and closing.
-- **Announcements.** Report a change away from the focus (saved, result count, load failed) with
-  `announce(message)` from `@statebloom/view`; pass `{ politeness: 'assertive' }` only for what
-  cannot wait. Do not insert your own `aria-live` element together with its text: it is often not
-  read.
-- **Text alternatives.** Every `<img>` has `alt`: what it conveys, or `alt=""` for decoration. `icon()`
-  is hidden from screen readers unless you pass `ariaLabel`; an icon-only button needs a name. A
-  chart or canvas has a text equivalent, video has captions and audio a transcript.
+Before you write or change markup, read "Accessibility rules" in the skill,
+`.agents/skills/statebloom/SKILL.md`: names, native elements, keyboard, focus return, announcements and text
+alternatives. Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself,
+keyboard and focus in a real browser.
 
 ---
 

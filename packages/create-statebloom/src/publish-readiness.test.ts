@@ -366,6 +366,9 @@ describe('create-statebloom publish readiness', () => {
     expect(skills('.claude/skills')).toEqual(skills('.agents/skills'));
     expect(skills('.claude/skills').map(([file]) => file)).toContain('statebloom/SKILL.md');
     expect(readFileSync(join(target, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
+    expect(readFileSync(join(target, 'AGENTS.md'), 'utf8')).toBe(
+      readFileSync(join(REPO_ROOT, 'packages/create-statebloom/template/AGENTS.md'), 'utf8')
+    );
     // Generated, so the template holds one copy of the skill.
     expect(existsSync(join(REPO_ROOT, 'packages/create-statebloom/template/.claude'))).toBe(false);
   });
