@@ -790,19 +790,34 @@ import '@statebloom/ui/pre-upgrade.css';
 Load it after `styles.css` or your own Tailwind entry, and in a way that does not wait for your
 JavaScript, such as a `<link>` in the page.
 
-- It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
-  `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
-  `sb-otp-input`, `sb-number-input`, `sb-progress`, `sb-side-nav`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
-  `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
-  skeleton. A button or a badge gets its height; its width depends on its text.
-- It gives `sb-app-shell` its column where there is room. In a narrow one the links show above the page until
-  the element is defined, and then the button takes their place.
+- It keeps room for every element you write in HTML, with its content in the markup: the fields and
+  controls, `sb-avatar`, `sb-badge`, `sb-card`, `sb-progress`, `sb-side-nav`, `sb-skeleton`,
+  `sb-spinner`, `sb-pagination`, `sb-resizable` and `sb-sync-status`, and `sb-callout`,
+  `sb-empty-state`, `sb-error-state` and `sb-item`, whose heading, description and message it draws
+  from their attributes. A button or a badge gets its height; its width depends on its text. A skeleton
+  with `root-class` gets the size of its shape, and button, badge and progress with `root-class` get
+  none. A `textarea` is measured from its `rows` up to 20. A long hint or error message that wraps still
+  moves what is below it.
+- It gives `sb-app-shell` its column where there is room. In a narrow one the links are out of sight
+  behind the room of the button.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
-  `sb-tooltip` and `sb-select`. It hides nothing else. If the element is still not defined after ten
-  seconds, the content shows again.
-- It keeps no room for elements whose size depends on data or free text (`sb-table`,
-  `sb-virtual-list`, `sb-data-list`, `sb-tabs`, `sb-empty-state` and the rest), and a long hint or
-  error message that wraps still moves what is below it.
+  `sb-tooltip` and `sb-select`, the panels of an `sb-accordion` with no `value`, and any accordion panel
+  marked `hidden`. CSS cannot compare `value` with an item's `value`, so in an accordion that has one,
+  write `hidden` on each closed panel. It hides nothing else. If the element is still not defined after
+  ten seconds, the content shows again.
+- It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
+  `sb-command`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`, `sb-sparkline`, `sb-table`,
+  `sb-tabs` and `sb-virtual-list`, and on other elements the `action`, `actions`, `media`, `icon`, `marks`,
+  input addons and file list that a script sets. Where you know the size, reserve it in your own
+  stylesheet:
+
+  ```css
+  sb-data-list:not(:defined) {
+    display: block;
+    min-height: 12rem;
+  }
+  ```
+
 - It has no effect on a defined element, or with JavaScript off. It needs no inline style, so
   `style-src 'self'` allows it.
 

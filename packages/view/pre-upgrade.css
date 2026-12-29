@@ -5,7 +5,8 @@
 @media (scripting: enabled) {
   @layer statebloom.base {
     :where(
-      sb-combobox:not(:defined)
+      sb-combobox:not(:defined),
+      sb-resizable:not(:defined)
     ) {
       --sb-unit: var(--spacing, 0.25rem);
     }
@@ -18,8 +19,24 @@
     :where(sb-combobox[hide-label]:not(:has(> *)):not(:defined):not([hidden])) {
       min-height: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
     }
+
+    :where(sb-resizable:not(:defined):not([hidden])) {
+      display: flex;
+      align-items: stretch;
+    }
+
+    :where(sb-resizable:not(:defined) > [data-resizable-pane]:not([hidden])) {
+      flex: 1 1 0;
+    }
+
+    :where(sb-resizable[orientation='horizontal']:not(:defined):not([hidden])) {
+      flex-direction: column;
+      height: calc(var(--sb-unit) * 64);
+    }
   }
 
+  sb-accordion:not([value]):not(:defined) sb-accordion-panel,
+  sb-accordion-panel[hidden]:not(:defined),
   sb-context-menu:not(:defined) [data-context-menu-content],
   sb-context-menu:not(:defined) [data-menu-content],
   sb-menu:not(:defined) [data-menu-content],

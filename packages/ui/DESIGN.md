@@ -62,8 +62,9 @@ compares widths has to know the size of a `rem` and hears nothing when it change
 box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. The box has a
 height, out of the flow: a hidden box is 0 by 0, so a shell that is shown on a narrow screen reports a change
 of size too. `pre-upgrade.css` cannot
-ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
-`app-shell.browser.test.ts` compares the two at the breakpoint.
+ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width, and
+hides the links with a container query at 48rem. `app-shell.browser.test.ts` compares the two at the
+breakpoint.
 
 **The column comes back 20px later than it goes.** Hiding the column can make the page short enough to lose
 its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would

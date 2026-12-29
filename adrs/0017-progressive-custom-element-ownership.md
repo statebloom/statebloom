@@ -428,16 +428,22 @@ only that package, are optional stylesheets for this state. They follow these ru
 - Every selector contains `:not(:defined)`, so no rule applies to a defined element. An element that
   waits under `defer-hydration` is defined, so it gets no rule.
 - Every rule is inside `@media (scripting: enabled)`. With JavaScript off, the page is plain HTML.
-- Space is reserved only where CSS can know the size from the tag, its attributes, the author's
-  `<label>` and the spacing tokens. An element whose size comes from data a script sets, from free
-  text that wraps or from the width of the page is left alone, and a comment in `src/pre-upgrade.ts`
-  of each package says why. The reservations are in the `statebloom.base` cascade layer with no specificity,
-  so any rule of the application wins. They describe the sizes of `@statebloom/ui/styles.css`; an
-  application that restyles an element's size overrides the reservation too.
-- A popup the author wrote (the content of a menu, menubar, context menu, popover, tooltip or
-  select) is hidden so that it does not flash. No other authored control or text is hidden. The
-  popup is hidden by a CSS animation that ends after ten seconds, so a page whose module never
-  arrives shows the content again instead of losing it.
+- Every instance written in HTML, with its content in the markup, is held to the layout-shift limit
+  below. Space comes from the tag, its attributes, the author's `<label>` and the spacing tokens, and
+  free text held in an attribute (`heading`, `description`, `message`) is drawn by a pseudo-element, so
+  it wraps as it will. Only content that a script sets (lists, rows, templates) is left alone: CSS cannot
+  know it, a comment in `src/pre-upgrade.ts` of each package says which, and the README lists the kinds
+  and how a page reserves their space itself. No new public way to reserve a size on such an element was
+  added. Widths that decide a layout are container queries on the element. The reservations are in the
+  `statebloom.base` cascade layer with no specificity, so any rule of the application wins. They describe
+  the sizes of `@statebloom/ui/styles.css`; an application that restyles an element's size overrides
+  the reservation too.
+- What the element will not show is hidden so that it does not flash: the content of a popup the author
+  wrote (menu, menubar, context menu, popover, tooltip or select), the links of a narrow app shell, the
+  panels of an accordion with no `value`, and an accordion panel the author marked `hidden` (CSS cannot
+  compare an accordion's `value` with an item's, so the author marks the closed panels). No other
+  authored control or text is hidden. It is hidden by a CSS animation that ends after ten seconds, so a
+  page whose module never arrives shows the content again instead of losing it.
 - There is no inline style, so the sheet works under `style-src 'self'`.
 
 The shipped sheet names the `sb-` tags. An application that calls `configureTagPrefix()` writes its
@@ -449,7 +455,8 @@ registered under a tag of its own gets no rule.
 new element needs rules or a reason for none, and checks that the two `.css` files are what the
 functions write. `src/pre-upgrade.browser.test.ts` loads the component gallery with its definitions
 held back and requires, in all three engines, that no section changes height by more than 8 CSS px
-when they arrive.
+when they arrive. It leaves out only the instances whose content a script set, found by the property,
+and adds the HTML form of each kind the gallery fills by script.
 
 The `create-statebloom` scaffold does not use the sheet. Its `index.html` says when the app cannot
 run: a `<noscript>` message, and a message that `public/load-failure.js` shows when the module does

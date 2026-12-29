@@ -2,6 +2,7 @@
   "entries": {
     ".": 77650,
     "./input": 19900,
-    "./styles.css": 16000
+    "./styles.css": 16000,
+    "./pre-upgrade.css": 2850
   }
 }
