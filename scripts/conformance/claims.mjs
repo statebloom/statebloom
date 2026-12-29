@@ -33,6 +33,8 @@ export const TERMS = [
   'a11y.test.ts',
   // The name of success criterion 3.3.8.
   'Accessible Authentication',
+  // From the definition of "Not Evaluated" that the template of the conformance report prints.
+  'This can only be used in WCAG Level AAA criteria',
 ];
 
 /** Per section, the screen reader checks no person has answered against the current code. */

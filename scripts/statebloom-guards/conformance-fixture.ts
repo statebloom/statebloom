@@ -24,6 +24,7 @@ export function repository(): string {
   const root = join(scratch, String(count));
   const manifest = JSON.stringify({
     exports: { '.': { default: './dist/index.js' }, './*': { default: './dist/*.js' } },
+    version: '0.1.0',
   });
   write(root, 'packages/ui/package.json', manifest);
   write(root, 'packages/view/package.json', manifest);

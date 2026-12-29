@@ -41,6 +41,25 @@ failure does. VoiceOver on iOS and TalkBack become required after a first sessio
 
 Sessions with people are files in [`sessions/`](sessions/README.md).
 
+## The accessibility conformance report
+
+`pnpm run conformance:report` computes one report from all records, as [OpenACR](https://github.com/GSA/openacr)
+YAML in the VPAT 2.5 edition for WCAG 2.2, and renders it to HTML. Both files go to `report/`, and the docs site
+shows the report at `/conformance/report/`. No level is written by hand.
+`scripts/conformance/report.mjs` has the rules:
+
+- A `fail` is a gap, also when it is stale or approved. A gap in some of the components a criterion applies
+  to gives "Partially Supports", and one in more than half of them "Does Not Support".
+- "Supports" needs a current result for every component. Without one for each, of any level A or AA criterion, the
+  command writes nothing and names the criterion. That includes a `not-tested` entry the owner approved for
+  a release, and a stale `check-gallery` entry.
+- A criterion that `criteria.mjs` leaves to the application is "Not Applicable", with the reason.
+- What a screen reader check found belongs to no single criterion. Its failures are listed in the notes.
+- Until a session with a person who uses a screen reader is recorded, the notes say that there was none.
+
+`check:conformance` fails when the files are not what the records give. While the records are stale, no new
+report can be made; then it says so and passes, and `pnpm release` refuses.
+
 ## When an entry is stale
 
 What counts as a change is any difference in the normalised text of the section's files:
@@ -76,11 +95,12 @@ change. What it does:
 - such an entry says `not-tested` without an `approval`. Such an entry no longer
   counts once another method has answered the same question;
 - any entry says `fail` without an `approval`, whatever its method, `check-gallery` included. A pass
-  by another method does not lift it.
+  by another method does not lift it;
+- the accessibility conformance report is missing, or is not what the records and the package versions give.
 
-A `--dry-run` lists them, and so does
-`node scripts/statebloom-guards/conformance-records.mjs --release true`. A pull request is blocked by
-none of the last three.
+A `--dry-run` lists them, and so do `node scripts/statebloom-guards/conformance-records.mjs --release true`
+and, for the report, `node scripts/statebloom-guards/conformance-report.mjs --release true`. A stale, untested
+or failed entry does not block a pull request, and neither does a missing report.
 
 `check:conformance` fails when a section has no record, a record leaves a question open, or a `fail`
 names no issue.
@@ -88,10 +108,11 @@ names no issue.
 ## Commands
 
 ```bash
-pnpm run check:conformance                          # records and sessions are valid; lists stale and untested entries
+pnpm run check:conformance                          # records, sessions and report are valid; lists stale and untested entries
 pnpm run conformance:evidence --section menu,select # repeat the screen reader checks and update the records
 pnpm run conformance:probe --section menu           # print the measurements a review starts from
 pnpm run conformance:record --section menu ...      # write down what a person found
+pnpm run conformance:report                         # write the accessibility conformance report
 pnpm run check:accessibility-claims                 # no published text claims more than the records
 ```
 
