@@ -8,7 +8,7 @@ import {
   type StoreHandle,
   type WorkerLike,
 } from '@statebloom/store';
-import { runStoreCore } from '@statebloom/store/internal';
+import { runStoreCore } from '@statebloom/store/worker';
 import { bookmarkRows } from './bookmark-rows';
 import { createBookmarkCore } from './bookmark-store';
 import type { ReferenceTable } from './schema';

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The reference consumer's store: what a second app gives the default store core. An app has one such
 // module, which its store worker loads (store.worker.ts). It builds on
-// `@statebloom/store/internal`, the documented seam with the store core and the query builder;
+// `@statebloom/store/worker`, the entry with the store core and the query builder;
 // feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
@@ -23,7 +23,7 @@ import {
   type PgliteEngine,
   type StoreSession,
   type StoreTables,
-} from '@statebloom/store/internal';
+} from '@statebloom/store/worker';
 import {
   bookmarkOverlay,
   BOOKMARK_OVERLAY_COLUMNS,

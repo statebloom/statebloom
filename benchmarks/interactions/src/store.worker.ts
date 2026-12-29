@@ -10,7 +10,7 @@ import {
   createStoreCore,
   runStoreCore,
   type StoreRequest,
-} from '@statebloom/store/internal';
+} from '@statebloom/store/worker';
 import { schema, type Note, type NotesParams } from './note.js';
 
 const overlay: EntityOverlayDescriptor<never> = {

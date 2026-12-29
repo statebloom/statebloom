@@ -57,6 +57,7 @@ export interface StoreTable {
   readonly workspace: string | null;
 }
 
+/** Every table of the schema by its name, with what a store core has to know of it. */
 export type StoreTables = Readonly<Record<string, StoreTable>>;
 
 /** The lists the parts of a store core take, from one {@link StoreTables}. */
