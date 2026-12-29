@@ -25,6 +25,7 @@ describe('change scope', () => {
       'scripts/check-gallery.mjs',
       'pnpm-lock.yaml',
       '.github/workflows/ci.yml',
+      '.github/actions/setup/action.yml',
     ]) {
       expect(galleryAffected(['README.md', file]), file).toBe(true);
     }
@@ -61,6 +62,7 @@ describe('change scope', () => {
       'vitest.browser-mode.ts',
       'pnpm-lock.yaml',
       '.github/workflows/ci.yml',
+      '.github/actions/setup/action.yml',
     ]) {
       const scope = macosAffected(['scripts/screen-reader/run.mjs', file]);
       expect(scope, file).toEqual({ webkit: true, webkitGallery: true });
