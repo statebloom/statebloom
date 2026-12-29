@@ -1,0 +1,25 @@
+{
+  "name": "statebloom-template-check",
+  "displayName": "StateBloom template check",
+  "description": "Shows the findings of statebloom-template-check in html`...` templates while you type.",
+  "version": "0.1.0",
+  "publisher": "statebloom",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.89.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The check runs the TypeScript compiler this project installed."
+    }
+  }
+}
