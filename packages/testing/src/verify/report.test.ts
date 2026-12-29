@@ -10,7 +10,7 @@ import {
   formatReport,
   parseAstGrepJson,
   parseOxlintUnix,
-  parseTemplateOutput,
+  parseTemplateJson,
   parseTscOutput,
   toVerifyDocument,
 } from './report.js';
@@ -52,33 +52,36 @@ describe('typecheck rung', () => {
 });
 
 describe('template rung', () => {
-  const report = [
-    'src/verify-seed.ts(2,27): error unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
-    "src/verify-seed.ts(3,31): error wrong-type: '@click' on <button>: Argument of type '(e: CustomEvent<string>) => string' is not assignable to parameter of type 'Listener<PointerEvent>'.",
-    "  Type '(e: CustomEvent<string>) => string' is not assignable to type '(event: PointerEvent) => unknown'.",
-    '2 template problems in 9 templates of 5 files.',
-    '',
-  ].join('\n');
+  const finding = {
+    code: 'SB201',
+    column: 27,
+    file: 'src/verify-seed.ts',
+    fix: 'Write ${count()} instead of ${count}: call the signal to read its value.',
+    line: 2,
+    message: '[SB201] Bare signal `count` in a template renders the signal function.',
+    rule: 'bare-signal-read',
+  };
 
-  it('names the template line, the rule and how to register or correct the tag', () => {
-    const [finding, ...others] = parseTemplateOutput(report);
-    expect(finding).toEqual({
-      column: 27,
-      file: 'src/verify-seed.ts',
-      line: 2,
-      rule: 'unknown-tag',
-      location: 'src/verify-seed.ts:2',
-      message:
-        'unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
-      fix: expect.stringContaining('register the element with defineView({ tag })'),
+  it('keeps what the check says, and names the rule and the line for the text report', () => {
+    const stdout = JSON.stringify({
+      version: 1,
+      ok: false,
+      files: 1,
+      templates: 1,
+      findings: [finding],
     });
-    expect(others).toHaveLength(1);
+    expect(parseTemplateJson(stdout)).toEqual([
+      {
+        ...finding,
+        location: 'src/verify-seed.ts:2',
+        message: `bare-signal-read: ${finding.message}`,
+      },
+    ]);
   });
 
-  it('keeps the lines that explain a type error with their finding', () => {
-    expect(parseTemplateOutput(report)[1]?.message).toMatch(
-      /PointerEvent>'\.\n {2}Type '.*unknown'\.$/
-    );
+  it('treats other output as a failed check, not as a clean one', () => {
+    expect(parseTemplateJson('')).toBeUndefined();
+    expect(parseTemplateJson('tsc could not check the project')).toBeUndefined();
   });
 });
 
