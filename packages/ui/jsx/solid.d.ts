@@ -36,6 +36,7 @@ import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
 import type { ErrorStateActionDetail } from '../dist/errorState.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
+import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
 type Tag<K extends keyof HTMLElementTagNameMap, Own> = Own &
@@ -2100,8 +2101,7 @@ export interface SolidUiElements {
       'attr:defer-hydration'?: '' | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'bool:defer-hydration'?: boolean | undefined;
-      'on:input'?: Listener<HTMLElementTagNameMap['sb-tabs'], InputEvent> | undefined;
-      'on:change'?: Listener<HTMLElementTagNameMap['sb-tabs'], Event> | undefined;
+      'on:tab-change'?: Listener<HTMLElementTagNameMap['sb-tabs'], CustomEvent<TabsTabChangeDetail>> | undefined;
     }
   >;
   'sb-textarea': Tag<

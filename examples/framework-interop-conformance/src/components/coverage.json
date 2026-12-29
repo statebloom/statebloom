@@ -1,6 +1,6 @@
 {
   "sb-accordion": {
-    "events": ["change", "input"],
+    "events": ["open-change"],
     "parts": ["sb-accordion-item", "sb-accordion-panel", "sb-accordion-trigger"]
   },
   "sb-app-shell": {},
@@ -33,7 +33,7 @@
   "sb-progress": {},
   "sb-radio-group": { "events": ["change", "input"], "parts": ["sb-radio"] },
   "sb-reject-notice": {},
-  "sb-resizable": { "events": ["change", "input"] },
+  "sb-resizable": { "events": ["size-change"] },
   "sb-select": {
     "events": ["change", "input"],
     "parts": ["sb-select-content", "sb-select-item", "sb-select-trigger"]
@@ -56,7 +56,7 @@
       "window-change"
     ]
   },
-  "sb-tabs": { "events": ["change", "input"] },
+  "sb-tabs": { "events": ["tab-change"] },
   "sb-textarea": { "events": ["change", "input"] },
   "sb-toaster": {},
   "sb-toggle": { "events": ["change", "input"] },

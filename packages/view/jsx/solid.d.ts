@@ -18,8 +18,10 @@ import type {} from '../dist/resizable.js';
 import type {} from '../dist/table-element.js';
 import type {} from '../dist/toggle-group.js';
 import type {} from '../dist/virtual-list-element.js';
+import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command-element.js';
+import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
@@ -57,8 +59,7 @@ export interface SolidViewElements {
       'attr:value'?: string | undefined;
       'attr:disabled'?: '' | undefined;
       'bool:disabled'?: boolean | undefined;
-      'on:input'?: Listener<HTMLElementTagNameMap['sb-accordion'], InputEvent> | undefined;
-      'on:change'?: Listener<HTMLElementTagNameMap['sb-accordion'], Event> | undefined;
+      'on:open-change'?: Listener<HTMLElementTagNameMap['sb-accordion'], CustomEvent<AccordionOpenChangeDetail>> | undefined;
     }
   >;
   'sb-accordion-item': Tag<
@@ -411,7 +412,7 @@ export interface SolidViewElements {
   'sb-resizable': Tag<
     'sb-resizable',
     {
-      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
+      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
       'value'?: HTMLElementTagNameMap['sb-resizable']['value'] | undefined;
       /** Smallest primary-pane percentage the separator can reach. */
       'min'?: HTMLElementTagNameMap['sb-resizable']['min'] | undefined;
@@ -441,7 +442,7 @@ export interface SolidViewElements {
       'prop:max'?: HTMLElementTagNameMap['sb-resizable']['max'] | undefined;
       /** Percentage points moved per arrow key or per step-control click. */
       'prop:step'?: HTMLElementTagNameMap['sb-resizable']['step'] | undefined;
-      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
+      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
       'prop:value'?: HTMLElementTagNameMap['sb-resizable']['value'] | undefined;
       'attr:value'?: string | undefined;
       'attr:min'?: string | undefined;
@@ -450,8 +451,7 @@ export interface SolidViewElements {
       'attr:orientation'?: string | undefined;
       'attr:decrease-label'?: string | undefined;
       'attr:increase-label'?: string | undefined;
-      'on:input'?: Listener<HTMLElementTagNameMap['sb-resizable'], InputEvent> | undefined;
-      'on:change'?: Listener<HTMLElementTagNameMap['sb-resizable'], Event> | undefined;
+      'on:size-change'?: Listener<HTMLElementTagNameMap['sb-resizable'], CustomEvent<ResizableSizeChangeDetail>> | undefined;
     }
   >;
   'sb-select': Tag<

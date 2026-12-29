@@ -1,7 +1,7 @@
 // Headless compound Accordion, following ADR-0010's "native compound parts" convention with the
 // same shape as `radio-group.ts`, `toggle-group.ts` and `overlays/select.ts`:
 //
-//   <sb-accordion type="single" collapsible value="a" @change=${onChange}>
+//   <sb-accordion type="single" collapsible value="a" @open-change=${onOpenChange}>
 //     <sb-accordion-item value="a">
 //       <sb-accordion-trigger>Section A</sb-accordion-trigger>
 //       <sb-accordion-panel>Content A</sb-accordion-panel>
@@ -46,7 +46,6 @@ import { setDefaultDisplay } from './default-display.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
-import { reportChoice } from './forms/value-events.js';
 import { choiceValue } from './invalid-value.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
@@ -57,6 +56,13 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
+
+/** Detail of the `open-change` event of `<sb-accordion>`. */
+export interface AccordionOpenChangeDetail {
+  /** The values of the open items, in the order they were opened; at most one when `type="single"`. */
+  readonly values: readonly string[];
+}
+
 /** A registered trigger, as the Root sees it — its current value (read through its enclosing item), its
  * combined own+item disabled state, and the DOM node (for DOM-order sorting during arrow navigation).
  * Supplied by `AccordionTriggerElement` on registration. */
@@ -95,10 +101,10 @@ export interface AccordionContext {
   registerTrigger(handle: AccordionTriggerHandle): () => void;
   /** Open the item of a collapsed panel that the browser is about to show for find-in-page or a
    * fragment. Unlike {@link toggle} it also acts while the accordion is disabled, because the browser
-   * shows the panel in any case, and it never closes. Emits `change` when `value` was closed. */
+   * shows the panel in any case, and it never closes. Emits `open-change` when `value` was closed. */
   reveal(value: string): void;
   /** Commit a toggle of `value` (single mode: open it, replacing any other open item, or — only when
-   * `collapsible` — close it; multiple mode: flip its own membership). Emits `change`. A no-op when
+   * `collapsible` — close it; multiple mode: flip its own membership). Emits `open-change`. A no-op when
    * `value` is already the sole open item in non-collapsible single mode. */
   toggle(value: string): void;
   /** `"single"` (default) or `"multiple"`. Plain (not a signal) — same rationale as `collapsible`. */
@@ -345,15 +351,25 @@ export class AccordionElement extends CompoundHostElement {
     }
     // A single, non-collapsible accordion cannot close its open item.
     if (this.#openLockedSig.peek()) return;
-    this.#expandedSig.set(current.filter((v) => v !== value));
-    reportChoice(this);
+    this.#setOpen(current.filter((v) => v !== value));
   }
 
   #open(value: string): void {
     const current = this.#expandedSig.peek();
     if (current.includes(value)) return;
-    this.#expandedSig.set(this.#type === 'multiple' ? [...current, value] : [value]);
-    reportChoice(this);
+    this.#setOpen(this.#type === 'multiple' ? [...current, value] : [value]);
+  }
+
+  /** Every change that comes from the user. */
+  #setOpen(values: readonly string[]): void {
+    this.#expandedSig.set(values);
+    this.dispatchEvent(
+      new CustomEvent<AccordionOpenChangeDetail>('open-change', {
+        bubbles: true,
+        composed: true,
+        detail: { values },
+      })
+    );
   }
 
   /** Move DOM focus from `origin` to the next enabled trigger in `direction`, wrapping at the ends. Per
@@ -926,6 +942,9 @@ export function defineAccordion(prefix: string = getTagPrefix()): void {
 // The default-prefix tags, so `document.createElement('sb-accordion')` and
 // `querySelector` return the element type. A host registering under another prefix declares its own.
 declare global {
+  interface HTMLElementEventMap {
+    'open-change': CustomEvent<AccordionOpenChangeDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-accordion': AccordionElement;
     'sb-accordion-item': AccordionItemElement;

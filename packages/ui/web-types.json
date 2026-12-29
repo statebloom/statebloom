@@ -4949,14 +4949,9 @@
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The native event.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The native event.",
-                "type": "Event"
+                "name": "tab-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<TabsTabChangeDetail>"
               }
             ]
           }

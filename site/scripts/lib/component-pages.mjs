@@ -30,7 +30,7 @@ export const COMPONENT_MAP = {
   accordion: {
     elements: ['sb-accordion', 'sb-accordion-item', 'sb-accordion-trigger', 'sb-accordion-panel'],
     exports: {
-      '@statebloom/view/primitives': ['defineAccordion'],
+      '@statebloom/view/primitives': ['defineAccordion', 'AccordionOpenChangeDetail'],
       '@statebloom/ui/accordion': [
         'accordionClass',
         'accordionItemClass',
@@ -345,7 +345,7 @@ export const COMPONENT_MAP = {
   resizable: {
     elements: ['sb-resizable'],
     exports: {
-      '@statebloom/view/primitives': ['defineResizable'],
+      '@statebloom/view/primitives': ['defineResizable', 'ResizableSizeChangeDetail'],
       '@statebloom/ui/resizable': [
         'resizableClass',
         'resizablePaneClass',
@@ -461,7 +461,7 @@ export const COMPONENT_MAP = {
   },
   tabs: {
     elements: ['sb-tabs'],
-    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec'] },
+    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec', 'TabsTabChangeDetail'] },
   },
   textarea: {
     elements: ['sb-textarea'],

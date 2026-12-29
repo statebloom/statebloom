@@ -295,6 +295,14 @@ additions in place; it does not make a captured copy of the children follow the 
   a typed `detail` object: `page-change`, `row-activate`, `overlay-close`. The hyphen keeps them clear
   of native names. The one exception is `dismiss` of `sb-callout`: no element of the platform fires it, and
   cancelling it keeps the callout.
+- **A container fires no `input` or `change`** (#1027). A container is an element that holds or switches
+  content and submits no value: accordion, resizable and tabs. Its state is a view of the page. It reports with
+  one `CustomEvent` as above, named for what changed: `open-change`, `size-change`, `tab-change`. With the
+  native names, a listener on an accordion also heard every field inside it, and a form around it took an
+  opened section for an edit. `sb-tabs` holds only its tabs, but it sits in forms too, and it follows the
+  same rule. `size-change` has `dragging` in its `detail`, so one event serves both the steps of a drag and
+  its end. These events bubble like every other, so a listener on a container that has another of its kind
+  inside compares `event.target`; a factory's callback does that itself.
 - Writing from code fires nothing.
 - **Published elements have no `on…` properties.** Frameworks turn such a property into a listener and
   drop it (ADR-0017). A function whose result the element needs is a property named for what it does:
@@ -346,10 +354,9 @@ publish.
 - **Methods stay:** `focusInput()` on the command list; `selectIndex()`, `beginEdit()` and
   `closePreview()` on the grids.
 
-ADR-0010 §1 to §4 stand, and compound primitives already take attributes. Two things in them do not
-follow this record yet: `sb-select-trigger` removes and overwrites the author's text (#629), and select,
-radio group, toggle, toggle group, accordion and resizable fire `change` as a `CustomEvent` and no
-`input` (#561).
+ADR-0010 §1 to §4 stand, and compound primitives already take attributes. One thing in them does not
+follow this record yet: `sb-select-trigger` removes and overwrites the author's text (#629). Select, radio
+group, toggle and toggle group fire `input` and `change` (#561); accordion and resizable are containers (§5).
 
 ### 7. A component name puts the head noun last
 
@@ -423,7 +430,7 @@ it would serve dialogs only.
 | `sb-spinner`          | `label`, `size`                                                                                                                                                     |                                                                                                           |                                                 |                                                  | `spinner()`         |
 | `sb-switch`           | field attributes without `hint`; `checked`                                                                                                                          |                                                                                                           | `input`, `change`                               | `<input type="checkbox">`, given `role="switch"` | `switchControl()`   |
 | `sb-sync-status`      | `offline`, `pending`, `retrying`, `unanswered`                                                                                                                      |                                                                                                           |                                                 |                                                  | `syncStatus()`      |
-| `sb-tabs`             | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                                                                      | **`tabs`**                                                                                                | `input`, `change`                               |                                                  | `tabs()`            |
+| `sb-tabs`             | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                                                                      | **`tabs`**                                                                                                | `tab-change`                                    |                                                  | `tabs()`            |
 | `sb-textarea`         | field attributes; `rows`, `size`, `placeholder`, `autocomplete`, `maxlength`                                                                                        |                                                                                                           | `input`, `change`                               | `<textarea>`                                     | `textarea()`        |
 
 `sb-slider` and `sb-date-picker` have `mode="range"`. A slider always has a value, so `required` never fails it. Every field needs a name, from `label`,

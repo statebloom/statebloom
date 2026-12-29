@@ -66,7 +66,7 @@ sections.tabs = [
   { content: 'Files', value: 'files' },
   { content: 'Mail', value: 'mail' },
 ];
-sections.addEventListener('change', () => show(sections.value));
+sections.addEventListener('tab-change', () => show(sections.value));
 ```
 
 **In a lit template**, each component is a typed function. `button()`, `badge()` and the other
@@ -1730,9 +1730,9 @@ html`${checkboxGroup({
 Every value control fires the two events a native control does, from its tag, after the value, the form
 value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
 checkbox and a switch, `files` on a file input, `pressed` on a toggle. This covers `sb-switch`,
-`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-otp-input`, `sb-slider`, `sb-date-picker` and
-`sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
-`sb-toggle-group`, `sb-accordion` and `sb-resizable`.
+`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-otp-input`, `sb-slider` and
+`sb-date-picker`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle` and
+`sb-toggle-group`.
 
 ```ts
 form.addEventListener('change', (event) => autosave(event.target));
@@ -1749,6 +1749,20 @@ form.addEventListener('change', (event) => autosave(event.target));
   composition, keyboard and focus events pass as the browser sends them.
 - A control you wrote inside the tag fires its own events, and the element adds none.
 - The `onInput` and `onChange` of a template function receive the value and the event.
+
+**Containers have events of their own.** An accordion, a split pane and a tab strip change what the page
+shows, and no value of a form. They fire no `input` or `change`, so a listener on one hears a field
+inside it only when it asks for the field's events, and a form around it does not take an opened section
+for an edit.
+
+| Element        | Event         | `detail`                                                                    |
+| -------------- | ------------- | --------------------------------------------------------------------------- |
+| `sb-accordion` | `open-change` | `values`: the open items                                                    |
+| `sb-resizable` | `size-change` | `value`: the first pane's percentage; `dragging`: `true` while a drag lasts |
+| `sb-tabs`      | `tab-change`  | `value`: the selected tab                                                   |
+
+Save the size of a pane when `dragging` is `false`. The events bubble, so a listener on a container with
+another one of its kind inside compares `event.target` with `event.currentTarget`.
 
 ## `checkbox`: Enter submits the form
 
@@ -2040,7 +2054,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
 | `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
 | `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
-| `sb-tabs`          | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                           | `input`, `change`                                                  |
+| `sb-tabs`          | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                           | `tab-change`                                                       |
 
 A bold option is required: the element renders nothing until it has it. Each element also takes
 `test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
@@ -2050,7 +2064,7 @@ events: `reapply` and the `store` calls do the work and are awaited, so they are
 
 In a lit template the functions take the same options, `root-class` spelled `class`, with a callback
 for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => show(page) })`.
-`avatar()` and `tabs()` return their tag, and `tabs()` takes `onChange` and `onInput`.
+`avatar()` and `tabs()` return their tag, and `tabs()` takes `onTabChange`.
 
 **The tag itself.**
 
