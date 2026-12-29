@@ -48,7 +48,11 @@ export const PAIRS = [
   })),
 ];
 
-/** The pairs below their minimum, each with its `ratio`. `colour(name)` gives a colour as OKLCH. */
+/**
+ * The pairs below their minimum, each with its `ratio`. `colour(name)` gives a colour as OKLCH.
+ *
+ * @param {(name: string) => import('./colour.mjs').Colour} colour
+ */
 export const shortfalls = (colour) =>
   PAIRS.map((pair) => ({ ...pair, ratio: contrastRatio(colour(pair.fg), colour(pair.bg)) })).filter(
     ({ min, ratio }) => ratio < min
