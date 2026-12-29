@@ -2,8 +2,7 @@
 // intent for each entity is folded, oldest first, into one jsonb `change` (the newest write to a
 // key wins), looked up per base row, where it overrides columns by key presence (an explicit
 // JSON null clears), with an `optimistic` flag marking overridden rows; plus a UNION-ed
-// insert-overlay branch for not-yet-synced creates (a create is an intent at
-// `expected_revision = 0`), whose synthesized row the same folded change overlays the same way.
+// insert-overlay branch for not-yet-synced creates (a create is an intent whose `op` is `create`), whose synthesized row the same folded change overlays the same way.
 // Nothing in that rule is entity-specific. This module authors it once over an
 // `EntityOverlayDescriptor`, so any entity instantiates the overlay by config rather than forking
 // the SQL.
@@ -31,8 +30,8 @@ interface OverlayIntentsTable {
   readonly change: unknown;
   readonly entity_id: string;
   readonly entity_table: string;
-  readonly expected_revision: number;
   readonly id: string;
+  readonly op: string;
   readonly server_revision: number | null;
   readonly status: string;
   readonly ts: number;
@@ -179,7 +178,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
         SELECT jsonb_object_agg(f.entity_id, coalesce(f.change, '{}'::jsonb))
         FROM (
           SELECT i.entity_id,
-            jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.expected_revision = 0) DESC, i.id)
+            jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.op = 'create') DESC, i.id)
               FILTER (WHERE e.key IS NOT NULL) AS change
           FROM intents AS i
           LEFT JOIN ${sql.table(descriptor.baseTable)} AS b
@@ -230,8 +229,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   // The most-recent create intent per not-yet-synced entity. Restricted to creates (a partial
   // pre-sync edit's `change` lacks identity columns) whose `entity_id` has no base row yet; the
   // moment the authoritative row syncs this set drops the intent and branch A takes over. A create
-  // is `expected_revision = 0`, the machine's `BASELESS_REVISION` and the revision the write path
-  // holds later writes behind, never its `audit_label`, which is caller-supplied text. Its
+  // is known by its `op`, as in the machine, never by its `audit_label`, which is caller-supplied text. Its
   // `entity_table` says whose create it is, before any of its values is cast to this table's types.
   // "Most recent" is the last in replay order (ts, then id), the create the machine's `project`
   // stands in for the base.
@@ -240,7 +238,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
     .select(['o.entity_id', 'o.change', 'o.ts'])
     .where('o.entity_table', '=', descriptor.baseTable)
     .where('o.status', 'in', [...OVERLAY_STATUSES])
-    .where('o.expected_revision', '=', 0)
+    .where('o.op', '=', 'create')
     .where(
       sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(descriptor.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = ${asBaseId(sql`o.entity_id`)})`
     )

@@ -29,8 +29,7 @@ Your writes:
 Removed, because the table of a write replaces them:
 
 - `createAuditLabel` and `sharedLog` of `EntityOverlayDescriptor`, and `createAuditLabel` of
-  `SyncBackSinkOptions` and `SyncBackSinkEntry`. Migration: delete them. `createAuditLabel` of
-  `EntityMutationAdapter` stays.
+  `SyncBackSinkOptions` and `SyncBackSinkEntry`. Migration: delete them.
 - `OverlayIntentsTable`. `optimisticEntity` takes a query builder of any `DB`.
 - `BOOT_CRITICAL_TABLES`.
 

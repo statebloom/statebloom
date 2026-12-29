@@ -290,7 +290,7 @@ export async function evictedConflicts(
   if (conflicts.length === 0) return { entities: [], intents: [], unsynced: new Map() };
   const creates = (
     await tx.query<{ change: JsonRecord; id: string; table: string }>(
-      `SELECT entity_table AS table, entity_id AS id, change FROM intents WHERE expected_revision = 0`
+      `SELECT entity_table AS table, entity_id AS id, change FROM intents WHERE op = 'create'`
     )
   ).rows.map(({ change, id, table }): LoggedWrite => ({
     entity: { id: idKey(id), table },

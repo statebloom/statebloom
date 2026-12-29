@@ -74,8 +74,8 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
   async function store(write: Write): Promise<void> {
     const { body, priority, status = 'queued', workspace = WS } = write;
     await engine.query(
-      `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table, workspace_id)
-       VALUES (gen_random_uuid(), $1, $2::jsonb, $3, $4, $5, $6, $7, $8, $9)`,
+      `INSERT INTO intents (id, entity_id, op, change, expected_revision, audit_label, status, server_revision, ts, entity_table, workspace_id)
+       VALUES (gen_random_uuid(), $1, $10, $2::jsonb, $3, $4, $5, $6, $7, $8, $9)`,
       [
         write.entity,
         JSON.stringify({
@@ -90,6 +90,7 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
         write.ts,
         write.table,
         workspace,
+        (write.revision ?? 0) === 0 ? 'create' : 'update',
       ]
     );
   }

@@ -10,7 +10,7 @@
 // boundary contract from @statebloom/boundaries.
 
 import type { EntityId, IntentId } from '@statebloom/core';
-import type { Intent } from '@statebloom/boundaries';
+import type { Intent, IntentOp } from '@statebloom/boundaries';
 import { entityKey, rowKey } from '../id-key.js';
 
 /** A synced authoritative entity snapshot the optimistic log overlays. */
@@ -106,8 +106,15 @@ export interface NewIntent<V extends object, Table extends string = string> {
   readonly entityId: EntityId;
   /** The table the entity's row belongs to, by the name Postgres stores. */
   readonly entityTable: Table;
+  /** The revision of the row the write was made on: 0 for a `create`, 1 or more for an `update`. */
   readonly expectedRevision: number;
   readonly id: IntentId;
+  /**
+   * Whether the write makes the entity's row or changes it. The overlay shows a `create` as a row of its
+   * own until the server's row arrives, the writes made after it wait for its answer, and
+   * `createHttpIntentSubmitPort` sends it as a POST.
+   */
+  readonly op: IntentOp;
   /**
    * Encoded trace context (`encodeTraceContext`) of the action that made this intent, when it was
    * traced. The coordinator keeps it in memory for the intent's life so the submit joins that trace.
@@ -137,9 +144,9 @@ export function createLog<V extends object>(initialBase: SeedRows<V> = {}): Inte
 }
 
 /**
- * Revisions start at {@link FIRST_STORED_REVISION}; 0 means "no row yet" and marks a create. A
- * base row below that would make an ordinary edit of it read as a create and supersede queued
- * writes to other fields, so it is refused rather than shifted.
+ * Revisions start at {@link FIRST_STORED_REVISION}; 0 means "no row yet" and is what a create expects.
+ * An edit of a base row below that could not say which row it was made on, so the row is refused rather
+ * than shifted.
  */
 function assertStoredRevision(entityId: EntityId, revision: number): void {
   if (!(revision >= FIRST_STORED_REVISION)) {
@@ -150,23 +157,22 @@ function assertStoredRevision(entityId: EntityId, revision: number): void {
 }
 
 /**
- * The `expectedRevision` of a base-less insert: "no row exists yet". No stored row carries it
- * (revisions start at {@link FIRST_STORED_REVISION}), so an intent at this revision is a create,
- * e.g. a `task.create` POST.
+ * The `expectedRevision` of a create: "no row exists yet". No stored row carries it (revisions start at
+ * {@link FIRST_STORED_REVISION}). What makes an intent a create is its `op`; `createIntent` refuses one
+ * whose revision contradicts it.
  */
-export const BASELESS_REVISION = 0;
+const BASELESS_REVISION = 0;
 
 /**
  * The revision `project` reports for an entity with no synced base: the revision its create
  * will store. Never {@link BASELESS_REVISION}: an edit pinned at the projected revision of a create
- * that has not synced yet is an update of that row, and at 0 it would read as a second create and
- * supersede the first, so the record would never be created.
+ * that has not synced yet is an update of that row, and an update cannot expect that there is none.
  */
 const FIRST_STORED_REVISION = 1;
 
 /**
- * An insert the server has not acknowledged yet: a base-less intent (see
- * {@link BASELESS_REVISION}) that is still queued or in flight, for an entity with no synced base.
+ * An insert the server has not acknowledged yet: a `create` that is still queued or in flight, for an
+ * entity with no synced base.
  * Until it confirms, the entity does not exist on the server, so a later write to it has nothing
  * to land on: it must neither replace the insert nor be sent ahead of it (see `supersededBy`,
  * `awaitsInsert`).
@@ -176,15 +182,15 @@ export function isUnackedInsert<V extends object>(
   it: Intent<Partial<V>>
 ): boolean {
   return (
-    it.expectedRevision === BASELESS_REVISION &&
+    it.op === 'create' &&
     (it.status === 'queued' || it.status === 'pending') &&
     !log.base.has(entityKey(it))
   );
 }
 
 /**
- * The ids of intents in `log.intents` that a new intent for the entity `key` names, expecting
- * `expectedRevision` and writing `change`, would supersede: a `queued` intent the submit port has
+ * The ids of intents in `log.intents` that a new intent `op` for the entity `key` names, writing
+ * `change`, would supersede: a `queued` intent the submit port has
  * never been handed, for the same entity, whose every written key the new change overwrites. A
  * queued intent that was handed to the port before (requeued after a transport failure or a `retry`
  * verdict, see `requeue`) is never superseded: the
@@ -199,9 +205,8 @@ export function isUnackedInsert<V extends object>(
  * Exception: an unacknowledged insert is never superseded by an update. That update is a write to
  * the row the insert creates, so it queues behind the insert instead of replacing it; superseding
  * it would leave the update to PATCH an entity that was never created. An insert
- * (`expectedRevision` {@link BASELESS_REVISION}) is a whole-row write and replaces every queued
- * intent. Among updates to the same keys, the last writer wins. An omitted `expectedRevision` is an
- * update. Shared by `createIntent` (which marks these `superseded` in the returned log) and the
+ * (`op` `'create'`) is a whole-row write and replaces every queued intent. Among updates to the same
+ * keys, the last writer wins. Shared by `createIntent` (which marks these `superseded` in the returned log) and the
  * coordinator's `emit` (which persists these as `superseded` with the new intent) so the supersede
  * rule has exactly one definition and the in-memory transition and the stored log cannot drift
  * apart.
@@ -209,10 +214,10 @@ export function isUnackedInsert<V extends object>(
 export function supersededBy<V extends object>(
   log: IntentLog<V>,
   key: string,
-  expectedRevision?: number,
+  op: IntentOp,
   change?: Partial<V>
 ): ReadonlyArray<IntentId> {
-  const replacesInsert = expectedRevision === BASELESS_REVISION;
+  const replacesInsert = op === 'create';
   const overwrites = (it: Intent<Partial<V>>): boolean =>
     replacesInsert ||
     change === undefined ||
@@ -271,8 +276,8 @@ export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: In
  * I2: no lost update).
  * A queued intent writing a key this change does not stays queued. An unacknowledged insert is
  * superseded only by another insert (see `supersededBy`). The stored `expectedRevision` is rebased
- * onto the entity's own confirmed write that still overlays (see `rebaseOnOwnConfirmed`); the
- * supersede rule uses the caller's original revision even after rebasing.
+ * onto the entity's own confirmed write that still overlays (see `rebaseOnOwnConfirmed`). A create
+ * rebased that way is stored as an update, since the row it would make is there.
  *
  * The stored `ts` is strictly increasing across the log: a `ts` at or before the newest
  * intent's is bumped to one millisecond past it. Two writes in the same millisecond otherwise tie,
@@ -285,23 +290,26 @@ export function createIntent<V extends object>(
   log: IntentLog<V>,
   spec: NewIntent<V>
 ): IntentLog<V> {
+  assertOp(spec);
   const key = rowKey(spec.entityTable, spec.entityId);
-  if (spec.expectedRevision === BASELESS_REVISION && log.base.has(key)) {
+  if (spec.op === 'create' && log.base.has(key)) {
     throw new Error(
-      `intent for ${spec.entityId} has expectedRevision 0 but the entity already has a base row: revision 0 means no row yet, so an edit of an existing row must carry its revision (>= ${FIRST_STORED_REVISION})`
+      `intent for ${spec.entityId} is a create but the entity already has a base row: make it an update`
     );
   }
-  const supersededIds = new Set(supersededBy(log, key, spec.expectedRevision, spec.change));
+  const supersededIds = new Set(supersededBy(log, key, spec.op, spec.change));
   const intents = log.intents.map((it) =>
     supersededIds.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
   );
+  const expectedRevision = rebaseOnOwnConfirmed(log, key, spec.expectedRevision);
   const newestTs = log.intents.reduce((max, it) => Math.max(max, it.ts), Number.NEGATIVE_INFINITY);
   const created: Intent<Partial<V>> = Object.freeze({
     id: spec.id,
     entityTable: spec.entityTable,
     entityId: spec.entityId,
+    op: expectedRevision === spec.expectedRevision ? spec.op : 'update',
     change: spec.change,
-    expectedRevision: rebaseOnOwnConfirmed(log, key, spec.expectedRevision),
+    expectedRevision,
     auditLabel: spec.auditLabel,
     status: 'queued',
     ts: Math.max(spec.ts, newestTs + 1),
@@ -312,6 +320,19 @@ export function createIntent<V extends object>(
     conflicts: log.conflicts,
     rejects: log.rejects,
   };
+}
+
+/**
+ * Refuses a write whose `op` and `expectedRevision` say different things, or whose `op` is neither: a
+ * create at the revision of a row, or an update of no row.
+ */
+function assertOp({ entityId, expectedRevision, op }: NewIntent<object>): void {
+  const isCreate = expectedRevision === BASELESS_REVISION;
+  if (op !== (isCreate ? 'create' : 'update') || !(expectedRevision >= BASELESS_REVISION)) {
+    throw new Error(
+      `intent for ${entityId} has op ${op} and expectedRevision ${expectedRevision}: a create expects 0, an update the revision of its row, 1 or more`
+    );
+  }
 }
 
 /**
@@ -662,12 +683,11 @@ function handedOff(confirmed: Intent<unknown>, revision: number | undefined): bo
  * Layering them all (rather than only the newest) keeps an earlier in-flight or confirmed field on
  * screen while a later write to another field is queued, until base itself carries it (I1); each
  * confirmed intent lets go on its own once base reaches its `serverRevision`.
- * With no base, the entity's most-recent overlaying insert (see {@link BASELESS_REVISION}) stands in
+ * With no base, the entity's most-recent overlaying insert (a `create`) stands in
  * for it: a write made before the insert synced overlays the insert's change exactly as it would a
  * synced base, so the columns it does not touch keep the insert's values. The revision is then
  * {@link FIRST_STORED_REVISION}, so an edit pinned at it queues behind the insert. The insert is
- * recognized by its revision alone, never its audit label: the SQL overlay's create branch keys on
- * the same `expected_revision = 0`. With neither a base nor an overlaying
+ * recognized by its `op`, which the SQL overlay's create branch reads too. With neither a base nor an overlaying
  * insert there is no row to overlay, so it returns `undefined`, as SQL returns no row.
  */
 export function project<V extends object>(
@@ -685,7 +705,7 @@ export function project<V extends object>(
   }
   const insert =
     base === undefined
-      ? overlayingIntents(log, key, base, (it) => it.expectedRevision === BASELESS_REVISION).at(-1)
+      ? overlayingIntents(log, key, base, (it) => it.op === 'create').at(-1)
       : undefined;
   const baseValue = base?.value ?? (insert?.change as V | undefined);
   if (baseValue === undefined) return undefined;
@@ -698,8 +718,8 @@ export function project<V extends object>(
 
 /**
  * The ids of intents whose `expectedRevision` differs between `before` and `after`: the queued
- * writes an `applyServerResult` ack rebased (see `rebaseOnAck`), each now expecting the ack's
- * `serverRevision`. The coordinator persists them in the same write as the ack.
+ * writes an `applyServerResult` ack rebased (see `rebaseOnAck`), each now an `update` expecting the
+ * ack's `serverRevision`. The coordinator persists them in the same write as the ack.
  */
 export function rebasedIds<V extends object>(
   before: IntentLog<V>,
@@ -826,7 +846,8 @@ function rebaseOnAck<V extends object>(
     result.serverRevision
   );
   if (expectedRevision === it.expectedRevision) return it;
-  return carrySent(it, Object.freeze({ ...it, expectedRevision }));
+  // An insert behind an acked insert of its entity: the row is there, so it changes that row.
+  return carrySent(it, Object.freeze({ ...it, expectedRevision, op: 'update' as const }));
 }
 
 /**

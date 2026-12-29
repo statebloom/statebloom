@@ -61,6 +61,7 @@ const edit = (id: string, title: string, more: Partial<Write> = {}): Write => ({
   change: { title },
   entityId: asEntityId('7'),
   entityTable: 'tasks',
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
   ts: 1,
@@ -70,6 +71,7 @@ const create = (id: string, title: string): Write => ({
   ...edit(id, title),
   change: { project_id: PROJECT, title, workspace_id: WS },
   entityId: asEntityId('9'),
+  op: 'create',
   expectedRevision: 0,
 });
 const row = (id: string, revision: number, title: string): RowChange => ({
@@ -239,8 +241,13 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       'the refusal of a create with writes behind it',
       REFUSED,
       create('i1', 'new'),
-      { ...create('i2', 'renamed'), change: { title: 'renamed' }, expectedRevision: 1 },
-      { ...create('i3', 'x'), change: { note: 'later' }, expectedRevision: 1 }
+      {
+        ...create('i2', 'renamed'),
+        change: { title: 'renamed' },
+        op: 'update',
+        expectedRevision: 1,
+      },
+      { ...create('i3', 'x'), change: { note: 'later' }, op: 'update', expectedRevision: 1 }
     ),
   ],
   claim: [

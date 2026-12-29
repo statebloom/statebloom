@@ -267,7 +267,6 @@ const notes: ProjectionDefinition<{ limit: number }, NoteRow> = {
 
 // How this server takes a write and answers it.
 const mutation: EntityMutationAdapter = {
-  createAuditLabel: 'note.create',
   createPath: (workspaceId) => `/workspaces/${workspaceId}/notes`,
   updatePath: (workspaceId, id) => `/workspaces/${workspaceId}/notes/${id}`,
   readRevision: (body) => (body as { revision?: number }).revision,
@@ -575,6 +574,7 @@ it('keeps the rules of a store core', () =>
       entityTable: 'notes',
       expectedRevision: 0,
       id: '00000000-0000-4000-8000-000000000002',
+      op: 'create',
       ts: 1,
     },
     projection: { name: 'notes', params: { limit: 10 } },
@@ -830,6 +830,12 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
   apart. A table that `entities` does not name is refused before anything is stored.
+- **Every write says whether it creates or updates its row**, in `op`: `'create'` with `expectedRevision` 0,
+  since there is no row yet, or `'update'` with the revision of the row it was made on. A write whose two
+  fields contradict each other is refused before anything is stored. The log, the SQL overlay and
+  `createHttpIntentSubmitPort` all read `op`: a create shows as a row of its own and is sent as a POST, an
+  update as a PATCH. The `auditLabel` is a name for people and decides nothing (`intent/op.test.ts`).
+  There is no `op` for a delete.
 - **A table can name its parent.** When the rows of a table belong to rows of another one, give its
   entry in `entities` the column that holds the parent's id:
 
@@ -1032,7 +1038,7 @@ The package ships no server, no wire format and no transport. The application su
 - A server that keeps a per-row revision starting at 1, rejects a write whose expected revision is
   stale, and reports the revision a write produced. Revision 0 means "no row yet" and marks a create,
   so a base row or synced row at revision 0 is refused (`createLog`, `syncBase`, `createLocalStore`),
-  and an edit of an existing row with `expectedRevision` 0 throws. A server that numbers from 0 must
+  and an update with `expectedRevision` 0 throws. A server that numbers from 0 must
   add one before its rows reach the client.
 - Each `intent_id` applied at most once. A write whose answer was lost, or did not say whether the write was
   applied, is sent again with the same `intent_id`. What the server answers to the repeat depends on what became of the first one:
@@ -1243,6 +1249,8 @@ turns it off.
 
 - No automatic merge of concurrent edits; every stale write is surfaced to the application.
 - Conflicts are per row; there is no per-field conflict.
+- A write creates or updates a row. The store sends no hard delete, and a soft delete, an update that sets
+  the deleted column, hides the row once the server's row says so.
 - A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read
   until it syncs, and a write the server had not answered is gone.
 - Every load downloads the engine, from the browser's cache after the first, and syncs from the server.

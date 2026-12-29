@@ -91,16 +91,13 @@ export interface HttpSubmitPortOptions {
 }
 
 /**
- * The entity-specific shape of the mutation API the submit port speaks to: which audit label
- * means "create" (POST vs PATCH), how to build the create/update request paths from the workspace +
- * intent, and how to read the new revision / a revision-conflict snapshot out of the response body.
+ * The entity-specific shape of the mutation API the submit port speaks to: how to build the
+ * create/update request paths from the workspace + intent, and how to read the new revision / a revision-conflict snapshot out of the response body.
  * Lifting these out keeps the port's logic (idempotency, the causal base (invariant I3), and never
  * silently applying a conflict (invariant I4)) entity-agnostic. The concrete adapter is supplied by
  * the consuming app (e.g. one adapter for tasks and one for comments).
  */
 export interface EntityMutationAdapter {
-  /** The audit label that marks a create intent (POST). All other labels are field-update PATCHes. */
-  readonly createAuditLabel: string;
   /**
    * Build the create POST path from the workspace and the create `change`; `undefined` means reject (a
    * required field, e.g. the parent id, is absent from `change`).
@@ -224,7 +221,7 @@ export function createHttpIntentSubmitPort<V extends object>(
       // A create intent POSTs the full entity: `entityId` is the client-assigned id so the
       // synced row reconciles to the same intent; `intent_id` keeps the replay idempotent.
       // Everything else is a field update PATCH against an existing entity.
-      const create = it.auditLabel === mutation.createAuditLabel;
+      const create = it.op === 'create';
       const change = it.change as Record<string, unknown>;
       // Only `send` is transport. A path builder that throws, on a missing field for example, does so
       // before anything is sent and in the same way on every attempt. It rejects the intent, recorded,

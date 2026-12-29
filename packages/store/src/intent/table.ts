@@ -11,6 +11,7 @@ export const CREATE_INTENTS_TABLE = `CREATE TABLE IF NOT EXISTS ${INTENTS_TABLE}
   entity_table text NOT NULL,
   entity_id text NOT NULL CHECK (entity_id <> ''),
   workspace_id text NOT NULL,
+  op text NOT NULL,
   change jsonb NOT NULL,
   expected_revision bigint NOT NULL,
   audit_label text NOT NULL,

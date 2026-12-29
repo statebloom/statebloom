@@ -50,6 +50,7 @@ const edit = (n: number, entity = NOTE): NewIntent<Note, 'notes'> => ({
   entityTable: 'notes',
   entityId: asEntityId(entity),
   change: { title: `edit ${n}` },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
   ts: n,
@@ -185,6 +186,7 @@ describe('the ids of a write', () => {
   const write = (n: number, id: string, revision: number): NewIntent<Note, 'items'> => ({
     ...edit(n, id),
     entityTable: 'items',
+    op: revision === 0 ? 'create' : 'update',
     expectedRevision: revision,
   });
 

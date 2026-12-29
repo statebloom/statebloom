@@ -40,6 +40,7 @@ const edit = (id: string, more: { entityId?: string; expectedRevision?: number }
   change: { title: `by ${id}` },
   entityId: asEntityId(more.entityId ?? TASK),
   entityTable: 'tasks' as const,
+  op: (more.expectedRevision ?? 1) === 0 ? ('create' as const) : ('update' as const),
   expectedRevision: more.expectedRevision ?? 1,
   id: asIntentId(id),
   ts: 1,

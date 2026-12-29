@@ -17,6 +17,7 @@ const write = (id: string): StoreRequest => ({
     change: {},
     entityId: 'note-1',
     entityTable: 'notes',
+    op: 'update',
     expectedRevision: 1,
     id,
     ts: 1,

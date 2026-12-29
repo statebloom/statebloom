@@ -22,7 +22,6 @@ import {
   awaitsAnswer,
   awaitsInFlight,
   awaitsInsert,
-  BASELESS_REVISION,
   claim,
   createIntent,
   createLog,
@@ -833,11 +832,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   function isConfirmedCreate(it: Intent<Partial<V>>, entityTable: string): boolean {
-    return (
-      it.status === 'confirmed' &&
-      it.expectedRevision === BASELESS_REVISION &&
-      it.entityTable === entityTable
-    );
+    return it.status === 'confirmed' && it.op === 'create' && it.entityTable === entityTable;
   }
 
   function confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId> {
@@ -902,7 +897,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         changes.push({
           op: 'update',
           ids: rebased,
-          set: { expectedRevision: result.serverRevision },
+          set: { expectedRevision: result.serverRevision, op: 'update' },
         });
       }
       if (refused.length > 0) {
@@ -1380,7 +1375,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // its insert so the stored log matches the in-memory transition. `supersededBy` is the same
       // predicate `createIntent` applies below, so the two cannot drift.
       const key = rowKey(spec.entityTable, spec.entityId);
-      const superseded = supersededBy(state.of(key), key, spec.expectedRevision, change);
+      const superseded = supersededBy(state.of(key), key, spec.op, change);
       // `createIntent` sees this entity's writes alone, so it is given a `ts` above all the others'.
       const ts = Math.max(spec.ts, state.newestTs() + 1);
       state.update(key, (log) => createIntent(log, { ...spec, change, ts }));
