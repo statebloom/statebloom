@@ -29,6 +29,7 @@ import { defineSparkline } from './sparkline.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
 import { defineCheckboxGroup } from './checkbox-group.js';
+import { defineConflictNotice } from './conflict-notice.js';
 import { checkbox, defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { dialog } from './dialog.js';
@@ -54,6 +55,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineButton, ['button']],
   [defineCard, ['card']],
   [defineCheckboxGroup, ['checkbox-group']],
+  [defineConflictNotice, ['conflict-notice']],
   [defineDataList, ['data-list']],
   [defineCallout, ['callout']],
   [defineEmptyState, ['empty-state']],

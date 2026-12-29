@@ -12,7 +12,7 @@ import {
   createBookmarkIntent,
   renameBookmarkIntent,
   type BookmarkRow,
-  type ConflictRow,
+  type BookmarkValue,
 } from './bookmark-app';
 import type { BookmarksParams } from './bookmark-store';
 import { createFakeBookmarkServer, type FakeBookmarkServer } from './fake-server';
@@ -42,8 +42,7 @@ function shown(app: Bookmarks): Promise<{ readonly rows: ReadonlyArray<BookmarkR
     .query({ folderId: FOLDER, limit: 100, start: 0, workspaceId: WS });
 }
 
-const conflictsOf = async (app: Bookmarks): Promise<ReadonlyArray<ConflictRow>> =>
-  (await app.source<object, ConflictRow>('conflicts').query({})).rows;
+const conflictsOf = async (app: Bookmarks) => (await app.syncState<BookmarkValue>()).conflicts;
 
 /** The writes in the store's log. */
 const intentsOf = async (app: Bookmarks) => (await app.inspect()).intents;
@@ -212,7 +211,10 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     const [conflict, ...others] = await conflictsOf(app);
     if (conflict === undefined) throw new Error('expected a surfaced conflict');
     expect(others).toEqual([]);
-    expect(conflict).toMatchObject({ serverRevision: 2, serverTitle: 'Renamed by peer' });
+    expect(conflict).toMatchObject({
+      serverRevision: 2,
+      serverValue: { title: 'Renamed by peer' },
+    });
 
     // The overlay shows the authoritative value, never the clobbering edit.
     const projected = await shown(app);

@@ -1697,6 +1697,152 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/conflict-notice.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ConflictNoticeElement",
+          "tagName": "sb-conflict-notice",
+          "description": "Default tag registered by `defineConflictNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "DeclaredElement"
+          },
+          "attributes": [
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "conflicts",
+              "type": {
+                "text": "ReadonlyArray<ConflictNoticeConflict> | undefined"
+              },
+              "description": "Every conflict to list, in order."
+            },
+            {
+              "kind": "field",
+              "name": "store",
+              "type": {
+                "text": "ConflictNoticeStore | undefined"
+              },
+              "description": "The store calls behind the buttons."
+            },
+            {
+              "kind": "field",
+              "name": "keepMine",
+              "type": {
+                "text": "((conflict: never) => unknown) | undefined"
+              },
+              "description": "Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared."
+            },
+            {
+              "kind": "field",
+              "name": "describe",
+              "type": {
+                "text": "((conflict: never) => string) | undefined"
+              },
+              "description": "What a conflict is about, in the user's terms. Default: the `conflict` message."
+            },
+            {
+              "kind": "field",
+              "name": "fieldLabel",
+              "type": {
+                "text": "((field: string, conflict: never) => string) | undefined"
+              },
+              "description": "The name of a field, in the user's terms. Default: the name in the data."
+            },
+            {
+              "kind": "field",
+              "name": "formatValue",
+              "type": {
+                "text": "| ((value: unknown, field: string, conflict: never) => unknown) | undefined"
+              },
+              "description": "Shows a value that is no text, for example a date or a list."
+            },
+            {
+              "kind": "field",
+              "name": "returnFocus",
+              "type": {
+                "text": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              "description": "Where focus goes when the last conflict is settled: usually the control the change came from."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ConflictNoticeMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-conflict-notice",
+          "declaration": {
+            "name": "ConflictNoticeElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/data-list.ts",
       "declarations": [
         {

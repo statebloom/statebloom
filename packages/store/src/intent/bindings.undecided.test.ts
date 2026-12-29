@@ -100,7 +100,7 @@ describe('a server that applies the write and does not say so', () => {
     expect(net.received).toEqual([WRITE, WRITE]);
     expect(net.revision()).toBe(2);
     expect(c.snapshot().intents).toMatchObject([{ serverRevision: 2, status: 'confirmed' }]);
-    expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+    expect(c.syncState()).toEqual({ conflicts: [], pending: 0, rejects: [], retrying: [] });
     // A 2xx that cannot be read is a mistake of the adapter or the server, so it is logged.
     expect(logged).toHaveBeenCalledTimes(lost.status < 300 ? 1 : 0);
   });

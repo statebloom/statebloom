@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "@statebloom/core": "workspace:*",
-    "@statebloom/store": "workspace:*"
+    "@statebloom/store": "workspace:*",
+    "@statebloom/ui": "workspace:*",
+    "@statebloom/view": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^7.1.2"

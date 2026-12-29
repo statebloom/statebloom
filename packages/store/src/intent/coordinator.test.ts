@@ -1320,7 +1320,7 @@ describe('eviction while a flush is parked mid-submit', () => {
       // The eviction's delete is the last durable write: no `queued` row follows it.
       expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'purge']);
       expect(c.snapshot().intents).toEqual([]);
-      expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+      expect(c.syncState()).toEqual({ conflicts: [], pending: 0, rejects: [], retrying: [] });
       expect(scheduled).toEqual([]);
       expect(onSubmitError).not.toHaveBeenCalled();
     }
@@ -3534,15 +3534,16 @@ describe('coordinator.subscribeSyncState', () => {
     await flushAsync();
 
     expect(told).toEqual([
-      { pending: 1, rejects: [], retrying: [] },
+      { conflicts: [], pending: 1, rejects: [], retrying: [] },
       {
+        conflicts: [],
         pending: 0,
         rejects: [expect.objectContaining({ intentId: 'i1', reason: 'refused' })],
         retrying: [],
       },
-      { pending: 0, rejects: [], retrying: [] },
+      { conflicts: [], pending: 0, rejects: [], retrying: [] },
     ]);
-    expect(c.syncState()).toEqual({ pending: 1, rejects: [], retrying: [] });
+    expect(c.syncState()).toEqual({ conflicts: [], pending: 1, rejects: [], retrying: [] });
   });
 });
 

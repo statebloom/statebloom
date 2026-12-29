@@ -76,6 +76,7 @@ import { definePagination, pagination } from './pagination.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
 import { defineProgress, progress } from './progress.js';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
+import { conflictNotice, defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, rejectNotice } from './reject-notice.js';
 import {
   resizableClass,
@@ -626,6 +627,15 @@ const scenes: Record<string, Scene> = {
       </sb-radio-group>`,
       host
     );
+  },
+  'conflict-notice': (host) => {
+    defineConflictNotice();
+    const conflicts = (intentId: string) => [
+      { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'title' }], intentId },
+    ];
+    const options = { keepMine: () => undefined, store: { resolveConflict: () => undefined } };
+    render(conflictNotice({ ...options, conflicts: conflicts('one') }), host);
+    host.append(element('sb-conflict-notice', { ...options, conflicts: conflicts('two') }));
   },
   'reject-notice': (host) => {
     defineRejectNotice();

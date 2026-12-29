@@ -60,7 +60,7 @@ function tellPending(pending: number): void {
   answer({
     kind: 'syncState',
     subscriptionId: asked.subscriptionId,
-    state: { pending, rejects: [], retrying: [] },
+    state: { conflicts: [], pending, rejects: [], retrying: [] },
   });
 }
 

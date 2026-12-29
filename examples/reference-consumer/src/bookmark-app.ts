@@ -56,14 +56,6 @@ export interface BookmarkRow {
   url: string;
 }
 
-/** A write that lost against a newer row of the server, for the user to decide on. */
-export interface ConflictRow {
-  bookmarkId: string;
-  intentId: string;
-  serverRevision: number;
-  serverTitle: string;
-}
-
 /**
  * The entity's overlay descriptor. Unlike `tasks`, a bookmark is scoped by workspace and
  * folder (two uuid scope columns), overlays two text columns (title/url), and carries an integer

@@ -5,12 +5,14 @@ import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/a
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './emptyState.js';
+import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, type RejectNoticeReject } from './reject-notice.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
 
 beforeAll(() => {
   defineEmptyState();
+  defineConflictNotice();
   defineRejectNotice();
   defineSpinner();
   defineSyncStatus();
@@ -116,6 +118,21 @@ describe('<sb-sync-status>', () => {
     expect(await spoken()).toBe('');
     document.body.append(element);
     expect(await spoken()).toBe('Offline. Changes will be sent when you are back online.');
+  });
+});
+
+describe('<sb-conflict-notice>', () => {
+  const conflict = (intentId: string) => ({ fields: [], intentId });
+  const options = { keepMine: () => {}, store: { resolveConflict: () => {} } };
+
+  it('speaks once per new conflict, not when it moves', async () => {
+    const element = mountElement('sb-conflict-notice', { ...options, conflicts: [conflict('a')] });
+    expect(await spoken()).toBe('A change conflicts with a newer version.');
+    await update(element, { conflicts: [conflict('a')] });
+    move(element);
+    expect(await spoken()).toBe('');
+    await update(element, { conflicts: ['a', 'b', 'c'].map(conflict) });
+    expect(await spoken()).toBe('2 changes conflict with a newer version.');
   });
 });
 

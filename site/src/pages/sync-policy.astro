@@ -128,15 +128,15 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   </ul>
   <h2 id="showing-it">Showing it to the user</h2>
   <p>
-    This section is about <code>@statebloom/ui</code>, which ships two primitives for the states above.
+    This section is about <code>@statebloom/ui</code>, which ships three primitives for the states above.
     They take plain data and callbacks and do not import <code>@statebloom/store</code>; the
     write-path coordinator, the worker store handle and <code>createLocalStore</code> fit their
-    <code>store</code> option as they are. The <code>@statebloom/ui</code> README, "<code>rejectNotice</code>
-    and <code>syncStatus</code>", has the details.
+    <code>store</code> option as they are. The <code>@statebloom/ui</code> README, "<code>rejectNotice</code>,
+    <code>conflictNotice</code> and <code>syncStatus</code>", has the details.
   </p>
   <p>
-    Both render from one read, the coordinator's <code>syncState()</code>: <code>pending</code>, the
-    number of writes the server has not confirmed, <code>rejects</code> (<code>listRejects()</code>)
+    They render from one read, the coordinator's <code>syncState()</code>: <code>pending</code>, the
+    number of writes the server has not confirmed, <code>conflicts</code> (<code>listConflicts()</code>), <code>rejects</code> (<code>listRejects()</code>)
     and <code>retrying</code> (<code>listRetrying()</code>). The coordinator's
     <code>subscribeSyncState(listener)</code> calls the listener with the new state after each change.
     While more than 16 writes are being retried, a flush that gets them accepted reports after every
@@ -148,8 +148,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   </p>
   <ul>
     <li><code>rejectNotice</code> lists every write on <code>listRejects</code> (or a local store's <code>log.rejects</code>), in the application's words from <code>describe</code>; the <code>auditLabel</code> is not shown. Each has Retry and Discard buttons. For a refused write, Retry writes <code>reject.change</code> again through the application's <code>reapply</code>, then calls <code>acknowledgeReject</code>, so the change is never dropped before it is written again; Discard calls <code>acknowledgeReject</code>. For an unanswered write they call <code>retryUnanswered</code> and <code>discardUnanswered</code>. New rejects are announced politely, and focus moves to the next notice when one is resolved (<code>packages/ui/src/reject-notice.a11y.test.ts</code>, <code>reject-notice.browser.test.ts</code>).</li>
+    <li><code>conflictNotice</code> lists every write the server answered with a conflict: the sync state's <code>conflicts</code>, or a local store's <code>log.conflicts</code>, each through <code>resolveConflict</code>. It shows the fields that differ with both values. "Keep mine" calls the application's <code>keepMine</code>, which writes the change again at the server's revision, and clears the conflict once that is stored. "Use theirs" clears it, and the server's row comes with the feed; a local store takes the row with <code>adoptConflict</code> (<code>packages/ui/src/conflict-notice.element.test.ts</code>).</li>
     <li><code>syncStatus</code> is one line: empty when every write is saved, otherwise the number of writes being saved, offline with the writes waiting, a retry in progress, or the writes not sent after the retry cap. <code>syncStatusState</code> counts them from an intent log, <code>listRetrying</code> and <code>listRejects</code>, or from a sync state. A change into or out of offline, retrying or not sent is announced politely (<code>packages/ui/src/sync-status.a11y.test.ts</code>). The application supplies <code>online</code>, since the package does not detect connectivity.</li>
-    <li><code>examples/react-kernel-demo</code> uses both over <code>createLocalStore</code>: a forced reject is listed as "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.</li>
+    <li><code>examples/react-kernel-demo</code> uses <code>rejectNotice</code> and <code>syncStatus</code> over <code>createLocalStore</code>: a forced reject is listed as "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.</li>
   </ul>
   <h2 id="limitations">Open limitations</h2>
   <ul>

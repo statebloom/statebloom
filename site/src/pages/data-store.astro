@@ -154,7 +154,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       argument. <code>store.clearConflict(intentId)</code> dismisses the conflict and keeps the
       base; <code>store.adoptConflict(intentId)</code> makes the server's row the base, then
       clears it. The synced store's coordinator removes a conflict with
-      <code>resolveConflict(intentId)</code>.
+      <code>resolveConflict(intentId)</code>. <code>conflictNotice</code> from
+      <code>@statebloom/ui</code> shows both values and gives the user the choice.
     </li>
     <li>
       A plain refusal is recorded in <code>store.log.rejects</code> until

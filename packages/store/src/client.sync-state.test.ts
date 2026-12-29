@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator } from './intent/bindings.js';
+import { resolveConflict } from './intent/conflict.js';
 import type { SyncState, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
 import { runStoreCore } from './run-store-core.js';
@@ -48,6 +49,7 @@ const note = (id: string) => ({
 
 /** What a state lists, by intent id: enough to tell one state from another. */
 interface Summary {
+  conflicts: string[];
   pending: number;
   rejects: string[];
   retrying: string[];
@@ -55,6 +57,7 @@ interface Summary {
 
 const summary = (state: SyncState<unknown> | undefined): Summary | undefined =>
   state && {
+    conflicts: state.conflicts.map((it) => `${it.intentId}:${it.serverRevision}`),
     pending: state.pending,
     rejects: state.rejects.map((reject) => `${reject.intentId}:${reject.reason}`),
     retrying: state.retrying.map((entry) => `${entry.intentId}:${entry.attempt}`),
@@ -109,6 +112,8 @@ function harness() {
           } else if (req.kind === 'flush') await coordinator.flush();
           else if (req.kind === 'acknowledgeReject') {
             await coordinator.acknowledgeReject(asIntentId(req.intentId));
+          } else if (req.kind === 'resolveConflict') {
+            await coordinator.resolveConflict(asIntentId(req.intentId));
           } else if (req.kind === 'retryUnanswered') {
             coordinator.retryUnanswered(asIntentId(req.intentId));
           } else if (req.kind === 'discardUnanswered') {
@@ -172,7 +177,13 @@ function watch(store: StoreHandle<string>): Watched {
   return { latest: () => summary(states.at(-1)), off, states };
 }
 
-const listed = (pending: number, rejects: string[] = [], retrying: string[] = []): Summary => ({
+const listed = (
+  pending: number,
+  rejects: string[] = [],
+  retrying: string[] = [],
+  conflicts: string[] = []
+): Summary => ({
+  conflicts,
   pending,
   rejects,
   retrying,
@@ -242,6 +253,34 @@ describe('StoreHandle sync state', () => {
       intentId: W1,
     });
     expect(summary(await store.syncState())).toEqual(listed(0));
+  });
+
+  it('lists a conflict until it is settled, and a second one of the change written again', async () => {
+    const { store, verdicts } = await open();
+    const seen = watch(store);
+    const conflict = (title: string, currentRevision: number): ServerResult<Note> => ({
+      currentRevision,
+      currentValue: { title },
+      type: 'conflict',
+    });
+    await store.emit(note(W1));
+    verdicts.push(conflict('theirs', 5));
+    store.flush();
+    await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0, [], [], [`${W1}:5`])));
+    const [lost] = seen.states.at(-1)?.conflicts ?? [];
+    if (lost === undefined) throw new Error('no conflict was listed');
+    // All that keeping the change over the server's row takes.
+    const { change, fields, serverRevision } = resolveConflict(lost);
+    expect(fields).toEqual([{ attempted: 'typed', current: 'theirs', field: 'title' }]);
+    await store.emit({ ...note(W2), change, expectedRevision: serverRevision });
+    store.resolveConflict(W1);
+    await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1)));
+
+    verdicts.push(conflict('theirs again', 6));
+    store.flush();
+    await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0, [], [], [`${W2}:6`])));
+    store.resolveConflict(W2);
+    await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
   });
 
   it('a second listener receives the latest state at once, and one subscription serves both', async () => {

@@ -13,6 +13,7 @@ const TEXT = {
   checkboxGroup: 'Select all',
   combobox: 'No matches',
   command: 'No matching commands',
+  conflictNotice: 'Changes in conflict',
   datePicker: 'Choose date',
   declarativeForm: 'Choose an option.',
   form: 'Review the highlighted fields.',

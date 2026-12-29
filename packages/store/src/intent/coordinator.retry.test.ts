@@ -163,7 +163,7 @@ describe('the attempts that count towards the cap', () => {
     }
     expect(sentNow()).toEqual(ids);
     expect(statuses(c)).toEqual(['confirmed', 'confirmed', 'confirmed']);
-    expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+    expect(c.syncState()).toEqual({ conflicts: [], pending: 0, rejects: [], retrying: [] });
   });
 
   it('are none of an outage in which some requests die in transit', async () => {
@@ -231,7 +231,7 @@ describe('a write that is listed as retrying', () => {
       { at: 2000, id: 'a' },
     ]);
     expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
-    expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+    expect(c.syncState()).toEqual({ conflicts: [], pending: 0, rejects: [], retrying: [] });
   });
 
   it('is not listed once every submit of a flush throws, when only the application sends it', async () => {
@@ -245,7 +245,7 @@ describe('a write that is listed as retrying', () => {
     expect(c.hasRetrying()).toBe(true);
     online = false;
     await vi.advanceTimersByTimeAsync(2000);
-    expect(c.syncState()).toEqual({ pending: 1, rejects: [], retrying: [] });
+    expect(c.syncState()).toEqual({ conflicts: [], pending: 1, rejects: [], retrying: [] });
     expect(waiting()).toBe(0);
   });
 

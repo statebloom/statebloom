@@ -48,6 +48,18 @@ const APPLICATION_NAMES = {
   'checkbox-group.md': { save: 'const save = () => {};' },
   'combobox.md': { save: 'const save = () => {};' },
   'command.md': { run: 'const run = () => {};' },
+  'conflict-notice.md': {
+    store: `const store = {
+      log: {
+        conflicts: [
+          { change: { title: 'Mine' }, entityId: '1', intentId: '1', serverRevision: 2, serverValue: {} },
+        ],
+      },
+      adoptConflict: () => {},
+      clearConflict: () => {},
+      update: () => {},
+    };`,
+  },
   'date-picker.md': { save: 'const save = () => {};' },
   'declarative-form.md': {
     save: 'const save = () => {};',
@@ -238,7 +250,16 @@ async function main(argv) {
   if (!skipBuild) {
     const built = spawnSync(
       'pnpm',
-      ['--filter', '@statebloom/ui...', '--filter', '@statebloom/router...', 'run', 'build'],
+      [
+        '--filter',
+        '@statebloom/ui...',
+        '--filter',
+        '@statebloom/router...',
+        '--filter',
+        '@statebloom/store...',
+        'run',
+        'build',
+      ],
       { cwd: REPO_ROOT, stdio: 'inherit' }
     );
     if (built.status !== 0) throw new Error('the build failed');

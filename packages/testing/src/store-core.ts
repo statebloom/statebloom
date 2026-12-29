@@ -207,7 +207,14 @@ export async function expectStoreCore(
     const before = await subscribe('live');
     await subscribe('closed');
     await expectAnswer({ kind: 'unsubscribe', subscriptionId: 'closed' }, 'answered');
-    await expectAnswer({ kind: 'subscribeSyncState', subscriptionId: 'state' }, 'syncState');
+    const { state } = await expectAnswer(
+      { kind: 'subscribeSyncState', subscriptionId: 'state' },
+      'syncState'
+    );
+    const { conflicts, rejects, retrying } = (state ?? {}) as Fields;
+    if (state !== undefined && ![conflicts, rejects, retrying].every(Array.isArray)) {
+      broken.push('a `syncState` lists the `conflicts`, the `rejects` and the `retrying` writes');
+    }
 
     let since = events.length;
     const emitted = await expectAnswer({ kind: 'emit', spec: emit }, 'emitted');

@@ -120,8 +120,8 @@ This table describes what is tested in the components. An app built with them mu
 
 | Feature                         | Status                                  | Checked by                               |
 | ------------------------------- | --------------------------------------- | ---------------------------------------- |
-| VoiceOver with Safari           | tested                                  | Script driving VoiceOver                 |
-| NVDA with Firefox and Chrome    | tested                                  | Script driving NVDA                      |
+| VoiceOver with Safari           | partly tested: some results are missing | Script driving VoiceOver                 |
+| NVDA with Firefox and Chrome    | partly tested: some results are missing | Script driving NVDA                      |
 | VoiceOver on iOS                | not tested                              | -                                        |
 | TalkBack                        | not tested                              | -                                        |
 | JAWS                            | not tested                              | -                                        |

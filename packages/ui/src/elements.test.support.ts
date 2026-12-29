@@ -11,6 +11,7 @@ import { defineErrorState } from './errorState.js';
 import { defineItem } from './item.js';
 import { definePagination } from './pagination.js';
 import { defineProgress } from './progress.js';
+import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice } from './reject-notice.js';
 import { defineSideNav } from './side-nav.js';
 import { defineSkeleton } from './skeleton.js';
@@ -26,6 +27,7 @@ type Tag =
   | 'sb-breadcrumb'
   | 'sb-callout'
   | 'sb-card'
+  | 'sb-conflict-notice'
   | 'sb-data-list'
   | 'sb-empty-state'
   | 'sb-error-state'
@@ -71,6 +73,7 @@ const fixture = <K extends Tag>(
 });
 
 const store = { acknowledgeReject: () => {} };
+const conflictStore = { resolveConflict: () => {} };
 const crumbs = [
   { href: '#home', label: 'Home' },
   { href: '#reports', label: 'Reports' },
@@ -153,6 +156,19 @@ export const FIXTURES: readonly Fixture[] = [
     '[role="progressbar"]',
     [{ label: 'Upload', value: 30 }, 'aria-valuenow="30"'],
     [{ label: 'Upload', value: 60 }, 'aria-valuenow="60"']
+  ),
+  fixture(
+    'sb-conflict-notice',
+    defineConflictNotice,
+    '[data-sb-conflict-notice]',
+    [
+      { conflicts: [{ fields: [], intentId: 'a' }], keepMine: () => {}, store: conflictStore },
+      'data-conflict-id="a"',
+    ],
+    [
+      { conflicts: [{ fields: [], intentId: 'b' }], keepMine: () => {}, store: conflictStore },
+      'data-conflict-id="b"',
+    ]
   ),
   fixture(
     'sb-reject-notice',

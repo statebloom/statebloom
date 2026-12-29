@@ -103,6 +103,17 @@
       "properties": ["items", "value"],
       "events": ["input", "change"]
     },
+    "sb-conflict-notice": {
+      "properties": [
+        "conflicts",
+        "store",
+        "keepMine",
+        "describe",
+        "fieldLabel",
+        "formatValue",
+        "returnFocus"
+      ]
+    },
     "sb-data-list": { "properties": ["items"] },
     "sb-date-picker": {
       "attributes": [

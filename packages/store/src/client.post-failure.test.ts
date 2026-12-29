@@ -58,7 +58,7 @@ async function boot(traced: boolean) {
 const snapshot = (queries: number): InspectionSnapshot =>
   ({ intents: [], marker: queries, traces: [] }) as unknown as InspectionSnapshot;
 const rows = (count: number) => ({ type: 'reset', result: { rows: [], count, start: 0 } }) as const;
-const state = { pending: 0, rejects: [], retrying: [] };
+const state = { conflicts: [], pending: 0, rejects: [], retrying: [] };
 
 describe.each([
   ['tracing off', false],

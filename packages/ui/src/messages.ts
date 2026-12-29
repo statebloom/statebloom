@@ -152,6 +152,26 @@ export interface PaginationMessages {
   readonly previousPage: string;
 }
 
+/** Text of `conflictNotice()` and `<sb-conflict-notice>`. */
+export interface ConflictNoticeMessages {
+  /** Spoken politely when `count` conflicts are newly listed. */
+  readonly announce: (count: number) => string;
+  /** The text of a conflict when there is no `describe`. */
+  readonly conflict: string;
+  /** Shown for a field without a value. */
+  readonly empty: string;
+  /** The button that writes the user's change again. */
+  readonly keepMine: string;
+  /** Accessible name of the list. */
+  readonly label: string;
+  /** Before the user's value of a field. */
+  readonly mine: string;
+  /** Before the server's value of a field. */
+  readonly theirs: string;
+  /** The button that takes the server's version. */
+  readonly useTheirs: string;
+}
+
 /** Text of `rejectNotice()` and `<sb-reject-notice>`. */
 export interface RejectNoticeMessages {
   /** Spoken politely when `count` writes are newly listed. */
@@ -202,6 +222,7 @@ declare module '@statebloom/view/messages' {
     readonly breadcrumb: BreadcrumbMessages;
     readonly callout: CalloutMessages;
     readonly checkboxGroup: CheckboxGroupMessages;
+    readonly conflictNotice: ConflictNoticeMessages;
     readonly datePicker: DatePickerMessages;
     readonly declarativeForm: DeclarativeFormMessages;
     readonly fileInput: FileInputMessages;

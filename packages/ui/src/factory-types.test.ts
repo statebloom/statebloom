@@ -20,6 +20,7 @@ const {
   callout,
   checkbox,
   checkboxGroup,
+  conflictNotice,
   dataList,
   datePicker,
   emptyState,
@@ -221,6 +222,7 @@ const callbacks: {
     },
   },
   progress: {},
+  conflictNotice: {},
   rejectNotice: {},
   sideNav: {},
   skeleton: {},
@@ -255,6 +257,11 @@ const callbacks: {
 };
 
 const trail = { items: [] };
+const conflicts = {
+  conflicts: [],
+  keepMine: () => {},
+  store: { resolveConflict: () => {} },
+};
 const rejects = {
   reapply: () => {},
   rejects: [],
@@ -420,6 +427,16 @@ const rejected: { [F in Factory]: () => void } = {
     progress({ label: 'Disk', value: 'half' });
     // @ts-expect-error -- `label` is required
     progress({});
+  },
+  conflictNotice: () => {
+    // @ts-expect-error -- no such option
+    conflictNotice({ ...conflicts, nope: 1 });
+    // @ts-expect-error -- not a function
+    conflictNotice({ ...conflicts, keepMine: 1 });
+    // @ts-expect-error -- a local store needs both of its methods
+    conflictNotice({ ...conflicts, store: { clearConflict: () => {} } });
+    // @ts-expect-error -- `store` is required
+    conflictNotice({ conflicts: [], keepMine: conflicts.keepMine });
   },
   rejectNotice: () => {
     // @ts-expect-error -- no such option

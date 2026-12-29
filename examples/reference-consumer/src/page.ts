@@ -1,18 +1,24 @@
 // The page of `reference-consumer.browser.test.ts`: one tab of the app. It opens the store in a worker
-// of its own, shows the folder's bookmarks and the conflicts, and writes; it knows nothing of the engine.
+// of its own, shows the folder's bookmarks, lets the user settle the conflicts, and writes; it knows nothing
+// of the engine.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
+  resolveConflict,
+  type IntentConflict,
   type ProjectionDelta,
   type ProjectionSource,
   type RowChange,
   type StoreHandle,
 } from '@statebloom/store';
+import { conflictNotice } from '@statebloom/ui/conflict-notice';
+import { render } from '@statebloom/view';
 import {
+  BOOKMARK_RENAME_LABEL,
   createBookmarkIntent,
   renameBookmarkIntent,
   type BookmarkRow,
-  type ConflictRow,
+  type BookmarkValue,
 } from './bookmark-app';
 import { bookmarkRows } from './bookmark-rows';
 import type { BookmarksParams } from './bookmark-store';
@@ -26,10 +32,11 @@ let store: StoreHandle<ReferenceTable> | undefined;
 const errors: string[] = [];
 /** Every state of the page, in order. */
 const history: string[] = [];
-const shown: { bookmarks: ReadonlyArray<BookmarkRow>; conflicts: ReadonlyArray<ConflictRow> } = {
-  bookmarks: [],
-  conflicts: [],
-};
+let bookmarks: ReadonlyArray<BookmarkRow> = [];
+
+const list = document.createElement('output');
+const conflicts = document.createElement('section');
+document.body.append(list, conflicts);
 
 function opened(): StoreHandle<ReferenceTable> {
   if (store === undefined) throw new Error('the page has no open store');
@@ -45,16 +52,37 @@ function applied<Row>(rows: ReadonlyArray<Row>, delta: ProjectionDelta<Row>): Re
   return next;
 }
 
-function show<Params, Row>(
-  source: ProjectionSource<Params, Row>,
-  params: Params,
-  update: (change: (rows: ReadonlyArray<Row>) => ReadonlyArray<Row>) => void
-): void {
-  source.subscribe(params, (delta) => {
-    update((rows) => applied(rows, delta));
-    document.body.textContent = JSON.stringify(shown);
-    history.push(document.body.textContent);
+function showBookmarks(source: ProjectionSource<BookmarksParams, BookmarkRow>): void {
+  const window = { folderId: FOLDER, limit: 50, start: 0, workspaceId: WORKSPACE };
+  source.subscribe(window, (delta) => {
+    bookmarks = applied(bookmarks, delta);
+    list.textContent = JSON.stringify(bookmarks);
+    history.push(list.textContent);
   });
+}
+
+/** Each write that lost against a newer bookmark, for the user to choose the version to keep. */
+function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): void {
+  render(
+    conflictNotice({
+      conflicts: listed.map((it) => resolveConflict(it)),
+      describe: ({ fields }) =>
+        `The ${fields.map(({ field }) => field).join(' and ')} of a bookmark was changed by somebody else.`,
+      keepMine: ({ change, entityId, serverRevision }) =>
+        opened().emit({
+          auditLabel: BOOKMARK_RENAME_LABEL,
+          change,
+          entityId,
+          entityTable: 'bookmarks',
+          expectedRevision: serverRevision,
+          id: crypto.randomUUID(),
+          op: 'update',
+          ts: Date.now(),
+        }),
+      store: opened(),
+    }),
+    conflicts
+  );
 }
 
 const app = {
@@ -67,16 +95,8 @@ const app = {
     });
     store.onWorkerError((message) => errors.push(message));
     store.setAuth({ apiBaseUrl: '', token, userId, workspaceId: WORKSPACE });
-    show(
-      store.source<BookmarksParams, BookmarkRow>('bookmarks'),
-      { folderId: FOLDER, limit: 50, start: 0, workspaceId: WORKSPACE },
-      (change) => {
-        shown.bookmarks = change(shown.bookmarks);
-      }
-    );
-    show(store.source<object, ConflictRow>('conflicts'), {}, (change) => {
-      shown.conflicts = change(shown.conflicts);
-    });
+    showBookmarks(store.source<BookmarksParams, BookmarkRow>('bookmarks'));
+    store.subscribeSyncState<BookmarkValue>((state) => showConflicts(state.conflicts));
   },
   async create(bookmarkId: string, title: string): Promise<void> {
     await opened().emit(
@@ -117,7 +137,7 @@ const app = {
   close: () => opened().destroy(),
   errors: () => errors,
   history: () => history,
-  shown: () => shown,
+  shown: () => bookmarks,
 };
 
 export type App = typeof app;

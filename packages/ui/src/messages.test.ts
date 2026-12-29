@@ -141,6 +141,19 @@ const rows: readonly Row[] = [
     tag: 'sb-command',
   },
   {
+    options: {
+      conflicts: [{ fields: [], intentId: 'a' }],
+      keepMine: () => {},
+      store: { resolveConflict: () => {} },
+    },
+    english: 'Use theirs',
+    german: 'Andere übernehmen',
+    own: { useTheirs: 'Take the other' },
+    ownText: 'Take the other',
+    read: text('button:last-child'),
+    tag: 'sb-conflict-notice',
+  },
+  {
     options: { label: 'Start' },
     english: 'Choose date',
     german: 'Datum wählen',
