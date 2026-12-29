@@ -3310,6 +3310,50 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     expect(c.listRejects()).toEqual([]);
   });
 
+  it('sends an edit first that comes back because its replacement was not stored', async () => {
+    type Row = { done?: boolean; note?: string; title?: string };
+    const sent: Array<[string, number]> = [];
+    const { persistence } = fakePersistence();
+    const c = createWritePathCoordinator<Row, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          await Promise.resolve();
+          if (changes.some((it) => it.op === 'insert' && it.intent.id === 'b')) {
+            throw new Error('the insert failed');
+          }
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit({ expectedRevision, id }) {
+          sent.push([id, expectedRevision]);
+          return { rebaseSiblings: true, serverRevision: expectedRevision + 1, type: 'ack' };
+        },
+      },
+    });
+    const edit = (id: string, change: Row) =>
+      c.emit({
+        ...create(id, 1),
+        auditLabel: 'task.edit',
+        change,
+        expectedRevision: 1,
+        op: 'update',
+      });
+    await edit('a', { done: true, title: 'a' });
+    await edit('c', { note: 'n', title: 'c' });
+    const flushed = c.flush();
+    const replacing = edit('b', { done: false, title: 'b' }); // replaces `a` alone
+    await expect(replacing).rejects.toThrow('the insert failed');
+    await flushed;
+
+    expect(sent).toEqual([
+      ['a', 1],
+      ['c', 2],
+    ]);
+  });
+
   it('takes the answer to an edit that was on its way when its row was made again', async () => {
     const sent: string[] = [];
     const { persistence } = fakePersistence();
