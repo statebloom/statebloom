@@ -117,6 +117,12 @@ const tabIntoPanel = () =>
 /** NVDA reads the focused field's text, which has no group separators; VoiceOver its `aria-valuetext`. */
 const BUDGET = { nvda: /\b1234 50\b/, voiceover: /\b1 234 50\b/ };
 
+const GROUP_OPENS = unsaidBy(
+  'voiceover',
+  [say.expanded],
+  'VoiceOver does not say that Enter opened a group, and does not for a plain <details> either; it says so on coming back to the group.'
+);
+
 /** The focus is on the summary of an open `<details>`. */
 const GROUP_OPEN = `document.activeElement.matches('details[open] > summary')`;
 
@@ -757,6 +763,7 @@ export const SCENARIOS = {
     operation('Enter opens a group', [focus('summary|Settings'), press('Enter', LIVE)], {
       dom: GROUP_OPEN,
       hear: [say.expanded],
+      unsaid: GROUP_OPENS,
     }),
     operation('coming back to the open group says that it is expanded', reread, {
       dom: GROUP_OPEN,
