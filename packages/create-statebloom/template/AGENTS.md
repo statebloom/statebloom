@@ -8,7 +8,7 @@ Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <expor
 
 For a reading order, a planning step, a map of what the framework already handles and a closing checklist, use the StateBloom skill: `.agents/skills/statebloom/SKILL.md`.
 
-Before you call a change done, run `npm run verify`. It type-checks, runs the template diagnostics and the lint rules, boots `index.html` in a DOM and scans it for accessibility, stopping at the first problem with its fix, and lists what it could not check. That list always includes accessibility checks to do by hand (keyboard, focus order, opened overlays, other routes, alt text): an `ok` does not cover them.
+Before you call a change done, run `npm run verify`. It type-checks, runs the template diagnostics and the lint rules, boots `index.html` in a DOM and scans it for accessibility, stopping at the first problem with its fix, and lists what it could not check. That list always includes accessibility checks to do by hand: an `ok` does not cover them. After a change to what the user operates, run `npm run verify -- --browser` too (`npm install -D @playwright/test`, then `npx --no playwright install chromium`). It walks Tab through every page of the router, opens each overlay from the keyboard and closes it, and takes what it covered off the list.
 
 ## This project
 

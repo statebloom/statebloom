@@ -114,8 +114,10 @@ Each row is a need StateBloom already covers: read the guide, copy the shape of 
 
 ## Accessibility rules
 
-Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself, keyboard
-and focus in a real browser.
+Type checks, lint and an axe scan cannot tell whether these hold. `npx --no statebloom-verify --browser` proves a
+part: Tab and Shift+Tab reach every control, leave it and show where focus is, and what a button, menu or select
+opens takes focus, closes with Escape and gives focus back. It presses no other key inside a control, submits no
+form and judges no name. Check the rest yourself, keyboard and focus in a real browser.
 
 - **Names.** Every control, composite widget and dialog has an accessible name. Use visible text or a
   `<label>`; use `aria-label` or `aria-labelledby` where no `<label>` or own text names it. The name

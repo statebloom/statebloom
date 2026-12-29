@@ -8,6 +8,7 @@ import {
   bootFindings,
   consoleFindings,
   formatReport,
+  handChecksAfter,
   parseAstGrepJson,
   parseOxlintUnix,
   parseTemplateJson,
@@ -398,6 +399,18 @@ describe('the report', () => {
     ]);
     expect(lines.at(-1)).toBe('statebloom-verify: ok');
     expect(lines).toContain('  skip  browser    check browser');
+  });
+
+  it('takes an area that a run exercised off the list, and keeps the wording of names', () => {
+    const listed = (done: Parameters<typeof handChecksAfter>[0]) =>
+      formatReport([{ ...pass('browser'), handChecks: handChecksAfter(done) }]).join('\n');
+    const all = listed({ hasRoutes: true, overlays: true, walked: true });
+    expect(all).not.toContain('focus order and visible focus');
+    expect(all).not.toContain('content that opens on interaction');
+    expect(all).toContain('a11y: the keys inside each control');
+    expect(all).toContain('a11y: whether alt text and accessible names say the right thing');
+    const none = listed({ hasRoutes: false, overlays: false, walked: false });
+    expect(none).toBe(formatReport([pass('browser')]).join('\n'));
   });
 
   it('gives the same results as data, with the checks left to a person', () => {

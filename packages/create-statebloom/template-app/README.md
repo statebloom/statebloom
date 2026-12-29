@@ -27,7 +27,8 @@ Node.js `^22.18 || ^24 || >=26`. Use Yarn with `nodeLinker: node-modules`.
 
 `npm run verify` scans the page as it loads. The `*.a11y.test.ts` files scan what opens later: the
 dialog, a failed save and an empty result. They run without layout, so check contrast, narrow screens
-and focus in a browser. `npm run verify -- --browser` checks the contrast of the first page, after
+and focus in a browser. `npm run verify -- --browser` checks the contrast of both pages, walks Tab through
+them, and opens and closes the edit dialog from the keyboard, after
 `npm install -D @playwright/test` and `npx --no playwright install chromium`.
 
 ## Where things are

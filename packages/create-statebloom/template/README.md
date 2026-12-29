@@ -295,8 +295,12 @@ that opens on interaction, other routes and views, and the wording of alt text a
 An `ok` does not cover them.
 
 `npm run verify -- --browser` adds a last step that loads the dev server in Chromium through
-Playwright, with the same console checks and an axe scan that includes contrast. Install it first:
-`npm install -D @playwright/test` and `npx --no playwright install chromium`.
+Playwright, with the same console checks and an axe scan that includes contrast. On each page of the
+router it also walks Tab and Shift+Tab through every control, opens each overlay from the keyboard, scans
+it, closes it with Escape and checks where focus went. It blocks requests that would change something on
+your server. The report names what it opened and what it could not, and its list of checks by hand gets
+shorter by what it covered. Install it first: `npm install -D @playwright/test` and
+`npx --no playwright install chromium`.
 
 ## Coding agents
 

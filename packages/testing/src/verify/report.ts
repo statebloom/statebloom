@@ -18,6 +18,8 @@ export interface Finding extends SharedFinding {
 
 export interface RungResult {
   readonly findings: readonly Finding[];
+  /** For the accessibility areas this rung exercised: what is left to a person, or null for nothing. */
+  readonly handChecks?: Partial<Readonly<Record<HandArea, HandCheck | null>>>;
   readonly name: RungName;
   /** Advice that does not fail the rung (lint warnings, console warnings without a code). */
   readonly notes: readonly string[];
@@ -349,32 +351,82 @@ export interface HandCheck {
   readonly check: string;
 }
 
-/** Listed on every run, so `ok` is never read as covering them. */
-const UNEXERCISED_A11Y: readonly HandCheck[] = [
-  {
+export type HandArea = 'focus' | 'keyboard' | 'overlays' | 'routes' | 'wording';
+
+/** Listed on every run but where a rung says what it left, so `ok` is never read as covering them. */
+const UNEXERCISED_A11Y: Readonly<Record<HandArea, HandCheck>> = {
+  keyboard: {
     area: 'keyboard operation beyond what your own tests drive',
     check:
       'use every control with Tab, Shift+Tab, Enter, Space, Escape and the arrow keys, and no mouse.',
   },
-  {
+  focus: {
     area: 'focus order and visible focus',
     check:
       'Tab through the page; focus must show on every stop, follow the reading order and never get stuck.',
   },
-  {
+  overlays: {
     area: 'dialogs, menus and other content that opens on interaction',
     check:
       'open each, check that focus moves in, Escape closes it and focus returns, and scan it while open.',
   },
-  {
+  routes: {
     area: 'routes, views and states other than the one index.html boots into',
     check: 'visit each and scan it with an accessibility checker.',
   },
-  {
+  wording: {
     area: 'whether alt text and accessible names say the right thing',
     check: 'compare each with what the image shows or the control does.',
   },
-];
+};
+
+/**
+ * What the browser rung leaves to a person. A walk shows that focus is visible and never stuck; it cannot tell
+ * whether the order makes sense, nor press the keys that work inside a control. So the first area only shrinks.
+ */
+export function handChecksAfter(done: {
+  /** The app has a route table, whose pages were visited. */
+  readonly hasRoutes: boolean;
+  /** Every overlay that a Tab stop of a visited page opens was opened and closed. */
+  readonly overlays: boolean;
+  /** Tab and Shift+Tab went through every visited page. */
+  readonly walked: boolean;
+}): NonNullable<RungResult['handChecks']> {
+  return {
+    ...(done.walked
+      ? {
+          focus: null,
+          keyboard: {
+            area: 'the keys inside each control, and whether the Tab order makes sense',
+            check:
+              'use every control with Space, Enter and the arrow keys, and no mouse; Tab must follow the reading order.',
+          },
+        }
+      : {}),
+    ...(done.overlays ? { overlays: null } : {}),
+    ...(done.hasRoutes
+      ? {
+          routes: {
+            area: 'views and states that the visited pages show only later, such as an empty, a loading or a failed one',
+            check: 'bring each about and scan it with an accessibility checker.',
+          },
+        }
+      : {}),
+  };
+}
+
+/** What is left to a person after a run. */
+function handChecksOf(results: readonly RungResult[]): HandCheck[] {
+  const exercised: RungResult['handChecks'] = Object.assign(
+    {},
+    ...results.map(({ handChecks }) => handChecks)
+  );
+  return Object.entries(UNEXERCISED_A11Y).flatMap(([area, whole]) => {
+    const left = exercised?.[area as HandArea];
+    if (left === undefined) return [whole];
+    return left === null ? [] : [left];
+  });
+}
 
 /** The printed report: one line per rung, each finding with its fix under the failing rung, then
  * what was not exercised, then a one-line verdict. */
@@ -401,7 +453,7 @@ export function formatReport(results: readonly RungResult[]): string[] {
   for (const result of results) {
     for (const item of result.notExercised) lines.push(`  - ${item}`);
   }
-  for (const { area, check } of UNEXERCISED_A11Y)
+  for (const { area, check } of handChecksOf(results))
     lines.push(`  - a11y: ${area}. By hand: ${check}`);
   lines.push(
     '',
@@ -447,6 +499,6 @@ export function toVerifyDocument(results: readonly RungResult[]): VerifyDocument
       notes,
       notExercised,
     })),
-    handChecks: UNEXERCISED_A11Y,
+    handChecks: handChecksOf(results),
   };
 }

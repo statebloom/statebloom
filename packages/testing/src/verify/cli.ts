@@ -9,7 +9,8 @@
 //              any custom element in the page that nothing registered
 //   a11y       axe-core over the booted page, then the app's own `*.a11y.test.*` files
 //   browser    with --browser only: the dev server loaded in Chromium through Playwright, with the
-//              same console checks and an axe scan that can judge colour contrast
+//              same console checks and an axe scan that can judge colour contrast, on every page of the
+//              app's route table, and there the Tab walk and the overlays (interaction.ts)
 //
 // Every tool is the app's own, resolved from its root, so the command adds no dependency to this
 // package. A tool's entry comes from its package's `bin` and is started directly, never through a
@@ -54,6 +55,7 @@ import {
   HARNESS_TEST,
   HARNESS_TEST_SOURCE,
 } from './harness.js';
+import { exercisePage, type InteractionPage } from './interaction.js';
 import {
   axeFindings,
   bootFindings,
@@ -61,6 +63,7 @@ import {
   formatReport,
   parseAstGrepJson,
   parseOxlintUnix,
+  handChecksAfter,
   parseTemplateJson,
   parseTscOutput,
   toVerifyDocument,
@@ -749,15 +752,23 @@ async function a11y(
 
 // Structural types for the app's Playwright and Vite, which this package does not depend on.
 interface PlaywrightPage {
+  close(): Promise<void>;
   evaluate<T>(expression: string): Promise<T>;
   goto(url: string, options: { waitUntil: 'load' }): Promise<unknown>;
+  readonly keyboard: { press(key: string): Promise<void> };
   on(event: 'console', listener: (message: { text(): string; type(): string }) => void): void;
   on(event: 'pageerror', listener: (error: Error) => void): void;
+  route(url: string, handler: (route: PlaywrightRoute) => Promise<void>): Promise<void>;
   waitForTimeout(ms: number): Promise<void>;
+}
+interface PlaywrightRoute {
+  abort(): Promise<void>;
+  continue(): Promise<void>;
+  request(): { method(): string };
 }
 interface PlaywrightBrowser {
   close(): Promise<void>;
-  newPage(): Promise<PlaywrightPage>;
+  newPage(options?: { reducedMotion: 'reduce' }): Promise<PlaywrightPage>;
 }
 interface PlaywrightModule {
   chromium?: { launch(): Promise<PlaywrightBrowser> };
@@ -775,6 +786,21 @@ const AXE_IN_PAGE = `axe.run(document, { resultTypes: ['violations'] }).then((r)
   id: v.id, help: v.help, helpUrl: v.helpUrl,
   nodes: v.nodes.map((n) => ({ target: n.target.join(' '), failureSummary: n.failureSummary })),
 })))`;
+
+/** The route tables that `matchRoutes` of `@statebloom/router` was given in this page, as full paths. */
+const ROUTES_IN_PAGE = `(() => {
+  const paths = new Set();
+  const visit = (routes, base) => {
+    for (const { children = [], index, path = '' } of routes) {
+      const full = (path.startsWith('/') ? path : base + '/' + path).replace(/\\/+/g, '/').replace(/(.)\\/$/, '$1');
+      if (index === true || children.length === 0) paths.add(full);
+      visit(children, full);
+    }
+  };
+  const tables = globalThis[Symbol.for('statebloom.route-tables')] ?? [];
+  for (const table of tables) visit(table, '');
+  return [...paths];
+})()`;
 
 /** Settles as `work` does, or rejects when it has not settled after `timeoutMs`. */
 async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T> {
@@ -838,6 +864,7 @@ async function browser(
   const findings: Finding[] = [];
   const notes: string[] = [];
   const notExercised: string[] = [];
+  let handChecks: RungResult['handChecks'];
   try {
     await server.listen();
     const url = server.resolvedUrls?.local[0];
@@ -854,9 +881,22 @@ async function browser(
         },
       ]);
     }
-    const checkPage = async (): Promise<void> => {
+    const axePath = resolveOptional('axe-core/axe.min.js');
+    const axe = axePath === undefined ? undefined : readFileSync(axePath, 'utf8');
+    if (axe === undefined) {
+      notExercised.push(
+        'browser: axe-core is not installed, so the page was not scanned (npm install -D axe-core)'
+      );
+    }
+    const { origin, pathname: base } = new URL(url);
+    const addressOf = (path: string): string =>
+      `${origin}${path.startsWith(base) ? path : `${base.replace(/\/$/, '')}${path}`}`;
+
+    /** Loads the page at `path`, checks what it logs and scans it. Returns the app's routes. */
+    const checkPage = async (path: string): Promise<readonly string[]> => {
       const page = await instance.newPage();
       const entries: ConsoleEntry[] = [];
+      const on = path === base ? '' : `${path}: `;
       page.on('console', (message) => {
         const type = message.type();
         if (type === 'error' || type === 'warning') {
@@ -865,28 +905,78 @@ async function browser(
       });
       page.on('pageerror', (error) => {
         findings.push({
-          message: `uncaught in the browser: ${error.message}`,
+          message: `${on}uncaught in the browser: ${error.message}`,
           fix: 'Catch or remove the cause of this error; it escaped while the page ran.',
         });
       });
-      await page.goto(url, { waitUntil: 'load' });
+      await page.goto(addressOf(path), { waitUntil: 'load' });
       await page.waitForTimeout(BROWSER_SETTLE_MS);
       const fromConsole = consoleFindings(entries, lookup);
-      findings.push(...fromConsole.findings);
-      notes.push(...fromConsole.notes);
-      const axePath = resolveOptional('axe-core/axe.min.js');
-      if (axePath === undefined) {
-        notExercised.push(
-          'browser: axe-core is not installed, so the page was not scanned (npm install -D axe-core)'
-        );
-      } else {
+      const found = [...fromConsole.findings];
+      if (axe !== undefined) {
         // Evaluated, not added as a <script>: the page's Content-Security-Policy refuses an inline one.
-        await page.evaluate(`${readFileSync(axePath, 'utf8')}\n;undefined`);
-        findings.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
+        await page.evaluate(`${axe}\n;undefined`);
+        found.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
       }
+      findings.push(
+        ...found.map((finding) => ({ ...finding, message: `${on}${finding.message}` }))
+      );
+      notes.push(...fromConsole.notes.map((note) => `${on}${note}`));
+      const routes = await page.evaluate<readonly string[]>(ROUTES_IN_PAGE);
+      await page.close();
+      return routes;
+    };
+
+    /** A new page for the interaction checks. It has the storage and cookies of nobody, and what it presses
+     * can read from the server and not write to it. */
+    const openForKeys = async (path: string): Promise<InteractionPage> => {
+      const page = await instance.newPage({ reducedMotion: 'reduce' });
+      await page.route('**/*', (route) =>
+        ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+          ? route.continue()
+          : route.abort()
+      );
+      await page.goto(addressOf(path), { waitUntil: 'load' });
+      await page.waitForTimeout(BROWSER_SETTLE_MS);
+      return page;
+    };
+
+    const checkApp = async (): Promise<void> => {
+      // Leaves time to finish the check that runs then, within `timeoutMs`.
+      const deadline = Date.now() + timeoutMs * 0.7;
+      const routes = await checkPage(base);
+      const fixed = routes.filter((path) => !/[:*]/.test(path));
+      const others = fixed.filter((path) => addressOf(path) !== addressOf(base));
+      const skippedRoutes = routes.filter((path) => /[:*]/.test(path));
+      const skippedOverlays: string[] = [];
+      let walked = true;
+      for (const path of [base, ...others]) {
+        if (Date.now() > deadline) {
+          skippedRoutes.push(path);
+          continue;
+        }
+        if (path !== base) await checkPage(path);
+        const result = await exercisePage({ axe, deadline, open: () => openForKeys(path), path });
+        findings.push(...result.findings);
+        notes.push(...result.notes);
+        skippedOverlays.push(...result.skipped);
+        walked &&= result.walked;
+      }
+      walked &&= !skippedRoutes.includes(base);
+      if (skippedRoutes.length > 0) {
+        notExercised.push(
+          `browser: ${skippedRoutes.join(', ')} not visited; a path with a parameter needs a value, and the others ran out of time`
+        );
+      }
+      notExercised.push(...skippedOverlays.map((item) => `browser: ${item}`));
+      handChecks = handChecksAfter({
+        hasRoutes: routes.length > 0,
+        overlays: skippedOverlays.length === 0 && skippedRoutes.length === 0,
+        walked,
+      });
     };
     try {
-      await within(timeoutMs, checkPage());
+      await within(timeoutMs, checkApp());
     } catch (error) {
       // A page that loops forever never answers; closing the browser below ends it.
       findings.push({
@@ -900,7 +990,10 @@ async function browser(
   } finally {
     await server.close();
   }
-  return rung('browser', rerun, findings, { notes, notExercised });
+  return {
+    ...rung('browser', rerun, findings, { notes, notExercised }),
+    ...(handChecks === undefined ? {} : { handChecks }),
+  };
 }
 
 /** Runs the ladder against `options.root` and prints the report. Returns the exit code. */

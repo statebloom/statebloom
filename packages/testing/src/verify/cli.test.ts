@@ -543,13 +543,24 @@ describe('a check that did not run', () => {
     expect(output).toContain('a11y: the page was not scanned, because it was not booted');
   });
 
-  it('lists the missing axe scan of the browser rung', async () => {
+  /** An app whose Playwright loads pages without a Tab stop, and whose router has `routes`. */
+  function browserApp(routes: readonly string[] = []): string {
     const app = plainApp(join(tmp, 'plain'));
     installPackage(
       join(app, 'node_modules', 'playwright'),
       { name: 'playwright', main: 'index.js' },
       {
-        'index.js': `const page = { on() {}, goto: async () => {}, waitForTimeout: async () => {} };
+        'index.js': `const { appendFileSync } = require('node:fs');
+const page = {
+  close: async () => {},
+  evaluate: async (code) =>
+    code.includes('route-tables') ? ${JSON.stringify(routes)} : { previousIndicator: null, repeatOf: -1, stop: null },
+  goto: async (url) => appendFileSync(${JSON.stringify(join(app, 'visited.txt'))}, url + '\\n'),
+  keyboard: { press: async () => {} },
+  on() {},
+  route: async () => {},
+  waitForTimeout: async () => {},
+};
 exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
       }
     );
@@ -564,9 +575,23 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
 });\n`,
       }
     );
-    const output = await verifyOutput(app, true);
+    return app;
+  }
+
+  it('lists the missing axe scan of the browser rung', async () => {
+    const output = await verifyOutput(browserApp(), true);
     expect(output).toContain('  pass  browser');
     expect(output).toContain('browser: axe-core is not installed, so the page was not scanned');
+  });
+
+  it('visits the pages of the route table, and names the ones it cannot', async () => {
+    const app = browserApp(['/', '/summary', '/tasks/:id']);
+    const output = await verifyOutput(app, true);
+    const visited = new Set(readFileSync(join(app, 'visited.txt'), 'utf8').trim().split('\n'));
+    expect([...visited]).toEqual(['http://127.0.0.1:1/', 'http://127.0.0.1:1/summary']);
+    expect(output).toContain('note: /summary: Tab reaches nothing on this page');
+    expect(output).toContain('browser: /tasks/:id not visited');
+    expect(output).toContain('a11y: views and states that the visited pages show only later');
   });
 
   it('type-checks the projects a solution tsconfig.json only references', async () => {
