@@ -366,6 +366,48 @@ CASES['reference-popup'] = () => {
     </div>`;
 };
 
+/**
+ * A button and its popover, closed with Escape from inside, in the ways a component can tie the two
+ * together. They tell which of them make a reader say the old state when the focus returns.
+ */
+CASES['reference-panels'] = () => {
+  const setState = (panel: HTMLElement, open: boolean): void => {
+    (panel.previousElementSibling as HTMLElement).ariaExpanded = String(open);
+  };
+  const panelOf = (event: Event): HTMLElement =>
+    (event.currentTarget as HTMLElement).nextElementSibling as HTMLElement;
+  const toggles = (event: Event): void => {
+    const toggle = event as ToggleEvent;
+    setState(toggle.currentTarget as HTMLElement, toggle.newState === 'open');
+  };
+  const escapes = (after: (focus: () => void) => void) => (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    const panel = event.currentTarget as HTMLElement;
+    panel.hidePopover();
+    setState(panel, false);
+    after(() => (panel.previousElementSibling as HTMLElement).focus());
+  };
+  const now = escapes((focus) => focus());
+  const later = escapes((focus) => requestAnimationFrame(() => requestAnimationFrame(focus)));
+  const inside = html`<button type="button">Reference inside</button>`;
+  const flip = (event: Event): void => void panelOf(event).togglePopover();
+  return html`<button type="button" popovertarget="ref-native">Reference native</button>
+    <div popover id="ref-native">${inside}</div>
+    <button type="button" popovertarget="ref-early" aria-expanded="false">Reference early</button>
+    <div popover id="ref-early" @beforetoggle=${toggles}>${inside}</div>
+    <button type="button" popovertarget="ref-late" aria-expanded="false">Reference late</button>
+    <div popover id="ref-late" @toggle=${toggles}>${inside}</div>
+    <button type="button" aria-expanded="false" @click=${flip}>Reference scripted</button>
+    <div popover @beforetoggle=${toggles}>${inside}</div>
+    <button type="button" popovertarget="ref-manual" aria-expanded="false">Reference manual</button>
+    <div popover="manual" id="ref-manual" @toggle=${toggles} @keydown=${now}>${inside}</div>
+    <button type="button" aria-expanded="false" @click=${flip}>Reference unlinked</button>
+    <div popover="manual" @toggle=${toggles} @keydown=${now}>${inside}</div>
+    <button type="button" aria-expanded="false" @click=${flip}>Reference delayed</button>
+    <div popover="manual" @toggle=${toggles} @keydown=${later}>${inside}</div>`;
+};
+
 /** Native modal dialogs: one that opens on a field with a value, and an alert dialog with a message. */
 CASES['reference-dialogs'] = () => {
   const show = (event: Event): void =>

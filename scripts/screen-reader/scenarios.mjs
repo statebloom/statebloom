@@ -740,6 +740,14 @@ export const SCENARIOS = {
       dom: activeIs('Menu'),
       hear: ['Menu', say.button, say.collapsed],
     }),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    ...['native', 'early', 'late', 'scripted', 'manual', 'unlinked', 'delayed'].map((way) =>
+      overlay(
+        `for comparison, a plain popover that Escape closes, ${way}`,
+        [focus(`button|Reference ${way}`), press('Enter'), press('Tab'), escape()],
+        { comparison: true, page: '/fixture.html?case=reference-panels' }
+      )
+    ),
   ],
   'side-nav': [
     reading('the list is read with its links, its groups and the current page', [read()], {
