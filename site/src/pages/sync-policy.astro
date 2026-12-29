@@ -65,7 +65,8 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   </ul>
   <h2 id="server">The server is bring-your-own</h2>
   <p>
-    The package ships no server, no wire format and no transport. The application supplies:
+    The package ships no server, no wire format and no transport. <a href="#check-your-server">A test</a>
+    runs yours through these rules. The application supplies:
   </p>
   <ul>
     <li><code>IntentSubmitPort.submit(intent, signal)</code> (<code>intent/coordinator.ts</code>), which sends one write and returns <code>ack</code>, <code>reject</code>, <code>conflict</code> or <code>retry</code>. An <code>ack</code> states with <code>rebaseSiblings</code> whether its <code>serverRevision</code> is proven to be the revision this write produced. <code>createHttpIntentSubmitPort</code> and <code>toServerResult</code> (<code>intent/bindings.ts</code>) map HTTP statuses onto those results for a REST-style server; the table is pinned by <code>intent/bindings.test.ts</code> (<code>toServerResult</code>).</li>
@@ -82,6 +83,27 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
       Record the <code>intent_id</code> in the transaction that applies the write.
     </li>
   </ul>
+  <h3 id="check-your-server">Check your server</h3>
+  <p>
+    <code>expectSyncServer</code> from <code>@statebloom/testing</code> takes your submit port and your sync
+    source and runs one case for each rule, with neither a browser nor PGlite. It prints what the server did
+    in each and fails when one is broken. The package README shows the test, in
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#check-your-server' })}>Check your server</a>.
+  </p>
+  <ul>
+    <li><code>revision-from-1</code>, <code>revision-reported</code>: the revision of a row starts at 1, and the answer to a write has the revision it produced.</li>
+    <li><code>stale-write</code>: a write whose expected revision is stale is a conflict that holds the current row, also when two arrive at once.</li>
+    <li><code>repeat-accepted</code>, <code>repeat-conflicting</code>: an <code>intent_id</code> sent again is accepted again and applied once, or is a conflict again with the row as it is now.</li>
+    <li><code>refusal-commits-nothing</code>: a refused write changed nothing.</li>
+    <li><code>delete-accepted</code>, <code>delete-stale</code>, <code>delete-of-a-gone-row</code>: a delete is accepted, again too and for a row that is already gone. A stale one is a conflict and keeps the row.</li>
+    <li><code>feed-changes</code>, <code>feed-deletes</code>: the feed delivers each change at the revision the answer had, and each delete.</li>
+    <li><code>snapshot-complete</code>, <code>snapshot-first</code>: the rows of a snapshot and one <code>snapshot-end</code> follow a <code>reset</code>, and the changes made since come after them.</li>
+  </ul>
+  <p>
+    No answer of a server shows how long it remembers an <code>intent_id</code>, whether it records it in the
+    transaction of the write, whether a refusal always means that nothing was committed, and whether the user
+    may read each row it sends. The report lists these as left to you.
+  </p>
   <h2 id="offline">While the connection is down</h2>
   <ul>
     <li>Reads and writes go to the store in the worker, so they need no network. <code>emit</code> resolves once the store has the write (<code>intent/coordinator.test.ts</code>, "runs command → intent → ack → sync-back → GC, persisting each transition"). That does not mean the server has it, or that it survives a reload. When the write was not stored, <code>emit</code> rejects with <code>EmitError</code> (<code>failure</code> <code>'not-stored'</code>, fixed text); when the store closes or the worker stops answering first, <code>failure</code> is <code>'closed'</code> or <code>'unresponsive'</code> (<code>client.emit.test.ts</code>).</li>

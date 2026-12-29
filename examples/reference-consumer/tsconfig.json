@@ -14,6 +14,7 @@
   "references": [
     { "path": "../../packages/core" },
     { "path": "../../packages/store" },
+    { "path": "../../packages/testing" },
     { "path": "../../packages/ui" },
     { "path": "../../packages/view" }
   ],

@@ -119,6 +119,7 @@ import {
   expectFocusContained,
   focusedStop,
   expectStoreCore,
+  expectSyncServer,
 } from '@statebloom/testing';
 ```
 
@@ -168,6 +169,12 @@ import {
   workspace, a projection, a write and a synced batch of your schema. The README of
   `@statebloom/store` has an example, in "A core of your own". The default core, `createStoreCore`,
   needs no such test.
+- **`expectSyncServer(samples)`**: for the server of an application that uses `@statebloom/store`. It sends
+  writes through your submit port, opens your sync source and checks the rules the store relies on: revisions,
+  conflicts, a repeated `intent_id`, deletes and the order of a snapshot. It prints one entry for each rule
+  with what the server did, throws the same report when one is broken, and lists the rules it cannot see.
+  `samples` has the two adapters, a table, and functions that give the fields of a new row and of an edit. The
+  README of `@statebloom/store` has an example and the list of cases, in "Check your server".
 
 ## Keyboard checks in a real browser
 

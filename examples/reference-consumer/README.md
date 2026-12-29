@@ -50,12 +50,14 @@ writes and conflicts from the open store.
 | `src/store.worker.ts`   | the same                                         | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                   |
 | `src/page.ts`           | `@statebloom/store`, `@statebloom/core`          | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
 | `src/in-process.ts`     | the same as the store                            | The page's handle and the worker's side in one process, for the tests that need no browser.                                         |
-| `src/fake-server.ts`    | `@statebloom/store` (types)                      | In-memory optimistic-lock + idempotent server (`MutationSender`).                                                                   |
+| `src/fake-server.ts`    | `@statebloom/store` (types)                      | In-memory optimistic-lock + idempotent server (`MutationSender`) and its feed (`SyncSource`).                                       |
 | `src/schema.ts`         | types only                                       | The consumer's own client DDL, its `bookmarks` table, and `entities`, the tables it writes to. The kernel creates `intents` itself. |
 
 `public-api-boundary.test.ts` checks that no module imports `@statebloom/store/internal` or any application
 package, so the app uses no kernel internals.
 
+`fake-server.conformance.test.ts` runs `expectSyncServer` of `@statebloom/testing` on the server through
+those two seams, then on the same server with one fault at a time.
 `reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. Each has a store of its
 own, and a write in one reaches the other through the server. A second test stops the worker, renames a
 bookmark and reads the new title from the frame painted next.

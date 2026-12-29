@@ -319,6 +319,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/view
     devDependencies:
+      '@statebloom/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       typescript:
         specifier: ^7.1.2
         version: 7.1.2

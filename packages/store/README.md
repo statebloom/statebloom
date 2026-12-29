@@ -277,7 +277,9 @@ const createCore = createStoreCore({
           headers: { authorization: `Bearer ${auth.token}`, 'content-type': 'application/json' },
           method,
         });
-        return { body: await response.json(), status: response.status };
+        const { status } = response;
+        // A 204, the answer to a delete, has no body to parse.
+        return { body: status === 204 ? undefined : await response.json(), status };
       },
       workspaceId: session.workspaceId,
     }),
@@ -1060,7 +1062,9 @@ store.
 
 ### The server is bring-your-own
 
-The package ships no server, no wire format and no transport. The application supplies:
+The package ships no server, no wire format and no transport. `expectSyncServer` of `@statebloom/testing`
+runs your server through the rules of this section: see [Check your server](#check-your-server). The
+application supplies:
 
 - `IntentSubmitPort.submit(intent, signal)` (`intent/coordinator.ts`), which sends one write and returns
   `ack`, `reject`, `conflict` or `retry`. An `ack` states with `rebaseSiblings` whether its
@@ -1102,6 +1106,51 @@ The package ships no server, no wire format and no transport. The application su
   write is judged as new: a create is refused as a duplicate key and listed as a reject, and an edit
   conflicts with the revision it produced itself. A delete leaves no row to remember it by, which is one more
   reason to accept the delete of a row that is gone.
+
+#### Check your server
+
+`expectSyncServer` takes the two adapters your application gives the store, the submit port and the sync
+source, and runs one case for each rule. It needs neither a browser nor PGlite. Point it at a server that
+runs, on data of its own, since it leaves the rows it creates:
+
+```ts
+// server.test.ts
+import { expectSyncServer } from '@statebloom/testing';
+import { it } from 'vitest';
+import { source, submit, workspaceId } from './adapters.js'; // yours, signed in as a test user
+
+it('keeps the rules of a sync server', () =>
+  expectSyncServer({
+    create: (n) => ({ title: `Note ${n}`, workspace_id: workspaceId }),
+    source,
+    submit,
+    table: 'notes',
+    update: (n) => ({ title: `Edit ${n}` }),
+  }));
+```
+
+It prints each case with its rule and what the server did, and throws the same report when a rule is broken.
+
+| Case                      | Rule                                                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `revision-from-1`         | The revision of a row starts at 1.                                                                                                                                          |
+| `revision-reported`       | The answer to a write has the revision it produced.                                                                                                                         |
+| `stale-write`             | A write whose expected revision is stale is a conflict that holds the current row, also when two arrive at once.                                                            |
+| `repeat-accepted`         | An accepted `intent_id` is accepted again and applied once, also when both are under way at once.                                                                           |
+| `repeat-conflicting`      | A conflicting `intent_id` is a conflict again, with the row as it is now.                                                                                                   |
+| `refusal-commits-nothing` | A refused write changed nothing. The case creates a row that exists.                                                                                                        |
+| `delete-accepted`         | A delete is accepted, with a 204 or a revision, and accepted again.                                                                                                         |
+| `delete-stale`            | A delete whose expected revision is stale is a conflict, and the row stays.                                                                                                 |
+| `delete-of-a-gone-row`    | The delete of a row that is already gone is accepted. A 404 is a refusal.                                                                                                   |
+| `feed-changes`            | The feed delivers each change, at the revision the answer had.                                                                                                              |
+| `feed-deletes`            | The feed delivers a deleted row as a `delete`, or as a newer version of the row.                                                                                            |
+| `snapshot-complete`       | The rows of a snapshot follow its `reset`, and one `snapshot-end` follows them.                                                                                             |
+| `snapshot-first`          | The changes made since the snapshot was taken follow its `snapshot-end`, and none is lost. The case writes while the feed opens, so a server that loses few may pass a run. |
+
+Four rules stay with you, since no answer of a server shows whether it keeps them. The report lists them:
+how long an `intent_id` is remembered, that it is recorded in the transaction of its write, that a server
+which may have committed never answers with a refusal, and that conflicts and the feed hold only rows the
+user may read. For an application without deletes, `deletes: false` moves their cases to that list.
 
 ### While the connection is down
 
