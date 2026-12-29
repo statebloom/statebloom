@@ -20,6 +20,7 @@ Defects found in the review of the store (#692):
   named the revoked one. The newest create of a row now decides.
 - It also deleted the writes to a row that is in no project any more, when an earlier conflict had named the
   revoked one.
+- And the conflicts of tables with `project: null`, whichever project was revoked.
 - An `emit` repeated after its write had been replaced and collected was stored as a new write, which could
   overwrite the newer one without a conflict. A repeated id is now ignored while the page is open.
 - An attempt at a write could end a delay, or the wait for the user, that a later attempt had got.

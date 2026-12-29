@@ -1272,7 +1272,7 @@ reject (`evict.test.ts`, "evictProject and the intent log").
 - **Conflicts.** A conflict holds the server's row, and that row can be in the project when the local one
   is gone or still names another project. The conflict is deleted when its row names the project or one of
   its entities, and when it cannot be attributed to any project, such as a comment whose task is not in
-  the store. It stays when it is attributable to another project. An entity whose own row is in another
+  the store. A conflict of a table with `project: null` goes only when its row names the project. It stays when it is attributable to another project. An entity whose own row is in another
   project keeps its other writes, and only the conflicted one goes. An entity with no row that a conflict
   puts in the project loses all its writes (`evict.test.ts`, "evictProject and the conflicts of the
   project").

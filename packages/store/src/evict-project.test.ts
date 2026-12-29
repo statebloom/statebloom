@@ -246,6 +246,29 @@ CREATE TABLE links (
     await engine.close();
   });
 
+  it('keeps the conflict of a table that belongs to no project', async () => {
+    const engine = await openEngine();
+    const coordinator = await bootCoordinator<Row, 'labels'>({
+      engine,
+      schema: {
+        entities: { labels: 'id' },
+        sql: `${SCHEMA.sql}\nCREATE TABLE labels (\n  id text PRIMARY KEY\n);\n`,
+      },
+      submit: {
+        submit: async () => ({ currentRevision: 5, currentValue: { id: 'l' }, type: 'conflict' }),
+      },
+      workspaceId: WS,
+    });
+    await coordinator.emit({ ...edit('label', 'l'), entityTable: 'labels' });
+    await coordinator.flush();
+
+    await evictProject({ coordinator, engine, projectId: REVOKED, scopedTables: TABLES });
+
+    expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['label']);
+    expect(await ids(engine, 'intents')).toEqual(['label']);
+    await engine.close();
+  });
+
   it('stores the late answer to a write sent before it without the row of the project', async () => {
     const { answer, coordinator, engine } = await seed({ kept: '2' });
     const flushing = coordinator.flush();

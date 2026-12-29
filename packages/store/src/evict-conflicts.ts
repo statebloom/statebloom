@@ -398,6 +398,8 @@ export async function evictedConflicts(
     resolution.kind === 'pivot-endpoints' ? [resolution.columns] : []
   );
   const isAttributed = ({ entity: { id, table }, record }: LoggedWrite): boolean =>
+    // A table the map leaves out has rows of no project.
+    !Object.hasOwn(scopedTables, table) ||
     scopedTables[table]?.kind === 'self' ||
     // Also what the server says of a row that is in no project here.
     strongestFirst.some((by) => (by.get(table)?.get(id)?.size ?? 0) > 0) ||
