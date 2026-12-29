@@ -2,6 +2,7 @@
 // Internal: not re-exported from `overlays/index.ts` or the package barrel; it is implementation
 // detail of the overlay elements, not StateBloom public surface.
 
+import { listenPress } from '../press-start.js';
 import type { Dispose } from '../signals.js';
 
 type Showable = HTMLElement & { hidePopover: () => void; showPopover: () => void };
@@ -129,22 +130,23 @@ export function setPopoverVisible(content: HTMLElement, open: boolean): void {
 export interface OutsidePointerOptions {
   /** Listen in the capture phase (default `true`). */
   readonly capture?: boolean;
-  /** Document event to watch (default `pointerdown`). */
-  readonly event?: 'mousedown' | 'pointerdown';
+  /** Watch `mousedown` in place of the start of a press. */
+  readonly event?: 'mousedown';
 }
 
 /**
- * Open-scoped outside-pointer dismissal: calls `onOutside` for every document `event` whose target
- * `isInside` rejects. Install on open, call the returned {@link Dispose} on close/disconnect.
+ * Open-scoped outside-pointer dismissal: calls `onOutside` for every press in the document whose
+ * target `isInside` rejects. Install on open, call the returned {@link Dispose} on close/disconnect.
  */
 export function listenOutsidePointer(
   isInside: (target: Node) => boolean,
   onOutside: () => void,
-  { capture = true, event = 'pointerdown' }: OutsidePointerOptions = {}
+  { capture = true, event }: OutsidePointerOptions = {}
 ): Dispose {
   const listener = (e: Event): void => {
     if (!isInside(e.target as Node)) onOutside();
   };
+  if (event === undefined) return listenPress(document, listener, capture);
   document.addEventListener(event, listener, capture);
   return () => {
     document.removeEventListener(event, listener, capture);

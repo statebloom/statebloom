@@ -12,6 +12,7 @@ import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { nameCheck } from '../name-check-gate.js';
 import { noValidateCheck } from '../native-validation-check.js';
+import { listenPress } from '../press-start.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -52,6 +53,9 @@ interface ShownIssue {
   readonly issue: FormSchemaIssue;
   readonly source: 'commit' | 'parse';
 }
+
+/** What ends a press. One that starts a drag of selected text ends in WebKit with `dragend` alone. */
+const PRESS_END_EVENTS = ['pointerup', 'pointercancel', 'dragend'] as const;
 
 /** A commit that failed without saying why. */
 const SAVE_FAILED: ShownIssue = { issue: { message: '', path: [] }, source: 'commit' };
@@ -427,6 +431,7 @@ export abstract class FormAssociatedElement<
   // ended yet (`null` when there is none). While it is set, a blur's validation render waits for the
   // press to end; see `onFocusOut`.
   private pressDocument: Document | null = null;
+  private stopPresses: (() => void) | undefined;
   // A blur of a live-validated field whose validation render is waiting for the press to end.
   private blurRefreshPending = false;
   // Properties written on the element before its class was registered (a lazy chunk, a late
@@ -614,10 +619,10 @@ export abstract class FormAssociatedElement<
     this.instanceMessages.connect();
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
     // via `liveValidatedFields()`). `focusout` bubbles (unlike `blur`), so one host listener covers
-    // every control. `pointerdown` and `click` time that blur's render around a mouse press (see
+    // every control. A press and `click` time that blur's render around a mouse press (see
     // `onFocusOut`).
     this.addEventListener('focusout', this.onFocusOut);
-    this.addEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses = listenPress(this, this.onPointerDown);
     this.addEventListener('click', this.flushBlurRefresh);
     this.requestRender();
   }
@@ -625,7 +630,7 @@ export abstract class FormAssociatedElement<
   public disconnectedCallback(): void {
     this.instanceMessages.disconnect();
     this.removeEventListener('focusout', this.onFocusOut);
-    this.removeEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses?.();
     this.removeEventListener('click', this.flushBlurRefresh);
     this.endPress();
     this.flushBlurRefresh();
@@ -829,21 +834,22 @@ export abstract class FormAssociatedElement<
     }
     this.endPress();
     this.pressDocument = this.ownerDocument;
-    this.pressDocument.addEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument.addEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument.addEventListener(type, this.onPressEnd, true);
+    }
   };
 
-  // The press ended. After `pointercancel` no click follows, so a waiting blur renders now. After
+  // The press ended. After `pointercancel` or `dragend` no click follows, so a waiting blur renders now. After
   // `pointerup` the engine dispatches `mouseup` and `click` in the same task, and that click (when it
   // lands inside this element) renders it; the timer covers a release that produces no click here.
   // An engine may run input before timers, so the timer can fire after the next press has begun: it
   // then leaves the render to that press.
-  private readonly onPressEnd = (event: PointerEvent): void => {
+  private readonly onPressEnd = (event: Event): void => {
     this.endPress();
     if (!this.blurRefreshPending) {
       return;
     }
-    if (event.type === 'pointercancel') {
+    if (event.type !== 'pointerup') {
       this.flushBlurRefresh();
       return;
     }
@@ -855,8 +861,9 @@ export abstract class FormAssociatedElement<
   };
 
   private endPress(): void {
-    this.pressDocument?.removeEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument?.removeEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument?.removeEventListener(type, this.onPressEnd, true);
+    }
     this.pressDocument = null;
   }
 

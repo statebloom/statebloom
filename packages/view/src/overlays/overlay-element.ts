@@ -57,6 +57,7 @@ import { defineElement, tag as resolveTag } from '../define-element.js';
 import { eventType } from '../define-view.js';
 import { declareElement, type ElementContent } from '../element-declaration.js';
 import { watchScrollStop } from '../scroll-stop.js';
+import { startsPress } from '../press-start.js';
 import type { Dispose } from '../signals.js';
 import { focusTransiently } from '../transient-focus.js';
 import {
@@ -770,7 +771,8 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     );
   }
 
-  readonly #handleBackdropPointerDown = (event: MouseEvent): void => {
+  readonly #handleBackdropPointerDown = (event: PointerEvent): void => {
+    if (!startsPress(event)) return;
     const dialog = this.querySelector('dialog');
     this.#pressStartedInside = dialog !== null && !this.#isOutsideSurface(dialog, event);
   };
@@ -836,6 +838,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         @close=${this.#handleNativeClose}
         @click=${this.#handleBackdropClick}
         @pointerdown=${this.#handleBackdropPointerDown}
+        @pointermove=${this.#handleBackdropPointerDown}
         @keydown=${this.#handleKeydown}
       >
         <header class="sb:mb-4 sb:flex sb:shrink-0 sb:items-start sb:justify-between sb:gap-4">
