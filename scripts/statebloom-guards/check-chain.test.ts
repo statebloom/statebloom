@@ -1,6 +1,6 @@
 // `pnpm check` runs what CI runs, as far as a machine without browsers and without the built docs site can. The
 // chain and the workflows are written by hand, so this fails when a workflow gets a `check:*` step that is neither
-// in the chain nor in the list below.
+// in the chain nor in the list below, and when package.json has a check that neither runs.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +67,12 @@ describe('`pnpm check` and the workflows', () => {
 
   it('agree', () => {
     expect(missingLocally(WORKFLOWS, scripts.check ?? '')).toEqual([]);
+  });
+
+  it('leave no check script that nothing runs', () => {
+    const run = new Set([...checksIn(WORKFLOWS), ...checksIn(scripts.check ?? '')]);
+    const idle = Object.keys(scripts).filter((name) => CHECK_SCRIPT.test(name) && !run.has(name));
+    expect(idle).toEqual([]);
   });
 
   it('have no stale entry in the list of what needs more', () => {

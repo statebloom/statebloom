@@ -217,7 +217,7 @@ pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-int
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 
-Before a release: `pnpm pack:check` and `pnpm pack:check:testing` pack the packages and install the
+Before a release: `pnpm pack:check` packs the packages and installs the
 tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm smoke:create-statebloom` scaffolds and runs a new app.
 
 Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm pack:check`, stops while a package meant to publish is still
