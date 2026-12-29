@@ -66,6 +66,43 @@ Measured on 2026-12-29 on an Apple M2 with TypeScript 7.1.2, the median of five 
 
 The machine was in use.
 
+## In the editor
+
+What TypeScript 7 offers an editor integration, checked on 2026-12-29 with 7.1.2:
+
+- **No language service plugins.** The `plugins` of a `tsconfig.json` "only apply to TypeScript 6.0 and below"
+  ([TSConfig reference](https://www.typescriptlang.org/tsconfig/plugins.html)).
+- **Content mappers**, new in 7.1, turn a file of another kind into TypeScript for `tsc` and for the editor
+  ([handbook](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html)). They cannot
+  take a `.ts` file: 7.1.2 answers "TS18066: Content mapper file extension '.ts' cannot be registered because
+  it ends in a built-in extension". The owner rejected a file extension of our own (#694).
+- **An API for tools**, `typescript/sync` and `typescript/async`, new in 7.1
+  ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/)). A program can ask a
+  running compiler for diagnostics. It puts nothing into an editor by itself, and only 7.1 has it.
+- **A middleware for the responses of the language server**, `registerLspMiddleware` of the TypeScript extension
+  for VS Code ([handbook](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html)).
+  It is for VS Code alone, and only while that extension serves the project.
+
+So the findings come from a language server of our own, `--lsp` (`src/server.mjs`). It speaks the Language Server
+Protocol and does one thing, publish diagnostics. It runs the same check as the command, with the text of the open
+documents in place of the files, 200 ms after the last change. That gives the same findings in the same words, and
+the check above is fast enough for it. In VS Code 1.151 a finding appeared 0.6 s after the edit that caused it. A
+check runs in a worker thread, one at a time. While the project has a syntax error `tsc` checks no types, so the
+last findings stay.
+
+**VS Code** starts no language server without an extension. The scaffold brings one of about 130 lines as a
+[local workspace extension](https://code.visualstudio.com/updates/v1_89#_local-workspace-extensions), which the
+user installs once from the recommendations of the project. It has no dependency: `vscode-languageclient` would
+be one more package in every project, for one kind of message. **JetBrains IDEs** read the configuration in
+`.lsp4ij/` through the plugin
+[LSP4IJ](https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserDefinedLanguageServer.md#language-servers-of-the-project).
+
+Rejected:
+
+- _A task that watches the files._ It reports after a save, and the owner asked for errors while typing (#696).
+- _An extension on the marketplace._ It would need a publisher account and a release of its own. The server is
+  the part with the work in it, so one can follow without a change here.
+
 ## Why it is not `lit-analyzer`
 
 The scaffold used `lit-analyzer` and `ts-lit-plugin` before. Measured on 2026-12-27 with `lit-analyzer` 2.0.3:

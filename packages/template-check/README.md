@@ -77,6 +77,13 @@ could not run, stdout is empty and stderr has the reason.
 `file` is relative to the working directory, `line` and `column` start at 1, and `code` is there only for a
 mistake that has a [diagnostic code](https://docs.statebloom.dev/diagnostics/).
 
+## In the editor
+
+`npx --no statebloom-template-check --lsp` is a language server. It publishes the findings of the project, with
+the text above, for the documents as they are in the editor, saved or not. The project that
+`npm create statebloom` makes configures it for VS Code and for JetBrains IDEs;
+[Editor support](https://docs.statebloom.dev/editor-support/) says how to use it there and elsewhere.
+
 ## Versions
 
 It needs `@ast-grep/cli` 0.51.3 or later, `@statebloom/view` and `typescript` in the project. It is tested on

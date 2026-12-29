@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // `statebloom-template-check [-p <tsconfig.json>] [--json]`: checks the html`` templates of a project
 // against the types of its elements. See ../src/check.mjs. Without `-p` it reads ./tsconfig.json.
+// `statebloom-template-check --lsp` is a language server for an editor. See ../src/server.mjs.
 //
 // Each finding is `file(line,column): error <rule>: <message>`, the form `tsc` uses. With `--json` there
 // is one JSON document on stdout; README.md, "JSON output".
@@ -11,8 +12,10 @@ import { join, relative } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { checkTemplates, TemplateCheckError } from '../src/check.mjs';
+import { serve } from '../src/server.mjs';
 
-const USAGE = 'Usage: statebloom-template-check [-p <tsconfig.json or its directory>] [--json]';
+const USAGE = `Usage: statebloom-template-check [-p <tsconfig.json or its directory>] [--json]
+       statebloom-template-check --lsp`;
 
 /** The options, or `undefined` for a command line it does not know. */
 function readOptions() {
@@ -20,10 +23,15 @@ function readOptions() {
     const { values } = parseArgs({
       options: {
         json: { type: 'boolean' },
+        lsp: { type: 'boolean' },
         project: { type: 'string', short: 'p' },
+        // Editors add it to the command of a language server.
+        stdio: { type: 'boolean' },
       },
     });
-    return values;
+    const isServer = values.lsp === true;
+    const forCheck = values.json !== undefined || values.project !== undefined;
+    return (isServer && forCheck) || (!isServer && values.stdio) ? undefined : values;
   } catch {
     return undefined;
   }
@@ -59,6 +67,8 @@ const options = readOptions();
 if (options === undefined) {
   console.error(USAGE);
   process.exitCode = 2;
+} else if (options.lsp) {
+  serve(process.stdin, process.stdout, () => process.exit());
 } else {
   try {
     check(options);
