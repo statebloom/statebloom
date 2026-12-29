@@ -219,7 +219,7 @@ and off.
 Before a release: `pnpm pack:check` and `pnpm pack:check:testing` pack the packages and install the
 tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm smoke:create-statebloom` scaffolds and runs a new app.
 
-Publishing: `pnpm release` runs `pnpm pack:check`, stops while a package meant to publish is still
+Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm pack:check`, stops while a package meant to publish is still
 private or depends on a workspace package that will not publish, and only then runs
 `pnpm changeset publish`. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
 

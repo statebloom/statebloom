@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-04
-- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`)
+- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
+  `pnpm release` refuses a pending changeset)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -153,8 +154,9 @@ Alternatives:
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
   convention, and `@changesets/cli` is a development dependency of the workspace. The contributing
-  guide asks for a changeset with every change to a published package.
-- The first publish is `changeset publish` of `0.1.0` with no pending changesets. Every later release
-  goes through `changeset version`.
+  guide asks for a changeset with every change to a published package from the first publish on.
+- The first publish is `0.1.0` with no pending changesets: those written before it are deleted, not
+  versioned. Every later release goes through `changeset version`. `pnpm release` refuses to publish while a
+  changeset is pending, which covers both (#1030).
 - No deprecation window is owed before 1.0, except where the second bullet of Decision 3 asks for one.
 - Not built: the changes command and any codemod. Their triggers are in Decision 2.

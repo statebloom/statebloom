@@ -140,7 +140,12 @@ request: a push to a branch without one starts no CI.
 
 ### Changesets
 
-A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
+Until 0.1.0 is published, a change needs no changeset: no version exists yet that a changelog entry could
+describe a change from (ADR-0040, Decision 3). Write what an adopter has to know into the package's docs
+instead. The changesets still pending are deleted as the last step before the first publish (see
+"Before the first publish" below), and `pnpm release` refuses to publish while any is pending.
+
+After that, a change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
 ADR-0040 records why.
@@ -408,11 +413,26 @@ GitHub-hosted runners with npm trusted publishing: no npm token is stored anywhe
 published tarball carries a provenance attestation that names the commit and workflow it was built
 from. Its `dry-run` input is ticked by default.
 
-A release publishes the versions `pnpm run version-packages` wrote. Commit and push that result to
+A release publishes the versions `pnpm run version-packages` wrote. The first one does not run it: see
+"Before the first publish". Commit and push that result to
 `main`, run the timing gate and the screen reader pass below, then dispatch the workflow from `main`
 with `dry-run` ticked, then again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
+
+### Before the first publish
+
+The first publish is `0.1.0`, the version every manifest and changelog already has, with no pending
+changeset (ADR-0040). Do not run `pnpm run version-packages` for it: that would raise the packages to
+0.2.0, with changelogs of changes nobody saw. As the last step before the release:
+
+1. Read the pending changesets, and move anything that only a changeset records to the README, the
+   DESIGN.md or the doc comments of its package.
+2. Delete every file of `.changeset/` except `README.md` and `config.json`, and merge that to `main`.
+
+`pnpm release` stops at its step "changesets" until that is done.
+
+### Later releases
 
 Versions are independent, so `create-statebloom` is released only by a changeset of its own, and
 needs one in every release of a package a new project gets: `@statebloom/view`, which the scaffold
@@ -481,7 +501,8 @@ before anything is published:
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
-   is incomplete, stale or not tested (see "Screen reader pass before a release" above).
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above), and while a
+   changeset is pending.
 2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
@@ -497,8 +518,8 @@ before anything is published:
 
 `pnpm release --dry-run`, the workflow's default, publishes nothing. It runs the pack check
 unchanged, fails on the closure and unlisted-package findings of step 3, and lists without failing
-what blocks a real publish: each package still `"private": true`, and a repository, ref or conformance
-record step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
+what blocks a real publish: each package still `"private": true`, and a repository, ref, conformance
+record or pending changeset step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
 `PUBLIC_PACKAGES`, in that order, with lifecycle scripts off: this packs the output the pack check built exactly as the
 publish would and prints each `<name>@<version>` with the registry it would go to. The dry run
 is a separate job outside the `npm-publish` environment, so it waits for no approval and makes no
