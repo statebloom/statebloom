@@ -23,6 +23,7 @@
     "check:starter-release": "node scripts/statebloom-guards/starter-release.mjs",
     "create:local": "node scripts/create-statebloom-local.mjs",
     "smoke:create-statebloom": "node scripts/create-statebloom-smoke.mjs",
+    "smoke:create-statebloom-add": "node scripts/create-statebloom-add-smoke.mjs",
     "check:create-statebloom-nobuild": "node scripts/create-statebloom-nobuild-check.mjs",
     "check:framework-interop": "node scripts/check-framework-interop-conformance.mjs",
     "check:island": "node scripts/check-statebloom-island-conformance.mjs",
