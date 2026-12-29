@@ -90,6 +90,25 @@ exported or not. These do not, and stay hot: the class `defineView` returns, str
 as a tag constant, other functions and classes, and re-exports of another module's state. State the
 module keeps to itself does not reload the page either, but an edit creates it anew.
 
+## The snapshot of a running page
+
+The dev server answers `GET /__statebloom/snapshot` with what `devSnapshot()` of `@statebloom/view/dev` returns in a page
+that is open in a browser: the renders with their causes, the signal graph and the intent logs
+([fields](https://docs.statebloom.dev/agents/#snapshot)). The `dev_snapshot` tool of `@statebloom/mcp` reads it.
+
+```bash
+curl "http://localhost:5173/__statebloom/snapshot?signal=count"
+```
+
+```json
+{ "page": "/", "snapshot": { "version": 1, "renders": [], "signals": [], "stores": [] } }
+```
+
+`signal` is optional and works as in `devSnapshot({ signal })`. With several pages open, the first that answers counts, and
+`page` is its path. Without one, the answer is a 504 with an `error` after three seconds. The renders are measured in a
+page that calls `installStatebloomDevtools()` or `installRuntimeProfiler()`. The snapshot has no value of a signal, and
+the intent log is redacted as in the inspector. A production build has neither the endpoint nor the code in the page.
+
 ## Protocol compatibility
 
 `installDefineViewHotReload`/`acceptDefineViewHotReload` are a `@statebloom/view/dev` implementation

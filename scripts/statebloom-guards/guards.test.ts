@@ -63,6 +63,82 @@ describe('guard options', () => {
   });
 });
 
+describe('agent-guidance', () => {
+  const budget = (ceiling: number, reason = 'why') => ({
+    'AGENTS.md': 'é\n',
+    'scripts/statebloom-guards/agent-guidance-budget.json': JSON.stringify({
+      'AGENTS.md': { ceiling, reason },
+    }),
+  });
+
+  it('counts bytes, and prints the size and the ceiling of a file that is over', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3))]).status).toBe(0);
+    const over = guard('agent-guidance', ['--root', fixture(budget(2))]);
+    expect(over.status).toBe(1);
+    expect(over.out).toContain('AGENTS.md: 3 bytes, ceiling 2, 1 over');
+  });
+
+  it('does not pass without a reason, or without the file', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3, ''))]).status).toBe(2);
+    const { 'AGENTS.md': _, ...noFile } = budget(3);
+    expect(guard('agent-guidance', ['--root', fixture(noFile)]).status).toBe(2);
+  });
+});
+
+describe('removed-exports', () => {
+  const entry =
+    '**Breaking:** Renamed export: `createCell` from `@statebloom/view` to `signal` from\n  `@statebloom/view`. Migration: call `signal`\n  with the value.';
+  const changelog = `# @statebloom/view\n\n## 0.2.0\n\n### Minor Changes\n\n- abc1234: ${entry}\n\n## 0.1.0\n\nFirst.\n`;
+  const row = {
+    name: 'createCell',
+    importPath: '@statebloom/view',
+    version: '0.2.0',
+    replacement: { name: 'signal', importPath: '@statebloom/view' },
+    migration: 'call `signal` with the value.',
+  };
+  const tree = (rows: object[], files: Record<string, string>) =>
+    fixture({
+      'packages/view/package.json': '{"name":"@statebloom/view","version":"0.2.0"}',
+      'packages/view/removed-exports.json': JSON.stringify(rows),
+      '.changeset/README.md': 'Renamed export: `old` from `@statebloom/view`.',
+      ...files,
+    });
+  const check = (rows: object[], files: Record<string, string>) =>
+    guard('removed-exports', ['--root', tree(rows, files)]);
+  const released = { 'packages/view/CHANGELOG.md': changelog };
+
+  it('passes when every marked export has its row, and with an empty table', () => {
+    expect(check([row], released).out).toContain('OK removed-exports');
+    expect(check([], {}).status).toBe(0);
+  });
+
+  it.each([
+    ['no row', [], 'has no row'],
+    ['a row of another version', [{ ...row, version: '0.3.0' }], '"version" must be "0.2.0"'],
+    ['another replacement', [{ ...row, replacement: undefined }], '"replacement" must be'],
+    ['another migration', [{ ...row, migration: 'Nothing.' }], '"migration" must be'],
+    ['a row no entry marks', [row, { ...row, name: 'other' }], 'no changelog entry'],
+  ])('fails on %s', (_, rows, message) => {
+    const result = check(rows, released);
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain(message);
+  });
+
+  it('reads a pending changeset, whose version is the next one of the package', () => {
+    const pending = {
+      '.changeset/cell.md': `---\n'@statebloom/view': minor\n---\n\n${entry}\n`,
+    };
+    expect(check([], pending).out).toContain('has no row');
+    expect(check([{ ...row, version: '0.3.0' }], pending).status).toBe(0);
+    expect(check([row], pending).out).toContain('later than 0.2.0');
+  });
+
+  it('fails on a mark it cannot read', () => {
+    const unread = changelog.replace('`createCell` from `@statebloom/view` to', 'createCell to');
+    expect(check([], { 'packages/view/CHANGELOG.md': unread }).out).toContain('cannot read');
+  });
+});
+
 describe('design-tokens', () => {
   // The shipped tokens.css: every named z-*/shadow-* utility is compiled against it.
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');

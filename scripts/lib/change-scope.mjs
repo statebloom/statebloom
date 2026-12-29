@@ -27,7 +27,7 @@ const NOT_ON_MACOS = [
   // What the docs search finds on a page is checked on Linux too; the macOS run is there for how
   // Safari treats a clicked result, which the text of a page does not decide.
   /^site\/src\/pages\//,
-  /^packages\/(?:create-statebloom|devtools|store|router|statebloom-lint-preset|template-check|vite-hmr)\//,
+  /^packages\/(?:create-statebloom|devtools|mcp|store|router|statebloom-lint-preset|template-check|vite-hmr)\//,
   /^examples\/(?!gallery\/)[^/]+\//,
   // The screen reader harness, the conformance records and the checks that run on Linux alone.
   /^packages\/ui\/conformance\//,

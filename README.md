@@ -108,6 +108,7 @@ reasons for each.
 | `@statebloom/vite-hmr`       | Vite plugin for state-preserving `defineView` hot reload                           |
 | `create-statebloom`          | Project scaffolder (`npm create statebloom`)                                       |
 | `@statebloom/template-check` | Checks `` html`...` `` templates with `tsc`, on the command line and in the editor |
+| `@statebloom/mcp`            | MCP server with the lookups of `statebloom-help`, for agents without a terminal    |
 | `statebloom-lint-preset`     | oxlint config and ast-grep rules for StateBloom authoring patterns                 |
 
 ## Accessibility features
@@ -216,10 +217,10 @@ pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-int
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 
-Before a release: `pnpm pack:check` and `pnpm pack:check:testing` pack the packages and install the
+Before a release: `pnpm pack:check` packs the packages and installs the
 tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm smoke:create-statebloom` scaffolds and runs a new app.
 
-Publishing: `pnpm release` runs `pnpm pack:check`, stops while a package meant to publish is still
+Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm pack:check`, stops while a package meant to publish is still
 private or depends on a workspace package that will not publish, and only then runs
 `pnpm changeset publish`. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
 

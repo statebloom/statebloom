@@ -1,7 +1,6 @@
 // scripts/lib/scratch-dir-retention.mjs
 //
-// Several gate scripts (`create-statebloom-smoke.mjs`, `statebloom-pack-check.mjs`,
-// `statebloom-testing-pack-check.mjs`) create a scratch directory
+// Two gate scripts (`create-statebloom-smoke.mjs`, `statebloom-pack-check.mjs`) create a scratch directory
 // under `os.tmpdir()` via `mkdtemp`, and on failure preserve it, printing the path so a failed build/bundle can be inspected post-mortem. A failure you cannot
 // inspect costs more than some disk. A later successful run creates and cleans up its own scratch
 // dir and never touches an earlier failure's, and each preserved directory holds a full package

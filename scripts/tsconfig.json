@@ -14,11 +14,19 @@
     "noUncheckedIndexedAccess": false,
     "useUnknownInCatchVariables": false
   },
-  "include": ["**/*.mjs", "**/*.ts", "../benchmarks/**/*.mjs", "../benchmarks/**/*.ts"],
+  "include": [
+    "**/*.mjs",
+    "**/*.ts",
+    "../benchmarks/**/*.mjs",
+    "../benchmarks/**/*.ts",
+    "../packages/testing/lib/*.mjs"
+  ],
   "exclude": [
     "../**/node_modules",
     // The application under test, which benchmarks/tsconfig.json covers and the browser runs.
     "../benchmarks/statebloom",
-    "../benchmarks/interactions/src"
+    "../benchmarks/interactions/src",
+    // Projects of their own, which `eval:agents --check` type-checks with their stack.
+    "../benchmarks/agents/arms"
   ]
 }

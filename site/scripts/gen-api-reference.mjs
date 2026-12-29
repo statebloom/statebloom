@@ -57,7 +57,7 @@ const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one_spectrum_tutorial.md';
 const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 
 // Directory names under packages/; each directory is `@statebloom/<name>`. Every package here gets an
-// API page. `create-statebloom` (a scaffolder with no importable API), `template-check` (a command) and
+// API page. `create-statebloom` (a scaffolder with no importable API), `template-check` and `mcp` (commands) and
 // `statebloom-lint-preset` (an ESLint configuration) are not listed: they export no runtime or type surface to document, and
 // the API index says so.
 const PACKAGES = [

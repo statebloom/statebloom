@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "statebloom": {
+      "command": "node",
+      "args": ["node_modules/@statebloom/mcp/bin/statebloom-mcp.mjs"]
+    }
+  }
+}

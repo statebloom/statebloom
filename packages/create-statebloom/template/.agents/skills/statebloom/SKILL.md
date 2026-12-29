@@ -7,7 +7,7 @@ description: Build user interfaces with StateBloom (@statebloom/view, @statebloo
 
 StateBloom builds user interfaces from standard custom elements written in TypeScript, rendered with `lit-html` templates and kept up to date by signals. It has no virtual DOM, JSX or compiler step, so habits from other frameworks often type-check and still do the wrong thing. This skill is written by hand, except for its `generated:` regions, which are stamped from the export index of the installed `@statebloom/view` when StateBloom is released. It ships inside `@statebloom/view`, so it matches the installed version. Full documentation: https://docs.statebloom.dev/
 
-Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline.
+Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline. When `tsc` says that a StateBloom module does not export a name, ask for that name too: the command says which release removed or renamed it and what to use now.
 
 The root of `@statebloom/view` has the core: components, signals and templates. Its other exports are on named subpaths, such as `@statebloom/view/async`. `statebloom-help` prints the import statement of each name.
 
@@ -114,8 +114,10 @@ Each row is a need StateBloom already covers: read the guide, copy the shape of 
 
 ## Accessibility rules
 
-Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself, keyboard
-and focus in a real browser.
+Type checks, lint and an axe scan cannot tell whether these hold. `npx --no -- statebloom-verify --browser` proves a
+part: Tab and Shift+Tab reach every control, leave it and show where focus is, and what a button, menu or select
+opens takes focus, closes with Escape and gives focus back. It presses no other key inside a control, submits no
+form and judges no name. Check the rest yourself, keyboard and focus in a real browser.
 
 - **Names.** Every control, composite widget and dialog has an accessible name. Use visible text or a
   `<label>`; use `aria-label` or `aria-labelledby` where no `<label>` or own text names it. The name

@@ -7,7 +7,9 @@
 //      nothing to check. Then the conformance gate (`releaseFindings` in
 //      scripts/conformance/evidence.mjs): every gallery section has a complete conformance record
 //      whose review and screen reader entries were made against the sources being released, and no
-//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval;
+//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval. Then the
+//      changeset gate (`pendingChangesetFindings`): no changeset is pending, since a publish with one
+//      ships its change under a version whose changelog does not have it;
 //   1. `pnpm run pack:check` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still
@@ -45,7 +47,8 @@
 //
 // `pnpm release --dry-run` publishes nothing. Step 0 does not stop it. Step 2 fails on closure and
 // unlisted-package findings and lists, without failing, what blocks a real publish: each package
-// still `"private": true`, and a repository, ref or conformance record step 0 would refuse. Step 3
+// still `"private": true`, and a repository, ref, conformance record or pending changeset step 0
+// would refuse. Step 3
 // becomes `pnpm publish --dry-run` for each package in `PUBLIC_PACKAGES`, in that order, from its
 // directory, with lifecycle scripts off: it packs the output step 1 built exactly as the publish
 // would (`workspace:` specifiers rewritten, which `npm publish` would not do) and prints each
@@ -62,13 +65,14 @@ import { fileURLToPath } from 'node:url';
 import { readEvidence, releaseFindings as conformanceFindings } from './conformance/evidence.mjs';
 import {
   packedReleases,
+  pendingChangesetFindings,
   PUBLIC_PACKAGES,
   publishSourceFindings,
   readWorkspaceManifests,
   releaseArguments,
   releaseCheck,
 } from './lib/statebloom-publish.mjs';
-import { starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
+import { readChangesets, starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -145,6 +149,13 @@ function main() {
     return 1;
   }
 
+  const pending = pendingChangesetFindings(readChangesets(repoRoot).map(({ file }) => file));
+  if (pending.length > 0 && !dryRun) {
+    console.error('\n[release] FAILED at step "changesets"; nothing was built or published:');
+    for (const finding of pending) console.error(`  - ${finding}`);
+    return 1;
+  }
+
   if (mode.mode === 'publish-packed') return publishPacked(resolve(mode.dir));
 
   if (!run('pnpm', ['run', 'pack:check'])) {
@@ -192,7 +203,7 @@ function main() {
   }
   const count = PUBLIC_PACKAGES.length;
   console.log(`\n[release] dry run passed for ${count} packages; nothing was published.`);
-  const blockers = [...blocksPublish, ...sourceFindings, ...staleEvidence];
+  const blockers = [...blocksPublish, ...sourceFindings, ...staleEvidence, ...pending];
   if (blockers.length > 0) {
     console.log('[release] each of these blocks a real publish:');
     for (const blocker of blockers) console.log(`  - ${blocker}`);

@@ -118,11 +118,11 @@ function graph(name: string | undefined): DevSnapshotNode[] {
  * logs of the stores that `installStatebloomDevtools()` was given. Safe to serialise. Development only: a
  * production build has no signal graph and measures no renders.
  *
- * The renders are measured from `installStatebloomDevtools()` or {@link installRuntimeProfiler} on. In the page
- * of a Vite dev server, a tool that evaluates code there calls it like this:
+ * The renders are measured from `installStatebloomDevtools()` or {@link installRuntimeProfiler} on. In a page of a
+ * Vite dev server with the plugin of `@statebloom/vite-hmr`, a tool that evaluates code calls it like this:
  *
  * ```ts
- * const { devSnapshot } = await import('/@id/@statebloom/view/dev');
+ * const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');
  * await devSnapshot({ signal: 'count' });
  * ```
  */

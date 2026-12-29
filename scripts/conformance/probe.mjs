@@ -19,12 +19,11 @@
 //   letters     whether single letters typed with nothing focused change the page (2.1.4)
 //   overlays    for each `data-gallery-open` trigger, the tree of what it opens
 import { chromium } from '@playwright/test';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { installContrast, markContrasts } from '../lib/gallery-contrast.mjs';
+import { startStaticServer, stopStaticServer } from '../lib/static-server.mjs';
 import { pressedControls } from './pressed.mjs';
 import { sectionIds } from './records.mjs';
 
@@ -40,7 +39,6 @@ const THEMES = [
   'macchiato',
   'mocha',
 ];
-const TYPES = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript' };
 const USAGE = 'Usage: node scripts/conformance/probe.mjs [--section <id>[,<id>...]]';
 
 /* oxlint-disable no-undef -- these functions run inside the page */
@@ -136,27 +134,6 @@ const inPage = {
     document.body.children.length,
 };
 /* oxlint-enable no-undef */
-
-async function serve() {
-  const server = createServer(async (request, response) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    const file = normalize(join(DIST, pathname));
-    try {
-      if (!file.startsWith(DIST + sep)) throw new Error('outside');
-      const body = await readFile(file);
-      response.writeHead(200, {
-        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      });
-      response.end(body);
-    } catch {
-      response.writeHead(404).end();
-    }
-  });
-  await new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve(undefined));
-  });
-  return server;
-}
 
 /** Operates the trigger of an overlay from the keyboard, as its `data-gallery-open` value says. */
 async function openFrom(page, trigger) {
@@ -261,7 +238,7 @@ if (unknown.length > 0) {
   console.error(`Unknown section ${unknown.join(', ')}.\n${USAGE}`);
   process.exit(2);
 }
-const server = await serve();
+const server = await startStaticServer(DIST);
 const browser = await chromium.launch();
 try {
   const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
@@ -270,6 +247,5 @@ try {
   console.log(JSON.stringify({ browser: browser.version(), sections }, null, 1));
 } finally {
   await browser.close();
-  server.closeAllConnections();
-  server.close();
+  await stopStaticServer(server);
 }

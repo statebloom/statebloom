@@ -295,8 +295,72 @@ that opens on interaction, other routes and views, and the wording of alt text a
 An `ok` does not cover them.
 
 `npm run verify -- --browser` adds a last step that loads the dev server in Chromium through
-Playwright, with the same console checks and an axe scan that includes contrast. Install it first:
-`npm install -D @playwright/test` and `npx --no playwright install chromium`.
+Playwright, with the same console checks and an axe scan that includes contrast. On each page of the
+router it also walks Tab and Shift+Tab through every control, opens each overlay from the keyboard, scans
+it, closes it with Escape and checks where focus went. It blocks requests that would change something on
+your server. The report names what it opened and what it could not, and its list of checks by hand gets
+shorter by what it covered. Install it first: `npm install -D @playwright/test` and
+`npx --no playwright install chromium`.
+
+## Review a change: `npm run contract`
+
+`npm run contract` lists the attributes, properties and events of each `defineView` element in `src/`.
+`npm run contract -- --base origin/main` lists what a branch changed in them: the tags, attributes, properties and
+events that were added, changed or removed. With `--fail-on-removed` it fails when something is gone that another
+file, or another application, may still use.
+
+On GitHub, this workflow writes both reports in a comment on each pull request, and updates the comment on each push:
+
+`````yaml
+# .github/workflows/review.yml
+name: Review
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the base branch, to compare with
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Report
+        env:
+          BASE: origin/${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}
+        run: |
+          status=0
+          {
+            echo '### Elements'
+            echo '````'
+            npm run --silent contract -- --base "$BASE" --fail-on-removed || status=1
+            echo '````'
+            echo '### Verify'
+            echo '````'
+            npm run --silent verify || status=1
+            echo '````'
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PULL_REQUEST" --edit-last --create-if-none --body-file report.md
+          exit "$status"
+`````
+
+A pull request from a fork gets no comment, because its token can only read. There the last command fails, and
+the report is in the summary of the run. Leave `--fail-on-removed` out if a removal should not fail the check.
+
+## Coding agents
+
+`AGENTS.md` and the skill in `.agents/skills/statebloom` tell a coding agent how this project works.
+`statebloom-mcp`, from `@statebloom/mcp`, gives an agent without a terminal the lookups of `statebloom-help`: an
+export's signature and import path, and the rewrite for a diagnostic code. `.mcp.json` configures it for Claude
+Code and `.vscode/mcp.json` for VS Code; both ask before they start it. It reads the installed packages only and
+needs no network.
 
 ## Editor setup and template diagnostics
 
@@ -351,7 +415,7 @@ trust the project. LSP4IJ reads `.lsp4ij/lsp/statebloom-template-check/template.
 findings while you type. It needs `node` on your `PATH`. JetBrains IDEs also complete StateBloom's own
 elements from the `web-types.json` the packages ship.
 
-**Other editors.** `npx --no statebloom-template-check --lsp` is a language server for the TypeScript files
+**Other editors.** `npx --no -- statebloom-template-check --lsp` is a language server for the TypeScript files
 of this project. The output of the command without `--lsp` has the form `tsc` uses, for an editor that
 reads errors from a command.
 

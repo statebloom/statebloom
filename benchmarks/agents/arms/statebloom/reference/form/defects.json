@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/signup-page.ts",
+    "find": "      if (Object.keys(found).length > 0) return;\n",
+    "replace": "",
+    "fails": "blocks-an-invalid-form"
+  },
+  {
+    "file": "src/signup-page.ts",
+    "find": "host.querySelector<HTMLElement>(`[name=\"${first}\"]`)?.focus();",
+    "replace": "host.querySelector<HTMLElement>(`[name=\"${first}\"]`)?.blur();",
+    "fails": "moves-focus-to-the-first-wrong-field"
+  }
+]

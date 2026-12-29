@@ -15,6 +15,7 @@
     "test-results/",
     "coverage/",
     "benchmarks/results/",
+    "benchmarks/agents/results/",
     "site/",
     "packages/*/pre-upgrade.css",
     "packages/*/jsx/"

@@ -2,22 +2,24 @@
 // and formats the ladder's result. No I/O, so every rung's reading of its tool is unit-tested
 // against captured output (report.test.ts); cli.ts owns the processes and files.
 
+import type { Finding as SharedFinding } from './finding.js';
+
 /** The rungs, in the order the ladder climbs them. */
 export type RungName = 'typecheck' | 'template' | 'lint' | 'boot' | 'a11y' | 'browser';
 
 /** `not-run`: an earlier rung failed. `skipped`: the rung's tool is not installed or not asked for. */
 export type RungStatus = 'fail' | 'not-run' | 'pass' | 'skipped';
 
-/** One problem a rung found, with the change that removes it. */
-export interface Finding {
-  readonly fix: string;
+/** A finding of a rung, with the place that the text report prints. */
+export interface Finding extends SharedFinding {
   /** `file:line`, a module, or a CSS selector; absent when the problem has no single place. */
   readonly location?: string;
-  readonly message: string;
 }
 
 export interface RungResult {
   readonly findings: readonly Finding[];
+  /** For the accessibility areas this rung exercised: what is left to a person, or null for nothing. */
+  readonly handChecks?: Partial<Readonly<Record<HandArea, HandCheck | null>>>;
   readonly name: RungName;
   /** Advice that does not fail the rung (lint warnings, console warnings without a code). */
   readonly notes: readonly string[];
@@ -25,6 +27,8 @@ export interface RungResult {
   readonly notExercised: readonly string[];
   /** The command that reproduces the rung on its own; empty when its tool is not installed. */
   readonly rerun: string;
+  /** What `devSnapshot()` of `@statebloom/view/dev` returned in the booted page. */
+  readonly snapshot?: unknown;
   readonly status: RungStatus;
 }
 
@@ -44,6 +48,8 @@ export function fixForCode(code: string, lookup: HelpLookup): string {
 // --- typecheck: tsc --------------------------------------------------------------------------
 
 const TSC_HINTS: Readonly<Record<string, string>> = {
+  TS2305:
+    'Import a name the module exports. For a StateBloom module, `npx --no statebloom-help <name>` says where the name is or what replaced it.',
   TS2304: 'Import or declare the name, or correct its spelling.',
   TS2307: 'Install the package, or correct the import path.',
   TS2322: 'Make the value and the declared type agree.',
@@ -51,6 +57,8 @@ const TSC_HINTS: Readonly<Record<string, string>> = {
   TS2345: 'Pass an argument of the parameter type, or widen the parameter.',
   TS2551: 'Use the property name the type declares (TypeScript suggests one above).',
   TS2552: 'Import or declare the name, or use the one TypeScript suggests.',
+  TS2724:
+    'Import the name TypeScript suggests. For a StateBloom module, `npx --no statebloom-help <name>` says where the name is or what replaced it.',
   TS6133: 'Remove the unused declaration, or use it.',
   TS7006: 'Give the parameter a type.',
 };
@@ -59,11 +67,15 @@ const TSC_HINTS: Readonly<Record<string, string>> = {
 export function parseTscOutput(output: string): Finding[] {
   const findings: Finding[] = [];
   for (const line of output.split('\n')) {
-    const located = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(line.trim());
+    const located = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line.trim());
     const bare = located === null ? /^error (TS\d+): (.*)$/.exec(line.trim()) : null;
     if (located !== null) {
-      const [, file = '', row = '', code = '', message = ''] = located;
+      const [, file = '', row = '', column = '', code = '', message = ''] = located;
       findings.push({
+        code,
+        column: Number(column),
+        file,
+        line: Number(row),
         location: `${file}:${row}`,
         message: `${code}: ${message}`,
         fix: TSC_HINTS[code] ?? 'Correct the code at this location.',
@@ -71,6 +83,7 @@ export function parseTscOutput(output: string): Finding[] {
     } else if (bare !== null) {
       const [, code = '', message = ''] = bare;
       findings.push({
+        code,
         message: `${code}: ${message}`,
         fix: TSC_HINTS[code] ?? 'Correct tsconfig.json or the file it names.',
       });
@@ -81,42 +94,20 @@ export function parseTscOutput(output: string): Finding[] {
 
 // --- template: statebloom-template-check -------------------------------------------------------
 
-const TEMPLATE_HINTS: Readonly<Record<string, string>> = {
-  'bare-signal-read': 'Write ${count()} instead of ${count}: call the signal to read its value.',
-  'missing-import':
-    'Import the module that registers this element in the file whose template renders it.',
-  unchecked: 'Annotate the template function with the TemplateResult type of @statebloom/view.',
-  'unknown-attribute':
-    'Use an attribute the element declares, or bind a property instead with .name=${value}.',
-  'unknown-event':
-    'Listen for an event the element declares (check the spelling), or add an event of your own to ' +
-    'HTMLElementEventMap.',
-  'unknown-property':
-    'Use a property the element declares, or declare it in its props or properties.',
-  'unknown-tag':
-    'Correct the tag name, or register the element with defineView({ tag }) at the top level of a ' +
-    'module. Declare the tag of any other element on HTMLElementTagNameMap.',
-  'wrong-type': 'Bind a value of the type the attribute, property or event accepts.',
-};
-
-/** Each `file(line,column): error rule: message` of `statebloom-template-check`, with the lines after it. */
-export function parseTemplateOutput(output: string): Finding[] {
-  const findings: { fix: string; location: string; message: string }[] = [];
-  for (const line of output.split(/\r?\n/)) {
-    const found = /^(.+?)\((\d+),\d+\): error ([a-z-]+): (.*)$/.exec(line);
-    if (found !== null) {
-      const [, file = '', row = '', rule = '', message = ''] = found;
-      findings.push({
-        location: `${file}:${row}`,
-        message: `${rule}: ${message}`,
-        fix: TEMPLATE_HINTS[rule] ?? 'Correct the template binding at this line.',
-      });
-    } else if (/^\s+\S/.test(line)) {
-      const last = findings.at(-1);
-      if (last !== undefined) last.message += `\n${line}`;
-    }
+/** The findings of `statebloom-template-check --json`, each with the fix it names. Returns `undefined` when the
+ * output is not its document (the check itself failed). */
+export function parseTemplateJson(stdout: string): Finding[] | undefined {
+  let document: { findings?: readonly SharedFinding[] };
+  try {
+    document = JSON.parse(stdout) as { findings?: readonly SharedFinding[] };
+  } catch {
+    return undefined;
   }
-  return findings;
+  return document.findings?.map((finding) => ({
+    ...finding,
+    location: `${finding.file}:${finding.line}`,
+    message: `${finding.rule}: ${finding.message}`,
+  }));
 }
 
 // --- lint: oxlint ------------------------------------------------------------------------------
@@ -127,14 +118,18 @@ export function parseOxlintUnix(output: string): { errors: Finding[]; warnings: 
   const errors: Finding[] = [];
   const warnings: string[] = [];
   for (const line of output.split('\n')) {
-    const match = /^(.+?):(\d+):\d+: (.*) \[(Error|Warning)\/(.+)\]$/.exec(line.trim());
+    const match = /^(.+?):(\d+):(\d+): (.*) \[(Error|Warning)\/(.+)\]$/.exec(line.trim());
     if (match === null) continue;
-    const [, file = '', row = '', message = '', severity = '', rule = ''] = match;
+    const [, file = '', row = '', column = '', message = '', severity = '', rule = ''] = match;
     if (severity === 'Warning') {
       warnings.push(`${file}:${row} ${message} (${rule})`);
       continue;
     }
     errors.push({
+      column: Number(column),
+      file,
+      line: Number(row),
+      rule,
       location: `${file}:${row}`,
       message: `${rule}: ${message}`,
       fix: `Change the line so ${rule} no longer reports it; \`npx --no oxlint .\` prints the rule's help.`,
@@ -149,7 +144,7 @@ interface AstGrepMatch {
   readonly file?: string;
   readonly message?: string;
   readonly note?: string | null;
-  readonly range?: { readonly start?: { readonly line?: number } };
+  readonly range?: { readonly start?: { readonly column?: number; readonly line?: number } };
   readonly ruleId?: string; // parse-once-exempt: the name of an ast-grep rule, printed only
   readonly severity?: string;
 }
@@ -170,7 +165,8 @@ export function parseAstGrepJson(
   const errors: Finding[] = [];
   const warnings: string[] = [];
   for (const match of matches as AstGrepMatch[]) {
-    const location = `${match.file ?? '?'}:${(match.range?.start?.line ?? 0) + 1}`;
+    const { column, line = 0 } = match.range?.start ?? {};
+    const location = `${match.file ?? '?'}:${line + 1}`;
     const text = (match.message ?? match.ruleId ?? 'lint finding').replaceAll(/\s+/g, ' ').trim();
     // A rule with no SB code is named by its id, so the reader can find the rule that fired.
     const message =
@@ -183,6 +179,10 @@ export function parseAstGrepJson(
       const base =
         code === undefined ? 'Rewrite the code as the message says.' : fixForCode(code, lookup);
       errors.push({
+        ...(code === undefined ? {} : { code }),
+        ...(column === undefined ? {} : { column: column + 1 }),
+        ...(match.file === undefined ? {} : { file: match.file, line: line + 1 }),
+        ...(match.ruleId === undefined ? {} : { rule: match.ruleId }),
         location,
         message,
         fix: note === undefined || note === '' ? base : `${base} ${note}`,
@@ -251,7 +251,11 @@ export function consoleFindings(
     const times = count > 1 ? ` (${count} times)` : '';
     const code = SB_CODE.exec(entry.text)?.[1];
     if (code !== undefined) {
-      findings.push({ message: `${firstLine(entry.text)}${times}`, fix: fixForCode(code, lookup) });
+      findings.push({
+        code,
+        message: `${firstLine(entry.text)}${times}`,
+        fix: fixForCode(code, lookup),
+      });
     } else if (entry.level === 'error') {
       findings.push({
         message: `console.error while the app started: ${firstLine(entry.text)}${times}`,
@@ -271,6 +275,7 @@ export function bootFindings(
   lookup: HelpLookup
 ): { findings: Finding[]; notes: string[]; notExercised: string[] } {
   const findings: Finding[] = report.loadErrors.map(({ src, error }) => ({
+    file: src.replace(/^\//, '').replace(/\?.*$/, ''),
     location: src,
     message: `loading ${src} threw: ${firstLine(error)}`,
     fix: 'Fix the error this module throws while it loads; its stack is in the line above.',
@@ -287,6 +292,8 @@ export function bootFindings(
   for (const tag of report.unregistered) {
     if (reported.includes(`<${tag}>`) && reported.includes('[SB101]')) continue;
     findings.push({
+      code: 'SB101',
+      selector: tag,
       location: `<${tag}>`,
       message: `[SB101] <${tag}> is in the page, and no custom element is registered for it.`,
       fix: fixForCode('SB101', lookup),
@@ -320,8 +327,11 @@ export function axeFindings(violations: readonly AxeViolation[]): Finding[] {
       groups.length === 0
         ? `${violation.help}.`
         : groups.map((group) => `${group.label}: ${group.steps.join('; ')}.`).join(' ');
+    const selector = violation.nodes.map((node) => node.target).join(', ');
     return {
-      location: violation.nodes.map((node) => node.target).join(', '),
+      rule: violation.id,
+      selector,
+      location: selector,
       message: `axe ${violation.id}: ${violation.help}`,
       fix: `${how} See ${violation.helpUrl}`,
     };
@@ -337,15 +347,88 @@ const STATUS_LABEL: Readonly<Record<RungStatus, string>> = {
   skipped: 'skip',
 };
 
-/** The accessibility checks no rung makes, each with the check to do by hand. Printed on every run,
- * so `ok` is never read as covering them. */
-const UNEXERCISED_A11Y: readonly string[] = [
-  'a11y: keyboard operation beyond what your own tests drive. By hand: use every control with Tab, Shift+Tab, Enter, Space, Escape and the arrow keys, and no mouse.',
-  'a11y: focus order and visible focus. By hand: Tab through the page; focus must show on every stop, follow the reading order and never get stuck.',
-  'a11y: dialogs, menus and other content that opens on interaction. By hand: open each, check that focus moves in, Escape closes it and focus returns, and scan it while open.',
-  'a11y: routes, views and states other than the one index.html boots into. By hand: visit each and scan it with an accessibility checker.',
-  'a11y: whether alt text and accessible names say the right thing. By hand: compare each with what the image shows or the control does.',
-];
+/** An accessibility check that no rung makes, and how a person makes it. */
+export interface HandCheck {
+  readonly area: string;
+  readonly check: string;
+}
+
+export type HandArea = 'focus' | 'keyboard' | 'overlays' | 'routes' | 'wording';
+
+/** Listed on every run but where a rung says what it left, so `ok` is never read as covering them. */
+const UNEXERCISED_A11Y: Readonly<Record<HandArea, HandCheck>> = {
+  keyboard: {
+    area: 'keyboard operation beyond what your own tests drive',
+    check:
+      'use every control with Tab, Shift+Tab, Enter, Space, Escape and the arrow keys, and no mouse.',
+  },
+  focus: {
+    area: 'focus order and visible focus',
+    check:
+      'Tab through the page; focus must show on every stop, follow the reading order and never get stuck.',
+  },
+  overlays: {
+    area: 'dialogs, menus and other content that opens on interaction',
+    check:
+      'open each, check that focus moves in, Escape closes it and focus returns, and scan it while open.',
+  },
+  routes: {
+    area: 'routes, views and states other than the one index.html boots into',
+    check: 'visit each and scan it with an accessibility checker.',
+  },
+  wording: {
+    area: 'whether alt text and accessible names say the right thing',
+    check: 'compare each with what the image shows or the control does.',
+  },
+};
+
+/**
+ * What the browser rung leaves to a person. A walk shows that focus is visible and never stuck; it cannot tell
+ * whether the order makes sense, nor press the keys that work inside a control. So the first area only shrinks.
+ */
+export function handChecksAfter(done: {
+  /** The app has a route table, whose pages were visited. */
+  readonly hasRoutes: boolean;
+  /** Every overlay that a Tab stop of a visited page opens was opened and closed. */
+  readonly overlays: boolean;
+  /** Tab and Shift+Tab went through every visited page. */
+  readonly walked: boolean;
+}): NonNullable<RungResult['handChecks']> {
+  return {
+    ...(done.walked
+      ? {
+          focus: null,
+          keyboard: {
+            area: 'the keys inside each control, and whether the Tab order makes sense',
+            check:
+              'use every control with Space, Enter and the arrow keys, and no mouse; Tab must follow the reading order.',
+          },
+        }
+      : {}),
+    ...(done.overlays ? { overlays: null } : {}),
+    ...(done.hasRoutes
+      ? {
+          routes: {
+            area: 'views and states that the visited pages show only later, such as an empty, a loading or a failed one',
+            check: 'bring each about and scan it with an accessibility checker.',
+          },
+        }
+      : {}),
+  };
+}
+
+/** What is left to a person after a run. */
+function handChecksOf(results: readonly RungResult[]): HandCheck[] {
+  const exercised: RungResult['handChecks'] = Object.assign(
+    {},
+    ...results.map(({ handChecks }) => handChecks)
+  );
+  return Object.entries(UNEXERCISED_A11Y).flatMap(([area, whole]) => {
+    const left = exercised?.[area as HandArea];
+    if (left === undefined) return [whole];
+    return left === null ? [] : [left];
+  });
+}
 
 /** The printed report: one line per rung, each finding with its fix under the failing rung, then
  * what was not exercised, then a one-line verdict. */
@@ -372,10 +455,56 @@ export function formatReport(results: readonly RungResult[]): string[] {
   for (const result of results) {
     for (const item of result.notExercised) lines.push(`  - ${item}`);
   }
-  for (const item of UNEXERCISED_A11Y) lines.push(`  - ${item}`);
+  for (const { area, check } of handChecksOf(results))
+    lines.push(`  - a11y: ${area}. By hand: ${check}`);
   lines.push(
     '',
     failed === undefined ? 'statebloom-verify: ok' : `statebloom-verify: failed at ${failed.name}`
   );
   return lines;
+}
+
+/** One rung in a {@link VerifyDocument}. */
+export interface VerifyStep {
+  readonly findings: readonly SharedFinding[];
+  readonly name: RungName;
+  readonly notes: readonly string[];
+  readonly notExercised: readonly string[];
+  /** Absent when the rung did not run or its tool is not installed. */
+  readonly rerun?: string;
+  readonly status: RungStatus;
+}
+
+/** What `statebloom-verify --json` prints. README.md, "JSON output", documents it. */
+export interface VerifyDocument {
+  /** The first rung that failed; absent when none did. */
+  readonly failedAt?: RungName;
+  readonly handChecks: readonly HandCheck[];
+  readonly ok: boolean;
+  /** What `devSnapshot()` of `@statebloom/view/dev` returned in the page of a browser run. */
+  readonly snapshot?: unknown;
+  readonly steps: readonly VerifyStep[];
+  /** Changes when a field is removed or changes its meaning. */
+  readonly version: 1;
+}
+
+/** The same results as {@link formatReport}, as data. */
+export function toVerifyDocument(results: readonly RungResult[]): VerifyDocument {
+  const failed = results.find((result) => result.status === 'fail');
+  const snapshot = results.find((result) => result.snapshot !== undefined)?.snapshot;
+  return {
+    version: 1,
+    ok: failed === undefined,
+    ...(failed === undefined ? {} : { failedAt: failed.name }),
+    steps: results.map(({ findings, name, notes, notExercised, rerun, status }) => ({
+      name,
+      status,
+      ...(rerun === '' ? {} : { rerun }),
+      findings: findings.map(({ location: _text, ...finding }) => finding),
+      notes,
+      notExercised,
+    })),
+    handChecks: handChecksOf(results),
+    ...(snapshot === undefined ? {} : { snapshot }),
+  };
 }
