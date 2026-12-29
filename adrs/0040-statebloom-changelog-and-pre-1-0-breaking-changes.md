@@ -149,7 +149,7 @@ Alternatives:
 
 ## Consequences
 
-- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `store`, `observe`, `router`,
+- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `mcp`, `store`, `observe`, `router`,
   `template-check`, `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry

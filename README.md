@@ -108,6 +108,7 @@ reasons for each.
 | `@statebloom/vite-hmr`       | Vite plugin for state-preserving `defineView` hot reload                           |
 | `create-statebloom`          | Project scaffolder (`npm create statebloom`)                                       |
 | `@statebloom/template-check` | Checks `` html`...` `` templates with `tsc`, on the command line and in the editor |
+| `@statebloom/mcp`            | MCP server with the lookups of `statebloom-help`, for agents without a terminal    |
 | `statebloom-lint-preset`     | oxlint config and ast-grep rules for StateBloom authoring patterns                 |
 
 ## Accessibility features

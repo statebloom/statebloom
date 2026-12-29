@@ -373,6 +373,19 @@ describe('create-statebloom publish readiness', () => {
     expect(existsSync(join(REPO_ROOT, 'packages/create-statebloom/template/.claude'))).toBe(false);
   });
 
+  it('configures the MCP server at the bin of a package the project installs', () => {
+    const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
+    const template = 'packages/create-statebloom/template';
+    const { bin, name } = read('packages/mcp/package.json');
+    const server = {
+      args: [`node_modules/${name}/${bin['statebloom-mcp'].replace('./', '')}`],
+      command: 'node',
+    };
+    expect(read(`${template}/.mcp.json`).mcpServers.statebloom).toEqual(server);
+    expect(read(`${template}/.vscode/mcp.json`).servers.statebloom).toMatchObject(server);
+    expect(read(`${template}/package.json`).devDependencies).toHaveProperty([name]);
+  });
+
   it('prints next steps for the package manager that launched it', () => {
     expect(detectPackageManager('pnpm/11.13.1 npm/? node/v24.4.0 darwin arm64')).toBe('pnpm');
     expect(detectPackageManager('yarn/4.9.0 npm/? node/v24.4.0')).toBe('yarn');

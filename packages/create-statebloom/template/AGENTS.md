@@ -4,7 +4,7 @@ This file is generated from the StateBloom documentation.
 
 It covers a few of StateBloom's load-bearing authoring rules, for quick reference while writing code in this project. For anything not covered here, see the canonical docs: https://docs.statebloom.dev/
 
-Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline.
+Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline. Without a terminal, ask the tools of the MCP server `statebloom`.
 
 For a reading order, a planning step, a map of what the framework already handles and a closing checklist, use the StateBloom skill: `.agents/skills/statebloom/SKILL.md`.
 
