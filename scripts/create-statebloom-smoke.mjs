@@ -21,10 +21,10 @@
 //
 // Steps: build -> pack, then for each project: scaffold -> pin-tarballs -> install -> strict-layout ->
 // typecheck -> lint -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot. The minimal
-// project also has template-diagnostics, planted mistakes in verify, and hmr-browser: they check the
-// tools both projects share, on the smaller one. The application then follows the docs page "From a
-// brand to an app" with the files that page prints (site/brand-guide/): guide-theme -> guide-edits ->
-// guide-verify -> guide-build -> guide-preview.
+// project also has lint-rules, template-diagnostics, planted mistakes in verify, and hmr-browser:
+// they check the tools both projects share, on the smaller one. The application then follows the docs
+// page "From a brand to an app" with the files that page prints (site/brand-guide/): guide-theme ->
+// guide-edits -> guide-verify -> guide-build -> guide-preview.
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
@@ -369,6 +369,53 @@ async function templateDiagnosticsCheck(projectDir) {
   }
 }
 
+const LINT_SEED_PATH = 'src/lint-seed.ts';
+const LINT_SEED_HTML = "import { html } from '@statebloom/view';\n";
+
+// One mistake per security rule of statebloom-lint-preset, and the code `npm run lint` must report.
+// Each passes oxlint and statebloom-templates, so ast-grep, the last step, is what fails.
+const LINT_SEEDS = [
+  {
+    code: 'SB210',
+    seed: `${LINT_SEED_HTML}export const view = html\`<button type="button" onclick=\${'save()'}>Save</button>\`;\n`,
+  },
+  {
+    code: 'SB211',
+    seed: `${LINT_SEED_HTML}export const view = html\`<div .innerHTML=\${'<b>new</b>'}></div>\`;\n`,
+  },
+  {
+    code: 'SB212',
+    seed: `${LINT_SEED_HTML}export const view = html\`<script src=\${'/widget.js'}></script>\`;\n`,
+  },
+  {
+    code: 'SB213',
+    seed: "export { unsafeHTML } from 'lit-html/directives/unsafe-html.js';\n",
+  },
+];
+
+/** `npm run lint` fails on each mistake of `LINT_SEEDS` and names its code. The planted file is
+ * removed after each one, pass or fail. */
+async function lintRulesCheck(projectDir) {
+  for (const { code, seed } of LINT_SEEDS) {
+    console.log(`\n[lint-rules] planted mistake for ${code}`);
+    const path = join(projectDir, LINT_SEED_PATH);
+    try {
+      await writeFile(path, seed, 'utf8');
+      const result = spawnSync('pnpm', ['run', 'lint'], { cwd: projectDir, encoding: 'utf8' });
+      if (result.error) throw result.error;
+      const output = `${result.stdout}${result.stderr}`;
+      process.stdout.write(output);
+      if (result.status === 0 || !output.includes(`[${code}]`)) {
+        throw new Error(
+          `pnpm run lint exited ${result.status} on the ${code} seed without ${code}`
+        );
+      }
+    } finally {
+      await rm(path, { force: true });
+    }
+  }
+}
+
 const VERIFY_SEED_PATH = 'src/verify-seed.ts';
 const withBeforeClose = (tag, markup) => (html) => html.replace(`</${tag}>`, `${markup}</${tag}>`);
 
@@ -628,6 +675,9 @@ async function checkProject(projectDir, project, onStep) {
   // see the scaffold without the planted fixtures; templateDiagnosticsCheck removes them on the way
   // out. The fixtures are the code of the minimal project's README.
   if (project.minimal) {
+    onStep('lint-rules');
+    await lintRulesCheck(projectDir);
+
     onStep('template-diagnostics');
     await templateDiagnosticsCheck(projectDir);
   }
