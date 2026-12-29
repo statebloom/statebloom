@@ -1,6 +1,6 @@
 # ADR-0047: Apache-2.0, a sign-off for contributions, and a name that is not licensed
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Scope: the license of every package, the terms of a contribution, and the use of the name.
 - Related: [CONTRIBUTING.md](../CONTRIBUTING.md) (the steps for a contributor), [LICENSE](../LICENSE) and
