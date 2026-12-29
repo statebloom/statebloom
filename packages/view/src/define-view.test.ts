@@ -6,6 +6,7 @@
 // `define-view-render.test.ts`, `define-view-content.test.ts`, `define-view-cleanup.test.ts` and
 // `define-view-channels.test.ts`.
 import { afterEach, describe, expect, it } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
 import { signal } from './signals.js';
@@ -216,12 +217,12 @@ describe('defineView', () => {
       el.remove();
       // The reconnect retries the swapped-in `state()` (the instance never derived it), which
       // throws again; neither attempt leaves a controller behind to be acquired.
-      expect(() => surfaceReactionErrors(() => document.body.append(el))).toThrow('bad swap');
+      expect(containedErrors(() => document.body.append(el))).toMatchObject([
+        { message: 'bad swap' },
+      ]);
       expect(connects).toBe(0);
-      // Once the edit is fixed, the next reconnect attaches exactly one controller.
+      // The edit that fixes it reaches the element, with exactly one controller.
       expect(applyDefineViewHotUpdate(tag, makeOpts(false)).kind).toBe('swapped');
-      el.remove();
-      document.body.append(el);
       expect(connects).toBe(1);
     } finally {
       uninstallDefineViewHotReload();

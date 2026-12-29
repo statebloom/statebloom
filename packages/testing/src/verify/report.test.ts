@@ -19,6 +19,7 @@ import type { BootReport, HelpLookup, RungResult } from './report.js';
 const REWRITES: Readonly<Record<string, string>> = {
   SB101:
     'Call defineView({ tag, ... }) or defineElement(tag, Class) for the tag, and import the module that does.',
+  SB107: 'Fix what template() or state() threw.',
   SB201: 'Write ${count()} instead of ${count}: call the signal to read its value.',
   SB203:
     'Read the signal inside computed(), effect(), template() or a returned closure, or wrap a deliberate snapshot in untrack() or .peek().',
@@ -189,6 +190,22 @@ describe('boot rung', () => {
       {
         message: `${SB203} (2 times)`,
         fix: `${REWRITES.SB203} \`npx --no statebloom-help SB203\` prints the details.`,
+      },
+    ]);
+  });
+
+  it('fails on a render error that an element contained, though nothing was thrown', () => {
+    const SB107 =
+      '[SB107] <task-row>: its render threw, so the element shows nothing: TypeError: x is null See: https://docs.statebloom.dev/diagnostics/#render-error-contained.';
+    const report = {
+      ...EMPTY_BOOT,
+      console: [{ level: 'error', text: `${SB107} TypeError: x is null\n    at row.ts:3` }],
+    };
+    const { findings } = bootFindings(report as BootReport, lookup);
+    expect(findings).toEqual([
+      {
+        message: `${SB107} TypeError: x is null`,
+        fix: `${REWRITES.SB107} \`npx --no statebloom-help SB107\` prints the details.`,
       },
     ]);
   });

@@ -74,11 +74,10 @@ the next change of something the template read tries again.
 One row with unexpected data must not stop the code that delivered it, such as a synced batch. Only the renderer
 knows which element failed, so only it can contain the error and name the element.
 
-A contained error may never be silent. `mount()` of `@statebloom/testing` and `statebloom-verify` fail on one.
+An error of a controller during an update is contained in the same way, since it runs in the same `set()`. After a
+`state()` that threw, a change of an input or a new connect runs `state()` again.
 
-**#701 builds this, before the first release.** Until then the error leaves through the `set()` that caused it, and
-other elements that read the same signal may already show the new value. Changing that later would be a breaking
-change.
+A contained error may never be silent. `mount()` of `@statebloom/testing` and `statebloom-verify` fail on one.
 
 ## Consequences
 

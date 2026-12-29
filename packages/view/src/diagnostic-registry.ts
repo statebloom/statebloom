@@ -114,6 +114,18 @@ export const MOUNT_HOST_COMPOSE = {
   url: 'https://docs.statebloom.dev/diagnostics/#mount-host-compose',
 } as const satisfies DiagnosticEntry;
 
+/** SB107: an element whose `template()` or `state()` threw, and that shows its fallback instead. */
+export const RENDER_ERROR_CONTAINED = {
+  anchor: 'render-error-contained',
+  code: 'SB107',
+  name: 'RENDER_ERROR_CONTAINED',
+  rewrite:
+    'Fix what template() or state() threw, or handle the data it cannot show; give defineView a fallback for what the user sees meanwhile.',
+  sources: ['packages/view/src/render-errors.ts'],
+  title: 'Render error contained in its element',
+  url: 'https://docs.statebloom.dev/diagnostics/#render-error-contained',
+} as const satisfies DiagnosticEntry;
+
 /** SB201: a signal accessor interpolated into a template or string instead of called. */
 export const BARE_SIGNAL_READ = {
   anchor: 'bare-signal-read',
@@ -625,6 +637,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   MOUNT_HOST_FLUSH_LOOP,
   DEFINE_VIEW_FLUSH_LOOP,
   MOUNT_HOST_COMPOSE,
+  RENDER_ERROR_CONTAINED,
   BARE_SIGNAL_READ,
   INERT_KEY_ATTRIBUTE,
   UNTRACKED_STATE_READ,

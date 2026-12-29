@@ -135,10 +135,15 @@ import {
   type for `mount(Class)`, the `HTMLElementTagNameMap` entry for a tag listed there
   (`mount('input').el` is an `HTMLInputElement`, and a tag you declare in that map gets your type),
   and `HTMLElement` for any other tag.
+  A `defineView` element contains an error of its `template()` or `state()`, and shows its `fallback`. So that
+  no test passes on one, `mount` and `mountElement` throw what an element contained while it was mounted, and
+  `unmount()` and `cleanup()` throw what one contained later. To test a `fallback`, append the element
+  yourself: `document.body.append(new Row())`.
 - **`mountElement(el, opts?)`** — same, for an element you already constructed (e.g. via
   `document.createElement` plus some property assignments before connecting it). `el` keeps its type.
 - **`cleanup()`** — removes every fixture mounted since the last cleanup, disconnecting each.
-  Failure-safe: if one fixture's removal throws, the rest are still cleaned up. Safe to call twice.
+  Failure-safe: if one fixture's removal throws, the rest are still cleaned up. Safe to call twice. Throws
+  the render errors that elements of the fixtures contained, once all are removed.
 - **`registerAutoCleanup()`** — registers `cleanup()` against a global `afterEach` (Vitest's
   `globals: true`, Jest's default globals, …), mirroring Testing Library's auto-cleanup. If your
   runner doesn't expose a global `afterEach`, call `afterEach(cleanup)` (or the equivalent teardown

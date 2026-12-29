@@ -977,6 +977,9 @@ The included names and their reasons:
   around its components: a screen-reader message, the link past the navigation and the warning for a
   component nobody registered. Each is a leaf with small helpers behind it. Together they add 1.9 kB to the
   gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not call them has none of it.
+- `onRenderError` is where an application hears of a render error that an element contained (ADR-0045 §6).
+  Its handlers are in a set under a `Symbol.for` key on `globalThis`, so that `mount()` of
+  `@statebloom/testing`, which has no dependency on this package, can fail a test on such an error.
 
 The excluded names and their reasons:
 

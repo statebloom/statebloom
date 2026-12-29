@@ -637,6 +637,18 @@ export interface DefineViewOptions<
    */
   events?: E;
   /**
+   * What the element renders while it cannot render its template: `fallback: () => html`<p>Not available</p>``.
+   * Used when `template()` or `state()` throws, or a controller during an update. The error then stays in
+   * the element, with or without this option: it is reported in the console (SB107) and to
+   * `onRenderError()`, the write that caused the update returns, and the other elements update. Without a
+   * `fallback` the element renders nothing.
+   *
+   * The next change of a signal that the template read tries the template again. After a `state()` that threw,
+   * a change of an input or a new connect runs `state()` again. The function gets the error and the inputs,
+   * and no state, which may not exist. It should not depend on the data that failed.
+   */
+  fallback?: (error: unknown, inputs: InputAccessors<P, R>) => Renderable;
+  /**
    * Make the element a form control: `formAssociated: formValue({ default: '' })`, with `formValue`
    * from `@statebloom/view/forms`. The element then submits, resets and validates with its `<form>`
    * and has the members of a native control, and `state()` gets `host.field`: the value, whether the

@@ -1,6 +1,6 @@
 // defineView rendering and controller hosting: the ReactiveControllerHost surface, the render
 // scheduler, re-entrant requestUpdate, failed update settlement and the Renderable template root.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html, nothing } from 'lit-html';
 import { Directive, directive } from 'lit-html/directive.js';
@@ -13,6 +13,7 @@ import {
 } from './reactive-controller.js';
 import { RovingTabindexController } from './roving-tabindex-controller.js';
 import { keyedRepeat } from './template-directives.js';
+import { containedErrors } from './contained-errors.test.support.js';
 import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
@@ -369,20 +370,20 @@ describe('defineView — render scheduler', () => {
           )}
         </ul>`,
     });
-    // First render: the error reaches the connecting caller, as for any throwing template().
+    // First render: `mount` throws what the element contained, as for any throwing template().
     expect(() =>
       surfaceReactionErrors(() =>
         mountElement(document.createElement(tag), { parent: document.body })
       )
     ).toThrow('row blew up');
 
-    // Re-render: the failure reaches the caller of requestUpdate, as a throwing template() does.
+    // Re-render: contained, as a throwing template() is.
     sw.armed = false;
     const el = document.createElement(tag) as HTMLElement & ReactiveControllerHost;
     mountElement(el, { parent: document.body });
     expect(el.textContent).toContain('row');
     sw.armed = true;
-    expect(() => el.requestUpdate()).toThrow('row blew up');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([{ message: 'row blew up' }]);
     await expect(el.updateComplete).resolves.toBe(false);
 
     // Recovers on the next valid render.
@@ -680,10 +681,9 @@ const throwInCommit = directive(ThrowInCommitDirective);
 // and (per `requestUpdate()`'s `this.resolveUpdate === undefined` guard) every subsequent
 // `requestUpdate()` reuses the same never-settling promise, wedging `updateComplete` permanently. A
 // failed commit settles `updateComplete` to `false` (defineView's "did not complete cleanly"
-// convention, matching its disconnect path), while the original error still propagates, unswallowed,
-// to whatever caller triggered the commit.
+// convention, matching its disconnect path), and the element contains the error.
 describe('defineView — failed update settlement', () => {
-  it('a template that throws while committing DOM settles updateComplete false and still propagates the original error (AC1, AC3, AC4)', async () => {
+  it('a template that throws while committing DOM is contained and settles updateComplete false', async () => {
     const tag = freshTag();
     const sw: ThrowSwitch = { armed: false };
     defineView({
@@ -695,16 +695,15 @@ describe('defineView — failed update settlement', () => {
     mountElement(el, { parent: document.body }); // initial mount commit succeeds: sw is not armed yet
 
     sw.armed = true;
-    // The original render error is not swallowed: it propagates to the caller that triggered this
-    // commit (here, requestUpdate() itself; ordinarily whatever signal.set() call reached this render
-    // effect) (AC4).
-    expect(() => el.requestUpdate()).toThrow('template blew up building DOM');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+      { message: 'template blew up building DOM' },
+    ]);
     // If resolveUpdate were stranded this promise would never settle, so this assertion hangs or
     // times out on an implementation that does not settle it (AC1).
     await expect(el.updateComplete).resolves.toBe(false); // AC3: settles false, not true
   });
 
-  it('a throwing hostUpdated controller settles updateComplete false and still propagates the controller error (AC2, AC3, AC4)', async () => {
+  it('a throwing hostUpdated controller is contained and settles updateComplete false', async () => {
     const tag = freshTag();
     let shouldThrow = false;
     defineView({
@@ -723,7 +722,9 @@ describe('defineView — failed update settlement', () => {
     mountElement(el, { parent: document.body });
 
     shouldThrow = true;
-    expect(() => el.requestUpdate()).toThrow('hostUpdated blew up');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+      { message: 'hostUpdated blew up' },
+    ]);
     await expect(el.updateComplete).resolves.toBe(false);
   });
 
@@ -746,13 +747,15 @@ describe('defineView — failed update settlement', () => {
       const el = document.createElement(tag) as HTMLElement & ReactiveControllerHost;
       mountElement(el, { parent: document.body });
 
-      // Synchronous requestUpdate(): the error still propagates and the promise settles false.
+      // Synchronous requestUpdate(): the promise settles false.
       fail = true;
-      expect(() => el.requestUpdate()).toThrow('template boom');
+      expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+        { message: 'template boom' },
+      ]);
       await expect(el.updateComplete).resolves.toBe(false);
 
-      // Signal-driven re-render: the error reaches the setter and updateComplete is not left pending.
-      expect(() => tick.set(1)).toThrow('template boom');
+      // Signal-driven re-render: updateComplete is not left pending.
+      expect(containedErrors(() => tick.set(1))).toMatchObject([{ message: 'template boom' }]);
       await expect(el.updateComplete).resolves.toBe(false);
       fail = false;
       tick.set(2);
@@ -779,7 +782,9 @@ describe('defineView — failed update settlement', () => {
       mountElement(el, { parent: document.body });
 
       fail = true;
-      expect(() => el.requestUpdate()).toThrow('template boom');
+      expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+        { message: 'template boom' },
+      ]);
       const failed = el.updateComplete;
       await expect(failed).resolves.toBe(false);
 
@@ -812,11 +817,13 @@ describe('defineView — failed update settlement', () => {
     mountElement(el, { parent: document.body });
 
     shouldThrow = true;
-    expect(() => el.requestUpdate()).toThrow('hostUpdate boom');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+      { message: 'hostUpdate boom' },
+    ]);
     await expect(el.updateComplete).resolves.toBe(false);
 
-    // Signal-driven re-render: the error reaches the setter and the element is not stuck.
-    expect(() => tick.set(1)).toThrow('hostUpdate boom');
+    // Signal-driven re-render: the element is not stuck.
+    expect(containedErrors(() => tick.set(1))).toMatchObject([{ message: 'hostUpdate boom' }]);
     shouldThrow = false;
     el.requestUpdate();
     await expect(el.updateComplete).resolves.toBe(true);
@@ -847,9 +854,11 @@ describe('defineView — failed update settlement', () => {
     await Promise.resolve();
     expect(resolved).toBeUndefined(); // the deferred commit has not run yet: must not resolve early
 
-    // Running the scheduler's captured callback is the moment the error surfaces (AC4), and in the
-    // same synchronous call updateComplete settles false (AC3, AC6).
-    expect(() => pendingFlushes.shift()!()).toThrow('template blew up building DOM');
+    // Running the scheduler's captured callback is the moment the commit fails, and in the same
+    // synchronous call updateComplete settles false.
+    expect(containedErrors(() => pendingFlushes.shift()!())).toMatchObject([
+      { message: 'template blew up building DOM' },
+    ]);
     await expect(el.updateComplete).resolves.toBe(false);
   });
 
@@ -870,7 +879,9 @@ describe('defineView — failed update settlement', () => {
     expect(renders).toBe(1);
 
     sw.armed = true;
-    expect(() => el.requestUpdate()).toThrow('template blew up building DOM');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+      { message: 'template blew up building DOM' },
+    ]);
     await expect(el.updateComplete).resolves.toBe(false);
     expect(renders).toBe(2);
 
@@ -926,7 +937,9 @@ describe('defineView — failed update settlement', () => {
     mountElement(el, { parent: document.body });
 
     sw.armed = true;
-    expect(() => el.requestUpdate()).toThrow('template blew up building DOM');
+    expect(containedErrors(() => el.requestUpdate())).toMatchObject([
+      { message: 'template blew up building DOM' },
+    ]);
     // By this point the failed commit has already settled updateComplete false and cleared
     // resolveUpdate. disconnectedCallback's own settle-false path (`resolve?.(false)` on an
     // undefined resolveUpdate) must be a safe no-op, not a crash or a second resolution attempt.
@@ -968,7 +981,9 @@ describe('defineView — failed update settlement', () => {
       secondResolved = v;
     });
 
-    expect(() => pendingFlushes.shift()!()).toThrow('template blew up building DOM');
+    expect(containedErrors(() => pendingFlushes.shift()!())).toMatchObject([
+      { message: 'template blew up building DOM' },
+    ]);
     await expect(first).resolves.toBe(false);
     await expect(second).resolves.toBe(false);
     expect(firstResolved).toBe(false);
@@ -978,8 +993,8 @@ describe('defineView — failed update settlement', () => {
 
 // A throw from the element's first render must not leave it blank. An effect whose first run throws
 // is torn down, while `connectView` has already flagged the element connected; without recovery the
-// element would stay blank and `updateComplete` would never settle. Like later-render throws, the
-// first one recovers on the next write.
+// element would stay blank and `updateComplete` would never settle. Like a later render, the first one
+// recovers on the next write.
 describe('defineView — a throwing first render recovers', () => {
   interface Task {
     readonly title: string;
@@ -1006,13 +1021,8 @@ describe('defineView — a throwing first render recovers', () => {
   }
 
   function mountExpectingOneThrow(el: HTMLElement): void {
-    const errors: unknown[] = [];
-    try {
-      surfaceReactionErrors(() => mountElement(el, { parent: document.body }));
-    } catch (error) {
-      errors.push(error);
-    }
-    // the first-render error reaches the caller exactly once.
+    onTestFinished(() => el.remove());
+    const errors = containedErrors(() => document.body.append(el));
     expect(errors).toHaveLength(1);
     expect(errors[0]).toBeInstanceOf(TypeError);
   }
@@ -1107,12 +1117,14 @@ describe('defineView — a render whose verification threw after a source change
     mountElement(el, { parent: document.body });
     expect(el.textContent).toBe('10:2');
 
-    expect(() =>
-      batch(() => {
-        a.set(2);
-        b.set(2);
-      })
-    ).toThrow('boom');
+    expect(
+      containedErrors(() =>
+        batch(() => {
+          a.set(2);
+          b.set(2);
+        })
+      )
+    ).toMatchObject([{ message: 'boom' }]);
     b.set(1);
 
     expect(el.textContent).toBe('10:4'); //

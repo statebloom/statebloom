@@ -8,6 +8,7 @@
 // The hook is opt-in: installed here in `beforeEach` and torn down in `afterEach`, so the rest of
 // the package suite (which never installs it) keeps `defineView`'s collision-throw default.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { html } from 'lit-html';
 import { signal, type Signal } from './signals.js';
 import { defineView, eventType } from './define-view.js';
@@ -23,7 +24,6 @@ import {
 } from './define-view-instrumentation.js';
 import { getRenderStats, resetRenderStats } from './render-profiler.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
-import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
 let tagSeq = 0;
 const freshTag = (): `${string}-${string}` => `sb-hmr-view-${tagSeq++}`;
@@ -727,7 +727,7 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
     expect(result?.kind === 'reload' && result.reason).toMatch(/boom/);
   });
 
-  it('falls back to a full reload when the new template throws at render time', () => {
+  it('swaps in a template that throws, which the element contains until the next edit', () => {
     const tag = freshTag();
     defineView({
       tag,
@@ -737,14 +737,22 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
-      tag,
-      state: () => ({ n: signal(0) }),
-      template: () => {
-        throw new Error('boom in new template()');
-      },
+    const state = () => ({ n: signal(0) });
+    const errors = containedErrors(() => {
+      const result = applyDefineViewHotUpdate(tag, {
+        tag,
+        state,
+        template: () => {
+          throw new Error('boom in new template()');
+        },
+      });
+      expect(result.kind).toBe('swapped');
     });
-    expect(result.kind).toBe('reload');
+    expect(errors).toMatchObject([{ message: 'boom in new template()' }]);
+    expect(el.textContent).toBe('');
+
+    applyDefineViewHotUpdate(tag, { tag, state, template: () => html`<span class="v">ok</span>` });
+    expect(text(el)).toBe('ok');
   });
 
   describe('one instance’s failed swap does not hold back the others', () => {
@@ -1292,9 +1300,9 @@ describe('defineView HMR — instances detached during a swap', () => {
       })
     ).toMatchObject({ kind: 'swapped', instances: 0 });
 
-    expect(() => surfaceReactionErrors(() => document.body.append(el))).toThrow(
-      'boom in gen-2 state()'
-    );
+    expect(containedErrors(() => document.body.append(el))).toMatchObject([
+      { message: 'boom in gen-2 state()' },
+    ]);
     el.remove();
     failing = false;
     document.body.append(el);

@@ -59,6 +59,12 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
       you built.
     </li>
     <li>
+      An element <a href="/defining-components/#errors">contains</a> an error of its template, so a test
+      could pass on one. <code>mount()</code> throws what an element contained while it was mounted, and
+      <code>cleanup()</code> and <code>unmount()</code> throw what one contained later. To test a
+      <code>fallback</code>, append the element yourself.
+    </li>
+    <li>
       <code>cleanup()</code> removes every element mounted since the last call.
       <code>registerAutoCleanup()</code> runs it after each test through the global
       <code>afterEach</code>, which Vitest has with <code>globals: true</code> (set in the

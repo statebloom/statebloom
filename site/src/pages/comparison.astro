@@ -235,9 +235,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>
       <strong>Async is explicit.</strong> In Solid 2.0 a memo can return a Promise, and
       <code>&lt;Loading&gt;</code> and <code>isPending</code> handle the pending state. StateBloom has
-      no async memo and no loading or error boundary: <code>createAsyncResource</code> exposes
+      no async memo and no loading boundary: <code>createAsyncResource</code> exposes
       <code>data</code>, <code>loading</code> and <code>error</code> signals and the template branches
-      on them.
+      on them. An element contains an error of its own template, where Solid has a boundary around a subtree.
     </li>
   </ul>
 

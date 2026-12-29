@@ -14,6 +14,7 @@ import {
   getInspectableComponents,
   installDefineViewProfiler,
 } from './define-view-instrumentation.js';
+import { containedErrors } from './contained-errors.test.support.js';
 import { capture } from './diagnostics.js';
 import { formValue } from './forms/index.js';
 import { defineView, effect, eventType, html, nothing, signal } from './index.js';
@@ -177,21 +178,14 @@ describe('rendering', () => {
   });
 
   it('refuses a script binding there too (SB209)', () => {
-    const errors: string[] = [];
-    const listen = (event: ErrorEvent): void => {
-      event.preventDefault();
-      errors.push(event.message);
-    };
-    addEventListener('error', listen);
     const View = defineView({
       tag: freshTag('shadow-link'),
       shadow: shadowRoot(),
       state: () => ({}),
       template: () => html`<a href=${'javascript:alert(1)'}>x</a>`,
     });
-    place(View);
-    removeEventListener('error', listen);
-    expect(errors.join()).toContain('[SB209]');
+    const [error] = containedErrors(() => place(View));
+    expect(String(error)).toContain('[SB209]');
   });
 
   it('renders again with new styles after a hot update, and reloads when the root would change', () => {

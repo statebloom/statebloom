@@ -338,9 +338,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     A <code>defineView</code> element re-renders when its signals change and drives its reactive controllers. After each update it lets controllers run their <code>hostUpdated()</code> hook, and a
     controller that requests another update there is drained in the same turn. When that drain
-    still has not settled after the iteration cap, StateBloom throws a <code>DefineViewFlushLoopError</code> from the
-    update: there is no defined way to recover from a synchronous loop that never stops, so it fails
-    loudly instead of freezing the tab. The cause is almost always a controller that calls
+    still has not settled after the iteration cap, the update fails with a
+    <code>DefineViewFlushLoopError</code> instead of freezing the tab. The element
+    <a href="#render-error-contained">contains the error</a> and shows its fallback. The cause is almost always a controller that calls
     <code>requestUpdate()</code> unconditionally, so every update causes the next one.
   </p>
   <CodeBlock lang="ts" code={flushLoop} />
@@ -348,6 +348,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <strong>Fix:</strong> request an update only when something actually changed, for example by
     comparing the new value with the one you last rendered, or move the work into a signal and let the
     template read it. The error is thrown in every build, production included.
+  </p>
+
+  <h3 id="render-error-contained"><span id="SB107"></span>Render error contained in its element <code class="diag-code">{codeOf('render-error-contained')}</code></h3>
+
+  <p>
+    <code>template()</code> or <code>state()</code> of a <code>defineView</code> element threw, or a controller
+    during an update. The element shows its <code>fallback</code>, or nothing, and the write that caused the
+    update returned as usual. The message names the tag, and the error follows it with its stack. Every build
+    reports it, production included, and so does <code>onRenderError()</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> correct what threw, or handle the data the template cannot show, such as a missing
+    value. Give the component a <a href="/defining-components/#errors"><code>fallback</code></a> for what the
+    user sees until the next change of what the template read.
   </p>
 
   <h3 id="mount-host-compose"><span id="SB106"></span><code>mount*</code> function without a <code>MountHost</code> <code class="diag-code">{codeOf('mount-host-compose')}</code></h3>
