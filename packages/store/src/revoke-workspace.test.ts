@@ -49,6 +49,7 @@ const write = (n: number, entityId = NOTE) => ({
   entityTable: 'notes' as const,
   entityId: asEntityId(entityId),
   change: { title: 'secret' },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
   ts: n,

@@ -3,7 +3,7 @@
 // string interpolation of values).
 
 import type { IntentId, WorkspaceId } from '@statebloom/core';
-import type { Intent, IntentStatus } from '@statebloom/boundaries';
+import type { Intent, IntentOp, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { canonicalId } from '../id-key.js';
 import { entityIdColumn, type EntityTables } from '../schema-loader.js';
@@ -24,6 +24,8 @@ export interface IntentUpdate {
   readonly conflict?: ConflictServerRow;
   /** The revision an ack rebased the write onto (see `rebasedIds` in machine.ts). */
   readonly expectedRevision?: number;
+  /** `'update'` with `expectedRevision`: a rebased write changes a row that is there. */
+  readonly op?: IntentOp;
   readonly serverRevision?: number;
   readonly status?: IntentStatus;
 }
@@ -68,15 +70,15 @@ function changeStatement<V extends object>(
       //
       // `COALESCE` with an empty read of the id column gives the entity id that column's type.
       return `INSERT INTO intents
-           (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
+           (id, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
          VALUES (${bind(intent.id)},
            COALESCE(${bind(intent.entityId)}, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
-           ${bind(canonicalId(workspaceId))}, ${bind(JSON.stringify(intent.change))}::jsonb,
+           ${bind(canonicalId(workspaceId))}, ${bind(intent.op)}, ${bind(JSON.stringify(intent.change))}::jsonb,
            ${bind(intent.expectedRevision)}, ${bind(intent.auditLabel)}, ${bind(intent.status)},
            ${bind(intent.serverRevision ?? null)}, ${bind(intent.ts)}, ${bind(entityTable)})`;
     }
     case 'update': {
-      const { conflict, expectedRevision, serverRevision, status } = change.set;
+      const { conflict, expectedRevision, op, serverRevision, status } = change.set;
       const assignments: string[] = [];
       if (status !== undefined) assignments.push(`status = ${bind(status)}`);
       if (serverRevision !== undefined) {
@@ -85,6 +87,7 @@ function changeStatement<V extends object>(
       if (expectedRevision !== undefined) {
         assignments.push(`expected_revision = ${bind(expectedRevision)}`);
       }
+      if (op !== undefined) assignments.push(`op = ${bind(op)}`);
       if (conflict !== undefined) {
         assignments.push(`conflict_snapshot = ${bind(JSON.stringify(conflict))}::jsonb`);
       }

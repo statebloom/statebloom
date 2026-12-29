@@ -24,6 +24,7 @@
 // ── Projection contracts (Boundaries 1–4) — re-exported from @statebloom/boundaries ───
 export type {
   Intent,
+  IntentOp,
   IntentStatus,
   ProjectionDelta,
   ProjectionRequest,

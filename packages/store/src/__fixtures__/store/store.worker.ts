@@ -38,7 +38,6 @@ const createStore = createStoreCore<{ title: string }, 'notes'>({
   submit: ({ workspaceId }) =>
     createHttpIntentSubmitPort({
       mutation: {
-        createAuditLabel: 'note.create',
         createPath: () => '/api/notes',
         readConflict: () => undefined,
         readRevision: (body) => (body as { revision?: number }).revision,

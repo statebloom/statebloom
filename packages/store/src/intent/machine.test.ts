@@ -78,6 +78,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.blocked',
       ts: 1,
@@ -107,6 +108,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -125,6 +127,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -143,6 +146,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -167,6 +171,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -191,6 +196,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -200,6 +206,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'y',
       ts: 2,
@@ -225,6 +232,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
         entityTable: 'tasks',
         entityId: A,
         change: { status: 'a1' },
+        op: 'update',
         expectedRevision: 1,
         auditLabel: 'x',
         ts: 1,
@@ -234,6 +242,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
         entityTable: 'tasks',
         entityId: B,
         change: { status: 'b1' },
+        op: 'update',
         expectedRevision: 1,
         auditLabel: 'x',
         ts: 2,
@@ -271,6 +280,7 @@ describe('intent machine — properties', () => {
             entityTable: 'tasks',
             entityId: A,
             change: { status },
+            op: 'update',
             expectedRevision: 1,
             auditLabel: 'x',
             ts: i + 1,
@@ -305,6 +315,7 @@ describe('intent machine — properties', () => {
             entityTable: 'tasks',
             entityId: A,
             change: { status: 'mine' },
+            op: clientRev === 0 ? 'create' : 'update',
             expectedRevision: clientRev,
             auditLabel: 'x',
             ts: 1,
@@ -354,6 +365,7 @@ describe('intent machine — properties', () => {
                 entityTable: 'tasks',
                 entityId: asEntityId(id),
                 change: { status: `v1-${i}` },
+                op: 'update',
                 expectedRevision: 1,
                 auditLabel: 'x',
                 ts: i + 1,
@@ -393,12 +405,13 @@ describe('supersededBy', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
     });
     // i1 is still queued (unsubmitted) — a new intent for A would supersede it.
-    expect(supersededBy(log, rowKey('tasks', A))).toEqual([asIntentId('i1')]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([asIntentId('i1')]);
   });
 
   it('ignores intents for a different entity', () => {
@@ -413,11 +426,12 @@ describe('supersededBy', () => {
       entityTable: 'tasks',
       entityId: B,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
     });
-    expect(supersededBy(log, rowKey('tasks', A))).toEqual([]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([]);
   });
 
   it('ignores non-queued intents (pending, confirmed, rejected, superseded, abandoned)', () => {
@@ -427,12 +441,13 @@ describe('supersededBy', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
     });
     log = submit(log, asIntentId('i1')); // now pending, not queued
-    expect(supersededBy(log, rowKey('tasks', A))).toEqual([]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([]);
   });
 
   it('returns an id already marked superseded by an earlier createIntent call as empty (terminal, not queued)', () => {
@@ -442,6 +457,7 @@ describe('supersededBy', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -451,16 +467,17 @@ describe('supersededBy', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'y',
       ts: 2,
     });
     // i1 is now superseded (terminal); only i2 (queued) would be superseded by a third write.
-    expect(supersededBy(log, rowKey('tasks', A))).toEqual([asIntentId('i2')]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([asIntentId('i2')]);
   });
 
   it('returns empty for an entity with no intents at all', () => {
-    expect(supersededBy(createLog<Task>(), rowKey('tasks', A))).toEqual([]);
+    expect(supersededBy(createLog<Task>(), rowKey('tasks', A), 'update')).toEqual([]);
   });
 });
 
@@ -476,6 +493,7 @@ describe('a queued intent that was sent before', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 3,
       auditLabel: 'x',
       ts: 1,
@@ -488,6 +506,7 @@ describe('a queued intent that was sent before', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
+      op: 'update',
       expectedRevision: 3,
       auditLabel: 'x',
       ts: 2,
@@ -539,7 +558,28 @@ describe('revisions start at 1', () => {
     ).toThrow(/base row for A has revision 0/);
   });
 
-  it('an edit at expectedRevision 0 of an entity with a base throws', () => {
+  it.each<[unknown, number]>([
+    ['create', 1],
+    ['update', 0],
+    ['update', Number.NaN],
+    ['delete', 1],
+    [undefined, 1],
+  ])('a write with op %s at expectedRevision %d throws', (op, expectedRevision) => {
+    expect(() =>
+      createIntent(createLog<Task>(), {
+        id: asIntentId('e'),
+        entityTable: 'tasks',
+        entityId: A,
+        change: { status: 'done' },
+        op: op as 'update', // a page without types, or the wire
+        expectedRevision,
+        auditLabel: 'task.status.update',
+        ts: 1,
+      })
+    ).toThrow(/a create expects 0, an update the revision of its row/);
+  });
+
+  it('a create of an entity with a base throws', () => {
     const log = createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
     expect(() =>
       createIntent(log, {
@@ -547,11 +587,12 @@ describe('revisions start at 1', () => {
         entityTable: 'tasks',
         entityId: A,
         change: { status: 'done' },
+        op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.status.update',
         ts: 1,
       })
-    ).toThrow(/intent for A has expectedRevision 0.*already has a base row/);
+    ).toThrow(/intent for A is a create.*already has a base row/);
   });
 
   it('a create at revision 0 with no base still supersedes queued intents', () => {
@@ -565,6 +606,7 @@ describe('revisions start at 1', () => {
         entityTable: 'tasks',
         entityId: A,
         change: { status: id },
+        op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
         ts,
@@ -588,6 +630,7 @@ describe('ack rebase of queued siblings', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -598,6 +641,7 @@ describe('ack rebase of queued siblings', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'in_progress' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 2,
@@ -638,6 +682,7 @@ describe('ack rebase of queued siblings', () => {
       entityTable: 'tasks',
       entityId: A,
       change,
+      op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
       expectedRevision,
       auditLabel: 'task.status.update',
       ts,
@@ -659,6 +704,7 @@ describe('ack rebase of queued siblings', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status },
+      op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
       expectedRevision,
       auditLabel: 'task.status.update',
       ts,
@@ -705,6 +751,7 @@ describe('edit after the entity own acked write', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: `s${ts}` },
+    op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel: 'task.status.update',
     ts,
@@ -846,6 +893,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -855,6 +903,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 2,
@@ -870,6 +919,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -890,6 +940,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -913,6 +964,7 @@ describe('collectGarbage', () => {
           entityTable: 'tasks',
           entityId: A,
           change: { status: 'blocked' },
+          op: 'update',
           expectedRevision: 1,
           auditLabel: 'x',
           status: 'confirmed',
@@ -931,6 +983,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'x' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -956,6 +1009,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: B,
       change: { status: 'x' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -985,6 +1039,7 @@ describe('collectGarbage', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'todo' },
+      op: 'create',
       expectedRevision: 0,
       auditLabel: 'x',
       ts: 1,
@@ -1063,6 +1118,7 @@ describe('collectGarbage — handoff invariant (property)', () => {
             entityTable: 'tasks',
             entityId,
             change: { status: action.status },
+            op: 'update',
             expectedRevision: 1,
             auditLabel: 'x',
             ts: seq,
@@ -1167,6 +1223,7 @@ describe('rejects', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -1273,6 +1330,7 @@ describe('syncBaseBatch', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
       ts: 1,
@@ -1342,6 +1400,7 @@ describe('syncBaseBatch and rows that arrive out of revision order', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -1390,6 +1449,7 @@ describe('syncBaseBatch and a hard delete', () => {
         entityTable: 'tasks',
         entityId,
         change: { status: id },
+        op: expectedRevision === 0 ? 'create' : 'update',
         expectedRevision,
         auditLabel: 'task.status.update',
         ts,
@@ -1457,6 +1517,7 @@ describe('writes behind an unacknowledged insert', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'todo' },
+      op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
       ts: 1,
@@ -1467,6 +1528,7 @@ describe('writes behind an unacknowledged insert', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts,
@@ -1474,13 +1536,13 @@ describe('writes behind an unacknowledged insert', () => {
 
   it('an update does not supersede a queued insert; it queues behind it, and later updates still supersede it', () => {
     let log = insert(createLog<Task>());
-    expect(supersededBy(log, rowKey('tasks', A), 1)).toEqual([]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([]);
     log = update(log, U1, 'in_progress', 2);
     expect(statusOf(log, INSERT)).toBe('queued');
     expect(statusOf(log, U1)).toBe('queued');
 
     // Last-writer-wins among the updates behind the insert is unchanged.
-    expect(supersededBy(log, rowKey('tasks', A), 1)).toEqual([U1]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([U1]);
     log = update(log, U2, 'done', 3);
     expect(statusOf(log, INSERT)).toBe('queued');
     expect(statusOf(log, U1)).toBe('superseded');
@@ -1489,7 +1551,7 @@ describe('writes behind an unacknowledged insert', () => {
 
   it('a second insert for the entity still supersedes a queued insert (last writer wins)', () => {
     const log = insert(createLog<Task>());
-    expect(supersededBy(log, rowKey('tasks', A), 0)).toEqual([INSERT]);
+    expect(supersededBy(log, rowKey('tasks', A), 'create')).toEqual([INSERT]);
   });
 
   it('holds the update queued while the insert is queued or in flight, and releases it on the insert ack', () => {
@@ -1567,6 +1629,7 @@ describe('a write behind another write to its entity still in flight', () => {
       entityTable: 'tasks',
       entityId,
       change: { status: id },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts,
@@ -1616,6 +1679,7 @@ describe('project for an entity whose insert is unacknowledged', () => {
     entityTable: 'tasks',
     entityId: A,
     change: { status: 'todo', title: 'New task' },
+    op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
     ts: 1,
@@ -1625,6 +1689,7 @@ describe('project for an entity whose insert is unacknowledged', () => {
     entityTable: 'tasks',
     entityId: A,
     change,
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.update',
     ts,
@@ -1679,6 +1744,7 @@ describe('queued intents that write different fields', () => {
     entityTable: 'tasks',
     entityId: A,
     change,
+    op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel: 'task.bulk.update',
     ts,
@@ -1725,8 +1791,8 @@ describe('queued intents that write different fields', () => {
 
   it('supersededBy leaves a queued intent whose keys the newer change does not cover', () => {
     const log = createIntent(seed(), spec('status', { status: 'todo' }, 1));
-    expect(supersededBy(log, rowKey('tasks', A), 3, { assignee: null })).toEqual([]);
-    expect(supersededBy(log, rowKey('tasks', A), 3, { status: 'done' })).toEqual([
+    expect(supersededBy(log, rowKey('tasks', A), 'update', { assignee: null })).toEqual([]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update', { status: 'done' })).toEqual([
       asIntentId('status'),
     ]);
   });
@@ -1755,7 +1821,10 @@ describe('queued intents that write different fields', () => {
   it('an omitted change keeps the whole-entity rule: it supersedes every queued intent', () => {
     let log = createIntent(seed(), spec('i1', { status: 'todo' }, 1));
     log = createIntent(log, spec('i2', { assignee: null }, 2));
-    expect(supersededBy(log, rowKey('tasks', A))).toEqual([asIntentId('i1'), asIntentId('i2')]);
+    expect(supersededBy(log, rowKey('tasks', A), 'update')).toEqual([
+      asIntentId('i1'),
+      asIntentId('i2'),
+    ]);
   });
 
   it("updates behind an insert don't replace it; a second insert replaces all queued writes", () => {
@@ -1768,7 +1837,7 @@ describe('queued intents that write different fields', () => {
     expect(statusOf(log, 'insert')).toBe('queued');
     expect(statusOf(log, 'u1')).toBe('queued');
     expect(awaitsInsert(log, asIntentId('u1'))).toBe(true);
-    expect(supersededBy(log, rowKey('tasks', A), 0, { title: 'Again' })).toEqual([
+    expect(supersededBy(log, rowKey('tasks', A), 'create', { title: 'Again' })).toEqual([
       asIntentId('insert'),
       asIntentId('u1'),
     ]);
@@ -1851,6 +1920,7 @@ describe('layered overlaying intents', () => {
     entityTable: 'tasks',
     entityId: A,
     change,
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.update',
     ts,
@@ -1938,6 +2008,7 @@ describe('createIntent keeps ts strictly increasing', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: id },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -1971,7 +2042,7 @@ describe('createIntent keeps ts strictly increasing', () => {
   });
 });
 
-// The create signal is `expectedRevision` 0 alone, in `project` as in the SQL overlay. An
+// The create signal is `op` alone, in `project` as in the SQL overlay. An
 // entity with no synced base and no overlaying insert has no row to overlay, whatever the label.
 describe('project with no base and no insert', () => {
   it('a base-less write that is not an insert projects nothing', () => {
@@ -1980,6 +2051,7 @@ describe('project with no base and no insert', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.create',
       ts: 1,
@@ -1993,6 +2065,7 @@ describe('project with no base and no insert', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
+      op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.status.update',
       ts: 1,

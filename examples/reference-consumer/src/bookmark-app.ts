@@ -136,7 +136,6 @@ function readStaleConflict(
  * conflict-never-silently-applied (I4)) entity-agnostic.
  */
 export const bookmarkAdapter: EntityMutationAdapter = {
-  createAuditLabel: BOOKMARK_CREATE_LABEL,
   createPath(workspaceId, change) {
     const folderId = change['folder_id'];
     return typeof folderId === 'string'
@@ -173,6 +172,7 @@ export function createBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_CREATE_LABEL,
+    op: 'create' as const,
     expectedRevision: 0,
     ts: input.ts,
     change: {
@@ -203,6 +203,7 @@ export function renameBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_RENAME_LABEL,
+    op: input.expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: input.expectedRevision,
     ts: input.ts,
     change: { title: input.title },

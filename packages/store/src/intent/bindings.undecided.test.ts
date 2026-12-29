@@ -22,7 +22,6 @@ const WRITE = asIntentId('write-1');
 const revisionOf = (body: unknown): number | undefined =>
   (body as { revision?: number } | null)?.revision;
 const adapter: EntityMutationAdapter = {
-  createAuditLabel: 'task.create',
   createPath: () => '/tasks',
   updatePath: (_ws, entityId) => `/tasks/${entityId}`,
   readRevision: revisionOf,
@@ -65,6 +64,7 @@ const EDIT = {
   change: { title: 'edited' },
   entityId: TASK,
   entityTable: 'tasks',
+  op: 'update' as const,
   expectedRevision: 1,
   id: WRITE,
   ts: 1,

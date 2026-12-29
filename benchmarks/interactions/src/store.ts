@@ -116,6 +116,7 @@ export function writeDuringSync(main: HTMLElement): Scenario {
       change: { title: `Renamed ${play}` },
       entityId: noteId(play),
       entityTable: 'notes',
+      op: 'update',
       expectedRevision: 1,
       id: crypto.randomUUID(),
       ts: play,

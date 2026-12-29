@@ -213,6 +213,7 @@ const write = (
     change: expectedRevision === 0 ? { project_id: PROJECT, title, workspace_id: WS } : { title },
     entityId,
     entityTable: 'notes',
+    op: expectedRevision === 0 ? 'create' : 'update',
     expectedRevision,
     id,
     ts: 1,
@@ -796,6 +797,7 @@ describe('an address used as an id', () => {
       auditLabel: 'person.edit',
       change: { title: EMAIL },
       entityTable: 'people',
+      op: 'update' as const,
       expectedRevision: 1,
       ts: 1,
     };

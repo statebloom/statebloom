@@ -90,6 +90,7 @@ describe('Intent', () => {
       entityTable: 'tasks',
       entityId: asEntityId('task_1'),
       change: { status: 'blocked' },
+      op: 'update' as const,
       expectedRevision: 3,
       auditLabel: 'task.status.blocked',
       status: 'queued',

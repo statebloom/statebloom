@@ -40,6 +40,7 @@ const note = (id: string) => ({
   entityTable: 'notes',
   entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
   change: { title: 'typed' },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
   ts: 1,

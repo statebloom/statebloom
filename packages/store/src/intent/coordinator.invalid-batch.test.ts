@@ -82,6 +82,7 @@ describe('a batch with an invalid row', () => {
         entityTable: 'tasks',
         entityId: A,
         change: { status: 'done' },
+        op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
         ts: 1,

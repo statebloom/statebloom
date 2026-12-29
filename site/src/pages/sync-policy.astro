@@ -155,6 +155,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   <ul>
     <li>No automatic merge of concurrent edits; every stale write is surfaced to the application.</li>
     <li>Conflict resolution applies to a whole row; individual fields cannot be resolved separately.</li>
+    <li>A write creates or updates a row, as its <code>op</code> says. The store sends no hard delete, and a soft delete, an update that sets the deleted column, hides the row once the server's row says so.</li>
     <li>A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read until it syncs, and a write the server had not answered is gone.</li>
     <li>Every load downloads the engine, from the browser's cache after the first, and syncs from the server. Each tab has its own database and its own sync.</li>
     <li>The package does not detect connectivity.</li>

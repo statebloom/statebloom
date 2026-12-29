@@ -87,7 +87,7 @@ export interface LocalStoreUpdateMeta {
    *  current projection's revision, i.e. "edit the value as it reads right now"; for an entity with no
    *  base yet that already has a local create, that is the first stored revision (1), so the
    *  edit is not itself taken for a create. The very first write to an unknown entity is the
-   *  create (revision 0). */
+   *  create. 0 makes the write a create, any other revision an update. */
   readonly expectedRevision?: number;
   /** Explicit intent id. Defaults to an auto-assigned UUID, so the intent passes the persistence id contract unchanged. */
   readonly id?: IntentId;
@@ -567,6 +567,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         id,
         entityTable: ownTable,
         entityId,
+        op: expectedRevision === 0 ? 'create' : 'update',
         change,
         expectedRevision,
         auditLabel: meta.auditLabel ?? 'local.update',

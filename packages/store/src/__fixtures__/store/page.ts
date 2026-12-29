@@ -67,6 +67,7 @@ const harness = {
       entityTable: 'notes',
       entityId: id,
       change: { title },
+      op: 'create',
       expectedRevision: 0,
       auditLabel: 'note.create',
       ts: 1,
