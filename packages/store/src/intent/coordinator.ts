@@ -32,6 +32,7 @@ import {
   rebasedIds,
   release,
   requeue,
+  rollbackEmit,
   submit,
   supersededBy,
   syncOutcome,
@@ -48,6 +49,7 @@ import {
 import type { EntityTables } from '../schema-loader.js';
 import { jsonChange } from './json-change.js';
 import { createLogIndex } from './log-index.js';
+import { createRetries } from './retries.js';
 import { unknownTable, type IntentChange, type IntentPersistence } from './store.js';
 
 /** The API boundary: persist a submitted intent and report the server's verdict. */
@@ -434,16 +436,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // `state.log` is the log. A step that touches one entity uses `get`, `of` and `update`, whose work
   // does not grow with the log.
   const state = createLogIndex(options.initial ?? createLog<V>());
-  // In memory only, so the `intents` row keeps its six statuses: the failed-attempt count, the
-  // calm-notice record, when an intent that waits out a delay may be sent again (on the clock of
-  // `now`; `Infinity` until the flush that got the verdict ends), and the intents surfaced as
-  // unanswered at the cap.
-  const retryAttempts = new Map<IntentId, number>();
-  const retrying = new Map<IntentId, IntentRetrying<V>>();
-  const dueAt = new Map<IntentId, number>();
-  const unanswered = new Map<IntentId, SurfacedReject<V>>();
-  // `listRetrying`'s list, until `retrying` changes.
-  let listedRetrying: ReadonlyArray<IntentRetrying<V>> | undefined;
+  // The writes whose attempts failed. Their delays are on the clock of `now`.
+  const retries = createRetries<V>();
   // Until when, on the same clock, a `rateLimited` verdict keeps every flush from sending.
   let pausedUntil = 0;
   // When the one pending `scheduleRetry` callback is due, and when the last one that ran was. A timer
@@ -453,25 +447,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   function now(): number {
     return Math.max(Math.round(performance.now()), wokenAt);
   }
-  // `listRejects`' list, rebuilt only once `log.rejects` or `unanswered` changed since it was built.
-  let unansweredVersion = 0;
+  // `listRejects`' list, rebuilt only once one of the two it is made of changed.
   let listedRejects:
     | {
         readonly list: ReadonlyArray<SurfacedReject<V>>;
         readonly refused: ReadonlyArray<IntentReject<V>>;
-        readonly version: number;
+        readonly unanswered: ReadonlyArray<SurfacedReject<V>>;
       }
     | undefined;
-  function forgetUnanswered(id: IntentId): boolean {
-    if (!unanswered.delete(id)) return false;
-    unansweredVersion += 1;
-    return true;
-  }
-  function forgetAttempts(id: IntentId): void {
-    retryAttempts.delete(id);
-    dueAt.delete(id);
-    if (retrying.delete(id)) listedRetrying = undefined;
-  }
   // In memory only, like the retry bookkeeping, and kept only while tracing: the encoded trace
   // context each intent was emitted with, and when it last entered the queue (its emit, or its
   // requeue after a transport failure or a `retry` verdict) on the trace clock.
@@ -530,7 +513,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   function acknowledged(): void {
     sampleQueued();
     untoldAcks += 1;
-    if (untoldAcks * 16 >= retrying.size) syncStateChanged();
+    if (untoldAcks * 16 >= retries.retryingCount) syncStateChanged();
   }
   // The last `intent`/`queued` gauge sample: a sample is recorded only when the count changes.
   let queuedSampled = 0;
@@ -750,9 +733,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       rejects: withoutIntents(state.rejects, dropped),
     };
     for (const id of dropped) {
-      forgetAttempts(id);
+      retries.forget(id);
       intentTraces.delete(id);
-      forgetUnanswered(id);
       evictedSinceSent.delete(id);
     }
     transitioned();
@@ -764,14 +746,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   function dropLog(): void {
     state.log = { base: new Map(), intents: [], conflicts: [], rejects: [] };
     transitioned();
-    retryAttempts.clear();
+    retries.clear();
     intentTraces.clear();
-    retrying.clear();
-    listedRetrying = undefined;
-    dueAt.clear();
     pausedUntil = 0;
-    unanswered.clear();
-    unansweredVersion += 1;
     heldWrites.clear();
     evictedSinceSent.clear();
     deletedWhileUnanswered.clear();
@@ -916,10 +893,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           for (const refusedId of refused) {
             if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
             // It may have been sent before its parent was made.
-            forgetAttempts(refusedId);
-            forgetUnanswered(refusedId);
+            retries.forget(refusedId);
           }
-          forgetAttempts(id);
+          retries.forget(id);
           evictedSinceSent.delete(id);
           if (result.type === 'ack') acknowledged();
           else transitioned();
@@ -1020,34 +996,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     at: number
   ): void {
     if (state.get(it.id)?.status !== 'queued' || claimed.has(it.id)) return;
-    if (!counts && retryAfterMs === undefined) {
-      if (!retrying.delete(it.id)) return;
-      listedRetrying = undefined;
-      syncStateChanged();
-      return;
-    }
-    const countedBefore = retryAttempts.get(it.id) ?? 0;
-    const attempt = (retrying.get(it.id)?.attempt ?? countedBefore) + 1;
-    const counted = countedBefore + (counts ? 1 : 0);
-    retryAttempts.set(it.id, counted);
-    const record = {
-      intentId: it.id,
-      entityTable: it.entityTable,
-      entityId: it.entityId,
-      change: it.change,
-      auditLabel: it.auditLabel,
-    };
-    syncStateChanged();
-    listedRetrying = undefined;
-    if (counted >= retryAttemptCap) {
-      retrying.delete(it.id);
-      dueAt.delete(it.id);
-      unanswered.set(it.id, { ...record, reason: 'unanswered' });
-      unansweredVersion += 1;
-      return;
-    }
-    retrying.set(it.id, { ...record, attempt });
-    if (retryAfterMs !== undefined) dueAt.set(it.id, at + retryAfterMs);
+    if (retries.fail(it, retryAfterMs, { at, cap: retryAttemptCap, counts })) syncStateChanged();
   }
 
   // Schedules one flush for when the next listed retry is due, or for the end of the pause, unless one
@@ -1058,9 +1007,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     let next = Number.POSITIVE_INFINITY;
     if (pausedUntil > at) next = pausedUntil;
     else {
-      for (const id of retrying.keys()) {
-        if (state.get(id)?.status !== 'queued' || claimed.has(id)) continue; // on its way
-        const due = dueAt.get(id) ?? 0;
+      for (const { intentId } of retries.retrying()) {
+        if (state.get(intentId)?.status !== 'queued' || claimed.has(intentId)) continue; // on its way
+        const due = retries.dueAt(intentId);
         next = Math.min(next, due > at ? due : at + DEFAULT_RETRY_AFTER_MS);
       }
     }
@@ -1161,7 +1110,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       if (unpersisted.has(it.id)) continue;
       // Waiting out a `retry` verdict's delay, or surfaced as unanswered until the user chooses: not
       // sent by this flush, and the later writes to its entity are held behind it below.
-      if ((dueAt.get(it.id) ?? 0) > now() || unanswered.has(it.id)) continue;
+      if (retries.dueAt(it.id) > now()) continue;
       // Held behind another write (see `heldBehind`). It stays queued; the flush that settles the write
       // it waits for sends it next (see the end of this loop), rebased by `applyServerResult` if
       // that write produced a later revision.
@@ -1190,7 +1139,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             persistence.write([{ op: 'update', ids: [it.id], set: { status: 'pending' } }]),
           apply() {
             claimed.delete(it.id);
-            dueAt.delete(it.id);
+            retries.sent(it.id);
             state.update(key, (log) => submit(log, it.id));
             sampleQueued();
           },
@@ -1244,7 +1193,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         state.update(key, (log) => applyServerResult(log, it.id, result));
         requeued(it.id);
         sampleQueued();
-        dueAt.set(it.id, Number.POSITIVE_INFINITY);
+        retries.verdict(it.id);
         round.failed.push({ it, retryAfterMs: timerDelay(result.retryAfterMs) });
         continue;
       }
@@ -1285,11 +1234,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
 
     hasReject() {
-      return state.rejects.length > 0 || unanswered.size > 0;
+      return state.rejects.length > 0 || retries.unanswered().length > 0;
     },
 
     hasRetrying() {
-      return retrying.size > 0;
+      return retries.retryingCount > 0;
     },
 
     listConflicts() {
@@ -1297,13 +1246,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
 
     listRejects() {
-      if (listedRejects?.refused !== state.rejects || listedRejects.version !== unansweredVersion) {
+      const unanswered = retries.unanswered();
+      if (listedRejects?.refused !== state.rejects || listedRejects.unanswered !== unanswered) {
         listedRejects = {
           refused: state.rejects,
-          version: unansweredVersion,
+          unanswered,
           list: [
             ...state.rejects.map((reject) => ({ ...reject, reason: 'refused' as const })),
-            ...unanswered.values(),
+            ...unanswered,
           ],
         };
       }
@@ -1311,8 +1261,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
 
     listRetrying() {
-      listedRetrying ??= [...retrying.values()];
-      return listedRetrying;
+      return retries.retrying();
     },
 
     async resolveConflict(intentId) {
@@ -1327,8 +1276,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     retryUnanswered(intentId) {
       // Being discarded: sending it now could apply a write the user has just dropped.
       if (dismissals.has(intentId)) return;
-      if (!forgetUnanswered(intentId)) return;
-      retryAttempts.delete(intentId);
+      if (!retries.isUnanswered(intentId)) return;
+      retries.forget(intentId);
       syncStateChanged();
     },
 
@@ -1351,8 +1300,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
 
     async discardUnanswered(intentId) {
-      // It stays in `unanswered` until its row is gone, which keeps every flush from sending it.
-      if (unanswered.has(intentId)) await dismiss(intentId);
+      // It stays unanswered until its row is gone, which keeps every flush from sending it.
+      if (retries.isUnanswered(intentId)) await dismiss(intentId);
     },
 
     async emit(spec) {
@@ -1599,37 +1548,4 @@ function sameSyncState<V>(a: SyncState<V>, b: SyncState<V>): boolean {
             entry.intentId === b.retrying[i]?.intentId && entry.attempt === b.retrying[i]?.attempt
         )))
   );
-}
-
-/**
- * Undo an emit that could not be stored: drop the intent it appended and return the
- * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
- * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists). One in
- * `refused` waited for a create the server has refused since: it is restored as refused, with its
- * notice. The dropped intent's own notice goes with it.
- */
-function rollbackEmit<V extends object>(
-  log: IntentLog<V>,
-  createdId: IntentId,
-  supersededIds: ReadonlySet<IntentId>,
-  refused: ReadonlySet<IntentId>
-): IntentLog<V> {
-  const rejects = log.rejects.filter((it) => it.intentId !== createdId);
-  const intents = log.intents
-    .filter((it) => it.id !== createdId)
-    .map((it) => {
-      if (!supersededIds.has(it.id) || it.status !== 'superseded') return it;
-      if (!refused.has(it.id)) return Object.freeze({ ...it, status: 'queued' as const });
-      rejects.push(
-        Object.freeze({
-          intentId: it.id,
-          entityTable: it.entityTable,
-          entityId: it.entityId,
-          change: it.change,
-          auditLabel: it.auditLabel,
-        })
-      );
-      return Object.freeze({ ...it, status: 'rejected' as const });
-    });
-  return { base: log.base, intents, conflicts: log.conflicts, rejects };
 }

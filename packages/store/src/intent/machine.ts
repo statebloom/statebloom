@@ -294,7 +294,7 @@ export function createIntent<V extends object>(
   const key = rowKey(spec.entityTable, spec.entityId);
   if (spec.op === 'create' && log.base.has(key)) {
     throw new Error(
-      `intent for ${spec.entityId} is a create but the entity already has a base row: make it an update`
+      `intent for ${spec.entityId} is a create of a row that exists: make it an update`
     );
   }
   const supersededIds = new Set(supersededBy(log, key, spec.op, spec.change));
@@ -358,6 +358,17 @@ export function submit<V extends object>(log: IntentLog<V>, intentId: IntentId):
  */
 export function requeue<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
   return transition(log, intentId, (it) => (it.status === 'pending' ? sentCopy(it) : it));
+}
+
+/** The notice of the write `it`. */
+export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject<V> {
+  return Object.freeze({
+    intentId: it.id,
+    entityTable: it.entityTable,
+    entityId: it.entityId,
+    change: it.change,
+    auditLabel: it.auditLabel,
+  });
 }
 
 /** The writes to `intent`'s entity made after it, in log order. */
@@ -482,21 +493,7 @@ export function applyServerResult<V extends object>(
   );
 
   const refused = [...(result.type === 'reject' ? [target] : []), ...stranded];
-  const rejects =
-    refused.length > 0
-      ? [
-          ...log.rejects,
-          ...refused.map((it) =>
-            Object.freeze({
-              intentId: it.id,
-              entityTable: it.entityTable,
-              entityId: it.entityId,
-              change: it.change,
-              auditLabel: it.auditLabel,
-            })
-          ),
-        ]
-      : log.rejects;
+  const rejects = refused.length > 0 ? [...log.rejects, ...refused.map(rejectOf)] : log.rejects;
 
   const intents = log.intents.map((it) => {
     if (stranded.has(it)) return Object.freeze({ ...it, status: 'rejected' as const });
@@ -896,6 +893,31 @@ export function release<V extends object>(log: IntentLog<V>, intentId: IntentId)
   return transition(log, intentId, (it) =>
     it.status === 'queued' ? Object.freeze({ ...it }) : it
   );
+}
+
+/**
+ * Undo an emit that could not be stored: drop the intent it appended and return the
+ * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
+ * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists). One in
+ * `refused` waited for a create the server has refused since: it is restored as refused, with its
+ * notice. The dropped intent's own notice goes with it. Internal to the kernel, for the coordinator.
+ */
+export function rollbackEmit<V extends object>(
+  log: IntentLog<V>,
+  createdId: IntentId,
+  supersededIds: ReadonlySet<IntentId>,
+  refused: ReadonlySet<IntentId>
+): IntentLog<V> {
+  const rejects = log.rejects.filter((it) => it.intentId !== createdId);
+  const intents = log.intents
+    .filter((it) => it.id !== createdId)
+    .map((it) => {
+      if (!supersededIds.has(it.id) || it.status !== 'superseded') return it;
+      if (!refused.has(it.id)) return Object.freeze({ ...it, status: 'queued' as const });
+      rejects.push(rejectOf(it));
+      return Object.freeze({ ...it, status: 'rejected' as const });
+    });
+  return { base: log.base, intents, conflicts: log.conflicts, rejects };
 }
 
 /**
