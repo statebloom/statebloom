@@ -272,6 +272,10 @@ factory is the tag in camel case (`otpInput()`). `pnpm check:component-names` ho
 factories of both manifests to this (ADR-0041 §7). A head noun or a part word that is new goes into
 `scripts/statebloom-guards/component-name-words.mjs` with its reason, in the same change.
 
+A new module of `@statebloom/ui` that an application imports by subpath gets its own entry in
+`exports` of `packages/ui/package.json` and a row in the module table of its README. The map has no
+`./*` pattern, so every other module stays internal.
+
 `pnpm check:component-contract` reads the generated manifests and needs no browser. A new element:
 
 - has an attribute of its own, so that HTML can set it up;
