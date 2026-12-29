@@ -10,7 +10,8 @@ of a form included. Type a translation as `MessageCatalog`, from `@statebloom/ui
 `@statebloom/ui`, and `tsc` reports a missing message. An application in English does nothing, and a
 bundle has the text of the elements it uses only. No translations ship.
 
-- Every element with built-in text has a `messages` property that overrides it for that element. The
+- Every element with built-in text has a `messages` property that overrides it for that element,
+  `<sb-select>` and `<sb-radio-group>` included, whose only text is the one for a missing choice. The
   functions that render or open one (`breadcrumb()`, `checkboxGroup()`, `command()`, `dialog()`,
   `drawer()`, `pagination()`, `spinner()`, `createTable()`) take a `messages` option, as `rejectNotice()`
   and `syncStatus()` do.

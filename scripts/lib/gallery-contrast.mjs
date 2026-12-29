@@ -68,7 +68,7 @@ const FORCED_MARKS = [
       'switch',
     ]
       .map((role) => `[role="${role}"]`)
-      .join(', ')}):not(input, [role="tab"])${ENABLED}, sb-input-otp [aria-hidden="true"] > *`,
+      .join(', ')}):not(input, [role="tab"])${ENABLED}, sb-otp-input [aria-hidden="true"] > *`,
     // Not its outline: that is the focus indicator.
     parts: ['fill', 'edge', 'overlay'],
     drawn: true,

@@ -124,6 +124,8 @@ export interface VListState<Row> {
   namesCursor: boolean;
   readonly options: VirtualListOptions<Row>;
   readonly overscan: number;
+  /** How many columns, from the first, stick to the start edge when there is room (vlist-columns.ts). */
+  readonly pinnable: number;
   readonly pool: PoolEntry<Row>[];
   /** What the open preview shows, or null while none is open (see vlist-keymap.ts). */
   preview: PreviewedRow<Row> | null;

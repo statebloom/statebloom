@@ -110,9 +110,9 @@ const rows: readonly Row[] = [
     named: labelled('<sb-number-input data-it></sb-number-input>'),
   },
   {
-    element: 'sb-input-otp',
-    fix: 'set label on <sb-input-otp>',
-    markup: '<sb-input-otp data-it></sb-input-otp>',
+    element: 'sb-otp-input',
+    fix: 'set label on <sb-otp-input>',
+    markup: '<sb-otp-input data-it></sb-otp-input>',
     named: { options: { label: 'Code' } },
   },
   {
@@ -277,6 +277,14 @@ const rows: readonly Row[] = [
     named: {
       markup:
         '<sb-popover data-it><button data-popover-trigger>Open</button><div data-popover-content>Text</div></sb-popover>',
+    },
+  },
+  {
+    element: 'the trigger of sb-tooltip',
+    fix: 'write text in the button',
+    markup: `<sb-tooltip data-it><button data-tooltip-trigger>${icon}</button><div data-tooltip-content>Save plan</div></sb-tooltip>`,
+    named: {
+      markup: `<sb-tooltip data-it><button data-tooltip-trigger aria-label="Save">${icon}</button><div data-tooltip-content>Save plan</div></sb-tooltip>`,
     },
   },
   {

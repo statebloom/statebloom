@@ -221,10 +221,10 @@ export const ErrorState = () => (
   // docgen-example:end error-state
 );
 
-export const InputOtp = () => (
-  // docgen-example:start input-otp
-  <sb-input-otp label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
-  // docgen-example:end input-otp
+export const OtpInput = () => (
+  // docgen-example:start otp-input
+  <sb-otp-input label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
+  // docgen-example:end otp-input
 );
 
 export const FileInput = () => (

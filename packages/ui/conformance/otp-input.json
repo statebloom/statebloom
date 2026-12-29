@@ -1,5 +1,5 @@
 {
-  "section": "input-otp",
+  "section": "otp-input",
   "entries": [
     {
       "check": "check-gallery",

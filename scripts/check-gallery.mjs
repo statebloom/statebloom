@@ -63,7 +63,8 @@
 //     page and in each open overlay; no text may be cut off or overlap another element's text where
 //     it did not at the usual size, the computed size of each run of text must double, and an
 //     overlay must stay inside the viewport. It first proves on a page of its own that it finds a
-//     size in pixels and an overlay that is cut. A browser's text-only zoom is not run.
+//     size in pixels, a grid row height in pixels and an overlay that is cut. A browser's text-only
+//     zoom is not run.
 //   - keyboard: `tabWalk` from `@statebloom/testing` presses Tab from the top of the page to the
 //     end (no stop without a visible focus indicator, outside the viewport or second inside one
 //     composite widget; no focus on <body> before the end; no trap). Each `data-gallery-open`
@@ -184,11 +185,16 @@ p { margin-bottom: 2em !important; }`;
 const TEXT_SIZE_CSS = 'html { font-size: 200% !important; }';
 /**
  * What the text-size check has to find before its silence about the gallery counts: a run with a size
- * in pixels, and an overlay that is wider than the screen at the doubled size.
+ * in pixels, a grid whose row height is in pixels (the markup and inline styles that `rowHeight: 36`
+ * gives the grid of @statebloom/view, with the gallery's line height), and an overlay that is wider
+ * than the screen at the doubled size.
  */
 const TEXT_SIZE_FIXTURE = `<!doctype html><html lang="en"><body>
 <section data-testid="gallery.section.fixture" id="fixture"><div class="gallery-demo">
 <p style="font-size: 14px">Fixed size</p>
+<div role="grid" data-vlist style="line-height: 1.5"><div role="row" style="display: grid; height: 36px; overflow: clip">
+<div role="gridcell" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Row of 36px</div>
+</div></div>
 <button type="button" data-gallery-open popovertarget="cut">Open</button>
 <div popover id="cut" role="dialog" style="inset: 0 auto auto 0; margin: 0; width: 50rem">Cut</div>
 </div></section></body></html>`;
@@ -1872,6 +1878,9 @@ async function checkTextSize(browser, baseUrl, checked) {
   );
   const messages = planted.problems.map((problem) => problem.message).join('\n');
   if (!messages.includes('not doubled')) errors.push('a size in pixels went unnoticed');
+  if (!messages.includes('text "Row of 36px" in div[role=gridcell]')) {
+    errors.push('a row height in pixels went unnoticed');
+  }
   if (!messages.includes('partly off screen')) errors.push('a cut overlay went unnoticed');
   const { problems, runs } = await textSizeProblems(
     (visit) => withLayoutPage(browser, baseUrl, {}, visit),

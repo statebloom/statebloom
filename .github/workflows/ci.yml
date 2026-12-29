@@ -148,6 +148,7 @@ jobs:
       - run: pnpm run check:element-registration
       - run: pnpm run check:component-elements
       - run: pnpm run check:component-contract
+      - run: pnpm run check:component-names
       - run: pnpm run check:layout-animations
       - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
@@ -175,7 +176,9 @@ jobs:
     # only the macOS port is Safari's engine. A hosted runner is a loaded machine, so the test deadlines are
     # stretched with STATEBLOOM_TIMEOUT_SCALE (vitest.config.ts: an integer 1-8, deadlines only,
     # never a timing assertion). No test reads CI, GITHUB_ACTIONS or the platform, and the browser
-    # tests launch headless by default, so nothing else differs from a local run.
+    # tests launch headless by default, so nothing else differs from a local run. One is not headless:
+    # packages/view/src/vlist-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
+    # `xvfb-run` gives the job a display.
     name: Unit tests of the packages
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -195,7 +198,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
-      - run: pnpm -r --no-bail --filter '!@statebloom/local-first' run test
+      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test
 
   unit-tests-local-first:
     # The tests of packages/local-first, with the same settings as the job above. A pull request skips
@@ -325,7 +328,7 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs seven real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs eight real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
@@ -334,6 +337,10 @@ jobs:
     #   - check:element-conformance loads one plain HTML page that sets up every element of
     #     @statebloom/view and @statebloom/ui in the three engines, and checks each one's role, name
     #     and form value and that no development check reports anything.
+    #   - check:usage-samples mounts every complete sample of the component pages (site/usage) and of
+    #     the recipes page in Chromium, and fails on an element that is not upgraded, a coded
+    #     diagnostic or a console error; a block that is not complete code is listed. It runs the code
+    #     of the samples whose classes and templates `check:doc-examples` and `check:templates` read.
     #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
     #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
     #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
@@ -351,9 +358,9 @@ jobs:
     #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
     #   - bench:interactions --smoke plays five interactions with real components and the default store
     #     in Chromium (benchmarks/README.md, "Interactions") and checks what the page shows before and
-    #     after each input. It prints and records no time. Remedy: fix the interaction it names, or,
-    #     when the page now shows something else on purpose, the expected text in
-    #     benchmarks/interactions/driver.mjs.
+    #     after each input, then that each one fails with a planted mistake. It prints and records no
+    #     time. Remedy: fix the interaction it names, or, when the page now shows something else on
+    #     purpose, the expected text in benchmarks/interactions/driver.mjs and planted.mjs.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in
@@ -377,6 +384,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:native-upgrade
       - run: pnpm run check:element-conformance
+      - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild

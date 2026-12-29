@@ -107,6 +107,7 @@ export function mountVirtualListScaffold<Row>(
     position: container.style.position,
     overflow: container.style.overflow,
     overflowAnchor: container.style.overflowAnchor,
+    scrollPaddingInlineStart: container.style.scrollPaddingInlineStart,
   };
 
   // The styling seam for theme CSS (the column layout itself is inline). Theme CSS keys off
@@ -186,6 +187,7 @@ export function mountVirtualListScaffold<Row>(
       container.style.position = priorContainerStyle.position;
       container.style.overflow = priorContainerStyle.overflow;
       container.style.overflowAnchor = priorContainerStyle.overflowAnchor;
+      container.style.scrollPaddingInlineStart = priorContainerStyle.scrollPaddingInlineStart;
     },
   };
 }

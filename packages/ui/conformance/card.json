@@ -27,16 +27,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: card content is read in order. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-reading",
@@ -46,16 +46,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: card content is read in order. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-reading",
@@ -65,16 +65,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: card content is read in order.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-operation",
@@ -84,16 +84,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-operation",
@@ -103,16 +103,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-operation",
@@ -122,16 +122,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-overlay",
@@ -141,16 +141,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-overlay",
@@ -160,16 +160,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-overlay",
@@ -179,16 +179,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-announcements",
@@ -198,16 +198,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-announcements",
@@ -217,16 +217,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "sr-announcements",
@@ -236,16 +236,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.1.1",
@@ -259,10 +259,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The picture in the media region is decoration in both cards and has an empty alt, so the accessibility tree leaves it out. The card adds no other non-text content.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.3.1",
@@ -276,10 +276,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "A card is a plain container and adds no role; its paragraphs are read as written.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "A card is a plain container and adds no role. Its regions are read as the page wrote them: the picture, the title, the text and the button. The bold titles of the demo are paragraphs of the gallery. A page whose cards start a section writes a heading there.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.3.2",
@@ -293,10 +293,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The document order is the order on screen: media, header, body and footer in a card, and one card after the other.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.3.3",
@@ -310,10 +310,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.3.5",
@@ -327,10 +327,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component has no field.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.4.1",
@@ -344,10 +344,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The tone of a card is decoration: each demo card names it in text. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "Each demo card names its tone in text. With forced colors the five tones also differ in border style, underline and weight.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.4.5",
@@ -361,10 +361,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.4.11",
@@ -378,10 +378,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "A card is not a control and shows no state.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "A card is not a control and shows no state. The buttons in the footers have a light edge (1.49:1 at the lowest) and are identified by their text, at least 6.57:1 in the eight themes.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "1.4.13",
@@ -395,10 +395,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.1.1",
@@ -412,10 +412,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The card itself cannot be operated. The button in each footer is a Tab stop, in both forms of the card.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.1.4",
@@ -429,10 +429,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.2.1",
@@ -446,10 +446,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.2.2",
@@ -463,10 +463,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.3.1",
@@ -480,10 +480,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.4.3",
@@ -497,10 +497,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "Tab goes to the button of the first card with regions and then to that of the second, the order in which they are shown. The card itself takes no focus.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.4.4",
@@ -514,10 +514,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.4.6",
@@ -531,10 +531,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "The component itself adds no heading or label.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The card adds no heading or label. Each button in the demo names the building it opens.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.4.7",
@@ -548,10 +548,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "Both buttons showed a ring of at least 4.25:1 in the eight themes, and a solid 2 px outline with forced colors. The card cut off no part of it. Seen in Chromium.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.4.11",
@@ -565,10 +565,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.5.1",
@@ -582,10 +582,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.5.2",
@@ -599,10 +599,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The card itself does nothing on a press. Pressing the pointer on each button in it and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.5.3",
@@ -616,10 +616,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "No control with a visible label.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "Both buttons are named by their visible text.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "2.5.7",
@@ -633,10 +633,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "No function needs a drag.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.2.1",
@@ -650,10 +650,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.2.2",
@@ -667,10 +667,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.2.4",
@@ -684,10 +684,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No repeated function to identify.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component has no function of its own to identify.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.3.1",
@@ -701,10 +701,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component takes no input, so it reports no input error.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.3.2",
@@ -718,10 +718,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component asks for no input.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.3.3",
@@ -735,10 +735,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "3.3.8",
@@ -752,10 +752,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "4.1.2",
@@ -769,10 +769,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "The component has no user interface control.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The card has no role and no state. Read in the accessibility tree: the two buttons in the footers, each with its name.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     },
     {
       "check": "4.1.3",
@@ -786,10 +786,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-6c6a9afbb9c9c2610ec9e01c0ca3967c8fa5f50b4008bf571aadd54fc0bcba88"
+      "notes": "The component shows no status message.",
+      "sourceHash": "sha256-0826cc07218382a6c96f84948979c47dd20f37340cd09715556104b9a64957cf"
     }
   ]
 }

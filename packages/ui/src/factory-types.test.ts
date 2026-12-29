@@ -26,7 +26,7 @@ const {
   errorState,
   fileInput,
   input,
-  inputOtp,
+  otpInput,
   item,
   numberInput,
   pagination,
@@ -208,7 +208,7 @@ const callbacks: {
     },
     onInput: (value) => exactly<string>()(value),
   },
-  inputOtp: {
+  otpInput: {
     onChange: (value) => exactly<string>()(value),
     onInput: (value) => exactly<string>()(value),
   },
@@ -390,11 +390,11 @@ const rejected: { [F in Factory]: () => void } = {
     // @ts-expect-error -- not an input type
     input({ type: 'date' });
   },
-  inputOtp: () => {
+  otpInput: () => {
     // @ts-expect-error -- no such option
-    inputOtp({ nope: 1 });
+    otpInput({ nope: 1 });
     // @ts-expect-error -- not a number
-    inputOtp({ length: 'six' });
+    otpInput({ length: 'six' });
   },
   item: () => {
     // @ts-expect-error -- no such option
@@ -442,10 +442,14 @@ const rejected: { [F in Factory]: () => void } = {
     skeleton({ shape: 'star' });
   },
   slider: () => {
+    slider({ label: 'Volume' });
+    slider({ labelledby: 'heading', value: 40 });
     // @ts-expect-error -- no such option
-    slider({ nope: 1 });
+    slider({ label: 'Volume', nope: 1 });
     // @ts-expect-error -- not a number
-    slider({ min: '0' });
+    slider({ label: 'Volume', min: '0' });
+    // @ts-expect-error -- `label` or `labelledby` names the slider
+    slider({ value: 40 });
   },
   sparkline: () => {
     // @ts-expect-error -- no such option

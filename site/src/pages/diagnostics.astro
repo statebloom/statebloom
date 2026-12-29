@@ -21,6 +21,10 @@ import { defineTable } from '@statebloom/view/table';
 
 enableGrowingRows();
 defineTable();`;
+const pinnedColumns = `table.columns = [
+  { key: 'title', header: 'Task', cell: (task) => task.title, pinned: true },
+  { key: 'owner', header: 'Owner', cell: (task) => task.owner },
+];`;
 const formNoValidate = `protected template() {
   return html\`<form novalidate @submit=\${this.handleSubmit}>...</form>\`;
 }`;
@@ -964,6 +968,19 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     valid, so check there what native attributes such as <code>required</code> would have refused.
   </p>
   <CodeBlock lang="ts" code={formNoValidate} />
+
+  <h3 id="pinned-column-order"><span id="SB413"></span>Pinned column after others <code class="diag-code">{codeOf('pinned-column-order')}</code></h3>
+
+  <p>
+    A list or table has a column with <code>pinned: true</code> after one that is not pinned. Only the pinned
+    columns that come first stay in view, so this one scrolls away with the others. The grid does not move a
+    column itself: the declared order is the one the keyboard and a screen reader follow. Development builds
+    warn once per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> declare the pinned columns before all others.
+  </p>
+  <CodeBlock lang="ts" code={pinnedColumns} />
 
   <h2 id="store-data">Store data</h2>
 

@@ -980,11 +980,16 @@ The first render of a template copies it once more.
 
 ## index.ts
 
-The root entry is the core: the names an ordinary application needs to write components and the page
-around them. It used to re-export 47 modules, so `signal` and `defineView` sat beside
+The root entry is the core: what the author of a component calls, for the component and the page around
+it. It used to re-export 47 modules, so `signal` and `defineView` sat beside
 `CompoundHostElement`, and a reader could not tell which names mattered. A second, smaller entry existed
 for pages without a bundler, but the scaffold and the guides imported the large one. Now there is one
 entry to start from, and every other name has a subpath with one subject.
+
+Names are chosen one by one. The entry once took each module whole, so that `icon()` came with
+`iconClass()` and `defineElement()` with `getTagPrefix()`. Eleven names that hardly any application calls
+left it for a subpath (#622). A name can join the root later without breaking anyone and can never leave
+it, so one that is in doubt starts on a subpath.
 
 ES module `export … from` evaluates every source module the moment anything is imported from an entry,
 regardless of which names the importer uses. Tree shaking fixes that for a bundled consumer but not for a
@@ -1017,25 +1022,29 @@ The included names and their reasons:
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
   imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
   this entry exports.
-- Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
-  exported complete rather than at the minimum their callers import. `text-direction.ts` and
+- `defineElement`, `tag` and `configureTagPrefix` register an element without `defineView` and set the
+  prefix. `icon` and `registerIcons` need each other: a catalog that cannot be filled draws nothing.
+  `visuallyHiddenClass` and `resolveTextDirection` are for a template. `text-direction.ts` and
   `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and `icon.ts` imports
   `lit-html` and `cx.js`, both already in the graph.
-- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, so a native
-  `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times itself by
-  the tokens without loading `motion`. `/animation` does not repeat them.
-- `announce`, `teardownAnnouncer`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold
-  puts on the page around its components: a screen-reader message, its reset between tests, the link past
-  the navigation and the warning for a component nobody registered. Each is a leaf with small helpers
-  behind it. Together they add 1.9 kB to the gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not
-  call them has none of it.
+- `announce`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold puts on the page
+  around its components: a screen-reader message, the link past the navigation and the warning for a
+  component nobody registered. Each is a leaf with small helpers behind it. Together they add 1.9 kB to the
+  gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not call them has none of it.
 
 The excluded names and their reasons:
 
+- `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `DEFAULT_TAG_PREFIX` and `iconClass` serve
+  hand-written elements and design systems, so they are on `/element`.
+- The `MOTION_*` timing tokens are on `/element` too. They live in the dependency-free `motion-tokens.ts`,
+  so a native `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times
+  itself by them without loading `motion`. On `/animation`, a page without a bundler would load it.
+- `teardownAnnouncer` resets the live regions between tests. It is on `/announcer`.
 - `MountHost`, `ReactiveController` and `ReactiveControllerHost` belong to the separate behavior-enhancement
-  path (`/controllers`). `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
-  from a `state()` factory, and code that declares a controller of its own imports that entry. The type of
-  the `scheduler` option, `UpdateScheduler`, is there too, beside the other host that takes one.
+  path (`/controllers`), with `MountHostFlushLoopError`, which only `MountHost` throws. `DefineViewHost`
+  extends `ReactiveControllerHost`, so its members stay callable from a `state()` factory, and code that
+  declares a controller of its own imports that entry. The type of the `scheduler` option,
+  `UpdateScheduler`, is there too, beside the other host that takes one.
 - `FormAssociation` and `FormViewHost`, which the types of `defineView` mention, are on `/forms` with the
   `formValue()` that makes the one and gives a component the other.
 - `AnchorController` and `AnimationController` load a package each (`/anchor`, `/animation`).
@@ -1112,6 +1121,29 @@ its own active, edited and focused cell.
 
 The columns that every row renders are one signal. A scroll that brings no other column into view changes
 nothing, and a new row renders its own cells alone.
+
+A pinned column (`Column.pinned`) sticks with `position: sticky`, so the browser moves it in step with the scroll,
+in the header and in rows that a transform places. Only the pinned columns that are declared first stick. The
+list could move the others, but then the order on the screen would no longer be that of `aria-colindex`, the
+keys and the application's own list. So a late one is reported (SB413) and left in its place.
+
+Gaps and padding belong to the theme, and a cell that passes behind would show in them. The pinned cells
+therefore stick side by side at the edge, each a pixel over the one before because widths are rounded, and they
+are as high as the row. They come to rest one after the other: until the last one sticks, the cells after it
+move along with it, so nothing passes before they have closed up.
+
+They need an opaque background, and a row's own cannot be told from the inside: `inherit` would take a
+transparent one, which forced colors leave transparent. So they read the token for that role, `--sb-surface`,
+with a system color behind it for a page without the tokens. A row of another color sets the token on itself. A
+property of the list's own would be one more public name for a role that has one (ADR-0046, §6).
+
+The room they cover is the grid's `scroll-padding-inline-start`. The browser uses it when it scrolls a focused
+control or typed text into view, and the list reads it for the active cell, so the two agree. It is dropped while
+a pinned cell itself has focus in it, since the browser takes a sticky cell for one that lies in that padding, and
+would scroll to get it out.
+
+The limit of half of the grid is the owner's choice (#662). It is compared with the width of the grid and not
+with that of the page, so zoom, a narrow window and a narrow panel need no rule of their own.
 
 ## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
 

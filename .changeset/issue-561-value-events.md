@@ -7,7 +7,7 @@ Every value control fires the browser's `input` and `change` from its tag (#561)
 value and validity are updated, so autosave, dirty tracking and HTMX triggers on a `<form>` hear it.
 `input` is an `InputEvent`; `change` comes when the value is committed. This covers `<sb-switch>`,
 `<sb-checkbox>`, `<sb-checkbox-group>`, `<sb-slider>`, `<sb-date-picker>`, `<sb-input>`,
-`<sb-textarea>`, `<sb-input-otp>`, `<sb-tabs>`, `<sb-combobox>`, `<sb-select>`, `<sb-radio-group>`,
+`<sb-textarea>`, `<sb-otp-input>`, `<sb-tabs>`, `<sb-combobox>`, `<sb-select>`, `<sb-radio-group>`,
 `<sb-toggle>`, `<sb-toggle-group>`, `<sb-accordion>` and `<sb-resizable>`. Writing a value from code, a
 form reset and a restore fire nothing. Text that only filters a combobox or a command list, and an
 unfinished date, fire nothing either.

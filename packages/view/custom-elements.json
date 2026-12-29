@@ -781,6 +781,9 @@
             },
             {
               "name": "--sb-accent-soft-text"
+            },
+            {
+              "name": "--sb-radius-sm"
             }
           ],
           "cssStates": []
@@ -1384,6 +1387,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'select-multiple' | 'select-one'"
@@ -1808,6 +1819,14 @@
               },
               "description": "Whether the element takes part in validation: `false` while it is disabled.",
               "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",

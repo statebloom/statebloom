@@ -2,13 +2,13 @@
 // `attachInternals()` has no `setFormValue`, so the internals are recorded.
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineInputOtp, type InputOtpElement } from './input-otp.js';
+import { defineOtpInput, type OtpInputElement } from './otp-input.js';
 
 type FormValue = File | FormData | string | null;
 
 const recorded = new WeakMap<HTMLElement, (readonly [FormValue, FormValue | undefined])[]>();
 
-beforeAll(() => defineInputOtp());
+beforeAll(() => defineOtpInput());
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'attachInternals').mockImplementation(function (
@@ -33,13 +33,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(options: Partial<InputOtpElement> = {}): InputOtpElement {
-  const el = Object.assign(document.createElement('sb-input-otp'), { label: 'Code', ...options });
+function mount(options: Partial<OtpInputElement> = {}): OtpInputElement {
+  const el = Object.assign(document.createElement('sb-otp-input'), { label: 'Code', ...options });
   document.body.append(el);
   return el;
 }
 
-describe('InputOtpElement restorable state', () => {
+describe('OtpInputElement restorable state', () => {
   it('the code is never offered as restorable state', () => {
     const el = mount();
     const input = el.querySelector('input')!;
@@ -59,7 +59,7 @@ describe('InputOtpElement restorable state', () => {
 
   it('a restored state is ignored, and text the browser fills in is taken', () => {
     const el = mount();
-    el.formStateRestoreCallback(`sb-input-otp \u001f123456`, 'restore');
+    el.formStateRestoreCallback(`sb-otp-input \u001f123456`, 'restore');
     expect(el.value).toBe('');
     el.formStateRestoreCallback('123456', 'autocomplete');
     expect(el.value).toBe('123456');

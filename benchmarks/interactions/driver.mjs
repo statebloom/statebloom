@@ -15,8 +15,13 @@ import { DATA, SCENARIOS, VIEWPORT } from './config.mjs';
 const DEADLINE_MS = 120_000;
 const MIB = 1024 ** 2;
 
-/** An end state that did not hold, or that held without the input. */
-export class EndStateError extends Error {}
+/** An end state that did not hold, or that held without the input. `shown` is what the page showed. */
+export class EndStateError extends Error {
+  constructor(message, shown) {
+    super(message);
+    this.shown = shown;
+  }
+}
 
 const click = (name) => ({
   event: 'click',
@@ -60,18 +65,23 @@ const INPUTS = {
   },
 };
 
-/** Builds the packages and the page, and serves the page from this process. */
-export async function servePage() {
+/** Builds the packages the page is made of. */
+export function buildPackages() {
   const built = spawnSync(
     'pnpm',
     ['--filter', '@statebloom/ui...', '--filter', '@statebloom/local-first...', 'run', 'build'],
     { cwd: REPO_ROOT, stdio: 'inherit' }
   );
   if (built.status !== 0) throw new Error('building the packages failed');
+}
+
+/** Builds the page with the Vite `plugins`, and serves it from this process. */
+export async function servePage(plugins = []) {
   const { output } = await build({
     configFile: false,
     root: join(BENCHMARKS_DIR, 'interactions'),
     logLevel: 'error',
+    plugins,
     build: { write: false, target: 'esnext', chunkSizeWarningLimit: Infinity },
     worker: { format: 'es' },
   });
@@ -128,9 +138,9 @@ async function heapSize(devtools) {
 /**
  * Plays scenario `id` once and returns its values by unit id. Throws an `EndStateError` when the page
  * shows the end state before the input, since the check would then hold for a scenario that does
- * nothing, or does not show it after the input.
+ * nothing, or does not show it after the input within `deadlineMs`.
  */
-async function playOnce(id, play, { page, devtools, errors }) {
+async function playOnce(id, play, deadlineMs, { page, devtools, errors }) {
   const { event, send, expected } = INPUTS[id];
   const failOnPageError = () => {
     if (errors.length > 0) throw new Error(`the page threw: ${errors.join('; ')}`);
@@ -139,15 +149,17 @@ async function playOnce(id, play, { page, devtools, errors }) {
   const wanted = expected(play);
   await page.evaluate((count) => globalThis.interactions.prepare(count), play);
   if ((await state()) === wanted) {
-    throw new EndStateError(`the page shows [${wanted}] before the input`);
+    throw new EndStateError(`the page shows [${wanted}] before the input`, wanted);
   }
-  await page.evaluate((args) => globalThis.interactions.arm(...args), [event, wanted, DEADLINE_MS]);
+  await page.evaluate((args) => globalThis.interactions.arm(...args), [event, wanted, deadlineMs]);
   await send(page);
   const reading = await page.evaluate(() => globalThis.interactions.reading());
   failOnPageError();
   if (reading === null) {
+    const shown = await state();
     throw new EndStateError(
-      `the page shows [${await state()}] after the input, and not [${wanted}]`
+      `the page shows [${shown}] after the input, and not [${wanted}]`,
+      shown
     );
   }
   const memory = await heapSize(devtools);
@@ -169,7 +181,7 @@ async function playOnce(id, play, { page, devtools, errors }) {
  * Plays scenario `id` `warmups` times without keeping the values and then `samples` times, and returns
  * `{ benchmark, values }` per unit.
  */
-export async function playScenario(id, { warmups, samples, ...served }) {
+export async function playScenario(id, { warmups, samples, deadlineMs = DEADLINE_MS, ...served }) {
   const taken = [];
   let session;
   try {
@@ -179,7 +191,7 @@ export async function playScenario(id, { warmups, samples, ...served }) {
         session = undefined;
       }
       session ??= await openSession(id, served);
-      const values = await playOnce(id, play, session);
+      const values = await playOnce(id, play, deadlineMs, session);
       if (play > warmups) taken.push(values);
     }
   } finally {

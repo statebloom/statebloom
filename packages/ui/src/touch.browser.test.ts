@@ -38,10 +38,10 @@ import {
 import { defineCommand, defineContextMenu, defineMenu, defineMenubar, defineSelect } from '@statebloom/view/overlays';
 import { button } from ${source('button.ts')};
 import { checkboxGroup } from ${source('checkbox-group.ts')};
-import { defineInputOtp } from ${source('input-otp.ts')};
+import { defineOtpInput } from ${source('otp-input.ts')};
 import { defineTabs } from ${source('tabs.ts')};
 import { defineTextarea } from ${source('textarea.ts')};
-for (const define of [defineAccordion, defineCommand, defineContextMenu, defineInputOtp, defineMenu,
+for (const define of [defineAccordion, defineCommand, defineContextMenu, defineOtpInput, defineMenu,
   defineMenubar, defineRadioGroup, defineResizable, defineSelect, defineTabs, defineTextarea, defineToggleGroup]) define();
 window.log = [];
 const record = (name) => () => window.log.push(name);
@@ -93,7 +93,7 @@ const fixture = `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="/fixture.css">
 <body>
 ${Object.values(fixtures).join('')}
-<sb-tabs></sb-tabs><sb-command></sb-command><sb-input-otp label="Code" length="4"></sb-input-otp><sb-textarea></sb-textarea>
+<sb-tabs></sb-tabs><sb-command></sb-command><sb-otp-input label="Code" length="4"></sb-otp-input><sb-textarea></sb-textarea>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -211,9 +211,9 @@ describe.each(engines)('a finger tap in %s', (_name, type) => {
     expect(await log(page)).toEqual(['button', 'command']);
   });
 
-  it('focuses the input OTP and, through its label, the textarea', async () => {
+  it('focuses the OTP input and, through its label, the textarea', async () => {
     const focused = (): Promise<string> => page.evaluate(() => document.activeElement!.localName);
-    await page.locator('sb-input-otp input').tap();
+    await page.locator('sb-otp-input input').tap();
     expect(await focused()).toBe('input');
     await page.locator('sb-textarea label').tap();
     expect(await focused()).toBe('textarea');

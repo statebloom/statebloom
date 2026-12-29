@@ -43,6 +43,15 @@ export interface Column<Row> {
   header?: string;
   /** Stable column key (also the gridcell class suffix). */
   key: string;
+  /**
+   * Keeps the column in view at the start edge of a grid that scrolls sideways, for the column that names the
+   * row. Declare pinned columns before the others: one after a column that is not pinned scrolls with the rest,
+   * and a development build says so (SB413). The checkboxes of `selectionColumn` stay with them. While they
+   * together take more than half of the width of the grid, none is pinned. The cells that pass under them are
+   * covered by a background of `--sb-surface`, or of the system color `Canvas` without that token: set the
+   * token on rows that have another background.
+   */
+  pinned?: boolean;
 }
 
 /** A committed inline edit, handed to the host so it can shape a write-path intent. */

@@ -5,13 +5,13 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineDatePicker } from './date-picker.js';
 import { defineInput } from './input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
   defineDatePicker();
   defineInput();
-  defineInputOtp();
+  defineOtpInput();
   defineTextarea();
 });
 
@@ -49,10 +49,10 @@ describe('text-entry classes are 16px below md', () => {
     expectSixteenBelowMd(mount('sb-textarea', { label: 'Notes' }).querySelector('textarea'));
   });
 
-  it('the invisible input of sb-input-otp, at 16px at every width', () => {
+  it('the invisible input of sb-otp-input, at 16px at every width', () => {
     // Its text is transparent (the boxes draw the digits), so there is no `md:text-sm` step down.
     const classes = (
-      mount('sb-input-otp', { label: 'Code' }).querySelector('input')!.getAttribute('class') ?? ''
+      mount('sb-otp-input', { label: 'Code' }).querySelector('input')!.getAttribute('class') ?? ''
     ).split(/\s+/);
     expect(classes).toContain('text-base');
     expect(classes).not.toContain('text-sm');

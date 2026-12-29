@@ -10,7 +10,7 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// the columns in view (vlist-columns.ts), the row height (vlist-row-height.ts, and growing-rows.ts for
+// the columns in view and the pinned ones (vlist-columns.ts), the row height (vlist-row-height.ts, and growing-rows.ts for
 // rows that grow), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the
 // header row's keys (vlist-header.ts), the opt-in checkbox column (vlist-selection-column.ts), the
 // opt-in keymap and row preview (vlist-keymap.ts), plus
@@ -28,7 +28,14 @@ import {
   handleCellMutations,
   observeCells,
 } from './vlist-cells.js';
-import { everyColumn, followColumns, measureColumns } from './vlist-columns.js';
+import {
+  countPinnable,
+  everyColumn,
+  followColumns,
+  measureColumns,
+  mountPinnedHeaders,
+  pinnedOrderReport,
+} from './vlist-columns.js';
 import {
   beginEdit,
   cancelEdit,
@@ -189,6 +196,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     columns,
     columnEdges: undefined,
     columnView: signal(everyColumn(columns.length)),
+    pinnable: countPinnable(columns),
     header: scaffold.header,
     headerRow: null,
     headerSticks: true,
@@ -240,6 +248,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     preview: null,
     previewPress: null,
   };
+  mountPinnedHeaders(s);
+  pinnedOrderReport?.(s);
   mountRowHeight(s);
   if (hasSelectionColumn) s.selectionColumn = mountSelectionColumn(s);
 

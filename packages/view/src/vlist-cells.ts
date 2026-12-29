@@ -7,6 +7,7 @@
 //
 // Row hosts are recycled, so a control that has focus must never end up in another row: `renderRows`
 // calls `releaseCell`, which gives focus back to the grid, before it puts another row in that host.
+import { resolveTextDirection } from './text-direction.js';
 import { columnOf, isShown } from './vlist-shown.js';
 import { syncCursorReference, type VListState } from './vlist-state.js';
 
@@ -137,9 +138,27 @@ function flushMutations<Row>(s: VListState<Row>): void {
   if (records.length > 0) handleCellMutations(s, records);
 }
 
+/** Whether a header or body cell is pinned now, and so always in view. */
+export const isPinned = (cell: Element): boolean =>
+  (cell as HTMLElement).style.position === 'sticky';
+
+/**
+ * Tell the browser that the pinned columns cover `covered` pixels, so that what it scrolls into view by itself,
+ * as a control that gets focus or a character, is clear of them. Not while a pinned cell has focus in it: that
+ * lies there, and the browser would scroll to get it out.
+ */
+export function reserveEdge<Row>(s: VListState<Row>, covered = s.columnEdges?.covered ?? 0): void {
+  if (s.pinnable === 0) return;
+  const edited = s.editing.peek()?.columnKey;
+  const used = s.entered ?? s.header.children[s.columns.findIndex(({ key }) => key === edited)];
+  const reserved = covered > 0 && !(used && isPinned(used));
+  s.container.style.scrollPaddingInlineStart = reserved ? `${covered}px` : '';
+}
+
 function openCell<Row>(s: VListState<Row>, cell: HTMLElement): void {
   flushMutations(s);
   s.entered = cell;
+  reserveEdge(s);
   unparkControls(cell);
   s.cellObserver.takeRecords();
 }
@@ -148,6 +167,7 @@ function closeCell<Row>(s: VListState<Row>): void {
   const cell = s.entered;
   if (cell === null) return;
   s.entered = null;
+  reserveEdge(s);
   s.keptRows = -Infinity;
   flushMutations(s);
   parkControls(s, cell);
@@ -256,8 +276,14 @@ export function focusControl(
     scrollCellIntoView(container, cellIn(container.querySelector('[aria-rowindex="1"]')!)!);
     container.dispatchEvent(new Event('scroll'));
   }
-  const control = cellIn(row)?.getElementsByTagName(tag)[index];
-  if (control) focusStop(control as HTMLElement);
+  const cell = cellIn(row);
+  const control = cell?.getElementsByTagName(tag)[index];
+  if (!cell || !control) return;
+  const { style } = container;
+  const reserved = style.scrollPaddingInlineStart;
+  // As `reserveEdge` does once the cell has focus: Chromium scrolls before that.
+  if (isPinned(cell)) style.scrollPaddingInlineStart = '';
+  if (!focusStop(control as HTMLElement)) style.scrollPaddingInlineStart = reserved;
 }
 
 /** Leave the entered cell: its controls go back out of the Tab order and focus to the grid. */
@@ -269,16 +295,22 @@ export function releaseCell<Row>(s: VListState<Row>): void {
   if (focused) focusGrid(s);
 }
 
-/** Bring `cell` into view sideways, in a grid whose columns are wider than it is. */
+/** Bring `cell` into view sideways, in a grid whose columns are wider than it is: beside the pinned columns,
+ * and its start when it is wider than the room there. */
 export function scrollCellIntoView(container: HTMLElement, cell: Element): void {
   if (container.scrollWidth <= container.clientWidth) return;
+  if (isPinned(cell)) return;
+  const covered = Number.parseFloat(container.style.scrollPaddingInlineStart) || 0;
+  const rtl = resolveTextDirection(container) === 'rtl';
   const { left, right } = cell.getBoundingClientRect();
-  const viewLeft = container.getBoundingClientRect().left + container.clientLeft;
-  const viewRight = viewLeft + container.clientWidth;
-  if (left < viewLeft) container.scrollLeft += left - viewLeft;
-  else if (right > viewRight) {
-    container.scrollLeft += Math.min(right - viewRight, left - viewLeft);
-  }
+  const edge = container.getBoundingClientRect().left + container.clientLeft;
+  const beforeLeft = left - edge - (rtl ? 0 : covered);
+  const pastRight = right - edge - container.clientWidth + (rtl ? covered : 0);
+  if (rtl) {
+    if (pastRight > 0) container.scrollLeft += pastRight;
+    else if (beforeLeft < 0) container.scrollLeft += Math.max(beforeLeft, pastRight);
+  } else if (beforeLeft < 0) container.scrollLeft += beforeLeft;
+  else if (pastRight > 0) container.scrollLeft += Math.min(pastRight, beforeLeft);
 }
 
 /** Bring the column of the active cell into view, by its header, which is rendered wherever it is. */

@@ -13,7 +13,7 @@ import { taskEnd } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineInput } from './input.js';
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from './menu.js';
 import { pagination } from './pagination.js';
@@ -36,7 +36,7 @@ beforeAll(async () => {
   defineNumberInput();
   defineInput();
   defineTextarea();
-  defineInputOtp();
+  defineOtpInput();
   defineDatePicker();
   defineDeclarativeForm();
   defineCombobox();
@@ -115,7 +115,7 @@ describe('native controls take the parent font', () => {
       prefixAddon: { content: 'https://', kind: 'text' },
     });
     configured(host, 'sb-textarea', { label: 'Note' });
-    configured(host, 'sb-input-otp', { label: 'Code' });
+    configured(host, 'sb-otp-input', { label: 'Code' });
     configured(host, 'sb-file-input', { label: 'Files' });
     configured(host, 'sb-number-input', { label: 'Seats' });
     expectParentFont(
@@ -123,7 +123,7 @@ describe('native controls take the parent font', () => {
       'sb-input:first-of-type input',
       'sb-input:nth-of-type(2) input',
       'textarea',
-      'sb-input-otp input',
+      'sb-otp-input input',
       'sb-file-input input',
       'sb-number-input input',
       'sb-number-input button'

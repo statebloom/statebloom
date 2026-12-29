@@ -1,18 +1,18 @@
-// The real input of `<sb-input-otp>` under forced colors, with the checked-in stylesheet: its text
+// The real input of `<sb-otp-input>` under forced colors, with the checked-in stylesheet: its text
 // must stay unpainted over the digit boxes and its focus indicator must show. Chromium only: forced
 // colors are emulated over CDP, and only Chromium replaces `color: transparent` when they are active.
 import './test-setup.js';
 import type {} from '@vitest/browser-playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page, server } from 'vitest/browser';
-import { defineInputOtp, type InputOtpElement } from './input-otp.js';
+import { defineOtpInput, type OtpInputElement } from './otp-input.js';
 
 const emulate = (value: 'active' | ''): Promise<unknown> =>
   cdp().send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value }] });
 
-describe.skipIf(server.browser !== 'chromium')('input OTP under forced colors', () => {
+describe.skipIf(server.browser !== 'chromium')('OTP input under forced colors', () => {
   beforeAll(async () => {
-    defineInputOtp();
+    defineOtpInput();
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
     sheet.href = new URL('../styles.css', import.meta.url).href;
@@ -28,7 +28,7 @@ describe.skipIf(server.browser !== 'chromium')('input OTP under forced colors', 
   afterEach(() => document.body.replaceChildren());
 
   function mount(): { input: HTMLInputElement; row: HTMLElement } {
-    const element = document.createElement('sb-input-otp') as InputOtpElement;
+    const element = document.createElement('sb-otp-input') as OtpInputElement;
     element.style.padding = '16px';
     Object.assign(element, { label: 'Code', length: 4, value: '1234' });
     document.body.append(element);

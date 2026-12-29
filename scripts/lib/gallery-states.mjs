@@ -173,9 +173,9 @@ export const STATES = [
   },
   {
     state: 'the invalid state',
-    on: 'sb-input-otp input:enabled:not([aria-invalid="true"])',
+    on: 'sb-otp-input input:enabled:not([aria-invalid="true"])',
     first: true,
-    change: { host: 'sb-input-otp', options: { invalid: true } },
+    change: { host: 'sb-otp-input', options: { invalid: true } },
   },
   {
     state: 'the invalid state',
@@ -185,13 +185,13 @@ export const STATES = [
   },
   {
     state: 'the disabled state',
-    on: ':is(button, input, textarea):disabled:not(sb-input-otp *), :is(sb-radio, sb-toggle, sb-select-trigger, sb-select-item)[aria-disabled="true"], sb-accordion-item[disabled] sb-accordion-trigger',
+    on: ':is(button, input, textarea):disabled:not(sb-otp-input *), :is(sb-radio, sb-toggle, sb-select-trigger, sb-select-item)[aria-disabled="true"], sb-accordion-item[disabled] sb-accordion-trigger',
     change: { attribute: 'disabled', to: null, inherited: true },
   },
   {
     state: 'the disabled state',
-    on: 'sb-input-otp input:disabled',
-    change: { host: 'sb-input-otp', options: { disabled: false } },
+    on: 'sb-otp-input input:disabled',
+    change: { host: 'sb-otp-input', options: { disabled: false } },
   },
   {
     state: 'the disabled state',

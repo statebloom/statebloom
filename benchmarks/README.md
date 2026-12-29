@@ -127,7 +127,9 @@ same preflight as `pnpm bench` and before a browser starts. It continues after a
 and for each value the CPU rate, the median and the spread.
 
 `pnpm bench:interactions --smoke` plays every scenario once, after one warm-up. It prints whether each
-end state held, and neither prints nor writes a time. CI runs it.
+end state held, and neither prints nor writes a time. Then it proves that it can fail: it plays each scenario
+again on a page with a planted mistake (`interactions/planted.mjs`), such as a filter that filters nothing, and
+requires each to fail with the wrong end state. CI runs it.
 
 **Budgets come before results.** There is no budget yet. Issue #663 has the owner agree on one for each
 scenario before the first measured run is read, so that no budget is fitted to its result. Until then
@@ -140,8 +142,10 @@ Playwright's Chromium and counts, for each, the DOM calls and document changes, 
 recomputations, effect runs and flushes, and the template evaluations. They must equal
 `baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
 Node versions bundle different zlib builds and every byte of a runtime change would otherwise need a
-new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
-that is matched by position in place of `keyedRepeat`.
+new baseline. Each run repeats the counts three times and proves that it can fail, by planting four
+regressions and requiring the counts to show each: a list that is matched by position in place of
+`keyedRepeat`, a row pool that is rebuilt on every scroll, a field that renders twice and a dialog that
+renders its page.
 
 The same command counts a second page (`gate/components-page.ts`) with published components: a table
 of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, the same

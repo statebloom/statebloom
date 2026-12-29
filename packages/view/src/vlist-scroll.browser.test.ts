@@ -13,6 +13,7 @@ import {
   chromium,
   firefox,
   webkit,
+  type Browser,
   type BrowserContextOptions,
   type BrowserType,
   type LaunchOptions,
@@ -122,11 +123,14 @@ interface View {
   readonly whole: readonly number[];
 }
 declare global {
+  var ready: boolean | undefined;
   var view: () => View;
 }
 
 interface Engine {
   readonly context?: BrowserContextOptions;
+  /** What the drag of the scrollbar is launched with, where that is not `launch`. */
+  readonly drag?: LaunchOptions;
   readonly launch: LaunchOptions;
   readonly name: string;
   readonly ratio: number;
@@ -135,7 +139,23 @@ interface Engine {
 const SCROLLBARS = ['--hide-scrollbars'];
 const engines: readonly Engine[] = [
   { launch: { ignoreDefaultArgs: SCROLLBARS }, name: 'chromium', ratio: 1, type: chromium },
-  { launch: {}, name: 'firefox', ratio: 1, type: firefox },
+  {
+    // Playwright hides the scrollbars of a headless Firefox with a style no page can undo, so the thumb is
+    // dragged in a window. On Linux that needs a display (`xvfb-run`). Half a device pixel to a CSS pixel
+    // makes the high grid fit the screen: the thumb does not follow the mouse outside the window.
+    drag: {
+      firefoxUserPrefs: {
+        'layout.css.devPixelsPerPx': '0.5',
+        'ui.useOverlayScrollbars': 0,
+        'widget.gtk.overlay-scrollbars.enabled': false,
+      },
+      headless: false,
+    },
+    launch: {},
+    name: 'firefox',
+    ratio: 1,
+    type: firefox,
+  },
   { launch: {}, name: 'webkit', ratio: 1, type: webkit },
   // `deviceScaleFactor` only makes the page believe it: the limit of Chromium does not move with it.
   {
@@ -162,6 +182,20 @@ beforeAll(async () => {
 
 afterAll(() => server?.close());
 
+/** The page with its grid `height` pixels high. */
+async function open(
+  browser: Browser,
+  context: BrowserContextOptions | undefined,
+  height: number
+): Promise<Page> {
+  const page = await (
+    await browser.newContext(context ?? { viewport: { height: 1500, width: 800 } })
+  ).newPage();
+  await page.goto(`${server.url}?height=${height}`);
+  await page.waitForFunction(() => globalThis.ready === true);
+  return page;
+}
+
 const view = (page: Page): Promise<View> => page.evaluate(() => globalThis.view());
 
 /** Waits until the list is quiet and shows loaded rows, the late correction included. Real time: the engine's
@@ -185,34 +219,19 @@ async function expectShown(page: Page, rank: number): Promise<void> {
 const select = (page: Page, rank: number): Promise<void> =>
   page.evaluate((to) => document.querySelector('sb-table')!.selectIndex(to), rank);
 
+/** Where the thumb is held, from its upper end. */
+const GRAB = 10;
+
 /** Holds the thumb of the scrollbar in a grid at its start. The function drags it to `y` in the grid. */
-async function grabThumb(page: Page, type: BrowserType): Promise<(y: number) => Promise<void>> {
-  const grid = page.locator('sb-table [role="grid"]');
-  const box = (await grid.boundingBox())!;
-  if (type !== firefox) {
-    const x = box.x + box.width - 6;
-    await page.mouse.move(x, box.y + 10);
-    await page.mouse.down();
-    return (y) => page.mouse.move(x, box.y + y, { steps: 5 });
-  }
-  // Playwright hides the scrollbars of a headless Firefox with a style no page can undo. So the test
-  // scrolls as the thumb would: by the whole range over its track for each pixel of the mouse.
-  let at = 10;
-  return async (y) => {
-    const from = at;
-    const steps = Math.min(5, Math.abs(y - from)); // a mouse moves by whole pixels
-    for (let step = 1; step <= steps; step++) {
-      at = Math.round(from + ((y - from) * step) / steps);
-      await grid.evaluate(async (el, moved) => {
-        const range = el.scrollHeight - el.clientHeight;
-        el.scrollTop = Math.max(0, (moved / (el.clientHeight - 30)) * range);
-        await new Promise(requestAnimationFrame);
-      }, at - 10);
-    }
-  };
+async function grabThumb(page: Page): Promise<(y: number) => Promise<void>> {
+  const box = (await page.locator('sb-table [role="grid"]').boundingBox())!;
+  const x = box.x + box.width - 6;
+  await page.mouse.move(x, box.y + GRAB);
+  await page.mouse.down();
+  return (y) => page.mouse.move(x, box.y + y, { steps: 5 });
 }
 
-describe.each(engines)('5,000,000 rows in $name', ({ context, launch, ratio, type }) => {
+describe.each(engines)('5,000,000 rows in $name', ({ context, drag, launch, ratio, type }) => {
   const LAST = COUNT - 1;
   const MIDDLE = COUNT / 2;
 
@@ -221,11 +240,7 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, launch, ratio, typ
     async (height) => {
       const browser = await type.launch(launch);
       try {
-        const page = await (
-          await browser.newContext(context ?? { viewport: { height: 1500, width: 800 } })
-        ).newPage();
-        await page.goto(`${server.url}?height=${height}`);
-        await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+        const page = await open(browser, context, height);
         expect(await page.evaluate(() => devicePixelRatio)).toBe(ratio);
 
         // From code.
@@ -251,24 +266,43 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, launch, ratio, typ
         await select(page, MIDDLE);
         await page.keyboard.press('PageDown');
         await expectShown(page, MIDDLE + rowsPerPage);
-        await page.keyboard.press('Home');
+      } finally {
+        await browser.close();
+      }
+    },
+    scaled(90_000)
+  );
 
-        // The scrollbar, held at the middle and at the end for longer than the late correction waits.
-        const drag = await grabThumb(page, type);
-        await drag(height / 4);
-        await drag(height / 2);
+  it.each([600, 1400])(
+    'follows the thumb of the scrollbar in a grid %i px high',
+    async (height) => {
+      const browser = await type.launch(drag ?? launch);
+      try {
+        const page = await open(browser, context, height);
+
+        // Held at the middle and at the end for longer than the late correction waits.
+        const dragTo = await grabThumb(page);
+        const quarter = height / 4;
+        await dragTo(quarter);
+        await settled(page);
+        // How far the thumb can go depends on its length, which every engine chooses.
+        const share = await page
+          .locator('sb-table [role="grid"]')
+          .evaluate((el) => el.scrollTop / (el.scrollHeight - el.clientHeight));
+        const half = Math.round(GRAB + (quarter - GRAB) / share / 2);
+        await dragTo(half);
         const middle = await settled(page);
         // One pixel of the thumb is some thousand rows.
         expect(middle.whole[0]).toBeGreaterThan(MIDDLE * 0.9);
         expect(middle.whole[0]).toBeLessThan(MIDDLE * 1.1);
         expect(middle.header).toBeCloseTo(0, 0);
         // The pixel after it moves on by a pixel's worth of rows, and back again.
-        await drag(height / 2 + 1);
+        await dragTo(half + 1);
         const next = await settled(page);
         expect(next.whole[0]! - middle.whole[0]!).toBeGreaterThan(COUNT / height / 4);
-        await drag(height + 60);
+        await dragTo(height + 60);
         await expectShown(page, LAST);
-        await drag(-60);
+        await dragTo(-60);
         await expectShown(page, 0);
         await page.mouse.up();
         await expectShown(page, 0);
@@ -284,11 +318,7 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, launch, ratio, typ
     async (height) => {
       const browser = await type.launch(launch);
       try {
-        const page = await (
-          await browser.newContext(context ?? { viewport: { height: 1500, width: 800 } })
-        ).newPage();
-        await page.goto(`${server.url}?height=${height}`);
-        await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+        const page = await open(browser, context, height);
         await page.mouse.move(150, 300);
 
         for (const [from, notch] of [

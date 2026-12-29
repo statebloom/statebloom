@@ -121,6 +121,6 @@ export * from './file-input.js';
 export * from './number-input.js';
 // The multi-box one-time-code input: one real `<input>` (label, autocomplete="one-time-code",
 // inputmode=numeric) plus `aria-hidden` presentational boxes, never N separate real inputs. See
-// packages/ui/DESIGN.md, "input-otp.ts", for the autofill/screen-reader/auto-advance argument against N
+// packages/ui/DESIGN.md, "otp-input.ts", for the autofill/screen-reader/auto-advance argument against N
 // inputs.
-export * from './input-otp.js';
+export * from './otp-input.js';

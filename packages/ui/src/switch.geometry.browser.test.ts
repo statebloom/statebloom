@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -54,10 +55,13 @@ async function bundle(): Promise<{ code: string; css: string }> {
 
 let browser: Browser | undefined;
 let page: Page;
-let built: { code: string; css: string };
+let css: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  built = await bundle();
+  const built = await bundle();
+  css = built.css;
+  server = await servePolicyPage({ '/bundle.js': built.code });
   browser = await chromium.launch();
   page = await browser.newPage();
 }, scaled(60_000));
@@ -65,24 +69,24 @@ beforeAll(async () => {
 afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
+  await server?.close();
 }, scaled(30_000));
 
 type Dir = 'ltr' | 'rtl';
 
 /** The page's `dir`, then the `dir` of each wrapper around the elements, outermost first. */
 async function load(dir: Dir, ...wrappers: Dir[]): Promise<void> {
-  // A fresh document per load: the bundle registers its elements once per window.
-  await page.goto('about:blank');
-  await page.setContent(
-    `<!doctype html><html lang="en" dir="${dir}" data-theme="light"><head></head><body>` +
-      wrappers.map((wrapper) => `<div dir="${wrapper}">`).join('') +
-      '<sb-switch id="off" label="Off"></sb-switch><sb-switch id="on" label="On" checked></sb-switch>' +
-      '<sb-checkbox id="mixed"></sb-checkbox><sb-date-picker id="date" label="Date" value="2026-01-15"></sb-date-picker>' +
-      '</div>'.repeat(wrappers.length) +
-      '</body></html>'
+  await page.goto(
+    server.add(
+      `<!doctype html><html lang="en" dir="${dir}" data-theme="light"><head></head><body>` +
+        wrappers.map((wrapper) => `<div dir="${wrapper}">`).join('') +
+        '<sb-switch id="off" label="Off"></sb-switch><sb-switch id="on" label="On" checked></sb-switch>' +
+        '<sb-checkbox id="mixed"></sb-checkbox><sb-date-picker id="date" label="Date" value="2026-01-15"></sb-date-picker>' +
+        '</div>'.repeat(wrappers.length) +
+        '<script type="module" src="/bundle.js"></script></body></html>',
+      [css]
+    )
   );
-  await page.addStyleTag({ content: built.css });
-  await page.addScriptTag({ content: built.code, type: 'module' });
   await page.locator('#on [role=switch]').waitFor();
 }
 

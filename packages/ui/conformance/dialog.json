@@ -27,16 +27,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-reading",
@@ -46,16 +46,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-reading",
@@ -65,16 +65,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-operation",
@@ -84,16 +84,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-operation",
@@ -103,16 +103,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-operation",
@@ -122,16 +122,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-overlay",
@@ -141,16 +141,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-overlay",
@@ -160,16 +160,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-overlay",
@@ -179,16 +179,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-announcements",
@@ -198,16 +198,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-announcements",
@@ -217,16 +217,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "sr-announcements",
@@ -236,16 +236,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.1.1",
@@ -259,10 +259,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "The close sign is named \"Close dialog\". There is no other non-text content.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.3.1",
@@ -276,10 +276,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "A dialog or alertdialog named by its h2 and described by its description. The scrolling content is an unnamed group. The field has a label tied to it.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Read in the accessibility tree: a modal dialog or alertdialog, named by its h2 and described by its description where it has one. The field has a label tied to it. Content that scrolls is an unnamed group. Chromium also gives the header of the dialog the banner role.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.3.2",
@@ -293,10 +293,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen, on the page and in each open dialog: title, description, close button, content, actions.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.3.3",
@@ -310,10 +310,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.3.5",
@@ -327,10 +327,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.4.1",
@@ -344,10 +344,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "The destructive action is named in words.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.4.5",
@@ -361,10 +361,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.4.11",
@@ -378,10 +378,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The edge of the field measures at least 3.32:1 in all eight themes. The close sign measures at least 5.14:1 against the surface in all eight themes, at least 6.04:1 under the pointer, and has an edge of its own with colours forced. The other buttons are identified by their text.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "In the eight themes the edge of the field measures at least 3.32:1 and the close sign at least 5.14:1, or 6.04:1 under the pointer. The other buttons are identified by their text.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "1.4.13",
@@ -395,10 +395,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.1.1",
@@ -412,10 +412,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Both dialogs opened with Enter, kept Tab and Shift+Tab inside and closed with Escape. Driven in Chromium.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "All three dialogs opened with Enter and closed with Escape, and Tab reached every control in them. The long text is a Tab stop that Page Down scrolled. Driven in Chromium.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.1.4",
@@ -429,10 +429,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Typing every letter, digit, slash and question mark changed nothing, with nothing focused and with the close button of an open dialog focused.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Typing every letter, digit, slash and question mark changed nothing, with nothing focused and with the close button of each open dialog focused.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.2.1",
@@ -446,10 +446,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.2.2",
@@ -463,10 +463,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.3.1",
@@ -480,10 +480,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "Nothing flashes: opening a dialog runs no animation but one colour transition of 120 ms.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.4.3",
@@ -497,10 +497,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"Rename project…\", \"Delete project…\"). Opening moves the focus to the first control of the content, Tab goes on through the actions, the close button and the scrolling content, and closing returns it to the control that opened the dialog. Escape pressed at once still closed it and returned the focus. Driven in Chromium.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Tab follows the reading order on the page and goes round inside an open dialog. At 1280 px the focus starts on the field, on the close button of the long text, and on \"Keep project\" of the alert dialog. At 320 by 256 px it starts on the close button of all three. Escape, also pressed at once, the backdrop and the last action each returned the focus to the control that opened the dialog. Driven in Chromium.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.4.4",
@@ -514,10 +514,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.4.6",
@@ -531,10 +531,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Labels say what the control or graphic is for: \"Rename project…\", \"Delete project…\". The title and the field label say what the dialog is for.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Each title says what its dialog is for, the field has the label \"Project name\", and each button says what it does.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.4.7",
@@ -548,10 +548,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Every Tab stop showed a focus indicator, on the page and in the open dialog, also with colours forced. The scrolling content cuts off part of the ring around the controls at its edges: around \"Save\" the right side and the bottom are missing, and around \"Delete project\" only the left side and the corners remain. What remains is visible.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Every Tab stop showed a focus indicator, on the page and in the three open dialogs, also with forced colors. Those on the page and in the dialog with the field measure at least 4.25:1 in the eight themes. The rings of the field and the actions are whole. The close button and the scrolling text have the outline of the browser. At 320 by 256 px the scrolling text is higher than the dialog, and the sides of its outline are in view.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.4.11",
@@ -565,10 +565,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "No focused control was covered by other content, on the page at 1280 px and in the open dialog at 1280 px and at 320 by 256 px.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "No focused control was covered by other content, on the page and in each open dialog, at 1280 by 900 px and at 320 by 256 px. There the long text is higher than the dialog, and its start is in view.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.5.1",
@@ -582,10 +582,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.5.2",
@@ -599,10 +599,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "Pressing a trigger or a button of the dialog and leaving it before the release did nothing, and a press on the backdrop closed the dialog only on release.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.5.3",
@@ -616,10 +616,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Every control with visible text is named by it; the field is named by its visible label. The close button shows a sign and no text.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Every control with visible text is named by it, and the field by its visible label. The close button shows a sign and no word.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "2.5.7",
@@ -633,10 +633,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "No function needs a drag.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.2.1",
@@ -650,10 +650,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.2.2",
@@ -667,10 +667,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Typing in the field changed nothing else; the page shows the new value only after \"Save\".",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Typing in the field changed nothing else. The page showed the new name only after \"Save\".",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.2.4",
@@ -684,10 +684,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Every dialog closes with a button named \"Close dialog\".",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Every dialog closes with a button that shows the same sign and is named \"Close dialog\".",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.3.1",
@@ -701,10 +701,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.3.2",
@@ -718,10 +718,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Every field has a label.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "The one field in the demo has a visible label.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.3.3",
@@ -735,10 +735,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "3.3.8",
@@ -752,10 +752,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "4.1.2",
@@ -769,10 +769,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. A dialog or alertdialog named by its h2 and described by its description. The scrolling content is an unnamed group.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "notes": "Read in the accessibility tree: the dialog with its role, name, description and modal state, and each button and the field by name. While a dialog was open a script could not focus the page behind it. The scrolling text is a focusable group without a name.",
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     },
     {
       "check": "4.1.3",
@@ -786,10 +786,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action. The line in the demo that shows the name or that the project was deleted belongs to the page.",
-      "sourceHash": "sha256-e038c65249b068f56c46aac5dd66e275d71942809bfcac9b90e0ab9e0b12ec86"
+      "sourceHash": "sha256-d8424c2822c0d94f46508fea669daa9bdc04fb13968093ed325e0edcc5960b5d"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { defineInputOtp, inputOtp } from '@statebloom/ui/input-otp';
+import { defineOtpInput, otpInput } from '@statebloom/ui/otp-input';
 import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
@@ -8,10 +8,10 @@ import type { GallerySection } from '../section.js';
 const CORRECT_CODE = '123456';
 
 export const section: GallerySection = {
-  id: 'input-otp',
-  title: 'Input OTP',
+  id: 'otp-input',
+  title: 'OTP input',
   group: 'Forms',
-  module: '@statebloom/ui/input-otp',
+  module: '@statebloom/ui/otp-input',
   summary:
     'A one-time code field: one real input shown as a row of digit boxes, with paste support.',
   keys: [
@@ -24,7 +24,7 @@ export const section: GallerySection = {
     { keys: 'Tab / Shift+Tab', action: 'Move in and out of the field, which is one tab stop.' },
   ],
   render: () => {
-    defineInputOtp(); // registers <sb-input-otp>
+    defineOtpInput(); // registers <sb-otp-input>
     const code = signal('');
     const failed = signal(false);
     const verified = signal(false);
@@ -32,15 +32,15 @@ export const section: GallerySection = {
     return html`<div class="sb-stack">
       <div class="sb-stack">
         <h3 class="sb-heading text-sm text-text-muted">Default length (6) with a hint</h3>
-        <sb-input-otp
+        <sb-otp-input
           label="Verification code"
           name="otp"
           hint="Enter the six digits from your authenticator app."
-        ></sb-input-otp>
+        ></sb-otp-input>
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading text-sm text-text-muted">Custom length (4)</h3>
-        ${inputOtp({ label: 'PIN', length: 4, onInput: (value) => short.set(value) })}
+        ${otpInput({ label: 'PIN', length: 4, onInput: (value) => short.set(value) })}
         ${readout('Value', () => short() || '(empty)')}
       </div>
       <div class="sb-stack">
@@ -48,7 +48,7 @@ export const section: GallerySection = {
           Driven from code: verify, then clear (the code is 123456)
         </h3>
         ${live(() =>
-          inputOtp({
+          otpInput({
             errorMessage: 'That code is not right. Check it and try again.',
             invalid: failed(),
             label: 'Sign-in code',
@@ -87,11 +87,11 @@ export const section: GallerySection = {
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
-        <sb-input-otp label="Backup code" value="4821" disabled></sb-input-otp>
+        <sb-otp-input label="Backup code" value="4821" disabled></sb-otp-input>
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading text-sm text-text-muted">Required</h3>
-        <sb-input-otp label="Invitation code" length="5" required></sb-input-otp>
+        <sb-otp-input label="Invitation code" length="5" required></sb-otp-input>
       </div>
     </div>`;
   },

@@ -45,8 +45,9 @@
 //   - A disabled root is inert (no typeahead, keys, pointer selection or highlight); disabling an
 //     open select closes it; the trigger gets `aria-disabled` and leaves the tab order, and
 //     re-enabling restores the authored tabindex.
-// - Imports only sibling `@statebloom/view` modules and ships no
-//     human text: the placeholder and item labels are the consumer's light-DOM content.
+//   - Imports only sibling `@statebloom/view` modules. Its one text of its own, for a missing choice,
+//     comes from the message catalog; the placeholder and item labels are the consumer's light-DOM
+//     content.
 import { AnchorController } from '../anchor-controller.js';
 import { reflectAttribute } from '../reflect-attribute.js';
 import { CompoundHostElement } from '../compound-host-element.js';
@@ -57,7 +58,9 @@ import {
   formControl,
   type FormSubmission,
 } from '../forms/form-control.js';
+import { formMessageSource } from '../forms/form-text.js';
 import { reportChoice } from '../forms/value-events.js';
+import { type ControlMessages, InstanceMessages } from '../messages.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import {
   LabelName,
@@ -200,6 +203,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     undefined
   );
   readonly #labels = new OutsideLabelWatch(this, () => this.#readOutsideLabel());
+  readonly #messages = new InstanceMessages<ControlMessages>(formMessageSource, () =>
+    this.syncValidity()
+  );
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers `.value`/`.values` set before connection) and refreshed whenever the attribute
   // changes. Later programmatic writes do not redefine it (native `defaultValue` semantics).
@@ -272,6 +278,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     return ['value', 'multiple', 'disabled', 'name', 'required'];
   }
 
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ControlMessages> | undefined) {
+    this.#messages.override = messages;
+  }
+
   /** The kind of native `<select>` this is. */
   public get type(): 'select-multiple' | 'select-one' {
     return this.#multipleSig.peek() ? 'select-multiple' : 'select-one';
@@ -333,7 +348,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     super.connectedCallback();
     // A property written before the element was defined wins over the attribute the upgrade has
     // already applied.
-    this.upgradeProperties('multiple');
+    this.upgradeProperties('messages', 'multiple');
     this.upgradeFormProperties();
     this.upgradeProperties('values');
     this.#syncDisabled();
@@ -352,6 +367,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('focusout', this.#onFocusout);
     this.addEventListener('click', this.#onLabelClick, true);
+    this.#messages.connect();
     this.connectHost();
     this.syncForm();
     this.#readOutsideLabel();
@@ -362,6 +378,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.removeEventListener('focusout', this.#onFocusout);
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
+    this.#messages.disconnect();
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
     // `#setOpen(true)` early-return without reinstalling the outside listener that closing disposes.
     this.#close();
@@ -435,7 +452,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   protected override formViolation(): ConstraintViolation | null {
     return this.#selectedSig.peek().some((value) => this.#isSubmittable(value))
       ? null
-      : this.missingValue();
+      : this.missingValue('', this.#messages.text);
   }
 
   #readOutsideLabel(): void {

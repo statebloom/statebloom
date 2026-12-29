@@ -62,7 +62,10 @@ async function runComponent(
 
   // The user's focus and change survive a render with equal input.
   if (focus !== undefined) {
-    const control = assertNotNull(element.querySelector<HTMLElement>(focus), focus);
+    const control = assertNotNull(
+      element.matches(focus) ? element : element.querySelector<HTMLElement>(focus),
+      focus
+    );
     await handle.interact(() => control.focus());
     assertSameNode(document.activeElement, control, 'the focused element');
   }

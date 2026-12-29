@@ -19,6 +19,63 @@
       "notes": "The section is new, and no CI run has covered it yet."
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the list is read with its links, its groups and the current page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the list is read with its links, its groups and the current page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the list is read with its links, its groups and the current page.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -71,6 +128,64 @@
       },
       "result": "not-tested",
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "fail",
+      "notes": "Enter opens a group: expected expanded, heard (silence). Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6",
+      "issue": 1037
     },
     {
       "os": "Windows",
@@ -127,6 +242,63 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -181,6 +353,63 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -235,9 +464,6 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {
@@ -248,13 +474,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
-      "result": "not-applicable",
-      "notes": "The component has no images. The triangle of a group is the one the browser draws."
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
+      "result": "pass",
+      "notes": "The only sign is the triangle of a group, which the browser draws. The accessibility tree has the expanded state instead.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.3.1",
       "method": "agent-review",
       "tool": {
@@ -265,13 +491,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The demo is a named navigation with a list, links and native details elements, as the page wrote them."
+      "notes": "Read in the accessibility tree: two named navigations, each with its list and links, and the groups with their lists inside. They are the elements the page wrote.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.3.2",
       "method": "agent-review",
       "tool": {
@@ -282,13 +508,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The links are shown in the order of the document."
+      "notes": "The links and groups are shown in the order of the document.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.3.3",
       "method": "agent-review",
       "tool": {
@@ -299,13 +525,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component gives no instructions that rely on a place or a shape."
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.3.5",
       "method": "agent-review",
       "tool": {
@@ -316,13 +542,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no field."
+      "notes": "The component has no field.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.4.1",
       "method": "agent-review",
       "tool": {
@@ -333,13 +559,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The current link has a bar and heavier text beside its colour, also with forced colors (app-shell.browser.test.ts)."
+      "notes": "The current link has a bar and heavier text beside its colour, also with forced colors. No other link has either.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.4.5",
       "method": "agent-review",
       "tool": {
@@ -350,13 +576,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no images of text."
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.4.11",
       "method": "agent-review",
       "tool": {
@@ -367,13 +593,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The bar of the current link has at least 5.3:1 against the page in eight themes (measured in Chromium)."
+      "notes": "In the eight themes the bar of the current link measures at least 5.34:1 against the page and at least 4.59:1 against the fill of the link. The triangle of a group has the colour of its text.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "1.4.13",
       "method": "agent-review",
       "tool": {
@@ -384,13 +610,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing appears on hover or focus alone."
+      "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.1.1",
       "method": "agent-review",
       "tool": {
@@ -401,13 +627,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The links and the groups are native elements. Tab reached each of them in the demo."
+      "notes": "Tab reached every link and group, Enter opened a group and Space closed it. Driven in Chromium.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.1.4",
       "method": "agent-review",
       "tool": {
@@ -418,13 +644,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.2.1",
       "method": "agent-review",
       "tool": {
@@ -435,13 +661,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component sets no time limit."
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.2.2",
       "method": "agent-review",
       "tool": {
@@ -452,13 +678,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing in the demo moves, blinks or updates by itself."
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.3.1",
       "method": "agent-review",
       "tool": {
@@ -469,13 +695,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing flashes: the demo has no running animation."
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.4.3",
       "method": "agent-review",
       "tool": {
@@ -486,13 +712,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Tab goes through the links and groups in the order they are shown, and skips the links of a closed group."
+      "notes": "Tab and Shift+Tab go through the links and groups in the order they are shown, and skip the links of a closed group.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.4.4",
       "method": "agent-review",
       "tool": {
@@ -503,13 +729,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each link in the demo says where it goes by its own text."
+      "notes": "Each link in the demo says where it goes by its own text.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.4.6",
       "method": "agent-review",
       "tool": {
@@ -520,13 +746,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each group is named by its summary, and each navigation in the demo has a name of its own."
+      "notes": "Each group is named by its summary, and each navigation in the demo has a name of its own.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.4.7",
       "method": "agent-review",
       "tool": {
@@ -537,13 +763,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each link and group shows the focus ring at each Tab stop (seen in Chromium)."
+      "notes": "Each link and group showed a ring inside its edge of at least 3.92:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.4.11",
       "method": "agent-review",
       "tool": {
@@ -554,13 +780,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px."
+      "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.5.1",
       "method": "agent-review",
       "tool": {
@@ -571,13 +797,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a path or more than one pointer."
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.5.2",
       "method": "agent-review",
       "tool": {
@@ -588,13 +814,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The links and groups are native elements and act on the release of the pointer."
+      "notes": "Pressing the pointer on each link and group and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.5.3",
       "method": "agent-review",
       "tool": {
@@ -605,13 +831,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The links and groups are named by their visible text."
+      "notes": "The links and groups are named by their visible text.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "2.5.7",
       "method": "agent-review",
       "tool": {
@@ -622,13 +848,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a drag."
+      "notes": "No function needs a drag.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.2.1",
       "method": "agent-review",
       "tool": {
@@ -639,13 +865,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Focusing each control in turn opened no page and changed no address."
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.2.2",
       "method": "agent-review",
       "tool": {
@@ -656,13 +882,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.2.4",
       "method": "agent-review",
       "tool": {
@@ -673,13 +899,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component names nothing itself. The text is the application's."
+      "notes": "The component names nothing itself. The text is the one of the page.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.3.1",
       "method": "agent-review",
       "tool": {
@@ -690,13 +916,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input, so it reports no input error."
+      "notes": "The component takes no input, so it reports no input error.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.3.2",
       "method": "agent-review",
       "tool": {
@@ -707,13 +933,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.3.3",
       "method": "agent-review",
       "tool": {
@@ -724,13 +950,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "3.3.8",
       "method": "agent-review",
       "tool": {
@@ -741,13 +967,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component is not part of an authentication step."
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "4.1.2",
       "method": "agent-review",
       "tool": {
@@ -758,13 +984,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Read in the accessibility tree: the list, each link by name, and each group with its name. The current link keeps the aria-current of the page."
+      "notes": "Read in the accessibility tree: each link by name, and each group with its name and an expanded state that followed the keys. The current link keeps the aria-current of the page.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-e2b002af26a5520faad5264743e5e050e2243aa596f682428373cc8e417a55da",
       "check": "4.1.3",
       "method": "agent-review",
       "tool": {
@@ -775,8 +1001,11 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component shows no status message."
+      "notes": "The component shows no status message.",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     }
   ]
 }

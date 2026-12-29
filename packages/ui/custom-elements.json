@@ -3507,6 +3507,9 @@
               "name": "--sb-target-min"
             },
             {
+              "name": "--sb-radius-sm"
+            },
+            {
               "name": "--sb-border"
             },
             {
@@ -3532,362 +3535,6 @@
           "name": "sb-declarative-form",
           "declaration": {
             "name": "DeclarativeFormElement"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/input-otp.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "customElement": true,
-          "name": "InputOtpElement",
-          "tagName": "sb-input-otp",
-          "description": "Default tag registered by `defineInputOtp()`. The tag is configurable — pass a different value to the factory to override it.",
-          "superclass": {
-            "name": "DeclaredElement"
-          },
-          "attributes": [
-            {
-              "name": "label",
-              "type": {
-                "text": "string"
-              },
-              "description": "The visible `<label>` of the field, and its name.",
-              "fieldName": "label"
-            },
-            {
-              "name": "labelledby",
-              "type": {
-                "text": "string"
-              },
-              "description": "Ids of the elements that name the field, in place of `label`.",
-              "fieldName": "labelledby"
-            },
-            {
-              "name": "describedby",
-              "type": {
-                "text": "string"
-              },
-              "description": "Ids of elements that describe the field.",
-              "fieldName": "describedby"
-            },
-            {
-              "name": "hint",
-              "type": {
-                "text": "string"
-              },
-              "description": "Help that is always there, under the boxes and in the field's description.",
-              "fieldName": "hint"
-            },
-            {
-              "name": "error-message",
-              "type": {
-                "text": "string"
-              },
-              "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
-              "fieldName": "errorMessage"
-            },
-            {
-              "name": "invalid",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
-              "default": "false",
-              "fieldName": "invalid"
-            },
-            {
-              "name": "name",
-              "type": {
-                "text": "string"
-              },
-              "description": "The name the form submits the code under.",
-              "default": "''",
-              "fieldName": "name"
-            },
-            {
-              "name": "value",
-              "type": {
-                "text": "string"
-              },
-              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
-              "default": "''",
-              "fieldName": "defaultValue"
-            },
-            {
-              "name": "required",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "The form needs a code here. Shows a ` *` after the label.",
-              "default": "false",
-              "fieldName": "required"
-            },
-            {
-              "name": "disabled",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "fieldName": "disabled"
-            },
-            {
-              "name": "length",
-              "type": {
-                "text": "number"
-              },
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
-              "default": "6",
-              "fieldName": "length"
-            },
-            {
-              "name": "root-class",
-              "type": {
-                "text": "string"
-              },
-              "description": "Classes for the root the element renders.",
-              "fieldName": "rootClass"
-            },
-            {
-              "name": "test-id",
-              "type": {
-                "text": "string"
-              },
-              "description": "The `data-testid` of the root the element renders.",
-              "fieldName": "testId"
-            },
-            {
-              "name": "defer-hydration",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Keeps the element inactive until the attribute is removed."
-            }
-          ],
-          "members": [
-            {
-              "kind": "field",
-              "name": "label",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "The visible `<label>` of the field, and its name."
-            },
-            {
-              "kind": "field",
-              "name": "labelledby",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Ids of the elements that name the field, in place of `label`."
-            },
-            {
-              "kind": "field",
-              "name": "describedby",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Ids of elements that describe the field."
-            },
-            {
-              "kind": "field",
-              "name": "hint",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Help that is always there, under the boxes and in the field's description."
-            },
-            {
-              "kind": "field",
-              "name": "errorMessage",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Shown under the boxes while `invalid` is set, and announced when it appears."
-            },
-            {
-              "kind": "field",
-              "name": "invalid",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "name",
-              "type": {
-                "text": "string"
-              },
-              "description": "The name the form submits the code under.",
-              "default": "''",
-              "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "string"
-              },
-              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "string"
-              },
-              "description": "The `value` until it is changed, and after a form reset.",
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "required",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "The form needs a code here. Shows a ` *` after the label.",
-              "default": "false",
-              "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "disabled",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "length",
-              "type": {
-                "text": "number"
-              },
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
-              "default": "6"
-            },
-            {
-              "kind": "field",
-              "name": "rootClass",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Classes for the root the element renders."
-            },
-            {
-              "kind": "field",
-              "name": "testId",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "The `data-testid` of the root the element renders."
-            },
-            {
-              "kind": "field",
-              "name": "updateComplete",
-              "type": {
-                "text": "Promise<void>"
-              },
-              "description": "Resolves after the pending render.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "form",
-              "type": {
-                "text": "HTMLFormElement | null"
-              },
-              "description": "The form the element belongs to, or `null`.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "labels",
-              "type": {
-                "text": "NodeList"
-              },
-              "description": "The `<label>` elements of the element.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "validity",
-              "type": {
-                "text": "ValidityState"
-              },
-              "description": "Which constraints the value fails.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "validationMessage",
-              "type": {
-                "text": "string"
-              },
-              "description": "The text the browser shows for a failed constraint, or `''`.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "willValidate",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Whether the element takes part in validation: `false` while it is disabled.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "type",
-              "type": {
-                "text": "'text'"
-              },
-              "description": "`'text'`: the type of the native control inside.",
-              "readonly": true
-            }
-          ],
-          "events": [
-            {
-              "name": "input",
-              "type": {
-                "text": "InputEvent"
-              },
-              "description": "The native event."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The native event."
-            }
-          ],
-          "slots": [],
-          "cssParts": [],
-          "cssProperties": [
-            {
-              "name": "--spacing"
-            },
-            {
-              "name": "--sb-target-min"
-            }
-          ],
-          "cssStates": []
-        }
-      ],
-      "exports": [
-        {
-          "kind": "custom-element-definition",
-          "name": "sb-input-otp",
-          "declaration": {
-            "name": "InputOtpElement"
           }
         }
       ]
@@ -4978,6 +4625,362 @@
           "name": "sb-number-input",
           "declaration": {
             "name": "NumberInputElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/otp-input.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "OtpInputElement",
+          "tagName": "sb-otp-input",
+          "description": "Default tag registered by `defineOtpInput()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "DeclaredElement"
+          },
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible `<label>` of the field, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the field.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "hint",
+              "type": {
+                "text": "string"
+              },
+              "description": "Help that is always there, under the boxes and in the field's description.",
+              "fieldName": "hint"
+            },
+            {
+              "name": "error-message",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
+              "fieldName": "errorMessage"
+            },
+            {
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false",
+              "fieldName": "invalid"
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the form submits the code under.",
+              "default": "''",
+              "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The form needs a code here. Shows a ` *` after the label.",
+              "default": "false",
+              "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
+              "default": "6",
+              "fieldName": "length"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible `<label>` of the field, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the field."
+            },
+            {
+              "kind": "field",
+              "name": "hint",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Help that is always there, under the boxes and in the field's description."
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown under the boxes while `invalid` is set, and announced when it appears."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the form submits the code under.",
+              "default": "''",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The form needs a code here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
+              "default": "6"
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'text'"
+              },
+              "description": "`'text'`: the type of the native control inside.",
+              "readonly": true
+            }
+          ],
+          "events": [
+            {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The native event."
+            },
+            {
+              "name": "change",
+              "type": {
+                "text": "Event"
+              },
+              "description": "The native event."
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--spacing"
+            },
+            {
+              "name": "--sb-target-min"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-otp-input",
+          "declaration": {
+            "name": "OtpInputElement"
           }
         }
       ]
@@ -6247,6 +6250,9 @@
           "cssProperties": [
             {
               "name": "--sb-surface-muted"
+            },
+            {
+              "name": "--sb-radius-sm"
             }
           ],
           "cssStates": []

@@ -59,7 +59,7 @@ import { defineErrorState, errorState } from './errorState.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
 import { defineFileInput, fileInput } from './file-input.js';
 import { defineNumberInput, numberInput } from './number-input.js';
-import { defineInputOtp, inputOtp } from './input-otp.js';
+import { defineOtpInput, otpInput } from './otp-input.js';
 import { defineInput, input } from './input.js';
 import { defineItem, item } from './item.js';
 import {
@@ -509,11 +509,11 @@ const scenes: Record<string, Scene> = {
     defineNumberInput();
     render(numberInput({ label: 'Seats', required: true, value: 1234.5, ...note }), host);
   },
-  'input-otp': (host) => {
-    defineInputOtp();
+  'otp-input': (host) => {
+    defineOtpInput();
     render(
-      html`${inputOtp({ label: 'Code', ...note })}
-      ${inputOtp({ label: 'Code', disabled: true, value: '12' })}`,
+      html`${otpInput({ label: 'Code', ...note })}
+      ${otpInput({ label: 'Code', disabled: true, value: '12' })}`,
       host
     );
   },

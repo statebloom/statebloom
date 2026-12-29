@@ -27,7 +27,7 @@ import {
   updatePath,
   UPDATES_DIR,
 } from './baselines.mjs';
-import { BLIND, measureCounts } from './gate/counts.mjs';
+import { blindMessage, measureCounts } from './gate/counts.mjs';
 import { unusable } from './gate/timing-compare.mjs';
 import { REPO_ROOT, RESULTS_DIR } from './harness/config.mjs';
 import { summarize } from './harness/summary.mjs';
@@ -54,7 +54,9 @@ function adopt(name, from) {
 
 async function recount() {
   const { counts, blind } = await measureCounts();
-  if (blind) throw new Error(`${BLIND}, so these counts cannot be a baseline`);
+  if (blind.length > 0) {
+    throw new Error(`${blindMessage(blind)}, so these counts cannot be a baseline`);
+  }
   return counts;
 }
 

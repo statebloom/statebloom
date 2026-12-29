@@ -1,4 +1,4 @@
-// Pure-logic coverage for `composeDescribedBy`, the DOM-free helper that input, textarea, input-otp
+// Pure-logic coverage for `composeDescribedBy`, the DOM-free helper that input, textarea, otp-input
 // and date-picker use to build a stable `aria-describedby` from an ordered list of candidate ids.
 // No DOM is involved, so this file runs without jsdom.
 import { describe, expect, it } from 'vitest';

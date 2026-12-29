@@ -240,9 +240,9 @@ export const COMPONENT_MAP = {
     exports: { '@statebloom/ui/number-input': ['defineNumberInput', 'numberInput'] },
     related: ['input', 'slider', 'declarative-form'],
   },
-  'input-otp': {
-    elements: ['sb-input-otp'],
-    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },
+  'otp-input': {
+    elements: ['sb-otp-input'],
+    exports: { '@statebloom/ui/otp-input': ['defineOtpInput', 'otpInput'] },
   },
   input: {
     elements: ['sb-input'],

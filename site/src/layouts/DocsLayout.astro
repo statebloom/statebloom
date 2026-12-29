@@ -621,6 +621,11 @@ const repositoryName = new URL(PUBLIC_REPO).pathname.slice(1);
       :global(main th:first-child code) {
         white-space: nowrap;
       }
+      /* Links listed one under another in a cell, far enough apart to press (SC 2.5.8). */
+      :global(main td br + a) {
+        display: inline-block;
+        margin-top: 0.75rem;
+      }
       :global(iframe.component-demo) {
         display: block;
         border: 1px solid var(--docs-border);

@@ -13,7 +13,7 @@ import { processValue, render } from './render.js';
 import { repeat } from './repeat.js';
 import { setCheckedAttribute } from './script-sinks.js';
 import { batch, computed, effect, signal, unowned } from './signals.js';
-import { releaseCell } from './vlist-cells.js';
+import { releaseCell, reserveEdge } from './vlist-cells.js';
 import { followColumns, rowColumns } from './vlist-columns.js';
 import { cancelEdit, commitEdit, endEdit, leaveEditor } from './vlist-editing.js';
 import {
@@ -342,7 +342,10 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
       // activation). Guarded so subsequent re-renders during an edit don't steal focus back.
       if (editing !== null) {
         const sel = host.querySelector<HTMLSelectElement>('select.cell-editor');
-        if (sel && document.activeElement !== sel) sel.focus();
+        if (sel && document.activeElement !== sel) {
+          reserveEdge(s);
+          sel.focus();
+        }
       }
     })
   );

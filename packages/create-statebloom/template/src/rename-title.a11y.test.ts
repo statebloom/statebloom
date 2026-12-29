@@ -18,7 +18,7 @@ import { within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { mount, registerAutoCleanup } from '@statebloom/testing';
-import { teardownAnnouncer } from '@statebloom/view';
+import { teardownAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // Importing the module registers `<sb-rename-title>`: its `defineView` call runs at top level.
 import { RENAME_TITLE_TAG } from './rename-title.js';

@@ -40,7 +40,7 @@ describe('the required unit tests of CI', () => {
     const packages = job('unit-tests-packages');
     expect(packages.optional).toEqual([]);
     expect(packages.lines).toContain(
-      "- run: pnpm -r --no-bail --filter '!@statebloom/local-first' run test"
+      "- run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test"
     );
     const localFirst = job('unit-tests-local-first');
     expect(localFirst.keys).toContain('needs: changes');

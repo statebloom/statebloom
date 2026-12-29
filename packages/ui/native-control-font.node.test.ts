@@ -20,7 +20,7 @@ const COVERED: Controls = {
   'ui/file-input.ts input': 1,
   'ui/number-input.ts button': 1,
   'ui/number-input.ts input': 1,
-  'ui/input-otp.ts input': 1,
+  'ui/otp-input.ts input': 1,
   'ui/input.ts input': 1,
   'ui/pagination.ts button': 3,
   'ui/textarea.ts textarea': 1,

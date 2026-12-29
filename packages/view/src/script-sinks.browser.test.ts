@@ -17,6 +17,8 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const MODES = ['production', 'development'] as const;
 type Mode = (typeof MODES)[number];
+/** A run waits after each click, for about 3 s in all. */
+const RUN_TIMEOUT = scaled(20_000);
 
 // This page is not served under the whole policy, which would block the payloads itself and hide what
 // `render()` lets through. The Trusted Types test takes those directives alone, with a policy of the
@@ -129,46 +131,54 @@ describe.each([
     return { navigations, page };
   }
 
-  it('the control: lit-html alone runs all but the ones this engine ignores', async () => {
-    const { page } = await open('production');
-    const [outcome, expected] = await page.evaluate(async (engine) => {
-      const side = (globalThis as unknown as PageGlobal).page;
-      return [await side.run('lit-html', false), side.quietIn(engine)] as const;
-    }, name);
-    await page.close();
-    // Exact, so an engine that starts to run one of the others fails here.
-    expect(Object.keys(outcome).filter((item) => outcome[item] !== 'ran')).toEqual(expected);
-  });
+  it(
+    'the control: lit-html alone runs all but the ones this engine ignores',
+    async () => {
+      const { page } = await open('production');
+      const [outcome, expected] = await page.evaluate(async (engine) => {
+        const side = (globalThis as unknown as PageGlobal).page;
+        return [await side.run('lit-html', false), side.quietIn(engine)] as const;
+      }, name);
+      await page.close();
+      // Exact, so an engine that starts to run one of the others fails here.
+      expect(Object.keys(outcome).filter((item) => outcome[item] !== 'ran')).toEqual(expected);
+    },
+    RUN_TIMEOUT
+  );
 
   it.each([
     ['production', 'the first render', false],
     ['production', 'an update', true],
     ['development', 'the first render', false],
     ['development', 'an update', true],
-  ] as const)('%s runs none of them on %s', async (mode, _when, update) => {
-    const { navigations, page } = await open(mode);
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const outcome: Record<string, Outcome> = await page.evaluate(
-      (again) => (globalThis as unknown as PageGlobal).page.run('statebloom', again),
-      update
-    );
-    await page.close();
-    const late = Object.keys(outcome).filter((name) => name.startsWith('late: '));
-    expect(late).toHaveLength(3);
-    const expected = Object.keys(outcome).map((name): [string, Outcome] => [
-      name,
-      mode === 'production' || late.includes(name) ? 'quiet' : 'refused',
-    ]);
-    expect(outcome).toEqual(Object.fromEntries(expected));
-    // No form went to the page's own address.
-    expect(navigations).toEqual([]);
-    // A late value has no caller to throw to: the rejected promise reaches the page.
-    // WebKit reports the same message once.
-    expect(new Set(errors.filter((message) => message.includes('[SB209]'))).size).toBe(
-      mode === 'production' ? 0 : 1
-    );
-  });
+  ] as const)(
+    '%s runs none of them on %s',
+    async (mode, _when, update) => {
+      const { navigations, page } = await open(mode);
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      const outcome: Record<string, Outcome> = await page.evaluate(
+        (again) => (globalThis as unknown as PageGlobal).page.run('statebloom', again),
+        update
+      );
+      await page.close();
+      const late = Object.keys(outcome).filter((name) => name.startsWith('late: '));
+      expect(late).toHaveLength(3);
+      const expected = Object.keys(outcome).map((name): [string, Outcome] => [
+        name,
+        mode === 'production' || late.includes(name) ? 'quiet' : 'refused',
+      ]);
+      expect(outcome).toEqual(Object.fromEntries(expected));
+      // No form went to the page's own address.
+      expect(navigations).toEqual([]);
+      // A late value has no caller to throw to: the rejected promise reaches the page.
+      // WebKit reports the same message once.
+      expect(new Set(errors.filter((message) => message.includes('[SB209]'))).size).toBe(
+        mode === 'production' ? 0 : 1
+      );
+    },
+    RUN_TIMEOUT
+  );
 
   it('checks each value where lit-html writes it, whatever the markup', async () => {
     const { page } = await open('production');

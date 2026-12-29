@@ -62,8 +62,9 @@ compares widths has to know the size of a `rem` and hears nothing when it change
 box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. The box has a
 height, out of the flow: a hidden box is 0 by 0, so a shell that is shown on a narrow screen reports a change
 of size too. `pre-upgrade.css` cannot
-ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
-`app-shell.browser.test.ts` compares the two at the breakpoint.
+ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width, and
+hides the links with a container query at 48rem. `app-shell.browser.test.ts` compares the two at the
+breakpoint.
 
 **The column comes back 20px later than it goes.** Hiding the column can make the page short enough to lose
 its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would
@@ -485,7 +486,7 @@ Only the edge away from the viewport is rounded. A flush square edge reads as pa
 frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
-token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view`). It does not run
+token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`). It does not run
 through `AnimationController` as `design_system_authoring.md` §5c asks: that controller
 (`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
 fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`
@@ -594,7 +595,7 @@ is, and `exe<U+202E>gnp.txt` reads there as if it ended in `.png`. The text cann
 input has the font size 0 and its button a size of its own. The list below says the same with signs for such
 characters. An input drawn as invisible over a button of ours could take its text from the catalog, but the
 authored form could not look the same, and the focus ring would sit on another element than the focused one
-(see `input-otp.ts`).
+(see `otp-input.ts`).
 
 **A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
 loses files without a word, and only a user who can drag would be able to collect files from two folders.
@@ -620,7 +621,7 @@ key both sides share: it stays the same object while other files come and go. A 
 Chromium does it at `pageshow`, the others while they parse the page, and no event tells of it.
 `file-input.browser.test.ts` holds this table.
 
-## input-otp.ts
+## otp-input.ts
 
 The usual multi-box OTP is N separate `<input maxlength="1">` elements. It is not used here, for three
 reasons:
@@ -656,7 +657,7 @@ reads the input's `selectionStart` and `selectionEnd` on `selectionchange` (clam
 once full) and is not a second source of truth.
 
 `composeDescribedBy` is the shared helper rather than `input.ts` itself; `textarea.ts`'s header
-explains why. The README describes [the value and `length`](./README.md#input-otp-the-value-and-length).
+explains why. The README describes [the value and `length`](./README.md#otp-input-the-value-and-length).
 
 The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
 would mean moving the author's node.

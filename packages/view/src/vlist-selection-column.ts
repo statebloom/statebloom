@@ -165,7 +165,8 @@ export function mountSelectionColumn<Row>(s: VListState<Row>): SelectionColumn<R
     sync,
     updateRow(host, row, rank, selected) {
       const cell = host.firstElementChild as HTMLElement;
-      if (cell.style.alignSelf === '') fillCell(cell);
+      // A cell that sticks or stops doing so gets, or loses, an alignment of its own.
+      if (cell.style.alignSelf === '' || cell.style.padding === '') fillCell(cell);
       const box = cell.querySelector('input')!;
       setBox(box, selected);
       const label = s.options.rowLabel?.(row);

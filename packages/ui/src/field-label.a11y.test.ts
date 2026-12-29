@@ -1,17 +1,17 @@
 // The visible required marker rendered by the shared `fieldLabel()` template into `sb-input`,
-// `sb-textarea`, `sb-input-otp`, `sb-file-input` and `sb-number-input`, and the same markup `field()` renders in `@statebloom/view/forms`.
+// `sb-textarea`, `sb-otp-input`, `sb-file-input` and `sb-number-input`, and the same markup `field()` renders in `@statebloom/view/forms`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineFileInput } from './file-input.js';
 import { defineInput } from './input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineNumberInput } from './number-input.js';
 import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
   defineFileInput();
   defineInput();
-  defineInputOtp();
+  defineOtpInput();
   defineNumberInput();
   defineTextarea();
 });
@@ -23,7 +23,7 @@ afterEach(() => {
 const control = {
   'sb-file-input': 'input',
   'sb-input': 'input',
-  'sb-input-otp': 'input',
+  'sb-otp-input': 'input',
   'sb-number-input': 'input',
   'sb-textarea': 'textarea',
 } as const;
