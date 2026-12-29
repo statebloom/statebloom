@@ -1644,6 +1644,9 @@
   .file\:min-h-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\]::file-selector-button {
     min-height: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
   }
+  .file\:w-full::file-selector-button {
+    width: 100%;
+  }
   .file\:cursor-\[inherit\]::file-selector-button {
     cursor: inherit;
   }

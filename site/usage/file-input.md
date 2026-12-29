@@ -10,8 +10,7 @@ scripts load. The element styles it and adds the list of files, the hint and the
 </form>
 ```
 
-Keep the label apart from the input like this: VoiceOver with Safari does not say the name of a file input
-that is inside its `<label>`. That form works too:
+The input can also stand inside its `<label>`:
 
 ```html
 <sb-file-input>

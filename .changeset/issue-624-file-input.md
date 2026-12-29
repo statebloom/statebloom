@@ -19,8 +19,7 @@ or attributes:
 ></sb-file-input>
 ```
 
-A label of yours is styled like the other field labels, beside the input or around it. The input can also
-stand inside its `<label>`, but VoiceOver with Safari then does not say its name.
+A label of yours is styled like the other field labels, beside the input or around it.
 
 Chosen files are a list with name, size and a Remove button, and files can be dropped on the field.
 `accept`, `max-size`, `max-files` and `multiple` give a message that names the file and the limit. The server

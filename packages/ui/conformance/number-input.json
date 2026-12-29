@@ -474,10 +474,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo has no non-text content. The signs on the buttons are text, hidden from the accessibility tree inside a button with a name.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.3.1",
@@ -491,10 +491,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Every field is a native input with the role spinbutton, tied to its label. The hint and the error are its description. The asterisk of a required field is hidden from the tree, which has the required state instead.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.3.2",
@@ -508,10 +508,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The order in the document is the order on screen: label, field, the two buttons, then the hint and the error.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.3.3",
@@ -525,10 +525,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.3.5",
@@ -542,10 +542,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user. The option autocomplete takes a token for one that does.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.4.1",
@@ -559,10 +559,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "An invalid field has a message beside its red border, which is dashed with forced colors.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.4.5",
@@ -576,10 +576,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.4.11",
@@ -593,10 +593,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
-      "notes": "In the eight themes the edge of a field measures at least 3.04:1 and that of an invalid one 4.65:1. The step buttons have a light edge (1.41:1 at the lowest) and are identified by their sign, at least 7.06:1.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "notes": "In the eight themes the edge of a field measures at least 3.04:1 and that of an invalid one 4.65:1. The step buttons have a light edge (1.41:1 at the lowest) and are identified by their sign, at least 6.04:1.",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "1.4.13",
@@ -610,10 +610,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.1.1",
@@ -627,10 +627,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The arrow keys changed the number by one step and Page Up and Down by the large step, within the limits. The step buttons are not in the Tab order. Driven in Chromium.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.1.4",
@@ -644,10 +644,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.2.1",
@@ -661,10 +661,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.2.2",
@@ -678,10 +678,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.3.1",
@@ -695,10 +695,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.4.3",
@@ -712,10 +712,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Tab goes from field to field in reading order: Seats, Budget, Weight, Quantity. A click on a step button left the focus in the field.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.4.4",
@@ -729,10 +729,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.4.6",
@@ -746,10 +746,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Labels say what each number is, and each step button names its field.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.4.7",
@@ -763,10 +763,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Each Tab stop showed a ring of at least 4.57:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.4.11",
@@ -780,10 +780,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.5.1",
@@ -797,10 +797,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "No function needs a path or more than one pointer.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.5.2",
@@ -814,10 +814,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Holding the pointer down on a step button for 400 ms and leaving it before the release did not change the number. A click changed it once.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.5.3",
@@ -831,10 +831,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "A field is named by its visible label. A step button shows a sign and no word.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "2.5.7",
@@ -848,10 +848,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "No function needs a drag.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.2.1",
@@ -865,10 +865,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.2.2",
@@ -882,10 +882,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Typing and stepping changed the number and the text that shows it, and moved no focus. Leaving a field writes its number in the format of the field.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.2.4",
@@ -899,10 +899,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Every field has the same two signs, and their buttons are named Decrease and Increase with the label of the field.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.3.1",
@@ -916,10 +916,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Text that is no number got a message on leaving, in the field's description, with aria-invalid. A number outside the limits shows nothing then. A form blocked submission, focused the field and gave the browser \"Enter a number from 1 to 12.\"",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.3.2",
@@ -933,10 +933,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Every field has a visible label, and a required one an asterisk. The hint of Seats states its limits, and that of Weight shows how to write a number.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.3.3",
@@ -950,10 +950,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The message about a text that is no number shows one in the format of the field, such as \"1.234,5\" in the German one. Those about a limit or a step gave the limits or the nearest valid numbers.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "3.3.8",
@@ -967,10 +967,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "4.1.2",
@@ -984,10 +984,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
-      "notes": "Read in the accessibility tree: the role spinbutton with its label as name, the number, the limits, and the required, invalid and disabled states. The number followed each key. A step button at a limit has aria-disabled.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "notes": "Read in the tree: the role spinbutton, its label as name, number, limits, and required, invalid and disabled states. aria-valuetext followed each key and is blank without a number. A limit gives its button aria-disabled.",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "4.1.3",
@@ -1001,10 +1001,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The message about a text that is no number is an alert that was added when the field was left, and not while typing.",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     }
   ]
 }

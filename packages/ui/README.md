@@ -1513,8 +1513,7 @@ With an `<input>` of your own, put its label beside it and tie the two with `for
 </sb-file-input>
 ```
 
-An `<input>` inside its `<label>` works too, but VoiceOver with Safari does not say its name. Or let the
-element render the field:
+An `<input>` inside its `<label>` works too. Or let the element render the field:
 
 ```ts
 fileInput({

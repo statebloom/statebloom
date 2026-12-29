@@ -198,7 +198,11 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # Usually 30s, but a slow Ubuntu mirror has taken 22 minutes of the job's 30, which were then up in
+      # the middle of the tests, as if one hung. Past this limit too little is left for the tests, and the
+      # step that fails is the slow one.
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
+        timeout-minutes: 18
       - run: pnpm run build
       - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test
 

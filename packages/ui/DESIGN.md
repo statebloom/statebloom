@@ -600,6 +600,14 @@ characters. An input drawn as invisible over a button of ours could take its tex
 authored form could not look the same, and the focus ring would sit on another element than the focused one
 (see `otp-input.ts`).
 
+**An authored input refers to the label around it.** VoiceOver with Safari does not say the name of a file
+input inside its `<label>`, in plain HTML either: it reads the text beside the button as the title and
+leaves out the name (#1034). It says a name from `aria-labelledby`, but only while there is no such text. So
+for such an input the element adds `aria-labelledby`, and its button takes the whole width of the input, which
+leaves WebKit no room for the text. VoiceOver then says no "no file selected" on this field, and the list
+below names the files. An input with its label beside it, authored or rendered, is left alone: VoiceOver says
+its name.
+
 **A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
 loses files without a word, and only a user who can drag would be able to collect files from two folders.
 

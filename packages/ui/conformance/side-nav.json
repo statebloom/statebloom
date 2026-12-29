@@ -474,10 +474,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The only sign is the triangle of a group, which the browser draws. The accessibility tree has the expanded state instead.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.3.1",
@@ -491,10 +491,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Read in the accessibility tree: two named navigations, each with its list and links, and the groups with their lists inside. They are the elements the page wrote.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.3.2",
@@ -508,10 +508,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The links and groups are shown in the order of the document.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.3.3",
@@ -525,10 +525,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.3.5",
@@ -542,10 +542,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component has no field.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.4.1",
@@ -559,10 +559,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The current link has a bar and heavier text beside its colour, also with forced colors. No other link has either.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.4.5",
@@ -576,10 +576,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.4.11",
@@ -593,10 +593,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "In the eight themes the bar of the current link measures at least 5.34:1 against the page and at least 4.59:1 against the fill of the link. The triangle of a group has the colour of its text.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "1.4.13",
@@ -610,10 +610,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.1.1",
@@ -627,10 +627,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Tab reached every link and group, Enter opened a group and Space closed it. Driven in Chromium.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.1.4",
@@ -644,10 +644,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.2.1",
@@ -661,10 +661,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.2.2",
@@ -678,10 +678,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.3.1",
@@ -695,10 +695,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.4.3",
@@ -712,10 +712,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Tab and Shift+Tab go through the links and groups in the order they are shown, and skip the links of a closed group.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.4.4",
@@ -729,10 +729,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Each link in the demo says where it goes by its own text.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.4.6",
@@ -746,10 +746,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Each group is named by its summary, and each navigation in the demo has a name of its own.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.4.7",
@@ -763,10 +763,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Each link and group showed a ring inside its edge of at least 3.92:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.4.11",
@@ -780,10 +780,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.5.1",
@@ -797,10 +797,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "No function needs a path or more than one pointer.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.5.2",
@@ -814,10 +814,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Pressing the pointer on each link and group and leaving it before the release changed nothing.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.5.3",
@@ -831,10 +831,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "The links and groups are named by their visible text.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "2.5.7",
@@ -848,10 +848,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "No function needs a drag.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.2.1",
@@ -865,10 +865,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.2.2",
@@ -882,10 +882,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.2.4",
@@ -899,10 +899,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component names nothing itself. The text is the one of the page.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.3.1",
@@ -916,10 +916,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component takes no input, so it reports no input error.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.3.2",
@@ -933,10 +933,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.3.3",
@@ -950,10 +950,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "3.3.8",
@@ -967,10 +967,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "4.1.2",
@@ -984,10 +984,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Read in the accessibility tree: each link by name, and each group with its name and an expanded state that followed the keys. The current link keeps the aria-current of the page.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     },
     {
       "check": "4.1.3",
@@ -1001,10 +1001,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component shows no status message.",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
+      "sourceHash": "sha256-3efc52b8a5369d9ed6c68228d3dbcc381e1d88ab578815290561b5e3cee73e69"
     }
   ]
 }

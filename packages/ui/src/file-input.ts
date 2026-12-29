@@ -149,6 +149,11 @@ export const fileInputDeclaration = /* @__PURE__ */ declareElement({
 const inputClass =
   'mt-1 block w-fit max-w-full cursor-pointer rounded-control font-[family-name:inherit] text-[0px] focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 file:m-0 file:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] file:cursor-[inherit] file:rounded-control file:border file:border-solid file:border-border-control file:bg-surface file:px-4 file:py-1.5 file:font-[family-name:inherit] file:text-sm file:font-medium file:text-app-fg hover:enabled:file:bg-surface-muted';
 
+// For an input that refers to the label around it (`#labelAround()`). WebKit makes the text beside the button
+// the title of the input, and VoiceOver then leaves out a name from `aria-labelledby`. A button as wide as the
+// input leaves no room for that text, so there is none.
+const labelledClass = 'file:w-full';
+
 // As in `input.ts`: a dashed border is what forced colors leave of the red one.
 const invalidClass =
   'file:border-2 file:border-destructive forced-colors:file:border-dashed forced-colors:file:border-[ButtonBorder]';
@@ -182,8 +187,8 @@ let fileInputSeq = 0;
  * the field, submits each file under `name`, and fires `input` and `change` when the files change.
  * `files` reads and writes them in both.
  *
- * The `<input>` can also stand inside its `<label>`. Keep the two apart where you can: VoiceOver with Safari
- * does not say the name of a file input that is inside its label.
+ * The `<input>` can also stand inside its `<label>`. The element then adds `aria-labelledby` to it, so that
+ * VoiceOver with Safari says its name.
  *
  * The limits help the user. They protect nothing: the server has to check every file again.
  */
@@ -436,13 +441,32 @@ export class FileInputElement
     if (this.#adopted !== null || this.files.length === 0) this.#readInput();
     this.#adopted = input;
     const { content, describedBy, invalid } = this.#surroundings();
+    const labelledBy = this.#labelAround(input);
     return {
-      attributes: { 'aria-invalid': invalid ? 'true' : undefined },
-      class: cn(inputClass, invalid && invalidClass, this.rootClass),
+      attributes: {
+        'aria-invalid': invalid ? 'true' : undefined,
+        // Never written. Listed, so that one the author adds later causes a render.
+        'aria-label': undefined,
+        'aria-labelledby': labelledBy,
+      },
+      class: cn(inputClass, labelledBy && labelledClass, invalid && invalidClass, this.rootClass),
       content,
       describedBy: [this.describedby, ...describedBy],
       labelClass: 'block text-sm font-semibold text-app-fg',
     };
+  }
+
+  /** The id of the `<label>` around the author's `input`, where that label alone names it: VoiceOver does
+   * not say the name such a label gives a file field, only one from `aria-labelledby` (#1034). */
+  #labelAround(input: HTMLInputElement): string | undefined {
+    const [label, another] = input.labels ?? [];
+    if (label === undefined || another !== undefined || input.hasAttribute('aria-label')) {
+      return undefined;
+    }
+    // One around the tag would read the hint and the list too, and one beside the input is heard.
+    if (!this.contains(label) || !label.contains(input)) return undefined;
+    if (label.id === '') label.id = `${this.#inputId}-label`;
+    return label.id;
   }
 
   protected override template(): TemplateResult {

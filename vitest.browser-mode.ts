@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { BrowserProviderOption } from 'vitest/node';
 import { defineConfig, mergeConfig } from 'vitest/config';
-import rootConfig from './vitest.config.ts';
+import rootConfig, { scaledTimeout } from './vitest.config.ts';
 
 // The config of a package whose component tests run in Vitest Browser Mode. The file name decides
 // where a test runs:
@@ -53,7 +53,11 @@ export function browserModeConfig(configUrl: string, provider: BrowserProviderOp
               name: 'browser',
               include: ['src/**/*.test.ts', '*.test.ts'],
               exclude: [...shared.exclude!, ...NODE_TESTS],
+              // Vitest's own limits, for a test file's frame and for the browser to start. Without a
+              // value each is 60s at any scale.
+              env: { VITEST_BROWSER_IFRAME_TIMEOUT: String(scaledTimeout(60_000)) },
               browser: {
+                connectTimeout: scaledTimeout(60_000),
                 enabled: true,
                 headless: true,
                 provider,
