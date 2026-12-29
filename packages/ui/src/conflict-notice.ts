@@ -155,13 +155,13 @@ const PARTS = { item: 'data-conflict-id', root: 'data-sb-conflict-notice' } as c
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
 export function conflictNoticeClass(options: { readonly class?: string | undefined } = {}): string {
-  return cn('flex flex-col focus:outline-hidden', options.class);
+  return cn('sb:flex sb:flex-col sb:focus:outline-hidden', options.class);
 }
 
 /** Compose the resolved class string for one listed conflict (exported for callers and tests). */
 export function conflictNoticeItemClass(): string {
   return cn(
-    'flex flex-col gap-3 rounded-control border border-warning-soft-border bg-warning-soft p-3 text-sm text-warning-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface'
+    'sb:flex sb:flex-col sb:gap-3 sb:rounded-control sb:border sb:border-warning-soft-border sb:bg-warning-soft sb:p-3 sb:text-sm sb:text-warning-soft-text sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface'
   );
 }
 
@@ -203,9 +203,9 @@ function fieldRow<C extends ConflictNoticeConflict>(
     formatValue === undefined ? textOf(value, messages.empty) : formatValue(value, field, conflict);
   // Each value has its owner's name in its own text, so it is heard with it, whatever is read first.
   return html`<div data-conflict-field=${field}>
-    <dt class="font-semibold">${fieldLabel?.(field, conflict) ?? field}</dt>
-    <dd class="m-0 wrap-anywhere">${messages.mine} ${shown(attempted)}</dd>
-    <dd class="m-0 wrap-anywhere">${messages.theirs} ${shown(current)}</dd>
+    <dt class="sb:font-semibold">${fieldLabel?.(field, conflict) ?? field}</dt>
+    <dd class="sb:m-0 sb:wrap-anywhere">${messages.mine} ${shown(attempted)}</dd>
+    <dd class="sb:m-0 sb:wrap-anywhere">${messages.theirs} ${shown(current)}</dd>
   </div>`;
 }
 
@@ -217,11 +217,11 @@ function conflictItem<C extends ConflictNoticeConflict>(
   const { fields, intentId } = conflict;
   const textId = `sb-conflict-notice-${intentId}`;
   return html`<li class=${conflictNoticeItemClass()} tabindex="-1" data-conflict-id=${intentId}>
-    <p id=${textId} class="m-0">${options.describe?.(conflict) ?? messages.conflict}</p>
+    <p id=${textId} class="sb:m-0">${options.describe?.(conflict) ?? messages.conflict}</p>
     ${
       fields.length === 0
         ? nothing
-        : html`<dl class="m-0 flex flex-col gap-2">
+        : html`<dl class="sb:m-0 sb:flex sb:flex-col sb:gap-2">
             ${keyedRepeat(
               fields,
               (it) => it.field,
@@ -229,7 +229,7 @@ function conflictItem<C extends ConflictNoticeConflict>(
             )}
           </dl>`
     }
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="sb:flex sb:flex-wrap sb:items-center sb:gap-2">
       ${button(
         {
           attrs: { 'aria-describedby': textId },
@@ -292,7 +292,7 @@ export function conflictNotice<C extends ConflictNoticeConflict>(
       conflicts.length === 0
         ? nothing
         : // No stylesheet reset ships with the package, so the list clears its own margin and indent.
-          html`<ul class="m-0 flex flex-col gap-2 p-0" aria-label=${messages.label}>
+          html`<ul class="sb:m-0 sb:flex sb:flex-col sb:gap-2 sb:p-0" aria-label=${messages.label}>
             ${keyedRepeat(
               conflicts,
               (conflict) => conflict.intentId,
