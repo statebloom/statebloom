@@ -208,8 +208,8 @@ text. A control accepts one of two forms.
   | `sb-file-input`                                                        | `aria-labelledby`, for an input that only the `<label>` around it names        |
 
 - `sb-file-input` also styles a `<label for>` that stands beside the control in the tag, since it is the
-  form its docs show first (VoiceOver with Safari does not say the name of a file input inside its label,
-  #1034). The rules come from classes on the tag and have no specificity, so a class of the author's wins.
+  form its docs show first: it needs nothing written on the author's elements (#1034). The rules come from
+  classes on the tag and have no specificity, so a class of the author's wins.
 - `class` and `aria-describedby` are lists: the element adds its entries beside the author's. For any
   other attribute in the table the author's value wins, also when it is written later, and
   `data-invalid` follows the `aria-invalid` that results. A `role` other than `switch` on a switch is
