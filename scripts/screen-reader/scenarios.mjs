@@ -114,6 +114,9 @@ const tabIntoPanel = () =>
     })
   );
 
+/** NVDA reads the focused field's text, which has no group separators; VoiceOver its `aria-valuetext`. */
+const BUDGET = { nvda: /\b1234 50\b/, voiceover: /\b1 234 50\b/ };
+
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -778,7 +781,7 @@ export const SCENARIOS = {
     operation('Tab reads each field by name, with its value, and no step button', [tour()], {
       stops: [
         ['Seats', say.spinbutton, '4', 'From 1 to 12'],
-        ['Budget', say.spinbutton, '1,234.50'],
+        ['Budget', say.spinbutton, BUDGET],
         ['Weight', say.spinbutton],
         ['Quantity', say.spinbutton, say.invalid, say.required, 'Enter how many you need'],
       ],
