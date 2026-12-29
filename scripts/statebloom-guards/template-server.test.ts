@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { checkTemplates } from '../../packages/template-check/src/check.mjs';
+import { checkTemplates } from '../../packages/template-check/lib/check.mjs';
 import { REPO_ROOT } from './lib.mjs';
 
 const BIN = join(REPO_ROOT, 'packages/template-check/bin/statebloom-template-check.mjs');

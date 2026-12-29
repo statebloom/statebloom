@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkTemplates } from '../../packages/template-check/src/check.mjs';
-import { rewriteTemplates } from '../../packages/template-check/src/rewrite.mjs';
+import { checkTemplates } from '../../packages/template-check/lib/check.mjs';
+import { rewriteTemplates } from '../../packages/template-check/lib/rewrite.mjs';
 import { codeBlocks } from '../lib/doc-code.mjs';
 import {
   buildFindingsFixture,

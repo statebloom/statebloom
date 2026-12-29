@@ -37,11 +37,11 @@
   },
   "files": [
     "bin",
-    "src",
+    "lib",
     "README.md",
     "LICENSE",
     "NOTICE",
     "CHANGELOG.md",
-    "!src/**/*.test.*"
+    "!lib/**/*.test.*"
   ]
 }

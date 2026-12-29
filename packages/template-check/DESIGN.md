@@ -2,14 +2,16 @@
 
 ## How a template is checked
 
-`src/rewrite.mjs` turns each binding into a typed call, on the same line: `` html`<sb-button .label=${text}>` ``
-gets `$.property<'sb-button', 'label'>(text)` around the value. `src/check.mjs` writes the result into a
+`lib/rewrite.mjs` turns each binding into a typed call, on the same line: `` html`<sb-button .label=${text}>` ``
+gets `$.property<'sb-button', 'label'>(text)` around the value. `lib/check.mjs` writes the result into a
 temporary copy of the project, runs the project's own `tsc` there, and maps each error back to its place. The
 types are `TemplateChecks` in `@statebloom/view/element` (`packages/view/src/template-checks.ts`). They read
 `HTMLElementTagNameMap` and the declaration of each element, so there is no list of elements to keep.
 
 The parser is ast-grep, which does not depend on the TypeScript version (owner, 2026-12-27, #694), and `tsc`
 is used through its command line only. So one version of the check works with TypeScript 5, 6 and 7.
+
+The package ships its `.mjs` files as they are, and its `build` only checks their types.
 
 ## How it finds `defineView` elements
 
@@ -83,7 +85,7 @@ What TypeScript 7 offers an editor integration, checked on 2026-12-29 with 7.1.2
   for VS Code ([handbook](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html)).
   It is for VS Code alone, and only while that extension serves the project.
 
-So the findings come from a language server of our own, `--lsp` (`src/server.mjs`). It speaks the Language Server
+So the findings come from a language server of our own, `--lsp` (`lib/server.mjs`). It speaks the Language Server
 Protocol and does one thing, publish diagnostics. It runs the same check as the command, with the text of the open
 documents in place of the files, 200 ms after the last change. That gives the same findings in the same words, and
 the check above is fast enough for it. In VS Code 1.151 a finding appeared 0.6 s after the edit that caused it. A
