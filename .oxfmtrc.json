@@ -16,6 +16,7 @@
     "coverage/",
     "benchmarks/results/",
     "site/",
-    "packages/*/pre-upgrade.css"
+    "packages/*/pre-upgrade.css",
+    "packages/*/jsx/"
   ]
 }

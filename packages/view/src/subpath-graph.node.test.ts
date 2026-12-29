@@ -99,7 +99,10 @@ describe('the heavy packages each subpath loads', () => {
   });
 
   it('covers every module entry of the package', () => {
-    const entries = Object.keys(manifest.exports).filter((subpath) => !subpath.endsWith('.css'));
+    // Modules only: a stylesheet and the JSX types load nothing.
+    const entries = Object.keys(manifest.exports).filter(
+      (subpath) => !subpath.endsWith('.css') && !subpath.startsWith('./jsx/')
+    );
     expect(HEAVY_PACKAGES.map(([subpath]) => subpath).sort()).toEqual(entries.sort());
   });
 });

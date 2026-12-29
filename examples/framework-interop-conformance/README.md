@@ -21,7 +21,8 @@ five framework pages it checks `defaultValue` against `value`, the events and `d
 for React it hydrates server markup. The React samples of the component pages are mounted with
 nothing reported on the console.
 
-`pnpm build` type-checks the `.ts` and `.tsx` files (`elements.d.ts` declares the tags for JSX). It
+`pnpm build` type-checks the `.ts` and `.tsx` files, with the tags typed by the packages' `jsx/`
+entries; `src/types/` holds what those types refuse. It
 does not type-check the templates of the `.vue`, `.svelte` and Angular samples: the tests compile and
 run them. The Vue, Solid and Svelte compilers run as Vite plugins (`sample-compilers.ts`).
 

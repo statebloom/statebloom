@@ -17,6 +17,19 @@ import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 
 const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'form');
 const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'hydration');
+const typesImport = `import type {} from '@statebloom/ui/jsx/solid';
+import type {} from '@statebloom/view/jsx/solid';`;
+const prefixSample = `import type { SolidUiElements } from '@statebloom/ui/jsx/solid';
+
+type Prefixed<Elements, P extends string> = {
+  [Tag in keyof Elements as Tag extends \`sb-\${infer Name}\` ? \`\${P}-\${Name}\` : never]: Elements[Tag];
+};
+
+declare module 'solid-js' {
+  namespace JSX {
+    interface IntrinsicElements extends Prefixed<SolidUiElements, 'acme'> {}
+  }
+}`;
 ---
 <DocsLayout
   title="Coming from Solid"
@@ -173,7 +186,27 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
 
   <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
 
-  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>. TypeScript needs the tags declared in Solid’s <code>JSX</code> namespace, as <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> does.</p>
+  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>.</p>
+
+  <h3 id="jsx-types">Types for the tags</h3>
+
+  <p>
+    Import the JSX types of each package you use, for their types only. They add nothing to the
+    bundle. A wrong option name or type on a tag then fails in <code>tsc</code>, and so does a name
+    Solid would not deliver, such as a bare <code>defaultValue</code>. TypeScript accepts any
+    attribute with a hyphen in JSX, so a misspelled <code>page-cuont</code> passes.
+  </p>
+
+  <CodeBlock lang="ts" code={typesImport} />
+
+  <p>
+    The types cover the default <code>sb-</code> tags. If you register the elements under a prefix
+    of your own (<code>configureTagPrefix('acme')</code>), add the tags under that name with this
+    helper. <code>SolidViewElements</code> from <code>@statebloom/view/jsx/solid</code> works the
+    same way.
+  </p>
+
+  <CodeBlock lang="ts" code={prefixSample} />
 
   <CodeBlock lang="tsx" code={formSample} />
 

@@ -55,7 +55,8 @@ const surface = new Map<string, Record<string, unknown>>();
 
 beforeAll(async () => {
   for (const [subpath, target] of Object.entries(manifest.exports)) {
-    if (typeof target === 'string') continue;
+    // A stylesheet, or types alone.
+    if (typeof target === 'string' || target.default === undefined) continue;
     const source = target.default.replace('./dist/', '../src/').replace(/\.js$/, '.ts');
     // Dynamic on purpose: the list of entries is the manifest's.
     surface.set(subpath, await import(source));

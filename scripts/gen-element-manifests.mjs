@@ -7,6 +7,7 @@
 //   - packages/{view,ui}/web-types.json        JetBrains web-types, derived from that manifest
 //   - the `<!-- generated:ui-styling-hooks -->` region of packages/ui/README.md, the per-element
 //     table of tag, `:state()`, `data-*`, tokens and sizes
+//   - packages/{view,ui}/jsx/{react,preact,solid}.d.ts  the JSX types (scripts/lib/element-jsx-types.mjs)
 // `node scripts/check-statebloom-generated.mjs --write` runs this; without `--write` it regenerates
 // and fails when a committed file differs, so CI rejects a change to an element that left its
 // metadata behind.
@@ -54,11 +55,12 @@
 //     attribute the element writes but never reads.
 // Descriptions come from the first paragraph of the member's own JSDoc; a member without one has
 // none. Slots and parts are empty on purpose (light DOM, no `part` attribute).
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ts from 'typescript/ast';
 import { API } from 'typescript/sync';
+import { jsxTypeArtifacts, renderJsxTypes } from './lib/element-jsx-types.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { stampRegions } from './lib/statebloom-generated.mjs';
 
@@ -84,6 +86,7 @@ export const ELEMENT_MANIFEST_ARTIFACTS = [
   ...ELEMENT_PACKAGES.flatMap((pkg) => [
     `packages/${pkg}/custom-elements.json`,
     `packages/${pkg}/web-types.json`,
+    ...jsxTypeArtifacts(pkg),
   ]),
   ...README_TABLES.map(({ path }) => path),
 ];
@@ -906,6 +909,34 @@ function scanParsed(parsed, parsedBases) {
   return modules;
 }
 
+/** The type declarations of each source, `Map<path, Map<name, { exported, alias }>>`. */
+export function scanTypes(sources) {
+  const api = new API();
+  try {
+    return new Map(
+      sources.map(({ path, text }) => [
+        path,
+        new Map(
+          api
+            .createSourceFile(path, text)
+            .sourceFile.statements.filter(
+              (s) => ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)
+            )
+            .map((s) => [
+              s.name.text,
+              {
+                exported: hasModifier(s, ts.SyntaxKind.ExportKeyword),
+                alias: ts.isTypeAliasDeclaration(s) ? squash(s.type.getText()) : undefined,
+              },
+            ])
+        ),
+      ])
+    );
+  } finally {
+    api.close();
+  }
+}
+
 // ── Output ───────────────────────────────────────────────────────────────────
 
 /** A Custom Elements Manifest document for scanned `modules`. */
@@ -1028,8 +1059,12 @@ export function renderElementManifests({ root }) {
   const tables = new Map();
   for (const pkg of ELEMENT_PACKAGES) {
     const bases = pkg === 'view' ? [] : readPackageSources(root, 'view');
-    const modules = scanElements(readPackageSources(root, pkg), bases);
+    const sources = readPackageSources(root, pkg);
+    const modules = scanElements(sources, bases);
     tables.set(pkg, modules);
+    for (const [path, text] of renderJsxTypes(pkg, modules, scanTypes(sources))) {
+      out.set(path, text);
+    }
     out.set(`packages/${pkg}/custom-elements.json`, json(buildManifest(modules)));
     const webTypesPath = `packages/${pkg}/web-types.json`;
     const previous = JSON.parse(readFileSync(join(root, webTypesPath), 'utf8'));
@@ -1052,6 +1087,7 @@ export function renderElementManifests({ root }) {
 /** Write the manifests and the README table; the `check:generated` step compares the result. */
 export function generateElementManifests({ root }) {
   for (const [path, text] of renderElementManifests({ root })) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
 }

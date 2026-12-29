@@ -1922,6 +1922,18 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   limited to half the window's height and scrolls. Your page needs no scroll padding for toasts. A bar
   of your own fixed to the bottom of the window can be under the stack while it is there.
 
+## Tags in JSX
+
+React, Preact and Solid applications in TypeScript import the types of the tags, for their types only:
+
+```ts
+import type {} from '@statebloom/view/jsx/react'; // or jsx/preact, jsx/solid
+```
+
+The entries cover the default `sb-` tags of this package, with `@statebloom/ui/jsx/*` beside them for
+the catalog. For a prefix of your own, see the "Coming from" page of your framework at
+<https://docs.statebloom.dev/coming-from-react/>.
+
 ## If `sb-*` collides with something else on the page
 
 Every element this package (and `@statebloom/ui`) registers shares one tag prefix, resolved through

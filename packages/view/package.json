@@ -4,6 +4,7 @@
   "files": [
     "bin",
     "dist",
+    "jsx",
     "pre-upgrade.css",
     "API.md",
     "help-exports.json",
@@ -128,6 +129,15 @@
       "types": "./dist/content-security-policy.d.ts",
       "default": "./dist/content-security-policy.js"
     },
+    "./jsx/react": {
+      "types": "./jsx/react.d.ts"
+    },
+    "./jsx/preact": {
+      "types": "./jsx/preact.d.ts"
+    },
+    "./jsx/solid": {
+      "types": "./jsx/solid.d.ts"
+    },
     "./pre-upgrade.css": "./pre-upgrade.css"
   },
   "scripts": {
@@ -148,9 +158,32 @@
   "devDependencies": {
     "@statebloom/testing": "workspace:*",
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "happy-dom": "^21.0.4",
     "playwright": "1.65.2",
+    "preact": "^11.2.0",
+    "solid-js": "^1.9.17",
     "typescript": "^7.1.2"
+  },
+  "peerDependencies": {
+    "@types/react": ">=19",
+    "preact": "^11.0.0",
+    "react": ">=19",
+    "solid-js": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
   }
 }

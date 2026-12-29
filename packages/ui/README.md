@@ -2390,6 +2390,18 @@ Every element in this package declares its default `sb-*` tag on `HTMLElementTag
 `document.createElement('sb-input')` returns `InputElement` without a cast and template tools know
 the tag. An element registered under another tag or prefix needs your own declaration.
 
+JSX has its own list of tags. Import the one for your framework, for its types only, and `<sb-input>`
+type-checks with its attributes, properties and events:
+
+```ts
+import type {} from '@statebloom/ui/jsx/react'; // or jsx/preact, jsx/solid
+```
+
+The elements of `@statebloom/view` have the same three entries under `@statebloom/view`. They are
+declarations only, so they add nothing to a bundle, and `react`, `preact` and `solid-js` stay
+optional peers. A misspelled option fails in `tsc`, except one with a hyphen: TypeScript accepts any
+hyphenated attribute in JSX. For a prefix of your own, see the "Coming from" page of your framework.
+
 ## Scope: what ships, what stays
 
 **Ships (35 generic primitives):** every module in the "Components" table under "Quick start".
