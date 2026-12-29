@@ -358,9 +358,9 @@ jobs:
     #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
     #   - bench:interactions --smoke plays five interactions with real components and the default store
     #     in Chromium (benchmarks/README.md, "Interactions") and checks what the page shows before and
-    #     after each input. It prints and records no time. Remedy: fix the interaction it names, or,
-    #     when the page now shows something else on purpose, the expected text in
-    #     benchmarks/interactions/driver.mjs.
+    #     after each input, then that each one fails with a planted mistake. It prints and records no
+    #     time. Remedy: fix the interaction it names, or, when the page now shows something else on
+    #     purpose, the expected text in benchmarks/interactions/driver.mjs and planted.mjs.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in

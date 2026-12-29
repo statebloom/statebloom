@@ -127,7 +127,9 @@ same preflight as `pnpm bench` and before a browser starts. It continues after a
 and for each value the CPU rate, the median and the spread.
 
 `pnpm bench:interactions --smoke` plays every scenario once, after one warm-up. It prints whether each
-end state held, and neither prints nor writes a time. CI runs it.
+end state held, and neither prints nor writes a time. Then it proves that it can fail: it plays each scenario
+again on a page with a planted mistake (`interactions/planted.mjs`), such as a filter that filters nothing, and
+requires each to fail with the wrong end state. CI runs it.
 
 **Budgets come before results.** There is no budget yet. Issue #663 has the owner agree on one for each
 scenario before the first measured run is read, so that no budget is fitted to its result. Until then
