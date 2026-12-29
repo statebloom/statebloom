@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { transformSync } from 'esbuild';
-import { checkTemplates } from '../../packages/template-check/src/check.mjs';
+import { checkTemplates } from '../../packages/template-check/lib/check.mjs';
 import { codeBlocks } from '../lib/doc-code.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { corpusOf } from '../lib/statebloom-prose.mjs';

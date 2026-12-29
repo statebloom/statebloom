@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `statebloom-template-check [-p <tsconfig.json>] [--json]`: checks the html`` templates of a project
-// against the types of its elements. See ../src/check.mjs. Without `-p` it reads ./tsconfig.json.
-// `statebloom-template-check --lsp` is a language server for an editor. See ../src/server.mjs.
+// against the types of its elements. See ../lib/check.mjs. Without `-p` it reads ./tsconfig.json.
+// `statebloom-template-check --lsp` is a language server for an editor. See ../lib/server.mjs.
 //
 // Each finding is `file(line,column): error <rule>: <message>`, the form `tsc` uses. With `--json` there
 // is one JSON document on stdout; README.md, "JSON output".
@@ -11,8 +11,8 @@ import console from 'node:console';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
-import { checkTemplates, TemplateCheckError } from '../src/check.mjs';
-import { serve } from '../src/server.mjs';
+import { checkTemplates, TemplateCheckError } from '../lib/check.mjs';
+import { serve } from '../lib/server.mjs';
 
 const USAGE = `Usage: statebloom-template-check [-p <tsconfig.json or its directory>] [--json]
        statebloom-template-check --lsp`;
