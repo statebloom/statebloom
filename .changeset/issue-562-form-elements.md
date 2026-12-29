@@ -19,7 +19,7 @@ their functions.
 the pair `value-lower` and `value-upper`. `<sb-date-picker>` takes attributes, with `value-start` and
 `value-end` for a range, and has a `hint`. `slider()` and `datePicker()` are their functions.
 
-`<sb-input-otp>` and `<sb-declarative-form>` take attributes and properties, and `inputOtp()` and
+`<sb-otp-input>` and `<sb-declarative-form>` take attributes and properties, and `otpInput()` and
 `declarativeForm()` are their functions. The labels of the form's buttons, `hide-cancel`, `disabled` and
 `readonly` are attributes.
 

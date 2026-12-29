@@ -14,7 +14,7 @@
       sb-checkbox:not(:defined),
       sb-date-picker:not(:defined),
       sb-file-input:not(:defined),
-      sb-input-otp:not(:defined),
+      sb-otp-input:not(:defined),
       sb-input:not(:defined),
       sb-number-input:not(:defined),
       sb-progress:not(:defined),
@@ -244,7 +244,7 @@
       --sb-error: calc(1rem + var(--sb-unit) * 3);
     }
 
-    :where(sb-input-otp:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-label: 1.25rem;
       --sb-control: calc(var(--sb-unit) * 12 + 6px - 1.25rem);
       --sb-hint: 0px;
@@ -253,27 +253,27 @@
       min-height: calc(var(--sb-label) + var(--sb-control) + var(--sb-hint) + var(--sb-error));
     }
 
-    :where(sb-input-otp[size='sm']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[size='sm']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-control: calc(var(--sb-unit) * 12 + 6px - 1.25rem);
     }
 
-    :where(sb-input-otp[size='lg']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[size='lg']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-control: calc(var(--sb-unit) * 12 + 6px - 1.25rem);
     }
 
-    :where(sb-input-otp[hide-label]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[hide-label]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-label: 0px;
     }
 
-    :where(sb-input-otp[hint]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[hint]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-hint: calc(1rem + var(--sb-unit) * 1);
     }
 
-    :where(sb-input-otp[invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-error: calc(1rem + var(--sb-unit) * 1);
     }
 
-    :where(sb-input-otp[hint][invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+    :where(sb-otp-input[hint][invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-error: calc(1rem + var(--sb-unit) * 3);
     }
 

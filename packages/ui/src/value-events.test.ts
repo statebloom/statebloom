@@ -11,7 +11,7 @@ beforeAll(() => {
   ui.defineCheckboxGroup();
   ui.defineDatePicker();
   ui.defineInput();
-  ui.defineInputOtp();
+  ui.defineOtpInput();
   ui.defineSlider();
   ui.defineTabs();
   defineAccordion();
@@ -132,9 +132,9 @@ describe('<sb-input>', () => {
   });
 });
 
-describe('<sb-input-otp>', () => {
+describe('<sb-otp-input>', () => {
   it('reports nothing for a character it drops, and one change on Enter', async () => {
-    const { el, heard } = mount('sb-input-otp', configured({ label: 'Code' }));
+    const { el, heard } = mount('sb-otp-input', configured({ label: 'Code' }));
     await userEvent.click(inside(el, 'input'));
     await userEvent.keyboard('1a2');
     expect(heard).toEqual([

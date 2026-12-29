@@ -91,7 +91,7 @@ export const ROWS = [
     roles: [['textbox', 'Work email']],
     entries: { work: ['ada@example.org'] },
   }),
-  row('sb-input-otp', { roles: [['textbox', 'Code']], entries: { code: ['123456'] } }),
+  row('sb-otp-input', { roles: [['textbox', 'Code']], entries: { code: ['123456'] } }),
   row('sb-item', { text: 'Quarterly report' }),
   row('sb-menu', {
     roles: [

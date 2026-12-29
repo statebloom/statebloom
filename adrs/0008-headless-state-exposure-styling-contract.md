@@ -140,7 +140,7 @@ the destructive border color becomes the ordinary border color, and only the das
 still marks the invalid control. Losing it is a correctness bug that nobody sees in a normal theme.
 
 **Where it is written.** Every `@statebloom/ui` control with an `invalid` option (`sb-input`,
-`sb-textarea`, `sb-input-otp`, `sb-file-input`, `sb-number-input`, `sb-checkbox`, `sb-switch` and `sb-date-picker`) toggles
+`sb-textarea`, `sb-otp-input`, `sb-file-input`, `sb-number-input`, `sb-checkbox`, `sb-switch` and `sb-date-picker`) toggles
 `data-invalid` on its host, so `sb-input[data-invalid]` and `sb-date-picker[data-invalid]` are one
 uniform selector. The checkbox, switch and date picker also set it on the inner control that has the
 state, such as one endpoint field of a date range.

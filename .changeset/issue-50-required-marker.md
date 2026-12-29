@@ -3,7 +3,7 @@
 '@statebloom/view': minor
 ---
 
-`sb-input`, `sb-textarea`, `sb-input-otp`, `sb-checkbox` and `sb-switch` show a visible required marker.
+`sb-input`, `sb-textarea`, `sb-otp-input`, `sb-checkbox` and `sb-switch` show a visible required marker.
 With `required: true` the label gets an `aria-hidden` ` *` after its text, the same marker `field()`
 renders, so sighted users see which fields are required before a failed submit. The attribute on the
 text controls is unchanged, so screen readers still announce "required" once.

@@ -786,7 +786,7 @@ export const SCENARIOS = {
       { hear: ['Enter a number'] }
     ),
   ],
-  'input-otp': [
+  'otp-input': [
     operation('Tab reads each code field by its label', [tour()], {
       stops: [
         ['Verification code', say.edit, 'Enter the six digits'],

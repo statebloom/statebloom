@@ -792,6 +792,56 @@ describe('element-registration', () => {
   });
 });
 
+describe('component-names', () => {
+  const manifest = (path: string, ...tags: string[]) =>
+    JSON.stringify({
+      modules: [{ declarations: tags.map((tagName) => ({ tagName })), path }],
+    });
+  const tree = (tags: string[], source = '') => ({
+    'packages/ui/custom-elements.json': manifest('src/a.ts', ...tags),
+    'packages/ui/src/a.ts': source,
+    'packages/view/custom-elements.json': JSON.stringify({ modules: [] }),
+  });
+  const factory = (name: string) =>
+    `export const ${name} = /* @__PURE__ */ elementFactory(El, 'x');\n`;
+
+  it('passes a head noun, a part, one word and the listed factory exception', () => {
+    const files = {
+      ...tree(['sb-number-input', 'sb-select', 'sb-select-item']),
+      'packages/view/custom-elements.json': manifest('src/switch.ts', 'sb-switch'),
+      'packages/view/src/switch.ts': factory('switchControl'),
+    };
+    const result = guard('component-names', ['--root', fixture(files)]);
+    expect(result.out).toContain('4 element(s) and 1 factory(ies)');
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    ['a kind after its head noun', tree(['sb-input', 'sb-input-phone']), '<sb-input-phone>'],
+    [
+      'a part with an unlisted part word',
+      tree(['sb-accordion', 'sb-accordion-header']),
+      '<sb-accordion-header>',
+    ],
+    [
+      'a factory that does not match its tag',
+      tree(['sb-otp-input'], factory('codeInput')),
+      'the factory `codeInput` does not match its tag',
+    ],
+    [
+      'a hand-written factory that does not match its tag',
+      tree(['sb-badge'], 'export function pill(): TemplateResult {}\n'),
+      'the factory `pill` does not match its tag',
+    ],
+  ])('fails %s, with the rule and both ways out', (_, files, message) => {
+    const result = guard('component-names', ['--root', fixture(files)]);
+    expect(result.out).toContain(message);
+    expect(result.out).toContain('the head noun last');
+    expect(result.out).toContain('Rename it, or add');
+    expect(result.status).toBe(1);
+  });
+});
+
 describe('component-elements', () => {
   const manifest = (declarations: object[]) => JSON.stringify({ modules: [{ declarations }] });
   const MAP = 'site/scripts/lib/component-pages.mjs';

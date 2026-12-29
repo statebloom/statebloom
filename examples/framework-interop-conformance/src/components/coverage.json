@@ -22,7 +22,7 @@
   "sb-error-state": { "events": ["action-activate"] },
   "sb-file-input": { "events": ["change", "input"] },
   "sb-input": { "events": ["change", "input"] },
-  "sb-input-otp": { "events": ["change", "input"] },
+  "sb-otp-input": { "events": ["change", "input"] },
   "sb-item": {},
   "sb-number-input": { "events": ["change", "input"] },
   "sb-menu": {},

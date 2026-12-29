@@ -79,7 +79,7 @@ function holdDefinitions(): void {
 
 /** What the measurement leaves out: see the top of this file. */
 const measureCss = `${UNRESERVED} { display: none !important; }
-:is(sb-date-picker, sb-file-input, sb-input, sb-input-otp, sb-number-input, sb-textarea) p { margin-block-end: 0; }
+:is(sb-date-picker, sb-file-input, sb-input, sb-otp-input, sb-number-input, sb-textarea) p { margin-block-end: 0; }
 sb-file-input ul { display: none; }
 #lines { width: 600px; }`;
 

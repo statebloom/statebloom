@@ -5,7 +5,7 @@ import { defineCheckbox } from './checkbox.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
 import { defineTextarea } from './textarea.js';
@@ -16,7 +16,7 @@ beforeAll(() => {
   defineFileInput();
   defineNumberInput();
   defineInput();
-  defineInputOtp();
+  defineOtpInput();
   defineSwitch();
   defineTextarea();
 });
@@ -37,7 +37,7 @@ const cases = [
   ['sb-switch', toggle],
   ['sb-input', text],
   ['sb-textarea', text],
-  ['sb-input-otp', text],
+  ['sb-otp-input', text],
   ['sb-number-input', { label: 'Count', name: 'field', value: 5 }],
   [
     'sb-file-input',

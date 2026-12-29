@@ -39,7 +39,7 @@ import {
   defineErrorState,
   defineInput,
   defineFileInput,
-  defineInputOtp,
+  defineOtpInput,
   defineItem,
   defineNumberInput,
   definePagination,
@@ -578,7 +578,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     change: type('Oslo'),
     read: property('value', 'input'),
   }),
-  'sb-input-otp': field(defineInputOtp, 'input', valueTriggers(type('123'), commit('456')), {
+  'sb-otp-input': field(defineOtpInput, 'input', valueTriggers(type('123'), commit('456')), {
     change: type('12'),
     read: property('value', 'input'),
   }),

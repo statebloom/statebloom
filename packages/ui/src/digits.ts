@@ -1,5 +1,5 @@
 // Unicode decimal digits as ASCII, shared by the controls that read typed digits (`date-picker.ts`,
-// `input-otp.ts`): an IME in full-width mode and several keyboards type digits that are not ASCII.
+// `otp-input.ts`): an IME in full-width mode and several keyboards type digits that are not ASCII.
 
 const DECIMAL_DIGITS = /\p{Nd}/gu;
 const DECIMAL_DIGIT = /^\p{Nd}$/u;

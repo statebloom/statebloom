@@ -1,5 +1,5 @@
-// Input OTP: a one-time-code input drawn as N boxes over a single real `<input>`. Design reasoning
-// (why not N inputs): packages/ui/DESIGN.md, "input-otp.ts". It has the attribute form only: the boxes
+// OTP input: a one-time-code input drawn as N boxes over a single real `<input>`. Design reasoning
+// (why not N inputs): packages/ui/DESIGN.md, "otp-input.ts". It has the attribute form only: the boxes
 // need a positioned wrapper around the field, which an author's own `<input>` does not have.
 //
 // Architecture. Read this before touching the DOM shape below.
@@ -40,8 +40,8 @@ import { normalizeDigits } from './digits.js';
 import { fieldNotes, ownFieldLabel } from './field-label.js';
 import { TypedCommit } from './typed-commit.js';
 
-/** What `<sb-input-otp>` and `inputOtp()` take. */
-export const inputOtpDeclaration = /* @__PURE__ */ declareElement({
+/** What `<sb-otp-input>` and `otpInput()` take. */
+export const otpInputDeclaration = /* @__PURE__ */ declareElement({
   display: 'block',
   props: {
     /** The visible `<label>` of the field, and its name. */
@@ -72,7 +72,7 @@ export const inputOtpDeclaration = /* @__PURE__ */ declareElement({
   formValue: 'value',
   // On the boxes. The real field has to stay invisible.
   rootClass: true,
-  control: { rendered: 'input[id^="sb-input-otp-"]' },
+  control: { rendered: 'input[id^="sb-otp-input-"]' },
 });
 
 /**
@@ -144,24 +144,24 @@ function otpBoxClass(options: {
   );
 }
 
-let inputOtpSeq = 0;
+let otpInputSeq = 0;
 
 /**
- * `<sb-input-otp>`: a one-time code in one field, drawn as a box per digit.
+ * `<sb-otp-input>`: a one-time code in one field, drawn as a box per digit.
  *
  * ```html
- * <sb-input-otp label="Code" name="code" hint="We sent it by email." required></sb-input-otp>
+ * <sb-otp-input label="Code" name="code" hint="We sent it by email." required></sb-otp-input>
  * ```
  *
  * It takes typed, pasted and autofilled digits in any script and drops everything else. It submits the
  * code under `name`, fires `input` for every change and `change` when the field is left or takes Enter,
  * and is empty after Back.
  */
-export class InputOtpElement
-  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(inputOtpDeclaration))
+export class OtpInputElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(otpInputDeclaration))
 {
   /** Internal wiring for `<label for>` and `aria-describedby`, as in `input.ts`. */
-  readonly #otpId = `sb-input-otp-${(inputOtpSeq += 1)}`;
+  readonly #otpId = `sb-otp-input-${(otpInputSeq += 1)}`;
   readonly #typed = new TypedCommit();
 
   /** The digits of the text an IME is composing, shown in the boxes until the composition ends;
@@ -401,31 +401,31 @@ export class InputOtpElement
 }
 
 /**
- * `<sb-input-otp>` for a lit template. `onInput` and `onChange` receive the code. Write `value` on every
+ * `<sb-otp-input>` for a lit template. `onInput` and `onChange` receive the code. Write `value` on every
  * render to drive the field, for example to clear it after a refused code:
  *
  * ```ts
- * inputOtp({ label: 'Code', value: code(), onInput: (next) => code.set(next) });
+ * otpInput({ label: 'Code', value: code(), onInput: (next) => code.set(next) });
  * ```
  */
-export const inputOtp = /* @__PURE__ */ elementFactory(InputOtpElement, 'input-otp');
+export const otpInput = /* @__PURE__ */ elementFactory(OtpInputElement, 'otp-input');
 
-/** StateBloom's default tag for the input OTP (the `sb-*` prefix, ADR-0006 §2). Pass an explicit
- * tag to {@link defineInputOtp} to register under another. */
-export const INPUT_OTP_DEFAULT_TAG = 'sb-input-otp';
+/** StateBloom's default tag for the OTP input (the `sb-*` prefix, ADR-0006 §2). Pass an explicit
+ * tag to {@link defineOtpInput} to register under another. */
+export const OTP_INPUT_DEFAULT_TAG = 'sb-otp-input';
 
 /**
- * Register {@link InputOtpElement} under `tag` (default {@link INPUT_OTP_DEFAULT_TAG}). Like
+ * Register {@link OtpInputElement} under `tag` (default {@link OTP_INPUT_DEFAULT_TAG}). Like
  * `input.ts`/`textarea.ts`'s `defineInput()`/`defineTextarea()`: caller-invoked and tree-shake-safe
  * (guarded and idempotent via `defineElement`).
  */
-export function defineInputOtp(tag: `${string}-${string}` = resolveTag('input-otp')): void {
-  defineElement(tag, InputOtpElement);
+export function defineOtpInput(tag: `${string}-${string}` = resolveTag('otp-input')): void {
+  defineElement(tag, OtpInputElement);
 }
 
 // The default-prefix tag (see `avatar.ts`).
 declare global {
   interface HTMLElementTagNameMap {
-    'sb-input-otp': InputOtpElement;
+    'sb-otp-input': OtpInputElement;
   }
 }

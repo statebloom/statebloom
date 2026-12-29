@@ -3,13 +3,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render } from '@statebloom/view';
 import { page } from 'vitest/browser';
 import { renderInto, taskEnd } from './declared.test.support.js';
-import { defineInputOtp, inputOtp, type InputOtpElement } from './input-otp.js';
+import { defineOtpInput, otpInput, type OtpInputElement } from './otp-input.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
-beforeAll(() => defineInputOtp());
+beforeAll(() => defineOtpInput());
 
-function mount(options: Partial<InputOtpElement> = {}, parent: HTMLElement = document.body) {
-  const el = Object.assign(document.createElement('sb-input-otp'), {
+function mount(options: Partial<OtpInputElement> = {}, parent: HTMLElement = document.body) {
+  const el = Object.assign(document.createElement('sb-otp-input'), {
     label: 'Verification code',
     ...options,
   });
@@ -17,13 +17,13 @@ function mount(options: Partial<InputOtpElement> = {}, parent: HTMLElement = doc
   return el;
 }
 
-const otpInputOf = (el: InputOtpElement): HTMLInputElement => el.querySelector('input')!;
-const boxesOf = (el: InputOtpElement): HTMLElement =>
+const otpInputOf = (el: OtpInputElement): HTMLInputElement => el.querySelector('input')!;
+const boxesOf = (el: OtpInputElement): HTMLElement =>
   el.querySelector<HTMLElement>('[aria-hidden="true"]')!;
-const boxSpansOf = (el: InputOtpElement): HTMLElement[] => [
+const boxSpansOf = (el: OtpInputElement): HTMLElement[] => [
   ...boxesOf(el).querySelectorAll<HTMLElement>('[data-otp-index]'),
 ];
-const activeBoxIndex = (el: InputOtpElement): number | undefined => {
+const activeBoxIndex = (el: OtpInputElement): number | undefined => {
   const active = boxSpansOf(el).find((span) => span.hasAttribute('data-otp-active'));
   return active ? Number(active.dataset.otpIndex) : undefined;
 };
@@ -39,7 +39,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('InputOtpElement a11y', () => {
+describe('OtpInputElement a11y', () => {
   // ---------------------------------------------------------------------------------------------
   // One accessible field, one label: the architecture decision this whole file verifies.
   // ---------------------------------------------------------------------------------------------
@@ -285,7 +285,7 @@ describe('InputOtpElement a11y', () => {
   });
 });
 
-describe('InputOtpElement native form reset', () => {
+describe('OtpInputElement native form reset', () => {
   // The browser empties the inner field before it tells the element.
   it('keeps an untouched default in the DOM and in FormData after reset', () => {
     const form = document.createElement('form');
@@ -297,7 +297,7 @@ describe('InputOtpElement native form reset', () => {
   });
 });
 
-describe('InputOtpElement written from code', () => {
+describe('OtpInputElement written from code', () => {
   it('a written value replaces the typed code, in the field and in the boxes', async () => {
     const el = mount();
     await typeValue(otpInputOf(el), '123456');
@@ -308,16 +308,16 @@ describe('InputOtpElement written from code', () => {
     expect(boxSpansOf(el).every((span) => span.textContent === '')).toBe(true);
   });
 
-  it('inputOtp() with a value drives the field, and without one leaves it alone', async () => {
+  it('otpInput() with a value drives the field, and without one leaves it alone', async () => {
     const onInput = vi.fn();
-    const driven = () => inputOtp({ label: 'Code', onInput, value: '12' });
+    const driven = () => otpInput({ label: 'Code', onInput, value: '12' });
     const host = renderInto(driven());
     await typeValue(host.querySelector('input')!, '123');
     expect(onInput).toHaveBeenCalledExactlyOnceWith('123', expect.any(Event));
     render(driven(), host);
     expect(host.querySelector('input')!.value).toBe('12');
 
-    const free = (hint: string) => inputOtp({ hint, label: 'Code' });
+    const free = (hint: string) => otpInput({ hint, label: 'Code' });
     const other = renderInto(free('One'));
     await typeValue(other.querySelector('input')!, '123');
     render(free('Two'), other);
@@ -338,9 +338,9 @@ describe('InputOtpElement written from code', () => {
 it('works from HTML alone, named and described by the page', () => {
   document.body.innerHTML = `<form>
     <label for="otp">Code</label><p id="more">Sent by email.</p>
-    <sb-input-otp id="otp" name="code" length="4" value="12-3" describedby="more" hint="Four digits."
-      required></sb-input-otp></form>`;
-  const el = document.querySelector('sb-input-otp')!;
+    <sb-otp-input id="otp" name="code" length="4" value="12-3" describedby="more" hint="Four digits."
+      required></sb-otp-input></form>`;
+  const el = document.querySelector('sb-otp-input')!;
   const input = page.getByRole('textbox', { exact: true, name: 'Code' }).element();
   expect(otpInputOf(el)).toBe(input);
   const texts = input

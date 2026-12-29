@@ -263,7 +263,14 @@ code runs on `pull_request`.
 ## Adding an element
 
 An element published by `@statebloom/view` or `@statebloom/ui` follows
-[ADR-0041](adrs/0041-component-contract.md). Two checks hold it there.
+[ADR-0041](adrs/0041-component-contract.md). Three checks hold it there.
+
+Name it before you write it. A component name is an English noun phrase with the head noun last
+(`sb-otp-input`, `sb-number-input`); a part is its parent's tag, then the part
+(`sb-select-trigger`); a one-word name follows the spelling of HTML or ARIA (`sb-textarea`). Its
+factory is the tag in camel case (`otpInput()`). `pnpm check:component-names` holds the tags and
+factories of both manifests to this (ADR-0041 §7). A head noun or a part word that is new goes into
+`scripts/statebloom-guards/component-name-words.mjs` with its reason, in the same change.
 
 `pnpm check:component-contract` reads the generated manifests and needs no browser. A new element:
 

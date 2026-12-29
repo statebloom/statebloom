@@ -791,7 +791,7 @@ StateBloom has two component shapes, and each carries its forced-colors rules di
 (e.g. a color swatch whose entire purpose is the color) and almost always wrong, so a rule normally adds a
 non-color channel instead. Two components use `forced-color-adjust-none`, and neither shows an author color:
 
-- `input-otp.ts`, on the real input. Its text is transparent on purpose, and Chromium would repaint it over
+- `otp-input.ts`, on the real input. Its text is transparent on purpose, and Chromium would repaint it over
   the boxes that show the characters. Its focus outline names a system color.
 - `progress.ts`, on the indeterminate bar under reduced motion. Forced colors drop every gradient, which
   would leave the track empty and read as 0%, so the stripes opt out and are drawn in `Highlight`.

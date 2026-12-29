@@ -1,18 +1,18 @@
-// Documented interactions of the input OTP, driven with real input in each engine.
+// Documented interactions of the OTP input, driven with real input in each engine.
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp, server, userEvent } from 'vitest/browser';
 import type {} from '@vitest/browser-playwright';
 import { taskEnd } from './declared.test.support.js';
-import { defineInputOtp, type InputOtpElement } from './input-otp.js';
+import { defineOtpInput, type OtpInputElement } from './otp-input.js';
 import { between, tab } from './tab.test.support.js';
 
-beforeAll(() => defineInputOtp());
+beforeAll(() => defineOtpInput());
 afterEach(() => document.body.replaceChildren());
 
 function mount() {
   const onInput = vi.fn();
-  const element = Object.assign(document.createElement('sb-input-otp'), {
+  const element = Object.assign(document.createElement('sb-otp-input'), {
     label: 'Code',
     length: 4,
   });
@@ -21,7 +21,7 @@ function mount() {
   return { input: element.querySelector('input')!, onInput };
 }
 
-describe('input OTP with real input', () => {
+describe('OTP input with real input', () => {
   it('a click focuses the one field, typed digits fill it and Backspace deletes', async () => {
     const { input, onInput } = mount();
     await userEvent.click(input);
@@ -56,7 +56,7 @@ describe('input OTP with real input', () => {
 
   it('the field is one tab stop', async () => {
     const { input } = mount();
-    const { after, before } = between(input.closest('sb-input-otp')!);
+    const { after, before } = between(input.closest('sb-otp-input')!);
     before.focus();
     await tab();
     expect(document.activeElement).toBe(input);
@@ -86,7 +86,7 @@ const highlighted = (input: HTMLInputElement) =>
     )
   );
 
-describe('input OTP highlight follows the caret and the selection', () => {
+describe('OTP input highlight follows the caret and the selection', () => {
   it('moves with the caret, and typing lands in the highlighted box', async () => {
     const { input } = mount();
     await userEvent.click(input);
@@ -130,7 +130,7 @@ describe('input OTP highlight follows the caret and the selection', () => {
 
   it('follows a value pushed from code', async () => {
     const { input } = mount();
-    const element = input.closest('sb-input-otp') as InputOtpElement;
+    const element = input.closest('sb-otp-input') as OtpInputElement;
     element.value = '123';
     await userEvent.click(input);
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
@@ -140,7 +140,7 @@ describe('input OTP highlight follows the caret and the selection', () => {
   });
 });
 
-describe('input OTP with Unicode digits and an IME', () => {
+describe('OTP input with Unicode digits and an IME', () => {
   it.each([
     ['full-width', '１２３'],
     ['Arabic-Indic', '١٢٣'],
@@ -213,7 +213,7 @@ describe('input OTP with Unicode digits and an IME', () => {
   );
 });
 
-describe('input OTP markup that was copied', () => {
+describe('OTP input markup that was copied', () => {
   const reactionErrors: unknown[] = [];
   const record = (event: ErrorEvent): void => {
     event.preventDefault();
@@ -226,18 +226,18 @@ describe('input OTP markup that was copied', () => {
   afterEach(() => window.removeEventListener('error', record));
 
   it.each([
-    ['cloned', (source: Element) => source.cloneNode(true) as InputOtpElement],
+    ['cloned', (source: Element) => source.cloneNode(true) as OtpInputElement],
     [
       're-parsed',
       (source: Element) => {
         const template = document.createElement('div');
         template.innerHTML = source.outerHTML;
-        return template.firstElementChild as InputOtpElement;
+        return template.firstElementChild as OtpInputElement;
       },
     ],
   ])('%s markup works with the input of its own', async (_name, copy) => {
     const { input } = mount();
-    const element = copy(input.closest('sb-input-otp')!);
+    const element = copy(input.closest('sb-otp-input')!);
     document.body.replaceChildren(element);
     element.setAttribute('name', 'code');
     element.formResetCallback();
@@ -259,8 +259,8 @@ describe('input OTP markup that was copied', () => {
   });
 });
 
-describe('input OTP with part of a code', () => {
-  function mountInForm(options: Partial<InputOtpElement>) {
+describe('OTP input with part of a code', () => {
+  function mountInForm(options: Partial<OtpInputElement>) {
     const form = document.createElement('form');
     document.body.append(form);
     const posted: unknown[] = [];
@@ -268,7 +268,7 @@ describe('input OTP with part of a code', () => {
       event.preventDefault();
       posted.push(...new FormData(form).values());
     });
-    const element = Object.assign(document.createElement('sb-input-otp'), {
+    const element = Object.assign(document.createElement('sb-otp-input'), {
       label: 'Code',
       length: 4,
       name: 'code',

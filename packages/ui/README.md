@@ -105,7 +105,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
 | `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`     |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
-| `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
+| `otp-input`         | element           | `defineOtpInput`, `otpInput`                                                                                                                                      | `sb-otp-input`      |
 | `number-input`      | element           | `defineNumberInput`, `numberInput`                                                                                                                                | `sb-number-input`   |
 | `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
@@ -236,9 +236,9 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
 | `sb-file-input`       | none                                                 | `data-invalid` `data-state` `data-file-remove` `data-dragging`                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-control-md` `--sb-target-min`                                                                                                                 | none           |
 | `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
 | `sb-number-input`     | none                                                 | `data-invalid` `data-disabled` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-otp-input`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
 | `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                                         | none                                                                                                                                                | none           |
@@ -792,7 +792,7 @@ JavaScript, such as a `<link>` in the page.
 
 - It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
   `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
-  `sb-input-otp`, `sb-number-input`, `sb-progress`, `sb-side-nav`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
+  `sb-otp-input`, `sb-number-input`, `sb-progress`, `sb-side-nav`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
   `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
   skeleton. A button or a badge gets its height; its width depends on its text.
 - It gives `sb-app-shell` its column where there is room. In a narrow one the links show above the page until
@@ -1299,7 +1299,7 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
 
 ## The members every form control has
 
-`sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-input-otp`,
+`sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-otp-input`,
 `sb-file-input`, `sb-number-input`, `sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
 `sb-radio-group` of `@statebloom/view`, have the members of a native form control:
 
@@ -1360,7 +1360,7 @@ enabled item carries it, as native options and radios do; `value` and `values` k
 | `select` (`@statebloom/view/overlays`) | single         | `name` = the selected value; none while nothing is selected       |
 | `select` (`@statebloom/view/overlays`) | `multiple`     | one `name` entry per selected value; none when `name` is empty    |
 | `radio-group` (`@statebloom/view`)     | (none)         | `name` = the checked radio's value; none while nothing is checked |
-| `input`, `textarea`, `input-otp`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
+| `input`, `textarea`, `otp-input`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
 | `number-input`                         | (any)          | `name` = the number as plain text (`1234.5`), `''` without one    |
 | `file-input`                           | (any)          | one `name` entry per file, with its own name; none without a file |
 
@@ -1414,7 +1414,7 @@ consumer's schema, and this attribute is the DOM's echo of it. **Authoring rule:
 known accessibility complaint, and `hint` is the persistent `aria-describedby`-wired channel that
 answers it. Documented and unenforced, matching the `invalid` + `errorMessage` pairing.
 
-**`required` is visible.** `required` on `input`, `textarea`, `input-otp` and `file-input` sets the native
+**`required` is visible.** `required` on `input`, `textarea`, `otp-input` and `file-input` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
 submit. Assistive tech hears "required" from the control itself. `checkbox` and `switch`
@@ -1425,7 +1425,7 @@ reports `valueMissing` through `ElementInternals` while the control is off (`ari
 the control): `form.checkValidity()` is false, and a native submit is blocked and focuses it.
 
 **Text-entry controls are 16px below the `md` breakpoint.** iOS Safari zooms the page when a focused
-text field computes under 16px, so `input`, `input-otp`, `textarea`, the `date-picker` trigger and
+text field computes under 16px, so `input`, `otp-input`, `textarea`, the `date-picker` trigger and
 entry fields, `combobox`, and `formClasses.input`/`select`/`textarea` use `text-base md:text-sm`:
 16px on narrow viewports and 14px from `md` up. A `class` override that sets its own text size
 replaces the narrow-viewport size, so keep it at 16px or larger on touch devices.
@@ -1435,7 +1435,7 @@ has no `tabindex`. Use `autofocus` with care: focus on load moves a screen reade
 errors that explain the form (WCAG 3.2.1). Calling `focus()` after a failed submit or a deliberate step
 change is the better moment.
 
-`focus()` works the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
+`focus()` works the same way on `sb-textarea`, `sb-otp-input`, `sb-slider` (the first thumb),
 `sb-date-picker` (the text field, or the trigger button without `text-entry`) and
 `sb-declarative-form` (the first enabled control). Clicking a slider's label, or a picker-only date
 picker's label, focuses that same target; a click on the label of a text-entry date picker already
@@ -1471,7 +1471,7 @@ input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
 
 `checked` and `defaultChecked` work the same way on a switch.
 
-## `input-otp`: the value and `length`
+## `otp-input`: the value and `length`
 
 `value` holds digits only and at most `length` of them (default 6), whatever was typed, pasted or written.
 Write `value = ''` to clear the code, for example after a refused one. In a template, pass `value` and take
@@ -1572,10 +1572,10 @@ numberInput({
 WebKit a typed `1,5` becomes 15 without an error, and in Chromium the wheel can change the value of the
 focused field.
 
-## `input`, `input-otp` and `textarea`: what a form submits
+## `input`, `otp-input` and `textarea`: what a form submits
 
 These elements put the raw string in `new FormData(form)`, like a native text control: the typed text
-for `input` and `textarea`, the code for `input-otp`. An empty value is an entry with an empty
+for `input` and `textarea`, the code for `otp-input`. An empty value is an entry with an empty
 string. A disabled control contributes nothing.
 
 The tag submits under its `name`, and the field it renders has no name of its own. A field you wrote inside
@@ -1590,7 +1590,7 @@ instead, in Chromium, Firefox and WebKit:
 - `input`, `number-input`, `textarea` and `date-picker` with an `autocomplete` value that contains
   `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`, alone or in a longer
   value such as `section-login current-password`;
-- `input-otp`, always;
+- `otp-input`, always;
 - a `DeclarativeFormElement` field with one of those `autocomplete` tokens. The other fields of
   the same form are still restored.
 
@@ -1698,7 +1698,7 @@ html`${checkboxGroup({
 Every value control fires the two events a native control does, from its tag, after the value, the form
 value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
 checkbox and a switch, `files` on a file input, `pressed` on a toggle. This covers `sb-switch`,
-`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
+`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-otp-input`, `sb-slider`, `sb-date-picker` and
 `sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
 `sb-toggle-group`, `sb-accordion` and `sb-resizable`.
 
@@ -2414,7 +2414,7 @@ leaked per instance.
 - `@statebloom/ui::tooltip`
 - `@statebloom/ui::progress`
 - `@statebloom/ui::switch`
-- `@statebloom/ui::input-otp`
+- `@statebloom/ui::otp-input`
 
 Nothing here is deprecated and nothing here is known-broken. The claim is narrower and more useful:
 these have less evidence behind them than the rest of the package, and you should be the one who

@@ -185,7 +185,7 @@
       "events": ["input", "change"],
       "authored": true
     },
-    "sb-input-otp": {
+    "sb-otp-input": {
       "attributes": [
         "label",
         "hint",

@@ -337,6 +337,25 @@ follow this record yet: `sb-select-trigger` removes and overwrites the author's 
 radio group, toggle, toggle group, accordion and resizable fire `change` as a `CustomEvent` and no
 `input` (#561).
 
+### 7. A component name puts the head noun last
+
+- A component name is an English noun phrase with the head noun last: `sb-number-input`, not
+  `sb-input-number`.
+- A part is its parent's tag, then the part: `sb-accordion-trigger`.
+- A one-word name follows the spelling of HTML or ARIA: `sb-textarea`, `sb-combobox`, `sb-menubar`.
+- A factory is its tag in camel case (§5). `switchControl()` is the exception.
+
+The rule was read from the names the library already had. Of its 17 component names with more than one
+word, 16 put the kind first and the head noun last: `app-shell`, `checkbox-group`, `context-menu`,
+`data-list`, `date-picker`, `declarative-form`, `empty-state`, `error-state`, `file-input`,
+`number-input`, `radio-group`, `reject-notice`, `side-nav`, `sync-status`, `toggle-group` and
+`virtual-list`. The seventeenth, the one-time-code field, was `input-otp`; it is now `sb-otp-input`
+(#711). Putting "input" first for the fields alone was rejected: it is a rule with an exception and no
+clear edge.
+
+`pnpm check:component-names` holds both manifests to it. The head nouns and part words it allows are in
+`scripts/statebloom-guards/component-name-words.mjs`, each with its reason.
+
 ## The interface of each element
 
 Every element also has `defer-hydration` (§4), `test-id`, `root-class` where it renders its own root, and `messages` where it
@@ -371,9 +390,9 @@ tag's own attributes.
 | `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                     | `testIds`; rich `message`                                                                      | `action-activate`             |                                                  | `errorState()`      |
 | `sb-file-input`       | field attributes without `value`; `accept`, `multiple`, `max-size`, `max-files`                                                                                     | `files`, `fileStates`                                                                          | `input`, `change`             | `<input type="file">`                            | `fileInput()`       |
 | `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                           | `prefixAddon`, `suffixAddon`                                                                   | `input`, `change`             | `<input>`                                        | `input()`           |
-| `sb-input-otp`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                | `input`, `change`             |                                                  | `inputOtp()`        |
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                           |                               |                                                  | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                | `input`, `change`             |                                                  | `numberInput()`     |
+| `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                | `input`, `change`             |                                                  | `otpInput()`        |
 | `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                              | `pageLabel`, `compactPageLabel`                                                                | `page-change`                 |                                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                |                               |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                           |                               |                                                  | `rejectNotice()`    |

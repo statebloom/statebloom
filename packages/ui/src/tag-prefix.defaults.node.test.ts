@@ -35,7 +35,7 @@ import { drawer } from './drawer.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineInput } from './input.js';
 import { defineSlider } from './slider.js';
 import { defineSwitch } from './switch.js';
@@ -72,7 +72,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineInput, ['input']],
   [defineFileInput, ['file-input']],
   [defineNumberInput, ['number-input']],
-  [defineInputOtp, ['input-otp']],
+  [defineOtpInput, ['otp-input']],
   [defineSlider, ['slider']],
   [defineSwitch, ['switch']],
   [defineTabs, ['tabs']],

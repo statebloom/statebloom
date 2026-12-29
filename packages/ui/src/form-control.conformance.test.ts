@@ -239,10 +239,10 @@ const rows: readonly Row[] = [
     default: '123456',
     empty: '',
     entries: single,
-    name: 'sb-input-otp',
+    name: 'sb-otp-input',
     next: '654321',
     restores: false,
-    tag: 'sb-input-otp',
+    tag: 'sb-otp-input',
     type: 'text',
   },
   ...[

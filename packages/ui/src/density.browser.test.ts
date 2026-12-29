@@ -38,7 +38,7 @@ import { checkbox, defineCheckbox } from ${source('checkbox.ts')};
 import { datePicker, defineDatePicker } from ${source('date-picker.ts')};
 import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
 import { defineNumberInput, numberInput } from ${source('number-input.ts')};
-import { defineInputOtp, inputOtp } from ${source('input-otp.ts')};
+import { defineOtpInput, otpInput } from ${source('otp-input.ts')};
 import { defineInput, input } from ${source('input.ts')};
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from ${source('menu.ts')};
 import { pagination } from ${source('pagination.ts')};
@@ -50,7 +50,7 @@ import { defineSwitch, switchControl } from ${source('switch.ts')};
 import { defineTabs } from ${source('tabs.ts')};
 import { defineTextarea, textarea } from ${source('textarea.ts')};
 for (const define of [defineBreadcrumb, defineCheckbox, defineCombobox, defineCommand, defineDatePicker,
-  defineInput, defineInputOtp, defineNumberInput, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
+  defineInput, defineOtpInput, defineNumberInput, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
 registerIcons({ Calendar: svg\`<path d="M0 0h24v24H0z" />\` });
 const items = [{ id: 'apple', label: 'Apple', value: 'apple' }];
 const sizes = ['sm', 'md', 'lg'];
@@ -70,7 +70,7 @@ const region = () => html\`
   \${at('combobox-md', combobox({ hideLabel: true, options: items, label: 'Fruit', value: 'apple' }))}
   \${at('select-md', html\`<select aria-label="Fruit" class=\${formClasses.select}><option>Ågjpq</option></select>\`)}
   \${at('command', command({ items, label: 'Go' }))}
-  \${at('otp', inputOtp({ hideLabel: true, label: 'Code' }))}
+  \${at('otp', otpInput({ hideLabel: true, label: 'Code' }))}
   \${at('checkbox', checkbox({ label: 'Accept' }))}
   \${at('authored-checkbox', html\`<sb-checkbox><label><input type="checkbox"> Accept</label></sb-checkbox>\`)}
   \${at('checkbox-card', checkbox({ label: 'Accept', layout: 'card' }))}

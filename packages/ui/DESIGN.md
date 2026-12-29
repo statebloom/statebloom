@@ -594,7 +594,7 @@ is, and `exe<U+202E>gnp.txt` reads there as if it ended in `.png`. The text cann
 input has the font size 0 and its button a size of its own. The list below says the same with signs for such
 characters. An input drawn as invisible over a button of ours could take its text from the catalog, but the
 authored form could not look the same, and the focus ring would sit on another element than the focused one
-(see `input-otp.ts`).
+(see `otp-input.ts`).
 
 **A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
 loses files without a word, and only a user who can drag would be able to collect files from two folders.
@@ -620,7 +620,7 @@ key both sides share: it stays the same object while other files come and go. A 
 Chromium does it at `pageshow`, the others while they parse the page, and no event tells of it.
 `file-input.browser.test.ts` holds this table.
 
-## input-otp.ts
+## otp-input.ts
 
 The usual multi-box OTP is N separate `<input maxlength="1">` elements. It is not used here, for three
 reasons:
@@ -656,7 +656,7 @@ reads the input's `selectionStart` and `selectionEnd` on `selectionchange` (clam
 once full) and is not a second source of truth.
 
 `composeDescribedBy` is the shared helper rather than `input.ts` itself; `textarea.ts`'s header
-explains why. The README describes [the value and `length`](./README.md#input-otp-the-value-and-length).
+explains why. The README describes [the value and `length`](./README.md#otp-input-the-value-and-length).
 
 The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
 would mean moving the author's node.
