@@ -1,6 +1,6 @@
 # ADR-0046: Design tokens are named by role, prefixed `--sb-`, and stable in name only
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Scope: the custom properties and Tailwind keys that `@statebloom/ui` publishes. What each one does is in
   the [token guide](../guides/design_system_tokens.md).

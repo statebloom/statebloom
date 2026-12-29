@@ -1,6 +1,6 @@
 # ADR-0045: Own signals, lit-html templates, no compiler, and updates that finish at once
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Scope: how `@statebloom/view` turns state into DOM.
 - Related: [ADR-0006](0006-reactive-controller-protocol-scoped-registry.md) (controllers),

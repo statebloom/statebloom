@@ -1,6 +1,6 @@
 # ADR-0043: What StateBloom is for, and what it leaves to others
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Scope: the applications StateBloom is built for, and the work it declines. Other records decide how.
 - Related: [ADR-0017](0017-progressive-custom-element-ownership.md) (who owns which DOM),

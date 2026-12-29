@@ -1,6 +1,6 @@
 # ADR-0044: What enters the public API
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Scope: every name a published package offers: exports and entry points, element tags, attributes,
   properties, events, `:state()` and `data-*` hooks, design tokens, commands and lint rules.
