@@ -172,6 +172,7 @@ async function main() {
   const tarballDir = join(scratchRoot, 'tarball');
   await mkdir(tarballDir, { recursive: true });
 
+  /** @type {string | null} */
   let failedStep = null;
   try {
     failedStep = 'build';

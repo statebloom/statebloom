@@ -38,14 +38,6 @@ export const TodoView = defineView({
 });
 // docgen-example:end todo-view
 
-// `<sb-todo-view>` for TypeScript and the template diagnostics — the same declaration
-// hello-counter.ts carries for its element, and for the same reason (see the comment there).
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-todo-view': HTMLElement;
-  }
-}
-
 // The app has mounted, so the message index.html keeps for a failed start goes. It stays when an
 // element threw on the way here and public/load-failure.js is already showing it.
 const failure = document.getElementById('app-failed');

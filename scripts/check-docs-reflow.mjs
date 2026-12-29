@@ -106,7 +106,7 @@ async function main() {
   const server = await startStaticServer(DIST_DIR);
   let failed = 0;
   try {
-    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.route('**/gallery/**', (route) =>

@@ -139,7 +139,7 @@ export function readAllowlist(root, option, defaultRel, field, valid) {
 /**
  * Splits `findings` (each with `path` and `key`) into those no row accepts, and reports each row's
  * accepted count. A row that accepts nothing is stale.
- * @template {{ path: string, key: string }} F
+ * @template {{ path: string, key: string | null }} F
  * @param {ReturnType<typeof parseAllowlist>} rows
  * @param {F[]} findings
  */
@@ -148,10 +148,10 @@ export function applyAllowlist(rows, findings) {
   const reported = findings.filter((finding) => {
     const id = `${finding.path}\t${finding.key}`;
     if (!hits.has(id)) return true;
-    hits.set(id, hits.get(id) + 1);
+    hits.set(id, (hits.get(id) ?? 0) + 1);
     return false;
   });
-  const counted = rows.map((row) => ({ row, count: hits.get(`${row.path}\t${row.key}`) }));
+  const counted = rows.map((row) => ({ row, count: hits.get(`${row.path}\t${row.key}`) ?? 0 }));
   return {
     reported,
     stale: counted.filter((c) => c.count === 0).map((c) => c.row),

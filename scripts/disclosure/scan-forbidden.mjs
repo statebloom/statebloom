@@ -63,7 +63,7 @@ export const PUBLIC_RULES = [
     'foreign-issue',
     /\bgithub\.com\/(?!statebloom\/statebloom\/)[\w.-]+\/[\w.-]+\/(?:issues|pull|discussions)\/\d+|(?<![\w./@-])(?!statebloom\/statebloom#)[A-Za-z0-9][\w.-]*\/[\w.-]+#\d+\b/i,
   ],
-].map(([id, pattern]) => ({ id, pattern }));
+].map(([id, pattern]) => ({ id: String(id), pattern: /** @type {RegExp} */ (pattern) }));
 
 /** A configuration error: exit 2 with the message alone. */
 class ConfigError extends UsageError {}

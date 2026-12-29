@@ -94,7 +94,7 @@ async function main() {
     await import('../packages/view/dist/content-security-policy.js');
   const server = await startStaticServer(appDir, policyHeader(PAGE_POLICY));
   try {
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     for (const name of engines) await checkPage(name, origin);
   } finally {
     await stopStaticServer(server);

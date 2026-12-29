@@ -4,7 +4,7 @@
 // this repository's `pnpm-workspace.yaml`, the one place the cooldown and its exclusions are
 // written, through scripts/lib/statebloom-publish.mjs.
 
-import { readFileSync } from 'node:fs';
+import { type PathLike, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -84,7 +84,7 @@ describe('the versions a package-lock.json locks', () => {
     ]);
   });
 
-  const times = new Map([
+  const times = new Map<string, Record<string, string>>([
     [`${NPM}/astro`, { '7.4.7': '2026-03-03T12:00:00.000Z' }],
     [
       `${NPM}/@scope/dep`,
@@ -195,8 +195,8 @@ describe('the docs generator install', () => {
       calls.push(call);
       if (failing !== undefined && call.includes(failing)) throw new Error(`${call} failed`);
     };
-  const installed = (path: string) =>
-    !path.endsWith(join('node_modules', 'typescript', 'package.json'));
+  const installed = (path: PathLike) =>
+    !String(path).endsWith(join('node_modules', 'typescript', 'package.json'));
 
   it('checks the lockfile before `npm ci`, then installs', () => {
     const calls: string[] = [];

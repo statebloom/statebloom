@@ -116,7 +116,7 @@ const scrollToMiddle = async (page) => {
 };
 /** The same with 200 columns of 120px, scrolled to the 21st: columns are kept on both sides too. */
 const scrollWideToMiddle = async (page) => {
-  await page.evaluate(() => window.widenTable());
+  await page.evaluate(() => /** @type {any} */ (window).widenTable());
   await settle(page);
   await scrollSideways(page, 20 * 120);
   await scrollToMiddle(page);
@@ -142,7 +142,7 @@ const activeRow = (page) =>
 const fieldState = (page) =>
   page.evaluate(() => {
     const input = document.querySelector('sb-declarative-form input');
-    return `${input.value} ${input.getAttribute('aria-invalid')}`;
+    return `${/** @type {any} */ (input).value} ${input?.getAttribute('aria-invalid')}`;
   });
 /** Types two characters, leaves the field so that it validates while typing, and comes back. */
 const touchField = async (page) => {
@@ -152,7 +152,8 @@ const touchField = async (page) => {
   await settle(page);
   await input.focus();
 };
-const dialogOpen = (page) => page.evaluate(() => document.querySelector('sb-overlay dialog').open);
+const dialogOpen = (page) =>
+  page.evaluate(() => /** @type {any} */ (document.querySelector('sb-overlay dialog')).open);
 
 const COMPONENT_OPERATIONS = {
   tableScrollByRow: {
@@ -381,12 +382,13 @@ async function countOperations(browser, target, script, meters) {
       await setup(page);
       await settle(page);
       await page.evaluate((globals) => {
-        for (const global of globals) window[global].reset();
+        for (const global of globals) /** @type {any} */ (window)[global].reset();
       }, Object.values(meters));
       await act(page);
       await settle(page);
       const measured = await page.evaluate(
-        (entries) => entries.map(([key, global]) => [key, window[global].read()]),
+        (entries) =>
+          entries.map(([key, global]) => [key, /** @type {any} */ (window)[global].read()]),
         Object.entries(meters)
       );
       const left = await state(page);

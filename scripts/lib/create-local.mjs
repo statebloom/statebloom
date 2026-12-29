@@ -43,6 +43,8 @@ export const PACKAGES = [
   { name: '@statebloom/router', build: true },
   { name: '@statebloom/ui', build: true },
   { name: 'statebloom-lint-preset', build: true },
+  // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
+  { name: '@statebloom/template-check', build: false },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
@@ -99,9 +101,9 @@ export async function assertBuilt() {
       // not a package directory
     }
   }
-  const unbuilt = PACKAGES.filter(({ name }) => {
+  const unbuilt = PACKAGES.filter(({ build, name }) => {
     const dir = dirsByName.get(name);
-    return dir === undefined || !existsSync(join(dir, 'dist'));
+    return dir === undefined || (build && !existsSync(join(dir, 'dist')));
   }).map(({ name }) => name);
   if (!existsSync(CLI_PATH) || !existsSync(VENDOR_FILE)) unbuilt.push('create-statebloom');
   if (unbuilt.length > 0) {
@@ -190,6 +192,10 @@ export function installInApp(projectDir, extraArgs = []) {
  * Pack, scaffold and pin: leaves `projectDir` ready for `pnpm install`. `onStep` is told which of
  * 'pack', 'scaffold' and 'pin-tarballs' is about to run, so the smoke can name the failing step.
  * Returns the packed tarballs; pass them as `tarballs` to make another project from the same packs.
+ *
+ * @param {string} projectDir
+ * @param {string} tarballDir
+ * @param {{ minimal?: boolean, onStep?: (step: string) => void, tarballs?: Record<string, string> }} [options]
  */
 export async function createLocalProject(
   projectDir,

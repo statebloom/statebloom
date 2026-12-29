@@ -146,7 +146,11 @@ await runGuard('accessibility-claims', () => {
         continue;
       }
       const reasons = claims.flatMap(({ says, unsupported }) => {
-        const missing = unsupported(evidence, undefined, text);
+        const missing = /** @type {(...of: any[]) => any[]} */ (unsupported)(
+          evidence,
+          undefined,
+          text
+        );
         return missing.length === 0 ? [] : [`may say that ${says}: ${missing[0]}`];
       });
       if (reasons.length === 0) continue;

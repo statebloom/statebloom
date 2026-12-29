@@ -212,6 +212,7 @@ const CONTRAST_TONES = [
 ];
 
 /** The pairs the table reports, as `[heading, (family) => [foreground, background]]`. */
+/** @type {[string, (family: string) => string[]][]} */
 const CONTRAST_COLUMNS = [
   ['Primary button text', (f) => [`${f}-contrast`, `${f}-strong`]],
   ['Primary button text, hovered', (f) => [`${f}-contrast`, `${f}-strong-hover`]],
@@ -231,7 +232,11 @@ function markdownTable(header, rows) {
   return [line(header), line(widths.map((w) => '-'.repeat(w))), ...rows.map(line)].join('\n');
 }
 
-/** `[theme, colour(name)]` for every theme. */
+/**
+ * `[theme, colour(name)]` for every theme.
+ *
+ * @returns {[string, ReturnType<typeof colourLookup>][]}
+ */
 const eachTheme = (tokens) => THEME_NAMES.map((theme) => [theme, colourLookup(tokens, theme)]);
 
 const ratio = (fg, bg) => `${contrastRatio(fg, bg).toFixed(2)}:1`;

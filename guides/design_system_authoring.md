@@ -1875,7 +1875,7 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 
 | React                           | StateBloom                                                          | Note                                                                                                                                                                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-templates`                                                                                                                                                                                                     |
+| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-template-check`                                                                                                                                                                                                |
 | `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
 | `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
 | `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
@@ -1891,7 +1891,7 @@ picker component, moved through `defineView` → `defineView` + a controller →
 ### The honest limits: and what addresses each
 
 - **TS safety inside markup** is weaker than TSX. _Mitigation:_ most authoring is **typed factory calls** (safe
-  as written) + **`statebloom-templates`** (`statebloom-lint-preset`), which checks raw templates with
+  as written) + **`statebloom-template-check`** (`@statebloom/template-check`), which checks raw templates with
   `tsc` (`pnpm check:templates` in this repository).
 - **Motion** is not Framer Motion's API. _Mitigation:_ **Motion One** (framework-agnostic springs/gestures) +
   WAAPI behind an `AnimationController`, with an `AnimatePresence`-equivalent for enter/exit; the honest

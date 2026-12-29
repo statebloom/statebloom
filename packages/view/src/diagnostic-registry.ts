@@ -124,6 +124,7 @@ export const BARE_SIGNAL_READ = {
     'packages/view/src/signal-stringify-check.ts',
     'scripts/check-template-signal-read.ts',
     'packages/statebloom-lint-preset/rules/bare-signal-read.yml',
+    'packages/template-check/lib/check.mjs',
   ],
   title: 'Bare signal read in a template interpolation',
   url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',

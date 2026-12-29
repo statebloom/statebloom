@@ -30,4 +30,4 @@ New subpaths: `/primitives`, `/async`, `/controllers`, `/animation` and `/dev`. 
 
 The API reference, the installed `API.md` and `statebloom-help` mark each export of the package as core or advanced, and `API.md` now covers every entry.
 
-The lint rule `mount-host-compose` (SB106) checks a file that imports `MountHost` or `ReactiveController` from `@statebloom/view/controllers`. The hot-reload plugin of `@statebloom/vite-hmr` imports from `@statebloom/view/dev`, so update both packages together. For an unknown tag, `statebloom-templates` now says to import the entry that defines it: `<sb-accordion>` is known once the project imports `@statebloom/view/primitives`.
+The lint rule `mount-host-compose` (SB106) checks a file that imports `MountHost` or `ReactiveController` from `@statebloom/view/controllers`. The hot-reload plugin of `@statebloom/vite-hmr` imports from `@statebloom/view/dev`, so update both packages together. For an unknown tag, `statebloom-template-check` now says to import the entry that defines it: `<sb-accordion>` is known once the project imports `@statebloom/view/primitives`.

@@ -73,7 +73,7 @@ export {
 } from './motion-tokens.js';
 // For an option that takes attribute names from the caller, which no template binding sees.
 export { setCheckedAttribute } from './script-sinks.js';
-// For `statebloom-templates`, which checks html`` templates with `tsc`.
+// For `statebloom-template-check`, which checks html`` templates with `tsc`.
 export type {
   AttributesWithoutProperty,
   TemplateChecks,

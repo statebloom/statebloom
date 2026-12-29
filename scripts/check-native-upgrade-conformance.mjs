@@ -162,6 +162,7 @@ async function stageServerRoot(scratchRoot) {
   return serverRoot;
 }
 
+/** @returns {Promise<import('node:http').Server>} */
 function startStaticServer(serverRoot) {
   return new Promise((resolvePromise, reject) => {
     const server = createServer((req, res) => {
@@ -186,12 +187,14 @@ function startStaticServer(serverRoot) {
 }
 
 function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => {
-      if (error) reject(error);
-      else resolvePromise();
-    });
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolvePromise, reject) => {
+      server.close((error) => {
+        if (error) reject(error);
+        else resolvePromise();
+      });
+    })
+  );
 }
 
 /**
@@ -341,7 +344,9 @@ async function main() {
     });
   }
 
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const engineResults = [];
   try {

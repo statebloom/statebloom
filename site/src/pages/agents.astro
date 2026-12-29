@@ -127,7 +127,7 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
-      <code>statebloom-templates</code>, then <code>ast-grep scan src</code>. The oxlint config extends
+      <code>statebloom-template-check</code>, then <code>ast-grep scan src</code>. The oxlint config extends
       <a href={LINT_PRESET}><code>statebloom-lint-preset</code></a>, and <code>sgconfig.yml</code> points
       ast-grep at the preset's rules. A rule's finding carries its <code>SBnnn</code> code and a link
       to its section of <a href="/diagnostics/">Diagnostics</a>. An error fails the scan; a warning is
@@ -135,9 +135,11 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <strong>Template diagnostics.</strong> <code>tsc</code> never reads inside an
-      <code>html</code> template. <code>statebloom-templates</code>, from the same preset, hands every
+      <code>html</code> template. <code>statebloom-template-check</code>, from
+      <code>@statebloom/template-check</code>, hands every
       tag and binding to the project's own <code>tsc</code> as a typed expression. An unknown tag,
-      attribute, property or event, a missing import and a value of the wrong type are errors.
+      attribute, property or event, a missing import, a value of the wrong type and a signal that is not
+      called (SB201) are errors. With <code>--json</code> it prints the findings as one JSON document.
       <a href="/editor-support/">Editor Support</a> says what each layer catches.
     </li>
   </ul>

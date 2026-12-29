@@ -63,7 +63,7 @@ function main(argv) {
   const compared = comparedCommit(root, options.base);
   const problems = BASELINES.flatMap((name) => auditBaseline(root, name));
   if (compared !== null) problems.push(...rewrittenRecords(root, compared));
-  for (const name of RESULTS_BASELINES) {
+  for (const name of /** @type {('interactions' | 'timing')[]} */ (RESULTS_BASELINES)) {
     try {
       readResultsBaseline(root, name);
     } catch (error) {

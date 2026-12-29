@@ -364,6 +364,7 @@ function sectionFileIds() {
     .toSorted();
 }
 
+/** @returns {Promise<import('node:http').Server>} */
 function startStaticServer(root) {
   const server = createServer(async (req, res) => {
     try {
@@ -391,10 +392,12 @@ function startStaticServer(root) {
 }
 
 function stopStaticServer(server) {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
-    server.closeAllConnections();
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    })
+  );
 }
 
 /** In-page helpers, serialized by Playwright; `document` and `getComputedStyle` are browser globals. */
@@ -501,7 +504,11 @@ const inPage = {
   /** Hidden `data-gallery-open` triggers of `sections` that no opened overlay showed. */
   unseenTriggers: (sections) =>
     sections.flatMap((id) =>
-      [...document.getElementById(id).querySelectorAll('[data-gallery-open]')]
+      [
+        .../** @type {HTMLElement} */ (document.getElementById(id)).querySelectorAll(
+          '[data-gallery-open]'
+        ),
+      ]
         .filter((el) => !el.checkVisibility() && !window.__gallerySeen?.has(el))
         .map((el) => `${id}: "${el.textContent.trim().slice(0, 40)}"`)
     ),
@@ -597,7 +604,7 @@ const inPage = {
       .filter((track) => track.checkVisibility())
       .map((track) => {
         const outer = track.getBoundingClientRect();
-        const thumb = track.firstElementChild.getBoundingClientRect();
+        const thumb = /** @type {Element} */ (track.firstElementChild).getBoundingClientRect();
         const { section, label } = window.__galleryDescribe(track);
         return {
           section,
@@ -620,9 +627,9 @@ const inPage = {
       .filter((icon) => icon.checkVisibility())
       .map((icon) => {
         const box = icon.getBoundingClientRect();
-        const view = icon.viewBox.baseVal;
+        const view = /** @type {any} */ (icon).viewBox.baseVal;
         const sides = [...icon.querySelectorAll('g > *')].flatMap((shape) => {
-          const drawn = shape.getBBox();
+          const drawn = /** @type {any} */ (shape).getBBox();
           const authored = drawn.x + drawn.width / 2 - (view.x + view.width / 2);
           if (Math.abs(authored) < 0.5) return [];
           const rect = shape.getBoundingClientRect();
@@ -640,7 +647,9 @@ const inPage = {
   },
   /** The rectangle of the focused element and the viewport's size. */
   focusedRect: () => {
-    const { left, top, right, bottom } = document.activeElement.getBoundingClientRect();
+    const { left, top, right, bottom } = /** @type {Element} */ (
+      document.activeElement
+    ).getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
     return { left, top, right, bottom, clientWidth, clientHeight };
   },
@@ -795,8 +804,12 @@ const inPage = {
       const inSection = [];
       const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const el = node.parentElement;
-        if (!node.data.trim() || !el?.checkVisibility({ visibilityProperty: true })) continue;
+        const el = /** @type {HTMLElement} */ (node.parentElement);
+        if (
+          !(/** @type {Text} */ (node).data.trim()) ||
+          !el?.checkVisibility({ visibilityProperty: true })
+        )
+          continue;
         // `checkVisibility()` is true for an element whose own content is skipped (a collapsed
         // accordion panel is `hidden="until-found"`, `content-visibility: hidden`).
         if (el.closest('[hidden]')) continue;
@@ -804,7 +817,11 @@ const inPage = {
         // assistive technology and is never seen, so it can neither be cut off nor overlap anything.
         // Under 2px rather than 1px: inside a rotating spinner the 1px box's bounding box is 1.41px.
         let hiddenBox = false;
-        for (let box = el; box && box !== section.parentElement; box = box.parentElement) {
+        for (
+          let box = el;
+          box && box !== section.parentElement;
+          box = /** @type {HTMLElement} */ (box.parentElement)
+        ) {
           const style = getComputedStyle(box);
           if (
             style.position !== 'absolute' ||
@@ -828,7 +845,7 @@ const inPage = {
         const rects = inView(laidOut, el, section);
         if (rects.length === 0) continue;
         runs += 1;
-        const text = node.data.trim().replaceAll(/\s+/g, ' ').slice(0, 40);
+        const text = /** @type {Text} */ (node).data.trim().replaceAll(/\s+/g, ' ').slice(0, 40);
         const described = window.__galleryDescribe(el);
         const run = { el, rects, text, ...described };
         inSection.push(run);
@@ -838,7 +855,11 @@ const inPage = {
           target: `${run.label} "${text}"`,
           size: Number.parseFloat(getComputedStyle(el).fontSize),
         });
-        for (let box = el; box && box !== section.parentElement; box = box.parentElement) {
+        for (
+          let box = el;
+          box && box !== section.parentElement;
+          box = /** @type {HTMLElement} */ (box.parentElement)
+        ) {
           const style = getComputedStyle(box);
           const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
           const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
@@ -1655,8 +1676,12 @@ async function checkReducedMotion(browser, baseUrl, checked) {
     const checkedSections = sections.filter(checked);
     await visitOverlays(page, checkedSections, OPEN_ACTIONS, errors, async ({ id, label }) => {
       if (await page.evaluate(inPage.arrowsMove)) await page.keyboard.press('ArrowDown');
-      // oxlint-disable-next-line no-undef -- runs inside the page
-      else if (await page.evaluate(() => document.activeElement.closest('[role="grid"]') !== null))
+      else if (
+        await page.evaluate(
+          // oxlint-disable-next-line no-undef -- runs inside the page
+          () => /** @type {Element} */ (document.activeElement).closest('[role="grid"]') !== null
+        )
+      )
         await page.keyboard.press('PageDown');
       return () => judge(id, `${label} overlay: `);
     });
@@ -1782,6 +1807,7 @@ async function checkLayout(browser, baseUrl, checked) {
  * every run's font size, and the overlays that are partly off screen.
  */
 async function measureText(page, checked, errors) {
+  /** @type {{ items: any[], sizes: Map<any, any>, offScreen: any[], runs: number }} */
   const found = { items: [], sizes: new Map(), offScreen: [], runs: 0 };
   const record = async (roots, section, where) => {
     await page.evaluate(inPage.settled);
@@ -1994,7 +2020,7 @@ async function checkRtl(browser, baseUrl, checked) {
         );
       }
       // oxlint-disable-next-line no-undef -- runs inside the page
-      await page.evaluate(() => document.activeElement.blur());
+      await page.evaluate(() => /** @type {any} */ (document.activeElement).blur());
     };
     await skipLink(1280);
 
@@ -2173,7 +2199,7 @@ async function checkKeyboard(
         // Leaving the previous step's control can leave its tooltip showing (Tab out of the last
         // overlay lands on the next trigger); blur first, so that tooltip is not counted as before.
         // oxlint-disable-next-line no-undef -- runs inside the page
-        await page.evaluate(() => document.activeElement?.blur());
+        await page.evaluate(() => /** @type {any} */ (document.activeElement)?.blur());
         await page.evaluate(inPage.rememberOverlays, OVERLAY_SELECTOR);
         await trigger.focus({ timeout: 5000 });
         if (mode === 'focus') {
@@ -2265,6 +2291,7 @@ async function checkKeyboard(
           report('open', `opened no overlay with ${how} the second time`);
           continue;
         }
+        /** @type {any} */
         let left = null;
         for (let press = 0; press < MAX_LAYER_STOPS && left === null; press += 1) {
           await page.keyboard.press('Tab');
@@ -2476,7 +2503,9 @@ async function main() {
   const checkExceptions = await loadCheckExceptions();
   const keyboard = await loadKeyboardHelpers();
 
+  /** @type {import('node:http').Server | null} */
   let server = null;
+  /** @type {import('@playwright/test').Browser | null} */
   let browser = null;
   const closeAll = async () => {
     await browser?.close().catch(() => {});
@@ -2493,7 +2522,7 @@ async function main() {
   const conditions = new Set();
   try {
     server = await startStaticServer(DIST_DIR);
-    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     for (const engine of engines) {
       try {
         browser = await ENGINES[engine].launch();
@@ -2506,7 +2535,7 @@ async function main() {
       const result = await checkEngine(browser, engine, baseUrl, options);
       if (!result.passed) failed = true;
       if (result.condition !== null) conditions.add(result.condition);
-      await browser.close();
+      await browser?.close();
       browser = null;
     }
 

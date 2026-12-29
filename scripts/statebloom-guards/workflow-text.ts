@@ -13,7 +13,7 @@ export function lineAt(lines: string[], pattern: RegExp, indent: number, from = 
 
 /** The content lines nested under `lines[at]`, up to the next line at its indentation or less. */
 export function body(lines: string[], at: number): string[] {
-  const nested = [];
+  const nested: string[] = [];
   for (const line of lines.slice(at + 1)) {
     if (line.trim() === '' || line.trim().startsWith('#')) continue;
     if (indentOf(line) <= indentOf(lines[at])) break;

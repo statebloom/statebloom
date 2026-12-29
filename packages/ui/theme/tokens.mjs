@@ -41,6 +41,10 @@ const FLAG_DEFAULTS = {
 /** The `app.statebloom.tailwind` fields a single token may carry. */
 const TOKEN_FLAGS = new Set(['follow', 'spacing']);
 
+/**
+ * @param {{ value?: unknown, unit?: unknown } | undefined} length
+ * @param {number} steps
+ */
 const isSpacingSteps = ({ value, unit } = {}, steps) =>
   unit === 'rem' && value === steps * SPACING_STEP;
 

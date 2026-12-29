@@ -33,11 +33,11 @@ function main(argv) {
       `there is no ${suite} baseline yet; adopt a run with \`pnpm bench:baseline ${suite}\`.`
     );
   }
-  for (const [what, problems] of [
+  for (const [what, problems] of /** @type {[string, string[]][]} */ ([
     [`${argv[0]} cannot be judged`, unusable(candidate)],
     [`the baseline ${baseline.path} cannot be used`, unusable(baseline.results)],
     ['the two runs cannot be compared', incomparable(baseline.results, candidate)],
-  ]) {
+  ])) {
     if (problems.length > 0) throw new UsageError(`${what}:\n  ${problems.join('\n  ')}`);
   }
   if (baseline.results.environment.os !== candidate.environment.os) {
