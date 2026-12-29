@@ -21,6 +21,9 @@
 // A rung passes only when its tool ran to completion: a tool that is ended by a signal or outlives
 // its time limit is killed with every process it started, and is a finding of the running rung.
 //
+// With --json, stdout has one JSON document (`toVerifyDocument` in report.ts) and nothing else; what the app's own
+// Vite config prints goes to stderr. README.md, "JSON output".
+//
 // `bin/statebloom-verify.mjs` is the one caller. Exit: 0 every rung that ran passed, 1 a rung
 // failed, 2 usage error.
 
@@ -60,6 +63,7 @@ import {
   parseOxlintUnix,
   parseTemplateOutput,
   parseTscOutput,
+  toVerifyDocument,
 } from './report.js';
 import type {
   AxeViolation,
@@ -79,13 +83,15 @@ export interface VerifyIo {
 
 export interface VerifyOptions {
   readonly browser: boolean;
+  /** Print the report as one JSON document. */
+  readonly json?: boolean;
   readonly root: string;
   /** How long one tool, or the browser rung's page check, may run. Default: `TOOL_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
 }
 
 const USAGE = [
-  'Usage: statebloom-verify [--browser] [--root <dir>]',
+  'Usage: statebloom-verify [--browser] [--json] [--root <dir>]',
   '',
   'Checks a StateBloom app in order and stops at the first problem: typecheck, template',
   'diagnostics, lint, a DOM boot of index.html, accessibility, and with --browser a Chromium load',
@@ -94,6 +100,8 @@ const USAGE = [
   "left to do by hand. Tools are looked up only in the app's own node_modules, from the app's",
   'directory up to the filesystem root; NODE_PATH and global folders are not searched, and the',
   'tools it starts get no NODE_PATH.',
+  '',
+  '--json prints the report as one JSON document on stdout. The exit status is the same.',
 ];
 
 /** Long enough for a large app's slowest tool; only one that does not finish reaches it. */
@@ -108,16 +116,18 @@ const BROWSER_SETTLE_MS = 500;
 /** Parses argv; a string is a usage error. */
 export function parseVerifyArgs(argv: readonly string[], cwd: string): VerifyOptions | string {
   let browser = false;
+  let json = false;
   let root = cwd;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === '--browser') browser = true;
+    else if (arg === '--json') json = true;
     else if (arg === '--root' && argv[index + 1] !== undefined)
       root = resolve(cwd, argv[++index] ?? '');
     else if (arg?.startsWith('--root=') === true) root = resolve(cwd, arg.slice('--root='.length));
     else return `statebloom-verify: unknown argument "${arg ?? ''}"`;
   }
-  return { browser, root };
+  return { browser, ...(json ? { json } : {}), root };
 }
 
 /** The package that ships each tool the ladder runs, where it is not named after the tool. */
@@ -384,12 +394,13 @@ function unfinished(tool: string, incomplete: string, output: string, rerun: str
   return {
     message: `${tool} ${incomplete}${output.trim() === '' ? '' : `:\n        ${tail(output)}`}`,
     fix: `Find what does not finish; \`${rerun}\` reproduces it.`,
+    toolFailed: true,
   };
 }
 
 /** The fallback finding when a tool failed and printed nothing the parser recognised. */
 function rawFailure(tool: string, output: string, fix: string): Finding {
-  return { message: `${tool} failed:\n        ${tail(output)}`, fix };
+  return { message: `${tool} failed:\n        ${tail(output)}`, fix, toolFailed: true };
 }
 
 function rung(
@@ -801,6 +812,7 @@ async function browser(
       {
         message: `--browser needs ${playwrightPath === undefined ? 'Playwright' : 'Vite'}, and it is not installed.`,
         fix: 'npm install -D @playwright/test vite, then npx --no playwright install chromium.',
+        toolFailed: true,
       },
     ]);
   }
@@ -810,7 +822,11 @@ async function browser(
   const chromium = playwright.chromium ?? playwright.default?.chromium;
   if (chromium === undefined) {
     return rung('browser', rerun, [
-      { message: `${playwrightPath} exports no chromium.`, fix: 'Install @playwright/test.' },
+      {
+        message: `${playwrightPath} exports no chromium.`,
+        fix: 'Install @playwright/test.',
+        toolFailed: true,
+      },
     ]);
   }
   const server = await vite.createServer({
@@ -834,6 +850,7 @@ async function browser(
         {
           message: `Chromium did not start: ${String(error).split('\n')[0] ?? ''}`,
           fix: 'npx --no playwright install chromium',
+          toolFailed: true,
         },
       ]);
     }
@@ -875,6 +892,7 @@ async function browser(
       findings.push({
         message: `the page could not be checked: ${String(error).split('\n')[0] ?? ''}`,
         fix: 'Open the dev server in a browser; the page must finish loading and stay responsive.',
+        toolFailed: true,
       });
     } finally {
       await instance.close();
@@ -931,18 +949,20 @@ export async function runVerify(options: VerifyOptions, io: VerifyIo): Promise<n
     results.push(result);
     failed = result.status === 'fail';
   }
-  for (const line of formatReport(results)) io.out(line);
+  if (options.json === true) io.out(JSON.stringify(toVerifyDocument(results), null, 2));
+  else for (const line of formatReport(results)) io.out(line);
   return failed ? 1 : 0;
 }
 
 /** The `bin` entry point: argv without the node and script paths. */
 export async function runVerifyCli(argv: readonly string[]): Promise<number> {
+  const print = process.stdout.write.bind(process.stdout);
   const io: VerifyIo = {
     err: (line) => {
       process.stderr.write(`${line}\n`);
     },
     out: (line) => {
-      process.stdout.write(`${line}\n`);
+      print(`${line}\n`);
     },
   };
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -955,5 +975,7 @@ export async function runVerifyCli(argv: readonly string[]): Promise<number> {
     for (const line of USAGE) io.err(line);
     return 2;
   }
+  // The browser rung loads the app's Vite config into this process, and a plugin may print.
+  if (options.json === true) process.stdout.write = process.stderr.write.bind(process.stderr);
   return runVerify(options, io);
 }

@@ -2,7 +2,7 @@
 // Node only: tests a command-line tool.
 import { describe, expect, it } from 'vitest';
 import { DIAGNOSTICS } from './diagnostic-registry.js';
-import { type ExportRecord, runHelp } from './help-cli.js';
+import { type ExportRecord, type HelpDocument, runHelp } from './help-cli.js';
 
 const EXPORTS: readonly ExportRecord[] = [
   {
@@ -108,6 +108,68 @@ describe('statebloom-help', () => {
       'RovingTabindexController  (class, from @statebloom/view/controllers)'
     );
     expect(result.out).not.toContain('signal  (function');
+  });
+
+  describe('with --json', () => {
+    const json = (argv: readonly string[], index?: readonly ExportRecord[] | 'none') => {
+      const { code, err, out } = run(['--json', ...argv], index);
+      return { answer: JSON.parse(out) as HelpDocument, code, err };
+    };
+
+    it('prints the facts of a code', () => {
+      const { answer, code } = json(['SB201']);
+      expect(code).toBe(0);
+      expect(answer).toMatchObject({ version: 1, query: 'SB201', match: 'exact', exports: [] });
+      expect(answer.diagnostics).toEqual([
+        {
+          code: 'SB201',
+          title: 'Bare signal read in a template interpolation',
+          rewrite: expect.stringContaining('Write ${count()} instead of ${count}'),
+          url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',
+          name: expect.any(String),
+        },
+      ]);
+    });
+
+    it('prints the record of an export, and finds one by its description', () => {
+      expect(json(['signal']).answer).toMatchObject({ match: 'exact', exports: [EXPORTS[0]] });
+      expect(json(['reactive']).answer).toMatchObject({
+        match: 'description',
+        exports: [EXPORTS[0]],
+      });
+    });
+
+    it('says how many matches it left out', () => {
+      const many = Array.from({ length: 7 }, (_, i) => ({
+        ...(EXPORTS[0] as ExportRecord),
+        name: `cell${i}`,
+      }));
+      const { answer } = json(['reactive'], many);
+      expect(answer.exports).toHaveLength(5);
+      expect(answer.omitted).toBe(2);
+    });
+
+    it('prints an empty answer with suggestions for an unknown name, and exits as without it', () => {
+      const { answer, code, err } = json(['signl']);
+      expect(code).toBe(1);
+      expect(err).toContain('no diagnostic code or export');
+      expect(answer).toEqual({
+        version: 1,
+        query: 'signl',
+        match: 'none',
+        diagnostics: [],
+        exports: [],
+        suggestions: ['signal'],
+      });
+      expect(json(['signal'], 'none')).toMatchObject({ code: 1, answer: { match: 'none' } });
+    });
+
+    it('lists every code', () => {
+      const { answer, code } = json(['--list']);
+      expect(code).toBe(0);
+      expect(answer.match).toBe('list');
+      expect(answer.diagnostics).toHaveLength(DIAGNOSTICS.length);
+    });
   });
 
   it('says so when an export is asked for but the install has no index', () => {

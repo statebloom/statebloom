@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runVerify, spawnPlan } from './cli.js';
+import type { VerifyDocument } from './report.js';
 
 /** A path segment cmd.exe would split on (space) or reinterpret (`&`, `%`, `^`, `(`, `)`). */
 const HOSTILE = 'Jane Doe & 100% ^(x)';
@@ -765,6 +766,123 @@ else { console.log(' FAIL  src/menu.a11y.test.ts'); process.exit(1); }`,
     mkdirSync(join(root, 'src'));
     writeFileSync(join(root, 'src', 'menu.a11y.test.ts'), '');
   }
+
+  describe('with --json', () => {
+    const BIN = fileURLToPath(new URL('../../bin/statebloom-verify.mjs', import.meta.url));
+    const verify = (...args: string[]) => {
+      const { status, stdout } = spawnSync(process.execPath, [BIN, ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      return { status, stdout };
+    };
+    const json = (...args: string[]) => {
+      const { status, stdout } = verify('--json', ...args);
+      // Fails when anything but the document reached stdout.
+      return { document: JSON.parse(stdout) as VerifyDocument, status };
+    };
+    const PASSING_TESTS = `import { writeFileSync } from 'node:fs';
+const report = process.env.STATEBLOOM_VERIFY_REPORT;
+if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
+    const SCAN = JSON.stringify([
+      {
+        file: 'src/a.ts',
+        message: '[SB201] Bare signal.',
+        range: { start: { line: 2, column: 4 } },
+        ruleId: 'bare-signal-read',
+        severity: 'error',
+      },
+    ]);
+    const BROKEN_BOOT = JSON.stringify({
+      ...(JSON.parse(CLEAN_BOOT_REPORT) as object),
+      unregistered: ['x-row'],
+    });
+
+    it('prints a passing run, with the hand checks', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const { document, status } = json();
+      expect(status).toBe(0);
+      expect(document).toMatchObject({ version: 1, ok: true });
+      expect(document.steps.map((step) => [step.name, step.status])).toEqual([
+        ['typecheck', 'pass'],
+        ['template', 'pass'],
+        ['lint', 'pass'],
+        ['boot', 'pass'],
+        ['a11y', 'pass'],
+        ['browser', 'skipped'],
+      ]);
+      expect(document.handChecks).toHaveLength(5);
+    });
+
+    it.each<[string, Record<string, string>, object]>([
+      [
+        'typecheck',
+        {
+          'typescript/bin/tsc':
+            "console.log('src/a.ts(1,14): error TS2322: Wrong type.'); process.exit(2);",
+        },
+        { code: 'TS2322', file: 'src/a.ts', line: 1, message: 'TS2322: Wrong type.' },
+      ],
+      [
+        'template',
+        {
+          '@statebloom/template-check/bin/statebloom-template-check.mjs':
+            "console.log('src/a.ts(3,5): error bare-signal-read: [SB201] Bare signal.'); process.exit(1);",
+        },
+        { code: 'SB201', file: 'src/a.ts', line: 3, rule: 'bare-signal-read' },
+      ],
+      [
+        'lint',
+        { '@ast-grep/cli/ast-grep': `console.log(${JSON.stringify(SCAN)}); process.exit(1);` },
+        { code: 'SB201', file: 'src/a.ts', line: 3, message: '[SB201] Bare signal.' },
+      ],
+      [
+        'boot',
+        { 'vitest/vitest.mjs': PASSING_TESTS.replace(CLEAN_BOOT_REPORT, BROKEN_BOOT) },
+        { code: 'SB101', selector: 'x-row' },
+      ],
+      ['a11y', {}, { message: expect.stringContaining('accessibility tests failed') }],
+    ])('names the failing %s step, and exits as the text report does', (step, bins, finding) => {
+      installPassingApp(bins);
+      const { document, status } = json();
+      expect(status).toBe(1);
+      expect(verify().status).toBe(1);
+      expect(document).toMatchObject({ ok: false, failedAt: step });
+      const failed = document.steps.find((entry) => entry.status === 'fail');
+      expect(failed?.name).toBe(step);
+      expect(failed?.findings[0]).toMatchObject(finding);
+      expect(failed?.findings[0]).not.toHaveProperty('toolFailed');
+    });
+
+    it('fails at the browser step, and says that the tool and not the app failed', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const { document, status } = json('--browser');
+      expect(status).toBe(1);
+      expect(document.failedAt).toBe('browser');
+      expect(document.steps.at(-1)?.findings).toMatchObject([
+        { message: expect.stringContaining('--browser needs Playwright'), toolFailed: true },
+      ]);
+    });
+
+    it('marks a tool that crashed', () => {
+      installPassingApp({ 'oxlint/bin/oxlint': "console.error('panic'); process.exit(101);" });
+      expect(json().document.steps[2]?.findings).toMatchObject([
+        { message: expect.stringContaining('panic'), toolFailed: true },
+      ]);
+    });
+
+    it('keeps what the Vite config of the app prints out of stdout', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const modules = join(root, 'node_modules');
+      installPackage(join(modules, 'playwright'), { name: 'playwright' }, FAKE_FILES);
+      installPackage(
+        join(modules, 'vite'),
+        { name: 'vite' },
+        { 'index.js': "console.log('a plugin');\n" }
+      );
+      expect(json('--browser').document.failedAt).toBe('browser');
+    });
+  });
 
   it('are never a bare npx, so a tool that is not installed is not fetched from the registry', async () => {
     installPassingApp();

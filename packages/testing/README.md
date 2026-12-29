@@ -410,6 +410,7 @@ browser" above.
 ```bash
 npx --no statebloom-verify            # from the app's root; --root <dir> to point elsewhere
 npx --no statebloom-verify --browser  # also loads the dev server in Chromium
+npx --no statebloom-verify --json     # the report as one JSON document
 ```
 
 The package's `bin` runs one ladder over an app and stops at the first rung that finds a problem:
@@ -448,6 +449,50 @@ on every run.
 makes, each with a check to do by hand: keyboard operation beyond your own tests, focus order and
 visible focus, content that opens on interaction, routes and states other than the booted page, and
 whether alt text and accessible names say the right thing.
+
+### JSON output
+
+`--json` prints the report as one JSON document and nothing else on stdout; progress goes to stderr. The exit
+status is the same as without it. After a usage error stdout is empty.
+
+```json
+{
+  "version": 1,
+  "ok": false,
+  "failedAt": "template",
+  "steps": [
+    {
+      "name": "template",
+      "status": "fail",
+      "rerun": "npx --no statebloom-template-check",
+      "findings": [
+        {
+          "code": "SB201",
+          "column": 77,
+          "file": "src/hello-counter.ts",
+          "line": 20,
+          "rule": "bare-signal-read",
+          "message": "bare-signal-read: [SB201] Bare signal …",
+          "fix": "Write ${count()} instead of ${count}: call the signal to read its value."
+        }
+      ],
+      "notes": [],
+      "notExercised": []
+    }
+  ],
+  "handChecks": [{ "area": "focus order and visible focus", "check": "Tab through the page; …" }]
+}
+```
+
+- `steps` has every rung in order. `status` is `pass`, `fail`, `skipped` (its tool is not installed, or it was
+  not asked for) or `not-run` (an earlier rung failed). `notes` do not fail a rung, and `notExercised` says what
+  the rung could not check.
+- A finding always has `message` and `fix`. It has `code` (a StateBloom diagnostic, or a TypeScript error such as
+  `TS2322`), `rule`, `file`, `line`, `column` and `selector` when the rung knows them. `line` and `column` start at 1.
+- `toolFailed` is `true` when a tool crashed, ran out of time or could not start. The finding then says nothing
+  about a mistake in the application.
+- `handChecks` are the accessibility checks left to a person, on a passing run too.
+- `version` changes when a field is removed or changes its meaning. A new field does not change it.
 
 `--no` makes `npx` run the command only from the app's own `node_modules`. Where
 `@statebloom/testing` is not installed it stops instead of looking the name up on the registry:
