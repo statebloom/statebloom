@@ -837,6 +837,11 @@
                 "read-only": true
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ControlMessages> | undefined"
+              },
+              {
                 "name": "type",
                 "description": "The kind of native `<select>` this is.",
                 "type": "'select-multiple' | 'select-one'",
@@ -1054,6 +1059,11 @@
                 "description": "Whether the element takes part in validation: `false` while it is disabled.",
                 "type": "boolean",
                 "read-only": true
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ControlMessages> | undefined"
               },
               {
                 "name": "value",

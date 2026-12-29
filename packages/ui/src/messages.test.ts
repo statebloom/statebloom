@@ -204,6 +204,7 @@ const rows: readonly Row[] = [
     read: text('li:last-child button'),
     tag: 'sb-pagination',
   },
+  control('sb-radio-group', { ariaLabel: 'Terms' }),
   {
     options: { reapply: () => {}, rejects: [{ intentId: 'a' }], store: {} },
     english: 'Discard',
@@ -222,6 +223,7 @@ const rows: readonly Row[] = [
     read: label('[data-resizable-step="decrease"]'),
     tag: 'sb-resizable',
   },
+  control('sb-select', { ariaLabel: 'Terms' }),
   {
     options: { label: 'Price', mode: 'range' },
     english: 'Minimum',

@@ -42,7 +42,8 @@
 // A `<label>` of the Root names the group, unless it has `aria-label` or `aria-labelledby`, and a click on
 // it focuses the radio that holds the tab stop.
 //
-// Imports only sibling `@statebloom/view` modules and ships no human text.
+// Imports only sibling `@statebloom/view` modules. Its one text of its own, for a missing choice, comes
+// from the message catalog.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
 import { reflectAttribute } from './reflect-attribute.js';
@@ -65,7 +66,9 @@ import {
   formControl,
   type FormSubmission,
 } from './forms/form-control.js';
+import { formMessageSource } from './forms/form-text.js';
 import { reportChoice } from './forms/value-events.js';
+import { type ControlMessages, InstanceMessages } from './messages.js';
 import { resolveTextDirection } from './text-direction.js';
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation). Supplied by `RadioElement` on registration. */
@@ -135,6 +138,9 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   #contextProvider: ContextProvider<RadioGroupContext> | null = null;
   readonly #labelName = new LabelName();
   readonly #labels = new OutsideLabelWatch(this, () => this.#nameFromLabel());
+  readonly #messages = new InstanceMessages<ControlMessages>(formMessageSource, () =>
+    this.syncValidity()
+  );
 
   readonly #context: RadioGroupContext = {
     disabled: readonly(this.#disabledSig),
@@ -151,6 +157,15 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   public static get observedAttributes(): readonly string[] {
     return ['value', 'disabled', 'name', 'required'];
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ControlMessages> | undefined) {
+    this.#messages.override = messages;
   }
 
   /** The selected value (empty string ⇒ nothing selected). Writing it leaves {@link defaultValue}
@@ -200,6 +215,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     // selection the user (or `value = ''`) cleared rather than resurrect the attribute.
     if (!this.#initialised) {
       this.#initialised = true;
+      this.upgradeProperties('messages');
       this.upgradeFormProperties();
       const attrValue = this.getAttribute('value');
       if (attrValue !== null && attrValue !== '' && this.#selectedSig.peek() === null) {
@@ -221,6 +237,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     }
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('click', this.#onLabelClick, true);
+    this.#messages.connect();
     this.connectHost();
     this.#recomputeTabStop();
     this.syncForm();
@@ -231,6 +248,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     this.removeEventListener('keydown', this.#onKeydown);
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
+    this.#messages.disconnect();
     this.disconnectHost();
   }
 
@@ -280,7 +298,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   }
 
   protected override formViolation(): ConstraintViolation | null {
-    return this.formValue === null ? this.missingValue() : null;
+    return this.formValue === null ? this.missingValue('', this.#messages.text) : null;
   }
 
   #nameFromLabel(): void {
