@@ -95,8 +95,9 @@ pnpm check
 
 `pnpm check` runs every CI gate that needs no browser or docs-site build: formatting (`fmt:check`),
 lint, the types of the scripts (`check:types:scripts`), the prose, generated-files, guard and disclosure checks, the guards' own tests, `pnpm test`
-(which builds every package and example, then runs their tests) and the pack check. Please make
-sure it passes.
+(which builds every package and example, then runs their tests), the pack check and the size budgets.
+Please make sure it passes. A `check:*` step that you add to a workflow goes into `pnpm check` too, or into the
+list of `scripts/statebloom-guards/check-chain.test.ts` with what it needs.
 CI also builds the docs site and runs the browser conformance checks (see the `check:*` and
 `smoke:create-statebloom` scripts in `package.json`); run those when you change what they cover.
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
