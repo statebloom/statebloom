@@ -646,12 +646,12 @@ describe('OverlayElement — the beforeClose seam', () => {
 
   it('hides the dialog surface in print so it does not repeat on every page', () => {
     const { element } = mount();
-    expect(dialogOf(element).classList.contains('print:open:hidden')).toBe(true);
+    expect(dialogOf(element).classList.contains('sb:print:open:hidden')).toBe(true);
   });
 
   it('hides a drawer surface in print', () => {
     const { element } = mount({ placement: 'inline-end' });
-    expect(dialogOf(element).classList.contains('print:open:hidden')).toBe(true);
+    expect(dialogOf(element).classList.contains('sb:print:open:hidden')).toBe(true);
   });
 });
 

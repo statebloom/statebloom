@@ -80,7 +80,7 @@ describe('segmented control composition — role/aria/custom states match the pl
     const segments = Array.from(el.querySelectorAll<HTMLElement>('[role="button"]'));
     for (const segment of segments) {
       expect(segment.className).toContain('state-on:');
-      expect(segment.className).toContain('forced-colors:state-on:border-2');
+      expect(segment.className).toContain('sb:forced-colors:state-on:border-2');
     }
   });
 
@@ -123,7 +123,7 @@ describe('segmented control composition — one interactive element per segment,
     expect(
       first.querySelectorAll('button, input, [tabindex]:not([role="button"]), a[href]')
     ).toHaveLength(0);
-    expect(first.className).toContain('focus-visible:ring-focus');
+    expect(first.className).toContain('sb:focus-visible:ring-focus');
   });
 
   it('clicking a segment selects it — the same click path the plain primitive uses', () => {
@@ -163,12 +163,12 @@ describe('segmented control composition — no fixed height, reflow-safe layout'
   it('neither the group nor a segment class sets a fixed height utility', () => {
     const el = mount();
     const segment = el.querySelector<HTMLElement>('[role="button"]');
-    expect(el.className).not.toMatch(/(^|\s)h-\d/);
-    expect(segment?.className).not.toMatch(/(^|\s)h-\d/);
+    expect(el.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(segment?.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
   });
 
   it('the group wraps (flex-wrap) rather than forcing a fixed column layout', () => {
     const el = mount();
-    expect(el.className).toContain('flex-wrap');
+    expect(el.className).toContain('sb:flex-wrap');
   });
 });

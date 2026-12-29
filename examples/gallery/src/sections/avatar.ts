@@ -32,7 +32,7 @@ export const section: GallerySection = {
     const src = silhouetteSrc();
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Image</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Image</h3>
         <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
@@ -45,7 +45,7 @@ export const section: GallerySection = {
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Initials fallback</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Initials fallback</h3>
         <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
@@ -58,7 +58,7 @@ export const section: GallerySection = {
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Icon fallback</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Icon fallback</h3>
         <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
@@ -67,7 +67,7 @@ export const section: GallerySection = {
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Decorative, beside a visible name</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Decorative, beside a visible name</h3>
         <div class="sb-cluster">
           <sb-avatar initials="PN"></sb-avatar>
           <span>Priya Nair</span>

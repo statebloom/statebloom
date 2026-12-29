@@ -35,6 +35,15 @@
  * (`packages/view/src/custom-states.ts`). The `state-*` set below is exhaustive.
  */
 
+/* `sb:` marks a class of a StateBloom component: the components write `sb:px-4`, never `px-4`. In your own
+   Tailwind build it does two things. The rule is a separate one, so a component adds nothing to your own
+   `px-4`. And the rule has no specificity, so a utility you pass through `class` wins over the
+   component's, in any order and without `@statebloom/ui/merge`. A rule with a state, such as
+   `sb:data-[state=checked]:bg-accent-soft`, has the specificity of that state alone and comes later in
+   the sheet, so it still beats a plain utility while the state holds. In `styles.css` it is what keeps
+   the class names apart from those of the page (#1028). */
+@custom-variant sb (:where(&));
+
 /* `dark:` follows the theme, not only the OS. Tailwind's built-in `dark` variant reads
    `prefers-color-scheme` alone, so `dark:` utilities stayed light on `<html data-theme="dark">`
    and turned dark on `data-theme="light"` with a dark OS. This one matches an element inside a

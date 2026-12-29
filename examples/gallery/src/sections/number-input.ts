@@ -21,8 +21,8 @@ export const section: GallerySection = {
     defineNumberInput(); // registers <sb-number-input>
     const seats = signal<number | null>(4);
     return html`<div class="sb-stack">
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Whole numbers with limits</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Whole numbers with limits</h3>
         ${live(() =>
           numberInput({
             hint: 'From 1 to 12.',
@@ -39,7 +39,7 @@ export const section: GallerySection = {
       </div>
       <div class="sb-grid">
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">A currency</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">A currency</h3>
           ${numberInput({
             defaultValue: 1234.5,
             formatOptions: { currency: 'EUR', style: 'currency' },
@@ -49,7 +49,7 @@ export const section: GallerySection = {
           })}
         </div>
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">German, at its minimum</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">German, at its minimum</h3>
           ${numberInput({
             defaultValue: 0,
             hint: 'In kilograms, such as 2,5.',
@@ -60,7 +60,9 @@ export const section: GallerySection = {
           })}
         </div>
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">Required, with an error of the page</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+            Required, with an error of the page
+          </h3>
           ${numberInput({
             errorMessage: 'Enter how many you need.',
             invalid: true,
@@ -70,7 +72,7 @@ export const section: GallerySection = {
           })}
         </div>
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled</h3>
           ${numberInput({ defaultValue: 10, disabled: true, label: 'Licenses', locale: 'en' })}
         </div>
       </div>

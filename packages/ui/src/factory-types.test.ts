@@ -9,6 +9,7 @@ import type { ButtonEventHandlers } from './button.js';
 import type { BreadcrumbItemActivateDetail } from './breadcrumb.js';
 import type { ErrorStateActionDetail } from './errorState.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
+import type { TabsTabChangeDetail } from './tabs.js';
 
 const {
   appShell,
@@ -244,11 +245,10 @@ const callbacks: {
   },
   syncStatus: {},
   tabs: {
-    onChange: (value, event) => {
-      exactly<string>()(value);
-      exactly<Event>()(event);
+    onTabChange: (detail, event) => {
+      exactly<TabsTabChangeDetail>()(detail);
+      exactly<CustomEvent<TabsTabChangeDetail>>()(event);
     },
-    onInput: (value) => exactly<string>()(value),
   },
   textarea: {
     onChange: (value) => exactly<string>()(value),

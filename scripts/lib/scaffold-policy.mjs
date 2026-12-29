@@ -46,7 +46,8 @@ export async function checkScaffoldPolicy(url, engines = requestedEngines()) {
         return {
           counter: document.querySelector('sb-hello-counter button')?.textContent?.trim(),
           failure: document.getElementById('app-failed') !== null,
-          skipLink: globalThis.getComputedStyle(document.querySelector('.sr-only')).position,
+          skipLink: globalThis.getComputedStyle(document.querySelector(String.raw`.sb\:sr-only`))
+            .position,
           violations: globalThis.policyViolations,
         };
       });

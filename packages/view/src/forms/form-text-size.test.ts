@@ -17,9 +17,9 @@ const tokens = (classes: string): string[] => classes.split(/\s+/);
 describe('text-entry classes are 16px below md', () => {
   it.each(['input', 'select', 'textarea'] as const)('formClasses.%s', (key) => {
     const list = tokens(formClasses[key]);
-    expect(list).toContain('text-base');
-    expect(list).toContain('md:text-sm');
-    expect(list).not.toContain('text-sm');
+    expect(list).toContain('sb:text-base');
+    expect(list).toContain('sb:md:text-sm');
+    expect(list).not.toContain('sb:text-sm');
   });
 
   it('the combobox input', () => {
@@ -27,9 +27,9 @@ describe('text-entry classes are 16px below md', () => {
     Object.assign(el, { label: 'Assignee', options: [] });
     document.body.append(el);
     const list = tokens(el.querySelector('[data-combobox-input]')!.getAttribute('class') ?? '');
-    expect(list).toContain('text-base');
-    expect(list).toContain('md:text-sm');
-    expect(list).not.toContain('text-sm');
+    expect(list).toContain('sb:text-base');
+    expect(list).toContain('sb:md:text-sm');
+    expect(list).not.toContain('sb:text-sm');
   });
 
   it('the command palette input', () => {
@@ -37,8 +37,8 @@ describe('text-entry classes are 16px below md', () => {
     Object.assign(el, { items: [], label: 'Commands' });
     document.body.append(el);
     const list = tokens(el.querySelector('input')!.getAttribute('class') ?? '');
-    expect(list).toContain('text-base');
-    expect(list).toContain('md:text-sm');
-    expect(list).not.toContain('text-sm');
+    expect(list).toContain('sb:text-base');
+    expect(list).toContain('sb:md:text-sm');
+    expect(list).not.toContain('sb:text-sm');
   });
 });

@@ -3,11 +3,14 @@
 // moves the button away before `mouseup`, and the browser fires no `click`. `FormAssociatedElement` waits in the
 // same way for the errors of a form.
 
+import { listenPress } from './press-start.js';
+
 /** Knows whether a pointer press is under way that began while the field had the focus. */
 export class PressGuard {
   readonly #host: HTMLElement;
   /** Settles after the press and its click. */
   #press: Promise<void> | null = null;
+  #stop: (() => void) | undefined;
 
   public constructor(host: HTMLElement) {
     this.#host = host;
@@ -15,12 +18,13 @@ export class PressGuard {
 
   /** The field got the focus. */
   public watch(): void {
-    this.#host.ownerDocument.addEventListener('pointerdown', this.#onPress, true);
+    this.#stop ??= listenPress(this.#host.ownerDocument, this.#onPress, true);
   }
 
   /** The field lost the focus, or is removed. A press that is under way still counts. */
   public unwatch(): void {
-    this.#host.ownerDocument.removeEventListener('pointerdown', this.#onPress, true);
+    this.#stop?.();
+    this.#stop = undefined;
   }
 
   /** Whether a press is under way. */
@@ -47,7 +51,8 @@ export class PressGuard {
         resolve();
       }, 0);
     };
-    for (const type of ['pointerup', 'pointercancel']) {
+    // A press that starts a drag of selected text ends in WebKit with `dragend` alone.
+    for (const type of ['pointerup', 'pointercancel', 'dragend']) {
       document.addEventListener(type, end, { capture: true, signal: listening.signal });
     }
   };

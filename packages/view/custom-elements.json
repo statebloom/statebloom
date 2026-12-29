@@ -84,18 +84,11 @@
           ],
           "events": [
             {
-              "name": "input",
+              "name": "open-change",
               "type": {
-                "text": "InputEvent"
+                "text": "CustomEvent<AccordionOpenChangeDetail>"
               },
-              "description": "The value changes."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The value is committed."
+              "description": "bubbles: true, cancelable: false, composed: true"
             }
           ],
           "slots": [],
@@ -2080,23 +2073,16 @@
               "type": {
                 "text": "number"
               },
-              "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`)."
+              "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`)."
             }
           ],
           "events": [
             {
-              "name": "input",
+              "name": "size-change",
               "type": {
-                "text": "InputEvent"
+                "text": "CustomEvent<ResizableSizeChangeDetail>"
               },
-              "description": "The value changes."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The value is committed."
+              "description": "bubbles: true, cancelable: false, composed: true"
             }
           ],
           "slots": [],

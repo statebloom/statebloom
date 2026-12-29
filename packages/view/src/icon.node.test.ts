@@ -30,7 +30,7 @@ describe('icon — unregistered name (fail-loud dev/test, fail-soft prod)', () =
       }).not.toThrow();
       expect(el?.tagName.toLowerCase()).toBe('svg');
       expect(el?.childElementCount).toBe(0); // blank — no path content
-      expect(el?.getAttribute('class')).toBe('size-6 stroke-icon');
+      expect(el?.getAttribute('class')).toBe('sb:size-6 sb:stroke-icon');
       expect(el?.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(el?.getAttribute('aria-hidden')).toBe('true');
       expect(el?.hasAttribute('data-icon-directional')).toBe(false); // nothing to mirror

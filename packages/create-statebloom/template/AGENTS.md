@@ -18,7 +18,8 @@ Before you call a change done, run `npm run verify`. It type-checks, runs the te
   pages and a choice of theme.
   - Use a component of `@statebloom/ui` or `@statebloom/view` before writing your own, and the layout
     classes and `--sb-` tokens of `@statebloom/ui/styles.css` before new CSS. There is no Tailwind, so
-    its utility classes do nothing here unless a component uses the same one.
+    its utility classes do nothing here. The `sb:` classes in that file belong to the components: style
+    one through its options, or with a class of your own.
   - A page is an element in its own module and an entry in `src/router.ts`, with a link in `index.html`.
   - `src/server.ts` stands in for the server. Nothing else may depend on that.
   - `npm run verify` scans the first page as it loads. What opens later needs a `*.a11y.test.ts` file, as

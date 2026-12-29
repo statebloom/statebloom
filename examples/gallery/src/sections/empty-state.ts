@@ -14,7 +14,7 @@ export const section: GallerySection = {
     defineEmptyState(); // registers <sb-empty-state>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Large, with description and action</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Large, with description and action</h3>
         ${emptyState({
           action: button({ variant: 'primary' }, 'Add a member'),
           description: 'Members you invite appear here. You can add as many as you need.',
@@ -23,15 +23,15 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Large, title only</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Large, title only</h3>
         ${emptyState({ headingLevel: 4, heading: 'Nothing to show' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Small</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Small</h3>
         ${emptyState({ headingLevel: 4, size: 'sm', heading: 'No crews assigned' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
           Small, with description and action, heading level 5
         </h3>
         ${emptyState({
@@ -43,7 +43,7 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-empty-state
           heading="No projects found"
           description="No project has this name."

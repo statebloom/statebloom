@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAsyncResource } from './async-resource.js';
-import { effect, on, signal } from './signals.js';
+import { effect, signal, untrack } from './signals.js';
 import { scaledTimeout } from './timeout-scale.test.support.js';
 
 function deferred<T>(): {
@@ -230,19 +230,20 @@ describe('createAsyncResource', () => {
     expect((resource.error as { set?: unknown }).set).toBeUndefined();
   });
 
-  it('composes with effect(on(dep)) to auto-refetch and cancel the prior run on dependency change', async () => {
+  it('composes with an effect that reads a dependency to auto-refetch and cancel the prior run on dependency change', async () => {
     const resource = createAsyncResource<string>();
     const query = signal('a');
     const seen: Array<{ input: string; signalToken: AbortSignal }> = [];
 
-    const dispose = effect(
-      on(query, (input) => {
+    const dispose = effect(() => {
+      const input = query();
+      untrack(() => {
         void resource.run((signalToken) => {
           seen.push({ input, signalToken });
           return Promise.resolve(`result:${input}`);
         });
-      })
-    );
+      });
+    });
 
     // Initial run fired for the current value.
     await vi.waitFor(() => expect(resource.data()).toBe('result:a'), {

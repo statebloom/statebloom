@@ -35,6 +35,7 @@ import {
 import {
   cx,
   defineElement,
+  eventType,
   html,
   ifDefined,
   keyedRepeat,
@@ -44,12 +45,11 @@ import {
   type TemplateResult,
 } from '@statebloom/view';
 import { hasCommandModifier } from './modifier-keys.js';
-import { reportChoice } from '@statebloom/view/forms';
 // What a CSS reset takes off a `<button>`, so the tabs are the same with and without one, and the
-// smallest target. `:where()`
-// gives these no specificity: every class of the page wins, in any order.
+// smallest target. Like every `sb:` class they have no specificity: every class of the page wins, in
+// any order.
 const tabReset =
-  '[:where(&)]:m-0 [:where(&)]:border-0 [:where(&)]:bg-transparent [:where(&)]:p-0 [:where(&)]:[font:inherit] [:where(&)]:min-h-[var(--sb-target-min,24px)]';
+  'sb:m-0 sb:border-0 sb:bg-transparent sb:p-0 sb:[font:inherit] sb:min-h-[var(--sb-target-min,24px)]';
 
 /** One tab and its panel in `<sb-tabs>`. */
 export interface TabSpec {
@@ -73,11 +73,20 @@ export interface TabSpec {
   readonly value: string;
 }
 
+/** Detail of the `tab-change` event of `<sb-tabs>`. */
+export interface TabsTabChangeDetail {
+  /** The `value` of the tab the user selected. */
+  readonly value: string;
+}
+
 /** What `<sb-tabs>` and `tabs()` take. */
 export const tabsDeclaration = /* @__PURE__ */ declareElement({
   control: { rendered: '[role="tab"][tabindex="0"]' },
-  display: 'contents',
-  events: { input: 'native', change: 'native' },
+  display: 'sb:contents',
+  events: {
+    /** The user selected another tab. */
+    'tab-change': eventType<TabsTabChangeDetail>(),
+  },
   formValue: 'value',
   names: '[role="tablist"], [role="tab"]',
   props: {
@@ -148,7 +157,7 @@ let tabsSeq = 0;
 /**
  * The tab strip custom element (`<sb-tabs>`): a `role="tablist"` of `role="tab"` buttons with a
  * roving `tabindex`. A tab is selected by a click or with the arrow, Home, End, Enter and Space
- * keys, which fires `input` and `change`. It renders no panels; each tab's `ariaControls` points at
+ * keys, which fires `tab-change`. It renders no panels; each tab's `ariaControls` points at
  * a panel the page renders itself.
  */
 export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration) {
@@ -157,7 +166,7 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
   #select(value: string): void {
     if (value === this.value) return;
     this.value = value;
-    reportChoice(this);
+    this.emit('tab-change', { value });
   }
 
   // Automatic activation, wrapping: computes the next tab from the order of `tabs` (not by reading
@@ -267,11 +276,11 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
 }
 
 /**
- * `<sb-tabs>` for a lit template. `onChange` and `onInput` receive the selected `value`. It takes a
+ * `<sb-tabs>` for a lit template. `onTabChange` receives `{ value }`, the selected tab. It takes a
  * `label` or a `labelledby`: the tabs cannot name the tablist, and no `<label>` can.
  *
  * ```ts
- * tabs({ label: 'Sections', value: section, tabs: SECTIONS, onChange: (value) => show(value) });
+ * tabs({ label: 'Sections', value: section, tabs: SECTIONS, onTabChange: ({ value }) => show(value) });
  * ```
  */
 export const tabs = /* @__PURE__ */ elementFactory(TabsElement, 'tabs') as (
@@ -293,6 +302,9 @@ export function defineTabs(tag: `${string}-${string}` = resolveTag('tabs')): voi
 
 // The default-prefix tag (see `avatar.ts`).
 declare global {
+  interface HTMLElementEventMap {
+    'tab-change': CustomEvent<TabsTabChangeDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-tabs': TabsElement;
   }

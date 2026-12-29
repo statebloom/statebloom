@@ -365,6 +365,61 @@ html[data-view='section']
   min-block-size: 24px;
 }
 
+.gallery-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sizes of two placeholders of the skeleton demo. */
+.gallery-half {
+  width: 50%;
+}
+
+.gallery-tall {
+  height: 10rem;
+}
+
+/* The look of the tab strips, which `<sb-tabs>` leaves to the page. */
+.gallery-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 1);
+  padding: calc(var(--spacing) * 1);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-md);
+  background: var(--sb-surface-muted);
+}
+
+.gallery-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  border-radius: var(--sb-radius-md);
+  color: var(--sb-app-fg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@media (hover: hover) {
+  .gallery-tab:hover {
+    background: var(--sb-accent-soft);
+    color: var(--sb-accent-soft-text);
+  }
+}
+
+.gallery-tab[data-selected] {
+  background: var(--sb-accent-strong);
+  color: var(--sb-accent-contrast);
+  font-weight: 500;
+}
+
+.gallery-tab:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 var(--sb-focus-ring-width) var(--sb-focus-ring);
+}
+
 /* The tab strip of src/sections/tabs.ts marks the selected tab with its background, which forced
    colors replace. A border, not an outline: the outline is the focus indicator, and the selected
    tab is the one that has focus. */

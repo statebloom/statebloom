@@ -44,7 +44,7 @@ export const section: GallerySection = {
     defineTooltip(); // registers <sb-tooltip>
     // Each trigger opens its tooltip on hover and on keyboard focus; Escape closes it.
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">On a button: hover it or Tab to it</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">On a button: hover it or Tab to it</h3>
       <div class="sb-cluster">
         <sb-tooltip>
           <button
@@ -58,7 +58,7 @@ export const section: GallerySection = {
           <div data-tooltip-content class=${tooltipContentClass()}>Keyboard shortcut: Ctrl+S</div>
         </sb-tooltip>
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         On icon-only buttons, placed top, right, bottom and left
       </h3>
       <div class="sb-cluster">

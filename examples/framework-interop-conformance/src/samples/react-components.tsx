@@ -388,7 +388,7 @@ export const Tabs = () => (
   // docgen-example:start tabs
   <sb-tabs
     label="Sections"
-    onchange={(event) => setSection(event.currentTarget.value)}
+    ontab-change={(event) => setSection(event.detail.value)}
     tabs={sections}
     value={section}
   />

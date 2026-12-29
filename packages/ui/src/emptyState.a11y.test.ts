@@ -57,7 +57,7 @@ describe('emptyState — semantics', () => {
     const el = mount(emptyState({ heading: 'No crews', size: 'sm' }));
     const titleClass = el.querySelector('h3')?.className ?? '';
     expect(titleClass).not.toContain('italic');
-    expect(titleClass).toContain('text-text-muted');
+    expect(titleClass).toContain('sb:text-text-muted');
   });
 
   // The container stays `text-center` (title and action want it), but center-set text reads badly
@@ -76,8 +76,8 @@ describe('emptyState — semantics', () => {
       })
     );
     const descriptionClass = el.querySelector('p')?.className ?? '';
-    expect(descriptionClass).toContain('max-w-[60ch]');
-    expect(descriptionClass).toContain('text-start');
+    expect(descriptionClass).toContain('sb:max-w-[60ch]');
+    expect(descriptionClass).toContain('sb:text-start');
   });
 
   // AC-4: `size: 'sm'` also renders a description (the template renders `description` outside any
@@ -92,8 +92,8 @@ describe('emptyState — semantics', () => {
       })
     );
     const descriptionClass = el.querySelector('p')?.className ?? '';
-    expect(descriptionClass).toContain('max-w-[60ch]');
-    expect(descriptionClass).toContain('text-start');
+    expect(descriptionClass).toContain('sb:max-w-[60ch]');
+    expect(descriptionClass).toContain('sb:text-start');
   });
 
   it('applies data-testid passthrough, and omits it when absent', () => {
@@ -154,11 +154,11 @@ describe('emptyState — announcement', () => {
 
 describe('emptyStateClass — size mapping (bridged @theme utilities only)', () => {
   it('defaults to the lg (icon+heading+body) padding', () => {
-    expect(emptyStateClass({})).toContain('p-12');
+    expect(emptyStateClass({})).toContain('sb:p-12');
   });
 
   it('maps sm to compact padding', () => {
-    expect(emptyStateClass({ size: 'sm' })).toContain('p-6');
+    expect(emptyStateClass({ size: 'sm' })).toContain('sb:p-6');
   });
 
   it('appends escape-hatch class last', () => {

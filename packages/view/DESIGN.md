@@ -538,7 +538,7 @@ not from a `peek()` or `get()` called synchronously from inside another effect m
 
 `keyed-map.test.ts` exercises the mapper form: a value change on one key re-runs only that key's
 effect and leaves every other row's untouched. Why the export has no caller in this repository is in
-the README's "Core by design: `reducerSignal` and `keyedMap`".
+the README's "Why `keyedMap` is here".
 
 ## lazy-component.ts
 
@@ -634,60 +634,6 @@ or clicking into the field neither selects the radio nor moves focus. Editable m
 `textarea` or `select`, a `contenteditable` region, or a form-associated custom element
 (`editable-control.ts`). A native `<label>` follows the same rule: clicking interactive content
 inside a label does not activate the labelled control. `toggle-group.ts` shares the rule.
-
-## reducer-signal.ts
-
-It needs nothing module-private from `signals.ts`, which is why it lives outside the core.
-
-`signal.set` takes no functional updater (see `Signal.set`'s doc comment). The read and the write in
-`s.set(f(s.peek()))` are two separate moments, and the write clobbers any update committed between
-them with a value derived from a model that no longer exists. An action names intent instead.
-`reducer-signal.test.ts` opens with that contrast as an A/B.
-
-Dispatch from inside `apply` throws because `apply` is contractually a pure fold. The alternatives,
-silently enqueueing or recursing, either hide the impurity or make the fold order undefined. The
-draining state is the ordering guarantee: an action dispatched by an effect the drain's own commit
-woke is retained and folded against the model as of that step. The drain's starting model would
-already be stale.
-
-Committing per action rather than folding every queued action and setting once makes each
-intermediate model observable. A fold whose result is unchanged under `equals` is discarded by
-`signal.set` rather than stored, and the retained model is what the next action folds against.
-
-`.set` defers notification to the batch depth, so a dispatch inside `batch` coalesces exactly like a
-`set`, while `state.peek()` already reflects the fold.
-
-Running `apply` under `untrack()` gives a fold a fresh read of any upstream signal with no stale
-closure capture, and the read cannot leak into the reaction the dispatch came from as a spurious
-dependency. An injected-dependencies parameter or a `deps` list would answer a question `untrack()`
-already answers.
-
-The read-and-dispatch cycle raises `ReactiveCycleError` ("effect wrote to a signal it reads, during its
-own run") because suppressing it would make `reducerSignal` a way to hide a genuine self-write cycle.
-The case that works is dispatch from an effect woken by a drain already in flight.
-
-A throwing `apply` clears the queue so one bad fold can neither wedge the reducer nor silently apply a
-leftover backlog later. An error raised while notifying effects of a committed action does not touch
-the queue, because other dispatchers were told their actions were accepted.
-
-`signals.ts`'s `flush()` counts flush waves and throws once a graph is still unsettled after
-`MAX_FLUSH_WAVES`, because a wave is a unit it already tracks. The drain has no such unit and adds no
-counter of its own, so an unbounded drain is left as the caller's bug.
-
-`packages/store/src/intent/machine.ts` is the most reducer-shaped code in the repository.
-`createLog`, `submit`, `requeue`, `cancel`, `applyServerResult`, `clearConflict`, `acknowledgeReject`
-and `syncBase` each take a log and return a new log, so the refactor looks correct. That module holds
-no signals, imports only types from `@statebloom/core` and `@statebloom/boundaries`, and nothing in
-`@statebloom/store` imports `@statebloom/view`. Purity is what makes the intent log auditable
-and testable in isolation; converting it would inject reactivity into a pure domain module.
-
-`state` is a `readonly()` view, and `signals.ts` registers only the underlying accessor in its
-module-private `nodeHandles` WeakMap, so `getNodeName(state)` cannot see `options.name`. The name
-still reaches the reducer's own `ReactiveCycleError` message and the underlying signal. Fixing the
-devtools seam would need new API surface in `signals.ts`, which a dev-only accessor does not justify.
-
-Why the export has no caller in this repository is in the README's "Core by design: `reducerSignal`
-and `keyedMap`".
 
 ## resizable.ts
 

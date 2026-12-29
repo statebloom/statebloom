@@ -33,21 +33,21 @@ export const section: GallerySection = {
     defineBreadcrumb(); // registers <sb-breadcrumb>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Short trail</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Short trail</h3>
         ${breadcrumb({ items: SHORT, label: 'Project location' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Long trail in a narrow container</h3>
-        <div class="w-full max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Long trail in a narrow container</h3>
+        <div class="sb:w-full sb:max-w-sm">
           ${breadcrumb({ items: LONG, label: 'Document location' })}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Single item</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single item</h3>
         ${breadcrumb({ items: [{ href: '#breadcrumb', label: 'Dashboard' }], label: 'Page location' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-breadcrumb label="Project location, element" .items=${SHORT}></sb-breadcrumb>
       </div>
     </div>`;

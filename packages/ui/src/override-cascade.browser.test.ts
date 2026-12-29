@@ -3,8 +3,7 @@
 // The island's plain-CSS override path, observed in Chromium against the checked-in `styles.css`:
 // an adopter's unlayered rule on a hook the primitive renders (here the adopter's own class, passed
 // through `class`) must beat the primitive's colour in both stylesheet orders, including a colour
-// keyed off a state attribute (`data-[highlighted]:bg-accent-soft`, specificity 0-2-0, against the
-// adopter's 0-1-0). `styles.entry.css`'s header says why the utilities sit in a cascade layer.
+// keyed off a state attribute (`sb:data-[highlighted]:bg-accent-soft`). `styles.entry.css`'s header says why the utilities sit in a cascade layer.
 import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

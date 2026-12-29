@@ -51,7 +51,7 @@ export interface RadioCardOptions {
  */
 export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string {
   return cn(
-    'grid grid-cols-[repeat(auto-fit,minmax(max(12rem,calc((100%-0.75rem)/2)),1fr))] gap-3',
+    'sb:grid sb:grid-cols-[repeat(auto-fit,minmax(max(12rem,calc((100%-0.75rem)/2)),1fr))] sb:gap-3',
     options.class
   );
 }
@@ -70,7 +70,7 @@ export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string
  */
 export function radioCardClass(options: RadioCardOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--sb-accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--sb-accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:border-dashed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]`,
+    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:w-full sb:min-w-0 sb:cursor-pointer sb:items-start sb:rounded-surface sb:border sb:border-border sb:bg-surface sb:p-3 sb:text-start sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-checked:border-[color:var(--sb-accent-strong)] sb:state-checked:inset-ring sb:state-checked:inset-ring-[color:var(--sb-accent-strong)] sb:state-checked:bg-accent-soft sb:state-checked:font-medium sb:state-disabled:cursor-not-allowed sb:state-disabled:border-dashed sb:state-disabled:text-text-muted sb:forced-colors:state-checked:border-2 sb:forced-colors:state-checked:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText]`,
     options.class
   );
 }

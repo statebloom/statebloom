@@ -43,7 +43,7 @@ import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 
 /** What `<sb-button>` takes: its attributes, its properties and the shared options of `button()`. */
 export const buttonDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The text of the button. */
     label: { type: 'string' },
@@ -163,7 +163,7 @@ export interface ButtonOptions
 // filled button keeps its fill around it. It is a real border on `::after`, so forced-colors mode
 // keeps it, the button does not change size, and the focus ring outside the button is untouched.
 const buttonBase =
-  'relative inline-flex items-center justify-center gap-2 rounded-control font-[family-name:inherit] font-medium transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:active:translate-y-0 aria-pressed:after:pointer-events-none aria-pressed:after:absolute aria-pressed:after:inset-0.5 aria-pressed:after:rounded-[inherit] aria-pressed:after:border-2 aria-pressed:after:border-current focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 disabled:border-transparent';
+  'sb:relative sb:inline-flex sb:items-center sb:justify-center sb:gap-2 sb:rounded-control sb:font-[family-name:inherit] sb:font-medium sb:transition-colors sb:duration-fast sb:ease-standard sb:active:translate-y-px sb:aria-disabled:active:translate-y-0 sb:aria-pressed:after:pointer-events-none sb:aria-pressed:after:absolute sb:aria-pressed:after:inset-0.5 sb:aria-pressed:after:rounded-[inherit] sb:aria-pressed:after:border-2 sb:aria-pressed:after:border-current sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:disabled:pointer-events-none sb:disabled:opacity-50 sb:disabled:border-transparent';
 
 // The loading-state overlay's spinner: not `./spinner` (its `border-accent-strong` would be invisible
 // on a `primary` button's accent-colored fill) and not a new inline SVG element (banned by the
@@ -172,21 +172,21 @@ const buttonBase =
 // as with `./spinner`: a frozen loading ring reads as "hung", not "reduced motion". Forced colors
 // paint the transparent top side like the others, so there it takes the background colour.
 const loadingSpinnerClass =
-  'inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent forced-colors:border-t-[Canvas]';
+  'sb:inline-block sb:h-4 sb:w-4 sb:animate-spin sb:rounded-full sb:border-2 sb:border-current sb:border-t-transparent sb:forced-colors:border-t-[Canvas]';
 
 // The same state on a button the author wrote, whose children cannot be wrapped: its text is painted
 // transparent (`color` stays, so `border-current` still has it), its child elements get the `opacity-0`,
 // and the spinner is the `::after` box.
 const authoredLoadingClass =
-  '[-webkit-text-fill-color:transparent] [&>*]:opacity-0 after:absolute after:inset-0 after:m-auto after:h-4 after:w-4 after:animate-spin after:rounded-full after:border-2 after:border-current after:border-t-transparent forced-colors:after:border-t-[Canvas]';
+  'sb:[-webkit-text-fill-color:transparent] sb:[&>*]:opacity-0 sb:after:absolute sb:after:inset-0 sb:after:m-auto sb:after:h-4 sb:after:w-4 sb:after:animate-spin sb:after:rounded-full sb:after:border-2 sb:after:border-current sb:after:border-t-transparent sb:forced-colors:after:border-t-[Canvas]';
 
 // A size is `control-size.ts`'s minimum height, padding and type scale. The height is the token
 // `--sb-control-<size>` for a text label, for a lone icon and for every variant, with a border or
 // without, and it is that of a field of the same `size`. The block padding is what a wrapped label keeps.
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-sm`,
-  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-4 py-1.5 text-sm`,
-  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-6 py-1.5 text-base`,
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} sb:px-3 sb:py-0.5 sb:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} sb:px-4 sb:py-1.5 sb:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} sb:px-6 sb:py-1.5 sb:text-base`,
 };
 
 // `primary` is only its fill, which forced colors replace with the button face colour, so it gets a
@@ -194,7 +194,7 @@ const buttonSizes: Record<ButtonSize, string> = {
 // is the pressed frame), so it takes no space and leaves the caller's padding and border classes in
 // charge of the box. A disabled button's border takes the colour of its text.
 const filledForcedColors =
-  'forced-colors:before:pointer-events-none forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-[inherit] forced-colors:before:border forced-colors:before:[border-color:ButtonText] forced-colors:disabled:before:[border-color:GrayText]';
+  'sb:forced-colors:before:pointer-events-none sb:forced-colors:before:absolute sb:forced-colors:before:inset-0 sb:forced-colors:before:rounded-[inherit] sb:forced-colors:before:border sb:forced-colors:before:[border-color:ButtonText] sb:forced-colors:disabled:before:[border-color:GrayText]';
 
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
 // (`--color-{tone}-strong`/`--color-{tone}-strong-hover`/`--color-{tone}-contrast`), sourced from the
@@ -231,61 +231,63 @@ const filledForcedColors =
 const buttonTones: Record<ButtonTone, Record<ButtonVariant, string>> = {
   accent: {
     primary:
-      'border-0 bg-accent-strong text-accent-contrast hover:bg-accent-strong-hover active:bg-accent-strong-hover',
+      'sb:border-0 sb:bg-accent-strong sb:text-accent-contrast sb:hover:bg-accent-strong-hover sb:active:bg-accent-strong-hover',
     outline:
-      'border border-accent-soft-border bg-transparent text-accent-soft-text hover:bg-accent-soft active:bg-accent-soft',
+      'sb:border sb:border-accent-soft-border sb:bg-transparent sb:text-accent-soft-text sb:hover:bg-accent-soft sb:active:bg-accent-soft',
     ghost:
-      'border-0 bg-transparent text-accent-soft-text hover:bg-accent-soft active:bg-accent-soft',
+      'sb:border-0 sb:bg-transparent sb:text-accent-soft-text sb:hover:bg-accent-soft sb:active:bg-accent-soft',
     subtle:
-      'border border-border-control bg-accent-soft text-accent-soft-text hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-accent-soft sb:text-accent-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
   neutral: {
     primary:
-      'border-0 bg-neutral-strong text-neutral-contrast hover:bg-neutral-strong-hover active:bg-neutral-strong-hover',
+      'sb:border-0 sb:bg-neutral-strong sb:text-neutral-contrast sb:hover:bg-neutral-strong-hover sb:active:bg-neutral-strong-hover',
     outline:
-      'border border-border-strong bg-transparent text-app-fg hover:bg-surface-muted active:bg-surface-muted',
-    ghost: 'border-0 bg-transparent text-app-fg hover:bg-surface-muted active:bg-surface-muted',
+      'sb:border sb:border-border-strong sb:bg-transparent sb:text-app-fg sb:hover:bg-surface-muted sb:active:bg-surface-muted',
+    ghost:
+      'sb:border-0 sb:bg-transparent sb:text-app-fg sb:hover:bg-surface-muted sb:active:bg-surface-muted',
     subtle:
-      'border border-border-control bg-surface-muted text-app-fg hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-surface-muted sb:text-app-fg sb:hover:bg-surface sb:active:bg-surface',
   },
   info: {
     primary:
-      'border-0 bg-info-strong text-info-contrast hover:bg-info-strong-hover active:bg-info-strong-hover',
+      'sb:border-0 sb:bg-info-strong sb:text-info-contrast sb:hover:bg-info-strong-hover sb:active:bg-info-strong-hover',
     outline:
-      'border border-info-soft-border bg-transparent text-info-soft-text hover:bg-info-soft active:bg-info-soft',
-    ghost: 'border-0 bg-transparent text-info-soft-text hover:bg-info-soft active:bg-info-soft',
+      'sb:border sb:border-info-soft-border sb:bg-transparent sb:text-info-soft-text sb:hover:bg-info-soft sb:active:bg-info-soft',
+    ghost:
+      'sb:border-0 sb:bg-transparent sb:text-info-soft-text sb:hover:bg-info-soft sb:active:bg-info-soft',
     subtle:
-      'border border-border-control bg-info-soft text-info-soft-text hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-info-soft sb:text-info-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
   success: {
     primary:
-      'border-0 bg-success-strong text-success-contrast hover:bg-success-strong-hover active:bg-success-strong-hover',
+      'sb:border-0 sb:bg-success-strong sb:text-success-contrast sb:hover:bg-success-strong-hover sb:active:bg-success-strong-hover',
     outline:
-      'border border-success-soft-border bg-transparent text-success-soft-text hover:bg-success-soft active:bg-success-soft',
+      'sb:border sb:border-success-soft-border sb:bg-transparent sb:text-success-soft-text sb:hover:bg-success-soft sb:active:bg-success-soft',
     ghost:
-      'border-0 bg-transparent text-success-soft-text hover:bg-success-soft active:bg-success-soft',
+      'sb:border-0 sb:bg-transparent sb:text-success-soft-text sb:hover:bg-success-soft sb:active:bg-success-soft',
     subtle:
-      'border border-border-control bg-success-soft text-success-soft-text hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-success-soft sb:text-success-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
   warning: {
     primary:
-      'border-0 bg-warning-strong text-warning-contrast hover:bg-warning-strong-hover active:bg-warning-strong-hover',
+      'sb:border-0 sb:bg-warning-strong sb:text-warning-contrast sb:hover:bg-warning-strong-hover sb:active:bg-warning-strong-hover',
     outline:
-      'border border-warning-soft-border bg-transparent text-warning-soft-text hover:bg-warning-soft active:bg-warning-soft',
+      'sb:border sb:border-warning-soft-border sb:bg-transparent sb:text-warning-soft-text sb:hover:bg-warning-soft sb:active:bg-warning-soft',
     ghost:
-      'border-0 bg-transparent text-warning-soft-text hover:bg-warning-soft active:bg-warning-soft',
+      'sb:border-0 sb:bg-transparent sb:text-warning-soft-text sb:hover:bg-warning-soft sb:active:bg-warning-soft',
     subtle:
-      'border border-border-control bg-warning-soft text-warning-soft-text hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-warning-soft sb:text-warning-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
   destructive: {
     primary:
-      'border-0 bg-destructive text-destructive-contrast hover:bg-destructive-hover active:bg-destructive-hover',
+      'sb:border-0 sb:bg-destructive sb:text-destructive-contrast sb:hover:bg-destructive-hover sb:active:bg-destructive-hover',
     outline:
-      'border border-destructive-soft-border bg-transparent text-destructive-soft-text hover:bg-destructive-soft active:bg-destructive-soft',
+      'sb:border sb:border-destructive-soft-border sb:bg-transparent sb:text-destructive-soft-text sb:hover:bg-destructive-soft sb:active:bg-destructive-soft',
     ghost:
-      'border-0 bg-transparent text-destructive-soft-text hover:bg-destructive-soft active:bg-destructive-soft',
+      'sb:border-0 sb:bg-transparent sb:text-destructive-soft-text sb:hover:bg-destructive-soft sb:active:bg-destructive-soft',
     subtle:
-      'border border-border-control bg-destructive-soft text-destructive-soft-text hover:bg-surface active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-destructive-soft sb:text-destructive-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
 };
 
@@ -308,7 +310,7 @@ export function buttonClass(options: ButtonOptions = {}): string {
     // Loading blocks interaction without the native `disabled` attribute (see file header), so the
     // pointer/cursor treatment `disabled:pointer-events-none` would otherwise give it is applied
     // explicitly here.
-    loading && 'pointer-events-none cursor-wait',
+    loading && 'sb:pointer-events-none sb:cursor-wait',
     extra
   );
 }
@@ -400,9 +402,9 @@ export function button(options: ButtonOptions = {}, ...children: unknown[]): Tem
   >
     ${
       loading
-        ? html`<span class="inline-flex items-center gap-2 opacity-0">${content}</span
+        ? html`<span class="sb:inline-flex sb:items-center sb:gap-2 sb:opacity-0">${content}</span
             ><span
-              class="absolute inset-0 inline-flex items-center justify-center"
+              class="sb:absolute sb:inset-0 sb:inline-flex sb:items-center sb:justify-center"
               aria-hidden="true"
               ><span class=${loadingSpinnerClass}></span
             ></span>`
@@ -452,7 +454,7 @@ export class ButtonElement extends /* @__PURE__ */ declaredElement(buttonDeclara
           tone: this.tone,
           variant: this.variant,
         }),
-        control.localName === 'a' && 'no-underline',
+        control.localName === 'a' && 'sb:no-underline',
         loading && authoredLoadingClass
       ),
     };

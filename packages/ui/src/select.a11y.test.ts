@@ -105,7 +105,7 @@ describe('select styling: roles, ARIA and custom states match the plain primitiv
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(content.hasCustomState('open')).toBe(true);
     expect(content.hidden).toBe(false);
-    expect(trigger.className).toContain('state-open:after:rotate-[225deg]');
+    expect(trigger.className).toContain('sb:state-open:after:rotate-[225deg]');
   });
 
   it('the selected item carries :state(selected), which draws the check mark', () => {
@@ -113,7 +113,7 @@ describe('select styling: roles, ARIA and custom states match the plain primitiv
     expect(items[1]!.hasCustomState('selected')).toBe(true);
     expect(items[1]!.getAttribute('aria-selected')).toBe('true');
     expect(items[0]!.hasCustomState('selected')).toBe(false);
-    expect(items[1]!.className).toContain('state-selected:before:border-r-2');
+    expect(items[1]!.className).toContain('sb:state-selected:before:border-r-2');
   });
 
   it('the keyboard highlight is the data-highlighted attribute the item mirrors', () => {
@@ -123,7 +123,7 @@ describe('select styling: roles, ARIA and custom states match the plain primitiv
     const highlighted = items.filter((item) => item.hasAttribute('data-highlighted'));
     expect(highlighted).toHaveLength(1);
     expect(trigger.getAttribute('aria-activedescendant')).toBe(highlighted[0]!.id);
-    expect(highlighted[0]!.className).toContain('data-[highlighted]:bg-accent-soft');
+    expect(highlighted[0]!.className).toContain('sb:data-[highlighted]:bg-accent-soft');
   });
 
   it('a highlighted disabled item carries both :state(disabled) and data-highlighted', () => {
@@ -138,7 +138,7 @@ describe('select styling: roles, ARIA and custom states match the plain primitiv
   it('a disabled Root or fieldset is :state(disabled) on the trigger', () => {
     const { trigger } = mount({ disabled: '' });
     expect(trigger.hasCustomState('disabled')).toBe(true);
-    expect(trigger.className).toContain('state-disabled:text-text-muted');
+    expect(trigger.className).toContain('sb:state-disabled:text-text-muted');
     const fieldset = document.createElement('fieldset');
     fieldset.disabled = true;
     document.body.append(fieldset);
@@ -150,7 +150,7 @@ describe('select styling: roles, ARIA and custom states match the plain primitiv
   it('an unselected trigger is :state(placeholder), which takes the soft colour', () => {
     const { items, trigger } = mount();
     expect(trigger.hasCustomState('placeholder')).toBe(true);
-    expect(trigger.className).toContain('state-placeholder:text-text-soft');
+    expect(trigger.className).toContain('sb:state-placeholder:text-text-soft');
     trigger.click();
     items[0]!.click();
     expect(trigger.hasCustomState('placeholder')).toBe(false);
@@ -162,7 +162,7 @@ describe('select styling: behaviour is the primitive’s', () => {
     const { root, trigger } = mount();
     const focusable = root.querySelectorAll('button, input, a[href], [tabindex]');
     expect(Array.from(focusable)).toEqual([trigger]);
-    expect(trigger.className).toContain('focus-visible:ring-focus');
+    expect(trigger.className).toContain('sb:focus-visible:ring-focus');
   });
 
   it('single: clicking an item selects it and closes', () => {

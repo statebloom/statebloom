@@ -29,9 +29,9 @@ function mount(tag: string, options: object): HTMLElement {
 function expectSixteenBelowMd(el: Element | null): void {
   expect(el).not.toBeNull();
   const classes = (el!.getAttribute('class') ?? '').split(/\s+/);
-  expect(classes).toContain('text-base');
-  expect(classes).toContain('md:text-sm');
-  expect(classes).not.toContain('text-sm');
+  expect(classes).toContain('sb:text-base');
+  expect(classes).toContain('sb:md:text-sm');
+  expect(classes).not.toContain('sb:text-sm');
 }
 
 describe('text-entry classes are 16px below md', () => {
@@ -54,8 +54,8 @@ describe('text-entry classes are 16px below md', () => {
     const classes = (
       mount('sb-otp-input', { label: 'Code' }).querySelector('input')!.getAttribute('class') ?? ''
     ).split(/\s+/);
-    expect(classes).toContain('text-base');
-    expect(classes).not.toContain('text-sm');
+    expect(classes).toContain('sb:text-base');
+    expect(classes).not.toContain('sb:text-sm');
   });
 
   it('the date picker trigger, the entry input and the range entry inputs', () => {

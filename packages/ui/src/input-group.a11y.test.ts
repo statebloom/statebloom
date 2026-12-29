@@ -257,6 +257,6 @@ describe('InputElement addons', () => {
     const span = el.querySelector('span:not([aria-hidden], [hidden])')!;
     expect(span.parentElement!.classList.contains(CONTROL_MIN_BLOCK_CLASS.md)).toBe(true);
     for (const node of [span, span.parentElement!])
-      expect(node.className).not.toMatch(/(?:^|\s)h-/);
+      expect(node.className).not.toMatch(/(?:^|\s)(?:sb:)?h-/);
   });
 });

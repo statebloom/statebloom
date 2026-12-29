@@ -234,9 +234,9 @@ describe('date-picker range typed entry — two fields, one canonical format', (
   it('styles endpoints off data-invalid, never aria-invalid, keeping the forced-colors affordance', async () => {
     const m = mountRange();
     for (const cls of [startField(m.el).className, endField(m.el).className]) {
-      expect(cls).toContain('data-[invalid]:border-2');
-      expect(cls).toContain('data-[invalid]:border-destructive');
-      expect(cls).toContain('forced-colors:data-[invalid]:border-dashed');
+      expect(cls).toContain('sb:data-[invalid]:border-2');
+      expect(cls).toContain('sb:data-[invalid]:border-destructive');
+      expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
       expect(cls).not.toContain('aria-[invalid');
     }
   });
@@ -521,7 +521,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     const hint = m.el.querySelector<HTMLElement>('[data-dp-hint]');
     expect(hint).not.toBeNull();
     expect(hint?.textContent).toContain('YYYY-MM-DD');
-    expect(hint?.className ?? '').not.toContain('sr-only');
+    expect(hint?.className ?? '').not.toContain('sb:sr-only');
     expect((m.start.getAttribute('aria-describedby') ?? '').split(' ')).toContain(hint?.id);
     expect((m.end.getAttribute('aria-describedby') ?? '').split(' ')).toContain(hint?.id);
   });
@@ -587,7 +587,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     const labelId = group?.getAttribute('aria-labelledby') ?? '';
     const label = m.el.querySelector(`#${labelId}`);
     expect(label?.textContent).toContain('Reporting window');
-    expect(label?.className ?? '').toContain('sr-only');
+    expect(label?.className ?? '').toContain('sb:sr-only');
   });
 
   it('disables both fields and the trigger when disabled', async () => {

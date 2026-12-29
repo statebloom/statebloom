@@ -93,13 +93,13 @@ export const section: GallerySection = {
     const country = signal('fr');
     const topics = signal<readonly string[]>(['security']);
     return html`<div class="sb-grid">
-      <p class="mt-4 mb-4">
+      <p class="sb:mt-4 sb:mb-4">
         The trigger shows the label of the chosen option in place of the text written in it. Its
         <code>textContent</code> stays that text, so read <code>value</code> of the
         <code>&lt;sb-select&gt;</code>.
       </p>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Single, with a disabled option</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single, with a disabled option</h3>
         <span id="select-country-label">Country</span>
         <sb-select
           class=${selectClass()}
@@ -120,7 +120,7 @@ export const section: GallerySection = {
         ${readout('Current value', () => country() || '(none)')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Multiple</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Multiple</h3>
         <span id="select-topics-label">Topics</span>
         <sb-select
           class=${selectClass()}
@@ -142,7 +142,7 @@ export const section: GallerySection = {
         ${readout('Current values', () => topics().join(', ') || '(none)')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Nothing selected</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Nothing selected</h3>
         <span id="select-region-label">Region</span>
         <sb-select class=${selectClass()} name="region">
           <sb-select-trigger
@@ -160,7 +160,7 @@ export const section: GallerySection = {
         </sb-select>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled</h3>
         <span id="select-plan-label">Plan</span>
         <sb-select class=${selectClass()} disabled name="plan" value="team">
           <sb-select-trigger aria-labelledby="select-plan-label" class=${selectTriggerClass()}
@@ -177,7 +177,7 @@ export const section: GallerySection = {
       ${SIZES.map(
         ([size, title]) =>
           html`<div class="sb-stack">
-            <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+            <h3 class="sb-heading sb:text-sm sb:text-text-muted">${title}</h3>
             <span id=${`select-size-${size}-label`}>Shirt size (${size})</span>
             <sb-select class=${selectClass()} name=${`size-${size}`} value="m">
               <sb-select-trigger

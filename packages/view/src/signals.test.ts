@@ -7,7 +7,6 @@ import {
   effect,
   getNodeName,
   inspectNode,
-  on,
   onCleanup,
   readonly,
   signal,
@@ -582,59 +581,6 @@ describe('readonly', () => {
   });
 });
 
-describe('on', () => {
-  it('re-runs only when a listed dep changes, not on an unrelated read inside fn', () => {
-    const dep = signal(1);
-    const other = signal('unrelated');
-    const calls: Array<{ input: number; prev: number | undefined }> = [];
-    effect(
-      on(dep, (input, prev) => {
-        other(); // read inside fn's body — must not become a tracked dependency
-        calls.push({ input, prev });
-      })
-    );
-    expect(calls).toEqual([{ input: 1, prev: undefined }]);
-
-    other.set('changed'); // not a listed dep: must not trigger a re-run
-    expect(calls).toEqual([{ input: 1, prev: undefined }]);
-
-    dep.set(2); // listed dep: must trigger a re-run
-    expect(calls).toEqual([
-      { input: 1, prev: undefined },
-      { input: 2, prev: 1 },
-    ]);
-  });
-
-  it('reads an array of deps in order and passes prevInput as an array', () => {
-    const a = signal(1);
-    const b = signal(10);
-    const calls: Array<{ input: readonly number[]; prev: readonly number[] | undefined }> = [];
-    effect(
-      on([a, b], (input, prev) => {
-        calls.push({ input, prev });
-      })
-    );
-    expect(calls).toEqual([{ input: [1, 10], prev: undefined }]);
-
-    a.set(2);
-    expect(calls).toEqual([
-      { input: [1, 10], prev: undefined },
-      { input: [2, 10], prev: [1, 10] },
-    ]);
-  });
-
-  it('defer:true skips exactly the first invocation, still establishing the dependency subscription', () => {
-    const dep = signal(1);
-    const spy = vi.fn();
-    effect(on(dep, spy, { defer: true }));
-    expect(spy).not.toHaveBeenCalled(); // first run suppressed
-
-    dep.set(2); // subscription was established despite the suppressed first call
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith(2, 1);
-  });
-});
-
 describe('equals option', () => {
   it('signal: default (no options) behavior is unchanged — Object.is semantics', () => {
     const a = signal(1);
@@ -795,31 +741,8 @@ describe('onCleanup (scope-general)', () => {
     expect(() => onCleanup(() => {})).toThrow();
   });
 
-  it('composes with on(): onCleanup() called from inside an on()-wrapped body attaches to the enclosing effect, and reads inside the body still stay untracked', () => {
-    // on() runs its callback via untrack() (to avoid over-tracking reads made in the body).
-    // onCleanup() inside an on()-wrapped body must still find the enclosing running effect rather
-    // than throw "outside a tracked scope".
-    const dep = signal(1);
-    const other = signal('unrelated');
-    const events: string[] = [];
-    effect(
-      on(dep, (input) => {
-        other(); // read inside the on()-wrapped body — must still not become a tracked dependency
-        onCleanup(() => events.push(`cleanup:${input}`));
-      })
-    );
-    expect(events).toEqual([]); // no re-run yet, nothing to clean up
-
-    expect(() => other.set('changed')).not.toThrow(); // not a listed dep: no re-run
-    expect(events).toEqual([]);
-
-    expect(() => dep.set(2)).not.toThrow(); // listed dep: re-runs, cleaning up the prior run
-    expect(events).toEqual(['cleanup:1']);
-  });
-
   it('a direct untrack() call inside a tracked scope still lets onCleanup() attach, both during and after the untrack() block', () => {
-    // Symmetric case to the on()+onCleanup() test above, using untrack() directly rather
-    // than through on(): "which reaction is this cleanup for" must resolve the same way whether
+    // "Which reaction is this cleanup for" must resolve the same way whether
     // onCleanup() is called from inside the untracked callback or from the tracked code around it.
     const a = signal(0);
     const events: string[] = [];
@@ -1445,24 +1368,6 @@ describe('computed recovering to its pre-error value', () => {
 });
 
 describe('direct-source writes made inside an effect run', () => {
-  it('on() normalization: the effect observes the clamped value it wrote', () => {
-    const count = signal(0);
-    const seen: number[] = [];
-    const dispose = effect(
-      on(count, (c) => {
-        seen.push(c);
-        if (c > 10) count.set(10);
-      })
-    );
-    try {
-      count.set(15);
-      expect(seen).toEqual([0, 15, 10]);
-      expect(count()).toBe(10);
-    } finally {
-      dispose();
-    }
-  });
-
   it('a plain effect that reads a signal then writes it under untrack() reruns to reflect the write', () => {
     const count = signal(0);
     const seen: number[] = [];
@@ -1485,12 +1390,11 @@ describe('direct-source writes made inside an effect run', () => {
   it('the in-run write is also observed when the effect is first created', () => {
     const count = signal(15);
     const seen: number[] = [];
-    const dispose = effect(
-      on(count, (c) => {
-        seen.push(c);
-        if (c > 10) count.set(10);
-      })
-    );
+    const dispose = effect(() => {
+      const c = count();
+      seen.push(c);
+      if (c > 10) untrack(() => count.set(10));
+    });
     try {
       expect(seen).toEqual([15, 10]);
     } finally {
@@ -1707,24 +1611,22 @@ describe('direct-source writes made inside an effect run', () => {
     const order: string[] = [];
     let stop: () => void = () => {};
     const disposers = [
-      effect(
-        on(count, (c) => {
-          order.push(`clamp:${c}`);
-          if (c > 10) count.set(10);
-        })
-      ),
+      effect(() => {
+        const c = count();
+        order.push(`clamp:${c}`);
+        if (c > 10) untrack(() => count.set(10));
+      }),
       effect(() => void order.push(`mirror:${count()}`)),
     ];
     const stopper = signal(0);
-    stop = effect(
-      on(stopper, (v) => {
-        order.push(`stopper:${v}`);
-        if (v === 1) {
-          stopper.set(2); // would normally requeue...
-          stop(); // ...but the effect disposes itself in the same run
-        }
-      })
-    );
+    stop = effect(() => {
+      const v = stopper();
+      order.push(`stopper:${v}`);
+      if (v === 1) {
+        untrack(() => stopper.set(2)); // would normally requeue...
+        stop(); // ...but the effect disposes itself in the same run
+      }
+    });
     disposers.push(() => stop());
     try {
       order.length = 0;

@@ -5,6 +5,7 @@
 // header, Left/Right/Home/End move between the headers that CSS does not hide, Enter or Space operates
 // one, and Arrow Down returns to the rows (the APG grid pattern). `aria-activedescendant` names the
 // focused header. Without a header to operate there are no listeners.
+import { listenPress } from './press-start.js';
 import { resolveTextDirection } from './text-direction.js';
 import { scrollActiveCellIntoView, scrollCellIntoView } from './vlist-cells.js';
 import { keymapAction } from './vlist-keymap.js';
@@ -202,18 +203,17 @@ function createHeaderRow<Row>(s: VListState<Row>): HeaderRow {
   };
 
   // Focus entering or leaving the grid, and a press on a row, all hand focus back to the rows.
-  const onPointerDown = (e: PointerEvent): void => {
-    if ((e.target as Element | null)?.closest?.('[data-rowindex]')) leave();
-  };
   container.addEventListener('keydown', onKeydown, true);
   container.addEventListener('focus', leave);
   container.addEventListener('blur', leave);
-  container.addEventListener('pointerdown', onPointerDown);
+  const stopPresses = listenPress(container, (e) => {
+    if ((e.target as Element | null)?.closest?.('[data-rowindex]')) leave();
+  });
   s.disposers.push(() => {
     container.removeEventListener('keydown', onKeydown, true);
     container.removeEventListener('focus', leave);
     container.removeEventListener('blur', leave);
-    container.removeEventListener('pointerdown', onPointerDown);
+    stopPresses();
   });
 
   return {

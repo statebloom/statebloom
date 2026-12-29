@@ -108,7 +108,7 @@ describe('InputElement a11y', () => {
     const input = inputOf(el);
     const cls = input.getAttribute('class') ?? '';
     expect(cls).toContain('h-20');
-    expect(cls).not.toContain('h-10');
+    expect(cls).not.toContain('sb:h-10');
   });
 
   // Invalid state gets a second, non-color channel: border width (1px to 2px) alongside the color
@@ -119,8 +119,8 @@ describe('InputElement a11y', () => {
     const el = mount({ errorMessage: 'Name is required', invalid: true });
     const input = inputOf(el);
     const cls = input.getAttribute('class') ?? '';
-    expect(cls).toContain('border-destructive');
-    expect(cls).toContain('border-2');
+    expect(cls).toContain('sb:border-destructive');
+    expect(cls).toContain('sb:border-2');
   });
 
   // border-2/border-destructive alone is still color+width, both of which forced-colors
@@ -133,8 +133,8 @@ describe('InputElement a11y', () => {
       mount({ errorMessage: 'Name is required', invalid: true })
     ).getAttribute('class');
     const validCls = inputOf(mount({ invalid: false })).getAttribute('class');
-    expect(invalidCls).toContain('forced-colors:border-dashed');
-    expect(validCls).not.toContain('forced-colors:border-dashed');
+    expect(invalidCls).toContain('sb:forced-colors:border-dashed');
+    expect(validCls).not.toContain('sb:forced-colors:border-dashed');
     expect(invalidCls).not.toContain('forced-color-adjust');
   });
 
@@ -142,8 +142,8 @@ describe('InputElement a11y', () => {
     const el = mount({ invalid: false });
     const input = inputOf(el);
     const cls = input.getAttribute('class') ?? '';
-    expect(cls).toContain('border-border-control');
-    expect(cls).not.toContain('border-2');
+    expect(cls).toContain('sb:border-border-control');
+    expect(cls).not.toContain('sb:border-2');
   });
 
   // Hint text: persistent help, visually associated via a dedicated <p>, and folded into
@@ -436,7 +436,7 @@ describe('InputElement — hideLabel', () => {
     const el = mount({ hideLabel: true, label: 'Search tasks' });
     const label = el.querySelector('label')!;
     const input = inputOf(el);
-    expect(label.className).toContain('sr-only');
+    expect(label.className).toContain('sb:sr-only');
     // Still a real, associated, non-empty label.
     expect(label.textContent?.trim()).toBe('Search tasks');
     expect(label.getAttribute('for')).toBe(input.id);
@@ -445,8 +445,8 @@ describe('InputElement — hideLabel', () => {
 
   it('leaves the visible-label default untouched when omitted', () => {
     const label = mount({ label: 'Full name' }).querySelector('label')!;
-    expect(label.className).toBe('text-sm font-semibold text-app-fg');
-    expect(label.className).not.toContain('sr-only');
+    expect(label.className).toBe('sb:text-sm sb:font-semibold sb:text-app-fg');
+    expect(label.className).not.toContain('sb:sr-only');
   });
 
   it('honours hideLabel on the ADDON path too, not just the bare-input path', () => {
@@ -456,14 +456,14 @@ describe('InputElement — hideLabel', () => {
       prefixAddon: { content: html`<span>@</span>`, kind: 'icon' },
     });
     const label = el.querySelector('label')!;
-    expect(label.className).toContain('sr-only');
+    expect(label.className).toContain('sb:sr-only');
     expect(label.getAttribute('for')).toBe(inputOf(el).id);
   });
 
   it('toggles back to the visible label when hideLabel is cleared on a live element', async () => {
     const el = mount({ hideLabel: true, label: 'Search tasks' });
     await update(el, { hideLabel: false });
-    expect(el.querySelector('label')!.className).not.toContain('sr-only');
+    expect(el.querySelector('label')!.className).not.toContain('sb:sr-only');
   });
 });
 

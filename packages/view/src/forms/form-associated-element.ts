@@ -12,6 +12,7 @@ import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { nameCheck } from '../name-check-gate.js';
 import { noValidateCheck } from '../native-validation-check.js';
+import { listenPress } from '../press-start.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -52,6 +53,9 @@ interface ShownIssue {
   readonly issue: FormSchemaIssue;
   readonly source: 'commit' | 'parse';
 }
+
+/** What ends a press. One that starts a drag of selected text ends in WebKit with `dragend` alone. */
+const PRESS_END_EVENTS = ['pointerup', 'pointercancel', 'dragend'] as const;
 
 /** A commit that failed without saying why. */
 const SAVE_FAILED: ShownIssue = { issue: { message: '', path: [] }, source: 'commit' };
@@ -322,15 +326,15 @@ function hasNativeValidity(element: HTMLElement): element is HTMLElement & Nativ
 // never under `--sb-target-min`.
 export const formClasses = {
   button:
-    'inline-flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] items-center justify-center rounded-control px-4 py-1 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--sb-surface)] disabled:pointer-events-none disabled:opacity-50',
+    'sb:inline-flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:items-center sb:justify-center sb:rounded-control sb:px-4 sb:py-1 sb:font-[family-name:inherit] sb:text-[length:inherit] sb:leading-[inherit] sb:font-medium sb:transition-colors sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-[color:var(--sb-focus-ring)] sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-[color:var(--sb-surface)] sb:disabled:pointer-events-none sb:disabled:opacity-50',
   buttonGhost:
-    'border-0 bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
+    'sb:border-0 sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)]',
   buttonOutline:
-    'border border-[color:var(--sb-border-strong)] bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
+    'sb:border sb:border-[color:var(--sb-border-strong)] sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)]',
   // Forced colors replace the fill with the button face, so a transparent border, which they paint,
   // is what keeps the button's shape.
   buttonPrimary:
-    'border border-transparent bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)]',
+    'sb:border sb:border-transparent sb:bg-[color:var(--sb-accent-strong)] sb:text-[color:var(--sb-accent-contrast)] sb:hover:bg-[color:var(--sb-accent-strong-hover)]',
   // The text color here must be `--sb-danger-soft-text` (ramp step 11), never `--sb-danger-strong`
   // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
   // `--sb-danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--sb-danger-soft`
@@ -342,32 +346,32 @@ export const formClasses = {
   // border stays `--sb-danger-strong`: a non-text pairing, so it keeps the error's visual prominence
   // without touching the readability guarantee.
   error:
-    'rounded-control border border-[color:var(--sb-danger-strong)] bg-[color:var(--sb-danger-soft)] p-3 text-sm text-[color:var(--sb-danger-soft-text)]',
-  help: 'text-xs text-[color:var(--sb-text-muted)]',
+    'sb:rounded-control sb:border sb:border-[color:var(--sb-danger-strong)] sb:bg-[color:var(--sb-danger-soft)] sb:p-3 sb:text-sm sb:text-[color:var(--sb-danger-soft-text)]',
+  help: 'sb:text-xs sb:text-[color:var(--sb-text-muted)]',
   input:
-    'font-[family-name:inherit] flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
-  invalid: 'border-[color:var(--sb-danger-strong)]',
+    'sb:font-[family-name:inherit] sb:flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:w-full sb:rounded-control sb:border sb:border-[color:var(--sb-border-control)] sb:bg-[color:var(--sb-surface)] sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm sb:text-[color:var(--sb-app-fg)] sb:placeholder:text-[color:var(--sb-text-soft)] sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-[color:var(--sb-focus-ring)] sb:disabled:cursor-not-allowed sb:disabled:opacity-50',
+  invalid: 'sb:border-[color:var(--sb-danger-strong)]',
   // The same visual treatment as `.invalid` above, but selector-gated rather than JS-toggled:
   // static in the class string, painted only while the browser's own `:user-invalid` matches
   // (post-interaction + currently invalid per native Constraint Validation, which
   // `applyValidityFromIssues`'s `setCustomValidity` mirroring keeps in sync with
   // `validationIssuesByField`; see that method). Tailwind 4 ships `user-invalid:` built in, so
   // no `@custom-variant` is needed (unlike `:state()`).
-  userInvalid: 'user-invalid:border-[color:var(--sb-danger-strong)]',
+  userInvalid: 'sb:user-invalid:border-[color:var(--sb-danger-strong)]',
   // The inline per-field message. Same `--sb-danger-soft-text` (ramp step 11) reasoning as `.error`
   // above: never `--sb-danger-strong`, a solid-action token with no readability guarantee as text.
   // Sized like `.help` (its non-error counterpart under a control) rather than like `.error`, which
   // is a boxed form-level banner.
-  invalidText: 'text-xs font-medium text-[color:var(--sb-danger-soft-text)]',
+  invalidText: 'sb:text-xs sb:font-medium sb:text-[color:var(--sb-danger-soft-text)]',
   // not-ui-text: utility classes
-  label: 'text-sm font-semibold text-[color:var(--sb-app-fg)]',
+  label: 'sb:text-sm sb:font-semibold sb:text-[color:var(--sb-app-fg)]',
   // An outline rather than `.input`'s ring, in the same width and colour: Safari (macOS WebKit) does
   // not paint `box-shadow` on a natively drawn `<select>`, so a ring left it with no focus indicator.
   // `h-*`, because WebKit gives such a `<select>` its own height whatever the minimum is.
   select:
-    'font-[family-name:inherit] flex h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] focus:outline-focus focus:outline-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'sb:font-[family-name:inherit] sb:flex sb:h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:w-full sb:rounded-control sb:border sb:border-[color:var(--sb-border-control)] sb:bg-[color:var(--sb-surface)] sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm sb:text-[color:var(--sb-app-fg)] sb:focus:outline-focus sb:focus:outline-[color:var(--sb-focus-ring)] sb:disabled:cursor-not-allowed sb:disabled:opacity-50',
   textarea:
-    'font-[family-name:inherit] flex min-h-27.5 w-full resize-y rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'sb:font-[family-name:inherit] sb:flex sb:min-h-27.5 sb:w-full sb:resize-y sb:rounded-control sb:border sb:border-[color:var(--sb-border-control)] sb:bg-[color:var(--sb-surface)] sb:px-3 sb:py-2 sb:text-base sb:md:text-sm sb:text-[color:var(--sb-app-fg)] sb:placeholder:text-[color:var(--sb-text-soft)] sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-[color:var(--sb-focus-ring)] sb:disabled:cursor-not-allowed sb:disabled:opacity-50',
 } as const;
 
 /**
@@ -427,6 +431,7 @@ export abstract class FormAssociatedElement<
   // ended yet (`null` when there is none). While it is set, a blur's validation render waits for the
   // press to end; see `onFocusOut`.
   private pressDocument: Document | null = null;
+  private stopPresses: (() => void) | undefined;
   // A blur of a live-validated field whose validation render is waiting for the press to end.
   private blurRefreshPending = false;
   // Properties written on the element before its class was registered (a lazy chunk, a late
@@ -614,10 +619,10 @@ export abstract class FormAssociatedElement<
     this.instanceMessages.connect();
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
     // via `liveValidatedFields()`). `focusout` bubbles (unlike `blur`), so one host listener covers
-    // every control. `pointerdown` and `click` time that blur's render around a mouse press (see
+    // every control. A press and `click` time that blur's render around a mouse press (see
     // `onFocusOut`).
     this.addEventListener('focusout', this.onFocusOut);
-    this.addEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses = listenPress(this, this.onPointerDown);
     this.addEventListener('click', this.flushBlurRefresh);
     this.requestRender();
   }
@@ -625,7 +630,7 @@ export abstract class FormAssociatedElement<
   public disconnectedCallback(): void {
     this.instanceMessages.disconnect();
     this.removeEventListener('focusout', this.onFocusOut);
-    this.removeEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses?.();
     this.removeEventListener('click', this.flushBlurRefresh);
     this.endPress();
     this.flushBlurRefresh();
@@ -829,21 +834,22 @@ export abstract class FormAssociatedElement<
     }
     this.endPress();
     this.pressDocument = this.ownerDocument;
-    this.pressDocument.addEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument.addEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument.addEventListener(type, this.onPressEnd, true);
+    }
   };
 
-  // The press ended. After `pointercancel` no click follows, so a waiting blur renders now. After
+  // The press ended. After `pointercancel` or `dragend` no click follows, so a waiting blur renders now. After
   // `pointerup` the engine dispatches `mouseup` and `click` in the same task, and that click (when it
   // lands inside this element) renders it; the timer covers a release that produces no click here.
   // An engine may run input before timers, so the timer can fire after the next press has begun: it
   // then leaves the render to that press.
-  private readonly onPressEnd = (event: PointerEvent): void => {
+  private readonly onPressEnd = (event: Event): void => {
     this.endPress();
     if (!this.blurRefreshPending) {
       return;
     }
-    if (event.type === 'pointercancel') {
+    if (event.type !== 'pointerup') {
       this.flushBlurRefresh();
       return;
     }
@@ -855,8 +861,9 @@ export abstract class FormAssociatedElement<
   };
 
   private endPress(): void {
-    this.pressDocument?.removeEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument?.removeEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument?.removeEventListener(type, this.onPressEnd, true);
+    }
     this.pressDocument = null;
   }
 

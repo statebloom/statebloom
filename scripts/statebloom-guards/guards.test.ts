@@ -68,7 +68,7 @@ describe('design-tokens', () => {
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');
   const ok = {
     'packages/ui/tokens.css': tokensCss,
-    'packages/ui/src/a.ts': "export const c = 'bg-success-soft z-overlay ms-2';\n",
+    'packages/ui/src/a.ts': "export const c = 'sb:bg-success-soft sb:z-overlay sb:ms-2';\n",
   };
 
   it('passes semantic utilities, comments that name a banned one, tag names and the icon registry', () => {
@@ -85,12 +85,12 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts': [
-        "export const z = 'z-base z-raised z-sticky md:z-overlay z-toast z-dev z-auto';",
-        "export const s = 'shadow-raised shadow-sticky shadow-overlay shadow-toast';",
-        "export const t = 'hover:shadow-md shadow-none shadow-accent-strong';",
+        "export const z = 'sb:z-base sb:z-raised sb:z-sticky sb:md:z-overlay sb:z-toast sb:z-dev sb:z-auto';",
+        "export const s = 'sb:shadow-raised sb:shadow-sticky sb:shadow-overlay sb:shadow-toast';",
+        "export const t = 'sb:hover:shadow-md sb:shadow-none sb:shadow-accent-strong';",
         "export const css = 'z-index: 1; box-shadow: none';",
         "export const style = { 'z-index': '1' };",
-        "export const f = 'drop-shadow-md inset-shadow-sm';",
+        "export const f = 'sb:drop-shadow-md sb:inset-shadow-sm';",
         '',
       ].join('\n'),
       // Test files do not ship and are not compiled into styles.css.
@@ -102,9 +102,9 @@ describe('design-tokens', () => {
   });
 
   it.each([
-    ['a layer tier', 'z-foo'],
-    ['a layer tier behind a variant', 'md:z-foo'],
-    ['an elevation token', 'shadow-foo'],
+    ['a layer tier', 'sb:z-foo'],
+    ['a layer tier behind a variant', 'sb:md:z-foo'],
+    ['an elevation token', 'sb:shadow-foo'],
   ])('fails on %s with no theme key (%s)', (_, cls) => {
     const rel = 'packages/view/src/x.ts';
     const root = fixture({ ...ok, [rel]: `export const a = 1;\nexport const c = '${cls} p-2';\n` });
@@ -170,9 +170,9 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts':
-        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--sb-focus-ring)] " +
-        'ring-offset-2 group-focus-within:outline-focus ' +
-        "forced-colors:aria-expanded:outline-2 bg-overlay';\n",
+        "export const c = 'sb:focus-visible:ring-focus sb:focus:ring-[color:var(--sb-focus-ring)] " +
+        'sb:ring-offset-2 sb:group-focus-within/sb:outline-focus ' +
+        "sb:forced-colors:aria-expanded:outline-2 sb:bg-overlay';\n",
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);
   });
@@ -216,6 +216,8 @@ describe('design-tokens', () => {
     ['design-token-inline-svg', 'packages/ui/src/x.ts', 'export const s = `<svg>`;\n'],
     ['design-token-z-index', 'packages/ui/src/x.ts', "export const c = 'z-[100]';\n"],
     ['design-token-logical-properties', 'packages/ui/src/x.ts', "export const c = 'ml-2';\n"],
+    ['design-token-class-prefix', 'packages/ui/src/x.ts', "export const c = 'px-4';\n"],
+    ['design-token-class-prefix', 'packages/view/src/x.ts', 'html`<b class="flex p-2">`;\n'],
   ])('fails on a planted %s violation', (id, rel, content) => {
     const result = guard('design-tokens', ['--root', fixture({ ...ok, [rel]: content })]);
     expect(result.status).toBe(1);

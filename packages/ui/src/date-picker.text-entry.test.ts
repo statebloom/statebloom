@@ -185,7 +185,7 @@ describe('date-picker typed entry — format hint', () => {
     expect(hint).not.toBeNull();
     expect(hint?.textContent).toContain('YYYY-MM-DD');
     // Visible, not sr-only — the format has to be readable before typing starts.
-    expect(hint?.className ?? '').not.toContain('sr-only');
+    expect(hint?.className ?? '').not.toContain('sb:sr-only');
     expect(input.getAttribute('aria-describedby') ?? '').toContain(hint?.id ?? 'missing');
   });
 
@@ -325,9 +325,9 @@ describe('date-picker typed entry — validity styling seam (ADR-0008)', () => {
   it('styles the entry field off data-invalid, never aria-invalid, and keeps the forced-colors affordance', () => {
     const { input } = mountEntry();
     const cls = input.className;
-    expect(cls).toContain('data-[invalid]:border-2');
-    expect(cls).toContain('data-[invalid]:border-destructive');
-    expect(cls).toContain('forced-colors:data-[invalid]:border-dashed');
+    expect(cls).toContain('sb:data-[invalid]:border-2');
+    expect(cls).toContain('sb:data-[invalid]:border-destructive');
+    expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
     expect(cls).not.toContain('aria-[invalid');
   });
 });
@@ -483,7 +483,7 @@ describe('date-picker typed entry — keyboard traversal and focus return', () =
     const label = el.querySelector('label');
     expect(label?.textContent).toContain('Checkpoint date');
     expect(label).toHaveAttribute('for', input.id);
-    expect(label?.className ?? '').toContain('sr-only');
+    expect(label?.className ?? '').toContain('sb:sr-only');
   });
 });
 

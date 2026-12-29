@@ -80,7 +80,7 @@ export function ownFieldLabel(
         ? nothing
         : fieldLabel({
             // Never `hidden`, which would take it out of the accessibility tree.
-            class: hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg',
+            class: hideLabel ? visuallyHiddenClass() : 'sb:text-sm sb:font-semibold sb:text-app-fg',
             for: id,
             label,
             required,
@@ -102,7 +102,10 @@ export function errorDescription(id: string, message: string): TemplateResult {
  * control's `aria-describedby` points at. */
 export function fieldErrorMessage(id: string, message: string, extraClass = ''): TemplateResult {
   return html`${errorDescription(id, message)}
-    <p class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
+    <p
+      class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text ${extraClass}"
+      role="alert"
+    >
       ${message}
     </p>`;
 }
@@ -130,7 +133,7 @@ export function fieldNotes(
     content: html`${
       hintId === undefined
         ? nothing
-        : html`<p class="mt-1 mb-0 text-xs text-text-muted" id=${hintId}>${hint}</p>`
+        : html`<p class="sb:mt-1 sb:mb-0 sb:text-xs sb:text-text-muted" id=${hintId}>${hint}</p>`
     }${errorId === undefined ? nothing : fieldErrorMessage(errorId, errorMessage!)}`,
     errorId,
     hintId,

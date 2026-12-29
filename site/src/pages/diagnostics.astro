@@ -467,8 +467,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     Signals, computeds and effects form a graph that StateBloom settles in order. A
     <code>ReactiveCycleError</code> means a reaction touched itself while it was running: an
     <code>effect()</code> that writes a signal it also reads, a <code>computed()</code> that reads
-    itself (directly, or through other computeds), a <code>reducerSignal</code> whose reducer
-    dispatches from inside its own <code>apply()</code>, or two effects that keep writing each other's
+    itself (directly, or through other computeds), or two effects that keep writing each other's
     inputs so the graph is still unsettled after 10,000 rounds. The graph has no defined result for any
     of these, so it throws instead of running once silently or overflowing the stack. The error is
     thrown in every build.

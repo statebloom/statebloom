@@ -59,6 +59,7 @@ import { cn } from './cn.js';
 import { defaultLargeStep, denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { startsPress } from './press-start.js';
 import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
 /** A single tick mark rendered along the track at `value` (as a percentage of `min..max`), with an
@@ -74,7 +75,7 @@ const sliderText: MessageSource<SliderMessages> = /* @__PURE__ */ messageSource(
 
 /** What `<sb-slider>` and `slider()` take. */
 export const sliderDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible label of the slider, and its name. */
     label: { type: 'string' },
@@ -181,9 +182,9 @@ const rangeThumbName = (
 // Forced colors replace backgrounds, so the track and range take SystemColors as `progress()` does:
 // an outline for the track's extent (a border would eat into the 8px track), `Highlight` for the range.
 const trackBase =
-  "relative my-[calc((var(--sb-target-min,24px)-24px)/2)] flex h-2 w-full cursor-pointer touch-pan-y items-center rounded-full bg-[color:var(--sb-surface-muted)] before:absolute before:inset-x-0 before:inset-y-[calc((100%-var(--sb-target-min,24px))/2)] before:content-[''] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]";
+  "sb:relative sb:my-[calc((var(--sb-target-min,24px)-24px)/2)] sb:flex sb:h-2 sb:w-full sb:cursor-pointer sb:touch-pan-y sb:items-center sb:rounded-full sb:bg-[color:var(--sb-surface-muted)] sb:before:absolute sb:before:inset-x-0 sb:before:inset-y-[calc((100%-var(--sb-target-min,24px))/2)] sb:before:content-[''] sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50 sb:forced-colors:bg-[Canvas] sb:forced-colors:outline sb:forced-colors:outline-1 sb:forced-colors:[outline-color:CanvasText]";
 const rangeBase =
-  'absolute h-full rounded-full bg-[color:var(--sb-accent-strong)] forced-colors:bg-[Highlight]';
+  'sb:absolute sb:h-full sb:rounded-full sb:bg-[color:var(--sb-accent-strong)] sb:forced-colors:bg-[Highlight]';
 // `forced-colors:data-[dragging]:…`: `data-dragging`'s other visual signal is `cursor-grabbing`, a
 // real channel (cursor shape is never color-adjusted), but a mid-drag pointer is often occluded by
 // the pointer itself, and it conveys nothing to a user who checks the thumb after releasing focus, or
@@ -199,17 +200,17 @@ const rangeBase =
 // instead of relying on stylesheet order. Nothing else sets `translate-x` on these three boxes,
 // unlike `switch.ts`'s thumb, which does not use this idiom because its
 // `group-data-[state=on]:translate-x-*` would be a rival.
-const thumbBase = `absolute h-6 min-w-[24px] w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 cursor-grab rounded-full border border-border-control bg-surface shadow focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:cursor-grabbing forced-colors:data-[dragging]:outline forced-colors:data-[dragging]:outline-2 forced-colors:data-[dragging]:[outline-color:Highlight]`;
+const thumbBase = `sb:absolute sb:h-6 sb:min-w-[24px] sb:w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:cursor-grab sb:rounded-full sb:border sb:border-border-control sb:bg-surface sb:shadow sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[dragging]:cursor-grabbing sb:forced-colors:data-[dragging]:outline sb:forced-colors:data-[dragging]:outline-2 sb:forced-colors:data-[dragging]:[outline-color:Highlight]`;
 // `-translate-y-1/2` stays physical and unpaired: the BLOCK axis is not mirrored by `direction`.
 const markBase =
-  'absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 -translate-y-1/2 rounded-full border border-border-control bg-surface';
+  'sb:absolute sb:top-1/2 sb:h-1.5 sb:w-1.5 sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:-translate-y-1/2 sb:rounded-full sb:border sb:border-border-control sb:bg-surface';
 const markLabelBase =
-  'absolute top-4 start-1/2 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 whitespace-nowrap text-xs text-text-muted';
+  'sb:absolute sb:top-4 sb:start-1/2 sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:whitespace-nowrap sb:text-xs sb:text-text-muted';
 
 // A range input the author wrote keeps the browser's own track and thumb, in the accent color: CSS has no
 // selector for the filled part of the track in Chromium and WebKit. Its focus indicator is an outline:
 // WebKit draws no `box-shadow`, so no ring, on a control with its native appearance.
-const authoredSliderClass = `m-0 block h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus-visible:outline-focus focus-visible:outline-focus-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50`;
+const authoredSliderClass = `sb:m-0 sb:block sb:h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:w-full sb:cursor-pointer sb:rounded-full sb:accent-[var(--sb-accent-strong)] sb:focus-visible:outline-focus sb:focus-visible:outline-focus-ring sb:focus-visible:outline-offset-2 sb:disabled:cursor-not-allowed sb:disabled:opacity-50`;
 
 /** One thumb, as the template needs it. */
 interface Thumb {
@@ -349,7 +350,7 @@ export class SliderElement
       attributes: { 'aria-valuetext': this.#textOf(value!, 0) },
       class: cn(authoredSliderClass, this.rootClass),
       describedBy: [this.describedby],
-      labelClass: 'block text-sm font-semibold text-app-fg',
+      labelClass: 'sb:block sb:text-sm sb:font-semibold sb:text-app-fg',
     };
   }
 
@@ -522,7 +523,17 @@ export class SliderElement
     }
   };
 
+  /** Only for a press that began with a `pointermove` ({@link startsPress}): a prevented `pointerdown` has
+   * no `mousedown`. */
+  readonly #onMouseDown = (event: MouseEvent): void => {
+    if (this.#pointer !== null) event.preventDefault();
+  };
+
   readonly #onPointerMove = (event: PointerEvent): void => {
+    if (this.#pointer === null && startsPress(event)) {
+      this.#onPointerDown(event);
+      return;
+    }
     // A hover move with no gesture must not force a layout read.
     if (event.pointerId !== this.#pointer) return;
     const raw = this.#valueFromClientX(event.clientX);
@@ -563,7 +574,11 @@ export class SliderElement
     const { marks, max, min } = this;
     if (!marks || marks.length === 0) return nothing;
     return html`
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0" data-slider-marks>
+      <div
+        aria-hidden="true"
+        class="sb:pointer-events-none sb:absolute sb:inset-0"
+        data-slider-marks
+      >
         ${marks.map(
           (mark) => html`
             <div
@@ -646,7 +661,7 @@ export class SliderElement
         labelId === undefined
           ? nothing
           : html`<label
-              class=${hideLabel ? visuallyHiddenClass() : 'mb-[calc((var(--sb-target-min,24px)-var(--spacing)*2)/2)] block text-sm font-semibold text-app-fg'}
+              class=${hideLabel ? visuallyHiddenClass() : 'sb:mb-[calc((var(--sb-target-min,24px)-var(--spacing)*2)/2)] sb:block sb:text-sm sb:font-semibold sb:text-app-fg'}
               id=${labelId}
               @click=${this.#onLabelClick}
               >${label}</label
@@ -656,6 +671,7 @@ export class SliderElement
         class=${cn(trackBase, this.rootClass)}
         data-slider-track
         ?data-disabled=${this.isDisabled()}
+        @mousedown=${this.#onMouseDown}
         @pointercancel=${this.#onPointerUp}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}

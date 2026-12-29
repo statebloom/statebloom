@@ -133,11 +133,11 @@ describe('DatePickerElement a11y', () => {
   it('styles the invalid trigger off data-invalid, never aria-invalid, and keeps the forced-colors affordance', () => {
     const { trigger } = mount({ invalid: true });
     const cls = trigger.className;
-    expect(cls).toContain('data-[invalid]:border-destructive');
+    expect(cls).toContain('sb:data-[invalid]:border-destructive');
     // `border-destructive` vs. `border-border-control` is a colour-only distinction and both
     // collapse to the same border colour under forced colours. `border-style` is never
     // colour-adjusted, so the dashed border is what carries the invalid state there.
-    expect(cls).toContain('forced-colors:data-[invalid]:border-dashed');
+    expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
     // No ARIA attribute is used as a styling hook.
     expect(cls).not.toContain('aria-[invalid');
   });
@@ -366,7 +366,9 @@ describe('DatePickerElement a11y', () => {
     expect(el.querySelector('h2')?.textContent?.toLowerCase()).toContain('junio');
     // es-ES is a Monday-first locale, so the first column header's full (sr-only) name is Monday.
     const firstHeader = el.querySelector('[role="columnheader"]');
-    expect(firstHeader?.querySelector('.sr-only')?.textContent?.toLowerCase()).toBe('lunes');
+    expect(firstHeader?.querySelector(String.raw`.sb\:sr-only`)?.textContent?.toLowerCase()).toBe(
+      'lunes'
+    );
   });
 
   // `data-[today]` carries a neutral inset-boundary indicator that must never compete with
@@ -391,9 +393,9 @@ describe('DatePickerElement a11y', () => {
       // Every cell shares one static class string; both mechanisms must be present in it, gated behind
       // their own `data-[…]:` variant so the two never resolve to the same CSS property/slot.
       const anyCell = dayCell(el, '2020-03-15');
-      expect(anyCell.className).toContain('data-[today]:border');
-      expect(anyCell.className).toContain('data-[today]:border-border-control');
-      expect(anyCell.className).toContain('data-[selected]:bg-[color:var(--sb-accent-strong)]');
+      expect(anyCell.className).toContain('sb:data-[today]:border');
+      expect(anyCell.className).toContain('sb:data-[today]:border-border-control');
+      expect(anyCell.className).toContain('sb:data-[selected]:bg-[color:var(--sb-accent-strong)]');
     });
 
     // `data-[selected]`'s only signal is `bg-[color:var(--sb-accent-strong)]`, which
@@ -405,7 +407,7 @@ describe('DatePickerElement a11y', () => {
       trigger.click();
       await taskEnd();
       const cls = dayCell(el, '2020-03-15').className;
-      expect(cls).toContain('forced-colors:data-[selected]:outline');
+      expect(cls).toContain('sb:forced-colors:data-[selected]:outline');
       expect(cls).toContain('[outline-color:Highlight]');
       expect(cls).not.toMatch(/forced-colors:data-\[today\]/);
       expect(cls).not.toContain('forced-color-adjust');
