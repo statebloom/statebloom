@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineElement, effect, signal, tag, type Dispose } from '@statebloom/view';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 const PANEL_TAG = tag('signal-graph-panel');
 // Registered by `installStatebloomDevtools()` at call time; mounted directly here.

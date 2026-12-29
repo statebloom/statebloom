@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import type { InspectionSnapshot, StoreHandle } from '@statebloom/store';
 import { storeSourceFromHandle } from './store-source.js';
-import { InspectorElement } from './InspectorElement.js';
+import { InspectorElement } from './inspector.js';
 
 defineElement(tag('inspector'), InspectorElement);
 

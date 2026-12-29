@@ -26,10 +26,10 @@ import { isProductionEnvironment } from './environment.js';
 import { addSnapshotSources } from './snapshot-source.js';
 import type { StoreSource } from './store-source.js';
 import type { IntentLogSource } from './intent-log-source.js';
-import { InspectorElement } from './InspectorElement.js';
-import { RenderHudElement } from './RenderHudElement.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+import { InspectorElement } from './inspector.js';
+import { RenderHudElement } from './render-hud.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 export interface InstallStatebloomDevtoolsOptions {
   /**

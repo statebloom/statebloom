@@ -769,7 +769,7 @@ a state the gallery shows that can no longer be seen. Unit tests check the class
 StateBloom has two component shapes, and each carries its forced-colors rules differently:
 
 - **`@statebloom/ui` primitives that bake in their own default look** (`input.ts`, `slider.ts`,
-  `date-picker.ts`, `badge.ts`, `card.ts`, `errorState.ts`, and `@statebloom/view`'s
+  `date-picker.ts`, `badge.ts`, `card.ts`, `error-state.ts`, and `@statebloom/view`'s
   `toaster-element.ts`) carry their `forced-colors:` Tailwind classes **inline, in the same class
   string as the state they extend** — co-located with the normal-mode styling, and shipped in the
   package's own `dist/*.js` output. An adopter therefore gets forced-colors support without writing a

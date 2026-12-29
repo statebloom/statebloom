@@ -1,9 +1,9 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
-import { InspectorElement } from './InspectorElement.js';
-import { RenderHudElement } from './RenderHudElement.js';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+import { InspectorElement } from './inspector.js';
+import { RenderHudElement } from './render-hud.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 defineElement(tag('inspector'), InspectorElement);
 defineElement(tag('signal-graph-panel'), SignalGraphPanelElement);

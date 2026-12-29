@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createMemoryNavigator } from './navigator.js';
-import { bindUrlCodec, urlCodec, type UrlStateNavigator } from './urlCodec.js';
+import { bindUrlCodec, urlCodec, type UrlStateNavigator } from './url-codec.js';
 
 interface SampleState {
   q: string | null;

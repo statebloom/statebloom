@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html, render } from '@statebloom/view';
 import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
-import { emptyState, emptyStateClass } from './emptyState.js';
+import { emptyState, emptyStateClass } from './empty-state.js';
 
 let container: HTMLDivElement;
 

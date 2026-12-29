@@ -3,7 +3,7 @@
 // a consuming application typically needs.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@statebloom/view';
-import { errorState, errorStateClass } from './errorState.js';
+import { errorState, errorStateClass } from './error-state.js';
 
 let container: HTMLDivElement;
 
@@ -60,7 +60,7 @@ describe('errorStateClass — layout mapping (bridged @theme utilities only, dan
   });
 });
 
-// Recovery actions. See packages/ui/DESIGN.md, "errorState.ts", for the AC1/AC2/AC5 reasoning (typed action
+// Recovery actions. See packages/ui/DESIGN.md, "error-state.ts", for the AC1/AC2/AC5 reasoning (typed action
 // labels vs. arbitrary markup, `actionPending` ownership, `disabled` vs. `aria-disabled`, and the
 // `role="alert"` re-announcement analysis).
 describe('errorState — message-only stays supported', () => {

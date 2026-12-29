@@ -95,7 +95,7 @@
     "reason": "Says that a component was not tested."
   },
   {
-    "file": "packages/ui/src/emptyState.ts",
+    "file": "packages/ui/src/empty-state.ts",
     "text": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text.",
     "reason": "Says what an option writes to the live region."
   },

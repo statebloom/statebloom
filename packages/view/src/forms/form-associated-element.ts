@@ -342,7 +342,7 @@ export const formClasses = {
   // on step 3 is asserted >= 4.5:1 in light, dark, high-contrast, dark-high-contrast and the four
   // Catppuccin flavors by
   // `packages/ui/src/catppuccin-contrast.node.test.ts` and measures 6.09:1 in the default theme;
-  // `field.ts` and `errorState.ts` use the same pairing. The
+  // `field.ts` and `error-state.ts` use the same pairing. The
   // border stays `--sb-danger-strong`: a non-text pairing, so it keeps the error's visual prominence
   // without touching the readability guarantee.
   error:

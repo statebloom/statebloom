@@ -25,7 +25,7 @@ import {
   type LocalStore,
   type StoreHandle,
 } from '@statebloom/store';
-import { createInspectionStore } from './createInspectionStore.js';
+import { createInspectionStore } from './create-inspection-store.js';
 import type { StoreSource } from './store-source.js';
 
 /**

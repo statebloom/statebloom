@@ -9,7 +9,7 @@
 // `installStatebloomDevtools`, so the whole subtree is tree-shaken from production. Pure consumer
 // of the redacted metrics registry — no PII, no store access, no React.
 //
-// Standalone (not folded into InspectorElement.ts): the inspector is a large, a11y-tested dialog on
+// Standalone (not folded into inspector.ts): the inspector is a large, a11y-tested dialog on
 // the ⌥⇧I hotkey; the HUD is a distinct, always-corner meter on its own ⌥⇧P hotkey. Keeping it
 // separate keeps each dev tool independently tree-shakeable and store-independent — the HUD needs no
 // `StoreSource`, so it stays enableable with no store at all.

@@ -26,7 +26,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const navigatorPath = resolve(here, 'navigator.ts');
-const urlCodecPath = resolve(here, 'urlCodec.ts');
+const urlCodecPath = resolve(here, 'url-codec.ts');
 
 const entry = `
 import { createHistoryNavigator, createNavigationApiNavigator } from ${JSON.stringify(navigatorPath)};
@@ -308,7 +308,7 @@ describe('history entry state in a real browser', () => {
     '%s keeps a clone of the state through a bound canonicalize and replace update',
     async (factory) => {
       const states = await page.evaluate(async (name) => {
-        type Under = typeof import('./navigator.js') & typeof import('./urlCodec.js');
+        type Under = typeof import('./navigator.js') & typeof import('./url-codec.js');
         const under = (globalThis as unknown as { routerUnderTest: Under }).routerUnderTest;
         const nav = under[name]();
         const bound = under.bindUrlCodec(
@@ -349,7 +349,7 @@ describe('history entry state in a real browser', () => {
   );
 });
 
-type Under = typeof import('./navigator.js') & typeof import('./urlCodec.js');
+type Under = typeof import('./navigator.js') & typeof import('./url-codec.js');
 const DOM_NAVIGATORS = ['createHistoryNavigator', 'createNavigationApiNavigator'] as const;
 
 it.each(DOM_NAVIGATORS)(
@@ -585,7 +585,9 @@ async function installCodec(): Promise<void> {
   });
 }
 type WithCodec = {
-  codecFor(nav: import('./urlCodec.js').UrlStateNavigator): import('./urlCodec.js').BoundUrlState<{
+  codecFor(
+    nav: import('./url-codec.js').UrlStateNavigator
+  ): import('./url-codec.js').BoundUrlState<{
     q: string;
   }>;
 };
@@ -805,10 +807,10 @@ describe('focus across a navigation, in a real browser', () => {
 
 /** The part of the bundled router these tests drive. */
 interface RouterUnderTest {
-  bindUrlCodec: typeof import('./urlCodec.js').bindUrlCodec;
+  bindUrlCodec: typeof import('./url-codec.js').bindUrlCodec;
   createHistoryNavigator: typeof import('./navigator.js').createHistoryNavigator;
   createNavigationApiNavigator: typeof import('./navigator.js').createNavigationApiNavigator;
-  urlCodec: typeof import('./urlCodec.js').urlCodec;
+  urlCodec: typeof import('./url-codec.js').urlCodec;
 }
 
 describe('bindUrlCodec on a path that starts with two slashes, in a real browser', () => {

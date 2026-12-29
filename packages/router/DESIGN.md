@@ -47,7 +47,7 @@ A page load is not a route change. Taking focus away from the start of the docum
 hostile to the user, and announcing the view the user just opened is noise. A fresh document does
 need its title, so the first `apply()` writes only that.
 
-## sameOrigin.ts
+## same-origin.ts
 
 The consumer contract is in the README's
 [Resolving a navigation target](./README.md#resolving-a-navigation-target) section.

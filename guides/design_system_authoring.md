@@ -1222,7 +1222,7 @@ before the overrides is not reported and one that the overrides cause is. Nothin
 
 ## 5i. ErrorState recovery actions, and when to use which failure surface
 
-`errorState()` (`packages/ui/src/errorState.ts`) takes an optional typed `action`/`secondaryAction`
+`errorState()` (`packages/ui/src/error-state.ts`) takes an optional typed `action`/`secondaryAction`
 pair so a recoverable failure is not automatically a dead end. This section answers the two
 questions that recur every time a failure path is added: does this belong in `errorState()` at all,
 and if so, does it need an action.
@@ -1263,7 +1263,7 @@ primary (rendered `button({ variant: 'primary', tone: 'neutral' })`, e.g. Retry)
 navigation); two NAMED fields, never an array, so the maximum count (one of each) and the visual/
 keyboard hierarchy (primary before secondary) are enforced by the type at every call site.
 This deliberately diverges from `emptyState`'s `action`
-(`./emptyState.ts`), which stays an arbitrary `TemplateResult` slot: an empty state's single CTA has
+(`./empty-state.ts`), which stays an arbitrary `TemplateResult` slot: an empty state's single CTA has
 no pending/duplicate-activation contract to enforce, so a raw slot costs nothing there. `errorState`'s
 actions do carry that contract (below), which is exactly the case a typed object earns its keep.
 
@@ -1279,7 +1279,7 @@ spinner overlay is `aria-hidden` and the original label text stays in the DOM (o
 so a `pending` transition never blanks the error message and never re-announces the container's
 `role="alert"` live region (ARIA's `aria-relevant` default of `"additions text"` excludes attribute
 changes, and the spinner addition is itself `aria-hidden` and therefore ARIA-irrelevant): see
-packages/ui/DESIGN.md, "errorState.ts", for the full walkthrough. This is also why an action's `label` must stay
+packages/ui/DESIGN.md, "error-state.ts", for the full walkthrough. This is also why an action's `label` must stay
 constant across the `pending` transition rather than switching to "Retrying…" text: a genuine text
 change inside `role="alert"` **is** relevant by default and would re-speak the whole region.
 

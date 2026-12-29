@@ -1,7 +1,7 @@
 import { createPath, parsePath, type Location } from './location.js';
 import { shouldInterceptNavigateEvent } from './intercept.js';
-import { PLACEHOLDER_ORIGIN, resolveSameOrigin } from './sameOrigin.js';
-import { focusTransiently } from './transientFocus.js';
+import { PLACEHOLDER_ORIGIN, resolveSameOrigin } from './same-origin.js';
+import { focusTransiently } from './transient-focus.js';
 
 /** Options of {@link RouterNavigator.navigate}. */
 export interface NavigateOptions {

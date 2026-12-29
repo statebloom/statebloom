@@ -32,14 +32,14 @@ export {
 // A caller wires an installation's `StoreSource`/`IntentLogSource` by assigning it directly onto the
 // element instance (`storeSource`/`source`) before appending it; there is no module-level singleton
 // to import (see `store-source.ts`'s header for the rationale).
-export { InspectorElement } from './InspectorElement.js';
-export { RenderHudElement } from './RenderHudElement.js';
-export { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
-export { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+export { InspectorElement } from './inspector.js';
+export { RenderHudElement } from './render-hud.js';
+export { TimeTravelPanelElement } from './time-travel-panel.js';
+export { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 // ── Inspection poller (the inspector's redacted-snapshot adapter) ────────────
 export {
   createInspectionStore,
   type InspectionStore,
   type InspectionStoreOptions,
-} from './createInspectionStore.js';
+} from './create-inspection-store.js';

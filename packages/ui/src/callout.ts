@@ -34,7 +34,7 @@ import { announcesContent } from './announce-content.js';
 import { button } from './button.js';
 import { calloutGlyph } from './callout-icons.js';
 import { cn } from './cn.js';
-import type { EmptyStateHeadingLevel } from './emptyState.js';
+import type { EmptyStateHeadingLevel } from './empty-state.js';
 import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 import type { CalloutMessages } from './messages.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';

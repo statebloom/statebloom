@@ -17,8 +17,8 @@ import { badgeClass } from './badge.js';
 import { buttonClass } from './button.js';
 import { cardClass } from './card.js';
 import { cn } from './cn.js';
-import { emptyStateClass } from './emptyState.js';
-import { errorStateClass } from './errorState.js';
+import { emptyStateClass } from './empty-state.js';
+import { errorStateClass } from './error-state.js';
 import { skeletonClass } from './skeleton.js';
 import { spinnerClass } from './spinner.js';
 

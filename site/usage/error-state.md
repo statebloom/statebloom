@@ -3,7 +3,7 @@
 ```
 
 ```ts
-import { defineErrorState } from '@statebloom/ui/errorState';
+import { defineErrorState } from '@statebloom/ui/error-state';
 
 defineErrorState(); // registers <sb-error-state>
 

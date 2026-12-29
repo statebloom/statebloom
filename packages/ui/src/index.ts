@@ -42,8 +42,8 @@ export * from './card.js';
 // header) and a container-query two-column reflow. No `tone` axis: it is pure structure, like
 // `item.ts`.
 export * from './data-list.js';
-export * from './emptyState.js';
-export * from './errorState.js';
+export * from './empty-state.js';
+export * from './error-state.js';
 // List-row primitive.
 export * from './item.js';
 export * from './pagination.js';

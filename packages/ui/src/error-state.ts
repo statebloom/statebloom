@@ -1,7 +1,7 @@
 // ErrorState primitive: a stateless lit-html template function, `errorState(opts) =>
 // TemplateResult`, rendering a view's typed `error` slot. `layout: 'page'` replaces a view's body
 // with a centered block; `layout: 'banner'` is a compact strip above other content. Design
-// reasoning: packages/ui/DESIGN.md, "errorState.ts".
+// reasoning: packages/ui/DESIGN.md, "error-state.ts".
 //
 // Rules:
 //   - `role="alert"` is unconditional.
