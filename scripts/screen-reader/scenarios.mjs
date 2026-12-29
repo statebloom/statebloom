@@ -782,10 +782,12 @@ export const SCENARIOS = {
         ['Weight', say.spinbutton],
         ['Quantity', say.spinbutton, say.invalid, say.required, 'Enter how many you need'],
       ],
+      never: [say.percentage],
     }),
     operation('Arrow Up says the new number', [focus('input|Seats'), press('ArrowUp')], {
       dom: `document.activeElement.value === '5'`,
       hear: ['5'],
+      never: [say.percentage],
     }),
     announcement(
       'a text that is no number is announced when the field is left',

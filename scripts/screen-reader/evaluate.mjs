@@ -112,11 +112,13 @@ function judge(expected, observed, reader) {
     }
   }
   if (expected.never) {
+    // A walk hears at its stops.
+    const all = action.stops ? action.stops.flatMap((stop) => timed(stop.heard)) : heard;
     for (const token of expected.never) {
-      if (says(texts(heard), 'all', token, reader)) {
+      if (says(texts(all), 'all', token, reader)) {
         problems.push({
           kind: 'speech',
-          text: `expected no ${wordFor(token, reader)}, heard ${quote(heard)}`,
+          text: `expected no ${wordFor(token, reader)}, heard ${quote(all)}`,
         });
       }
     }

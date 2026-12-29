@@ -788,6 +788,11 @@ With the mouse they go when the button is let go: the browser focuses the field 
 caret by the text it shows. The selection moves to the same digits. A double click selects the whole text by
 script, because Firefox ends a word at the decimal separator.
 
+**`aria-valuetext` is always written.** Without it VoiceOver reads a spinbutton as the percentage its
+number is of the range between the limits, and gives a field without a number one too. It holds the
+formatted number, else the text that is no number, else a no-break space, since an empty attribute counts as
+none. NVDA reads the text of an editable field, so it does not say the number twice.
+
 **While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
 would submit one that is nowhere on the screen when the form has `novalidate`.
 
