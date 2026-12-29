@@ -154,6 +154,7 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB104 (MountHost update loop): Make the controller request an update only in response to a state change, never unconditionally from hostUpdated().
 - [ ] No SB105 (defineView update loop): Make the controller request an update only in response to a state change, never unconditionally from hostUpdated().
 - [ ] No SB106 (mount function without a MountHost): Create the element your class defines and append it, or build a real new MountHost(render) and call host.connect() and host.disconnect(); an empty new MountHost(() => {}) satisfies nothing.
+- [ ] No SB107 (Render error contained in its element): Fix what template() or state() threw, or handle the data it cannot show; give defineView a fallback for what the user sees meanwhile.
 - [ ] No SB201 (Bare signal read in a template interpolation): Write ${count()} instead of ${count}: call the signal to read its value.
 - [ ] No SB202 (Inert key= attribute in an html template): Replace key= with keyedRepeat(items, keyFn, itemTemplate) from @statebloom/view.
 - [ ] No SB203 (Signal read at the top level of state()): Read the signal inside computed(), effect(), template() or a returned closure, or wrap a deliberate snapshot in untrack() or .peek().
@@ -162,6 +163,7 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB206 (onCleanup() outside a tracked scope): Call onCleanup() while an effect or computed is running, synchronously in its body or in a helper it calls.
 - [ ] No SB207 (styleProperties outside element position): Bind styleProperties() on the element itself, <div ${styleProperties(...)}>, never as an attribute value or child.
 - [ ] No SB208 (Script URL refused): Link to a URL with another scheme, or use a <button> for an action; safeUrl() refuses javascript:, vbscript: and data: URLs.
+- [ ] No SB215 (Effect that outlives its element): Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.
 - [ ] No SB301 (Callback prop taken for an event listener): Assign the callback as a DOM property (a ref in React and Svelte, .onX= in Vue, prop:onX= in Solid) instead of an event binding.
 - [ ] No SB302 (Invalid attribute value): Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.
 - [ ] No SB303 (Emitting an undeclared event): Declare the event in the definition's events option, or emit a name that is declared.
@@ -175,5 +177,6 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB403 (Hand-built overlay): Use dialog(), alertDialog() or drawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.
 - [ ] No SB404 (Menu nested in a menu popup): Use a submenu: follow an item of the outer menu with its popup as the next sibling, instead of nesting sb-menu.
 - [ ] No SB405 (Control without a name): Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.
+- [ ] No SB414 (Shortcut that cannot work): Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.
 - [ ] No SB501 (any on store data): Type the store (createLocalStore<Todo>(...)) and use the typed projection, or parse the value, instead of casting it to any.
 - [ ] No SB601 (Latency budget exceeded): Make the measured work faster, or raise the budget for that gate on purpose. To report overruns without throwing, call setBudgetMode('lenient') at bootstrap or pass { mode: 'lenient' } to that gate; the library's own gates never throw.

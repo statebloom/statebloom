@@ -279,6 +279,24 @@ export function readSignalsOf(handle: object): ReadonlySet<number> {
   return devNodes?.readSignals(handle) ?? new Set();
 }
 
+/** Internal, dev-only (`state-effects-check.ts`): run `fn` and collect the effects it creates that nothing else
+ * owns, as their disposers. An effect in `unowned()` or in another effect is not one of them. */
+export function collectEffects<T>(fn: () => T): [result: T, effects: readonly Dispose[]] {
+  const effects: Dispose[] = [];
+  const previous = currentOwner;
+  currentOwner = { cleanups: effects, markStale() {}, sources: new Set(), state: CLEAN };
+  try {
+    return [fn(), effects];
+  } finally {
+    currentOwner = previous;
+  }
+}
+
+/** Internal, dev-only (`state-effects-check.ts`): whether the effect of `stop` was stopped. */
+export function isStopped(stop: Dispose): boolean {
+  return devNodes?.isDisposed(stop) ?? true;
+}
+
 /** Internal, dev-only (`context.ts`): the signal `handle` holds the value of the context `key`. */
 export function noteContextValue(handle: object, key: unknown): void {
   devNodes?.setContext(handle, key);

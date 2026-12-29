@@ -54,7 +54,7 @@ import type { ReactiveController } from './reactive-controller.js';
 // element's own render effect gets the same auto-batched `@event=` handlers every consumer does.
 import { render } from './render.js';
 import { reportRenderError } from './render-errors.js';
-import { openStrictReadWindow } from './strict-read-check.js';
+import { runStateChecked } from './state-effects-check.js';
 import {
   effect,
   signal,
@@ -1019,14 +1019,14 @@ try {
   viewHotReload = HOT_RELOAD_STEPS;
 }
 
-// Dev-only: run `state()` inside a strict-read window (`strict-read-check.ts`). The branch is a
+// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `strict-read-check.ts`). The branch is a
 // bare `process.env.NODE_ENV` read inside a `try`, for the reasons given at `signals.ts`'s
 // production gate: only the bare expression folds in a production bundle, which then drops the
 // module.
-let strictReadWindow: typeof openStrictReadWindow | undefined;
+let checkedState: typeof runStateChecked | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') {
-    strictReadWindow = openStrictReadWindow;
+    checkedState = runStateChecked;
   }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
@@ -1064,8 +1064,7 @@ function deriveViewState<
   const attachedBefore = el.controllers.snapshot();
   try {
     const runState = (): S => def.activeOptions.state(el.inputAccessors, el);
-    const state =
-      strictReadWindow === undefined ? runState() : strictReadWindow(el.localName, runState);
+    const state = checkedState === undefined ? runState() : checkedState(el, runState);
     stateDerived.add(el);
     viewHotReload?.recordDerivation(el, def, attachedBefore);
     return state;
