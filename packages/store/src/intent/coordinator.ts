@@ -404,11 +404,11 @@ interface CoordinatorInternals<V> {
   confirmedWithoutRow(entityTable: string): ReadonlyMap<string, EntityId>;
   /**
    * Runs `purge`, which deletes the log's rows, behind every step already under way, then
-   * drops everything the coordinator holds in memory. Until `purge` resolves nothing is dropped, so if
+   * drops everything the coordinator holds in memory but the synced rows of the tables `kept`. Until `purge` resolves nothing is dropped, so if
    * it rejects the log is as it was. No write is sent or stored while it runs, and one emitted
    * meanwhile goes with the rest.
    */
-  discard(purge: () => Promise<void>): Promise<void>;
+  discard(purge: () => Promise<void>, kept?: ReadonlySet<string>): Promise<void>;
   /**
    * Runs `purge`, which deletes a project from the store, behind every step already under
    * way, then drops what it deleted from memory: the intents of its `entities`, with their surfaced
@@ -783,9 +783,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // Whole-log discard, `base` included. `base` holds last-synced field values (title, description,
   // every synced column) for every entity this session touched, so carrying it through a revocation would
-  // leave the revoked workspace's content readable in memory.
-  function dropLog(): void {
-    state.log = { base: new Map(), intents: [], conflicts: [], rejects: [] };
+  // leave the revoked workspace's content readable in memory. The rows of the tables `kept` stay, as they do in
+  // the store.
+  function dropLog(kept: ReadonlySet<string>): void {
+    const base = new Map([...state.base].filter(([, row]) => kept.has(row.entityTable)));
+    state.log = { base, intents: [], conflicts: [], rejects: [] };
     transitioned();
     retries.clear();
     intentTraces.clear();
@@ -793,7 +795,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     heldWrites.clear();
     evictedSinceSent.clear();
     deletedWhileUnanswered.clear();
-    incomplete.clear();
+    for (const table of incomplete) if (!kept.has(table)) incomplete.delete(table);
     // Invalidate every flush currently parked mid-submit; see `evictionGeneration`.
     evictionGeneration += 1;
   }
@@ -1023,6 +1025,17 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     return false;
   }
 
+  // An earlier write to the entity of `id` that an emit still being stored has replaced. If that emit fails, the
+  // write is queued again and goes first.
+  function replacedBefore(id: IntentId): IntentId | undefined {
+    const it = state.get(id);
+    if (it === undefined || supersededByUnpersisted.size === 0) return undefined;
+    const { intents } = state.of(entityKey(it));
+    return intents
+      .slice(0, intents.indexOf(it))
+      .find((prior) => supersededByUnpersisted.has(prior.id))?.id;
+  }
+
   // The entity whose unsettled write `it` waits for, by `rowKey`; undefined when it can be sent. It
   // waits behind its entity's unacknowledged insert, which would make it PATCH a row the server does
   // not have yet, behind another write to its entity still on the wire, which would make whichever
@@ -1174,6 +1187,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // Waiting out a `retry` verdict's delay, or surfaced as unanswered until the user chooses: not
       // sent by this flush, and the later writes to its entity are held behind it below.
       if (retries.dueAt(it.id) > now()) continue;
+      const replaced = replacedBefore(it.id);
+      if (replaced !== undefined) {
+        const replacing = supersededByUnpersisted.get(replaced);
+        await (replacing && unpersisted.get(replacing)?.catch(() => {})); // its caller hears of it
+        work.push(replaced, it.id);
+        continue;
+      }
       // Held behind another write (see `heldBehind`). It stays queued; the flush that settles the write
       // it waits for sends it next (see the end of this loop), rebased by `applyServerResult` if
       // that write produced a later revision.
@@ -1490,11 +1510,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   const own: CoordinatorInternals<V> = {
     applySynced,
     confirmedWithoutRow,
-    discard: (purge) =>
+    discard: (purge, kept = new Set()) =>
       commit('discard', () => ({
         store: purge,
         apply() {
-          dropLog();
+          dropLog(kept);
           revocations += 1;
         },
         changed: { entities: [], tables: 'all' },

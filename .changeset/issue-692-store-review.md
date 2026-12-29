@@ -23,6 +23,10 @@ Defects found in the review of the store (#692):
 - And the conflicts of tables with `project: null`, whichever project was revoked.
 - An `emit` repeated after its write had been replaced and collected was stored as a new write, which could
   overwrite the newer one without a conflict. A repeated id is now ignored while the page is open.
+- An unsent write that came back because its replacement could not be stored was sent after a newer one, and
+  overwrote it without a conflict, when a `flush` ran meanwhile. Only a store core of your own could meet this.
+- The eviction of the workspace dropped the coordinator's rows of tables with `workspace: null`, which the store
+  keeps.
 - An attempt at a write could end a delay, or the wait for the user, that a later attempt had got.
 - With `createLocalStore`, a write made on the row of a conflict ("keep mine") left the other fields of the old
   row at the new revision, so the next edit could overwrite the server's without a conflict. Such a write now

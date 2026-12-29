@@ -110,7 +110,9 @@ export async function revokeWorkspace<V extends object>(
         'workspace id, or null for a table that is not scoped to the workspace'
     );
   }
-  await served.discard(() =>
-    engine.transaction((tx) => deleteWorkspace(tx, workspaceId, scopedTables))
+  const kept = Object.keys(scopedTables).filter((table) => scopedTables[table] === null);
+  await served.discard(
+    () => engine.transaction((tx) => deleteWorkspace(tx, workspaceId, scopedTables)),
+    new Set(kept)
   );
 }
