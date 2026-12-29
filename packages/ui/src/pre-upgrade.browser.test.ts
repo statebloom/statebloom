@@ -108,7 +108,7 @@ function sectionHeights(): Record<string, number> {
   );
 }
 
-const POPUPS = `<!doctype html>
+const POPUPS = `<!doctype html><head><title>popups</title></head>
 <sb-menu><button data-menu-trigger>Actions</button>
   <div data-menu-content><button data-menu-item>Rename</button></div></sb-menu>
 <sb-popover><button data-popover-trigger>More</button>
@@ -248,8 +248,8 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
     'hides popups of %s- elements until the sheet gives up on them',
     async (prefix) => {
       const page = await browser.newPage();
-      await page.setContent(
-        `${POPUPS.replaceAll(/(<\/?)sb-/g, `$1${prefix}-`)}<style>${preUpgradeCss(prefix)}</style>`
+      await page.goto(
+        server.add(POPUPS.replaceAll(/(<\/?)sb-/g, `$1${prefix}-`), [preUpgradeCss(prefix)])
       );
       const shown = (selector: string) => page.locator(selector).isVisible();
       expect(await shown('[data-menu-item]')).toBe(false);
@@ -271,7 +271,7 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
   it('hides nothing with JavaScript off', async () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await page.setContent(`${POPUPS}<style>${stylesheet}</style>`);
+    await page.goto(server.add(POPUPS, [stylesheet]));
     expect(await page.locator('[data-menu-item]').isVisible()).toBe(true);
     expect(await page.locator('sb-select-item').isVisible()).toBe(true);
     await context.close();

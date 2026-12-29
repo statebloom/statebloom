@@ -10,6 +10,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buttonClass } from './button.js';
 import { selectItemClass } from './select.js';
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const island = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
@@ -18,8 +19,10 @@ const adopter = `.brand-cta, .brand-item { background-color: ${ADOPTER_COLOUR}; 
 
 let browser: Browser | undefined;
 let page: Page;
+let server: PolicyPage;
 
 beforeAll(async () => {
+  server = await servePolicyPage({});
   browser = await chromium.launch();
   page = await browser.newPage();
 }, scaled(60_000));
@@ -27,20 +30,20 @@ beforeAll(async () => {
 afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
+  await server?.close();
 }, scaled(30_000));
 
 /** Load the island and the adopter sheet in the given order, then the two primitives. */
 async function load(order: 'adopter first' | 'island first'): Promise<void> {
-  await page.setContent(
-    '<!doctype html><html data-theme="light"><head></head><body>' +
-      `<button id="cta" class="${buttonClass({ class: 'brand-cta' })}">Save</button>` +
-      `<div id="item" data-highlighted class="${selectItemClass({ class: 'brand-item' })}">Apple</div>` +
-      '</body></html>'
+  await page.goto(
+    server.add(
+      '<!doctype html><html data-theme="light"><head></head><body>' +
+        `<button id="cta" class="${buttonClass({ class: 'brand-cta' })}">Save</button>` +
+        `<div id="item" data-highlighted class="${selectItemClass({ class: 'brand-item' })}">Apple</div>` +
+        '</body></html>',
+      order === 'island first' ? [island, adopter] : [adopter, island]
+    )
   );
-  // `addStyleTag` appends in call order, so the call order is the cascade's source order.
-  for (const content of order === 'island first' ? [island, adopter] : [adopter, island]) {
-    await page.addStyleTag({ content });
-  }
 }
 
 // The primitives carry `transition-colors`, so a colour read straight after a style change is the
@@ -61,13 +64,15 @@ describe('styles.css: an unlayered adopter rule beats a primitive colour in Chro
   });
 
   it('the primitives keep their own colour without the adopter rule', async () => {
-    await page.setContent(
-      '<!doctype html><html data-theme="light"><head></head><body>' +
-        `<button id="cta" class="${buttonClass()}">Save</button>` +
-        `<div id="item" data-highlighted class="${selectItemClass()}">Apple</div>` +
-        '</body></html>'
+    await page.goto(
+      server.add(
+        '<!doctype html><html data-theme="light"><head></head><body>' +
+          `<button id="cta" class="${buttonClass()}">Save</button>` +
+          `<div id="item" data-highlighted class="${selectItemClass()}">Apple</div>` +
+          '</body></html>',
+        [island]
+      )
     );
-    await page.addStyleTag({ content: island });
     for (const selector of ['#cta', '#item']) {
       const colour = await background(selector);
       expect(colour).not.toBe(ADOPTER_COLOUR);

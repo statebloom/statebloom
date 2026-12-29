@@ -17,6 +17,7 @@ import {
 } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './src/timeout-scale.test.support.js';
 
 const path = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
@@ -94,10 +95,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
 ];
 
 let tailwind: string;
+let server: PolicyPage;
 
-beforeAll(() => {
+beforeAll(async () => {
   tailwind = tailwindBuild();
+  server = await servePolicyPage({});
 }, scaled(60_000));
+
+afterAll(() => server?.close());
 
 describe.each(engines)('layout classes in %s', (engine, type) => {
   let browser: Browser;
@@ -118,10 +123,11 @@ describe.each(engines)('layout classes in %s', (engine, type) => {
       viewport: { width, height: 800 },
     });
     const page = await context.newPage();
-    // In the document: `addStyleTag` waits for a script, which these pages do not run.
-    const sheets = css.map((sheet) => `<style>${sheet}</style>`).join('');
-    await page.setContent(
-      `<!doctype html><html lang="en" data-theme="light"><head><title>layout</title>${sheets}</head><body>${body}</body></html>`
+    await page.goto(
+      server.add(
+        `<!doctype html><html lang="en" data-theme="light"><head><title>layout</title></head><body>${body}</body></html>`,
+        css
+      )
     );
     return page;
   }
@@ -142,9 +148,8 @@ describe.each(engines)('layout classes in %s', (engine, type) => {
     );
 
   it('lays out a page that has only styles.css', async () => {
-    const page = await open(
-      `<style>:root { --sb-font-body: serif; --sb-font-heading: monospace; }</style>${SEVEN}`
-    );
+    const fonts = ':root { --sb-font-body: serif; --sb-font-heading: monospace; }';
+    const page = await open(SEVEN, [island, fonts]);
     const [main] = await boxes(page, 'main');
     expect([main!.width, main!.x]).toEqual([768, 256]);
     expect(await styles(page, 'main', ['font-family'])).toEqual(['serif']);
@@ -195,7 +200,8 @@ describe.each(engines)('layout classes in %s', (engine, type) => {
     const page = await open(
       '<div class="sb-stack" hidden>a</div><div class="sb-cluster" hidden>b</div>' +
         '<div class="sb-grid" hidden>c</div>' +
-        '<div class="sb-stack"><p>Text</p><dialog style="width: 200px">Sure?</dialog></div>'
+        '<div class="sb-stack"><p>Text</p><dialog>Sure?</dialog></div>',
+      [island, 'dialog { width: 200px; }']
     );
     expect(await styles(page, '[hidden]', ['display'])).toEqual(['none', 'none', 'none']);
     await page.$eval('dialog', (dialog) => (dialog as HTMLDialogElement).showModal());

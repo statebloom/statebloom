@@ -16,13 +16,14 @@ import {
   type Page,
 } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { servePolicyPage, type PolicyPage } from '../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './src/timeout-scale.test.support.js';
 import { runThemeCli } from './theme/cli.mjs';
 import { THEMES } from './theme/tokens.mjs';
 
 const path = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 
-/** A font name that would end its declaration, the rule and the `<style>` element if it could. */
+/** A font name that would end its declaration and the rule if it could. */
 const FONT = `Brand"'; } </style>`;
 
 /** Built from pieces: Tailwind reads this file when it builds styles.css, and would add the classes. */
@@ -31,9 +32,11 @@ const CLASSES = ['bg', 'text', 'rounded'].map(
 );
 
 let theme: string;
+let server: PolicyPage;
 const sheets: Record<string, string> = {};
 
-beforeAll(() => {
+beforeAll(async () => {
+  server = await servePolicyPage({});
   const project = mkdtempSync(join(tmpdir(), 'statebloom-ui-theme-'));
   try {
     const brand = {
@@ -80,6 +83,8 @@ beforeAll(() => {
   }
 }, scaled(60_000));
 
+afterAll(() => server?.close());
+
 /** The declarations the command wrote for a theme. */
 function written(name: string): Record<string, string> {
   const selector =
@@ -114,9 +119,12 @@ describe.each([
     const nested = ['light', ...THEMES.map(({ name }) => name)]
       .map((name) => `<div id="${name}" data-theme="${name}"></div>`)
       .join('');
-    await page.setContent(
-      `<!doctype html><html lang="en" ${attribute}><head><title>t</title><style>${sheets[sheet]}</style></head>` +
-        `<body><main class="sb-page"><button class="${CLASSES.join(' ')}">Save</button></main>${nested}</body></html>`
+    await page.goto(
+      server.add(
+        `<!doctype html><html lang="en" ${attribute}><head><title>t</title></head>` +
+          `<body><main class="sb-page"><button class="${CLASSES.join(' ')}">Save</button></main>${nested}</body></html>`,
+        [sheets[sheet]!]
+      )
     );
     return page;
   }
