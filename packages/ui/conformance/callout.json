@@ -19,6 +19,63 @@
       "notes": "The section is new, and no CI run has covered it yet."
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the tone, the title and the text are read.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -71,6 +128,63 @@
       },
       "result": "not-tested",
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches the actions and each close button. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
       "os": "Windows",
@@ -127,6 +241,63 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -181,6 +352,63 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -235,9 +463,6 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {
@@ -248,13 +473,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The glyphs are hidden from the accessibility tree. A hidden word before the title says the tone each one shows, and the close button is named Dismiss."
+      "notes": "The glyphs are hidden from the accessibility tree. A hidden word before the title says the tone each one shows, and the close button is named Dismiss.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.3.1",
       "method": "agent-review",
       "tool": {
@@ -265,13 +490,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The title is a heading only where heading-level asks for one. The actions and the close button are native buttons."
+      "notes": "Read in the accessibility tree: the title with a heading level is a heading of level 4, the others are text, and the actions and the close button are buttons. The hidden word comes before the title.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.3.2",
       "method": "agent-review",
       "tool": {
@@ -282,13 +507,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The document order is the hidden tone word, the title, the text, the actions and then the close button. The close button is shown at the top of the end side and comes last."
+      "notes": "The document order is the tone word, the title, the text, the actions and then the close button. The close button is shown at the top of the end side and comes last.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.3.3",
       "method": "agent-review",
       "tool": {
@@ -299,13 +524,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component gives no instructions that rely on a place or a shape."
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.3.5",
       "method": "agent-review",
       "tool": {
@@ -316,13 +541,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no field."
+      "notes": "The component has no field.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.4.1",
       "method": "agent-review",
       "tool": {
@@ -333,13 +558,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each tone has a glyph of its own shape and a hidden word. The five glyphs differ in grayscale, and the five boxes differ in print and, in Chromium and Firefox, with forced colors (callout.browser.test.ts)."
+      "notes": "Each tone has a hidden word and a glyph of its own shape: a speech bubble, a circle with an i, a circle with a check, a triangle and an octagon, which differ in grayscale too. With forced colors the boxes also differ in border style, underline and weight.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.4.5",
       "method": "agent-review",
       "tool": {
@@ -350,13 +575,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no images of text."
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.4.11",
       "method": "agent-review",
       "tool": {
@@ -367,13 +592,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The glyphs of each tone and of the close button have at least 3:1 against their background in eight themes, in Chromium, Firefox and WebKit (callout.browser.test.ts). The edge of the outline button is lighter (1.34:1 at the lowest) and its text says what it is."
+      "notes": "In the eight themes the glyph of each tone measures at least 4.57:1 against its box. The sign of the close button measures at least 6.03:1, also under the pointer. The outline button has a light edge (1.34:1 at the lowest) and is identified by its text, at least 6.03:1.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "1.4.13",
       "method": "agent-review",
       "tool": {
@@ -384,13 +609,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing appears on hover or focus alone."
+      "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.1.1",
       "method": "agent-review",
       "tool": {
@@ -401,13 +626,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The actions and the close button are native buttons. Enter on the close button closes the callout (callout.test.ts)."
+      "notes": "The actions and the close button are Tab stops. Enter closed one callout and Space the other. Driven in Chromium.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.1.4",
       "method": "agent-review",
       "tool": {
@@ -418,13 +643,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.2.1",
       "method": "agent-review",
       "tool": {
@@ -435,13 +660,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component sets no time limit. A callout stays until it is closed."
+      "notes": "The component sets no time limit. A callout stays until it is closed.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.2.2",
       "method": "agent-review",
       "tool": {
@@ -452,13 +677,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing in the demo moves, blinks or updates by itself."
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.3.1",
       "method": "agent-review",
       "tool": {
@@ -469,13 +694,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing flashes: the demo has no running animation."
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.4.3",
       "method": "agent-review",
       "tool": {
@@ -486,13 +711,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Tab goes to Update payment, Remind me later and then each Dismiss button. After a callout is closed the focus is on the next stop, else the one before, else main, and never on the body (callout.test.ts)."
+      "notes": "Tab goes to Update payment, Remind me later and then each Dismiss button. Closing the first callout moved the focus to the Dismiss button of the next one. Closing that one, with no other Tab stop left in the page, moved it to main.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.4.4",
       "method": "agent-review",
       "tool": {
@@ -503,13 +728,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no links."
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.4.6",
       "method": "agent-review",
       "tool": {
@@ -520,13 +745,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each title says what its message is about, and each button what it does."
+      "notes": "Each title says what its message is about, and each button what it does.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.4.7",
       "method": "agent-review",
       "tool": {
@@ -537,13 +762,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each Tab stop is a button and shows the ring of the other buttons, also with forced colors (seen in Chromium)."
+      "notes": "Each Tab stop showed a ring of at least 3.9:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.4.11",
       "method": "agent-review",
       "tool": {
@@ -554,13 +779,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px."
+      "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.5.1",
       "method": "agent-review",
       "tool": {
@@ -571,13 +796,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a path or more than one pointer."
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.5.2",
       "method": "agent-review",
       "tool": {
@@ -588,13 +813,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The buttons are native buttons and act on the release of the pointer."
+      "notes": "Pressing the pointer on each button and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.5.3",
       "method": "agent-review",
       "tool": {
@@ -605,13 +830,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The actions are named by their visible text. The close button shows a glyph and no word."
+      "notes": "The actions are named by their visible text. The close button shows a glyph and no word.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "2.5.7",
       "method": "agent-review",
       "tool": {
@@ -622,13 +847,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a drag."
+      "notes": "No function needs a drag.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.2.1",
       "method": "agent-review",
       "tool": {
@@ -639,13 +864,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Focusing each control in turn opened no page and changed no address."
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.2.2",
       "method": "agent-review",
       "tool": {
@@ -656,13 +881,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.2.4",
       "method": "agent-review",
       "tool": {
@@ -673,13 +898,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Every close button carries the same name."
+      "notes": "Both close buttons have the same glyph and the same name.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.3.1",
       "method": "agent-review",
       "tool": {
@@ -690,13 +915,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input, so it reports no input error."
+      "notes": "The component takes no input, so it reports no input error.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.3.2",
       "method": "agent-review",
       "tool": {
@@ -707,13 +932,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.3.3",
       "method": "agent-review",
       "tool": {
@@ -724,13 +949,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "3.3.8",
       "method": "agent-review",
       "tool": {
@@ -741,13 +966,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component is not part of an authentication step."
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "4.1.2",
       "method": "agent-review",
       "tool": {
@@ -758,13 +983,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Read in the accessibility tree: the heading with its level, and each button with its role and name."
+      "notes": "Read in the accessibility tree: each button with its role and name, and the heading with its level.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
       "check": "4.1.3",
       "method": "agent-review",
       "tool": {
@@ -775,8 +1000,11 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "With announce, the tone word, the title and the text are spoken once through the shared polite region, and a render with the same text is silent (callout.test.ts). The demo does not set it."
+      "notes": "With announce, a callout added to the page put its tone word, title and text in the polite live region once. A render with the same text put nothing there, and a changed text was put there once. The callouts of the demo do not set it and are silent.",
+      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
     }
   ]
 }

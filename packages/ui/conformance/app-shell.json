@@ -19,6 +19,63 @@
       "notes": "The section is new, and no CI run has covered it yet."
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the landmarks, the links and the current page are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the landmarks, the links and the current page are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: the landmarks, the links and the current page are read.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -71,6 +128,63 @@
       },
       "result": "not-tested",
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link, the group and the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link, the group and the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link, the group and the menu button. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
       "os": "Windows",
@@ -127,6 +241,64 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Enter on the button says that it is expanded; Tab goes into the panel; Escape closes it and goes back to the button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Tab, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Enter on the button says that it is expanded; Tab goes into the panel; Escape closes it and goes back to the button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Tab, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "fail",
+      "notes": "Tab goes into the panel: the page did not reach the expected state (window.__sr.active()?.name.includes(\"Overview\")). Tab goes into the panel: expected \"Overview\", link, heard \"Reports collapsed summary list 3 items\". Keys: Enter, Tab, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c",
+      "issue": 1033
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -181,6 +353,63 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "platform": "macOS",
+      "date": "2026-12-29",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+    },
+    {
       "os": "Windows",
       "platform": "Windows",
       "date": "2026-12-27",
@@ -235,9 +464,6 @@
       "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {
@@ -248,13 +474,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The three bars of the menu button are drawn with borders. The button is named Menu."
+      "notes": "The three bars of the menu button are drawn with borders. The button is named Menu.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.3.1",
       "method": "agent-review",
       "tool": {
@@ -265,13 +491,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The header, the navigation and the main region are the landmarks the page wrote. The narrow form keeps the same nav element and its role (app-shell.browser.test.ts)."
+      "notes": "Read in the accessibility tree: each navigation has its name, its list and its links. The shell adds one node before the header and leaves the children of the page as they are. In the narrow form the same nav element becomes the panel and keeps its role. The demo stands inside the main region of the gallery, so a named section takes the place of main and the header is no landmark there.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.3.2",
       "method": "agent-review",
       "tool": {
@@ -282,13 +508,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The document order is the menu button, the header, the navigation and the page. Without scripts the parts are read in that order from top to bottom (app-shell.browser.test.ts)."
+      "notes": "The document order is the menu button, the header, the navigation and the page. No text is laid out above the text before it in the same column.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.3.3",
       "method": "agent-review",
       "tool": {
@@ -299,13 +525,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component gives no instructions that rely on a place or a shape."
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.3.5",
       "method": "agent-review",
       "tool": {
@@ -316,13 +542,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no field."
+      "notes": "The component has no field.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.4.1",
       "method": "agent-review",
       "tool": {
@@ -333,13 +559,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The open and closed states of the button are shown by the panel itself. The current link has a bar and heavier text beside its colour."
+      "notes": "The current link has a bar and heavier text beside its colour, also with forced colors. That the panel is open is shown by the panel itself.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.4.5",
       "method": "agent-review",
       "tool": {
@@ -350,13 +576,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component has no images of text."
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.4.11",
       "method": "agent-review",
       "tool": {
@@ -367,13 +593,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The bars of the menu button have at least 7:1 against the page in eight themes, and the bar of the current link at least 5.3:1 (measured in Chromium)."
+      "notes": "In the eight themes the bars of the menu button measure at least 7.06:1, and at least 6.04:1 under the pointer. The bar of the current link measures at least 4.98:1 against the page or the panel, and at least 4.59:1 against the fill of the link.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "1.4.13",
       "method": "agent-review",
       "tool": {
@@ -384,13 +610,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing appears on hover or focus alone. The panel opens on a press."
+      "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.1.1",
       "method": "agent-review",
       "tool": {
@@ -401,13 +627,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Enter opens the panel, Tab reaches each link in it, and a panel longer than the screen scrolls with the focus, in Chromium, Firefox and WebKit (app-shell.browser.test.ts)."
+      "notes": "Enter and Space each opened the panel, Tab reached every link and the group in it, Enter opened the group, and Escape closed the panel. Driven in Chromium.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.1.4",
       "method": "agent-review",
       "tool": {
@@ -418,13 +644,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.2.1",
       "method": "agent-review",
       "tool": {
@@ -435,13 +661,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component sets no time limit."
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.2.2",
       "method": "agent-review",
       "tool": {
@@ -452,13 +678,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing in the demo moves, blinks or updates by itself. The panel opens without an animation."
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.3.1",
       "method": "agent-review",
       "tool": {
@@ -469,13 +695,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "Nothing flashes: the demo has no running animation."
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.4.3",
       "method": "agent-review",
       "tool": {
@@ -486,13 +712,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Tab goes from the menu button into the open panel. Closing it with Escape returns to the button. When the column is hidden, focus in it goes to the button, and it stays on its link when the column comes back (app-shell.browser.test.ts)."
+      "notes": "Tab goes from the menu button into the open panel and through its links in order. Escape returned to the button from a link in the panel, and Tab past the last link closed the panel. When the column became too narrow, focus on one of its links went to the button. When the column came back while the panel was open, focus stayed on its link. Driven in Chromium.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.4.4",
       "method": "agent-review",
       "tool": {
@@ -503,13 +729,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Each link in the demo says where it goes by its own text."
+      "notes": "Each link in the demo says where it goes by its own text.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.4.6",
       "method": "agent-review",
       "tool": {
@@ -520,13 +746,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The button is named Menu, and each navigation in the demo has a name of its own."
+      "notes": "The button is named Menu, and each navigation, page and heading in the demo says what it holds.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.4.7",
       "method": "agent-review",
       "tool": {
@@ -537,13 +763,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The menu button, each link and the group show the focus ring at each Tab stop (seen in Chromium)."
+      "notes": "Each Tab stop, in the column and in the open panel, showed a ring of at least 3.92:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.4.11",
       "method": "agent-review",
       "tool": {
@@ -554,13 +780,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The panel opens below the button and closes when focus goes elsewhere, so it covered no focused control (app-shell.browser.test.ts)."
+      "notes": "No focused control was covered at 1280 by 900 px or at 320 by 256 px, with the panel closed or open. The panel opens below the button and closes when focus goes elsewhere.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.5.1",
       "method": "agent-review",
       "tool": {
@@ -571,13 +797,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a path or more than one pointer."
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.5.2",
       "method": "agent-review",
       "tool": {
@@ -588,13 +814,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The menu button is a native button and acts on the release of the pointer."
+      "notes": "Pressing the pointer on the button, a link or the group and leaving it before the release changed nothing. The panel closed on the release of a press on the button.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.5.3",
       "method": "agent-review",
       "tool": {
@@ -605,13 +831,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The menu button shows bars and no word. The links are named by their visible text."
+      "notes": "The menu button shows bars and no word. The links and the group are named by their visible text.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "2.5.7",
       "method": "agent-review",
       "tool": {
@@ -622,13 +848,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "No function needs a drag."
+      "notes": "No function needs a drag.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.2.1",
       "method": "agent-review",
       "tool": {
@@ -639,13 +865,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Focusing each control in turn opened no page and changed no address."
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.2.2",
       "method": "agent-review",
       "tool": {
@@ -656,13 +882,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.2.4",
       "method": "agent-review",
       "tool": {
@@ -673,13 +899,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The menu button has the same name in every shell, from the message catalog."
+      "notes": "Both shells have the same button with the same name, which comes from the message catalog.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.3.1",
       "method": "agent-review",
       "tool": {
@@ -690,13 +916,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input, so it reports no input error."
+      "notes": "The component takes no input, so it reports no input error.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.3.2",
       "method": "agent-review",
       "tool": {
@@ -707,13 +933,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.3.3",
       "method": "agent-review",
       "tool": {
@@ -724,13 +950,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component takes no input."
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "3.3.8",
       "method": "agent-review",
       "tool": {
@@ -741,13 +967,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component is not part of an authentication step."
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "4.1.2",
       "method": "agent-review",
       "tool": {
@@ -758,13 +984,13 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "Read in the accessibility tree: the button Menu, and the named navigation. The button has aria-expanded, which follows the panel (app-shell.browser.test.ts)."
+      "notes": "Read in the accessibility tree and as keys changed it: the button Menu, with an expanded state that follows the panel, and the group Reports with its own. The current link keeps the aria-current of the page.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     },
     {
-      "os": "macOS 27.3.1",
-      "date": "2026-12-27",
-      "sourceHash": "sha256-5e04157adf5c2652053687764ed4f549f68f1a10de6a3b6e906a0e05f26cef7b",
       "check": "4.1.3",
       "method": "agent-review",
       "tool": {
@@ -775,8 +1001,11 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-28",
       "result": "not-applicable",
-      "notes": "The component shows no status message."
+      "notes": "The component shows no status message.",
+      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
     }
   ]
 }
