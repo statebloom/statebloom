@@ -42,7 +42,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { cx } from '../cx.js';
 import { type FieldArrayMessages, messageSource, type MessageSource } from '../messages.js';
 import { keyedRepeat, type KeyedRepeatKeyFn } from '../template-directives.js';
-import { formClasses } from './form-associated-element.js';
+import { formClasses } from './form-classes.js';
 
 /** Options accepted by {@link fieldArray}. */
 export interface FieldArrayOptions<T> {

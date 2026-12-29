@@ -91,7 +91,7 @@ export type TextareaSize = ElementOptions<typeof textareaDeclaration>['size'];
 // SC 1.4.12 (Text Spacing, AA): `min-h-*`, never a fixed `h-*`: a `<textarea>` exists to hold multi-line, wrapping
 // content, so a fixed height is the failure mode SC 1.4.12 cares about (content clipped by a container
 // too short for its own wrapped text). The `min-h` floor matches
-// `packages/view/src/forms/form-associated-element.ts`'s `formClasses.textarea` (`min-h-27.5`, 110px), so
+// `packages/view/src/forms/form-classes.ts`'s `formClasses.textarea` (`min-h-27.5`, 110px), so
 // this primitive's default starting height matches the hand-rolled textareas built on `formClasses`,
 // using this file's own bridged-utility naming (`bg-surface`, `text-app-fg`, …) rather than
 // `formClasses`' `[color:var(--…)]` form, as `input.ts` does.

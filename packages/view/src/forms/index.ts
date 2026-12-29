@@ -15,11 +15,8 @@ export {
   type FormErrorSummaryEntry,
   type FormErrorSummaryOptions,
 } from './form-error-summary.js';
-export {
-  FormAssociatedElement,
-  formClasses,
-  type FormSchemaResult,
-} from './form-associated-element.js';
+export { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
+export { formClasses } from './form-classes.js';
 export {
   formControl,
   type ConstraintViolation,
