@@ -32,6 +32,11 @@ export interface RouteObject<TDepKey extends string = string> {
   deps?: readonly TDepKey[];
   index?: boolean;
   layout?: MountLayout; // owned layout parent; child mounts into the returned outlet
+  /**
+   * A leaf whose view is loaded on demand, typically `() => import('./settings-page.js')`, a module
+   * that exports `mount`. {@link startRouter} waits for it before it mounts. Exclusive with `mount`.
+   */
+  lazy?: () => Promise<{ mount: (container: HTMLElement) => Dispose }>;
   mount?: (container: HTMLElement) => Dispose; // owned mount; mutually exclusive with `layout`
   /**
    * Optional runtime (Zod) validation for this route's params. Validated against the
