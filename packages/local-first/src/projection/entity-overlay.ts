@@ -158,10 +158,9 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
 
   // Every overlaying intent, folded oldest-first into one jsonb `change` per entity
   // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins), then
-  // into one object keyed by entity id, in which `entity` is looked up. The order is the store's
-  // replay order (`store.ts` `LOG_ORDER`: ts, a create first, then id), so a reloaded machine folds
-  // the same intents in the same order; `createIntent` keeps `ts` strictly increasing, so only rows
-  // persisted with tied timestamps reach the tiebreaks.
+  // into one object keyed by entity id, in which `entity` is looked up. The order is the
+  // machine's: `createIntent` keeps `ts` strictly increasing, so only rows written some other way have
+  // tied timestamps and reach the tiebreaks (a create first, then id).
   //
   // `o.change` is NULL when no intent overlays the entity, and `{}` when one does without setting a
   // key: an empty `change`, or a non-object one, which `->>` could not read either. That is what

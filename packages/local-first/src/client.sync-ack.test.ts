@@ -6,14 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
-import { flushAsync } from './multitab/testing.js';
+import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import type { RowChange } from './sync/sync-source.js';
 
 // A store serves exactly one workspace; these tests boot a single fixture workspace.
 const BOOT_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 
-const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
+const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 } };
 const ROWS: ReadonlyArray<RowChange> = [{ op: 'upsert', row: { id: 'r1' } }];
 
 type SyncRequest = Extract<StoreRequest, { kind: 'sync' }>;
@@ -56,7 +56,6 @@ function makeWorker(opts: { onDispose?: (fake: FakeWorker) => void } = {}): Fake
 function boot(fake: FakeWorker): Promise<StoreHandle> {
   return createStore({
     userId: 'user-1',
-    dataDir: 'memory://',
     schedule: (fn) => fn(),
     worker: fake.worker,
     workspaceId: BOOT_WS,
@@ -138,18 +137,5 @@ describe('store handle applyChanges acknowledgement', () => {
     // A call after teardown fails at once instead of posting to a terminated worker.
     await expect(store.applyChanges('tasks', ROWS)).rejects.toThrow();
     expect(fake.syncs).toHaveLength(2);
-  });
-
-  it('rejects pending batches when the worker reports its engine closed outside destroy', async () => {
-    const fake = makeWorker();
-    const store = await boot(fake);
-
-    const applying = track(store.applyChanges('tasks', ROWS));
-    await flushAsync();
-    fake.emit({ kind: 'closed' });
-    await flushAsync();
-
-    expect(applying.state).toBe('rejected');
-    await store.destroy();
   });
 });

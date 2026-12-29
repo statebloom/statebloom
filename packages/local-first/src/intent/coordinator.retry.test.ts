@@ -255,7 +255,7 @@ describe('a write that is listed as retrying', () => {
       onFlushError: (error) => errors.push(error),
       persistence: {
         async write() {
-          if (full) throw new Error('QuotaExceededError');
+          if (full) throw new Error('out of memory');
         },
       },
     });
@@ -269,26 +269,6 @@ describe('a write that is listed as retrying', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(statuses(c)).toEqual(['confirmed']);
     expect(c.hasRetrying()).toBe(false);
-  });
-
-  it('waits for the application while the store is locked', async () => {
-    let locked = false;
-    const { scheduleRetry, waiting } = retryTimer();
-    const { c, edit, sentNow } = setup(
-      ['a'],
-      (_id, attempt) => (attempt === 1 ? shed(1000) : ACK),
-      { isLocked: () => locked, scheduleRetry }
-    );
-    await edit('a');
-    await c.flush();
-    locked = true;
-    sentNow();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(waiting()).toBe(0);
-    expect(sentNow()).toEqual([]);
-    locked = false;
-    await c.flush();
-    expect(statuses(c)).toEqual(['confirmed']);
   });
 });
 
@@ -483,7 +463,7 @@ describe('the work of a retry round', () => {
     const small = await acked(200);
     const large = await acked(800);
     expect(large.visited).toBeLessThan(small.visited * 4.5);
-    // A store core posts each state it is told, with the whole list, to every tab.
+    // A store core posts each state it is told, with the whole list.
     expect(large.listed).toBeLessThan(small.listed * 4.5);
     expect(large.states.at(-1)).toEqual({ pending: 0, retrying: 0 });
   });

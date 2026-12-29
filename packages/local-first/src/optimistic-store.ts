@@ -9,17 +9,12 @@
 //   - a `delta` names it in `writes`: from there on the worker's rows take it into account. It goes in the
 //     same step as that delta is applied, which may have no rows when the window did not change;
 //   - its `emit` rejects: the rows go back to what the worker sent;
-//   - the worker answers a `subscribe` with the whole window after it stored the write. A new leader answers
-//     the subscriptions of its tabs again and does not name a write that the old one had stored;
 //   - the first rows of a subscription arrive and the write was stored before it was opened. No `delta`
 //     names that write, and the rows are not the answer to the `subscribe` when its query failed.
 // An `emitted` alone ends nothing: it arrives before the query that reads the write.
 //
-// A locked store (`StoreAdmin.onLock`) keeps no rows here: `createStore` then posts an `unsubscribe` for each
-// subscription, and the `subscribe` again once the store is unlocked.
-//
-// A subscription opened while a write is unanswered applies it too: a follower tab sends its subscriptions
-// to a new leader ahead of the writes it holds, so the first window can be without it.
+// A subscription opened while a write is unanswered applies it too: the query of its first window may run
+// before the write is stored.
 import type { RowPatch } from '@statebloom/boundaries';
 import { asEntityId } from '@statebloom/core';
 import {
@@ -60,8 +55,6 @@ interface OpenWindow {
   rows: Map<number, unknown>;
   /** What the page was given for each. */
   shown: Map<number, unknown>;
-  /** The request whose answer is the whole window. */
-  readonly subscribeRequest: string | undefined; // parse-once-exempt: worker-protocol request id
   writes: ReadonlyArray<Write>;
 }
 
@@ -120,11 +113,9 @@ function received(
   window: OpenWindow,
   event: Extract<StoreEvent, { kind: 'delta' }>
 ): StoreEvent | undefined {
-  const { delta, requestId, writes = [] } = event;
-  const isWhole = requestId !== undefined && requestId === window.subscribeRequest;
+  const { delta, writes = [] } = event;
   const answered = window.writes.filter(
-    (write) =>
-      writes.includes(write.id) || (write.isStored && (isWhole || window.earlier.includes(write)))
+    (write) => writes.includes(write.id) || (write.isStored && window.earlier.includes(write))
   );
   window.earlier = [];
   if (answered.length > 0) {
@@ -246,7 +237,6 @@ function overlay(
             earlier,
             rows: new Map(),
             shown: new Map(),
-            subscribeRequest: message.requestId,
             writes: earlier,
           });
         }

@@ -1,0 +1,149 @@
+// `evictProject` on an open store: after it the rows, the writes and the conflicts of the project are gone
+// from the store and from memory, and when it fails everything is as it was. `evict.test.ts` has how the
+// rows and the writes of a project are found.
+import { describe, expect, it } from 'vitest';
+import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
+import { openEngine, type PgliteEngine } from './engine.js';
+import type { EvictProjectScopedTables } from './evict.js';
+import { bootCoordinator } from './intent/bindings.js';
+import type { WritePathCoordinator } from './intent/coordinator.js';
+import type { ServerResult } from './intent/machine.js';
+import { evictProject } from './revoke.js';
+
+type Row = Record<string, unknown>;
+type Coordinator = WritePathCoordinator<Row, 'tasks'>;
+
+const WS = asWorkspaceId('workspace-1');
+const REVOKED = asProjectId('project-1');
+const TABLES: EvictProjectScopedTables = {
+  tasks: { column: 'project_id', idColumn: 'id', kind: 'direct' },
+};
+const SCHEMA = {
+  entities: { tasks: 'id' },
+  sql: `CREATE TABLE tasks (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL,
+  project_id text NOT NULL,
+  title text
+);
+`,
+};
+
+const edit = (id: string, entityId: string) => ({
+  auditLabel: 'task.edit',
+  change: { title: 'mine' },
+  entityId: asEntityId(entityId),
+  entityTable: 'tasks' as const,
+  expectedRevision: 1,
+  id: asIntentId(id),
+  ts: 1,
+});
+
+/** A store with a task in each of two projects, the writes `ids` to them, and the server's answers. */
+async function seed(writes: Readonly<Record<string, string>>) {
+  const engine = await openEngine();
+  const answers = new Map<string, PromiseWithResolvers<ServerResult<Row>>>();
+  const answerOf = (id: string) => {
+    const known = answers.get(id) ?? Promise.withResolvers<ServerResult<Row>>();
+    answers.set(id, known);
+    return known;
+  };
+  const coordinator: Coordinator = await bootCoordinator<Row, 'tasks'>({
+    engine,
+    schema: SCHEMA,
+    submit: { submit: ({ id }) => answerOf(id).promise },
+    workspaceId: WS,
+  });
+  await engine.exec(`INSERT INTO tasks VALUES
+    ('1', '${WS}', '${REVOKED}', 'secret'), ('2', '${WS}', 'project-2', 'kept');`);
+  for (const [id, entityId] of Object.entries(writes)) await coordinator.emit(edit(id, entityId));
+  return {
+    answer: (id: string, result: ServerResult<Row>) => answerOf(id).resolve(result),
+    coordinator,
+    engine,
+  };
+}
+
+const evict = (
+  engine: PgliteEngine,
+  coordinator: Coordinator,
+  scopedTables: EvictProjectScopedTables = TABLES
+) => evictProject({ coordinator, engine, projectId: REVOKED, scopedTables });
+
+const ids = async (engine: PgliteEngine, table: 'intents' | 'tasks'): Promise<string[]> =>
+  (await engine.query<{ id: string }>(`SELECT id FROM ${table} ORDER BY id`)).rows.map(
+    (row) => row.id
+  );
+const pending = (coordinator: Coordinator) =>
+  coordinator
+    .snapshot()
+    .intents.map((it) => it.id)
+    .sort();
+const conflictOver = (id: string, project: string): ServerResult<Row> => ({
+  currentRevision: 5,
+  currentValue: { id, project_id: project, title: 'secret' },
+  type: 'conflict',
+});
+
+describe('evictProject on an open store', () => {
+  it('removes the rows, the unsent writes and the conflicts of the project alone', async () => {
+    const { answer, coordinator, engine } = await seed({ conflicted: '1', other: '2' });
+    answer('conflicted', conflictOver('1', REVOKED));
+    answer('other', conflictOver('2', 'project-2'));
+    await coordinator.flush();
+    await coordinator.emit(edit('unsent', '1'));
+    expect(coordinator.listConflicts()).toHaveLength(2);
+
+    await evict(engine, coordinator);
+
+    expect(await ids(engine, 'tasks')).toEqual(['2']);
+    expect(await ids(engine, 'intents')).toEqual(['other']);
+    expect(pending(coordinator)).toEqual(['other']);
+    expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['other']);
+    expect(coordinator.syncState().pending).toBe(0);
+    await engine.close();
+  });
+
+  it('leaves everything when it fails, and can be asked again', async () => {
+    const { coordinator, engine } = await seed({ kept: '2', revoked: '1' });
+    await engine.exec(
+      `CREATE TABLE pins (id text REFERENCES tasks); INSERT INTO pins VALUES ('1');`
+    );
+    await expect(evict(engine, coordinator)).rejects.toThrow(/pins/);
+    expect(await ids(engine, 'tasks')).toEqual(['1', '2']);
+    expect(await ids(engine, 'intents')).toEqual(['kept', 'revoked']);
+    expect(pending(coordinator)).toEqual(['kept', 'revoked']);
+
+    await engine.exec('DROP TABLE pins;');
+    await evict(engine, coordinator);
+    expect(await ids(engine, 'intents')).toEqual(['kept']);
+    expect(pending(coordinator)).toEqual(['kept']);
+    await engine.close();
+  });
+
+  it.each<[string, EvictProjectScopedTables]>([
+    ['table', { projects: { idColumn: 'id', kind: 'self' } }],
+    ['column', { tasks: { column: 'project', idColumn: 'id', kind: 'direct' } }],
+  ])('rejects a map with a %s the store lacks, and deletes nothing', async (_, scopedTables) => {
+    const { coordinator, engine } = await seed({ revoked: '1' });
+    await expect(evict(engine, coordinator, scopedTables)).rejects.toThrow(/does not exist/);
+    expect(await ids(engine, 'tasks')).toEqual(['1', '2']);
+    expect(pending(coordinator)).toEqual(['revoked']);
+    await engine.close();
+  });
+
+  it('stores the late answer to a write sent before it without the row of the project', async () => {
+    const { answer, coordinator, engine } = await seed({ kept: '2' });
+    const flushing = coordinator.flush();
+    await expect.poll(() => coordinator.snapshot().intents[0]?.status).toBe('pending');
+    await evict(engine, coordinator);
+    answer('kept', conflictOver('2', REVOKED));
+    await flushing;
+
+    expect(coordinator.listRejects()).toMatchObject([{ intentId: 'kept', reason: 'refused' }]);
+    expect(coordinator.listConflicts()).toEqual([]);
+    const { rows } = await engine.query('SELECT conflict_snapshot FROM intents');
+    expect(rows).toEqual([{ conflict_snapshot: null }]);
+    await engine.close();
+  });
+});

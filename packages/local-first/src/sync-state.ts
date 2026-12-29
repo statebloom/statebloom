@@ -1,8 +1,7 @@
-// The store core's side of a tab's sync-state read (`StoreHandle.subscribeSyncState` and
+// The store core's side of a page's sync-state read (`StoreHandle.subscribeSyncState` and
 // `syncState`): it answers each `subscribeSyncState` with the coordinator's current `syncState` at
 // once and again after each change, as `syncState` events naming the request's subscription id,
-// until `unsubscribeSyncState` names it or the core closes the feed. The id is opaque here: the
-// multi-tab leader has already namespaced it per tab, and routes the events back by it.
+// until `unsubscribeSyncState` names it or the core closes the feed.
 import { answering } from './answer.js';
 import type { SyncState } from './intent/coordinator.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
@@ -15,17 +14,17 @@ export interface SyncStateSource<V> {
 
 /** The sync-state subscriptions of one store core; see {@link createSyncStateFeed}. */
 export interface SyncStateFeed {
-  /** Stop every subscription, for a `dispose` or a `wipe`: no `syncState` event follows. */
+  /** Stop every subscription, for a `dispose`: no `syncState` event follows. */
   close(): void;
   /** Answer a `subscribeSyncState` or an `unsubscribeSyncState` request. */
   handle(req: Extract<StoreRequest, { kind: 'subscribeSyncState' | 'unsubscribeSyncState' }>): void;
 }
 
 /**
- * Answer the tabs' sync-state subscriptions from `source`, the coordinator the core booted, through
+ * Answer the page's sync-state subscriptions from `source`, the coordinator the core booted, through
  * the core's `emit`. A store core creates it once its coordinator is booted, passes it every
- * `subscribeSyncState` and `unsubscribeSyncState` request, and closes it when it disposes of or
- * wipes the store. A second subscribe with an id already subscribed answers with the current state
+ * `subscribeSyncState` and `unsubscribeSyncState` request, and closes it when it disposes of
+ * the store. A second subscribe with an id already subscribed answers with the current state
  * again and keeps one subscription.
  */
 export function createSyncStateFeed<V extends object>(

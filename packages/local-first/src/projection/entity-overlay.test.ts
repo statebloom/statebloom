@@ -11,8 +11,7 @@ import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { rowKey } from '../id-key.js';
 import { createIntent, createLog, project, submit, type IntentLog } from '../intent/machine.js';
-import { loadIntents } from '../intent/store.js';
-import { ensureIntentsTable } from '../intent/table.js';
+import { CREATE_INTENTS_TABLE } from '../intent/table.js';
 import { findEquivalenceMismatches } from './equivalence.js';
 import { type EntityOverlayDescriptor, optimisticEntity } from './entity-overlay.js';
 import type { ProjectionQuery } from './source.js';
@@ -176,8 +175,8 @@ const SCENARIOS: ReadonlyArray<Scenario> = [
 ];
 
 async function fresh(): Promise<PgliteEngine> {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  await ensureIntentsTable(engine);
+  const engine = await openEngine();
+  await engine.exec(CREATE_INTENTS_TABLE);
   await engine.exec(NOTES_DDL);
   return engine;
 }
@@ -555,167 +554,4 @@ describe('differential: create detection and equal-ts order', () => {
       expect(sql).toEqual(machineRow(index + 1, log));
     });
   }
-
-  // Rows persisted with equal `ts` (which `createIntent` does not produce): two creates and an edit
-  // of one base-less note, all at ts 5, ids against emit order. A reload replays them in the
-  // store's log order (ts, creates first, id); the SQL overlay must fold them in that same order,
-  // and branch B must pick the create the machine stands in for the base (the last one replayed).
-  it('equal-ts rows from before the bump fold in the order a reload replays them', async () => {
-    const entity = 60;
-    const OTHER_WS = '33333333-3333-4333-8333-333333333333';
-    const rows = [
-      {
-        n: 3,
-        rev: 0,
-        label: 'note.create',
-        change: { workspace_id: WS, body: 'C3', color: 'blue' },
-      },
-      { n: 1, rev: 1, label: 'note.edit', change: { body: 'E1' } },
-      {
-        n: 2,
-        rev: 0,
-        label: 'note.create',
-        change: { workspace_id: OTHER_WS, body: 'C2', color: 'red' },
-      },
-    ];
-    const engine = await fresh();
-    for (const r of rows) {
-      await engine.exec(
-        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(entity * 100 + r.n)}', 'notes', '${nid(entity)}', '${JSON.stringify(r.change)}',
-           ${r.rev}, '${r.label}', 'queued', 5, '${WS}');`
-      );
-    }
-    const intents = await loadIntents<Note & { workspace_id: string }>(engine, WS as never);
-    const projected = project(
-      { base: new Map(), intents, conflicts: [], rejects: [] },
-      'notes',
-      asEntityId(nid(entity))
-    );
-    const qb = createQueryBuilder<object>();
-    const compiled = qb
-      .selectFrom(optimisticEntity(qb, noteOverlay, ['body', 'color']).as('t'))
-      .where('t.id', '=', nid(entity))
-      .selectAll()
-      .compile();
-    const { rows: sql } = await engine.query<Record<string, unknown>>(
-      compiled.sql,
-      compiled.parameters
-    );
-    await engine.close();
-    expect(projected?.value).toMatchObject({ body: 'E1', color: 'blue', workspace_id: WS });
-    expect(sql).toEqual([
-      expect.objectContaining({ body: 'E1', color: 'blue', workspace_id: WS, optimistic: true }),
-    ]);
-  });
-
-  // The cases above reach the machine through `createIntent`, which never lets two intents share a
-  // `ts`, so on that path equal-`ts` inputs do not exist. Persisted rows can still tie, and the
-  // machine meets them only through a reload. This feeds one `intents` table to both engines (the
-  // SQL overlay directly, the machine's `project` over `loadIntents`): every mix of three rows at
-  // one `ts`, each a create or an edit by revision under either label, in every id order, with and
-  // without a base row. Creates write the color, edits only the body, so a wrong fold order shows
-  // in `body` and a wrong create pick in `color`.
-  it('every equal-ts mix of labels and revisions in any id order: SQL and machine agree', async () => {
-    const KINDS = [
-      { label: 'note.create', rev: 0 },
-      { label: 'note.edit', rev: 0 },
-      { label: 'note.create', rev: 1 },
-      { label: 'note.edit', rev: 1 },
-    ] as const;
-    const ID_ORDERS = [
-      [1, 2, 3],
-      [1, 3, 2],
-      [2, 1, 3],
-      [2, 3, 1],
-      [3, 1, 2],
-      [3, 2, 1],
-    ] as const;
-    const BASE = { body: 'Old', color: 'gray' } as const;
-    const scenarios = [false, true].flatMap((withBase) =>
-      KINDS.flatMap((a) =>
-        KINDS.flatMap((b) =>
-          KINDS.flatMap((c) =>
-            ID_ORDERS.map((ids) => ({
-              withBase,
-              rows: [
-                { ...a, n: ids[0] },
-                { ...b, n: ids[1] },
-                { ...c, n: ids[2] },
-              ],
-            }))
-          )
-        )
-      )
-    );
-    const statements = scenarios.flatMap((s, index) => {
-      const entity = 1000 + index;
-      const base = s.withBase
-        ? [
-            `INSERT INTO notes (id, workspace_id, body, color, revision)
-             VALUES ('${nid(entity)}', '${WS}', '${BASE.body}', '${BASE.color}', 1);`,
-          ]
-        : [];
-      const intents = s.rows.map((row, k) => {
-        const body = `${row.label}@${row.rev}#${k}`;
-        const change = row.rev === 0 ? { workspace_id: WS, body, color: `color#${k}` } : { body };
-        return `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-          VALUES ('${iid(entity * 10 + row.n)}', 'notes', '${nid(entity)}', '${JSON.stringify(change)}',
-            ${row.rev}, '${row.label}', 'queued', 5, '${WS}');`;
-      });
-      return [...base, ...intents];
-    });
-    const engine = await fresh();
-    await engine.exec(statements.join('\n'));
-
-    const qb = createQueryBuilder<object>();
-    const compiled = qb
-      .selectFrom(optimisticEntity(qb, noteOverlay, ['body', 'color']).$castTo<NoteRow>().as('t'))
-      .select(['t.id as id', 't.body as body', 't.color as color', 't.optimistic as optimistic'])
-      .compile();
-    const { rows } = await engine.query<NoteRow>(compiled.sql, compiled.parameters);
-    const sqlById = new Map(rows.map((r) => [r.id, r]));
-    const intents = await loadIntents<Note & { workspace_id: string }>(engine, WS as never);
-    await engine.close();
-
-    const log: IntentLog<Note & { workspace_id: string }> = {
-      base: createLog({
-        notes: Object.fromEntries(
-          scenarios.flatMap((s, index) =>
-            s.withBase
-              ? [
-                  [
-                    nid(1000 + index),
-                    { value: { ...BASE, workspace_id: WS }, revision: 1 },
-                  ] as const,
-                ]
-              : []
-          )
-        ),
-      }).base,
-      intents,
-      conflicts: [],
-      rejects: [],
-    };
-    const mismatches = scenarios.flatMap((s, index) => {
-      const id = nid(1000 + index);
-      const row = sqlById.get(id);
-      const sql =
-        row === undefined
-          ? undefined
-          : { body: row.body, color: row.color, optimistic: row.optimistic };
-      const projected = project(log, 'notes', asEntityId(id));
-      const machine =
-        projected === undefined
-          ? undefined
-          : {
-              body: projected.value.body ?? null,
-              color: projected.value.color ?? null,
-              optimistic: projected.optimistic,
-            };
-      return JSON.stringify(sql) === JSON.stringify(machine) ? [] : [{ scenario: s, sql, machine }];
-    });
-    expect(scenarios).toHaveLength(2 * 4 ** 3 * 6);
-    expect(mismatches).toEqual([]);
-  });
 });

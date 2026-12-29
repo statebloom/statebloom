@@ -5,7 +5,7 @@
 import { chromium, firefox, webkit, type Page } from '@playwright/test';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { Harness, OpenOptions } from './__fixtures__/data-dir/page.js';
+import type { Harness, OpenOptions } from './__fixtures__/store/page.js';
 import { browserSuite, serveStorePage } from './test/store-browser.js';
 import { scaledTimeout as scaled } from './test/timeout-scale.js';
 import { WasmDownloadError } from './wasm-blocked.js';
@@ -64,34 +64,15 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
     return { asked: asked.promise, release: arrives.resolve };
   }
 
-  it(`is missing rejects in the leader tab and in a waiting follower, in ${engine}`, async () => {
+  it(`is missing rejects, in ${engine}`, async () => {
     cut(0);
-    const leader = await suite.tab();
-    const follower = await suite.tab();
-    const { asked, release } = await hold(leader);
-    const options: OpenOptions = { bootTimeoutMs, dataDir: 'idb://notes' };
-    const leading = boot(leader, options);
-    await asked;
-    const waiting = boot(follower, options);
-    // Its worker waits behind the leader's for the lock of the store.
-    await follower.waitForFunction(
-      async () => (await navigator.locks.query()).pending?.length !== 0
-    );
-    release();
-    expect(await leading).toEqual(FAILED);
-    expect(await waiting).toEqual(FAILED);
-  });
-
-  it(`is missing rejects when the worker drives the core itself, in ${engine}`, async () => {
-    cut(0);
-    const page = await suite.tab();
-    expect(await boot(page, { bootTimeoutMs, dataDir: 'memory://', single: true })).toEqual(FAILED);
+    expect(await boot(await suite.tab(), { bootTimeoutMs })).toEqual(FAILED);
   });
 
   it(`is cut short rejects, in ${engine}`, async () => {
     cut(100_000);
     const page = await suite.tab();
-    expect(await boot(page, { bootTimeoutMs, dataDir: 'memory://' })).toEqual(FAILED);
+    expect(await boot(page, { bootTimeoutMs })).toEqual(FAILED);
   });
 
   it(
@@ -100,11 +81,9 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
       const page = await suite.tab();
       const { asked, release } = await hold(page);
       let answer: unknown;
-      const booting = boot(page, { bootTimeoutMs: scaled(60_000), dataDir: 'idb://notes' }).then(
-        (it) => (answer = it)
-      );
+      const booting = boot(page, { bootTimeoutMs: scaled(60_000) }).then((it) => (answer = it));
       await asked;
-      await page.evaluate(() => harness.registryEntries()); // the page and its storage answer meanwhile
+      await page.evaluate(() => harness.stored()); // the page answers meanwhile
       expect(answer).toBeUndefined();
       release();
       expect(await booting).toBe('ready');

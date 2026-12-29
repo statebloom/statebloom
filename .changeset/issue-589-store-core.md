@@ -5,7 +5,7 @@
 
 A store worker no longer needs a store core of the application's own (#589). `createStoreCore`, from
 `@statebloom/local-first/internal`, builds one from the schema, one map of its tables, the projections
-and a function that makes the submit port. Pass the result to `createMultiTabRuntime` as `createCore`. It
+and a function that makes the submit port. Pass the result to `runStoreCore`. It
 answers every request, runs the query of an open subscription again when a write, an answer of the
 server, a delayed retry, a sync or an eviction changed a table the projection lists in `tables`, and
 derives what a sync writes and a revocation deletes from the one map. The README has a complete worker,
@@ -30,8 +30,6 @@ in "A store worker".
 - The `error` for a rejected request has the `requestId` beside `context`, no longer in it.
 - `delta` is optional on a `delta` event, which may instead name in `writes` the writes its window
   already shows. Migration: ignore such an event if you read the events yourself.
-- A `wipe` names the user who signs out in `userId`. Migration: reject it when it is not the user you
-  booted for.
 
 **Breaking:** `createDispatchingSubmitPort` routes a write by its `entityTable`, no longer by its audit
 label. Migration: key the second argument by table, `{ comments: port }` in place of

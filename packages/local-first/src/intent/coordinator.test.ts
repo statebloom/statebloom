@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { scaledTimeout } from '../test/timeout-scale.js';
-import { flushAsync } from '../multitab/testing.js';
+import { flushAsync } from '../test/wait.js';
 import { asEntityId, asIntentId, asWorkspaceId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { cancel, createIntent, createLog, type IntentLog, type ServerResult } from './machine.js';
@@ -150,19 +150,8 @@ describe('write-path coordinator loop', () => {
     ]);
   });
 
-  // The durable `pending` write must land before the intent reaches the submit port, and the order
-  // is a crash-durability choice rather than an incidental one. `loadIntents` (store.ts) rehydrates
-  // whatever status was last persisted, and `flush()` only picks up intents that are `queued`, so
-  // persisting first means a crash anywhere around the network call leaves the intent durably
-  // `pending`, and a later boot does not replay a write the server may already have applied.
-  // Submitting first would leave it durably `queued` across that same window and replay it,
-  // duplicating the write. A possibly-applied write that is not retried beats a possibly-applied
-  // write that is sent twice.
-  //
-  // Four other tests in this file also fail if the two lines are transposed, but each does so as a
-  // side effect of a long error/interleaving path (offline requeue, load-shed requeue, overlapping
-  // flush) and one of them only through microtask timing. This one states the invariant directly, on
-  // the plainest possible flush, so a failure names the rule that broke.
+  // The `pending` status is stored before the intent reaches the submit port. A write whose status could
+  // not be stored is therefore never sent, and an eviction finds every write that may be on the wire.
   it('persists the pending transition BEFORE handing the intent to the submit port', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = recordingPort(ops, () => ({
@@ -183,7 +172,7 @@ describe('write-path coordinator loop', () => {
 
     expect(ops).toEqual([
       'insert:i1:queued',
-      'update:i1:pending:-', // durable before the wire, never after
+      'update:i1:pending:-', // stored before the wire, never after
       'submit:i1',
       'update:i1:confirmed:2',
     ]);
@@ -224,7 +213,7 @@ describe('write-path coordinator loop', () => {
     expect(ops).toEqual([
       'insert:i1:queued',
       'update:i1:pending:-',
-      // requeued in memory only: the durable row stays pending, which marks it sent on reload
+      // requeued in memory only: the stored row stays pending
       'update:i1:pending:-',
       'update:i1:confirmed:2',
     ]);
@@ -282,8 +271,7 @@ describe('write-path coordinator loop', () => {
     expect(ops).toEqual([
       'insert:i1:queued',
       'update:i1:pending:-',
-      // reverted to queued in memory by the retry verdict, not a reject; the durable row stays
-      // pending, which marks it sent on reload
+      // reverted to queued in memory by the retry verdict, not a reject; the stored row stays pending
       'update:i1:pending:-',
       'update:i1:confirmed:2',
     ]);
@@ -442,7 +430,7 @@ describe('write-path coordinator loop', () => {
     expect(c.hasReject()).toBe(false);
     expect(c.listRejects()).toHaveLength(0);
     expect(c.snapshot().intents).toHaveLength(0); // the dead rejected intent is GC'd
-    expect(ops.at(-1)).toBe('remove:i1'); // durable row deleted so it does not rehydrate
+    expect(ops.at(-1)).toBe('remove:i1'); // its row is deleted too
 
     // Idempotent: a redundant ack issues no further DELETE.
     const opsLen = ops.length;
@@ -968,7 +956,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
 
     await c.emit(spec(I2, A, 'in_progress', 2)); // the UI still says expectedRevision 1
     expect(c.snapshot().intents.find((it) => it.id === I2)?.expectedRevision).toBe(2);
-    // The durable row carries the rebased value too, so a reload replays the right revision.
+    // The stored row carries the rebased value too.
     expect(ops).toContain('insert:i2:queued');
 
     await c.flush();
@@ -1064,21 +1052,21 @@ describe('emit after the entity own acked write while the stream lags', () => {
   });
 });
 
-// evictWorkspace() stops serving a workspace: it discards every intent, every surfaced
-// conflict/reject, and every in-memory base row from the log, and no durable row. So a queued intent
-// is not submitted by this coordinator any more, and last-synced field values do not linger in
-// memory. `revokeWorkspace` (revoke-workspace.test.ts) drops the same state with the durable rows.
-describe('coordinator.evictWorkspace', () => {
-  // A change type carrying the scope column the overlay's create-insert branch reads. Eviction does
-  // not match on it; it matches on the coordinator's own workspace.
+/** What `revokeWorkspace` does to a coordinator, over a store that has nothing to delete. */
+const revoke = <V extends object>(c: WritePathCoordinator<V>): Promise<void> =>
+  internalsOf(c).discard(async () => {});
+
+// A revocation discards every intent, every surfaced conflict and reject, and every in-memory base row,
+// so that nothing is submitted any more and no last-synced field value lingers in memory.
+// `revoke-workspace.test.ts` has what it deletes from the store.
+describe('what a coordinator drops when its workspace is revoked', () => {
+  // A change type carrying the scope column the overlay's create-insert branch reads.
   interface Scoped {
     status: string;
     workspace_id: string;
   }
   const WS_A = asWorkspaceId('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
-  const WS_B = asWorkspaceId('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
   const E1 = asEntityId('e1');
-  const E2 = asEntityId('e2');
 
   const rejectPort = (): IntentSubmitPort<Scoped> => ({
     submit: vi.fn(async () => ({ type: 'reject' }) satisfies ServerResult<Scoped>),
@@ -1105,49 +1093,6 @@ describe('coordinator.evictWorkspace', () => {
     ts: 2,
   });
 
-  it('teardown drops the log in memory and keeps every durable row, unsent writes included', async () => {
-    const { ops, persistence } = fakePersistence();
-    const c = createWritePathCoordinator<Scoped, string>({
-      entities: { tasks: 'id' },
-      persistence,
-      submit: rejectPort(),
-      workspaceId: WS_A,
-    });
-    await c.emit(createSpec('i1', E1, WS_A));
-    await c.emit(createSpec('i2', E2, WS_A));
-    await c.flush(); // both refused: rejected rows the user has not acknowledged
-    await c.emit(updateSpec('i3', E1)); // unsent
-    const before = [...ops];
-
-    await c.evictWorkspace(WS_A);
-
-    expect(c.snapshot().intents).toEqual([]);
-    expect(c.listRejects()).toEqual([]);
-    expect(ops).toEqual(before); // nothing deleted or rewritten
-  });
-
-  it('is a no-op when the evicted workspace is not the one this coordinator serves', async () => {
-    const { ops, persistence } = fakePersistence();
-    const c = createWritePathCoordinator<Scoped, string>({
-      entities: { tasks: 'id' },
-      persistence,
-      submit: rejectPort(),
-      workspaceId: WS_A,
-    });
-    await c.emit(createSpec('i1', E1, WS_A));
-    const opsBefore = ops.length;
-
-    // A store holds exactly one workspace, so nothing here can belong to WS_B. Evicting it must not
-    // collaterally discard WS_A's live intents — the wholesale clear is scoped by this guard alone.
-    await c.evictWorkspace(WS_B);
-
-    expect(c.snapshot().intents).toHaveLength(1);
-    expect(ops).toHaveLength(opsBefore);
-
-    await c.evictWorkspace(asWorkspaceId(WS_A.toUpperCase())); // another spelling of its own
-    expect(c.snapshot().intents).toEqual([]);
-  });
-
   it('also drops a surfaced conflict for an evicted intent', async () => {
     const { persistence } = fakePersistence();
     const submit: IntentSubmitPort<Scoped> = {
@@ -1171,7 +1116,7 @@ describe('coordinator.evictWorkspace', () => {
     await c.flush(); // rejected + a conflict surfaced for i1
     expect(c.snapshot().conflicts).toHaveLength(1);
 
-    await c.evictWorkspace(WS_A);
+    await revoke(c);
 
     expect(c.snapshot().intents).toHaveLength(0);
     expect(c.snapshot().conflicts).toHaveLength(0); // the surfaced conflict is dropped too
@@ -1202,14 +1147,14 @@ describe('coordinator.evictWorkspace', () => {
     const payload = orphan?.change as { workspace_id?: unknown } | undefined;
     expect(payload?.workspace_id).toBeUndefined();
 
-    await c.evictWorkspace(WS_A);
+    await revoke(c);
 
     expect(c.snapshot().intents).toHaveLength(0);
   });
 
   // `base` holds last-synced field values (title, description, every synced column) for every
-  // entity the session touched. Eviction must purge it rather than rely on a store teardown that
-  // may or may not follow, or the revoked workspace's content stays readable in memory.
+  // entity the session touched. A revocation must purge it, or the revoked workspace's content stays
+  // readable in memory.
   it('purges the in-memory base map so no synced field values survive the eviction', async () => {
     const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped, string>({
@@ -1222,7 +1167,7 @@ describe('coordinator.evictWorkspace', () => {
     await c.applySync('tasks', E1, { status: 'active', workspace_id: WS_A }, 3);
     expect(c.snapshot().base.get(rowKey('tasks', E1))?.value).toMatchObject({ status: 'active' });
 
-    await c.evictWorkspace(WS_A);
+    await revoke(c);
 
     expect(c.snapshot().base.size).toBe(0);
     expect(c.project('tasks', E1)).toBeUndefined(); // nothing left to project the entity from
@@ -1231,7 +1176,7 @@ describe('coordinator.evictWorkspace', () => {
 
 // Eviction while a flush is parked. An intent parked inside `submitPort.submit` was claimed before
 // eviction, so the flush's re-read guard is already behind it: the flush resumes after
-// `evictWorkspace` has emptied the log and cleared both maps, and must not then write to them from
+// the revocation has emptied the log and cleared both maps, and must not then write to them from
 // the captured intent object. `it.change` carries the same class of field content `base` is purged
 // to protect, and it is observable through the public `hasRetrying()`/`listRetrying()` read model.
 describe('eviction while a flush is parked mid-submit', () => {
@@ -1267,7 +1212,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     });
 
     // The eviction lands while the write is on the wire.
-    await c.evictWorkspace(TEST_WS);
+    await revoke(c);
     const beforeAnswer = [...ops];
     expect(c.snapshot().intents).toHaveLength(0);
 
@@ -1373,33 +1318,6 @@ describe('eviction while a flush is parked mid-submit', () => {
     }
   );
 
-  it('a teardown while a write is on the wire writes nothing after it and does not send it again', async () => {
-    const { ops, persistence } = fakePersistence();
-    const held = deferred<ServerResult<Task>>();
-    const submit = recordingPort(ops, () => held.promise);
-    const c = createWritePathCoordinator<Task, string>({
-      entities: { tasks: 'id' },
-      workspaceId: TEST_WS,
-      persistence,
-      submit,
-      initial: base(),
-    });
-
-    await c.emit(spec);
-    const inFlight = c.flush();
-    await vi.waitFor(() => expect(statusOf(c, I1)).toBe('pending'), {
-      timeout: scaledTimeout(1000),
-    });
-    await c.evictWorkspace(TEST_WS);
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
-    await inFlight;
-    await c.flush();
-
-    // The row stays `pending`, as durably claimed: the next boot queues it again and sends it once,
-    // and the server answers it as the same write by its intent id.
-    expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'submit:i1']);
-  });
-
   it('does not requeue a durable row when the transport fails after the eviction', async () => {
     const { ops, persistence } = fakePersistence();
     const held = deferred<ServerResult<Task>>();
@@ -1424,12 +1342,11 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    await c.evictWorkspace(TEST_WS);
+    await revoke(c);
     const beforeAnswer = [...ops];
     held.resolve({ type: 'reject' }); // value unused; unparks the throw
     await inFlight;
 
-    // The row keeps the `pending` it was claimed with, which marks it sent for the next boot.
     expect(ops).toEqual(beforeAnswer);
     expect(c.snapshot().intents).toHaveLength(0);
   });
@@ -1523,8 +1440,7 @@ describe('coordinator.gc', () => {
   });
 });
 
-// The coordinator collects garbage by itself: at the end of every flush and sync batch (and, through
-// `bootCoordinator`, at boot), so a log of superseded writes does not grow for an application that
+// The coordinator collects garbage by itself: at the end of every flush and sync batch, so a log of superseded writes does not grow for an application that
 // never calls `gc()`.
 describe('automatic garbage collection', () => {
   const write = (id: string, entityId: string, status: string, ts: number) => ({
@@ -1539,7 +1455,7 @@ describe('automatic garbage collection', () => {
   const ids = (c: WritePathCoordinator<Task>) =>
     c.snapshot().intents.map((it) => `${it.id}:${it.status}`);
 
-  it('a flush reclaims the write a later write superseded, in memory and durably', async () => {
+  it('a flush reclaims the write a later write superseded, in memory and in the store', async () => {
     const { ops, persistence } = fakePersistence();
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -1640,7 +1556,7 @@ describe('automatic garbage collection', () => {
       async write(changes) {
         if (insertedBy(changes) === 'i2') {
           await insertParked.promise;
-          throw new Error('disk full');
+          throw new Error('out of memory');
         }
         await persistence.write(changes);
       },
@@ -1671,7 +1587,7 @@ describe('automatic garbage collection', () => {
     expect(ops).not.toContain('remove:i1');
 
     insertParked.resolve();
-    await expect(replacing).rejects.toThrow('disk full');
+    await expect(replacing).rejects.toThrow('out of memory');
     await synced;
     expect(ops).not.toContain('remove:i1');
     expect(ids(c)).toEqual(['i1:queued']);
@@ -2052,7 +1968,7 @@ describe('retrying records and failed claims', () => {
     const flaky: IntentPersistence<Task> = {
       async write(changes) {
         if (statusWritten(changes) === 'pending' && ++claims === 2) {
-          throw new Error('pglite: disk full');
+          throw new Error('pglite: out of memory');
         }
         await persistence.write(changes);
       },
@@ -2073,7 +1989,7 @@ describe('retrying records and failed claims', () => {
 
     await c.emit(spec(I1, 'blocked'));
     await c.flush(); // sent, response lost: requeued
-    await expect(c.flush()).rejects.toThrow(/disk full/); // the second claim does not persist
+    await expect(c.flush()).rejects.toThrow(/out of memory/); // the second claim does not persist
     await c.emit(spec(I2, 'done'));
 
     expect(statusOf(c, I1)).toBe('queued');
@@ -2381,7 +2297,7 @@ describe('overlapping emits', () => {
         write: async (changes) => {
           if (failNext) {
             failNext = false;
-            throw new Error('disk full');
+            throw new Error('out of memory');
           }
           await table.persistence.write(changes);
         },
@@ -2394,7 +2310,7 @@ describe('overlapping emits', () => {
     const failed = c.emit(emitFor('a1', A, 'blocked', 1));
     const next = c.emit(emitFor('b1', B, 'blocked', 2));
 
-    await expect(failed).rejects.toThrow('disk full');
+    await expect(failed).rejects.toThrow('out of memory');
     await next;
     expect([...table.rows.keys()]).toEqual(['b1']);
   });
@@ -2429,7 +2345,7 @@ describe('an emit whose persistence fails', () => {
   });
 
   /**
-   * Durable rows by id; `insert` throws for the ids in `failInsertOf` (an IndexedDB quota error),
+   * Durable rows by id; `insert` throws for the ids in `failInsertOf` (a full store),
    * changing nothing.
    */
   function failingTable(...failInsertOf: string[]) {
@@ -2437,7 +2353,7 @@ describe('an emit whose persistence fails', () => {
     const persistence: IntentPersistence<Task> = {
       async write(changes) {
         if (failInsertOf.includes(insertedBy(changes) ?? '')) {
-          throw new Error('QuotaExceededError: IndexedDB write failed');
+          throw new Error('out of memory');
         }
         writeStatuses(rows, changes);
       },
@@ -2455,7 +2371,7 @@ describe('an emit whose persistence fails', () => {
       submit: recordingPort(ops, () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true })),
     });
 
-    await expect(c.emit(spec('i1', A, { status: 'todo' }, 0))).rejects.toThrow(/QuotaExceeded/);
+    await expect(c.emit(spec('i1', A, { status: 'todo' }, 0))).rejects.toThrow(/out of memory/);
     // the failed intent is gone from memory, so nothing projects it either.
     expect(statusOf(c, asIntentId('i1'))).toBeUndefined();
     expect(c.project('tasks', A)).toBeUndefined();
@@ -2467,7 +2383,7 @@ describe('an emit whose persistence fails', () => {
     expect(ops).toEqual(['submit:i2']);
   });
 
-  it('requeues the writes the failed emit superseded, in memory and durably', async () => {
+  it('requeues the writes the failed emit superseded, in memory and in the store', async () => {
     const table = failingTable('i2');
     const ops: string[] = [];
     const c = createWritePathCoordinator<Task, string>({
@@ -2479,7 +2395,7 @@ describe('an emit whose persistence fails', () => {
     });
 
     await c.emit(spec('i1', A, { status: 'blocked' }, 1));
-    await expect(c.emit(spec('i2', A, { status: 'done' }, 1))).rejects.toThrow(/QuotaExceeded/);
+    await expect(c.emit(spec('i2', A, { status: 'done' }, 1))).rejects.toThrow(/out of memory/);
 
     expect(statusOf(c, asIntentId('i2'))).toBeUndefined(); //
     expect(statusOf(c, asIntentId('i1'))).toBe('queued'); //
@@ -2502,7 +2418,7 @@ describe('an emit whose persistence fails', () => {
     await c.emit(spec('i1', A, { status: 'blocked' }, 1));
     const failed = c.emit(spec('i2', A, { status: 'in_progress' }, 1));
     const last = c.emit(spec('i3', A, { status: 'done' }, 1)); // replaces i2, not stored yet
-    await expect(failed).rejects.toThrow(/QuotaExceeded/);
+    await expect(failed).rejects.toThrow(/out of memory/);
     await last;
 
     expect(table.rows).toEqual(
@@ -2526,7 +2442,7 @@ describe('an emit whose persistence fails', () => {
       async write(changes) {
         if (insertedBy(changes) === 'i2') {
           await insertGate.promise;
-          throw new Error('QuotaExceededError: IndexedDB write failed');
+          throw new Error('out of memory');
         }
         writeStatuses(rows, changes);
       },
@@ -2562,7 +2478,7 @@ describe('an emit whose persistence fails', () => {
     expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
     expect(ops).toEqual(['submit:z1']);
     insertGate.resolve();
-    await expect(failed).rejects.toThrow(/QuotaExceeded/);
+    await expect(failed).rejects.toThrow(/out of memory/);
     await flushing;
 
     // durable and in-memory state agree once the sequence settles.
@@ -2644,8 +2560,8 @@ describe('an emit of an id whose first emit is still being stored', () => {
     ];
     const other = store.c.emit(spec('i2', { note: 'kept' }, 2));
     await flushAsync();
-    store.settle(new Error('disk full'));
-    expect(await progress([...both, other])).toEqual(['disk full', 'disk full', 'waiting']);
+    store.settle(new Error('out of memory'));
+    expect(await progress([...both, other])).toEqual(['out of memory', 'out of memory', 'waiting']);
     expect(store.c.project('tasks', A)?.value).toEqual({ status: 'todo', note: 'kept' });
     store.settle();
     await other;
@@ -2917,7 +2833,7 @@ describe('a submit that throws', () => {
 
     expect(statusOf(c, asIntentId('a1'))).toBe('queued'); // offline: requeued
     expect(statusOf(c, asIntentId('b1'))).toBe('queued');
-    // Requeued in memory; the durable rows stay pending, which marks them sent on reload.
+    // Requeued in memory; the stored rows stay pending.
     expect(ops.filter((op) => op.startsWith('update:'))).toEqual([
       'update:a1:pending:-',
       'update:b1:pending:-',
@@ -2937,7 +2853,7 @@ describe('a submit that throws', () => {
 describe('flush failures reach the application', () => {
   it('hands a failure of the delayed flush after a retry verdict to onFlushError', async () => {
     const { persistence } = fakePersistence();
-    const diskFull = new Error('QuotaExceededError');
+    const storeFull = new Error('out of memory');
     let failClaims = false;
     const scheduled: Array<() => void> = [];
     const flushErrors: unknown[] = [];
@@ -2946,7 +2862,7 @@ describe('flush failures reach the application', () => {
       workspaceId: TEST_WS,
       persistence: {
         async write(changes) {
-          if (statusWritten(changes) === 'pending' && failClaims) throw diskFull;
+          if (statusWritten(changes) === 'pending' && failClaims) throw storeFull;
           await persistence.write(changes);
         },
       },
@@ -2960,7 +2876,7 @@ describe('flush failures reach the application', () => {
 
     failClaims = true;
     scheduled[0]?.();
-    await vi.waitFor(() => expect(flushErrors).toEqual([diskFull]), {
+    await vi.waitFor(() => expect(flushErrors).toEqual([storeFull]), {
       timeout: scaledTimeout(1000),
     });
     expect(statusOf(c, asIntentId('i1'))).toBe('queued');
@@ -3164,25 +3080,6 @@ describe('a write that keeps failing', () => {
     expect(c.hasReject()).toBe(false);
     expect(c.hasRetrying()).toBe(false);
     expect(statusOf(c, asIntentId('i1'))).toBe('queued');
-  });
-
-  it('after a reload the unanswered write is queued again: not surfaced, sent by the next flush', async () => {
-    const first = poisoned();
-    await first.c.emit(write('a1', A, { status: 'blocked' }));
-    await first.c.emit(write('b1', B, { status: 'done' }));
-    await first.c.flush();
-    await first.c.emit({ ...write('b2', B, { status: 'archived' }), expectedRevision: 2 });
-    await first.c.flush();
-    expect(first.c.hasReject()).toBe(true);
-
-    // The durable log after a reload: the row is `queued`, as it is in memory.
-    const reloaded = poisoned({
-      initial: { ...twoEntities(), intents: first.c.snapshot().intents },
-    });
-    expect(reloaded.c.hasReject()).toBe(false);
-    await reloaded.c.flush();
-    expect(reloaded.sent()).toEqual(['submit:a1']);
-    expect(reloaded.c.listRetrying()).toEqual([]); // nothing else answered: not counted yet
   });
 
   it('waits out a retry verdict before sending it again, even when another flush runs first', async () => {
@@ -3449,8 +3346,7 @@ describe('the coordinator base map under sync', () => {
   });
 });
 
-// A multi-tab follower replays an emit whose ack the replaced leader never sent, and the
-// leader that handled it may already have persisted it, so the next leader rehydrates it too.
+// An application that got no answer to an emit may make it again, with the same id.
 describe('an emit of an intent already in the log', () => {
   it('is ignored: the original is kept, and nothing is persisted, superseded or sent twice', async () => {
     const rows = new Map<string, string>();

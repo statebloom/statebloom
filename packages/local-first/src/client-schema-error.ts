@@ -7,7 +7,7 @@ export const CLIENT_SCHEMA_FAILURE = 'client-schema';
 
 /**
  * The `ClientSchema` declares a table the library creates itself (`intents`, for one), or its
- * `entities` name a table its `sql` does not define. Thrown before anything in the store changes, and
+ * `entities` name a table its `sql` does not define. Thrown before anything is created, and
  * the rejection of `createStore` when the worker reports it. The message names the tables and says
  * what to change; it holds no user data.
  */

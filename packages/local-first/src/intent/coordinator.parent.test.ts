@@ -126,18 +126,6 @@ describe('a write that names a parent the server does not have yet', () => {
     expect(sent).toEqual(['tasks 1', 'rename']);
   });
 
-  it('waits after a reload too: the parent is read from the stored change', async () => {
-    const before = setup(() => CREATED);
-    await before.c.emit(create('tasks', '1'));
-    await before.c.emit(create('comments', '1', { task_id: '1' }));
-
-    const { c, sent } = setup((id) => (id === 'tasks 1' ? SHED : CREATED), {
-      intents: before.c.snapshot().intents,
-    });
-    await c.flush();
-    expect(sent).toEqual(['tasks 1']);
-  });
-
   it('is sent at once when it names itself, or a row of another table with the same id', async () => {
     const { c, sent } = setup((id) => (id === 'tasks 1' ? CREATED : SHED));
     await c.emit(create('reactions', '9'));
@@ -250,31 +238,26 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer, title text, revi
 
   beforeEach(() => void vi.useRealTimers());
 
-  it('leaves the stored log as it is, and a refusal of the parent survives a reload whole', async () => {
+  it('refuses the write behind a refused parent', async () => {
     const schema = {
       entities: {
         comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
         tasks: 'id',
       },
       sql,
-      version: 1,
     } satisfies ClientSchema;
-    const engine = await openEngine({ dataDir: 'memory://' });
-    const boot = () =>
-      bootCoordinator<Row, keyof typeof schema.entities>({
-        engine,
-        schema,
-        submit: { submit: async () => REFUSED },
-        userId: 'user-1',
-        workspaceId: WS,
-      });
-    const c = await boot();
+    const engine = await openEngine();
+    const c = await bootCoordinator<Row, keyof typeof schema.entities>({
+      engine,
+      schema,
+      submit: { submit: async () => REFUSED },
+      workspaceId: WS,
+    });
     await c.emit({ ...create('tasks', '7'), entityTable: 'tasks' });
     await c.emit({ ...create('comments', '1', { task_id: 7 }), entityTable: 'comments' });
     await c.flush();
 
-    const again = await boot();
-    expect(again.listRejects().map((it) => [it.intentId, it.change])).toEqual([
+    expect(c.listRejects().map((it) => [it.intentId, it.change])).toEqual([
       ['tasks 7', { title: 'new' }],
       ['comments 1', { task_id: 7, title: 'new' }],
     ]);
@@ -282,16 +265,14 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer, title text, revi
   });
 
   it('must be of a table that takes writes', async () => {
-    const engine = await openEngine({ dataDir: 'memory://' });
+    const engine = await openEngine();
     const error: unknown = await bootCoordinator<Row, 'comments'>({
       engine,
       schema: {
         entities: { comments: { id: 'id', parent: { column: 'task_id', table: 'task' } } },
         sql,
-        version: 1,
       },
       submit: { submit: async () => REFUSED },
-      userId: 'user-1',
       workspaceId: WS,
     }).catch((e) => e);
     expect(error).toBeInstanceOf(ClientSchemaError);

@@ -20,7 +20,7 @@ If the same generic engine drives this correctly, the seam is app-agnostic by co
 
 ## The path it exercises
 
-`createOptimisticStore` in the page → `createMultiTabRuntime` in the worker → `createStoreCore`, given the app's
+`createOptimisticStore` in the page → `runStoreCore` in the worker → `createStoreCore`, given the app's
 `EntityOverlayDescriptor`, `ProjectionDefinition` and, for `createHttpIntentSubmitPort`,
 `EntityMutationAdapter`.
 
@@ -35,14 +35,10 @@ create the snapshot did not deliver.
 The page shows a rename in the frame it is made in, however busy the worker is. `bookmark-rows.ts` says how
 a write changes a row on the page, and the worker's rows take over once they contain the write.
 
-The store is booted for the signed-in user (`userId`). A store of another user refuses the boot
-with `StoreOwnerError`, and a store a newer version of the app wrote refuses it with
-`SchemaDowngradeError`; the app turns both into a notice (`bootFailureNotice`). The worker's
-`onBootReport` says how many stored changes could not be restored and went to the kernel's intent
-quarantine (`unrestoredNotice`). `wipeUser(userId)` removes the user's stores on sign-out, of every
-workspace and in every tab.
-`evict` handles both reasons to leave a workspace: `'teardown'` keeps the unsent writes for the next
-boot, `'revoked'` deletes them with the workspace's bookmarks.
+The store is in memory and belongs to one tab, one user (`userId`) and one workspace. A reload starts
+empty and syncs again. `destroy()` closes it, at sign-out or when the user changes workspace.
+`evict(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
+writes and conflicts from the open store.
 
 ## The two boundaries
 
@@ -51,7 +47,7 @@ boot, `'revoked'` deletes them with the workspace's bookmarks.
 | `src/bookmark-app.ts`   | `@statebloom/local-first`, `@statebloom/core` **only**         | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                          |
 | `src/bookmark-rows.ts`  | `@statebloom/local-first` (types)                              | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.             |
 | `src/bookmark-store.ts` | `@statebloom/local-first` + `@statebloom/local-first/internal` | The store core: the projections, the table map and `createStoreCore`.                                                               |
-| `src/store.worker.ts`   | the same                                                       | The store worker of every tab: the multi-tab runtime around that core, and the HTTP transport.                                      |
+| `src/store.worker.ts`   | the same                                                       | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                   |
 | `src/page.ts`           | `@statebloom/local-first`, `@statebloom/core`                  | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
 | `src/in-process.ts`     | the same as the store                                          | The page's handle and the worker's side in one process, for the tests that need no browser.                                         |
 | `src/fake-server.ts`    | `@statebloom/local-first` (types)                              | In-memory optimistic-lock + idempotent server (`MutationSender`).                                                                   |
@@ -60,10 +56,9 @@ boot, `'revoked'` deletes them with the workspace's bookmarks.
 `public-api-boundary.test.ts` checks that `bookmark-app.ts` never imports
 `@statebloom/local-first/internal` or any application package, so the app uses no kernel internals.
 
-`reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. They share one store:
-a write in the tab that follows is sent by the one that leads and shows in both, a conflict reaches both
-without a request, and the tab that is left leads. A second test stops the worker, renames a bookmark and
-reads the new title from the frame painted next.
+`reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. Each has a store of its
+own, and a write in one reaches the other through the server. A second test stops the worker, renames a
+bookmark and reads the new title from the frame painted next.
 
 ## Run it
 

@@ -108,8 +108,8 @@ const store = createLocalStore<Todo>({ signalFactory: signal });
 `plainSignalFactory` from `@statebloom/local-first` is for a store read only through
 `store.subscribe(listener)`: a template or `computed` that reads such a store never updates.
 
-The worker store of `@statebloom/local-first` (`createStore`, sync and `/internal`) is experimental: a new
-version may discard it. `createLocalStore` is not. What may change:
+The worker store of `@statebloom/local-first` (`createStore`, sync and `/internal`) is experimental: any
+release may change it. `createLocalStore` is not. What may change:
 https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental
 
 See: https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md.

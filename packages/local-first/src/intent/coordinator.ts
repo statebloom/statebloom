@@ -14,7 +14,7 @@ import type { Intent } from '@statebloom/boundaries';
 import { recordGauge, traced } from '@statebloom/observe';
 import type { PgliteTransaction } from '../engine.js';
 import type { EvictedWrites } from '../evict.js';
-import type { EvictedEntity } from '../evict-quarantine.js';
+import type { EvictedEntity } from '../evict-conflicts.js';
 import { entityKey, idKey, rowKey } from '../id-key.js';
 import { spanClock, spanOptions, traceParent, type TraceSettings } from '../trace.js';
 import {
@@ -123,7 +123,7 @@ export const DEFAULT_SUBMIT_TIMEOUT_MS = 30_000;
 /** The write path over one intent log. `Table` is the tables `emit` takes; without it, none. */
 export interface WritePathCoordinator<V extends object, Table extends string = never> {
   /**
-   * Durably acknowledge a surfaced plain reject (`reason` `'refused'`) and GC its rejected intent.
+   * Acknowledge a surfaced plain reject (`reason` `'refused'`) and GC its rejected intent.
    * Idempotent. A no-op for an `'unanswered'` write, which only `discardUnanswered` removes, so an
    * application that acknowledges every notice once shown never drops a write the server has not seen.
    * The notice stays listed until its row is deleted: if that fails this rejects, and can be called
@@ -145,18 +145,18 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * An entry older than the row held for its entity, in base or earlier in the batch, is ignored.
    * A delete entry drops the entity's base row, and when the batch ends with the entity deleted,
    * its confirmed intents are collected (see `syncBaseBatch`). The intents {@link gc} collects go in
-   * the same durable delete. The delete comes first: if it fails this rejects with the base and the
+   * the same delete. The delete comes first: if it fails this rejects with the base and the
    * log as they were, and the same batch applied again collects them.
    *
    * An entity the batch leaves deleted while it still has writes the server has not answered
    * (`queued` or `pending`) is remembered, in memory only, until a row for it arrives or none of
    * those writes is left: a write of it the server then confirms is collected by the next
-   * {@link gc}, as the delete would have collected it. A reload forgets it.
+   * {@link gc}, as the delete would have collected it.
    */
   applySyncBatch(entries: ReadonlyArray<SyncBaseEntry<V>>): Promise<void>;
   /**
    * The user's choice to drop a write surfaced as `'unanswered'`: its intent leaves the log and the
-   * durable `intents` table, so its optimistic overlay reverts to base, as for an acknowledged
+   * `intents` table, so its optimistic overlay reverts to base, as for an acknowledged
    * reject, and the writes to its entity held behind it go to the next flush. Until the row is
    * deleted the write stays listed and unsent, and `retryUnanswered` leaves it alone. If the delete
    * fails this rejects with the write still listed, and can be called again. A no-op for any other
@@ -168,8 +168,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * persist. A table that {@link CoordinatorOptions.entities} does not name rejects before anything
    * changes. The append is immediate; overlapping emits persist one at a time, in call order, each
    * writing exactly the intent it appended. The writes it supersedes are given up in the same
-   * atomic write that stores it (`IntentPersistence.write`), so whenever the store stops, one or
-   * the other is there at the next boot. If persisting fails, the returned promise rejects and the
+   * atomic write that stores it (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
    * append is undone: the intent leaves the log (never sent) and the writes it superseded are
    * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
    * id is already in the log is ignored; while the first emit of that id is still persisting, a
@@ -180,32 +179,6 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * round-trip rejects before anything changes (see `jsonChange`).
    */
   emit(spec: NewIntent<V, Table>): Promise<void>;
-  /**
-   * Stop serving `workspaceId`, for an `evict` request with `reason` `'teardown'` (a workspace switch,
-   * an app dispose). The coordinator drops everything it holds in memory for it (every intent, every
-   * surfaced conflict and reject, every `base` row), and a flush parked on a submit abandons its batch
-   * when the submit settles, writing nothing more. Dropping `base` keeps the last-synced field values
-   * (title, description, …) from lingering in memory. Idempotent.
-   *
-   * It deletes nothing from the store: access that was withdrawn is `revokeWorkspace`'s. The next boot
-   * of this workspace rehydrates the log and sends the unsent writes. The rows that are not unsent
-   * writes stay too: a confirmed write still overlays until sync brings its revision, a rejected one
-   * is a notice the user has not cleared, and superseded and abandoned rows are deleted by that boot.
-   * Every write the submit port was handed (on the wire, or queued again after a transport failure or
-   * a `retry` verdict) keeps its `pending` row, and that boot sends it again by its intent id, which
-   * the server answers as the same write. The intent quarantine is kept as well.
-   *
-   * A coordinator serves exactly one workspace (see {@link CoordinatorOptions.workspaceId}), so
-   * eviction is a whole-log discard rather than a per-intent match. A per-intent predicate would
-   * have to infer an intent's owning workspace from its `change` payload or from a sibling
-   * create-intent, and an update-intent whose target never synced and whose create-intent had
-   * already been GC'd would be attributable by neither, so it would survive eviction carrying the
-   * revoked workspace's content. Here there is nothing to infer.
-   *
-   * Evicting a workspace this coordinator does not serve is a no-op: none of its state can belong
-   * to another workspace, so there is nothing to discard. A UUID matches in any spelling.
-   */
-  evictWorkspace(workspaceId: WorkspaceId): Promise<void>;
   /**
    * Submit every queued intent to the application's server and apply each result
    * (ack/reject/conflict). At most one write per entity is on the wire, and writes to one entity are
@@ -238,17 +211,15 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   /**
    * Garbage-collect terminal/superseded intents that no longer overlay a projection: `superseded`,
    * `abandoned`, `confirmed` at-or-below their entity's base revision, and `confirmed` of an entity
-   * the feed deleted while the write was unanswered (see {@link applySyncBatch}). For an entity the
-   * feed has sent no row of since the boot, the revision is that of its stored row
-   * (`IntentPersistence.handedOff`). Prunes the
+   * the feed deleted while the write was unanswered (see {@link applySyncBatch}). Prunes the
    * in-memory log and deletes their `intents` rows. A write superseded by an emit that is still
    * persisting stays until that emit has stored its replacement, since a failed emit queues it
    * again. Never collects a `queued` or `pending` intent (a write the server has not answered, sent
    * or not) or a `rejected` one (a conflict or reject still listed). Idempotent, and issues no
    * delete when nothing is collectable.
    *
-   * The coordinator runs this itself at the end of every `flush` and `applySyncBatch`, and
-   * `bootCoordinator` once at boot, so an application does not need to call it.
+   * The coordinator runs this itself at the end of every `flush` and `applySyncBatch`, so an
+   * application does not need to call it.
    */
   gc(): Promise<void>;
   /** True iff at least one conflict is currently surfaced. */
@@ -261,9 +232,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   listConflicts(): ReadonlyArray<IntentConflict<V>>;
   /**
    * The writes that did not go through, for a notice: the plain rejects the server refused, then the
-   * writes surfaced as unanswered at the retry cap, each with its {@link RejectReason}. Unanswered
-   * writes are held in memory only: after a reload their intents are queued again with no failed
-   * attempts, are sent by the next flush, and are surfaced again if they reach the cap again.
+   * writes surfaced as unanswered at the retry cap, each with its {@link RejectReason}.
    */
   listRejects(): ReadonlyArray<SurfacedReject<V>>;
   /** Intents currently being retried after a failed attempt, for a calm "queued, retrying"
@@ -272,7 +241,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   listRetrying(): ReadonlyArray<IntentRetrying<V>>;
   /** Project an entity through the current optimistic log (base overlaid by active intent). */
   project(entityTable: string, entityId: EntityId): ProjectedEntity<V> | undefined;
-  /** Clear a resolved conflict and GC its rejected intent. Idempotent + persisted. */
+  /** Clear a resolved conflict and GC its rejected intent. Idempotent. */
   resolveConflict(intentId: IntentId): Promise<void>;
   /**
    * The user's choice to send a write surfaced as `'unanswered'` again: it leaves `listRejects`
@@ -299,18 +268,12 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
 export interface CoordinatorOptions<V extends object, Table extends string = never> {
   /** The tables that take writes: the `entities` of the store's `ClientSchema`. */
   entities: EntityTables<Table>;
-  /** Rehydrated log (e.g. from loadIntents) or empty. */
+  /** The log to start from. Default: an empty one. */
   initial?: IntentLog<V>;
   /**
-   * Asked before each write is sent. While it answers true, `flush` sends nothing more and leaves the
-   * writes queued; the caller flushes again once it does not. For a store past its offline limit
-   * (`OfflineLimit.isLocked`).
-   */
-  isLocked?: () => boolean;
-  /**
    * Told when a flush nobody awaits rejects: the coordinator's own delayed flush after a failed
-   * attempt, and `bootCoordinator`'s flush at boot. Such a flush rejects when the store could not
-   * write an intent's status (a full or failing store), and the writes stay queued for the next
+   * attempt. Such a flush rejects when the store could not
+   * write an intent's status, and the writes stay queued for the next
    * flush. A flush the application calls rejects to its caller instead. Absent: the error is
    * dropped.
    */
@@ -353,16 +316,14 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * of the `trace` context their intent was emitted with (`NewIntent.trace`), so a write flushed or
    * replayed later still joins the trace of the action that made it. The number of `queued` intents
    * (the backlog, an offline one included) is the `intent`/`queued` gauge (`recordGauge`), sampled
-   * when it changes, and once at creation for a rehydrated log. Omit to trace nothing.
+   * when it changes, and once at creation for a log that is not empty. Omit to trace nothing.
    */
   trace?: TraceSettings;
   /**
    * The single workspace this coordinator's log belongs to: the one its host store was booted for.
    * Not a filter applied to a mixed log: the store owns one PGlite database per workspace and user
    * and is torn down and rebuilt when the active workspace changes, so a log never holds two
-   * workspaces' intents. Holding the id here makes that invariant explicit and checkable rather than
-   * a consequence of how the consumer names its data dir, and it is what `evictWorkspace` matches
-   * against.
+   * workspaces' intents. A revocation is checked against it.
    */
   workspaceId: WorkspaceId;
 }
@@ -380,8 +341,8 @@ export function isSemanticAuditLabel(label: string): boolean {
 }
 
 /**
- * The durable steps of a coordinator. `coordinator.crash.test.ts` stops the store at every statement
- * and flush of each: its cases are typed by this list, so a new step needs one.
+ * The stored steps of a coordinator. `coordinator.atomic.test.ts` fails each at every statement: its
+ * cases are typed by this list, so a new step needs one.
  */
 export type Transition =
   | 'answer'
@@ -394,7 +355,7 @@ export type Transition =
   | 'stage'
   | 'sync';
 
-/** What one durable step changed, told once it is stored and the log has it. */
+/** What one stored step changed, told once it is stored and the log has it. */
 export interface Committed {
   readonly entities: ReadonlyArray<EvictedEntity>;
   /** The tables any row of which may have changed, besides those of `entities`. */
@@ -426,24 +387,17 @@ interface CoordinatorInternals<V> {
     ) => Promise<void>,
     since?: number
   ): Promise<void>;
-  /**
-   * Collects the `confirmed` creates of `entityIds` in `entityTable` alone, for a base sink that
-   * takes no transaction: before it writes a batch that leaves them deleted, or completes a snapshot
-   * without them, so a crash after that write cannot leave a create showing a row the server does not
-   * have.
-   */
-  collectCreates(entityTable: string, entityIds: ReadonlySet<EntityId>): Promise<void>;
   /** The entities of `entityTable` with a `confirmed` create, by their `idKey`. */
   confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId>;
   /**
-   * Runs `purge`, which deletes the log's rows, behind every durable write already under way, then
+   * Runs `purge`, which deletes the log's rows, behind every step already under way, then
    * drops everything the coordinator holds in memory. Until `purge` resolves nothing is dropped, so if
    * it rejects the log is as it was. No write is sent or stored while it runs, and one emitted
    * meanwhile goes with the rest.
    */
-  discard<T>(purge: () => Promise<T>): Promise<T>;
+  discard(purge: () => Promise<void>): Promise<void>;
   /**
-   * Runs `purge`, which deletes a project from the store, behind every durable write already under
+   * Runs `purge`, which deletes a project from the store, behind every step already under
    * way, then drops what it deleted from memory: the intents of its `entities`, with their surfaced
    * conflicts and rejects, retry bookkeeping and `base` rows, and the single `intents` it names. If it
    * rejects the log is as it was. A write of one of those entities emitted meanwhile is not stored, and
@@ -451,19 +405,14 @@ interface CoordinatorInternals<V> {
    */
   evict(purge: () => Promise<EvictedWrites>): Promise<void>;
   /**
-   * Has `namesProject` judge the answer to every write the server has been sent and not answered: a
-   * conflict whose row names the evicted project is stored and listed as a plain reject, without it.
-   */
-  judgeAnswers(namesProject: EvictedWrites['namesProject']): void;
-  /**
-   * Calls `listener` after each durable step, one listener per coordinator. A query over the store
+   * Calls `listener` after each stored step, one listener per coordinator. A query over the store
    * run from then on sees the step. The listener must not throw.
    */
   onCommit(listener: (committed: Committed) => void): void;
-  /** How many revocations and wipes the store has had since it was opened. */
+  /** How many revocations the store has had since it was opened. */
   revocations(): number;
   /**
-   * Runs `store`, which writes synced rows that no write is made to, behind every durable step already
+   * Runs `store`, which writes synced rows that no write is made to, behind every step already
    * under way: rows of `table`, or without one, rows a later chunk of the batch puts in place. Rejects
    * and stores nothing when `revocations()` is no longer `since`, what it was when the batch arrived:
    * the rest of the batch may hold what was revoked.
@@ -476,13 +425,7 @@ const internals = new WeakMap<object, CoordinatorInternals<never>>();
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
 ): WritePathCoordinator<V, Table> {
-  const {
-    entities,
-    isLocked = () => false,
-    persistence,
-    submit: submitPort,
-    workspaceId,
-  } = options;
+  const { entities, persistence, submit: submitPort, workspaceId } = options;
   const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
   const submitTimeoutMs = options.submitTimeoutMs ?? DEFAULT_SUBMIT_TIMEOUT_MS;
   const scheduleRetry =
@@ -493,9 +436,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // In memory only, so the `intents` row keeps its six statuses: the failed-attempt count, the
   // calm-notice record, when an intent that waits out a delay may be sent again (on the clock of
   // `now`; `Infinity` until the flush that got the verdict ends), and the intents surfaced as
-  // unanswered at the cap. Each of these intents has been sent, so its durable row is `pending`, which
-  // boot requeues: after a reload it flushes normally with its attempt count restarted, and is
-  // surfaced again only if it reaches the cap again.
+  // unanswered at the cap.
   const retryAttempts = new Map<IntentId, number>();
   const retrying = new Map<IntentId, IntentRetrying<V>>();
   const dueAt = new Map<IntentId, number>();
@@ -532,9 +473,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
   // In memory only, like the retry bookkeeping, and kept only while tracing: the encoded trace
   // context each intent was emitted with, and when it last entered the queue (its emit, or its
-  // requeue after a transport failure or a `retry` verdict) on the trace clock. Neither is a column
-  // of the `intents` row, so the persisted format is unchanged and a row rehydrated by a later boot
-  // has no context, starts its own trace, and reports no queue wait.
+  // requeue after a transport failure or a `retry` verdict) on the trace clock.
   const intentTraces = new Map<IntentId, IntentTrace>();
   const tracing =
     options.trace === undefined || options.trace.enabled === false ? null : options.trace;
@@ -608,30 +547,24 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     if (queued !== undefined && tracing !== null) queued.queuedAt = spanClock(tracing);
   }
   // Bumped by every `dropLog`. A flush captures this once per intent
-  // and re-checks it after each await, so a flush parked across an eviction abandons the intent it
+  // and re-checks it after each await, so a flush parked across a revocation abandons the intent it
   // was carrying instead of writing it back. The re-read guard in `flush` cannot help here: an
-  // intent parked inside `submitPort.submit` was claimed before the eviction, so it is already past
+  // intent parked inside `submitPort.submit` was claimed before the revocation, so it is already past
   // that check, and its captured `it` object still holds the revoked workspace's `change`, the same
   // field content `dropLog` purges `base` to protect.
   //
-  // A counter rather than a boolean because eviction is not terminal: the coordinator keeps serving
-  // (a revoked workspace can be re-granted, and a teardown is idempotent), so a latch would
-  // poison every later flush.
+  // A counter rather than a boolean because the coordinator keeps serving (a revoked workspace can be
+  // re-granted), so a latch would poison every later flush.
   let evictionGeneration = 0;
-  // Bumped by every `discard`: an emit whose turn on the chain comes after one it was made before
-  // stores nothing, since the store it belonged to has been emptied.
-  let discards = 0;
   // Bumped by every `discard` and `evict`, once it is stored.
   let revocations = 0;
-  // Writes a project eviction dropped while their emit was waiting on the chain to store them.
-  const evictedUnstored = new Set<IntentId>();
   let commitListener: ((committed: Committed) => void) | undefined;
-  // The last durable step on the chain. It never rejects, so one step's failure rejects only its own
+  // The last stored step on the chain. It never rejects, so one step's failure rejects only its own
   // caller and the next still runs.
   let tail: Promise<void> = Promise.resolve();
 
-  /** One durable step, read from the log at its turn. */
-  interface DurableStep {
+  /** One stored step, read from the log at its turn. */
+  interface StoredStep {
     /** Changes the log, which may have changed during `store`, to what is stored now. */
     apply(): void;
     /** Read once `store` has resolved. */
@@ -640,9 +573,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     store(): Promise<void>;
   }
 
-  // Every durable step runs here, one at a time and in call order, so rows change in the order the
+  // Every stored step runs here, one at a time and in call order, so rows change in the order the
   // log does, and nothing is reported before it is stored. Three shapes:
-  //  - disk first (an answer, a dismissal, a chunk of a sync batch, a collection, an eviction, a
+  //  - store first (an answer, a dismissal, a chunk of a sync batch, a collection, an eviction, a
   //    discard): `plan` reads the change from the log at its turn, and the log takes it once it is
   //    stored;
   //  - append first (`emit`): the log has the write already, since later writes of the same task read
@@ -651,11 +584,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // A `plan` that returns undefined has nothing to store.
   function commit(
     transition: Transition,
-    plan: () => DurableStep | undefined,
+    plan: () => StoredStep | undefined,
     undo?: () => void
   ): Promise<void> {
     const run = tail.then(async () => {
-      let step: DurableStep | undefined;
+      let step: StoredStep | undefined;
       try {
         step = plan();
         await step?.store();
@@ -693,7 +626,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // for its table. Read from the change, so a stored write needs nothing more to be held again.
   function parentOf(it: Intent<Partial<V>>): string | undefined {
     const { entityTable } = it;
-    if (!Object.hasOwn(entities, entityTable)) return undefined; // a table of an earlier schema
+    if (!Object.hasOwn(entities, entityTable)) return undefined; // a write of `initial`, unchecked
     const entity: EntityTables[string] = entities[entityTable as Table];
     if (typeof entity !== 'object' || entity.parent === undefined) return undefined;
     const { column, table } = entity.parent;
@@ -714,7 +647,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Writes superseded in memory by an emit still persisting whose rows a refused create has turned
   // `rejected`: if that emit fails, they come back as refused rather than queued.
   const refusedWhileSuperseded = new Set<IntentId>();
-  // The dismissals whose durable delete is under way, by intent id.
+  // The dismissals whose delete is under way, by intent id.
   const dismissals = new Map<IntentId, Promise<void>>();
   // For each write the server had not answered when a project was evicted, the test of each such
   // eviction: its answer may hold a row of the project (see `settle`).
@@ -740,7 +673,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Entities, by `rowKey`, the feed deleted while they still had writes the server had not answered.
   // A write of one that the server then confirms has no row coming to let it go, so `garbage` holds it
   // as the delete would have collected it. An entity leaves the set when a row for it arrives, or when
-  // none of its writes is unanswered any more. In memory only: a reload forgets it.
+  // none of its writes is unanswered any more.
   const deletedWhileUnanswered = new Set<string>();
 
   // A batch is applied in several steps, and a revocation can come between two of them.
@@ -759,7 +692,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   ) => {
     await commit('sync', () => {
       refuseRevoked(since);
-      const generation = evictionGeneration;
       const held = (key: string): SyncBaseRow<V> | undefined => {
         const row = state.base.get(key);
         return row?.entityTable === reset ? undefined : row;
@@ -777,8 +709,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       return {
         store: () => store((tx) => removeRows(ids, tx)),
         apply() {
-          // A teardown emptied the log during the write: what it dropped must not come back.
-          if (evictionGeneration !== generation) return;
           const base = writableBase();
           if (reset !== undefined) {
             for (const [key, row] of base) if (row.entityTable === reset) base.delete(key);
@@ -828,9 +758,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   // Whole-log discard, `base` included. `base` holds last-synced field values (title, description,
-  // every synced column) for every entity this session touched, so carrying it through eviction would
-  // leave the revoked workspace's content readable in memory. Eviction is decoupled from store
-  // teardown, so it cannot rely on teardown to collect it.
+  // every synced column) for every entity this session touched, so carrying it through a revocation would
+  // leave the revoked workspace's content readable in memory.
   function dropLog(): void {
     state.log = { base: new Map(), intents: [], conflicts: [], rejects: [] };
     transitioned();
@@ -896,41 +825,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     });
   }
 
-  // The confirmed writes that `base` cannot judge: it holds no row of their entity, as after a reload.
-  function withoutBase(): ReadonlyArray<Intent<Partial<V>>> {
-    return state.log.intents.filter(
-      (it) => it.status === 'confirmed' && !state.base.has(entityKey(it))
-    );
-  }
-
-  // `collect` of the current garbage and of the writes without a base row that the stored row of their
-  // entity carries. The rows are read at the step's turn, since a sync batch may have changed them.
-  function collectStored(): Promise<void> {
-    let ids: ReadonlyArray<IntentId> = [];
-    let entities: ReadonlyArray<EvictedEntity> = [];
-    return commit('collect', () => ({
-      async store() {
-        const landed = (await persistence.handedOff?.(withoutBase())) ?? [];
-        ids = [...new Set([...currentGarbage(), ...landed])];
-        entities = entitiesOf(ids);
-        await removeRows(ids);
-      },
-      apply() {
-        dropIntents(ids);
-        forgetAnsweredDeletes();
-      },
-      get changed() {
-        return { entities, tables: [] };
-      },
-    }));
-  }
-
   async function gc(): Promise<void> {
-    const unjudged = withoutBase();
-    // Read here too, so that a flush with nothing to collect does not wait for the steps under way.
-    const landed = unjudged.length > 0 ? await persistence.handedOff?.(unjudged) : undefined;
-    if (landed !== undefined && landed.length > 0) await collectStored();
-    else if (currentGarbage().length > 0) await collect(currentGarbage);
+    if (currentGarbage().length > 0) await collect(currentGarbage);
     else forgetAnsweredDeletes();
   }
 
@@ -950,20 +846,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     );
   }
 
-  async function collectCreates(
-    entityTable: string,
-    entityIds: ReadonlySet<EntityId>
-  ): Promise<void> {
-    const keys = new Set([...entityIds].map(idKey));
-    await collect(() =>
-      state.log.intents
-        .filter((it) => isConfirmedCreate(it, entityTable) && keys.has(idKey(it.entityId)))
-        .map((it) => it.id)
-    );
-  }
-
   // Whether the row of `it` says `queued`, or will: a write that only an emit still persisting has
-  // superseded is queued again if that emit fails, or if the store stops before it. So an answer that
+  // superseded is queued again if that emit fails. So an answer that
   // changes the queued writes changes it too.
   function isWaiting(it: Intent<Partial<V>>): boolean {
     return it.status === 'queued' || supersededByUnpersisted.has(it.id);
@@ -1004,8 +888,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           set: {
             status: settled.status,
             ...(result.type === 'ack' && { serverRevision: result.serverRevision }),
-            // The snapshot goes with the rejected row so the surfaced conflict, not just the rejected
-            // intent, survives a reload.
+            // An eviction reads from the snapshot which project the conflict belongs to.
             ...(result.type === 'conflict' && {
               conflict: { revision: result.currentRevision, value: result.currentValue },
             }),
@@ -1049,12 +932,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     });
   }
 
-  const judgeAnswers: CoordinatorInternals<V>['judgeAnswers'] = (namesProject) => {
+  // Has `namesProject` judge the answer to every write the server has been sent and not answered.
+  function judgeAnswers(namesProject: EvictedWrites['namesProject']): void {
     for (const it of state.log.intents) {
       if (!awaitsAnswer(it)) continue;
       evictedSinceSent.set(it.id, [...(evictedSinceSent.get(it.id) ?? []), namesProject]);
     }
-  };
+  }
 
   // Drops from memory what an eviction has deleted from the store.
   function dropEvicted({ entities, intents, namesProject }: EvictedWrites): void {
@@ -1075,7 +959,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     const dropped = state.log.intents
       .filter((it) => entityKeys.has(entityKey(it)) || intentKeys.has(idKey(it.id)))
       .map((it) => it.id);
-    for (const id of dropped) if (unpersisted.has(id)) evictedUnstored.add(id);
     dropIntents(dropped);
     judgeAnswers(namesProject);
   }
@@ -1173,8 +1056,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Schedules one flush for when the next listed retry is due, or for the end of the pause, unless one
   // is scheduled for then or sooner. That flush schedules the next, so the queue has one timer however
   // many of its writes wait. A listed write that waits out no delay, since its submit threw or a flush
-  // failed before it was sent, gets the default one; any flush before then sends it. While the store is
-  // locked it gets none: whoever unlocks it flushes.
+  // failed before it was sent, gets the default one; any flush before then sends it.
   function scheduleFlush(at: number): void {
     let next = Number.POSITIVE_INFINITY;
     if (pausedUntil > at) next = pausedUntil;
@@ -1182,8 +1064,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       for (const id of retrying.keys()) {
         if (state.get(id)?.status !== 'queued' || claimed.has(id)) continue; // on its way
         const due = dueAt.get(id) ?? 0;
-        if (due > at) next = Math.min(next, due);
-        else if (!isLocked()) next = Math.min(next, at + DEFAULT_RETRY_AFTER_MS);
+        next = Math.min(next, due > at ? due : at + DEFAULT_RETRY_AFTER_MS);
       }
     }
     if (next === Number.POSITIVE_INFINITY || (armedFor !== undefined && armedFor <= next)) return;
@@ -1194,7 +1075,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       wokenAt = next;
       // Nobody awaits this flush, so its failure (`flush()` itself threw, e.g. persistence I/O, not
       // a submit failure: those are caught in `flush`) goes to `onFlushError`. The intent is queued
-      // in memory and replayable durably (its row is `pending`, or `queued` after a failed claim),
+      // in memory and replayable,
       // so the next flush still sends it.
       void flush().catch((error: unknown) => options.onFlushError?.(error));
     }, next - at);
@@ -1264,7 +1145,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // overlap in production: `flush()` is public API and several call sites do not await it, and
       // the retry auto-replay below fires a `void flush()` from a timer that knows nothing about a
       // flush already in flight. Without this check the stale entry would be re-submitted: a
-      // duplicate write to the server and a durable `pending` row for an already-settled intent.
+      // duplicate write to the server and a `pending` row for an already-settled intent.
       //
       // The claim below is atomic: the intent goes into `claimed` before the first await, so no other
       // flush takes it. It says `pending` only once its row does.
@@ -1277,7 +1158,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // is not claimed is still flushed by whichever call reaches it first.
       const it = state.get(id);
       if (it === undefined || it.status !== 'queued' || claimed.has(it.id)) continue;
-      if (isLocked() || round.pauseMs !== undefined || pausedUntil > now()) break;
+      if (round.pauseMs !== undefined || pausedUntil > now()) break;
       // Its emit is still persisting it: an emit that started after the wait above. It stays
       // queued for the next flush, so a failed insert never leaves a sent write behind.
       if (unpersisted.has(it.id)) continue;
@@ -1325,27 +1206,19 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       );
       if (evictionGeneration !== generation) return;
       if (evictedWhilePending(it.id)) continue;
-      if (isLocked()) {
-        // Its row says it was sent, so it goes back to the queue as after a lost response.
-        state.update(key, (log) => requeue(log, it.id));
-        requeued(it.id);
-        sampleQueued();
-        break;
-      }
       let result;
       try {
         result = await inSpan('submit', 'sync', intentTraces.get(it.id), () => submitInTime(it));
       } catch (error) {
-        // Evicted while the transport failed: the intent left memory with the workspace, so there
-        // is nothing to requeue or report. Revoked: its durable row went too (`discard`).
-        // Torn down: its row stays `pending`, and the next boot of the workspace queues it again.
+        // Revoked while the transport failed: the intent left the store and memory with the
+        // workspace, so there is nothing to requeue or report.
         if (evictionGeneration !== generation) return;
         // Its project was evicted: its row is gone too, so it is not queued again or reported.
         if (evictedWhilePending(it.id)) continue;
         // Transport failure: no verdict, so it is not rejected, but the server may have applied
         // the write before the response was lost. Revert pending to queued in memory, marked sent
-        // so that no later write supersedes it and a later flush replays it by `intent_id`. The
-        // durable row stays `pending`: that marks it sent after a reload (see `bootCoordinator`).
+        // so that no later write supersedes it and a later flush replays it by `intent_id`. Its row
+        // stays `pending`, which an overlay shows the same way.
         // This flush goes on with the other entities' writes: the later writes to this entity stay
         // held behind it (`awaitsEarlierWrite`). Whether it counts as a failed attempt is decided
         // once the flush knows whether the server decided another write.
@@ -1360,7 +1233,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       }
       // The verdict arrived for a workspace that was revoked while it was on the wire. Applying it
       // would write the revoked workspace's `change` back into `retrying` (public read model) or a
-      // durable row into a table just cleared by column. The server's answer is simply moot.
+      // row into a table just cleared by column. The server's answer is simply moot.
       if (evictionGeneration !== generation) return;
       if (result.type !== 'retry') round.decided = true;
       else if (result.rateLimited) round.pauseMs = timerDelay(result.retryAfterMs);
@@ -1369,7 +1242,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       if (result.type === 'retry') {
         // Load shed: not a rejection. `applyServerResult` reverts pending to queued, marked sent,
         // preserving the optimistic overlay exactly like the transport-failure path above, whose
-        // durable row stays `pending` the same way. It waits out the delay, and unless the server limits
+        // row stays `pending` the same way. It waits out the delay, and unless the server limits
         // the rate of every write the flush goes on with the other entities' writes.
         state.update(key, (log) => applyServerResult(log, it.id, result));
         requeued(it.id);
@@ -1495,14 +1368,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // The same id again before the first emit of it is stored: not stored yet, so not a no-op.
       const persisting = unpersisted.get(spec.id);
       if (persisting !== undefined) return persisting;
-      // An id already in the log is that intent again (a multi-tab follower replaying an emit
-      // whose ack the replaced leader never sent), not a new write: appending it would duplicate the
-      // durable row, and a failed insert would roll back the original.
+      // An id already in the log is that intent again (an application that repeats an emit it got no
+      // answer to), not a new write: appending it would duplicate the
+      // row, and a failed insert would roll back the original.
       if (state.get(spec.id) !== undefined) return;
       // Before the log changes, so a refused change leaves nothing behind.
       const change = jsonChange(spec.entityId, spec.change);
       // The prior not-yet-submitted writes to the entity that this one supersedes, persisted with
-      // its insert so the durable log matches the in-memory transition. `supersededBy` is the same
+      // its insert so the stored log matches the in-memory transition. `supersededBy` is the same
       // predicate `createIntent` applies below, so the two cannot drift.
       const key = rowKey(spec.entityTable, spec.entityId);
       const superseded = supersededBy(state.of(key), key, spec.expectedRevision, change);
@@ -1525,7 +1398,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         intentTraces.delete(id);
         supersededByUnpersisted.set(id, created.id);
       }
-      const madeAfter = discards;
       const settled = (): void => {
         unpersisted.delete(created.id);
         for (const id of superseded) {
@@ -1536,19 +1408,18 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         }
       };
       // In emit order: a write that supersedes one whose insert is still waiting would otherwise mark
-      // a row that does not exist yet, and a reload would resurrect the superseded write.
+      // a row that does not exist yet, and the overlay would go on showing the superseded write.
       const persisted = commit(
         'emit',
         () => {
-          if (evictedUnstored.delete(created.id) || discards !== madeAfter) {
-            settled();
-            return undefined;
-          }
           // As the log holds it now: an answer stored while this waited may have rebased or refused
           // it. A write superseded meanwhile is stored `queued`: the emit that replaced it is behind
-          // this one, and gives it up when it is stored itself. One evicted by a teardown is stored as
-          // it was emitted.
-          const current = state.get(created.id) ?? created;
+          // this one, and gives it up when it is stored itself.
+          const current = state.get(created.id);
+          if (current === undefined) {
+            settled(); // evicted while it waited
+            return undefined;
+          }
           const changes: IntentChange<V>[] = [
             {
               op: 'insert',
@@ -1597,31 +1468,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
     applySyncBatch,
 
-    async evictWorkspace(evicted) {
-      if (idKey(evicted) === idKey(workspaceId)) dropLog();
-    },
-
     gc,
   };
   const own: CoordinatorInternals<V> = {
     applySynced,
-    collectCreates,
     confirmedCreates,
-    async discard<T>(purge: () => Promise<T>): Promise<T> {
-      let result!: T; // `commit` rejects when `purge` does
-      await commit('discard', () => ({
-        async store() {
-          result = await purge();
-        },
+    discard: (purge) =>
+      commit('discard', () => ({
+        store: purge,
         apply() {
           dropLog();
-          discards += 1;
           revocations += 1;
         },
         changed: { entities: [], tables: 'all' },
-      }));
-      return result;
-    },
+      })),
     evict(purge) {
       let evicted!: EvictedWrites; // `commit` rejects when `purge` does
       return commit('evict', () => ({
@@ -1638,7 +1498,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         },
       }));
     },
-    judgeAnswers,
     onCommit(listener) {
       commitListener = listener;
     },
@@ -1746,7 +1605,7 @@ function sameSyncState<V>(a: SyncState<V>, b: SyncState<V>): boolean {
 }
 
 /**
- * Undo an emit whose durable half failed: drop the intent it appended and return the
+ * Undo an emit that could not be stored: drop the intent it appended and return the
  * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
  * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists). One in
  * `refused` waited for a create the server has refused since: it is restored as refused, with its

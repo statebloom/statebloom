@@ -1,5 +1,4 @@
-// The two scenarios with a local store: `createStore` on the data directory the library chooses, which
-// is in IndexedDB. The sync feed is a stand-in: the page makes the rows a server would send.
+// The two scenarios with a local store, which is in the memory of its worker. The sync feed is a stand-in: the page makes the rows a server would send.
 import { asWorkspaceId } from '@statebloom/core';
 import {
   createStore,
@@ -91,24 +90,14 @@ function notesPage(main: HTMLElement, label: string, onClick: () => void) {
   };
 }
 
-/** Boots a store in an empty profile, stores the first notes and shows them. */
+/** Boots a store, stores the first notes and shows them. */
 export function coldStore(main: HTMLElement): Scenario {
   const open = async (): Promise<void> => {
-    const store = await page.open(DATA.firstNotes);
-    page.message.set(store.created ? 'New store' : 'Existing store');
+    await page.open(DATA.firstNotes);
+    page.message.set('Open');
   };
   const page = notesPage(main, 'Open the store', () => void open().catch(reportError));
   return {
-    async prepare() {
-      const databases = await indexedDB.databases();
-      if (databases.length > 0) throw new Error('the profile is not fresh: it has a database');
-    },
-    async finish() {
-      const databases = await indexedDB.databases();
-      if (!databases.some(({ name }) => name?.startsWith('/pglite/'))) {
-        throw new Error('the store is not in IndexedDB');
-      }
-    },
     state() {
       const count = document.querySelector('#count')?.textContent;
       return `${status()}, ${count}, first ${firstRow() || 'none'}`;

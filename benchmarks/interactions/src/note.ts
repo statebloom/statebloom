@@ -10,7 +10,6 @@ export const schema = {
   revision integer NOT NULL,
   deleted_at timestamptz
 );`,
-  version: 1,
 } satisfies ClientSchema;
 
 export type NoteTable = keyof typeof schema.entities;

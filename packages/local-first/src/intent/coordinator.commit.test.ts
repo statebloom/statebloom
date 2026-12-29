@@ -1,18 +1,15 @@
 // The one function that stores what the coordinator does: what a step costs, whom it tells, and that
 // nothing else writes `intents`.
 import { readdirSync, readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { evictProject, revokeWorkspace } from '../revoke.js';
-import { StorageFlushError } from '../storage-flush-error.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange } from '../sync/sync-source.js';
 import { bootCoordinator, createSyncBackSink } from './bindings.js';
 import { internalsOf, type Committed } from './coordinator.js';
 import type { NewIntent, ServerResult } from './machine.js';
-import { createPgliteIntentPersistence } from './store.js';
 
 interface Row {
   project_id?: string;
@@ -30,7 +27,6 @@ const SCHEMA = {
   title text
 );
 `,
-  version: 1,
 };
 const PROJECTS = { tasks: { column: 'project_id', idColumn: 'id', kind: 'direct' } } as const;
 
@@ -55,14 +51,9 @@ const write = (
 });
 const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-/** A store whose statements, transactions and flushes are counted, and whose answers the test gives. */
+/** A store whose statements and transactions are counted, and whose answers the test gives. */
 async function setup() {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
+  const engine = await openEngine();
   const count = { statements: 0, transactions: 0 };
   const counted: PgliteEngine = {
     ...engine,
@@ -98,10 +89,8 @@ async function setup() {
         return answer.promise;
       },
     },
-    userId: 'user-1',
     workspaceId: WS,
   });
-  await c.flush();
   const sink = createSyncBackSink<Row>(
     createBaseTableSink(counted, [
       { columns: ['workspace_id', 'project_id', 'title'], table: 'tasks' },
@@ -111,12 +100,11 @@ async function setup() {
   );
   const told: Committed[] = [];
   internalsOf(c).onCommit((committed) => told.push(committed));
-  /** `[statements, transactions, flushes]` of `run`. */
-  async function cost(run: () => Promise<unknown>): Promise<[number, number, number]> {
+  /** `[statements, transactions]` of `run`. */
+  async function cost(run: () => Promise<unknown>): Promise<[number, number]> {
     Object.assign(count, { statements: 0, transactions: 0 });
-    flush.mockClear();
     await run();
-    return [count.statements, count.transactions, flush.mock.calls.length];
+    return [count.statements, count.transactions];
   }
   let flushing = Promise.resolve();
   return {
@@ -140,9 +128,9 @@ async function setup() {
 }
 
 describe('the cost of a step', () => {
-  it('in statements, transactions and flushes', async () => {
+  it('in statements and transactions', async () => {
     const { c, cost, engine, send, settle, sink } = await setup();
-    const costs: Record<string, readonly [number, number, number]> = {};
+    const costs: Record<string, readonly [number, number]> = {};
     costs['a batch of 3 rows'] = await cost(() =>
       sink.applyChanges('tasks', [row('a', 1), row('b', 1), row('c', 1)])
     );
@@ -160,15 +148,15 @@ describe('the cost of a step', () => {
     costs['a dismissal'] = await cost(() => c.acknowledgeReject(asIntentId('i3')));
 
     expect(costs).toEqual({
-      'a batch of 3 rows': [3, 1, 2],
-      'a batch that takes over a confirmed write': [2, 1, 2],
-      'a claim': [1, 0, 1],
-      'a collection': [1, 0, 1],
-      'a dismissal': [1, 0, 1],
-      'a refusal': [1, 0, 1],
-      'an ack that rebases a later write': [1, 0, 1],
-      'an emit': [1, 0, 1],
-      'an emit that replaces an unsent write': [1, 0, 1],
+      'a batch of 3 rows': [3, 1],
+      'a batch that takes over a confirmed write': [2, 1],
+      'a claim': [1, 0],
+      'a collection': [1, 0],
+      'a dismissal': [1, 0],
+      'a refusal': [1, 0],
+      'an ack that rebases a later write': [1, 0],
+      'an emit': [1, 0],
+      'an emit that replaces an unsent write': [1, 0],
     });
     await engine.close();
   });
@@ -221,38 +209,9 @@ describe('the listener of the coordinator', () => {
 
   it('is told nothing of a step that was not stored', async () => {
     const { c, engine, told } = await setup();
-    await engine.exec("ALTER TABLE intents ADD CONSTRAINT full_disk CHECK (id <> 'i1');");
-    await expect(c.emit(write('i1', 'a'))).rejects.toThrow('full_disk');
+    await engine.exec("ALTER TABLE intents ADD CONSTRAINT full_store CHECK (id <> 'i1');");
+    await expect(c.emit(write('i1', 'a'))).rejects.toThrow('full_store');
     expect(told).toEqual([]);
-    await engine.close();
-  });
-});
-
-describe('an insert whose flush failed', () => {
-  const failingAfter = (engine: PgliteEngine, stores: boolean): PgliteEngine => ({
-    ...engine,
-    async query<Row>(sql: string, params?: ReadonlyArray<unknown>) {
-      if (!sql.includes('INSERT INTO intents')) return engine.query<Row>(sql, params);
-      if (stores) await engine.query(sql, params);
-      throw new StorageFlushError(new Error('QuotaExceededError'));
-    },
-  });
-
-  // `opfs-ahp://` writes each file as PGlite does, so a flush can fail with the commit in storage.
-  it.each([
-    { outcome: 'resolves when storage has it', stores: true },
-    { outcome: 'rejects when storage does not', stores: false },
-  ])('$outcome', async ({ stores }) => {
-    const { engine } = await setup();
-    const { expectedRevision, ...intent } = write('i1', 'a');
-    const written = createPgliteIntentPersistence<Row>(
-      failingAfter(engine, stores),
-      WS,
-      SCHEMA.entities
-    ).write([{ intent: { ...intent, expectedRevision, status: 'queued' }, op: 'insert' }]);
-
-    if (stores) await expect(written).resolves.toBeUndefined();
-    else await expect(written).rejects.toMatchObject({ name: 'StorageFlushError' });
     await engine.close();
   });
 });
@@ -268,18 +227,16 @@ describe('the places that write `intents`', () => {
       .map(({ file }) => file)
       .sort();
 
-  it('are the persistence, the revocations, the quarantine and the schema', () => {
+  it('are the persistence, the revocations and the schema', () => {
     const sql =
       /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?intents\b/;
     expect(filesWith(sql)).toEqual([
       'evict.ts', // a project's revocation, in one transaction with the rows
-      'intent/quarantine.ts', // a row a boot cannot read
-      'intent/store.ts', // the persistence, and a boot's delete of replaced writes
-      'intent/table.ts', // the library's own DDL
+      'intent/store.ts', // the persistence
     ]);
-    // Named through a variable: the workspace revocation, and the wipe and takeover.
+    // Named through a variable: the workspace revocation, and the library's own DDL.
     expect(filesWith(/\bintents: 'workspace_id'/)).toEqual(['evict.ts']);
-    expect(filesWith(/\bINTENTS_TABLE\]/)).toEqual(['schema-loader.ts']);
+    expect(filesWith(/\$\{INTENTS_TABLE\} \(/)).toEqual(['intent/table.ts']);
   });
 
   it('reach the persistence through the coordinator alone', () => {

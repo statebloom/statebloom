@@ -6,7 +6,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import { createTraceBuffer, type TraceBuffer, type TraceEvent } from '@statebloom/observe';
 import { MountHost } from '@statebloom/view/controllers';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
-import { flushAsync } from './multitab/testing.js';
+import { flushAsync } from './test/wait.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { withTracing, type BeginRequest } from './trace.js';
 
@@ -18,7 +18,7 @@ function makeCore(emit: (event: StoreEvent) => void, begin: BeginRequest): Store
     async handle(request) {
       const req = begin(request);
       if (req.kind === 'boot') {
-        emit({ kind: 'ready', timing: { phases: { 'engine-ready': 5 }, totalMs: 6 }, warm: false });
+        emit({ kind: 'ready', timing: { phases: { 'engine-ready': 5 }, totalMs: 6 } });
       }
       if (req.kind === 'subscribe') {
         emit({
@@ -62,7 +62,6 @@ async function boot(traceOn: boolean): Promise<{
   };
   const store = await createStore({
     userId: 'user-1',
-    dataDir: 'memory://',
     schedule: (fn) => fn(),
     worker,
     workspaceId: WS,

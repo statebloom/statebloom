@@ -10,7 +10,7 @@ import {
 } from '@statebloom/view/content-security-policy';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { Harness, OpenOptions } from './__fixtures__/data-dir/page.js';
+import type { Harness, OpenOptions } from './__fixtures__/store/page.js';
 import { browserSuite, serveStorePage } from './test/store-browser.js';
 import { scaledTimeout as scaled } from './test/timeout-scale.js';
 import { WasmBlockedError } from './wasm-blocked.js';
@@ -71,25 +71,14 @@ describe.each([chromium, firefox, webkit])('the store under a Content-Security-P
       workerPolicy = { ...STORE_WORKER_POLICY, 'script-src': ["'self'"] };
     });
 
-    it('rejects with WasmBlockedError in the leader tab and in a follower', async () => {
-      const leader = await suite.tab();
-      const follower = await suite.tab();
-      const options: OpenOptions = { bootTimeoutMs, dataDir: 'idb://notes' };
-      expect(await boot(leader, options)).toEqual(BLOCKED);
-      expect(await boot(follower, options)).toEqual(BLOCKED);
-    });
-
-    it('rejects with it when the worker drives the core itself', async () => {
-      const page = await suite.tab();
-      expect(await boot(page, { bootTimeoutMs, dataDir: 'memory://', single: true })).toEqual(
-        BLOCKED
-      );
+    it('rejects with WasmBlockedError', async () => {
+      expect(await boot(await suite.tab(), { bootTimeoutMs })).toEqual(BLOCKED);
     });
   });
 
-  it.each(['memory://', 'idb://notes'])(
-    `boots %s with 'wasm-unsafe-eval' in the worker's policy alone and breaks neither, in ${engine}`,
-    async (dataDir) => {
+  it(
+    `boots with 'wasm-unsafe-eval' in the worker's policy alone and breaks neither, in ${engine}`,
+    async () => {
       const page = await suite.tab();
       await page.evaluate(() => {
         const seen: string[] = [];
@@ -97,7 +86,7 @@ describe.each([chromium, firefox, webkit])('the store under a Content-Security-P
         channel.onmessage = (e: MessageEvent<string>) => seen.push(e.data);
         Object.assign(globalThis, { csp: { channel, seen } });
       });
-      expect(await boot(page, { bootTimeoutMs: scaled(60_000), dataDir })).toBe('ready');
+      expect(await boot(page, { bootTimeoutMs: scaled(60_000) })).toBe('ready');
 
       const seen = () => page.evaluate(() => csp.seen);
       const deliberate = `${served().url}prologue.js`;

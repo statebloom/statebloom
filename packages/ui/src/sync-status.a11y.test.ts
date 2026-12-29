@@ -50,28 +50,12 @@ describe('syncStatus: what it shows', () => {
 
   it('shows offline with the writes waiting to be sent', () => {
     expect(show({ offline: true, pending: 0 }).textContent?.trim()).toBe(
-      'Offline. Changes are kept on this device.'
+      'Offline. Changes will be sent when you are back online.'
     );
     const line = show({ offline: true, pending: 1 });
     expect(line.dataset.phase).toBe('offline');
     expect(line.textContent?.trim()).toBe(
       'Offline. 1 change will be sent when you are back online.'
-    );
-  });
-
-  it('says offline that the browser may delete changes it does not keep for good', () => {
-    const text = (options: SyncStatusOptions) =>
-      show({ offline: true, ...options }).textContent?.trim();
-    for (const durability of ['best-effort', 'memory'] as const) {
-      expect(text({ durability, pending: 0 })).toBe(
-        'Offline. Changes are saved on this device, but the browser may delete them.'
-      );
-      expect(text({ durability, pending: 2 })).toBe(
-        'Offline. 2 changes will be sent when you are back online. Until then the browser may delete them.'
-      );
-    }
-    expect(text({ durability: 'persistent', pending: 0 })).toBe(
-      'Offline. Changes are kept on this device.'
     );
   });
 
@@ -135,7 +119,9 @@ describe('syncStatus: announcements', () => {
 
   it('announces a page that opens offline', () => {
     show({ offline: true, pending: 0 });
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Offline. Changes are kept on this device.');
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Offline. Changes will be sent when you are back online.'
+    );
   });
 });
 

@@ -24,7 +24,7 @@ function harness() {
     postMessage(req: StoreRequest) {
       if (req.kind === 'boot') {
         onmessage?.({
-          data: { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false },
+          data: { kind: 'ready', timing: { phases: {}, totalMs: 0 } },
         });
       }
       if (req.kind === 'subscribe') subscriptionIds.push(req.subscriptionId);
@@ -65,7 +65,6 @@ async function subscribed() {
   const h = harness();
   const store = await createStore({
     userId: 'user-1',
-    dataDir: 'memory://',
     schedule: (flush) => h.frames.push(flush),
     worker: h.worker,
     workspaceId: BOOT_WS,

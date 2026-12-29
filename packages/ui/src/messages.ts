@@ -184,8 +184,8 @@ export interface SpinnerMessages {
 
 /** Text of `syncStatus()` and `<sb-sync-status>`. */
 export interface SyncStatusMessages {
-  /** Shown while offline, with the number of writes waiting. `mayBeDeleted`: the browser may delete them. */
-  readonly offline: (pending: number, mayBeDeleted: boolean) => string;
+  /** Shown while offline, with the number of writes waiting. */
+  readonly offline: (pending: number) => string;
   /** Shown while a failed attempt is retried. */
   readonly retrying: (retrying: number) => string;
   /** Shown while writes are on their way. */

@@ -5,7 +5,7 @@
 // feature code and the write path use the stable `@statebloom/local-first` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
-// reaches its server. Booting, sync, eviction, sign-out and the open subscriptions are the core's.
+// reaches its server. Booting, sync, eviction and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { optimisticEntity } from '@statebloom/local-first';
@@ -21,7 +21,6 @@ import {
   createQueryBuilder,
   createStoreCore,
   type PgliteEngine,
-  type StoreCoreOptions,
   type StoreSession,
   type StoreTables,
 } from '@statebloom/local-first/internal';
@@ -145,18 +144,12 @@ const TABLES = {
   },
 } satisfies StoreTables;
 
-export interface BookmarkCoreOptions extends Pick<
-  StoreCoreOptions<BookmarkValue, ReferenceTable>,
-  'onBootReport' | 'openEngine'
-> {
-  /** The transport to the app's bookmark API, for one booted store. */
-  send: (session: StoreSession) => MutationSender;
-}
-
-/** The app's store core, for `createMultiTabRuntime`'s `createCore`. */
-export function createBookmarkCore({ send, ...options }: BookmarkCoreOptions) {
+/**
+ * The app's store core, for `runStoreCore`. `send` gives the transport to the app's bookmark API, for one
+ * booted store.
+ */
+export function createBookmarkCore(send: (session: StoreSession) => MutationSender) {
   return createStoreCore<BookmarkValue, ReferenceTable>({
-    ...options,
     projections: [bookmarksProjection, conflictsProjection],
     schema: REFERENCE_SCHEMA,
     submit: (session) => createBookmarkSubmitPort(send(session), session.workspaceId),

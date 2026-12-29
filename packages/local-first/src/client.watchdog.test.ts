@@ -9,7 +9,7 @@ import type { StoreEvent, StoreRequest } from './protocol.js';
 // A store serves exactly one workspace; these tests boot a single fixture workspace.
 const BOOT_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 
-const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
+const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 } };
 
 /**
  * A fake worker that boots immediately and, optionally, answers `ping` with `pong`. `onPing` lets a
@@ -68,7 +68,6 @@ describe('store handle liveness watchdog', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
       watchdog: opts,
     });
@@ -87,7 +86,6 @@ describe('store handle liveness watchdog', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
       watchdog: opts,
     });
@@ -113,7 +111,6 @@ describe('store handle liveness watchdog', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
       watchdog: opts,
     });
@@ -132,7 +129,6 @@ describe('store handle liveness watchdog', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
       watchdog: opts,
     });
@@ -152,7 +148,6 @@ describe('store handle post-boot worker-error seam', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
     });
     const seen: string[] = [];
@@ -169,7 +164,6 @@ describe('store handle post-boot worker-error seam', () => {
     const store = await createStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
-      dataDir: 'memory://',
       worker,
     });
     const seen: string[] = [];

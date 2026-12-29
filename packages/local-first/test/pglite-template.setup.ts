@@ -14,8 +14,7 @@
 //
 // Only a bare in-memory create is rewritten. Any other option (extensions, user, database, initdb
 // params, an explicit `loadDataDir`) could make initdb produce a different cluster than the
-// template, and a filesystem `dataDir` must keep its own contents (a persistence test
-// reopens one), so those go to PGlite untouched.
+// template, so those go to PGlite untouched.
 //
 // Test-only, and outside `src/` on purpose: nothing here is compiled into the published `dist/`
 // (`files` filters only `*.test.*`), and it adds no export. `vitest.config.ts` lists it in

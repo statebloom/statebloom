@@ -4,7 +4,7 @@
 // Identifiers are quoted and every value is a bound parameter.
 //
 // A large batch is written in chunks, one transaction each, since the engine runs nothing else during a
-// transaction. A snapshot must not show half done, now or after a crash: with more than one chunk of
+// transaction. A snapshot must not show half done: with more than one chunk of
 // rows, they go to a table beside the store's own, and one last transaction replaces the rows.
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { DROP_STAGED_ROWS, quoteIdent, STAGED_ROWS_TABLE } from '../store-tables.js';
@@ -12,10 +12,7 @@ import type { ChunkedSyncSink, RowChange, SyncChunk } from './sync-source.js';
 
 /**
  * The rows of a sync batch that go in one transaction. A write waits for one chunk at most, so fewer
- * rows make a click faster. But each transaction flushes storage twice (at its start by PGlite, after
- * its commit by the engine), and a flush looks through every file of the store however little changed.
- * With 2,000 a snapshot of 50,000 rows is 26 transactions and 52 flushes, which is one flush for about
- * 1,000 row statements; in one transaction it was 2 flushes and held up a write for all 50,000.
+ * rows make a click faster and a batch slower: a snapshot of 50,000 rows is 26 transactions.
  */
 export const SYNC_CHUNK_ROWS = 2000;
 

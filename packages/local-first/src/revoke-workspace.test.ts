@@ -7,7 +7,6 @@ import type { EvictScopedTables } from './evict.js';
 import { bootCoordinator } from './intent/bindings.js';
 import type { IntentSubmitPort, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
-import { countQuarantinedIntents, moveLogRowsToQuarantine } from './intent/quarantine.js';
 import { revokeWorkspace, RevokeWorkspaceError } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
 
@@ -19,7 +18,9 @@ const WS = asWorkspaceId('abcdef00-2222-4222-8222-222222222222');
 const NOTE = '00000001-1111-4111-8111-111111111111';
 const NOTE_2 = '00000002-1111-4111-8111-111111111111';
 
-const CURRENT = `CREATE TABLE notes (
+const SCHEMA: ClientSchema<'notes'> = {
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL,
   title text NOT NULL
@@ -33,19 +34,8 @@ CREATE TABLE "Folders" (
 CREATE TABLE settings (
   name text PRIMARY KEY
 );
-`;
-/** Defines a table the next version retires. */
-const V1: ClientSchema<'notes'> = {
-  entities: { notes: 'id' },
-  sql: `${CURRENT}
-CREATE TABLE tags (
-  note_id uuid NOT NULL,
-  label text NOT NULL
-);
 `,
-  version: 1,
 };
-const V2: ClientSchema<'notes'> = { entities: { notes: 'id' }, sql: CURRENT, version: 2 };
 const SCOPED: EvictScopedTables = {
   Folders: 'workspace_id',
   notes: 'workspace_id',
@@ -53,19 +43,6 @@ const SCOPED: EvictScopedTables = {
 };
 
 const never: IntentSubmitPort<Note>['submit'] = () => new Promise<never>(() => {});
-
-const boot = (
-  engine: PgliteEngine,
-  schema: ClientSchema<'notes'>,
-  submit: IntentSubmitPort<Note>['submit'] = never
-) =>
-  bootCoordinator<Note, 'notes'>({
-    engine,
-    schema,
-    submit: { submit },
-    userId: 'user-a',
-    workspaceId: WS,
-  });
 
 const write = (n: number, entityId = NOTE) => ({
   id: asIntentId(`b0000000-0000-4000-8000-00000000000${n}`),
@@ -77,58 +54,39 @@ const write = (n: number, entityId = NOTE) => ({
   ts: n,
 });
 
-/** A store at V2 that was at V1: a row in every table, one unsent and one quarantined write. */
+/** A store with a row in every table and one unsent write. */
 async function seed(
-  submit?: IntentSubmitPort<Note>['submit']
+  submit = never
 ): Promise<{ coordinator: WritePathCoordinator<Note, 'notes'>; engine: PgliteEngine }> {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  await boot(engine, V1);
-  await engine.exec(`
-    INSERT INTO notes VALUES ('${NOTE}', '${WS}', 'secret');
-    INSERT INTO tags VALUES ('${NOTE}', 'secret');
-  `);
-  const coordinator = await boot(engine, V2, submit);
+  const engine = await openEngine();
+  const coordinator = await bootCoordinator<Note, 'notes'>({
+    engine,
+    schema: SCHEMA,
+    submit: { submit },
+    workspaceId: WS,
+  });
   await engine.exec(`
     INSERT INTO notes VALUES ('${NOTE}', '${WS}', 'secret');
     INSERT INTO "Folders" VALUES ('${NOTE_2}', '${WS}');
     INSERT INTO settings VALUES ('theme');
   `);
-  await moveLogRowsToQuarantine(engine, []); // creates the table
-  await engine.exec(`
-    INSERT INTO statebloom_intent_quarantine (intent, reason, quarantined_at) VALUES ('{}', 'x', 1);
-  `);
   await coordinator.emit(write(1));
   return { coordinator, engine };
 }
 
-async function count(engine: PgliteEngine, table: string): Promise<number | null> {
-  const { rows } = await engine.query<{ there: boolean }>(
-    'SELECT to_regclass($1) IS NOT NULL AS there',
-    [`"${table}"`]
-  );
-  if (rows[0]?.there !== true) return null;
-  const counted = await engine.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${table}"`);
-  return counted.rows[0]?.n ?? 0;
+async function count(engine: PgliteEngine, table: string): Promise<number | undefined> {
+  const { rows } = await engine.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${table}"`);
+  return rows[0]?.n;
 }
 
-async function inventory(engine: PgliteEngine): Promise<unknown> {
-  const { rows } = await engine.query<{ value: string }>(
-    `SELECT value FROM statebloom_meta WHERE key = 'schema_tables'`
-  );
-  return rows[0] === undefined ? null : JSON.parse(rows[0].value);
-}
-
-/** Row counts; null for a table that does not exist. */
 const contents = async (engine: PgliteEngine) => ({
   folders: await count(engine, 'Folders'),
   intents: await count(engine, 'intents'),
   notes: await count(engine, 'notes'),
-  quarantined: await countQuarantinedIntents(engine),
   settings: await count(engine, 'settings'),
-  tags: await count(engine, 'tags'),
 });
-const EVERYTHING = { folders: 1, intents: 1, notes: 1, quarantined: 1, settings: 1, tags: 1 };
-const REVOKED = { folders: 0, intents: 0, notes: 0, quarantined: 0, settings: 1, tags: null };
+const EVERYTHING = { folders: 1, intents: 1, notes: 1, settings: 1 };
+const REVOKED = { folders: 0, intents: 0, notes: 0, settings: 1 };
 
 const revoke = (
   engine: PgliteEngine,
@@ -138,36 +96,29 @@ const revoke = (
   revokeWorkspace({
     coordinator,
     engine,
-    schema: V2,
+    schema: SCHEMA,
     scopedTables: options.scopedTables ?? SCOPED,
     workspaceId: asWorkspaceId(options.workspaceId ?? WS),
   });
 
 describe('revokeWorkspace', () => {
-  it('deletes the writes, the quarantine, the scoped rows and a retired table, in the store and in memory', async () => {
-    const { coordinator, engine } = await seed();
+  it('deletes the writes, the conflicts and the scoped rows, in the store and in memory', async () => {
+    const { coordinator, engine } = await seed(async () => ({
+      currentRevision: 5,
+      currentValue: { title: 'secret' },
+      type: 'conflict',
+    }));
+    await coordinator.flush();
+    await coordinator.emit(write(2, NOTE_2));
     await coordinator.applySync('notes', asEntityId(NOTE_2), { title: 'secret' }, 1);
+    expect(coordinator.listConflicts()).toHaveLength(1);
 
     await revoke(engine, coordinator);
 
     expect(await contents(engine)).toEqual(REVOKED);
-    expect(await inventory(engine)).toEqual(
-      expect.not.arrayContaining([expect.stringMatching('tags')])
-    );
-    expect(await inventory(engine)).toHaveLength(3);
     expect(coordinator.snapshot()).toMatchObject({ conflicts: [], intents: [], rejects: [] });
     expect(coordinator.snapshot().base.size).toBe(0);
-    expect((await boot(engine, V2)).snapshot().intents).toEqual([]);
     await revoke(engine, coordinator); // again: nothing left to delete, no error
-    await engine.close();
-  });
-
-  it('is not what a teardown does: that keeps every row, the retired table included', async () => {
-    const { coordinator, engine } = await seed();
-    await coordinator.evictWorkspace(WS);
-    expect(await contents(engine)).toEqual(EVERYTHING);
-    expect(coordinator.snapshot().intents).toEqual([]);
-    expect((await boot(engine, V2)).snapshot().intents).toHaveLength(1);
     await engine.close();
   });
 
@@ -208,34 +159,17 @@ describe('revokeWorkspace', () => {
     await engine.close();
   });
 
-  it('without an inventory, deletes all it knows, keeps an unknown table and rejects', async () => {
+  it('rejects a map with a column the store lacks, and deletes nothing', async () => {
     const { coordinator, engine } = await seed();
-    await engine.exec(`DELETE FROM statebloom_meta WHERE key = 'schema_tables'`);
-    const refused = revoke(engine, coordinator);
-    await expect(refused).rejects.toMatchObject({ failure: 'unknown-table' });
-    await expect(refused).rejects.toThrow(/wipe\(\)/);
-    expect(await contents(engine)).toEqual({ ...REVOKED, tags: 1 });
-    expect(coordinator.snapshot().intents).toEqual([]);
+    await expect(
+      revoke(engine, coordinator, { scopedTables: { ...SCOPED, notes: 'workspace' } })
+    ).rejects.toThrow(/does not exist/);
+    expect(await contents(engine)).toEqual(EVERYTHING);
+    expect(coordinator.snapshot().intents).toHaveLength(1);
     await engine.close();
   });
 
-  it('a listed table that is not in the schema is known, and one the store never had is skipped', async () => {
-    const { coordinator, engine } = await seed();
-    await engine.exec(`
-      DELETE FROM statebloom_meta WHERE key = 'schema_tables';
-      DROP TABLE tags;
-      CREATE TABLE drafts (workspace_id uuid NOT NULL);
-      INSERT INTO drafts VALUES ('${WS}'), ('${NOTE}');
-    `);
-    await revoke(engine, coordinator, {
-      scopedTables: { ...SCOPED, drafts: 'workspace_id', tags: 'workspace_id' },
-    });
-    expect(await contents(engine)).toEqual(REVOKED);
-    expect(await count(engine, 'drafts')).toBe(1);
-    await engine.close();
-  });
-
-  it('stopped at any statement, or before the commit, leaves everything', async () => {
+  it('failed at any statement, or before the commit, leaves everything', async () => {
     const { coordinator, engine } = await seed();
     let statements = 0;
     let stopAt = Infinity;
@@ -273,11 +207,10 @@ describe('revokeWorkspace', () => {
       if (outcome === 'revoked') break;
       expect(outcome).toBe('stopped');
       expect(await contents(engine)).toEqual(EVERYTHING);
-      expect(await inventory(engine)).toContain('tags');
       expect(coordinator.snapshot().intents).toHaveLength(1);
     }
 
-    expect(stopAt).toBeGreaterThan(6); // it did stop at each of them
+    expect(stopAt).toBeGreaterThan(4); // it did stop at each of them
     expect(await contents(engine)).toEqual(REVOKED);
     expect(coordinator.snapshot().intents).toEqual([]);
     await engine.close();

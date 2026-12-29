@@ -1,6 +1,5 @@
 // The default store core over a real engine: what it answers, which queries it runs again, and what it
 // derives from its map of tables.
-import { PGlite } from '@electric-sql/pglite';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { expectStoreCore } from '@statebloom/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,12 +13,7 @@ import type {
   CoordinatorProjectionDefinition,
   ProjectionDefinition,
 } from './projection/registry.js';
-import {
-  storeRequestSchema,
-  type StoreCore,
-  type StoreEvent,
-  type StoreRequest,
-} from './protocol.js';
+import { type StoreCore, type StoreEvent, type StoreRequest } from './protocol.js';
 import { createStoreCore, type StoreCoreOptions } from './store-core.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
@@ -41,7 +35,6 @@ CREATE TABLE labels (
   revision integer NOT NULL
 );
 `,
-  version: 1,
 };
 
 const notesOverlay: EntityOverlayDescriptor<never> = {
@@ -149,8 +142,8 @@ function setup(more: Partial<StoreCoreOptions<Note, 'notes'>> = {}) {
   const verdicts: ServerResult<Note>[] = [];
   const due: Array<() => void> = [];
   const core = createStoreCore<Note, 'notes'>({
-    async openEngine(options) {
-      const engine = await openEngine(options);
+    async openEngine() {
+      const engine = await openEngine();
       engines.push(engine);
       return engine;
     },
@@ -185,7 +178,6 @@ function setup(more: Partial<StoreCoreOptions<Note, 'notes'>> = {}) {
 }
 
 const BOOT: StoreRequest = {
-  dataDir: 'memory://',
   kind: 'boot',
   requestId: 'boot',
   userId: 'user-a',
@@ -269,7 +261,7 @@ describe('createStoreCore', () => {
             const told = change(event);
             if (told !== undefined) emit(told);
           });
-          return { handle: (req) => core.handle(storeRequestSchema.parse(req)) };
+          return { handle: (req) => core.handle(req as StoreRequest) };
         },
         { ...samples, timeoutMs: 200 }
       );
@@ -299,51 +291,6 @@ describe('createStoreCore', () => {
     ).rejects.toThrow(/handle:\n- a `delta` names in `writes` the write its window contains[^-]*$/);
   });
 
-  it('keeps the rules of a locked store, and one that breaks them is found', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { spec } = write('00000000-0000-4000-8000-000000000001', '1', 'written', 0) as Extract<
-      StoreRequest,
-      { kind: 'emit' }
-    >;
-    const offlineLimitMs = 3_600_000;
-    const checked = async (limited: { offlineLimitMs?: number }) => {
-      try {
-        await expectStoreCore(
-          (emit) => {
-            const core = createStoreCore<Note, 'notes'>({
-              projections: projectionsCounting({}),
-              schema: SCHEMA,
-              submit: () => ({ submit: () => new Promise(() => {}) }),
-              tables: TABLES,
-              ...limited,
-            })(emit);
-            return { handle: (req) => core.handle(storeRequestSchema.parse(req)) };
-          },
-          {
-            boot: { userId: 'user-a', workspaceId: WS },
-            emit: spec,
-            passOfflineLimit: () => {
-              vi.useFakeTimers({ now: Date.now() + offlineLimitMs + 1, toFake: ['Date'] });
-            },
-            projection: { name: 'notes' },
-            sync: { changes: [row(2, 'synced')], table: 'notes' },
-          }
-        );
-      } finally {
-        vi.useRealTimers();
-      }
-    };
-    await checked({ offlineLimitMs: 1000 * offlineLimitMs }).then(
-      () => expect.unreachable('the limit had not passed'),
-      (error: Error) =>
-        expect(error.message).toContain('past the offline limit `subscribe` rejects')
-    );
-    await expect(checked({})).rejects.toThrow(
-      /- past the offline limit `emit` rejects[^]*- an `access` event tells that the store is locked\n- a locked store sends no `delta`/
-    );
-    await checked({ offlineLimitMs });
-  });
-
   it('is held to the rule that two requests at once each get their own answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { spec } = write('00000000-0000-4000-8000-000000000001', '1', 'written', 0) as Extract<
@@ -365,7 +312,7 @@ describe('createStoreCore', () => {
         return {
           handle(req) {
             last = req.requestId;
-            return core.handle(storeRequestSchema.parse(req));
+            return core.handle(req as StoreRequest);
           },
         };
       },
@@ -393,7 +340,6 @@ describe('createStoreCore', () => {
       >;
     } = {
       acknowledgeReject: { intentId: id },
-      confirmAccess: { at: 1 },
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
       evict: { scope: { workspaceId: WS } },
@@ -410,9 +356,7 @@ describe('createStoreCore', () => {
       sync: { changes: [row(2, 'two')], table: 'notes' },
       unsubscribe: { subscriptionId: 'notes' },
       unsubscribeSyncState: { subscriptionId: 'state' },
-      // Last: the store is closed after it, and a `dispose` is then answered all the same.
-      wipe: { userId: 'user-a' },
-      dispose: {},
+      dispose: {}, // last: the store is closed after it
     };
     it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, type: 'ack' });
     for (const [kind, fields] of Object.entries(requests)) {
@@ -555,7 +499,7 @@ describe('createStoreCore', () => {
     it.events.length = 0;
     await it.core.handle(write('i2', '1', 'edited'));
     await settled(it);
-    // The same write again, as a follower sends it to a new leader.
+    // The same write again.
     await it.core.handle(write('i2', '1', 'edited'));
     await settled(it);
     const mark = { kind: 'delta', subscriptionId: 'notes', writes: ['i2'] };
@@ -616,7 +560,7 @@ describe('createStoreCore', () => {
     await it.core.handle(subscribe('notes'));
     it.events.length = 0;
     const [engine] = engines;
-    vi.spyOn(engine!, 'read').mockRejectedValueOnce(new Error('once'));
+    vi.spyOn(engine!, 'query').mockRejectedValueOnce(new Error('once'));
     const window = { end: 3, kind: 'setWindow', start: 1, subscriptionId: 'notes' } as const;
     await expect(it.core.handle({ ...window, requestId: 'w1' })).rejects.toThrow('once');
     await it.core.handle({ ...window, requestId: 'w2' });
@@ -638,7 +582,7 @@ describe('createStoreCore', () => {
     await it.core.handle(subscribe('notes'));
     it.events.length = 0;
     const [engine] = engines;
-    vi.spyOn(engine!, 'read').mockRejectedValueOnce(new Error('once'));
+    vi.spyOn(engine!, 'query').mockRejectedValueOnce(new Error('once'));
     const window = { end: 3, kind: 'setWindow', start: 1, subscriptionId: 'notes' } as const;
     await expect(it.core.handle(window)).rejects.toThrow('once');
     await it.core.handle(sync(row(2, 'edited', 2)));
@@ -646,35 +590,6 @@ describe('createStoreCore', () => {
     expect(it.ofKind('delta')).toMatchObject([
       { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, type: 'reset' } },
     ]);
-    await it.core.dispose();
-  });
-
-  it('reads for the page without a flush, and lets no projection write that way', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const writing: ProjectionDefinition<unknown, Row> = {
-      name: 'writing',
-      async query(engine) {
-        const { rows } = await engine.query<Row>(
-          "INSERT INTO labels VALUES ('l1', 'x', 1) RETURNING id, name AS text"
-        );
-        return { count: rows.length, rows, start: 0 };
-      },
-      rowEq,
-      tables: [],
-    };
-    const it = await booted({ projections: [...projectionsCounting({}), writing] });
-    await it.core.handle(sync(row(1, 'one'), row(2, 'two')));
-    const flush = vi.spyOn(PGlite.prototype, 'syncToFs');
-
-    await it.core.handle(subscribe('notes'));
-    await it.core.handle({ end: 2, kind: 'setWindow', start: 1, subscriptionId: 'notes' });
-    await expect(it.core.handle(subscribe('writing'))).rejects.toThrow('read-only');
-    expect(it.ofKind('delta')).toHaveLength(2);
-    expect(flush).toHaveBeenCalledTimes(0);
-
-    await it.core.handle(write('i1', '2', 'edited'));
-    await vi.waitFor(() => expect(it.ofKind('delta')).toHaveLength(3));
-    expect(flush).toHaveBeenCalledTimes(1); // the write's own
     await it.core.dispose();
   });
 
@@ -712,20 +627,9 @@ describe('createStoreCore', () => {
       scope: { projectId: PROJECT },
     });
     expect(await stored()).toEqual([['kept'], ['urgent']]);
-    await it.core.handle({ kind: 'evict', requestId: 'teardown', scope: { workspaceId: WS } });
-    expect(await stored()).toEqual([['kept'], ['urgent']]);
-    await it.core.handle({
-      kind: 'evict',
-      reason: 'revoked',
-      requestId: 'workspace',
-      scope: { workspaceId: WS },
-    });
+    await it.core.handle({ kind: 'evict', requestId: 'workspace', scope: { workspaceId: WS } });
     expect(await stored()).toEqual([[], ['urgent']]);
-    expect(it.ofKind('answered').map((e) => e.requestId)).toEqual([
-      'project',
-      'teardown',
-      'workspace',
-    ]);
+    expect(it.ofKind('answered').map((e) => e.requestId)).toEqual(['project', 'workspace']);
     await it.core.dispose();
   });
 
@@ -813,17 +717,11 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
-  it('refuses a wipe of another user, and one it runs closes the engine', async () => {
+  it('closes the engine on a dispose, and rejects what is asked after it', async () => {
     const it = await booted();
-    await it.core.handle(sync(row(1, 'one')));
-    await expect(
-      it.core.handle({ kind: 'wipe', requestId: 'b', userId: 'user-b' })
-    ).rejects.toMatchObject({ failure: 'store-owner' });
-    const [engine] = engines;
-    expect((await engine?.query('SELECT id FROM notes'))?.rows).toHaveLength(1);
-    await it.core.handle({ kind: 'wipe', requestId: 'a', userId: 'user-a' });
+    await it.core.handle({ kind: 'dispose', requestId: 'a' });
     expect(it.events.at(-1)).toEqual({ kind: 'closed', requestId: 'a' });
-    await expect(engine?.query('SELECT 1')).rejects.toThrow('the engine is closed');
+    await expect(engines[0]?.query('SELECT 1')).rejects.toThrow('closed');
     await expect(it.core.handle({ kind: 'inspect' })).rejects.toThrow('not open');
   });
 
@@ -858,7 +756,6 @@ describe('an address used as an id', () => {
   revision integer NOT NULL
 );
 `,
-    version: 1,
   };
 
   /** What `inspect` answers after a refused write and one whose submit throws the address. */
@@ -941,7 +838,6 @@ describe('the table map of a store core', () => {
     sql: ['projects', 'tasks', 'comments', 'links']
       .map((name) => `CREATE TABLE ${name} (id text PRIMARY KEY);`)
       .join('\n\n'),
-    version: 1,
   };
   const tables: StoreTables = {
     comments: {

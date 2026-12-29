@@ -12,7 +12,6 @@ import type { StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
 import type { ProjectionDefinition } from './projection/registry.js';
-import { storeRequestSchema } from './protocol.js';
 import { createStoreCore } from './store-core.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
@@ -82,8 +81,8 @@ async function subscribed() {
   const toPage: string[] = [];
   let onmessage: ((e: { data: never }) => void) | null = null;
   const core = createStoreCore<object, 'notes'>({
-    async openEngine(options) {
-      engine = await openEngine(options);
+    async openEngine() {
+      engine = await openEngine();
       return engine;
     },
     projections: [notes],
@@ -99,14 +98,13 @@ async function subscribed() {
     onmessage?.({ data: structuredClone(event) as never });
   });
   const handle = await createStore<'notes'>({
-    dataDir: 'memory://',
     schedule: (flush) => flush(),
     userId: 'user-a',
     watchdog: { startTimer: () => () => {} },
     worker: {
       postMessage(request) {
         toWorker.push(request.kind);
-        void core.handle(storeRequestSchema.parse(structuredClone(request)));
+        void core.handle(structuredClone(request));
       },
       set onmessage(listener) {
         onmessage = listener;

@@ -42,12 +42,10 @@ export type {
 // all of them.
 export {
   createStore,
-  type Durability,
   EmitError,
   type EmitFailure,
   EvictError,
   type EvictFailure,
-  type EvictOptions,
   type ProjectionReader,
   type StoreAdmin,
   type StoreDiagnostics,
@@ -60,31 +58,9 @@ export {
 // The same store for a page that shows its own writes before the worker answers.
 export { createOptimisticStore, type OptimisticStoreOptions } from './optimistic-store.js';
 export type { OptimisticProjection, OptimisticRows } from './projection/optimistic.js';
-export type { EvictReason, WireNewIntent } from './protocol.js';
-// One store belongs to one user and one workspace of theirs: the errors a boot by another user, or of
-// another workspace, fails with, and the `context.failure` values an `error` event carries for them and
-// for a wipe made in another tab.
-export {
-  STORE_OWNER_FAILURE,
-  STORE_WIPED_FAILURE,
-  STORE_WORKSPACE_FAILURE,
-  StoreOwnerError,
-  StoreWorkspaceError,
-} from './store-owner.js';
-// A store used for longer than its `offlineLimitMs` without `confirmAccess()` refuses reads and writes.
-export { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
-export {
-  createOfflineLimit,
-  type OfflineLimit,
-  type OfflineLimitOptions,
-} from './offline-limit.js';
-// Removes a data directory from browser storage: part of `StoreHandle.wipe`, and for a host that
-// calls `wipeStore` on an engine of its own.
-export { removeDataDir } from './data-dir.js';
-// Every store of the origin, across workspaces: what there is, and a user's removed at sign-out.
-export { listStores, wipeUser, WipeUserError, type ListedStore } from './user-stores.js';
-// A store written by a newer schema version than the booting code's is refused, not discarded.
-export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
+export type { WireNewIntent } from './protocol.js';
+// The `context.failure` values of the `error` event that refuses a `setAuth` for another user or workspace.
+export { STORE_OWNER_FAILURE, STORE_WORKSPACE_FAILURE } from './auth-refusal.js';
 // The application's schema declares a table of the library, or names an entity table it lacks.
 export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 // A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting, and so does a
@@ -95,10 +71,6 @@ export {
   WasmBlockedError,
   WasmDownloadError,
 } from './wasm-blocked.js';
-// The browser's storage did not take a write, which is then not stored.
-export { StorageFlushError } from './storage-flush-error.js';
-// The browser refuses the database that lists the origin's stores, so none is opened.
-export { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 export { PROJECTION_FAILURE, REQUEST_FAILURE } from './request-failure.js';
 
 // ── Projection registry + source factories ──────────────────────────────────
@@ -170,22 +142,11 @@ export {
 } from './intent/conflict.js';
 export {
   createPgliteIntentPersistence,
-  loadConflicts,
-  loadIntents,
-  loadRejects,
   type ConflictServerRow,
   type IntentChange,
   type IntentPersistence,
   type IntentUpdate,
 } from './intent/store.js';
-// Intent rows a boot could not load into the log, kept for the application.
-export {
-  countQuarantinedIntents,
-  deleteQuarantinedIntents,
-  readQuarantinedIntents,
-  type QuarantinedIntent,
-} from './intent/quarantine.js';
-
 // ── Write-path coordinator + submit port ─────────────────────────────────────
 export {
   createWritePathCoordinator,
@@ -208,20 +169,14 @@ export {
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
-  wipeStore,
-  type BootBaseOptions,
   type BootCoordinatorOptions,
-  type BootReport,
-  type BootSchemaOptions,
   type EntityMutationAdapter,
   type HttpSubmitPortOptions,
   type MutationResponse,
   type MutationSender,
   type SyncBackSinkEntry,
   type SyncBackSinkOptions,
-  type WipeStoreOptions,
 } from './intent/bindings.js';
-export type { FinishedRevocation } from './revocation.js';
 export {
   createBaseTableSink,
   SYNC_CHUNK_ROWS,
@@ -231,8 +186,6 @@ export {
 // ── Schema loader ────────────────────────────────────────────────────────────
 export {
   buildTableBlocks,
-  claimStoreOwner,
-  discardStaleSchema,
   guardDdl,
   loadDeferredIndexes,
   loadSchema,
@@ -240,16 +193,10 @@ export {
   parseTableName,
   partitionSchemaDdl,
   splitSchemaBlocks,
-  stampSchema,
-  upgradeSchema,
-  wipeSchema,
   type ClientSchema,
   type EntityTable,
   type EntityTables,
-  type SchemaDiscardReason,
-  type StaleSchemaCheck,
 } from './schema-loader.js';
-export { readSchemaVersion } from './store-meta.js';
 
 // ── Dev inspection surface + trace types ─────────────────────────────────────
 export type {

@@ -14,7 +14,6 @@ export function watched(engine: PgliteEngine, at: (sql?: string) => void): Pglit
     close: () => engine.close(),
     exec: (sql) => around(() => engine.exec(sql), sql),
     query: (sql, params) => around(() => engine.query(sql, params), sql),
-    read: (sql, params) => around(() => engine.read(sql, params), sql),
     transaction: (fn) =>
       around(() =>
         engine.transaction((tx) =>

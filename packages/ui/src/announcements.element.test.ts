@@ -115,7 +115,7 @@ describe('<sb-sync-status>', () => {
     element.offline = true;
     expect(await spoken()).toBe('');
     document.body.append(element);
-    expect(await spoken()).toBe('Offline. Changes are kept on this device.');
+    expect(await spoken()).toBe('Offline. Changes will be sent when you are back online.');
   });
 });
 
