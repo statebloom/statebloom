@@ -8,6 +8,7 @@ import appSource from './bookmark-app.ts?raw';
 import rowsSource from './bookmark-rows.ts?raw';
 import storeSource from './bookmark-store.ts?raw';
 import serverSource from './fake-server.ts?raw';
+import feedSource from './feed.ts?raw';
 import inProcessSource from './in-process.ts?raw';
 import pageSource from './page.ts?raw';
 import schemaSource from './schema.ts?raw';
@@ -34,11 +35,9 @@ describe('the reference consumer builds on the supported entries only', () => {
       '@statebloom/store',
       '@statebloom/store/worker',
     ]);
-    expect(packagesOf(rowsSource, serverSource, inProcessSource, schemaSource)).toEqual([
-      '@statebloom/core',
-      '@statebloom/store',
-      '@statebloom/store/worker',
-    ]);
+    expect(packagesOf(rowsSource, serverSource, feedSource, inProcessSource, schemaSource)).toEqual(
+      ['@statebloom/core', '@statebloom/store', '@statebloom/store/worker']
+    );
     expect(packagesOf(pageSource)).toEqual([
       '@statebloom/core',
       '@statebloom/store',
