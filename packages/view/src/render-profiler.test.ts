@@ -32,8 +32,22 @@ describe('render-metrics registry', () => {
     const board = stats.find((s) => s.name === 'projectBoard');
     const detail = stats.find((s) => s.name === 'taskDetail');
 
-    expect(board).toEqual({ name: 'projectBoard', count: 2, lastMs: 8, avgMs: 6, maxMs: 8 });
-    expect(detail).toEqual({ name: 'taskDetail', count: 1, lastMs: 2, avgMs: 2, maxMs: 2 });
+    expect(board).toEqual({
+      name: 'projectBoard',
+      count: 2,
+      lastMs: 8,
+      avgMs: 6,
+      maxMs: 8,
+      lastCauses: [],
+    });
+    expect(detail).toEqual({
+      name: 'taskDetail',
+      count: 1,
+      lastMs: 2,
+      avgMs: 2,
+      maxMs: 2,
+      lastCauses: [],
+    });
   });
 
   it('notifies subscribers once per tick, however many renders it recorded, and stops after unsubscribe', async () => {
@@ -90,7 +104,14 @@ describe('RenderProfilerController', () => {
     host.requestUpdate();
 
     const board = getRenderStats().find((s) => s.name === 'projectBoard');
-    expect(board).toEqual({ name: 'projectBoard', count: 2, lastMs: 7, avgMs: 6, maxMs: 7 });
+    expect(board).toEqual({
+      name: 'projectBoard',
+      count: 2,
+      lastMs: 7,
+      avgMs: 6,
+      maxMs: 7,
+      lastCauses: [{ kind: 'request' }],
+    });
   });
 
   it('falls back to a stable synthetic label for an unnamed host', () => {

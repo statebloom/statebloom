@@ -53,6 +53,7 @@
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
 import {
   effect,
+  noteContextValue,
   readonly,
   signal,
   unowned,
@@ -513,6 +514,12 @@ export function consume<T>(
   context: Context<T>
 ): ReadonlySignal<T | undefined> {
   const value = signal<T | undefined>(undefined);
+  try {
+    // The bare read folds in a production bundle, which then has none of it.
+    if (process.env.NODE_ENV !== 'production') noteContextValue(value, context);
+  } catch {
+    // No `process`: a page with an import map, whose signals are not observed.
+  }
   let answered = false;
   // A connect that no provider answers drops the value of the one the element has left. After the
   // request, not before it, so a move within reach of a provider never reads `undefined`.

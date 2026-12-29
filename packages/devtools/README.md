@@ -49,8 +49,11 @@ A page can hold 60 fps while every keypress waits behind a long task or a wide s
   effect flush (effect bodies, including their renders, run inside it) and computeds evaluated
   outside it, with a nested computed counted once. A graph with many bindings can spend most of a
   turn here while every frame still lands.
-- **Per host:** render count and last/average/max flush time, as before. A host with no `name` is
-  listed as `unnamed-host-N` and dropped when it disconnects.
+- **Per host:** render count, last/average/max flush time and what caused the last render: the signals
+  that were written, an input of the element, a context value, `requestUpdate()` or its connect. A signal
+  without a `name` shows where it was created, as the browser's own stack gives it, for example
+  `signal at /src/cart.ts:12`. A host with no `name` is listed as `unnamed-host-N` and dropped when it
+  disconnects.
 
 The render table updates at most once per microtask turn, so mounting many views is one HUD render.
 The input listeners and the signal subscription run only while the HUD is open. The signal numbers

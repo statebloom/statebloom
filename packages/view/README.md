@@ -916,6 +916,11 @@ for the devtools render HUD and inspector. The target and the inspection code be
 development-only too: a production bundle contains none of it, `installDefineViewProfiler()` has no
 effect there, and the cost is one `undefined` check per constructed element.
 
+Each `RenderStat` has `lastCauses`, why the host rendered last: `signal` with the name, or with the place
+where an unnamed signal was created, `input` for a prop or property, `context` for a `consume()`d value,
+`request` for `requestUpdate()`, and `connect`. A batch gives one cause for each signal in it that the
+template reads. A computed is not a cause; the signal behind it is.
+
 `subscribeRenderStats` and `subscribeInspectable` call their listeners once per microtask turn with
 the state at the end of it, so mounting N views is a single notification. A `MountHost` without a
 `name` gets a row named `unnamed-host-N`; that row is removed when the host disconnects. A named
