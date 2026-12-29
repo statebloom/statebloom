@@ -104,6 +104,16 @@ const DISABLED_COMBOBOX = unsaidBy(
   ['Office city', say.combobox, say.disabled],
   'The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.'
 );
+/** Safari leaves links out of the Tab order by default, and Option+Tab (`Alt+Tab` here) reaches them. */
+const tabIntoPanel = () =>
+  Object.entries({ nvda: 'Tab', voiceover: 'Alt+Tab' }).map(([only, key]) =>
+    overlay('Tab goes into the panel', [press(key)], {
+      dom: activeIs('Overview'),
+      hear: ['Overview', say.link],
+      only,
+    })
+  );
+
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -708,10 +718,7 @@ export const SCENARIOS = {
         hear: [say.expanded],
       }
     ),
-    overlay('Tab goes into the panel', [press('Tab')], {
-      dom: activeIs('Overview'),
-      hear: ['Overview', say.link],
-    }),
+    ...tabIntoPanel(),
     overlay('Escape closes it and goes back to the button', [escape()], {
       dom: activeIs('Menu'),
       hear: ['Menu', say.button],

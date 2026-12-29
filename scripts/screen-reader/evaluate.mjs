@@ -176,9 +176,12 @@ function judge(expected, observed, reader) {
   return problems;
 }
 
-const actionKeys = (actions) =>
+const actionKeys = (actions, reader) =>
   actions.flatMap(({ action, stops }) => {
-    if (action[0] === 'press') return [action[1]];
+    // The driver's `Alt` is the key a Mac calls Option.
+    if (action[0] === 'press') {
+      return [reader === 'voiceover' ? action[1].replace('Alt+', 'Option+') : action[1]];
+    }
     if (action[0] === 'escape') return ['Escape'];
     if (action[0] === 'focusMode') return [];
     if (action[0] === 'type') return [`typing "${action[1]}"`];
@@ -245,7 +248,7 @@ export function evaluateSection(transcript) {
       return found.map((problem) => ({ ...problem, step: step.title }));
     });
     const driven = steps.filter(({ title }) => expected.some((step) => step.title === title));
-    const keys = [...new Set(driven.flatMap(({ actions }) => actionKeys(actions)))];
+    const keys = [...new Set(driven.flatMap(({ actions }) => actionKeys(actions, reader)))];
     const captions = new Set(
       driven
         .flatMap(({ actions }) => actions.flatMap(phrasesOf))
