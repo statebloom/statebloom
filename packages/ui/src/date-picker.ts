@@ -99,6 +99,7 @@ import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { PressGuard } from './press-guard.js';
+import { listenPress } from './press-start.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-size.js';
 
 // The dialog's Tab stops, in order: its native buttons (month navigation, presets, Clear) and the one
@@ -799,6 +800,7 @@ export class DatePickerElement
   /** Whether `min` or `max` changed, so that a date refused for them has to be read again. */
   #limitsChanged = false;
   readonly #press = new PressGuard(this);
+  #stopPresses: (() => void) | undefined;
   /** Whether the message of a new error waits for a press to end. The validity has it at once. */
   #hushed = false;
   /** The range announcement that waits for focus to be back on the trigger. */
@@ -957,7 +959,7 @@ export class DatePickerElement
     this.#open = true;
     this.#seedRangeAnchorFromTypedStart();
     this.#focused = this.#rangeAnchor ?? this.#range?.start ?? this.#date ?? todayCivil();
-    document.addEventListener('pointerdown', this.#onOutsidePointer, true);
+    this.#stopPresses = listenPress(document, this.#onOutsidePointer, true);
     document.addEventListener('keydown', this.#onDocumentEscape, true);
     document.addEventListener('keydown', this.#onDocumentKeydown);
     this.#focusGridPending = true;
@@ -972,7 +974,7 @@ export class DatePickerElement
     // A pending (anchor-only) range pick does not survive a close: Escape/outside-click cancels it,
     // as single mode discards an uncommitted focus move. The next open always starts fresh.
     this.#rangeAnchor = null;
-    document.removeEventListener('pointerdown', this.#onOutsidePointer, true);
+    this.#stopPresses?.();
     document.removeEventListener('keydown', this.#onDocumentEscape, true);
     document.removeEventListener('keydown', this.#onDocumentKeydown);
     this.#anchored = false;

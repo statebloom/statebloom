@@ -211,6 +211,26 @@ async function clickWhereItWas(page: Page, selector: string): Promise<void> {
   await page.mouse.up();
 }
 
+/** Drags a selected text of the page and lets it go. WebKit on macOS then announces the next press with a
+ * `pointermove` in place of a `pointerdown` (#1041). */
+async function dragText(page: Page, inForm = false): Promise<void> {
+  const box = await page.evaluate((within) => {
+    const text = Object.assign(document.createElement('p'), { textContent: 'Some text to drag' });
+    text.style.cssText = 'font-size:30px;width:fit-content';
+    (within ? document.querySelector('#form')! : document.body).append(text);
+    getSelection()!.selectAllChildren(text);
+    text.scrollIntoView();
+    const { x, y } = text.getBoundingClientRect();
+    return { x, y };
+  }, inForm);
+  await page.mouse.move(box.x + 40, box.y + 15);
+  await page.mouse.down();
+  await page.waitForTimeout(400); // WebKit drags selected text only when the press is held
+  await page.mouse.move(box.x + 60, box.y + 5, { steps: 5 });
+  await page.mouse.move(box.x + 200, box.y + 5, { steps: 5 });
+  await page.mouse.up();
+}
+
 describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, type) => {
   let browser: Browser | undefined;
   let page: Page;
@@ -243,6 +263,25 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     expect(await calls(page), await trail(page)).toEqual(['submit']);
     expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
     expect(await page.locator('[role="alert"]').count()).toBe(1);
+  });
+
+  it('the first click on Submit after a drag of selected text submits the form', async () => {
+    await dragText(page);
+    await page.focus('[name="email"] input');
+    await page.keyboard.type('jane');
+
+    await clickWhereItWas(page, '[data-testid="submit"]');
+
+    expect(await calls(page), await trail(page)).toEqual(['submit']);
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
+  });
+
+  it('a drag of selected text in the form does not hold back the error of a blur', async () => {
+    await dragText(page, true);
+    await page.focus('[name="email"] input');
+    await page.keyboard.type('jane');
+    await page.keyboard.press('Tab');
+    await page.waitForSelector('[name="email"] input[aria-invalid="true"]', { timeout: 3000 });
   });
 
   it('the first click on Cancel after typing an invalid email cancels', async () => {

@@ -61,6 +61,7 @@ import { input, type InputElement } from '../input.js';
 import type { DeclarativeFormMessages, NumberInputMessages } from '../messages.js';
 import { numberInput, type NumberInputElement } from '../number-input.js';
 import { readPlainNumber } from '../number-text.js';
+import { listenPress } from '../press-start.js';
 import { isSecretAutocomplete } from '../secret-autocomplete.js';
 import { textarea, type TextareaElement } from '../textarea.js';
 
@@ -343,8 +344,8 @@ export class DeclarativeFormElement
   readonly #storedValues = new Map<string, DraftValue>();
   /** The `loading` that `loading-change` last reported. */
   #reportedLoading = false;
-  /** The document a press on an outside button is watched on, while the element is connected. */
-  #pressRoot: Document | undefined;
+  /** Ends the watch for a press on an outside button, which runs while the element is connected. */
+  #stopOutsidePresses: (() => void) | undefined;
 
   /** Whether a commit is in flight: the element is `:state(loading)` then. Read-only; `loading-change`
    * fires when it changes. */
@@ -354,12 +355,11 @@ export class DeclarativeFormElement
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this.#pressRoot = this.ownerDocument;
-    this.#pressRoot.addEventListener('pointerdown', this.#onOutsidePress, true);
+    this.#stopOutsidePresses = listenPress(this.ownerDocument, this.#onOutsidePress, true);
   }
 
   public override disconnectedCallback(): void {
-    this.#pressRoot?.removeEventListener('pointerdown', this.#onOutsidePress, true);
+    this.#stopOutsidePresses?.();
     super.disconnectedCallback();
   }
 

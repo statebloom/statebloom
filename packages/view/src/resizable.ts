@@ -58,6 +58,7 @@ import {
 } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { nameCheck } from './name-check-gate.js';
+import { startsPress } from './press-start.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
@@ -395,6 +396,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#labelGeneratedSteps();
 
     handle.addEventListener('keydown', this.#onKeydown);
+    handle.addEventListener('mousedown', this.#onMouseDown);
     handle.addEventListener('pointerdown', this.#onPointerDown);
     handle.addEventListener('pointermove', this.#onPointerMove);
     handle.addEventListener('pointerup', this.#onPointerUp);
@@ -407,6 +409,7 @@ export class ResizableElement extends HTMLElementBase {
 
   #unwire(): void {
     this.#handle?.removeEventListener('keydown', this.#onKeydown);
+    this.#handle?.removeEventListener('mousedown', this.#onMouseDown);
     this.#handle?.removeEventListener('pointerdown', this.#onPointerDown);
     this.#handle?.removeEventListener('pointermove', this.#onPointerMove);
     this.#handle?.removeEventListener('pointerup', this.#onPointerUp);
@@ -727,7 +730,14 @@ export class ResizableElement extends HTMLElementBase {
     handle.focus({ preventScroll: true });
   };
 
+  // Only for a press that began with a `pointermove` ({@link startsPress}): a prevented `pointerdown`
+  // has no `mousedown`.
+  readonly #onMouseDown = (event: MouseEvent): void => {
+    if (this.#drag !== null) event.preventDefault();
+  };
+
   readonly #onPointerMove = (event: PointerEvent): void => {
+    if (this.#drag === null && startsPress(event)) this.#onPointerDown(event);
     if (event.pointerId !== this.#drag?.pointerId) return;
     this.#trackPointer(event, this.#drag);
     event.preventDefault();

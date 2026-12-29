@@ -59,6 +59,7 @@ import { cn } from './cn.js';
 import { defaultLargeStep, denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { startsPress } from './press-start.js';
 import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
 /** A single tick mark rendered along the track at `value` (as a percentage of `min..max`), with an
@@ -522,7 +523,17 @@ export class SliderElement
     }
   };
 
+  /** Only for a press that began with a `pointermove` ({@link startsPress}): a prevented `pointerdown` has
+   * no `mousedown`. */
+  readonly #onMouseDown = (event: MouseEvent): void => {
+    if (this.#pointer !== null) event.preventDefault();
+  };
+
   readonly #onPointerMove = (event: PointerEvent): void => {
+    if (this.#pointer === null && startsPress(event)) {
+      this.#onPointerDown(event);
+      return;
+    }
     // A hover move with no gesture must not force a layout read.
     if (event.pointerId !== this.#pointer) return;
     const raw = this.#valueFromClientX(event.clientX);
@@ -660,6 +671,7 @@ export class SliderElement
         class=${cn(trackBase, this.rootClass)}
         data-slider-track
         ?data-disabled=${this.isDisabled()}
+        @mousedown=${this.#onMouseDown}
         @pointercancel=${this.#onPointerUp}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}

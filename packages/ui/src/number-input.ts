@@ -55,6 +55,7 @@ import { hasCommandModifier } from './modifier-keys.js';
 import { defaultLargeStep, stepFrom, stepsAround } from './number-steps.js';
 import { caretInEdit, numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
 import { PressGuard } from './press-guard.js';
+import { startsPress } from './press-start.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TARGET_SIZE_MIN_INLINE_CLASS } from './target-size.js';
 import { TypedCommit } from './typed-commit.js';
@@ -422,6 +423,7 @@ export class NumberInputElement
       @click=${this.#onStepClick}
       @mousedown=${this.#keepFocus}
       @pointerdown=${this.#onPointerDown}
+      @pointermove=${this.#onPointerDown}
     >
       <span aria-hidden="true">${sign}</span>
     </button>`;
@@ -584,7 +586,7 @@ export class NumberInputElement
 
   /** The mouse focuses the field, as it does in a native one. A finger would open the keyboard. */
   readonly #onPointerDown = (event: PointerEvent): void => {
-    if (event.pointerType === 'mouse') this.focus();
+    if (event.pointerType === 'mouse' && startsPress(event)) this.focus();
   };
 }
 
