@@ -131,7 +131,7 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         { kind: 'revoke', scope },
         { kind: 'revoke', scope: scope === 1 ? 2 : 1 },
       ]),
-    weight: 5,
+    weight: 6,
   },
   // The same for the workspace.
   {

@@ -106,6 +106,34 @@ describe('evictProject on an open store', () => {
     await engine.close();
   });
 
+  it('drops a write whose integer id was spelled in another way than the column prints it', async () => {
+    const engine = await openEngine();
+    const sent: string[] = [];
+    const coordinator: Coordinator = await bootCoordinator<Row, 'tasks'>({
+      engine,
+      schema: {
+        entities: { tasks: 'id' },
+        sql: 'CREATE TABLE tasks (\n  id integer PRIMARY KEY,\n  project_id text\n);\n',
+      },
+      submit: {
+        async submit({ id }) {
+          sent.push(id);
+          return { type: 'reject' };
+        },
+      },
+      workspaceId: WS,
+    });
+    await engine.exec(`INSERT INTO tasks VALUES (8, '${REVOKED}');`);
+    await coordinator.emit(edit('edit of 8', '08'));
+
+    await evict(engine, coordinator);
+    await coordinator.flush();
+
+    expect(pending(coordinator)).toEqual([]);
+    expect(sent).toEqual([]);
+    await engine.close();
+  });
+
   it('leaves everything when it fails, and can be asked again', async () => {
     const { coordinator, engine } = await seed({ kept: '2', revoked: '1' });
     await engine.exec(

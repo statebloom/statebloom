@@ -412,7 +412,7 @@ interface CoordinatorInternals<V> {
   /**
    * Runs `purge`, which deletes a project from the store, behind every step already under
    * way, then drops what it deleted from memory: the intents of its `entities`, with their surfaced
-   * conflicts and rejects, retry bookkeeping and `base` rows, and the single `intents` it names. If it
+   * conflicts and rejects, retry bookkeeping and `base` rows, and the `intents` it names. If it
    * rejects the log is as it was. A write of one of those entities emitted meanwhile is not stored, and
    * goes with the rest.
    *

@@ -423,7 +423,10 @@ export interface EvictedWrites {
   readonly entities: ReadonlyArray<EvictedEntity>;
   /** The tables that lost rows no project could be found for, which can be another project's. */
   readonly incomplete: ReadonlyArray<string>;
-  /** Single writes that are gone while their entity stays: its conflicts with a row of the project. */
+  /**
+   * Every write that is gone. Of an entity that stays, its conflicts with a row of the project. Of the
+   * `entities`, also those that memory holds under another spelling of the id than the column prints: `08`.
+   */
   readonly intents: ReadonlyArray<IntentId>;
   /**
    * Whether a row of the server names the project, one of its entities or one of its pivot rows. The
@@ -531,7 +534,7 @@ export async function deleteProject(
     );
     for (const { entity, id, table } of deleted.rows) {
       if (byTable.get(table)?.has(idKey(entity))) addEntity({ id: asEntityId(entity), table });
-      else intents.push(asIntentId(id));
+      intents.push(asIntentId(id));
     }
   }
   const incomplete: string[] = [];

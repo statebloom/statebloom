@@ -699,6 +699,36 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
+  it('sends no row of a revoked project after its eviction was answered, from a query under way', async () => {
+    const started = Promise.withResolvers<void>();
+    const parked = Promise.withResolvers<void>();
+    let isSlow = false;
+    const slow: ProjectionDefinition<unknown, Row> = {
+      name: 'slow',
+      async query(engine) {
+        const { rows } = await engine.query<Row>('SELECT id, title AS text FROM notes ORDER BY id');
+        if (isSlow) {
+          isSlow = false;
+          started.resolve();
+          await parked.promise; // as a projection that counts the rows in a second query
+        }
+        return { count: rows.length, rows, start: 0 };
+      },
+      rowEq,
+      tables: ['notes'],
+    };
+    const it = await booted({ projections: [slow] });
+    await it.core.handle(subscribe('slow'));
+    isSlow = true;
+    await it.core.handle(sync(row(1, 'secret')));
+    await started.promise;
+    await it.core.handle({ kind: 'evict-project', scope: { projectId: PROJECT } });
+    parked.resolve();
+    await settled(it);
+    expect(JSON.stringify(it.ofKind('delta'))).not.toContain('secret');
+    await it.core.dispose();
+  });
+
   it('gives the submit port the credentials of its user and workspace, and refuses those of another', async () => {
     const auths: unknown[] = [];
     const it = await booted({

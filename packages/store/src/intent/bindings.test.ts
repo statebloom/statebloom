@@ -929,6 +929,27 @@ describe('an answer that is not stored', () => {
     }
   );
 
+  it('a conflict whose row holds text jsonb refuses is stored, and holds up no other write', async () => {
+    const engine = await intentsEngine();
+    const title = 'a\u0000b \ud83d \\u0000 \u{1f600}';
+    const coordinator = await boot(engine, async ({ id }) =>
+      id === EDIT_1
+        ? { currentRevision: 2, currentValue: { status: 'open', title }, type: 'conflict' }
+        : { rebaseSiblings: false, serverRevision: 2, type: 'ack' }
+    );
+    await coordinator.emit(write(EDIT_1, TASK, { title: 'mine' }, 1, 1));
+    await coordinator.emit(write(LATE, OTHER, { title: 'mine' }, 1, 2));
+    await coordinator.flush();
+    expect(coordinator.listConflicts()).toMatchObject([{ serverValue: { title } }]);
+    expect(coordinator.syncState().pending).toBe(0);
+    const { rows: stored } = await engine.query(
+      `SELECT conflict_snapshot->'value'->>'title' AS title FROM intents WHERE id = $1`,
+      [EDIT_1]
+    );
+    expect(stored).toEqual([{ title: 'a\ufffdb \ufffd \\u0000 \u{1f600}' }]);
+    await engine.close();
+  });
+
   it('an edit made while the refusal of its create is being stored is refused with it, stored and in memory', async () => {
     const engine = await intentsEngine();
     const parked = Promise.withResolvers<void>();
