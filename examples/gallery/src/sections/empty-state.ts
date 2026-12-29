@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { defineEmptyState, emptyState } from '@statebloom/ui/emptyState';
+import { defineEmptyState, emptyState } from '@statebloom/ui/empty-state';
 import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
@@ -7,7 +7,7 @@ export const section: GallerySection = {
   id: 'empty-state',
   title: 'Empty state',
   group: 'Feedback',
-  module: '@statebloom/ui/emptyState',
+  module: '@statebloom/ui/empty-state',
   summary:
     'A dashed box for a view with no data: a title, an optional description and an optional action, with a configurable heading level.',
   render: () => {

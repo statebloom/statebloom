@@ -526,7 +526,7 @@ a frame, which a hidden tab does not deliver.
 `AnimatePresenceController` is not used because it removes the element it animates, which here would
 be the inner `<dialog>` rather than the host node that has to leave.
 
-## errorState.ts
+## error-state.ts
 
 The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
 Retry: it is always `role="alert"`, and a callout never is.

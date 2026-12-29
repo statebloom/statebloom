@@ -2512,7 +2512,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/emptyState.ts",
+      "path": "src/empty-state.ts",
       "declarations": [
         {
           "kind": "class",
@@ -2696,7 +2696,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/errorState.ts",
+      "path": "src/error-state.ts",
       "declarations": [
         {
           "kind": "class",

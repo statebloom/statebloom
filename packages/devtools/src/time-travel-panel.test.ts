@@ -13,7 +13,7 @@ import {
   syncedStoreIntentLogSourceFromHandle,
   type IntentLogSource,
 } from './intent-log-source.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
 
 const TIME_TRAVEL_TAG = tag('time-travel-panel');
 // Registered by `installStatebloomDevtools()` at call time; mounted directly here.
@@ -50,7 +50,7 @@ afterEach(() => {
  * The rendered text of `selector`, whitespace-normalized.
  *
  * Asserting on raw `textContent` makes a test hostage to how oxfmt reflows the lit template that
- * produced the markup; see the same helper in `InspectorElement.a11y.test.ts`. Kept local rather
+ * produced the markup; see the same helper in `inspector.a11y.test.ts`. Kept local rather
  * than shared/exported for the same reason: this is test-internal, and a `@statebloom/testing`
  * export would be a StateBloom public-surface change for no gain over a
  * one-line local helper.

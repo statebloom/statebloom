@@ -3,7 +3,7 @@ import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from '@statebloom/view';
-import { errorState } from './errorState.js';
+import { errorState } from './error-state.js';
 
 afterEach(() => document.body.replaceChildren());
 

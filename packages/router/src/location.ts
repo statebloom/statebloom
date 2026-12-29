@@ -1,4 +1,4 @@
-import { PLACEHOLDER_ORIGIN, resolveSameOrigin } from './sameOrigin.js';
+import { PLACEHOLDER_ORIGIN, resolveSameOrigin } from './same-origin.js';
 
 /** A history entry as the router sees it: the URL parts, the `state` passed to the navigation that
  * made it (`null` when none was), and a `key` minted fresh for every navigation. */

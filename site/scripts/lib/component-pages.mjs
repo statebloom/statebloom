@@ -223,7 +223,7 @@ export const COMPONENT_MAP = {
   'empty-state': {
     elements: ['sb-empty-state'],
     exports: {
-      '@statebloom/ui/emptyState': [
+      '@statebloom/ui/empty-state': [
         'emptyState',
         'emptyStateClass',
         'defineEmptyState',
@@ -235,7 +235,7 @@ export const COMPONENT_MAP = {
   'error-state': {
     elements: ['sb-error-state'],
     exports: {
-      '@statebloom/ui/errorState': [
+      '@statebloom/ui/error-state': [
         'errorState',
         'errorStateClass',
         'defineErrorState',

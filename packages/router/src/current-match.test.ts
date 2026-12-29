@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { effect } from '@statebloom/view';
-import { currentMatch, setCurrentMatch } from './currentMatch.js';
+import { currentMatch, setCurrentMatch } from './current-match.js';
 
 afterEach(() => setCurrentMatch({}, '/'));
 

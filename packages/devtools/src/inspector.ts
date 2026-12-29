@@ -30,7 +30,7 @@ import type { InspectedIntent } from '@statebloom/store';
 import { InspectionSnapshot, StoreHandle, TraceEvent } from '@statebloom/store';
 import { resourceUsage } from '@statebloom/observe';
 import type { StoreSource } from './store-source.js';
-import { createInspectionStore, type InspectionStore } from './createInspectionStore.js';
+import { createInspectionStore, type InspectionStore } from './create-inspection-store.js';
 import { hasCommandModifier, isPanelShortcut } from './modifier-keys.js';
 import { pushOpenPanel, removeOpenPanel } from './open-panels.js';
 import { ensureInspectorStyles } from './styles.js';

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { z } from 'zod';
-import { urlCodec } from './urlCodec.js';
+import { urlCodec } from './url-codec.js';
 
 interface SampleState {
   page: number;

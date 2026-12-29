@@ -6,7 +6,7 @@ import { StoreHandle } from '@statebloom/store';
 // Store wiring goes through the package's own store seam: storeSourceFromHandle assigned directly
 // onto the element's public, per-instance `storeSource` property.
 import { storeSourceFromHandle } from './store-source.js';
-import { InspectorElement } from './InspectorElement.js';
+import { InspectorElement } from './inspector.js';
 
 // The element is registered by `installStatebloomDevtools()` at call time; these tests mount it
 // directly, so they register it themselves.

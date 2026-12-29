@@ -1,4 +1,4 @@
-// Speaks what a stateless template shows (`spinner.ts`, `emptyState.ts`). A live region inserted
+// Speaks what a stateless template shows (`spinner.ts`, `empty-state.ts`). A live region inserted
 // together with its text is often silent, so those templates are not live regions: a `ref` callback
 // sends their rendered text to the shared `announce()` regions instead.
 //

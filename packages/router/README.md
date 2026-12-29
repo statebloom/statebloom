@@ -290,7 +290,7 @@ is no retry or polling. Pinned by
 
 ## URL-state codecs and repeated query keys
 
-`urlCodec` (`urlCodec.ts`) pairs each query key's Zod schema with its `encode`, so `parse` and
+`urlCodec` (`url-codec.ts`) pairs each query key's Zod schema with its `encode`, so `parse` and
 `unparse` are inverses, and `bindUrlCodec(...).canonicalize()` replaces a non-canonical URL with its
 canonical form. A field is single-valued by default: it reads the first occurrence of its key, and
 a URL that repeats the key (`?status=open&status=closed`) is left exactly as it is by `canonicalize()`,

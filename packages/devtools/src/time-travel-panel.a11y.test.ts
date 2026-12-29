@@ -4,7 +4,7 @@ import { defineElement, tag } from '@statebloom/view';
 import { asEntityId } from '@statebloom/core';
 import { createLocalStore, plainSignalFactory } from '@statebloom/store';
 import { localStoreIntentLogSource, type IntentLogSource } from './intent-log-source.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
 
 const TIME_TRAVEL_TAG = tag('time-travel-panel');
 // Registered by `installStatebloomDevtools()` at call time; mounted directly here.

@@ -6,7 +6,7 @@ import { userEvent } from 'vitest/browser';
 import { html } from '@statebloom/view';
 import { defineDataList } from './data-list.js';
 import { mountElement, update } from './elements.test.support.js';
-import { defineEmptyState } from './emptyState.js';
+import { defineEmptyState } from './empty-state.js';
 import { defineItem } from './item.js';
 
 beforeAll(() => {

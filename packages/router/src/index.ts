@@ -28,6 +28,6 @@ export * from './location.js';
 export * from './intercept.js';
 export * from './navigator.js';
 export * from './match.js';
-export * from './urlCodec.js';
-export * from './currentMatch.js';
+export * from './url-codec.js';
+export * from './current-match.js';
 export * from './transition.js';

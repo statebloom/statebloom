@@ -8,8 +8,8 @@ import { hasRule, namedLayerUtilities } from '../../scripts/statebloom-guards/de
 import { badgeClass, type BadgeTone } from './src/badge.js';
 import { buttonClass, type ButtonSize, type ButtonTone, type ButtonVariant } from './src/button.js';
 import { cardClass, type CardSize, type CardTone } from './src/card.js';
-import { emptyStateClass } from './src/emptyState.js';
-import { errorStateClass } from './src/errorState.js';
+import { emptyStateClass } from './src/empty-state.js';
+import { errorStateClass } from './src/error-state.js';
 import { selectTriggerClass, type SelectSize } from './src/select.js';
 import { skeletonClass } from './src/skeleton.js';
 import { spinnerClass } from './src/spinner.js';

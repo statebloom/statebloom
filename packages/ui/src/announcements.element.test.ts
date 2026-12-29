@@ -4,7 +4,7 @@ import './test-setup.js';
 import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountElement, update } from './elements.test.support.js';
-import { defineEmptyState } from './emptyState.js';
+import { defineEmptyState } from './empty-state.js';
 import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, type RejectNoticeReject } from './reject-notice.js';
 import { defineSpinner } from './spinner.js';

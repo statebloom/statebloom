@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from 'vitest';
 import { computed, defineElement, effect, signal, tag, type Dispose } from '@statebloom/view';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 const PANEL_TAG = tag('signal-graph-panel');
 // Registered by `installStatebloomDevtools()` at call time; mounted directly here.

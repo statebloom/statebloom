@@ -1,4 +1,4 @@
-import { defineErrorState, errorState } from '@statebloom/ui/errorState';
+import { defineErrorState, errorState } from '@statebloom/ui/error-state';
 import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
@@ -29,7 +29,7 @@ export const section: GallerySection = {
   id: 'error-state',
   title: 'Error state',
   group: 'Feedback',
-  module: '@statebloom/ui/errorState',
+  module: '@statebloom/ui/error-state',
   summary:
     'An alert for a failed load, as a centred page block or a compact banner, with up to two recovery actions.',
   render: () => {

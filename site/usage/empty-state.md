@@ -3,7 +3,7 @@
 ```
 
 ```ts
-import { defineEmptyState } from '@statebloom/ui/emptyState';
+import { defineEmptyState } from '@statebloom/ui/empty-state';
 
 defineEmptyState(); // registers <sb-empty-state>
 ```

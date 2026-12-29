@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defineView, html, signal, tag as resolveTag } from '@statebloom/view';
 import { installDefineViewProfiler, resetInspectables } from '@statebloom/view/dev';
-import { InspectorElement } from './InspectorElement.js';
+import { InspectorElement } from './inspector.js';
 
 // Aliased on import (`resolveTag`) — every `it` below declares its own local `const tag = freshTag()`
 // for the `defineView` under test, and shadowing the resolver import with that would be confusing.
