@@ -272,6 +272,7 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
     '__statebloomInstallHmr',
     'acceptDefineViewHotReload',
     'installDefineViewHotReload',
+    'statebloom:dev-snapshot',
   ];
   const offenders = [];
 

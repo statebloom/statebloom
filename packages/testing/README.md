@@ -514,6 +514,9 @@ status is the same as without it. After a usage error stdout is empty.
 - `toolFailed` is `true` when a tool crashed, ran out of time or could not start. The finding then says nothing
   about a mistake in the application.
 - `handChecks` are the accessibility checks left to a person, on a passing run too.
+- `snapshot`, with `--browser` only, is what `devSnapshot()` of `@statebloom/view/dev` returned in the first page after
+  it loaded: the renders with their causes, the signal graph and the intent logs
+  ([fields](https://docs.statebloom.dev/agents/#snapshot)). It is absent when the page did not load.
 - `version` changes when a field is removed or changes its meaning. A new field does not change it.
 
 `--no` makes `npx` run the command only from the app's own `node_modules`. Where

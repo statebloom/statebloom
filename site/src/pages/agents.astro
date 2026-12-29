@@ -28,7 +28,7 @@ const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGE
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
 const MCP = publicSourceUrl('packages/mcp/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
-const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
+const snapshotCall = `const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');
 await devSnapshot({ signal: 'count' });`;
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
 const TESTING_README_CONTRACT = publicSourceUrl('packages/testing/README.md', {
@@ -270,12 +270,13 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
 
   <p>
     The <a href="/tools/#devtools">devtools</a> show a person which signal caused a render. An agent with a
-    browser tool reads the same facts with one call. In a page of the Vite dev server that calls
-    <code>installStatebloomDevtools()</code>, evaluate:
+    browser tool reads the same facts with one call. In a page that calls <code>installStatebloomDevtools()</code>, on a
+    Vite dev server with the plugin of <code>@statebloom/vite-hmr</code>, evaluate:
   </p>
   <CodeBlock lang="ts" code={snapshotCall} />
   <p>
-    <code>devSnapshot()</code> is in <code>@statebloom/view/dev</code>. It returns a plain object that
+    This is <code>devSnapshot()</code> of <code>@statebloom/view/dev</code>, in the copy of the package that the
+    application uses. It returns a plain object that
     <code>JSON.stringify</code> keeps whole:
   </p>
   <ul>
@@ -292,6 +293,22 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <code>stores</code>: the intents and conflicts of each store that the devtools were given.
+    </li>
+  </ul>
+  <p>
+    Two commands give the same object to an agent that cannot evaluate code in the page:
+  </p>
+  <ul>
+    <li>
+      <code>npx --no -- statebloom-verify --browser --json</code> has it as <code>snapshot</code>, taken in the first
+      page after it loaded. This run measures the renders of an application without the devtools too.
+    </li>
+    <li>
+      The <code>dev_snapshot</code> tool of <code>statebloom-mcp</code> takes it from a page that is open in a browser on
+      your dev server. It asks through the Vite plugin of <code>@statebloom/vite-hmr</code>, which the scaffold has, and
+      returns the path of the page beside it. Its <code>signal</code> argument is the option of
+      <code>devSnapshot()</code>, and <code>url</code> is the address of the dev server
+      (default <code>http://localhost:5173</code>).
     </li>
   </ul>
   <p>

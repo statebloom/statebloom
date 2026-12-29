@@ -1,13 +1,14 @@
 // `statebloom-mcp`: the lookups of `statebloom-help` as an MCP server over stdio, for an agent that has no
-// terminal. Each tool returns the JSON document that `statebloom-help --json` prints, from the project's own
-// installed `@statebloom/view` (project.ts), so the answers match the installed version and need no network.
+// terminal. Each lookup returns the JSON document that `statebloom-help --json` prints, from the project's own
+// installed `@statebloom/view` (project.ts), so the answers match the installed version and need no network. `dev_snapshot`
+// reads a page that runs on the dev server of this computer.
 //
 // Not exported from the package; `bin/statebloom-mcp.mjs` is the one caller. stdout carries the protocol, so
 // nothing here may print.
 import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { help, searchExports } from './project.js';
+import { devSnapshot, help, searchExports } from './project.js';
 
 const { version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
@@ -81,6 +82,31 @@ export function createServer(root: string): McpServer {
       title: 'Search the StateBloom exports',
     },
     ({ text }) => answer(searchExports(root, text))
+  );
+  server.registerTool(
+    'dev_snapshot',
+    {
+      annotations: READ_ONLY,
+      description:
+        'What a page of the running dev server did: how often each component rendered and what caused its last render, ' +
+        'which signals depend on which, and the intents and conflicts of its stores. It has no value of a signal. The page ' +
+        'has to be open in a browser. Renders are measured only in a page that calls installStatebloomDevtools(), and ' +
+        'stores are those given to it.',
+      inputSchema: z.object({
+        signal: z
+          .string()
+          .optional()
+          .describe(
+            'The name of a signal: the graph is then all it depends on and all that depends on it.'
+          ),
+        url: z
+          .url({ hostname: /^(?:localhost|127\.0\.0\.1|\[::1\])$/, protocol: /^https?$/ })
+          .default('http://localhost:5173')
+          .describe('The address the dev server printed, on this computer.'),
+      }),
+      title: 'Read what the running page did',
+    },
+    async ({ signal, url }) => answer(await devSnapshot(url, signal))
   );
   return server;
 }

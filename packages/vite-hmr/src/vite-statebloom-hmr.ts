@@ -17,6 +17,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseSync, transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';
+import {
+  RESOLVED_SNAPSHOT_MODULE,
+  serveDevSnapshot,
+  SNAPSHOT_MODULE,
+  SNAPSHOT_MODULE_SOURCE,
+} from './dev-snapshot-endpoint.js';
 import { definesView, exportedState } from './exported-state.js';
 import { assertRuntimeCompatibility } from './runtime-compatibility.js';
 
@@ -155,6 +161,10 @@ export function statebloomDefineViewHmr(): Plugin {
       assertRuntimeCompatibility(config.root);
       projectDir = findProjectDir(config.root);
     },
+    // Returned, so that it runs after Vite's own middlewares.
+    configureServer: (server) => () => serveDevSnapshot(server),
+    resolveId: (id) => (id === SNAPSHOT_MODULE ? RESOLVED_SNAPSHOT_MODULE : undefined),
+    load: (id) => (id === RESOLVED_SNAPSHOT_MODULE ? SNAPSHOT_MODULE_SOURCE : undefined),
     transform(code, id) {
       const wrapped = wrapModule(code, id, projectDir);
       if (wrapped !== null && wrapped.state.length > 0) stateful.set(id, wrapped.state);
@@ -162,7 +172,8 @@ export function statebloomDefineViewHmr(): Plugin {
       if (wrapped === null) return null;
       // `null` keeps the source map so far, which holds because no line moved; only the columns of the
       // first line do.
-      return { code: wrapped.code, map: null };
+      const snapshot = this.environment.name === 'client' ? `import '${SNAPSHOT_MODULE}'; ` : '';
+      return { code: `${snapshot}${wrapped.code}`, map: null };
     },
     // Leaving the accept footer out is not enough: when every importer accepts its own updates, Vite
     // would re-evaluate them and never reload, and whatever they handed on keeps the old instances.
