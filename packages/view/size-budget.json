@@ -1,8 +1,8 @@
 {
   "entries": {
-    ".": 20550,
+    ".": 20150,
     "./signals": 4050,
-    "./element": 14500,
+    "./element": 14800,
     "./messages": 3050,
     "./async": 2500,
     "./controllers": 3450,

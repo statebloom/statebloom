@@ -928,8 +928,9 @@ container query cannot read a custom property. In your own Tailwind build, redec
 
 **Motion.** `--transition-duration-fast` (120ms, `duration-fast`), `--transition-duration-base`
 (200ms, `duration-base`), `--transition-duration-slow` (300ms, `duration-slow`) and
-`--ease-standard`. `@statebloom/view`'s `MOTION_DURATION_FAST/BASE/SLOW` and `MOTION_EASE_STANDARD`
-are the same values in seconds for JavaScript animation; `tokens.node.test.ts` fails when they differ.
+`--ease-standard`. `MOTION_DURATION_FAST/BASE/SLOW` and `MOTION_EASE_STANDARD` of
+`@statebloom/view/element` are the same values in seconds for JavaScript animation;
+`tokens.node.test.ts` fails when they differ.
 
 **Tokens no component uses.** Kept so each tone family has the same names, or for adopters:
 

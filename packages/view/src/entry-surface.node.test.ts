@@ -1,9 +1,10 @@
 // @vitest-environment node
 // Node only: reads the package manifest and imports every entry point without a DOM.
 //
-// What the entry points export, as values. The root entry is a list an application developer can read
-// from top to bottom, so a name joins it by a decision, made here, and not because a module it exports
-// grew one. Every other name has one home, so that "where do I import it from" has one answer.
+// What the entry points export, as values. The root entry is what the author of a component calls
+// (ADR-0044 §4), a list to read from top to bottom, so a name joins it by a decision, made here, and not
+// because a module it exports grew one. Every other name has one home, so that "where do I import it
+// from" has one answer.
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,11 +17,7 @@ const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8
 
 const CORE = {
   components: ['defineView', 'enumProp', 'eventType', 'AriaDefaults'],
-  errors: [
-    'DefineViewFlushLoopError',
-    'DefineViewInvalidAttributeError',
-    'MountHostFlushLoopError',
-  ],
+  errors: ['DefineViewFlushLoopError', 'DefineViewInvalidAttributeError'],
   signals: [
     'batch',
     'computed',
@@ -43,21 +40,14 @@ const CORE = {
     'ref',
   ],
   values: ['cx', 'styleProperties', 'safeUrl', 'trustedHtml', 'trustedUrl', 'resolveTextDirection'],
-  elements: ['defineElement', 'setDefaultDisplay', 'upgradeProperties'],
-  tags: ['DEFAULT_TAG_PREFIX', 'configureTagPrefix', 'getTagPrefix', 'tag'],
-  looks: ['icon', 'iconClass', 'registerIcons', 'visuallyHiddenClass'],
-  motion: [
-    'MOTION_DURATION_BASE',
-    'MOTION_DURATION_FAST',
-    'MOTION_DURATION_SLOW',
-    'MOTION_EASE_STANDARD',
-  ],
-  page: ['announce', 'teardownAnnouncer', 'skipLink', 'installUnregisteredElementCheck'],
+  registration: ['defineElement', 'configureTagPrefix', 'tag'],
+  looks: ['icon', 'registerIcons', 'visuallyHiddenClass'],
+  page: ['announce', 'skipLink', 'installUnregisteredElementCheck'],
 };
 
 /** Names on the root entry and on one subpath; `signals-entry.ts` and `DESIGN.md` say why. */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
-  './announcer': ['announce', 'teardownAnnouncer'],
+  './announcer': ['announce'],
   './signals': ['batch', 'computed', 'effect', 'onCleanup', 'readonly', 'signal', 'untrack'],
 };
 

@@ -11,4 +11,4 @@ An element behaves the same whichever order a page or a framework sets it up in 
 - The parts of the compound elements take as properties what their markup takes as attributes, which is how React, Preact and Vue write them: `value` on `sb-radio`, `sb-toggle`, `sb-select-item` and `sb-accordion-item`, `type` and `collapsible` on `sb-accordion`, `type` and `orientation` on `sb-toggle-group`, and `orientation`, `min`, `max` and `step` on `sb-resizable`. They were read-only, so React threw and Vue dropped the value with a warning. `align` on `sb-popover` and `placement` on `sb-tooltip` can now be set from Svelte.
 - `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover` and `sb-tooltip` work when their trigger and popup are added after the element, as Angular and the HTML parser do. Before, they stayed inert.
 
-`@statebloom/view` exports the two helpers behind this for hand-written elements: `upgradeProperties(host, names)` and `setDefaultDisplay(host, display)`.
+`@statebloom/view/element` exports the two helpers behind this for hand-written elements: `upgradeProperties(host, names)` and `setDefaultDisplay(host, display)`.

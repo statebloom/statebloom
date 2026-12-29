@@ -485,7 +485,7 @@ Only the edge away from the viewport is rounded. A flush square edge reads as pa
 frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
-token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view`). It does not run
+token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`). It does not run
 through `AnimationController` as `design_system_authoring.md` §5c asks: that controller
 (`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
 fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`

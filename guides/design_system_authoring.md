@@ -678,7 +678,7 @@ bypassing `AnimationController`. The controller (`@statebloom/view/animation`) i
 page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
 `motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
 it is timed by the same motion tokens (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD`, exported from
-`@statebloom/view`), and it honours reduced motion the same way, running nothing and resolving at
+`@statebloom/view/element`), and it honours reduced motion the same way, running nothing and resolving at
 once under `prefers-reduced-motion: reduce` or where `Element.animate` is missing. No `@statebloom/ui`
 module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
 or makes the case for loading `motion`.

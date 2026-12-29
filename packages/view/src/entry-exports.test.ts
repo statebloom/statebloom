@@ -3,8 +3,8 @@
 // assertions keep the file a test vitest executes.
 import { describe, expect, it } from 'vitest';
 import type { ProjectionDelta as BoundariesProjectionDelta } from '@statebloom/boundaries';
-import { MountHost } from './controllers.js';
-import { DefineViewFlushLoopError, MountHostFlushLoopError } from './index.js';
+import { MountHost, MountHostFlushLoopError } from './controllers.js';
+import { DefineViewFlushLoopError } from './index.js';
 import type { DeltaSink, ProjectionDelta } from './virtual-list-entry.js';
 import type * as overlays from './overlays/index.js';
 import type * as primitives from './primitives.js';
@@ -13,7 +13,7 @@ type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 describe('flush-loop error classes', () => {
-  it('the root exports both error classes the runtime throws', () => {
+  it('the root and /controllers export the error classes the runtime throws', () => {
     expect(DefineViewFlushLoopError.prototype).toBeInstanceOf(Error);
     expect(MountHostFlushLoopError.prototype).toBeInstanceOf(Error);
   });

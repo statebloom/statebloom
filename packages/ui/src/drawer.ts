@@ -37,12 +37,8 @@
 //
 // Imports no `@statebloom/view/animation`, so the drawer's module graph does not reach `motion`
 // (`module-graph.node.test.ts`).
-import {
-  MOTION_DURATION_BASE,
-  MOTION_EASE_STANDARD,
-  resolveTextDirection,
-  type TextDirection,
-} from '@statebloom/view';
+import { resolveTextDirection, type TextDirection } from '@statebloom/view';
+import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from '@statebloom/view/element';
 import type { OverlayElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
 import { openOverlay } from './overlay-options.js';
