@@ -35,12 +35,12 @@
 //     `pnpm-workspace.yaml`) through `npm install --before` (`readPackCheckInstall`): a registry
 //     version younger than the cooldown is never installed, and the install fails when a range has
 //     nothing older.
-import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit, runRead } from './lib/run.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import { GENERATE_DOCS_COMMAND, generateDocs } from './lib/statebloom-generated.mjs';
 import {
@@ -291,42 +291,6 @@ function verifyWebTypesBundled(tarballPaths) {
         `${attributeCount} attribute(s), coherent with ${CEM_BUNDLE_FILE})`
     );
   }
-}
-
-/** Run a command, streaming its output live; throw on non-zero exit. */
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/**
- * Run a command and return its stdout without printing it; throw on non-zero exit. For reading a
- * tarball entry: printing a packed README or API.md would put documentation text in the log, and a
- * line of it shaped like a compiler error trips the runner's TypeScript problem matcher.
- */
-function runRead(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
-
-/** Run a command, capturing stdout (still printing it); throw on non-zero exit. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
 }
 
 /**

@@ -16,11 +16,11 @@
 // scripts. A real `npm install` against the public
 // registry (vitest, happy-dom) costs wall-clock time and network I/O; the script proves the
 // packaging/publish story for this one package and does not gate every push.
-import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit } from './lib/run.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import { CONSUMER_VERSIONS, readPackCheckInstall } from './lib/statebloom-publish.mjs';
 
@@ -29,27 +29,6 @@ const __dirname = dirname(__filename);
 const repoRoot = join(__dirname, '..');
 
 const PACKAGE_NAME = '@statebloom/testing';
-
-/** Run a command, streaming its output live; throw on non-zero exit. */
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout (still printing it); throw on non-zero exit. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
 
 function buildPackage() {
   console.log(`\n[build] ${PACKAGE_NAME}`);
