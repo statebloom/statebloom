@@ -74,7 +74,8 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
     </li>
     <li>
       <strong>Render profiler</strong> (<kbd>⌥⇧P</kbd>): the time from input to paint, the cost of
-      passing on each signal change, and the renders per element.
+      passing on each signal change, and for each element how often it rendered and which signal, input,
+      context or <code>requestUpdate()</code> caused the last render.
     </li>
     <li>
       <strong>Signal graph</strong> (<kbd>⌥⇧G</kbd>): what a <a href="/glossary/#signal">signal</a>

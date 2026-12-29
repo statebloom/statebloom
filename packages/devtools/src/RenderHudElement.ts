@@ -15,7 +15,12 @@
 // `StoreSource`, so it stays enableable with no store at all.
 import { HTMLElementBase } from './html-element-base.js';
 import { html, nothing, render } from '@statebloom/view';
-import { getRenderStats, subscribeRenderStats, type RenderStat } from '@statebloom/view/dev';
+import {
+  getRenderStats,
+  subscribeRenderStats,
+  type RenderCause,
+  type RenderStat,
+} from '@statebloom/view/dev';
 import {
   getPropagationStats,
   subscribePropagationStats,
@@ -39,8 +44,9 @@ import { ensureRenderHudStyles } from './styles.js';
  *  - signal propagation: computeds recomputed, effects run and milliseconds inside the signal
  *    runtime in the last turn and in the worst turn (development builds only; a production build
  *    measures nothing and the HUD says so);
- *  - per `MountHost` (keyed by its name), the render count and the last/avg/max flush "frame time"
- *    (the per-flush `hostUpdate`→`hostUpdated` span; paint frames are excluded).
+ *  - per `MountHost` (keyed by its name), the render count, the last/avg/max flush "frame time"
+ *    (the per-flush `hostUpdate`→`hostUpdated` span; paint frames are excluded) and what caused the
+ *    last render.
  * The subscriptions and the input listeners run only while the HUD is open; closed, it holds
  * nothing. Input latency counts events after the HUD opened.
  *
@@ -230,6 +236,7 @@ export class RenderHudElement extends HTMLElementBase {
                       <th scope="col">last</th>
                       <th scope="col">avg</th>
                       <th scope="col">max</th>
+                      <th scope="col">last cause</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -241,6 +248,9 @@ export class RenderHudElement extends HTMLElementBase {
                           <td class="sb-render-hud__num">${s.lastMs}ms</td>
                           <td class="sb-render-hud__num">${s.avgMs}ms</td>
                           <td class="sb-render-hud__num">${s.maxMs}ms</td>
+                          <td class="sb-render-hud__name" data-field="cause">
+                            ${s.lastCauses.map(causeText).join(', ')}
+                          </td>
                         </tr>
                       `
                     )}
@@ -250,6 +260,28 @@ export class RenderHudElement extends HTMLElementBase {
         }
       </div>
     `;
+  }
+}
+
+/** One cause, in a few words: `signal count`, `signal at /src/cart.ts:12`, `input label`. */
+function causeText(cause: RenderCause): string {
+  switch (cause.kind) {
+    case 'connect': {
+      return 'connected';
+    }
+    case 'request': {
+      return 'requestUpdate()';
+    }
+    case 'input': {
+      return `input ${cause.name}`;
+    }
+    case 'context': {
+      return cause.name === undefined ? 'context' : `context ${cause.name}`;
+    }
+    case 'signal': {
+      if (cause.name !== undefined) return `signal ${cause.name}`;
+      return cause.createdAt === undefined ? 'signal' : `signal at ${cause.createdAt}`;
+    }
   }
 }
 

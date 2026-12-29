@@ -446,7 +446,9 @@ function instrumentViewElement<
   E extends ViewEvents,
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
-  if (instrumentationHook !== null) instrumentationHook(createInstrumentationTarget(el, def));
+  if (instrumentationHook !== null) {
+    instrumentationHook(createInstrumentationTarget(el, def, () => commitTrackers.get(el)));
+  }
 }
 
 /**

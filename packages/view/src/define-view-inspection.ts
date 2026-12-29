@@ -5,7 +5,8 @@
 import type { ViewInputDefinition } from './define-view-definition.js';
 import type { DefineViewInstrumentationTarget, ViewProps } from './define-view-types.js';
 import type { ReactiveController } from './reactive-controller.js';
-import type { ReadonlySignal, Signal } from './signals.js';
+import { RenderCauseController } from './render-cause.js';
+import type { Dispose, ReadonlySignal, Signal } from './signals.js';
 
 /** True when a value is a signal accessor (callable with `.peek` and `.set`). Same check as
  * context.ts's `isSignalLike`; used to describe state fields without handing out the live signal.
@@ -53,6 +54,8 @@ export function restoreStateSignals(state: unknown, values: ReadonlyMap<string, 
 export interface InspectableView {
   addController(controller: ReactiveController): void;
   readonly inputAccessors: object;
+  readonly propSignals: ReadonlyMap<string, Signal<unknown>>;
+  readonly renderTick: Signal<number>;
   readonly viewState: unknown;
 }
 
@@ -60,8 +63,16 @@ export interface InspectableView {
  * hook is set (`instrumentViewElement` in `define-view-element.ts`). */
 export function createInstrumentationTarget<P extends ViewProps>(
   el: InspectableView,
-  def: ViewInputDefinition<P>
+  def: ViewInputDefinition<P>,
+  commitTracker: () => Dispose | undefined
 ): DefineViewInstrumentationTarget {
+  // First, so that the causes are known when a profiler records the render.
+  const causes = new RenderCauseController({
+    commitTracker,
+    propSignals: el.propSignals,
+    renderTick: el.renderTick,
+  });
+  el.addController(causes);
   return {
     addController: (controller) => el.addController(controller),
     describeInputs: () => [
@@ -111,6 +122,7 @@ export function createInstrumentationTarget<P extends ViewProps>(
       });
     },
     name: def.viewName,
+    renderCauses: () => causes.causes,
     peekInput: (name) => {
       if (def.redactSet.has(name)) return { kind: 'redacted' };
       const accessor = (el.inputAccessors as Record<string, ReadonlySignal<unknown>>)[name];

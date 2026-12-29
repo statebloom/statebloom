@@ -12,6 +12,7 @@ import type {
   UpdateScheduler,
 } from './reactive-controller.js';
 import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
+import type { RenderCause } from './render-cause.js';
 import type { ViewShadow } from './shadow.js';
 import type { AttributeName, TemplateSurface } from './template-checks.js';
 
@@ -518,6 +519,8 @@ export interface DefineViewInstrumentationTarget {
   readonly name: string;
   peekInput(name: string): InspectionValue;
   peekState(name: string): InspectionValue;
+  /** Why the instance rendered last: read it in `hostUpdated`. */
+  renderCauses(): readonly RenderCause[];
 }
 
 /**

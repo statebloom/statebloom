@@ -70,6 +70,29 @@ describe('RenderHudElement', () => {
     resetPropagationStats();
   });
 
+  it('shows what caused the last render of each host', () => {
+    recordRender('list', 1, [
+      { kind: 'signal', name: 'query' },
+      { createdAt: '/src/list.ts:7', kind: 'signal' },
+    ]);
+    recordRender('row', 1, [{ kind: 'input', name: 'item' }]);
+    recordRender('page', 1, [{ kind: 'context', name: 'theme' }]);
+    recordRender('board', 1, [{ kind: 'request' }]);
+    recordRender('menu', 1, [{ kind: 'connect' }]);
+    const el = mount();
+    el.open();
+    const shown = ['list', 'row', 'page', 'board', 'menu'].map((host) =>
+      textOf(el, `[data-host="${host}"] [data-field="cause"]`)
+    );
+    expect(shown).toEqual([
+      'signal query, signal at /src/list.ts:7',
+      'input item',
+      'context theme',
+      'requestUpdate()',
+      'connected',
+    ]);
+  });
+
   it('is closed on mount and toggles open on the ⌥⇧P hotkey', () => {
     const el = mount();
     expect(el.querySelector('[data-testid="dev.renderHud"]')).toBeNull();

@@ -17,6 +17,7 @@ export {
   type RenderProfilerOptions,
   type RenderStat,
 } from './render-profiler.js';
+export type { RenderCause } from './render-cause.js';
 export {
   DefineViewInstrumentationController,
   getInspectableComponents,

@@ -269,6 +269,21 @@ export function subscribeNodeChanges(listener: () => void): Dispose {
   return devNodes?.subscribe(listener) ?? (() => {});
 }
 
+/** Internal, dev-only (`render-cause.ts`): watch the running effect until its next run. */
+export function watchRun(): ReturnType<NodeRegistry['watchRun']> | undefined {
+  return currentReaction === null ? undefined : devNodes?.watchRun(currentReaction);
+}
+
+/** Internal, dev-only (`render-cause.ts`): the ids of the signals that the effect of `handle` reads. */
+export function readSignalsOf(handle: object): ReadonlySet<number> {
+  return devNodes?.readSignals(handle) ?? new Set();
+}
+
+/** Internal, dev-only (`context.ts`): the signal `handle` holds the value of the context `key`. */
+export function noteContextValue(handle: object, key: unknown): void {
+  devNodes?.setContext(handle, key);
+}
+
 /** Dev-only: the signal runtime's propagation cost per turn, closed turns only: computeds
  * recomputed, effects run, flushes and the time spent inside the runtime (`ms`). A turn is the
  * synchronous run between the first signal activity and the next microtask checkpoint, so read it
@@ -328,8 +343,19 @@ try {
       guardStringify(guarded, nameHandle ?? guarded);
       return guarded;
     };
-    devNodes = createNodeRegistry();
-    devPropagation = createPropagationMeter();
+    const nodes = createNodeRegistry();
+    const meter = createPropagationMeter();
+    devNodes = nodes;
+    devPropagation = {
+      ...meter,
+      measureFlush(drain) {
+        try {
+          meter.measureFlush(drain);
+        } finally {
+          nodes.flushed();
+        }
+      },
+    };
   }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
