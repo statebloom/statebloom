@@ -185,7 +185,7 @@ export const section: GallerySection = {
       </div>
       <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementDemo()}
-      <h3 class="gallery-label">Rows as high as their text</h3>
+      <h3 class="sb-heading text-sm text-text-muted">Rows as high as their text</h3>
       ${growingDemo()}
     </div>`;
   },
