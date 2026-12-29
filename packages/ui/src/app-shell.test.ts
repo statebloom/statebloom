@@ -152,17 +152,21 @@ describe('<sb-app-shell>', () => {
     expect(nav.matches(':popover-open')).toBe(true);
   });
 
-  it('says collapsed before Escape returns the focus to the button', async () => {
+  it('is closed and says collapsed before Escape returns the focus to the button', async () => {
     const shell = mount();
     await userEvent.click(toggleOf(shell)!);
     await expect.poll(() => toggleOf(shell)!.getAttribute('aria-expanded')).toBe('true');
     shell.querySelector('a')!.focus();
-    let atFocus: string | null = null;
+    // A browser takes the state of the button from the panel, so the attribute alone is not enough.
+    let atFocus: unknown;
     toggleOf(shell)!.addEventListener('focus', () => {
-      atFocus = toggleOf(shell)!.getAttribute('aria-expanded');
+      atFocus = {
+        expanded: toggleOf(shell)!.getAttribute('aria-expanded'),
+        open: shell.querySelector('nav')!.matches(':popover-open'),
+      };
     });
     await userEvent.keyboard('{Escape}');
-    await expect.poll(() => atFocus).toBe('false');
+    await expect.poll(() => atFocus).toEqual({ expanded: 'false', open: false });
   });
 
   it('gives the <nav> back when it is removed', () => {

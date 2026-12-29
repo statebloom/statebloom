@@ -113,6 +113,8 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   #nav: HTMLElement | null = null;
   #narrow = false;
   #open = false;
+  /** Whether the focus was in the panel that is closing, and goes to the button once it has closed. */
+  #returnFocus = false;
   /** Ends the listeners of an open panel. */
   #whileOpen: AbortController | undefined;
   #sizes: ResizeObserver | undefined;
@@ -199,6 +201,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const previous = this.#nav;
     this.#whileOpen?.abort();
     this.#open = false;
+    this.#returnFocus = false;
     if (previous !== null) {
       previous.removeEventListener('beforetoggle', this.#beforeToggle);
       previous.removeEventListener('toggle', this.#toggled);
@@ -284,6 +287,8 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
 
   readonly #toggled = (event: ToggleEvent): void => {
     this.#setOpen(this.#narrow && event.newState === 'open');
+    // The browser closed the panel. It has moved the focus itself when the button had it at the opening.
+    this.#focusButton();
   };
 
   readonly #toggleInPage = (): void => {
@@ -306,24 +311,30 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     if (!hasPopover()) root.addEventListener('keydown', this.#escaped, { signal });
   }
 
-  /** Before the panel is hidden: focus inside it goes to the button. */
+  /** Before the panel is hidden: the button says collapsed, and focus inside the panel is to return to it. */
   #leave(): void {
     this.#whileOpen?.abort();
-    if (!this.#narrow || this.#nav?.contains(this.#active) !== true) return;
-    // The button says collapsed before it takes the focus, or a screen reader can say "expanded".
+    if (!this.#narrow) return;
+    this.#returnFocus = this.#nav?.contains(this.#active) === true;
     this.#setOpen(false);
     this.flushUpdate();
+  }
+
+  /**
+   * After the panel is hidden. A browser takes the state of a button with `popovertarget` from the panel, so
+   * with the focus any earlier a screen reader says "expanded", whatever `aria-expanded` is.
+   */
+  #focusButton(): void {
+    if (!this.#returnFocus) return;
+    this.#returnFocus = false;
     this.#toggle?.focus();
   }
 
   #close(): void {
     if (!this.#narrow) return;
-    if (hasPopover()) {
-      this.#nav?.hidePopover();
-    } else {
-      this.#leave();
-      this.#setOpen(false);
-    }
+    if (hasPopover()) this.#nav?.hidePopover();
+    else this.#leave();
+    this.#focusButton();
   }
 
   readonly #focusMoved = (event: FocusEvent): void => {

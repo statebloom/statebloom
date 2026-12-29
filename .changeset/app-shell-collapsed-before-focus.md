@@ -2,5 +2,6 @@
 '@statebloom/ui': patch
 ---
 
-`<sb-app-shell>` sets `aria-expanded="false"` on its menu button before the focus returns to it from
-the closing panel, so a screen reader does not say "expanded" for a closed panel (#1038).
+`<sb-app-shell>` returns the focus from its closing panel to the menu button only once the panel is
+closed and the button has `aria-expanded="false"`, so a screen reader does not say "expanded" for a
+closed panel (#1038).
