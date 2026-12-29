@@ -5,7 +5,8 @@
 Defects found in the review of the store (#692):
 
 - A subscription could get rows of a revoked project or workspace after `evictProject` or `evict` had
-  resolved, from a query that was under way during the eviction.
+  resolved, from a query that was under way during the eviction, or in `createOptimisticStore` from a write
+  made right after it. Both now resolve once the open subscriptions have been read again.
 - A write whose integer id was spelled `08` was deleted from the store by the eviction of its project, stayed in
   memory and was still sent.
 - A conflict whose server row held U+0000 or half a surrogate pair could not be stored. The write was sent
@@ -15,6 +16,9 @@ Defects found in the review of the store (#692):
   writes to them.
 - A create made again after it could not be stored dropped a stored edit of the same row that wrote other keys.
   The edit now stays and is sent after the create.
+- The eviction of a project deleted an unsent create of another project when an earlier create of the same row
+  named the revoked one. The newest create of a row now decides.
+- `adoptConflict` of `createLocalStore` brought back a row that had been deleted after the conflict.
 - With two stores in one page, the browser no longer asked before the page unloads once one of them had its
   answers. It also stopped asking when the worker did not answer in time and still had the write.
 

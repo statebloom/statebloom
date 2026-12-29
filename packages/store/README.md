@@ -770,10 +770,10 @@ A revocation happens when your application asks for it, so it reaches a device t
   nothing left to show.
 - **A project.** `store.evictProject(projectId)` deletes the project's rows, the writes to its entities and
   its conflicts, and leaves the rest of the workspace.
-- **The promise.** Both resolve once the data is gone. No row of it reaches a subscription from then on, also
-  from a query that was under way (`store-core.test.ts`, "sends no row of a revoked project after its eviction
-  was answered") or a window that waited for a frame (`client.coalesce.test.ts`). The window without the
-  rows follows. They reject with `EvictError`: `failure` is
+- **The promise.** Both resolve once the data is gone and the open subscriptions have been read again, so each
+  subscriber has the window without its rows by then (`store-core.test.ts`, "sends no row of a revoked project
+  after its eviction was answered"; `client.coalesce.test.ts`). One whose query fails keeps the window it had, and
+  `onWorkerError` hears of it (see "When a query runs again"). They reject with `EvictError`: `failure` is
   `'not-deleted'` when the deletion failed, and the data is then still readable, so ask again, or call
   `destroy()`. It is `'closed'` when the store closed first.
 - **Other tabs** have stores of their own. Ask in each.
@@ -882,7 +882,11 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
   `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. A
   workspace id is text of any form. Two spellings of one UUID are the same workspace.
 
-`intents` can be read in a query of your own, but its columns may grow with a release.
+`intents` can be read in a query of your own, but its columns may grow with a release. A write that is queued
+again after a failed attempt keeps the status `pending` there: it was sent.
+
+Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
+before it fills it again, and an eviction deletes table by table, all of which a foreign key can refuse.
 
 ## Sync and conflict policy
 

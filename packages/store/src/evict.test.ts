@@ -720,6 +720,19 @@ describe('evictProject and rows on a task with no synced row', () => {
     await engine.close();
   });
 
+  it('reads the project of a row that was made again from its newest create', async () => {
+    const engine = await seed();
+    await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_EVICTED });
+    await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_KEPT });
+    await logWrite(engine, 'comments', ON_KEPT, { task_id: NEW_KEPT });
+    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_KEPT });
+    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
+    await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const left = await idsLeft(engine, 'SELECT DISTINCT entity_id AS id FROM intents ORDER BY id');
+    expect(left).toEqual([NEW_KEPT, ON_KEPT]);
+    await engine.close();
+  });
+
   it('matches ids in text columns: a UUID in any spelling, any other id by exact case', async () => {
     const engine = await openEngine();
     await engine.exec(CREATE_INTENTS_TABLE);
