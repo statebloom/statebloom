@@ -156,6 +156,8 @@ interface ServerRow extends Entity {
 interface Feed {
   /** The changes since the last batch. */
   events: RowChange[];
+  /** A snapshot left out a row that was made and deleted while the store had no answer to its create. */
+  hasUnanswered: boolean;
   /** The store did not take a batch, so the table is delivered whole. */
   isBroken: boolean;
   /** The second half of a snapshot. */
@@ -243,6 +245,7 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^DELETE FROM "tasks" WHERE \("project_id"/,
   // The queries of the page.
   /^select .* from \(select t\./,
+  /^SELECT count\(/,
 ];
 
 /**
@@ -325,8 +328,8 @@ class Run {
   private faults: { after: number; at: RegExp | undefined; isLasting: boolean; shape?: string }[] =
     [];
   private readonly feeds: Record<Table, Feed> = {
-    comments: { events: [], isBroken: false, rest: [], seen: new Set() },
-    tasks: { events: [], isBroken: false, rest: [], seen: new Set() },
+    comments: { events: [], hasUnanswered: false, isBroken: false, rest: [], seen: new Set() },
+    tasks: { events: [], hasUnanswered: false, isBroken: false, rest: [], seen: new Set() },
   };
   private readonly handle: (req: StoreRequest) => void;
   private isClosed = false;
@@ -440,6 +443,9 @@ class Run {
       name: table,
       query: async (engine) => {
         const rows = await this.read(engine, table);
+        // A second statement, as a projection that counts what is outside its window: a step can be stored
+        // between the two.
+        await engine.query(`SELECT count(*) FROM "${table}"`);
         return { count: rows.length, rows, start: 0 };
       },
       rowEq: (a, b) => a.id === b.id && a.title === b.title && a.note === b.note,
@@ -520,6 +526,7 @@ class Run {
     this.activity += 1;
     if (event.kind === 'delta') {
       const { delta, subscriptionId } = event;
+      this.receiveRows(event);
       this.behind.delete(subscriptionId);
       if (delta?.type === 'reset') {
         this.windows.set(subscriptionId, [...(delta.result.rows as Shown[])]);
@@ -540,6 +547,23 @@ class Run {
     if (event.kind === 'error' && event.context?.['request'] === 'sync') return;
     this.requests.delete(requestId);
     answer?.(event.kind !== 'error' && !(event.kind === 'synced' && event.error !== undefined));
+  }
+
+  /** What the page gets once a revocation has resolved has no row of it. */
+  private receiveRows({ delta, subscriptionId }: Extract<StoreEvent, { kind: 'delta' }>): void {
+    if (delta === undefined || this.revoked.size === 0) return;
+    const rows =
+      delta.type === 'reset'
+        ? delta.result.rows
+        : delta.type === 'patch'
+          ? delta.changes.map(({ row }) => row)
+          : [];
+    const ids = new Set((rows as (Shown | null)[]).map((row) => row?.id));
+    for (const { n, project, table } of this.entities.values()) {
+      if (table !== subscriptionId || !this.revoked.has(project)) continue;
+      if (!ids.has(String(this.idOf(table, n)))) continue;
+      this.found = ['revoked means gone', `the page got the row of ${keyOf({ n, table })}`];
+    }
   }
 
   /** Waits until the store does nothing more by itself. What waits for the server goes on waiting. */
@@ -757,6 +781,15 @@ class Run {
         .filter((it) => it.op === 'create' && it.entity.table === table && this.applied.has(it.id))
         .map((it) => keyOf(it.entity));
       omitted.push(...[...feed.seen, ...created].filter((key) => !kept.has(key)));
+      // The store cannot tell such a create from one whose row is still to come (the README's "Open
+      // limitations"), and shows it until the snapshot after its answer.
+      const { intents } = this.coordinator.snapshot();
+      feed.hasUnanswered ||= intents.some(
+        (it) =>
+          it.op === 'create' &&
+          (it.status === 'queued' || it.status === 'pending') &&
+          omitted.includes(keyOf(this.writeOf(it.id).entity))
+      );
     }
     batch = batch.filter((it) => {
       const entity = this.entityOfChange(table, it);
@@ -1261,6 +1294,7 @@ class Run {
     if (this.lacksComments) this.feeds.comments.isBroken = true;
     for (const table of TABLES) {
       const feed = this.feeds[table];
+      feed.isBroken ||= feed.hasUnanswered;
       while (feed.isBroken || feed.rest.length + feed.events.length > 0) {
         this.deliver(table, 'changes', false, false);
         await this.rest();

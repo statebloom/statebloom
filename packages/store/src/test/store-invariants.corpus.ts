@@ -74,4 +74,22 @@ export const CORPUS: ReadonlyArray<Sequence & { readonly issue: number }> = [
     ids: 'integer',
     issue: 691,
   },
+  // A query under way gave the page the rows of a project after its revocation had resolved.
+  {
+    actions: [
+      {
+        foreign: 'edit',
+        isRepeated: false,
+        isSplit: false,
+        kind: 'sync',
+        overlaps: true,
+        pick: 0,
+        table: 'tasks',
+        what: 'changes',
+      },
+      { kind: 'revoke', scope: 1 },
+    ],
+    ids: 'integer',
+    issue: 692,
+  },
 ];

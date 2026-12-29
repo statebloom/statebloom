@@ -222,12 +222,18 @@ function buildCore<V extends object, Table extends string>(
       const { projection, window } = it;
       const { params, subscriptionId } = it.req;
       const writes = it.writes.splice(0);
+      const { revocations } = internalsOf(coordinator);
       let next: ProjectionResult<unknown>;
+      let since: number;
       try {
-        next =
-          projection.kind === 'coordinator'
-            ? projection.project(coordinator as never)
-            : await projection.query(engine, params as never, window);
+        do {
+          since = revocations();
+          next =
+            projection.kind === 'coordinator'
+              ? projection.project(coordinator as never)
+              : await projection.query(engine, params as never, window);
+          // A revocation stored meanwhile was answered already: the page must not get its rows after that.
+        } while (revocations() !== since);
       } catch (error) {
         it.writes.unshift(...writes);
         it.hasFailed = true;

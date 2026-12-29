@@ -770,7 +770,10 @@ A revocation happens when your application asks for it, so it reaches a device t
   nothing left to show.
 - **A project.** `store.evictProject(projectId)` deletes the project's rows, the writes to its entities and
   its conflicts, and leaves the rest of the workspace.
-- **The promise.** Both resolve once the data is gone. They reject with `EvictError`: `failure` is
+- **The promise.** Both resolve once the data is gone. No row of it reaches a subscription from then on, also
+  from a query that was under way (`store-core.test.ts`, "sends no row of a revoked project after its eviction
+  was answered") or a window that waited for a frame (`client.coalesce.test.ts`). The window without the
+  rows follows. They reject with `EvictError`: `failure` is
   `'not-deleted'` when the deletion failed, and the data is then still readable, so ask again, or call
   `destroy()`. It is `'closed'` when the store closed first.
 - **Other tabs** have stores of their own. Ask in each.
@@ -1387,7 +1390,9 @@ turns it off.
   `snapshot-end` and the snapshot started after the sink was created. Without the marker, it keeps
   showing until a `delete` for it arrives, its workspace is evicted or the store closes. A create the
   server confirmed just before the `reset` arrived but wrote after the snapshot was taken is collected at
-  the marker and shows again when its row arrives.
+  the marker and shows again when its row arrives. A row that was created and deleted while its create had no
+  answer here, and that no `delete` was sent for since a snapshot came in between, shows from that answer
+  until the next snapshot: the store cannot tell it from a row that is still to come.
 
 ## Maturity
 

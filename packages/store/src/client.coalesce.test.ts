@@ -6,7 +6,7 @@
 // app's projection rows. Headless: a fake worker and an injected `schedule` that queues the frame
 // until the test runs it.
 import { describe, expect, it } from 'vitest';
-import { asWorkspaceId } from '@statebloom/core';
+import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { createStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
@@ -28,6 +28,9 @@ function harness() {
         });
       }
       if (req.kind === 'subscribe') subscriptionIds.push(req.subscriptionId);
+      if (req.kind === 'evict-project' && req.requestId !== undefined) {
+        onmessage?.({ data: { kind: 'answered', requestId: req.requestId } });
+      }
       if (req.kind === 'dispose') onmessage?.({ data: { kind: 'closed' } });
     },
     set onmessage(fn) {
@@ -86,6 +89,20 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['Pilot', 'New']), patch(1, 'New (archived)', 2)]);
+    await store.destroy();
+  });
+
+  it('delivers no rows after an eviction resolved that were read before it', async () => {
+    const { deliver, received, runFrame, store } = await subscribed();
+    deliver(reset(['Secret']));
+
+    await store.evictProject(asProjectId('project-1'));
+    expect(received).toEqual([reset(['Secret'])]); // while the eviction was pending
+    received.length = 0;
+    deliver(reset([]));
+    runFrame();
+
+    expect(received).toEqual([reset([])]);
     await store.destroy();
   });
 

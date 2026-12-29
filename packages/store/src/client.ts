@@ -704,8 +704,11 @@ export function createStore<Table extends string = never>(
     const waiter = pendingAnswers.get(requestId);
     if (!waiter) return;
     pendingAnswers.delete(requestId);
-    if (failure === undefined) waiter.resolve();
-    else waiter.reject(failure);
+    if (failure === undefined) {
+      // What waits for a frame was read before the eviction: no subscriber may get it after the promise.
+      tell([...channels.keys()].map((id) => () => flush(id)));
+      waiter.resolve();
+    } else waiter.reject(failure);
   }
 
   function rejectPendingAnswers(): void {
