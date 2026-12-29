@@ -362,7 +362,7 @@ and focus in a real browser.
 
 ## Before you finish
 
-Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` prints its docs link.
+Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` prints its docs link. In a project made by `create-statebloom`, `npm run lint:fix` rewrites a bare signal read (SB201).
 
 - [ ] Every export used was confirmed with `npx --no statebloom-help <export>` or the package's API reference.
 - [ ] Templates read signals by calling them, lists use `keyedRepeat`, and no template uses `key=`.

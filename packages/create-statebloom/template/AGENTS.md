@@ -8,6 +8,9 @@ Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <expor
 
 For a reading order, a planning step, a map of what the framework already handles and a closing checklist, use the StateBloom skill: `.agents/skills/statebloom/SKILL.md`.
 
+`npm run lint:fix` rewrites the mistakes of the lint rules that have one rewrite, a bare signal read
+among them.
+
 Before you call a change done, run `npm run verify`. It type-checks, runs the template diagnostics and the lint rules, boots `index.html` in a DOM and scans it for accessibility, stopping at the first problem with its fix, and lists what it could not check. That list always includes accessibility checks to do by hand (keyboard, focus order, opened overlays, other routes, alt text): an `ok` does not cover them.
 
 ## This project

@@ -17,6 +17,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint . && statebloom-template-check && ast-grep scan src",
+    "lint:fix": "ast-grep scan --update-all src",
     "test": "vitest run",
     "verify": "statebloom-verify"
   },
