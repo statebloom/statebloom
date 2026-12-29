@@ -1,5 +1,5 @@
 // The sync feed seam behind which sync adapters sit. Any implementation (a sync transport, a test
-// fake, a native feed) satisfies this; the store cannot tell which. The docs site's Local-first data
+// fake, a native feed) satisfies this; the store cannot tell which. The docs site's Data store
 // guide prints the code between the docgen-example markers.
 import type { PgliteTransaction } from '../engine.js';
 

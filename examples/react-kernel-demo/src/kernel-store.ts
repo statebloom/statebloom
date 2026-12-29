@@ -5,7 +5,7 @@
 // The confirm/reject verdicts come from `./fake-server`, which calls the store's server-result seam
 // (`resolve`). The `Todo` entity type lives in the app (`./todo`), never in the kernel.
 import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
-import { createLocalStore, type IntentReject, type LocalStore } from '@statebloom/local-first';
+import { createLocalStore, type IntentReject, type LocalStore } from '@statebloom/store';
 import { computed, signal, type Computed } from '@statebloom/view';
 import type { Todo } from './todo.js';
 

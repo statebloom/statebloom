@@ -70,8 +70,8 @@ the element's trigger.
 This package has no separate API-inventory doc: the files that `exports` in `package.json` points at are
 the inventory, `src/index.ts` for the core, and each says in its header what belongs in it.
 The other two generic-core packages sit alongside this one:
-[`@statebloom/local-first`](../local-first) (the data-layer core) and [`@statebloom/boundaries`](../boundaries) (the boundary
-contract types both `@statebloom/local-first` and this package type-check against without depending on each other).
+[`@statebloom/store`](../store) (the data-layer core) and [`@statebloom/boundaries`](../boundaries) (the boundary
+contract types both `@statebloom/store` and this package type-check against without depending on each other).
 
 ### Importing without a DOM (SSR, Node tests)
 
@@ -124,7 +124,7 @@ ADR-0011 (`adrs/0011-baseline-support-floor.md`).
 ## Content Security Policy
 
 `@statebloom/view/content-security-policy` exports the policy that every page the browser tests of
-`view`, `ui` and `local-first` serve runs under, in Chromium, Firefox and WebKit:
+`view`, `ui` and `store` serve runs under, in Chromium, Firefox and WebKit:
 
 ```ts
 import { PAGE_POLICY, policyHeader } from '@statebloom/view/content-security-policy';
@@ -151,7 +151,7 @@ This package needs these parts of it:
 
 The module is in this package because this package decides which Trusted Types policy a page needs, and
 an application has it installed already. `STORE_WORKER_POLICY` is for the worker of a
-`@statebloom/local-first` store, whose response needs a policy of its own: see that package's README.
+`@statebloom/store` store, whose response needs a policy of its own: see that package's README.
 `@statebloom/devtools` injects a `<style>` that needs the page's nonce (see its README). The
 [security page](https://docs.statebloom.dev/security/#policy) lists each directive with the package
 that needs it.
@@ -944,7 +944,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
 `size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,150<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry, for `/input`, the no-build island's graph, and for `styles.css`, and
-`@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
+`@statebloom/store`'s for two single exports of its root entry, `createStore` and
 `createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the
 browser as one ES module with nothing external (`lit-html`, `motion` and `@floating-ui/dom` are
@@ -1014,7 +1014,7 @@ Their unit and property tests (`reducer-signal.test.ts`, `reducer-signal.propert
 no rendering caller or gallery section for either.
 
 One consumer that looks plausible and is **not** one: the intent state machine
-(`packages/local-first/src/intent/machine.ts`) is `(state, action) => state` spelled as named
+(`packages/store/src/intent/machine.ts`) is `(state, action) => state` spelled as named
 functions, and is the most reducer-shaped code in the repository. It is also **pure by design and
 holds no signals**; that purity is what makes the intent log auditable and testable in isolation, and
 converting it would inject reactivity into a pure domain module. Each module header repeats this
@@ -2017,7 +2017,7 @@ _runtime behavior_.
 
 ## What this package does _not_ do
 
-- No data layer, no store, no sync client, no intent machine: that is `@statebloom/local-first`.
+- No data layer, no store, no sync client, no intent machine: that is `@statebloom/store`.
 - No boundary-contract type definitions of its own: it consumes `@statebloom/boundaries`'s (`ProjectionDelta`,
   `ProjectionSource`) as types only.
 - No app-specific components, controllers, or business logic: the consuming application owns domain

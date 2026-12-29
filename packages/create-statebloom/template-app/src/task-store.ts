@@ -2,7 +2,7 @@
 // changes. The store shows a write at once, before the server has answered, and takes it back when the
 // server refuses it.
 import { asEntityId } from '@statebloom/core';
-import { createLocalStore } from '@statebloom/local-first';
+import { createLocalStore } from '@statebloom/store';
 import { computed, signal } from '@statebloom/view';
 import { putTask, storedTasks } from './server';
 import type { Task, TaskEdit } from './task';

@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** `StoreHandle.emit` returns a `Promise<void>` that resolves once the store core has stored the write and rejects with the new `EmitError` (fixed text, `intentId`, and `failure`, the new `EmitFailure`) when it was not: `'not-stored'` when the core reported the emit as a rejected request, `'closed'` when the store closed first (`destroy`), `'unresponsive'` when the liveness watchdog fired first. The store protocol gains the `emitted` event, which a store core sends once its coordinator's `emit` resolved. A `query()` or `inspect()` whose request the store core rejected now rejects instead of waiting forever; the rejection of a `subscribe` names the tab's `subscriptionId` in its `context`. `REQUEST_FAILURE` (`'request'`) is exported. The new `onFlushError` option of `createWritePathCoordinator` and `bootCoordinator` receives a failure of the delayed flush after a `retry` verdict, which was dropped (#39).

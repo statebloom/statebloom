@@ -2158,7 +2158,7 @@ across renders. Set `hidden = false` to show it again, and with `announce` it is
 
 ## `rejectNotice` and `syncStatus`: telling the user where their changes are
 
-Both take plain data and callbacks, so they work with `@statebloom/local-first` without importing
+Both take plain data and callbacks, so they work with `@statebloom/store` without importing
 it: its write-path coordinator, the worker store handle of `createStore` and a `createLocalStore`
 fit the `store` option as they are. Render both on every render, also when there is nothing to show:
 each renders an empty element then, which holds what the previous render listed (so only a change
@@ -2202,7 +2202,7 @@ politely, as is the recovery from them; the routine saving and saved of each wri
 sync state (`{ pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
 store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
 `offline`.
-`@statebloom/local-first` does not detect connectivity; `online` is the application's, for example
+`@statebloom/store` does not detect connectivity; `online` is the application's, for example
 `navigator.onLine` kept current by the `online` and `offline` events.
 
 ```ts
@@ -2248,7 +2248,7 @@ const stop = store.subscribeSyncState<Task>((state) =>
 ```
 
 Call `stop()` when the view goes away. The store core answers the subscription with
-`createSyncStateFeed` from `@statebloom/local-first/internal`; the `@statebloom/local-first` README,
+`createSyncStateFeed` from `@statebloom/store/internal`; the `@statebloom/store` README,
 "Showing it to the user", has the wiring.
 
 `examples/react-kernel-demo` uses both over a `createLocalStore`.

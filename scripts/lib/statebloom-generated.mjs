@@ -35,7 +35,7 @@ export const GENERATED_ARTIFACTS = {
   dirs: ['site/src/pages/api'],
   files: [
     'packages/view/API.md',
-    'packages/local-first/API.md',
+    'packages/store/API.md',
     'packages/boundaries/API.md',
     'packages/core/API.md',
     'packages/observe/API.md',

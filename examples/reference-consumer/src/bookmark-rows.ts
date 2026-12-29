@@ -2,7 +2,7 @@
 // gives this to `createOptimisticStore`, and the projection in bookmark-store.ts spreads it. Its imports are
 // types, so it brings neither the engine nor the store core into the page.
 // docgen-example:start optimistic-rows
-import type { OptimisticProjection } from '@statebloom/local-first';
+import type { OptimisticProjection } from '@statebloom/store';
 import type { BookmarkRow, BookmarkValue } from './bookmark-app';
 
 export const bookmarkRows: OptimisticProjection<BookmarkRow, BookmarkValue> = {

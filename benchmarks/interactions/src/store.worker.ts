@@ -1,16 +1,16 @@
-// The store worker: the default store core, wired as the README of `@statebloom/local-first` shows it.
+// The store worker: the default store core, wired as the README of `@statebloom/store` shows it.
 // The server is a stand-in that accepts every write at once, in this worker.
 import {
   optimisticEntity,
   type EntityOverlayDescriptor,
   type ProjectionDefinition,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createQueryBuilder,
   createStoreCore,
   runStoreCore,
   type StoreRequest,
-} from '@statebloom/local-first/internal';
+} from '@statebloom/store/internal';
 import { schema, type Note, type NotesParams } from './note.js';
 
 const overlay: EntityOverlayDescriptor<never> = {

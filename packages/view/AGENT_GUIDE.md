@@ -75,21 +75,21 @@ See: https://docs.statebloom.dev/diagnostics/#inert-key-attribute.
 
 ### `createLocalStore` needs `signalFactory`
 
-`createLocalStore` from `@statebloom/local-first` keeps its intent log in a reactive cell that the
+`createLocalStore` from `@statebloom/store` keeps its intent log in a reactive cell that the
 required `signalFactory` option creates. Pass `@statebloom/view`'s `signal`, so a `computed`, an
 `effect` or a `defineView` template that reads `store.project(id)` re-runs after each write:
 
 ```ts
-import { createLocalStore } from '@statebloom/local-first';
+import { createLocalStore } from '@statebloom/store';
 import { signal } from '@statebloom/view';
 
 const store = createLocalStore<Todo>({ signalFactory: signal });
 ```
 
-`plainSignalFactory` from `@statebloom/local-first` is for a store read only through
+`plainSignalFactory` from `@statebloom/store` is for a store read only through
 `store.subscribe(listener)`: a template or `computed` that reads such a store never updates.
 
-See: https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md.
+See: https://github.com/statebloom/statebloom/blob/main/packages/store/README.md.
 
 ---
 

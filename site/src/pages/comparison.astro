@@ -22,8 +22,8 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // (synchronous flush), packages/view/src/define-view.ts header (light DOM, synchronous render by
 // default, Lit's controller order), packages/view/src/context.ts (WCCG context-request),
 // packages/view/src/template-directives.ts (keyedRepeat delegates to lit-html's repeat),
-// packages/view/src/strict-read-check.ts, packages/local-first/src/intent/bindings.ts (409 conflict
-// surfaced, never silently applied), packages/local-first/README.md (PGlite optional peer, consumer
+// packages/view/src/strict-read-check.ts, packages/store/src/intent/bindings.ts (409 conflict
+// surfaced, never silently applied), packages/store/README.md (PGlite optional peer, consumer
 // supplies schema and server).
 ---
 <DocsLayout
@@ -105,7 +105,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
       </tr>
       <tr>
         <td>Ships a local data store</td>
-        <td>Yes (<code>@statebloom/local-first</code>; its worker store is experimental, <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>)</td>
+        <td>Yes (<code>@statebloom/store</code>; its worker store is experimental, <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>)</td>
         <td>No</td>
         <td>No</td>
         <td>No</td>
@@ -196,7 +196,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>
       <strong>More in the box.</strong> Lit's core ships the element base and the template engine;
       components, routing and data come from elsewhere. StateBloom also ships a styled component
-      catalog, a router, a local-first store, a test kit and dev tools.
+      catalog, a router, a data store, a test kit and dev tools.
     </li>
   </ul>
 
@@ -286,7 +286,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
   <h3 id="not-crdt">Not a CRDT library</h3>
   <p>
-    <code>@statebloom/local-first</code> keeps a local copy of your data and applies your writes to it
+    <code>@statebloom/store</code> keeps a local copy of your data and applies your writes to it
     at once, before the server confirms them. The server stays the authority. A write carries the
     revision it was based on; if the server's copy has moved on, the server answers with a conflict
     and the current value, and the store surfaces that conflict for your app to resolve. It never
@@ -302,8 +302,8 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     overlays, the <a href="/glossary/#intent">intent</a> queue, conflict handling and the sync seam. You supply the schema, the
     <a href="/glossary/#projection">projections</a>, the server that accepts writes and the transport that delivers changes back. The
     server and its database are yours; StateBloom has no server side.
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
+    The worker store of <code>@statebloom/store</code> is experimental:
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
 
   <h3 id="not-framework">Not a full framework</h3>

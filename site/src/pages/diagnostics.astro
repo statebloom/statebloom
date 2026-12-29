@@ -987,7 +987,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>
 
   <p>
-    A <code>@statebloom/local-first</code> store is generic over its value type, so
+    A <code>@statebloom/store</code> store is generic over its value type, so
     <code>store.project(id)</code> is already typed. Casting a read to <code>any</code>, or assigning
     it to a variable typed <code>any</code>, turns off every check after it, which is where a renamed
     or dropped field would have been caught. The lint rule <code>store-data-any-cast</code> (error)

@@ -1,6 +1,6 @@
 ---
 '@statebloom/observe': minor
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** the snapshot of `store.inspect()` shows entity ids, audit labels, intent ids and subscription ids as tags such as `‹entity 1›` (#650). An application may use an email address as an id, and it reached the snapshot. A tag stays the same until the store is opened again, so two steps on one entity show one tag. Projection names and statuses stay as they are. `buildInspectionSnapshot` takes the tags as its new fourth argument. Migration: to see the ids while you develop, pass `showRawIds: import.meta.env.DEV` to `createStoreCore`. A store core of your own calls `createIdTags()` once, when it opens the store, and passes the result to `buildInspectionSnapshot`.

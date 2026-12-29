@@ -1,8 +1,8 @@
 // RejectNotice primitive: a stateless lit-html template function, `rejectNotice(opts) =>
-// TemplateResult`, listing every write of a local-first store that did not go through, each with a
+// TemplateResult`, listing every write of a data store that did not go through, each with a
 // Retry and a Discard button. The data and the actions come from the application, so it fits the
 // coordinator's `listRejects()`, the worker store handle and a `createLocalStore` log alike, with no
-// dependency on `@statebloom/local-first`.
+// dependency on `@statebloom/store`.
 //
 // Rules:
 //   - Every reject is listed, in the order given, keyed by `intentId`.
@@ -46,12 +46,12 @@ import type { RejectNoticeMessages } from './messages.js';
 export type RejectNoticeReason = 'refused' | 'unanswered';
 
 /**
- * One write that did not go through. `@statebloom/local-first`'s `SurfacedReject` (from
+ * One write that did not go through. `@statebloom/store`'s `SurfacedReject` (from
  * `listRejects()`) and the `IntentReject` entries of a local store's `log.rejects` both fit; an entry
  * without `reason` is a refused write.
  */
 export interface RejectNoticeReject {
-  readonly intentId: string; // parse-once-exempt: structural input; ui does not depend on local-first's IntentId brand
+  readonly intentId: string; // parse-once-exempt: structural input; ui does not depend on store's IntentId brand
   readonly reason?: RejectNoticeReason;
 }
 

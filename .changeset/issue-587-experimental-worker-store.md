@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 The worker store is marked experimental: `createStore`, the coordinator, sync, eviction and `/internal`.

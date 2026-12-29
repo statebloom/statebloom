@@ -70,8 +70,8 @@ export const GLOSSARY = [
     id: 'intent',
     term: 'intent',
     definition:
-      "A write that `@statebloom/local-first` records in its log before the server has answered. Each intent carries the `expectedRevision` of the row it was computed against, shows on top of the server's row while it waits, and is then confirmed, rejected or surfaced as a conflict.",
-    see: { title: 'Local-first data: write and read', path: '/local-first-data/#write' },
+      "A write that `@statebloom/store` records in its log before the server has answered. Each intent carries the `expectedRevision` of the row it was computed against, shows on top of the server's row while it waits, and is then confirmed, rejected or surfaced as a conflict.",
+    see: { title: 'Data store: write and read', path: '/data-store/#write' },
   },
   {
     id: 'island',
@@ -84,8 +84,8 @@ export const GLOSSARY = [
     id: 'kernel',
     term: 'kernel',
     definition:
-      "The generic data layer of an application, in `@statebloom/local-first` with its core, observe and boundaries packages: a local store, projections, an intent log and sync. State that never leaves one component does not need it; use signals or `fromObject`.",
-    see: { title: 'Local-first data', path: '/local-first-data/' },
+      "The generic data layer of an application, in `@statebloom/store` with its core, observe and boundaries packages: a local store, projections, an intent log and sync. State that never leaves one component does not need it; use signals or `fromObject`.",
+    see: { title: 'Data store', path: '/data-store/' },
   },
   {
     id: 'light-dom',
@@ -120,7 +120,7 @@ export const GLOSSARY = [
     term: 'projection',
     definition:
       "The current value of one entity in the local store: the server's row with the pending intents applied on top, read with `store.project(id)`. A `computed`, `effect` or template that reads it runs again after each write. For children placed in a template, see content projection.",
-    see: { title: 'Local-first data: write and read', path: '/local-first-data/#write' },
+    see: { title: 'Data store: write and read', path: '/data-store/#write' },
   },
   {
     id: 'props-and-properties',

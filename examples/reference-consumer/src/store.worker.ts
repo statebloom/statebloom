@@ -1,10 +1,6 @@
 // The store worker of a tab. Each tab has its own, with a store in memory, and the server is what they share.
-import type { MutationSender } from '@statebloom/local-first';
-import {
-  runStoreCore,
-  type StoreRequest,
-  type StoreSession,
-} from '@statebloom/local-first/internal';
+import type { MutationSender } from '@statebloom/store';
+import { runStoreCore, type StoreRequest, type StoreSession } from '@statebloom/store/internal';
 import { createBookmarkCore } from './bookmark-store';
 
 /** Sends a write with the credentials the page gave; without any it stays queued. */

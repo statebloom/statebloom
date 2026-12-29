@@ -62,7 +62,7 @@ const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 // the API index says so.
 const PACKAGES = [
   'view',
-  'local-first',
+  'store',
   'boundaries',
   'core',
   'observe',
@@ -75,7 +75,7 @@ const PACKAGES = [
 
 // The packages whose tarball carries API.md (their `package.json` `files` lists it, and
 // `scripts/lib/statebloom-generated.mjs` and `scripts/statebloom-pack-check.mjs` check it).
-const TARBALL_API_MD = new Set(['view', 'local-first', 'boundaries', 'core', 'observe']);
+const TARBALL_API_MD = new Set(['view', 'store', 'boundaries', 'core', 'observe']);
 
 /** The published npm name of a package directory under packages/. */
 const npmNameOf = (pkg) => `@statebloom/${pkg}`;

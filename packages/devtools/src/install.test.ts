@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import { resetRenderStats } from '@statebloom/view/dev';
-import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/local-first';
+import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/store';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
 import { storeSourceFromHandle } from './store-source.js';

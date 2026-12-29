@@ -5,7 +5,7 @@ import {
   plainSignalFactory,
   type InspectionSnapshot,
   StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   entitiesInLog,
   localStoreIntentLogSource,

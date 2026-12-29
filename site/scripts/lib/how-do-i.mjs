@@ -151,11 +151,11 @@ export const HOW_DO_I = [
     from: '@statebloom/testing',
   },
   {
-    need: 'Local-first data with optimistic writes and surfaced conflicts',
-    guide: { title: 'Local-first data', path: '/local-first-data/' },
+    need: 'A data store with optimistic writes and surfaced conflicts',
+    guide: { title: 'Data store', path: '/data-store/' },
     example: { label: 'todo-store.ts', repoPath: 'packages/create-statebloom/template/src/todo-store.ts' },
     exports: ['createLocalStore'],
-    from: '@statebloom/local-first',
+    from: '@statebloom/store',
   },
   {
     need: 'Escaping untrusted text in templates',

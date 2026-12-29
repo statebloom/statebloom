@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
-import type { InspectionSnapshot, StoreHandle } from '@statebloom/local-first';
+import type { InspectionSnapshot, StoreHandle } from '@statebloom/store';
 import { storeSourceFromHandle } from './store-source.js';
 import { InspectorElement } from './InspectorElement.js';
 

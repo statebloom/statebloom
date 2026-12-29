@@ -1,7 +1,7 @@
-// @statebloom/local-first: the generic, app-agnostic public API surface of the desktop-native core.
+// @statebloom/store: the generic, app-agnostic public API surface of the desktop-native core.
 // This barrel is the intentional export boundary a consumer builds on without reaching into kernel
 // internals or importing app-specific projections. Composition roots that assemble their own store
-// worker use the deeper `@statebloom/local-first/internal` seam instead. It re-exports only
+// worker use the deeper `@statebloom/store/internal` seam instead. It re-exports only
 // entity-agnostic kernel primitives:
 //
 //   - the projection contracts (ProjectionSource/ProjectionDelta, Intent, Command, re-exported
@@ -23,11 +23,8 @@
 
 // ── Projection contracts (Boundaries 1–4) — re-exported from @statebloom/boundaries ───
 export type {
-  CommandContext,
-  CommandDefinition,
   Intent,
   IntentStatus,
-  ProjectionContext,
   ProjectionDelta,
   ProjectionRequest,
   ProjectionResult,

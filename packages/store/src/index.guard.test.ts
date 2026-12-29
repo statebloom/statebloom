@@ -12,7 +12,7 @@ import kernelSource from './index.ts?raw';
 import * as fixtureBarrel from './__fixtures__/kernel-boundary-leak/fixture-barrel.js';
 import fixtureBarrelSource from './__fixtures__/kernel-boundary-leak/fixture-barrel.ts?raw';
 
-// The generic-core boundary guard. `@statebloom/local-first` is the intentional, documented public
+// The generic-core boundary guard. `@statebloom/store` is the intentional, documented public
 // API surface a consumer builds on. These tests enforce its two contracts:
 //   1. the generic kernel primitives are present and consumable;
 //   2. no app-specific (Task/Project/Plan/Comment/Risk/…) entity leaks through it.
@@ -130,7 +130,7 @@ function collectWildcardReexportSpecifiers(sourceText: string): string[] {
   return specifiers;
 }
 
-describe('@statebloom/local-first — generic core surface', () => {
+describe('@statebloom/store — generic core surface', () => {
   it('exports the generic kernel primitives a consumer needs', () => {
     // projection registry + source factories
     expect(typeof kernel.createProjectionRegistry).toBe('function');

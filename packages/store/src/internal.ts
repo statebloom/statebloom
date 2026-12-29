@@ -1,12 +1,12 @@
-// @statebloom/local-first/internal: the surface for composition roots that assemble their own store
-// worker / store-core. The public API is `@statebloom/local-first` (./index): the curated,
+// @statebloom/store/internal: the surface for composition roots that assemble their own store
+// worker / store-core. The public API is `@statebloom/store` (./index): the curated,
 // documented, stable surface ordinary consumers build on. This `internal` entry additionally
 // exposes the low-level engine and worker building blocks (the PGlite engine handle, the
 // windowed-delta differ, workspace eviction, the worker wire-protocol types, …) that a consumer
 // wiring its own store worker needs. It is not app code (it imports no app projections or
 // adapters), but it is a deeper, less-stable seam than the public API. A consumer's store worker
 // and the reference consumer build on it; ordinary feature and UI code should use
-// `@statebloom/local-first` instead.
+// `@statebloom/store` instead.
 export * from './index.js';
 
 // Engine handle + query builder.

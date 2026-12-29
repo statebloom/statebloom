@@ -833,7 +833,7 @@ describe('VirtualList — a selected row outside the window keeps its identity',
   const windowOf = (start: number): Row[] => data.slice(start, start + WINDOW);
   const resetAt = (start: number): ProjectionDelta<Row> =>
     reset(start, windowOf(start), data.length);
-  /** A same-window data change, shaped as packages/local-first/src/delta.ts diffWindows shapes it. */
+  /** A same-window data change, shaped as packages/store/src/delta.ts diffWindows shapes it. */
   const patchFor = (prev: Row[], start: number): ProjectionDelta<Row> =>
     patch(
       windowOf(start)

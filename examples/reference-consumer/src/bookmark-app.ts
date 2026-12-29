@@ -2,8 +2,8 @@
 // "Marks": a hypothetical bookmark manager, the reference consumer's non-task app.
 //
 // This module shows that a second app can build its optimistic write path on the kernel's stable
-// public API alone. It imports only `@statebloom/local-first` (the curated `.` barrel) and
-// `@statebloom/core` (the shared id brands), never `@statebloom/local-first/internal` and never any
+// public API alone. It imports only `@statebloom/store` (the curated `.` barrel) and
+// `@statebloom/core` (the shared id brands), never `@statebloom/store/internal` and never any
 // other application code. The public-api-boundary.test.ts guard enforces exactly that by reading this
 // file's own source.
 //
@@ -15,7 +15,7 @@
 //   - the HTTP submit port, through which the store core sends the writes.
 //
 // The store core and the Kysely overlay query (bookmark-store.ts) use
-// `@statebloom/local-first/internal`, as an application's store worker and projection modules would;
+// `@statebloom/store/internal`, as an application's store worker and projection modules would;
 // that is the sanctioned composition seam, not a reach into internals. The overlay logic
 // (`optimisticEntity`) is public.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -28,7 +28,7 @@ import {
   type IntentSubmitPort,
   type MutationSender,
   type NewIntent,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import type { ReferenceTable } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
@@ -209,7 +209,7 @@ export function renameBookmarkIntent(
   };
 }
 
-// ── Write-path assembly (public `@statebloom/local-first` only) ────────────────────────────────
+// ── Write-path assembly (public `@statebloom/store` only) ────────────────────────────────
 
 /**
  * The port the store core sends each write through: the generic HTTP submit port bound to this app's

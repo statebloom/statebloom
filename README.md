@@ -94,23 +94,23 @@ reasons for each.
 
 ## Packages
 
-| Package                   | Purpose                                                                 |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `@statebloom/core`        | `Result`, branded identifiers and parse helpers every package builds on |
-| `@statebloom/boundaries`  | Types-only contracts between a store, its projections and its commands  |
-| `@statebloom/observe`     | Redacted tracing and observability primitives for boundary layers       |
-| `@statebloom/view`        | Signals and the custom-element renderer that draws StateBloom views     |
-| `@statebloom/local-first` | Local store with optimistic writes that sync to a server                |
-| `@statebloom/router`      | Framework-neutral Navigation API router                                 |
-| `@statebloom/ui`          | Styled component catalog on top of `@statebloom/view`                   |
-| `@statebloom/devtools`    | Dev-only inspector, render HUD and time-travel panel                    |
-| `@statebloom/testing`     | Component testing kit for custom elements                               |
-| `@statebloom/vite-hmr`    | Vite plugin for state-preserving `defineView` hot reload                |
-| `create-statebloom`       | Project scaffolder (`npm create statebloom`)                            |
-| `statebloom-lint-preset`  | oxlint config and ast-grep rules for StateBloom authoring patterns      |
+| Package                  | Purpose                                                                 |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `@statebloom/core`       | `Result`, branded identifiers and parse helpers every package builds on |
+| `@statebloom/boundaries` | Types-only contracts between a store, its projections and its commands  |
+| `@statebloom/observe`    | Redacted tracing and observability primitives for boundary layers       |
+| `@statebloom/view`       | Signals and the custom-element renderer that draws StateBloom views     |
+| `@statebloom/store`      | Local store with optimistic writes that sync to a server                |
+| `@statebloom/router`     | Framework-neutral Navigation API router                                 |
+| `@statebloom/ui`         | Styled component catalog on top of `@statebloom/view`                   |
+| `@statebloom/devtools`   | Dev-only inspector, render HUD and time-travel panel                    |
+| `@statebloom/testing`    | Component testing kit for custom elements                               |
+| `@statebloom/vite-hmr`   | Vite plugin for state-preserving `defineView` hot reload                |
+| `create-statebloom`      | Project scaffolder (`npm create statebloom`)                            |
+| `statebloom-lint-preset` | oxlint config and ast-grep rules for StateBloom authoring patterns      |
 
-The worker store of `@statebloom/local-first` is experimental:
-[what may change](packages/local-first/README.md#the-worker-store-is-experimental).
+The worker store of `@statebloom/store` is experimental:
+[what may change](packages/store/README.md#the-worker-store-is-experimental).
 
 ## Accessibility features
 

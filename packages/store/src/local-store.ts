@@ -20,13 +20,13 @@
 // only unsettled writes; time travel reads a step history kept apart from it.
 //
 // Reactivity without a `@statebloom/view` dependency. Signals live only in `@statebloom/view`, which
-// `@statebloom/local-first` must not depend on (it would invert the layering and pull
+// `@statebloom/store` must not depend on (it would invert the layering and pull
 // lit-html/motion into the zero-infrastructure tier). So the store inverts the dependency: its
 // readers subscribe to injected `WritableSignal`s, created via the required `SignalFactory` the
 // caller supplies, one for the log and one for each entity somebody reads. A consumer that injects
 // `@statebloom/view`'s `signal` gets signals-reactive projections: a `computed`/`effect` that calls
 // `store.project(id)` reads that entity's signal and re-runs on the next write to it.
-// `@statebloom/local-first` itself stays signal-library-agnostic: the structural
+// `@statebloom/store` itself stays signal-library-agnostic: the structural
 // `WritableSignal`/`SignalFactory` types below are defined here and match `@statebloom/view`'s
 // `signal`. The factory is required, not defaulted: a default non-tracking holder made a store whose
 // `project()` a `computed` or a `defineView` template could read and never see change, with no
@@ -65,7 +65,7 @@ import { logAtStep } from './time-travel.js';
 /**
  * A readable+writable reactive cell, structurally matching `@statebloom/view`'s `signal`: calling it
  * reads the current value (and, in a real signals runtime, tracks the read); `.set` replaces it (and
- * notifies trackers). Defined here so `@statebloom/local-first` stays free of a `@statebloom/view`
+ * notifies trackers). Defined here so `@statebloom/store` stays free of a `@statebloom/view`
  * dependency: the store is generic over any cell of this shape, and only the consumer injects a
  * concrete `signal`.
  */
@@ -249,7 +249,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   if (typeof options?.signalFactory !== 'function') {
     throw new TypeError(
       "createLocalStore: pass `signalFactory`: `signal` from '@statebloom/view' for a store that " +
-        "templates and computeds re-read, or `plainSignalFactory` from '@statebloom/local-first' " +
+        "templates and computeds re-read, or `plainSignalFactory` from '@statebloom/store' " +
         'for a store you read through subscribe().'
     );
   }

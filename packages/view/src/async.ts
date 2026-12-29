@@ -5,7 +5,7 @@
 // (`createFrameWriter`).
 //
 // Its module graph is `signals.ts` and these five files: no lit-html and no renderer. Synced data is
-// not here: it comes from `@statebloom/local-first`.
+// not here: it comes from `@statebloom/store`.
 export { createAbortHandle, type AbortHandle } from './abort-handle.js';
 export {
   createAsyncResource,

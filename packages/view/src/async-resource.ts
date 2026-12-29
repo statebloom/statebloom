@@ -6,7 +6,7 @@
 //
 // Why this is not `createResource`, and when not to use it
 // A general `createResource()` is rejected at the
-// `signals.ts` core layer: `@statebloom/local-first`'s projection/sync layer (streamed projections,
+// `signals.ts` core layer: `@statebloom/store`'s projection/sync layer (streamed projections,
 // optimistic overlays) is the async-data answer for synced entities, and a second competing async
 // primitive there would blur the "server state comes from sync or API abstractions" boundary
 // (a design boundary of the application layer). This primitive covers the one narrow case that rejection leaves open: a one-off,

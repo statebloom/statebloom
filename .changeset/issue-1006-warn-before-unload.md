@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 `createStore` has the browser ask before the tab closes, reloads or leaves the page while a write has no

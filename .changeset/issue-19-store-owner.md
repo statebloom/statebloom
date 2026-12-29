@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** a store belongs to one user (#19). `StoreOptions.userId` is required, and the worker's `boot` request carries `userId`. A `setAuth` for another user is refused and never reaches the submit port: `onWorkerError` reports `context.failure` `STORE_OWNER_FAILURE` (`'store-owner'`), and the store keeps the credentials it had. Before, one user's unsent writes could be sent under another user's session.

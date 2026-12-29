@@ -1,21 +1,21 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Local-first data: create a typed store, write to it, render it with signals, get a conflict, and
+// Data store: create a typed store, write to it, render it with signals, get a conflict, and
 // the contract a server adapter meets. Every code sample is a docgen-example block of a file a test
 // exercises (site/scripts/lib/doc-examples.mjs), read at build time:
 //   - the store, the reactive read and the conflict: the scaffold's src/todo-store.ts and
 //     src/todo-store.test.ts; the rendered view: src/app.ts, checked by src/app.test.ts (the
 //     scaffold smoke runs that suite);
-//   - the sync contract: packages/local-first/src/sync/sync-source.ts; the snapshot batches:
+//   - the sync contract: packages/store/src/sync/sync-source.ts; the snapshot batches:
 //     examples/reference-consumer/src/reference-consumer.test.ts;
 //   - the rows a write changes at once: examples/reference-consumer/src/bookmark-rows.ts, whose browser
 //     test is reference-consumer.browser.test.ts.
-// The limits are stated in full on /local-first-sync/; keep the summary below in step with it.
+// The limits are stated in full on /sync-policy/; keep the summary below in step with it.
 import todoStoreSource from '../../../packages/create-statebloom/template/src/todo-store.ts?raw';
 import todoStoreTestSource from '../../../packages/create-statebloom/template/src/todo-store.test.ts?raw';
 import appSource from '../../../packages/create-statebloom/template/src/app.ts?raw';
-import syncSourceSource from '../../../packages/local-first/src/sync/sync-source.ts?raw';
+import syncSourceSource from '../../../packages/store/src/sync/sync-source.ts?raw';
 import referenceTestSource from '../../../examples/reference-consumer/src/reference-consumer.test.ts?raw';
 import bookmarkRowsSource from '../../../examples/reference-consumer/src/bookmark-rows.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
@@ -26,7 +26,7 @@ const TODO_STORE = `${TEMPLATE}/todo-store.ts`;
 const TODO_STORE_TEST = `${TEMPLATE}/todo-store.test.ts`;
 const APP = `${TEMPLATE}/app.ts`;
 const APP_TEST = `${TEMPLATE}/app.test.ts`;
-const SYNC_SOURCE = 'packages/local-first/src/sync/sync-source.ts';
+const SYNC_SOURCE = 'packages/store/src/sync/sync-source.ts';
 const BOOKMARK_ROWS = 'examples/reference-consumer/src/bookmark-rows.ts';
 const REFERENCE_TEST = 'examples/reference-consumer/src/reference-consumer.test.ts';
 
@@ -39,24 +39,24 @@ const optimisticSample = exampleFromText(bookmarkRowsSource, BOOKMARK_ROWS, 'opt
 const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'snapshot-end');
 ---
 <DocsLayout
-  title="Local-first data"
-  description="Create a typed store with @statebloom/local-first, write to it optimistically, render its values with signals, handle a conflict, and connect a server."
+  title="Data store"
+  description="Create a typed store with @statebloom/store, write to it optimistically, render its values with signals, handle a conflict, and connect a server."
 >
-  <h1>Local-first data</h1>
+  <h1>Data store</h1>
 
   <p>
     Keep your data in a store on the client, write to it at once, and let the server confirm or
     refuse each write afterwards. Start from a project made by the scaffold with <code>--minimal</code>
     (<a href="/getting-started/#project">Getting Started</a>): it depends on
-    <code>@statebloom/local-first</code> and ships the store below in <code>src/todo-store.ts</code>,
+    <code>@statebloom/store</code> and ships the store below in <code>src/todo-store.ts</code>,
     its tests in <code>src/todo-store.test.ts</code> and a view of it in <code>src/app.ts</code>;
     <code>npm test</code> runs the tests. Without <code>--minimal</code>, <code>src/task-store.ts</code>
     holds a list of rows, and <code>src/server.ts</code> answers its writes.
   </p>
 
   <p>
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
+    The worker store of <code>@statebloom/store</code> is experimental:
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
     The <code>createLocalStore</code> that this page starts with is not.
   </p>
 
@@ -161,7 +161,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       <code>store.acknowledgeReject(intentId)</code>. <code>rejectNotice</code> from
       <code>@statebloom/ui</code> lists those writes with Retry and Discard buttons, and
       <code>syncStatus</code> shows how many writes are waiting; see
-      <a href="/local-first-sync/#showing-it">Showing it to the user</a>.
+      <a href="/sync-policy/#showing-it">Showing it to the user</a>.
     </li>
   </ul>
 
@@ -176,7 +176,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     names the table of its entity: pass that name to <code>createLocalStore</code> as
     <code>entityTable</code>, and list the table in the <code>entities</code> of the synced store's
     schema. The library creates the <code>intents</code> table itself.
-    <a href="/local-first-sync/#store-worker"><code>createStoreCore</code></a> builds the worker's side
+    <a href="/sync-policy/#store-worker"><code>createStoreCore</code></a> builds the worker's side
     of the store. Your application supplies three things:
   </p>
 
@@ -227,7 +227,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     snapshot omitted keeps showing until a <code>delete</code> for it arrives.
     <a href={publicSourceUrl('examples/reference-consumer', { tree: true })}><code>examples/reference-consumer</code></a>
     is a bookmark app built on the synced store alone, and the
-    <a href="/api/local-first/"><code>@statebloom/local-first</code> API reference</a> lists every
+    <a href="/api/store/"><code>@statebloom/store</code> API reference</a> lists every
     export.
   </p>
 
@@ -281,7 +281,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       The synced store is in memory too. A brief disconnect loses nothing while the page is open: unsent
       writes keep showing and are sent again. A reload starts empty and syncs from the server, and a write
       the server has not answered is lost with the page. The browser asks the user first. See
-      <a href="/local-first-sync/#in-memory">What the store keeps, and how long</a>.
+      <a href="/sync-policy/#in-memory">What the store keeps, and how long</a>.
     </li>
     <li>
       Every tab has a store of its own. A write in one reaches the other through the server.
@@ -300,7 +300,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
   </ul>
 
   <p>
-    <a href="/local-first-sync/">Sync and conflict policy</a> states each of these with the test
+    <a href="/sync-policy/">Sync and conflict policy</a> states each of these with the test
     that proves it, and what the synced store does during a disconnect, after a revocation and at sign-out.
   </p>
 </DocsLayout>

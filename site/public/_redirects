@@ -1,0 +1,9 @@
+# Cloudflare Pages redirects. https://developers.cloudflare.com/pages/configuration/redirects/
+# Pages that have a new address (#1011), with the Markdown copy of each.
+/local-first-data /data-store/ 301
+/local-first-data/ /data-store/ 301
+/local-first-data.md /data-store.md 301
+/local-first-sync /sync-policy/ 301
+/local-first-sync/ /sync-policy/ 301
+/local-first-sync.md /sync-policy.md 301
+/api/local-first/* /api/store/:splat 301

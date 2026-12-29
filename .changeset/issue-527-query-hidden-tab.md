@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 A one-shot `query()` on a projection source settles as soon as the worker's answer arrives. It waited

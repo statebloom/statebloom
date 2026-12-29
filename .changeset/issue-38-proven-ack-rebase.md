@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** an `ack` `ServerResult` requires `rebaseSiblings`, and a write queued behind another write to the same entity is rebased onto that write's `serverRevision` only when the ack carries `rebaseSiblings: true`. Before, an ack without the field rebased, so `createHttpIntentSubmitPort` with an `EntityMutationAdapter` that has only `readRevision` rebased onto a revision it could not prove, and on a replay that revision could include another user's write, which the queued write then overwrote. Now `toServerResult` acks with `rebaseSiblings: false` when `readRevision` read the revision, and with what `readAck` returns otherwise. Without proof, the queued write is sent at its own `expectedRevision` and comes back as a conflict once the earlier write advanced the row. The rebased `expected_revision` is now written to the `intents` row in the same statement as the ack (`IntentPersistence.update` takes the rebased ids as a fifth argument) (#38).

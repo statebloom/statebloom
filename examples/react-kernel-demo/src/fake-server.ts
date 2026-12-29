@@ -3,7 +3,7 @@
 // `resolve` server-result seam. In the real synced tier this verdict arrives from the write-path
 // coordinator over HTTP; here a button click supplies it.
 import type { IntentId } from '@statebloom/core';
-import type { LocalStore, ServerResult } from '@statebloom/local-first';
+import type { LocalStore, ServerResult } from '@statebloom/store';
 
 /** The server accepted the pending write: confirm it (it keeps overlaying until base handoff). */
 export function confirm<V extends object>(

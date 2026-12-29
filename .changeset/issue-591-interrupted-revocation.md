@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** the store handle says when a revocation is done (#591).

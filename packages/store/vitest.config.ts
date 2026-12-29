@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vitest/config';
 import rootConfig, { scaledTimeout } from '../../vitest.config.ts';
 
-// @statebloom/local-first's suite boots an in-memory PGlite Postgres per test (engine open + schema
+// @statebloom/store's suite boots an in-memory PGlite Postgres per test (engine open + schema
 // load + queries), which routinely exceeds vitest's 5s default on CI's constrained runners, so these
 // tests get extra CI headroom. Performance budgets are
 // asserted separately against measured durations, not through this per-test deadline.

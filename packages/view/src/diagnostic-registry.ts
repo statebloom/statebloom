@@ -14,7 +14,7 @@
 // the frozen list. Add new diagnostics at the end of their area.
 //
 // Areas: SB1xx elements and registration, SB2xx reactivity and templates, SB3xx component
-// inputs, SB4xx widgets, SB5xx local-first data, SB6xx performance gates.
+// inputs, SB4xx widgets, SB5xx the data store, SB6xx performance gates.
 //
 // Each diagnostic is its own `const` of plain literals (hence the spelled-out `url`; a template literal
 // is not provably pure to a bundler) so a production bundle drops every entry whose emitter sits in a
@@ -589,7 +589,7 @@ export const PINNED_COLUMN_ORDER = {
   url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
 } as const satisfies DiagnosticEntry;
 
-/** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
+/** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
   code: 'SB501',

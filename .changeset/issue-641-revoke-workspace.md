@@ -1,9 +1,9 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** revoking a workspace is one call, `revokeWorkspace`
-(`@statebloom/local-first/internal`), and one transaction (#641). It took two before, and two mistakes
+(`@statebloom/store/internal`), and one transaction (#641). It took two before, and two mistakes
 went unnoticed:
 
 - A table the host forgot to list kept its rows. It is now a `RevokeWorkspaceError` with `failure`

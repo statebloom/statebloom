@@ -1,4 +1,4 @@
-// Checks a store core of the application's own against the rules `@statebloom/local-first` states for
+// Checks a store core of the application's own against the rules `@statebloom/store` states for
 // `StoreCore.handle`. Like the keyboard helpers it names what it needs by shape, so this package does
 // not depend on that one.
 

@@ -16,7 +16,7 @@ A public name has to be documented, tested, kept accessible and migrated for as 
 Writing one is now the cheap part.
 
 Between 2026-12-15 and 2026-12-28 `@statebloom/view` went from 6 entry points to 22. Most of that was a
-useful split of one large entry into named ones. In the same days `@statebloom/local-first` exported a
+useful split of one large entry into named ones. In the same days `@statebloom/store` exported a
 runtime that shares a store between tabs. #220 had looked for a use of its election outside the store and
 found none, and ADR-0042 then removed the runtime before its first release. No rule had asked who needed it.
 
@@ -93,7 +93,7 @@ and have no known user are read again, and each is kept for a stated reason or r
 | `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.    | Stays, marked unproven  |
 | `createDebouncedCallback`                                                                | An application uses it.                                                                                      | Stays on `/async`       |
 | `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622. | Stays in the root entry |
-| `CommandDefinition` and its context types                                                | No use outside their own test. An application that began from them ended with another shape.                 | Removed (#1014)         |
+| The command types of `@statebloom/boundaries`                                            | No use outside their own test. An application that began from them ended with another shape.                 | Removed (#1014)         |
 | Keyboard shortcuts                                                                       | An application needed them, and had to build them.                                                           | Added (#1015)           |
 | `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                    | Removed (#1007)         |
 | The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                         | Stay                    |

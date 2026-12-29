@@ -28,7 +28,7 @@
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
-//     `@statebloom/local-first` and `@statebloom/observe` to installable pinned versions.
+//     `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
 //   - Lint runs against `statebloom-lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
 //     strip types under a `node_modules` path, so a raw `.ts` preset works only inside this monorepo.
 //   - Strict install: pnpm's isolated layout, the scaffold's package.json exactly as shipped, and the

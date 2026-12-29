@@ -674,11 +674,11 @@ the queue, because other dispatchers were told their actions were accepted.
 `MAX_FLUSH_WAVES`, because a wave is a unit it already tracks. The drain has no such unit and adds no
 counter of its own, so an unbounded drain is left as the caller's bug.
 
-`packages/local-first/src/intent/machine.ts` is the most reducer-shaped code in the repository.
+`packages/store/src/intent/machine.ts` is the most reducer-shaped code in the repository.
 `createLog`, `submit`, `requeue`, `cancel`, `applyServerResult`, `clearConflict`, `acknowledgeReject`
 and `syncBase` each take a log and return a new log, so the refactor looks correct. That module holds
 no signals, imports only types from `@statebloom/core` and `@statebloom/boundaries`, and nothing in
-`@statebloom/local-first` imports `@statebloom/view`. Purity is what makes the intent log auditable
+`@statebloom/store` imports `@statebloom/view`. Purity is what makes the intent log auditable
 and testable in isolation; converting it would inject reactivity into a pure domain module.
 
 `state` is a `readonly()` view, and `signals.ts` registers only the underlying accessor in its

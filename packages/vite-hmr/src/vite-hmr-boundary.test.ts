@@ -52,7 +52,7 @@ function makeApp(parents = ''): string {
       'export const computed=()=>({});export const announce=()=>{};' +
       'export const createRef=()=>({});export const ref=()=>{};',
     core: 'export const asEntityId=(x)=>x;',
-    'local-first': 'export const createLocalStore=()=>({});',
+    store: 'export const createLocalStore=()=>({});',
   };
   for (const [name, source] of Object.entries(stubs)) {
     const dir = path.join(app, 'node_modules/@statebloom', name);

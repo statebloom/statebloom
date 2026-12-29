@@ -1,4 +1,4 @@
-// Tests for the kernel-level write-path bindings in @statebloom/local-first: the list-form
+// Tests for the kernel-level write-path bindings in @statebloom/store: the list-form
 // createSyncBackSinks that folds N per-entity overlays over a single base SyncSink without
 // hand-nesting, plus the pure `toServerResult` table and `bootCoordinator`.
 

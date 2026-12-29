@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-28
-- Scope: what the synced store of `@statebloom/local-first` promises about writes, reloads and tabs.
+- Scope: what the synced store of `@statebloom/store` promises about writes, reloads and tabs.
   `createLocalStore` is in memory already and does not change.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
@@ -45,7 +45,7 @@ a format on disk.
    `warnBeforeUnload: false` turns it off.
 5. **Conflicts and revocation stay.** A stale write is reported and never overwrites a newer one. Losing
    access to a workspace or a project removes its data from the open store.
-6. **PGlite stays the engine.** One file imports it (`packages/local-first/src/engine.ts`), and the
+6. **PGlite stays the engine.** One file imports it (`packages/store/src/engine.ts`), and the
    projections are SQL.
 
 ### What leaves the package

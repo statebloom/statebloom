@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Prints which jobs the files changed between two commits can affect, as `gallery=`, `webkit=`,
-// `webkit_gallery=` and `local_first=` lines in the form $GITHUB_OUTPUT takes. CI's `changes` job runs
+// `webkit_gallery=` and `store_tests=` lines in the form $GITHUB_OUTPUT takes. CI's `changes` job runs
 // it for a pull request. When it cannot tell what changed, every line says `true`.
 //
 // Usage: node scripts/ci-scope.mjs <base> <head>
@@ -9,7 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   galleryAffected,
-  localFirstAffected,
+  storeAffected,
   macosAffected,
   workspaceClosure,
 } from './lib/change-scope.mjs';
@@ -34,7 +34,7 @@ function scopeOf(base, head) {
     gallery: galleryAffected(files),
     webkit,
     webkit_gallery: webkitGallery,
-    local_first: localFirstAffected(files, workspaceClosure(ROOT, ['@statebloom/local-first'])),
+    store_tests: storeAffected(files, workspaceClosure(ROOT, ['@statebloom/store'])),
   };
 }
 
@@ -51,6 +51,6 @@ try {
   console.error(
     `::warning::ci-scope: running everything, since what changed is unknown: ${reason}`
   );
-  scope = { gallery: true, webkit: true, webkit_gallery: true, local_first: true };
+  scope = { gallery: true, webkit: true, webkit_gallery: true, store_tests: true };
 }
 for (const [name, affected] of Object.entries(scope)) console.log(`${name}=${affected}`);

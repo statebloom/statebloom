@@ -12,7 +12,7 @@
     { "path": "packages/view" },
     { "path": "packages/router" },
     { "path": "packages/ui" },
-    { "path": "packages/local-first" },
+    { "path": "packages/store" },
     { "path": "examples/reference-consumer" },
     { "path": "examples/router-demo" },
     { "path": "examples/generic-core-consumer" },

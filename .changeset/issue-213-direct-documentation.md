@@ -3,7 +3,7 @@
 '@statebloom/core': patch
 'create-statebloom': patch
 '@statebloom/devtools': patch
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 '@statebloom/observe': patch
 '@statebloom/router': patch
 'statebloom-lint-preset': patch

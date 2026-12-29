@@ -20,8 +20,8 @@ const packages = [
     role: 'The component primitives built on `@statebloom/view`, their design tokens and the schema-driven form composer.',
   },
   {
-    slug: 'local-first',
-    name: '@statebloom/local-first',
+    slug: 'store',
+    name: '@statebloom/store',
     role: 'The data-layer core: store handle, projection registry, optimism-as-join intent machine, sync.',
   },
   {
@@ -47,7 +47,7 @@ const packages = [
   {
     slug: 'boundaries',
     name: '@statebloom/boundaries',
-    role: 'The boundary-contract types (`ProjectionSource`, `Intent`, `CommandDefinition` and others). Types only, no runtime code.',
+    role: 'The boundary-contract types (`ProjectionSource`, `Intent` and others). Types only, no runtime code.',
   },
   {
     slug: 'core',
@@ -83,8 +83,8 @@ const packages = [
     }
   </ul>
   <p>
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
+    The worker store of <code>@statebloom/store</code> is experimental:
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
   <p>
     <code>create-statebloom</code> and <code>statebloom-lint-preset</code> have no page: the first is

@@ -11,7 +11,7 @@
       "@statebloom/boundaries": ["../../../packages/boundaries/src/index.ts"],
       "@statebloom/core": ["../../../packages/core/src/index.ts"],
       "@statebloom/devtools": ["../../../packages/devtools/src/index.ts"],
-      "@statebloom/local-first": ["../../../packages/local-first/src/index.ts"],
+      "@statebloom/store": ["../../../packages/store/src/index.ts"],
       "@statebloom/observe": ["../../../packages/observe/src/index.ts"],
       "@statebloom/router": ["../../../packages/router/src/index.ts"],
       "@statebloom/ui": ["../../../packages/ui/src/index.ts"],

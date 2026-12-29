@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 A page bundle that imports `createStore` no longer includes Zod, which it never used: about 7 kB

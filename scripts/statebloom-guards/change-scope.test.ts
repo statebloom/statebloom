@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   galleryAffected,
-  localFirstAffected,
+  storeAffected,
   macosAffected,
   testScope,
   workspaceClosure,
@@ -85,12 +85,12 @@ describe('change scope', () => {
     }
   });
 
-  describe('of the tests of local-first', () => {
-    const needed = workspaceClosure(ROOT, ['@statebloom/local-first']);
+  describe('of the tests of store', () => {
+    const needed = workspaceClosure(ROOT, ['@statebloom/store']);
 
     it('is nothing for a change of packages it does not depend on', () => {
       expect(
-        localFirstAffected(
+        storeAffected(
           [
             '.changeset/issue-1-button.md',
             'packages/ui/src/button.ts',
@@ -111,8 +111,8 @@ describe('change scope', () => {
 
     it('is everything for a change of the package, its dependencies or shared setup', () => {
       for (const file of [
-        'packages/local-first/src/client.ts',
-        'packages/local-first/README.md',
+        'packages/store/src/client.ts',
+        'packages/store/README.md',
         'packages/view/src/signals.ts',
         'packages/core/src/index.ts',
         'packages/testing/src/index.ts',
@@ -126,7 +126,7 @@ describe('change scope', () => {
         'scripts/lib/change-scope.mjs',
         'a-file-nobody-listed',
       ]) {
-        expect(localFirstAffected(['packages/ui/src/button.ts', file], needed), file).toBe(true);
+        expect(storeAffected(['packages/ui/src/button.ts', file], needed), file).toBe(true);
       }
     });
 

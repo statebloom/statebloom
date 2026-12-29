@@ -91,8 +91,8 @@ describe('create-statebloom command line', () => {
     expect(manifest.name).toBe('app');
     expect(Object.keys(manifest.dependencies)).toEqual([
       '@statebloom/core',
-      '@statebloom/local-first',
       '@statebloom/router',
+      '@statebloom/store',
       '@statebloom/ui',
       '@statebloom/view',
     ]);

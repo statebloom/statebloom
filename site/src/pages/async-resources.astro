@@ -44,7 +44,7 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     There is no <code>&lt;Suspense&gt;</code>: nothing pauses a part of the page while data loads.
     The template shows the loading and error states itself, as above. The resource is for data that
     one component asks for. Data that several components share, that is kept across reloads or that a
-    server changes belongs in <a href="/local-first-data/">a local-first store</a>, whose reads are
+    server changes belongs in <a href="/data-store/">a data store</a>, whose reads are
     signals too. In a route, fetch the same way inside the view the route renders
     (<a href="/routing/">Routing</a>).
   </p>
