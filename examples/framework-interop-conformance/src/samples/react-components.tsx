@@ -1,6 +1,9 @@
 // The React samples of the component pages, one for each gallery section with a typed factory
 // (site/scripts/gen-component-pages.mjs reads the marked blocks). samples.test.ts mounts them all.
 // What a sample takes from the application is declared first, as stand-ins.
+import type {} from '@statebloom/ui/jsx/react';
+import type {} from '@statebloom/view/jsx/react';
+
 /** What the samples told their application, in order. */
 export const told: unknown[] = [];
 const save = (value: unknown) => void told.push(value);

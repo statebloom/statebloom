@@ -71,9 +71,12 @@ its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for 
 change its form again and again.
 
 **Focus.** The button takes the focus before the `<nav>` is hidden, since a browser drops focus from a hidden
-element to `<body>`. When the column comes back, the browser closes the popover and moves the focus to the
-button, which goes away, so the shell puts it back on the link that had it. If the button itself had the
-focus, the `<nav>` takes it.
+element to `<body>`. After Escape in the panel it does so two frames later: NVDA is told of the focus at once
+and of `aria-expanded` with the next frame, and says "expanded" for a panel that closes in the same task. For
+those frames the button has no `popovertarget`, from which browsers take the state of the panel in place of
+the attribute. A plain button with `popovertarget` is read as "expanded" too. When the column comes back, the
+browser closes the popover and moves the focus to the button, which goes away, so the shell puts it back on
+the link that had it. If the button itself had the focus, the `<nav>` takes it.
 
 **No modes and no options.** The application writes the three landmarks, so their names and ids are its own.
 Icons without text in place of the column would hide the names of the links. That is another design.
@@ -787,6 +790,11 @@ leave `1,23`, which is refused. The separators go when the field gets the focus 
 With the mouse they go when the button is let go: the browser focuses the field first and then places the
 caret by the text it shows. The selection moves to the same digits. A double click selects the whole text by
 script, because Firefox ends a word at the decimal separator.
+
+**`aria-valuetext` is always written.** Without it VoiceOver reads a spinbutton as the percentage its
+number is of the range between the limits, and gives a field without a number one too. It holds the
+formatted number, else the text that is no number, else a no-break space, since an empty attribute counts as
+none. NVDA reads the text of an editable field, so it does not say the number twice.
 
 **While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
 would submit one that is nowhere on the screen when the form has `novalidate`.

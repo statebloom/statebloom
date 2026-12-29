@@ -6,7 +6,6 @@
 // (`declared-element.prod-bundle.node.test.ts`). Nothing here is exported from an entry point.
 import {
   CONTROL_ROLE_CONFLICT,
-  INVALID_ATTRIBUTE_VALUE,
   MISSING_REQUIRED_OPTION,
   OPTION_OF_AUTHORED_CONTROL,
   UNUSABLE_CHILDREN,
@@ -14,6 +13,7 @@ import {
 } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import type { AnyElementDeclaration, ResolvedOption } from './element-declaration.js';
+import { emitInvalidValue } from './invalid-value.js';
 
 /** What the check looks at, gathered after the render. */
 export interface DeclaredElementState {
@@ -59,15 +59,7 @@ export function reportInvalidOption(
     option.choices === undefined
       ? reason
       : `expected ${option.choices.map((choice) => JSON.stringify(choice)).join(', ')}`;
-  emitDiagnostic({
-    code: INVALID_ATTRIBUTE_VALUE.code,
-    message:
-      `<${host.localName}> cannot use ${JSON.stringify(value)} as ` +
-      `"${option.attribute ?? option.name}": ${expected}. It uses the default. ` +
-      `See: ${INVALID_ATTRIBUTE_VALUE.url}.`,
-    nodeName: host.localName,
-    severity: 'warn',
-  });
+  emitInvalidValue(host, option.attribute ?? option.name, value, expected);
 }
 
 /** The two ways to write the element, with the text that was found in it. */

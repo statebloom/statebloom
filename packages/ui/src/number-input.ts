@@ -353,7 +353,10 @@ export class NumberInputElement
       hint: this.hint,
       invalid,
     });
-    const written = value === null ? undefined : this.#numbers.format(value);
+    // Always written: without it VoiceOver reads the place of the number between the limits as a
+    // percentage, and makes one up where there is no number. A no-break space is a value that says nothing.
+    const valueText =
+      value === null ? (this.#unread ? this.#draft! : '\u00a0') : this.#numbers.format(value);
     const name = this.label ?? outside?.text ?? '';
     return html`
       ${label}
@@ -367,7 +370,7 @@ export class NumberInputElement
           aria-valuemax=${ifDefined(max)}
           aria-valuemin=${ifDefined(min)}
           aria-valuenow=${value ?? nothing}
-          aria-valuetext=${written === undefined || written === String(value) ? nothing : written}
+          aria-valuetext=${valueText}
           autocomplete=${autocomplete ?? 'off'}
           class=${cn(
             fieldBase,

@@ -3213,6 +3213,23 @@
               "fieldName": "hideCancel"
             },
             {
+              "name": "hide-actions",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name.",
+              "default": "false",
+              "fieldName": "hideActions"
+            },
+            {
+              "name": "form-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it.",
+              "fieldName": "formId"
+            },
+            {
               "name": "name",
               "type": {
                 "text": "string"
@@ -3295,6 +3312,23 @@
               },
               "description": "Leaves the cancel button out.",
               "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "hideActions",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "formId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it."
             },
             {
               "kind": "field",
@@ -3482,6 +3516,15 @@
               },
               "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by `configure`. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, the first `configure`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, files, buffers, nested objects and arrays), and serialises nothing. A file counts as another one when its name, size, type or date differs. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
               "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether a commit is in flight: the element is `:state(loading)` then. Read-only; `loading-change` fires when it changes.",
+              "readonly": true
             }
           ],
           "events": [
@@ -3496,6 +3539,13 @@
               "name": "form-cancel",
               "type": {
                 "text": "CustomEvent"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "loading-change",
+              "type": {
+                "text": "CustomEvent<{ readonly loading: boolean }>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }

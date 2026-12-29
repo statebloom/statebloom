@@ -92,7 +92,8 @@ export class MenuElement extends HTMLElementBase {
   }
 
   public set placement(next: Placement) {
-    this.#place(next);
+    // `''` is how a framework clears a property.
+    this.#place(next || undefined);
   }
 
   public static get observedAttributes(): readonly string[] {
@@ -105,7 +106,7 @@ export class MenuElement extends HTMLElementBase {
   }
 
   #place(value: unknown): void {
-    this.#placement = parsePlacement(value, 'bottom-start');
+    this.#placement = parsePlacement(this, value, 'bottom-start');
     if (this.anchor.active) this.anchor.start();
   }
 

@@ -34,8 +34,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-reading",
@@ -53,8 +53,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-reading",
@@ -72,8 +72,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "os": "Windows",
@@ -145,8 +145,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-operation",
@@ -164,8 +164,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-operation",
@@ -183,8 +183,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "os": "Windows",
@@ -256,8 +256,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-overlay",
@@ -275,8 +275,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-overlay",
@@ -294,8 +294,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "os": "Windows",
@@ -367,8 +367,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-announcements",
@@ -386,8 +386,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "check": "sr-announcements",
@@ -405,8 +405,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-f1b1e5be0ba771113e33bfe25348145b5ddc4a97445e3da4ac9f30b4eedab602"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
     },
     {
       "os": "Windows",

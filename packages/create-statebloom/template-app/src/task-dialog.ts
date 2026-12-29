@@ -1,10 +1,14 @@
 // The dialog that edits a task. `dialog()` moves focus in and back, and `declarativeForm()` shows the
-// messages of `parseTaskEdit`, stays busy while a save runs, and keeps the text when it fails.
-import { dialog } from '@statebloom/ui/dialog';
+// messages of `parseTaskEdit`, stays busy while a save runs, and keeps the text when it fails. Its Save
+// and Cancel are in the footer of the dialog, which stays in view under a long form.
+import { dialog, type DialogAction } from '@statebloom/ui/dialog';
 import { declarativeForm, type DeclarativeField } from '@statebloom/ui/forms';
 import { toast } from '@statebloom/view/overlays';
 import { parseTaskEdit, STATUSES, type Task, type TaskEdit } from './task';
 import { saveTask } from './task-store';
+
+/** The id of the form, which the Save button names to submit it. */
+const FORM_ID = 'edit-task';
 
 const FIELDS: readonly DeclarativeField[] = [
   { kind: 'input', label: 'Title', maxLength: 80, name: 'title', required: true },
@@ -14,7 +18,31 @@ const FIELDS: readonly DeclarativeField[] = [
 
 export function openTaskDialog({ id, owner, status, title }: Task): void {
   let open = true;
+  let busy = false;
+  // Cancel does nothing while a save runs, and keeps the focus it may have.
+  const actions = (): DialogAction[] => [
+    {
+      attrs: { 'aria-disabled': busy ? 'true' : undefined },
+      id: 'cancel',
+      label: 'Cancel',
+      onSelect: () => {
+        if (!busy) close();
+      },
+      variant: 'ghost',
+    },
+    {
+      form: FORM_ID,
+      id: 'save',
+      label: 'Save',
+      loading: busy,
+      // The button submits the form by itself.
+      onSelect: () => {},
+      type: 'submit',
+      variant: 'primary',
+    },
+  ];
   const handle = dialog({
+    actions: actions(),
     body: declarativeForm({
       commit: async (edit: TaskEdit) => {
         try {
@@ -35,11 +63,15 @@ export function openTaskDialog({ id, owner, status, title }: Task): void {
         },
       ],
       fields: FIELDS,
+      formId: FORM_ID,
+      hideActions: true,
       initialValues: { owner, status, title },
-      onFormCancel: close,
+      onLoadingChange: ({ loading }) => {
+        busy = loading;
+        handle.update({ actions: actions() });
+      },
       parse: parseTaskEdit,
       submitLabel: 'Save',
-      submittingLabel: 'Saving…',
     }),
     heading: 'Edit task',
     onClose: close,

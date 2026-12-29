@@ -34,8 +34,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: each file is read with its size and its state. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-reading",
@@ -53,8 +53,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: each file is read with its size and its state. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-reading",
@@ -72,8 +72,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: each file is read with its size and its state.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "os": "Windows",
@@ -145,8 +145,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field and each Remove button by name; removing a file moves to the button of the next one. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-operation",
@@ -164,8 +164,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field and each Remove button by name; removing a file moves to the button of the next one. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-operation",
@@ -183,9 +183,13 @@
       "date": "2026-12-29",
       "result": "fail",
       "notes": "Tab reads each field and each Remove button by name: on \"Logo\" expected \"Logo\", heard \"A PNG of up to 1 MB. file upload button\". Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913",
-      "issue": 1034
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f",
+      "issue": 1034,
+      "approval": {
+        "link": "https://github.com/statebloom/statebloom/issues/1034",
+        "reason": "Owner decision of 2026-12-29: VoiceOver leaves out the name of a plain HTML file input inside its label too. The docs, demo and README show the label apart from the input first and keep the other form supported."
+      }
     },
     {
       "os": "Windows",
@@ -257,8 +261,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-overlay",
@@ -276,8 +280,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-overlay",
@@ -295,8 +299,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "os": "Windows",
@@ -368,8 +372,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-announcements",
@@ -387,8 +391,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "check": "sr-announcements",
@@ -406,8 +410,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52505219251",
+      "sourceHash": "sha256-9272754e3d12f60ee78baf27a69327492d43c65df1b636548a7b17f205eb364f"
     },
     {
       "os": "Windows",

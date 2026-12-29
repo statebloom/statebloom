@@ -535,7 +535,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     states: () => {
       const state = (label: string): ComponentState => ({
         properties: {
-          commit: noop,
+          // Never settles, so the form turns busy once and reports one `loading-change`.
+          commit: () => new Promise<void>(() => {}),
           fields: [{ kind: 'input', label, name: 'name' }],
           initialValues: { name: '' },
           parse: (data: unknown) => ({ data, success: true }),
@@ -551,6 +552,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         [...element.querySelectorAll('button')]
           .find((button) => button.textContent.trim() === 'Cancel')!
           .click(),
+      // Last, since a busy form takes no other action.
+      'loading-change': click('button[type="submit"]'),
     },
   },
   'sb-empty-state': shown(

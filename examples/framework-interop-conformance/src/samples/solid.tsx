@@ -1,6 +1,8 @@
 /** @jsxImportSource solid-js */
 // The samples of the "Coming from Solid" page, compiled with Solid's own JSX compiler. The page reads
 // the marked blocks, and samples.test.ts runs them.
+import type {} from '@statebloom/ui/jsx/solid';
+import type {} from '@statebloom/view/jsx/solid';
 import { createSignal, onMount } from 'solid-js';
 
 interface Props {

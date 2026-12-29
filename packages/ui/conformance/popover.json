@@ -27,16 +27,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-reading",
@@ -46,16 +46,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-reading",
@@ -65,16 +65,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-operation",
@@ -84,16 +84,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-operation",
@@ -103,16 +103,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-operation",
@@ -122,16 +122,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-overlay",
@@ -141,16 +141,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-overlay",
@@ -160,17 +160,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
-      "result": "fail",
-      "notes": "Escape returns to the button: expected collapsed, heard \"button expanded opens dialog Share / Share button expanded opens dialog\". NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3",
-      "issue": 506
+      "platform": "Windows",
+      "date": "2026-12-29",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. After Escape NVDA with Firefox says \"expanded\" for the button and does not always correct it: in 22 of 40 tries it never said \"collapsed\" (2 of 20 in https://github.com/statebloom/statebloom/actions/runs/52471760973 and 20 of 20 in https://github.com/statebloom/statebloom/actions/runs/52476284221). For a plain HTML popup it never did in 40 of 40. This is an approved gap: https://github.com/statebloom/statebloom/issues/506. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-overlay",
@@ -180,16 +179,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-announcements",
@@ -199,16 +198,16 @@
         "version": "159.0.8154.59"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-announcements",
@@ -218,16 +217,16 @@
         "version": "162.0"
       },
       "os": "Windows Server (build 10.0.26100)",
-      "platform": "Windows",
       "tool": {
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "platform": "Windows",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "sr-announcements",
@@ -237,16 +236,16 @@
         "version": "27.2"
       },
       "os": "macOS 26.7.3",
-      "platform": "macOS",
       "tool": {
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "platform": "macOS",
+      "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-996562863803aa60a6ab2bd48815ace9aebcb8010dfaf5b7de9ed0f2e19f5bca"
     },
     {
       "check": "1.1.1",

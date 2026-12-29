@@ -113,6 +113,8 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   #nav: HTMLElement | null = null;
   #narrow = false;
   #open = false;
+  /** Escape was pressed in the panel, which stays until the focus is on the button. */
+  #closing = false;
   /** Ends the listeners of an open panel. */
   #whileOpen: AbortController | undefined;
   #sizes: ResizeObserver | undefined;
@@ -178,7 +180,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
         aria-label=${this.text.menu}
         data-app-shell-toggle
         data-state=${this.#open ? 'open' : 'closed'}
-        popovertarget=${popover ? id : nothing}
+        popovertarget=${popover && !this.#closing ? id : nothing}
         @click=${popover ? nothing : this.#toggleInPage}
       >
         <span class=${barsClass}></span>
@@ -199,6 +201,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const previous = this.#nav;
     this.#whileOpen?.abort();
     this.#open = false;
+    this.#closing = false;
     if (previous !== null) {
       previous.removeEventListener('beforetoggle', this.#beforeToggle);
       previous.removeEventListener('toggle', this.#toggled);
@@ -242,6 +245,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
       nav?.removeAttribute('popover');
       this.#whileOpen?.abort();
       this.#open = false;
+      this.#closing = false;
     }
     this.requestUpdate();
     this.flushUpdate();
@@ -283,7 +287,12 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   };
 
   readonly #toggled = (event: ToggleEvent): void => {
-    this.#setOpen(this.#narrow && event.newState === 'open');
+    const open = event.newState === 'open';
+    if (!open && this.#closing) {
+      this.#closing = false;
+      this.requestUpdate();
+    }
+    this.#setOpen(this.#narrow && open && !this.#closing);
   };
 
   readonly #toggleInPage = (): void => {
@@ -302,14 +311,18 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const root = this.ownerDocument;
     root.addEventListener('focusin', this.#focusMoved, { signal });
     root.addEventListener('scroll', () => this.#place(), { capture: true, passive: true, signal });
-    // The browser closes a popover on Escape itself.
-    if (!hasPopover()) root.addEventListener('keydown', this.#escaped, { signal });
+    // On the window, after the overlays inside the panel, which listen on the document.
+    root.defaultView!.addEventListener('keydown', this.#escaped, { signal });
   }
 
   /** Before the panel is hidden: focus inside it goes to the button. */
   #leave(): void {
     this.#whileOpen?.abort();
-    if (this.#narrow && this.#nav?.contains(this.#active) === true) this.#toggle?.focus();
+    if (!this.#narrow || this.#nav?.contains(this.#active) !== true) return;
+    // The button says collapsed before it takes the focus, or a screen reader can say "expanded".
+    this.#setOpen(false);
+    this.flushUpdate();
+    this.#toggle?.focus();
   }
 
   #close(): void {
@@ -330,10 +343,34 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     this.#close();
   };
 
+  /**
+   * Escape in the panel. A browser tells a screen reader of a new state with the next frame, and of the
+   * focus at once, so with both together the reader says "expanded" for the button. And it takes the state
+   * of a button with `popovertarget` from the panel, whatever `aria-expanded` is. So the button first gives
+   * up the attribute and says collapsed, then it takes the focus, and then the panel goes.
+   */
   readonly #escaped = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const nav = this.#nav!;
+    if (!hasPopover()) {
+      event.preventDefault();
+      this.#close();
+      return;
+    }
+    // The browser closes the panel itself, and a popover inside it first.
+    if (!nav.contains(this.#active) || nav.querySelector(':popover-open') !== null) return;
     event.preventDefault();
-    this.#close();
+    if (this.#closing) return;
+    this.#closing = true;
+    this.#setOpen(false);
+    this.flushUpdate();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!this.#closing) return;
+        this.#toggle?.focus();
+        nav.hidePopover();
+      })
+    );
   };
 
   /** A followed link closes the panel, also one that a router handles. One that opens elsewhere does not. */

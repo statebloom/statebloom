@@ -34,8 +34,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-reading",
@@ -53,8 +53,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-reading",
@@ -72,8 +72,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "os": "Windows",
@@ -143,11 +143,10 @@
       },
       "platform": "Windows",
       "date": "2026-12-29",
-      "result": "fail",
-      "notes": "Tab reads each field by name, with its value, and no step button: on \"Budget\" expected \"1,234.50\", heard \"Budget spin button editable selected €1234.50\". NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd",
-      "issue": 1036
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each field by name, with its value, and no step button; Arrow Up says the new number. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-operation",
@@ -163,11 +162,10 @@
       },
       "platform": "Windows",
       "date": "2026-12-29",
-      "result": "fail",
-      "notes": "Tab reads each field by name, with its value, and no step button: on \"Budget\" expected \"1,234.50\", heard \"Budget spin button editable selected €1234.50\". NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd",
-      "issue": 1036
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each field by name, with its value, and no step button; Arrow Up says the new number. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-operation",
@@ -183,11 +181,10 @@
       },
       "platform": "macOS",
       "date": "2026-12-29",
-      "result": "fail",
-      "notes": "Tab reads each field by name, with its value, and no step button: on \"Seats\" expected \"4\", heard \"27.3% Seats From 1 to 12. stepper Number input region\". Arrow Up says the new number: expected \"5\", heard \"36.4%\". Keys: Tab, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd",
-      "issue": 1035
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each field by name, with its value, and no step button; Arrow Up says the new number. Keys: Tab, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "os": "Windows",
@@ -259,8 +256,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-overlay",
@@ -278,8 +275,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-overlay",
@@ -297,8 +294,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "os": "Windows",
@@ -370,8 +367,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a text that is no number is announced when the field is left. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"1,5\", Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-announcements",
@@ -389,8 +386,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a text that is no number is announced when the field is left. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"1,5\", Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "check": "sr-announcements",
@@ -408,8 +405,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: a text that is no number is announced when the field is left. Keys: typing \"1,5\", Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-42b3cafbc185cdc8d70bd623c04ec9e676dce2018d80efcbe9c22e76153a97cd"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-c77ed67f29513a7efab5d60b7c0684c8abca2ec8e612f2b48f3d45e970c9476a"
     },
     {
       "os": "Windows",

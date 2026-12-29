@@ -61,6 +61,7 @@ import { processValue, render } from '../render.js';
 import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { numberValue } from '../invalid-value.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';
 import {
   MAX_BUFFERED_TOASTS,
@@ -274,13 +275,8 @@ export class ToasterElement extends HTMLElementBase {
 
   /** The visible toasts that follow `duration` start over with the new one. */
   #setDuration(value: unknown): void {
-    const milliseconds = Number(value);
     this.#duration =
-      value === 'off'
-        ? 'off'
-        : milliseconds > 0 && Number.isFinite(milliseconds)
-          ? milliseconds
-          : AUTO_DISMISS_MS;
+      value === 'off' ? 'off' : numberValue(this, 'duration', value, AUTO_DISMISS_MS, true);
     if (this.unsubscribe === null) return; // Not connected: connecting reads it.
     for (const toast of this.visibleToasts()) {
       if (toast.duration === undefined) this.resumeTimer(toast);

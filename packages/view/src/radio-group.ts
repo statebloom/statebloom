@@ -457,12 +457,14 @@ export class RadioElement extends CompoundHostElement {
     return ['value', 'disabled'];
   }
 
+  /** The value the group selects this radio by, from the `value` attribute or a write; not
+   * reflected. */
   public get value(): string {
-    return this.getAttribute('value') ?? '';
+    return this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#setValue(String(next ?? ''));
   }
 
   /** Whether this radio is disabled: mirrors its own `disabled` boolean attribute. A disabled group
@@ -491,19 +493,21 @@ export class RadioElement extends CompoundHostElement {
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (name === 'value') {
-      this.#valueSig.set(value ?? '');
+      this.#setValue(value ?? '');
     } else if (name === 'disabled') {
       this.#ownDisabledSig.set(value !== null);
-    } else {
-      return;
+      this.#groupContext?.itemDisabledChanged();
     }
+  }
+
+  #setValue(value: string): void {
+    this.#valueSig.set(value);
     this.#groupContext?.itemDisabledChanged();
   }
 
   #receive(context: RadioGroupContext): void {
     this.#groupContext = context;
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
-    this.#valueSig.set(this.value);
     this.ariaDefaults.set('role', 'radio');
     this.setAttribute('data-radio', '');
     this.addEventListener('click', this.#onClick);

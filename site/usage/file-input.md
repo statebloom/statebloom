@@ -4,9 +4,19 @@ scripts load. The element styles it and adds the list of files, the hint and the
 ```html
 <form method="post" enctype="multipart/form-data">
   <sb-file-input hint="PDF, up to 5 MB each" max-size="5000000">
-    <label>Attachments <input type="file" name="docs" accept=".pdf" multiple /></label>
+    <label for="docs">Attachments</label>
+    <input type="file" id="docs" name="docs" accept=".pdf" multiple />
   </sb-file-input>
 </form>
+```
+
+Keep the label apart from the input like this: VoiceOver with Safari does not say the name of a file input
+that is inside its `<label>`. That form works too:
+
+```html
+<sb-file-input>
+  <label>Attachments <input type="file" name="docs" multiple /></label>
+</sb-file-input>
 ```
 
 Or write attributes, and the element renders the field. Nothing shows before scripts load.

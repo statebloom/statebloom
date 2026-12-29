@@ -112,7 +112,8 @@ jobs:
     # fails on a gallery section without a complete conformance record and lists the stale and untested
     # ones, which block a release and no pull request; `check:accessibility-claims` fails when a
     # published text claims more than the records support (packages/ui/conformance/README.md has both
-    # remedies).
+    # remedies). `check:starter-release` fails when a changeset releases something a new
+    # project gets and none releases `create-statebloom` (CONTRIBUTING.md, "Releasing").
     name: StateBloom guards
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -163,6 +164,7 @@ jobs:
       - run: pnpm run check:benchmark-published
       - run: pnpm run check:conformance
       - run: pnpm run check:accessibility-claims
+      - run: pnpm run check:starter-release
       - run: pnpm run test:guards
 
   unit-tests-packages:

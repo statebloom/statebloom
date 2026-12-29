@@ -2,6 +2,7 @@
 // and work with the keyboard is in app-shell.browser.test.ts.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { html, render } from '@statebloom/view';
 import { appShell, defineAppShell, type AppShellElement } from './app-shell.js';
 import { renderInto, taskEnd } from './declared.test.support.js';
@@ -149,6 +150,30 @@ describe('<sb-app-shell>', () => {
     expect(toggleOf(shell)).toHaveAttribute('aria-expanded', 'false');
     toggleOf(shell)!.click();
     expect(nav.matches(':popover-open')).toBe(true);
+  });
+
+  it('says collapsed before Escape returns the focus to the button', async () => {
+    const shell = mount();
+    await userEvent.click(toggleOf(shell)!);
+    await expect.poll(() => toggleOf(shell)!.getAttribute('aria-expanded')).toBe('true');
+    shell.querySelector('a')!.focus();
+    const toggle = toggleOf(shell)!;
+    // While the panel shows, a browser takes the state from it if the button has `popovertarget`.
+    const collapsed = () =>
+      toggle.ariaExpanded === 'false' && !toggle.hasAttribute('popovertarget');
+    const steps: string[] = [];
+    // A frame has to pass in between: a screen reader is told of a new state later than of the focus.
+    window.addEventListener(
+      'keydown',
+      () => requestAnimationFrame(() => steps.push(`frame, collapsed: ${collapsed()}`)),
+      { once: true }
+    );
+    toggle.addEventListener('focus', () => steps.push(`focus, collapsed: ${collapsed()}`));
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => steps).toEqual(['frame, collapsed: true', 'focus, collapsed: true']);
+    expect(shell.querySelector('nav')!.matches(':popover-open')).toBe(false);
+    await expect.poll(() => toggle.hasAttribute('popovertarget')).toBe(true);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('gives the <nav> back when it is removed', () => {

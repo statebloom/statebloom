@@ -78,7 +78,8 @@ export class TooltipElement extends HTMLElementBase {
   }
 
   public set placement(next: Placement) {
-    this.#place(next);
+    // `''` is how a framework clears a property.
+    this.#place(next || undefined);
   }
 
   public static get observedAttributes(): readonly string[] {
@@ -91,7 +92,7 @@ export class TooltipElement extends HTMLElementBase {
   }
 
   #place(value: unknown): void {
-    this.#placement = parsePlacement(value, 'top');
+    this.#placement = parsePlacement(this, value, 'top');
     if (this.anchor.active) this.anchor.start();
   }
 

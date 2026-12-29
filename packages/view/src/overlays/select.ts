@@ -1089,18 +1089,24 @@ export class SelectItemElement extends SelectPartElement {
       this.#ownDisabledSig.set(value !== null);
       this.context?.itemDisabledChanged();
     } else if (name === 'value') {
-      this.#valueSig.set(value ?? '');
-      // The root resolves labels by registered value: re-register so its label/selection view follows.
-      this.#reregister?.();
+      this.#setValue(value ?? '');
     }
   }
 
+  /** The value the select submits for this option, from the `value` attribute or a write; not
+   * reflected. */
   public get value(): string {
-    return this.getAttribute('value') ?? '';
+    return this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#setValue(String(next ?? ''));
+  }
+
+  // The root resolves labels by registered value: re-register so its label/selection view follows.
+  #setValue(value: string): void {
+    this.#valueSig.set(value);
+    this.#reregister?.();
   }
 
   /** Whether this option is disabled: mirrors the `disabled` boolean attribute. */
@@ -1120,7 +1126,6 @@ export class SelectItemElement extends SelectPartElement {
     this.upgradeProperties('value', 'disabled');
     this.ariaDefaults.set('role', 'option');
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
-    this.#valueSig.set(this.value);
     this.setAttribute('data-select-item', '');
     this.addEventListener('click', this.#onClick);
     this.addEventListener('pointermove', this.#onPointer);

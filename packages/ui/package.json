@@ -35,6 +35,15 @@
       "types": "./dist/forms/index.d.ts",
       "default": "./dist/forms/index.js"
     },
+    "./jsx/react": {
+      "types": "./jsx/react.d.ts"
+    },
+    "./jsx/preact": {
+      "types": "./jsx/preact.d.ts"
+    },
+    "./jsx/solid": {
+      "types": "./jsx/solid.d.ts"
+    },
     "./tokens.css": "./tokens.css",
     "./tokens.json": "./tokens.json",
     "./variants.css": "./variants.css",
@@ -53,6 +62,7 @@
   "files": [
     "bin",
     "dist",
+    "jsx",
     "pre-upgrade.css",
     "tokens.css",
     "tokens.json",
@@ -86,18 +96,39 @@
     "tailwind-merge": "^3.7.0"
   },
   "peerDependencies": {
-    "@statebloom/view": "workspace:^0.1.0"
+    "@statebloom/view": "workspace:^0.1.0",
+    "@types/react": ">=19",
+    "preact": "^11.0.0",
+    "react": ">=19",
+    "solid-js": "^1.9.0"
   },
   "devDependencies": {
     "@statebloom/view": "workspace:*",
     "@tailwindcss/cli": "4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
     "happy-dom": "^21.0.4",
     "playwright": "1.65.2",
+    "preact": "^11.2.0",
+    "solid-js": "^1.9.17",
     "typescript": "^7.1.2",
     "vitest": "^5.0.5"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
   }
 }

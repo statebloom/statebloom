@@ -137,7 +137,7 @@ export const fileInputDeclaration = /* @__PURE__ */ declareElement({
   rootClass: true,
   control: {
     authored: 'input[type="file"]',
-    markup: '<label>… <input type="file"></label>',
+    markup: '<label for="file">…</label> <input type="file" id="file">',
     native: ['name', 'required', 'disabled', 'accept', 'multiple'],
     rendered: 'input[id^="sb-file-input-"]',
   },
@@ -157,6 +157,11 @@ const invalidClass =
 const dropClass =
   'data-[dragging]:rounded-control data-[dragging]:outline-2 data-[dragging]:outline-offset-4 data-[dragging]:outline-dashed data-[dragging]:outline-focus-ring forced-colors:data-[dragging]:[outline-color:Highlight]';
 
+// The author's `<label for>` beside their input. A wrapping one gets `labelClass`; this one is styled from
+// the tag, at no specificity, so that a class of the author's wins.
+const separateLabelClass =
+  '[:where(&>label)]:text-sm [:where(&>label)]:font-semibold [:where(&>label)]:text-app-fg';
+
 const rowErrorClass = 'mt-1 mb-0 text-xs font-medium text-destructive-soft-text wrap-anywhere';
 
 let fileInputSeq = 0;
@@ -166,7 +171,8 @@ let fileInputSeq = 0;
  *
  * ```html
  * <sb-file-input max-size="5000000">
- *   <label>Attachments <input type="file" name="docs" multiple></label>
+ *   <label for="docs">Attachments</label>
+ *   <input type="file" id="docs" name="docs" multiple>
  * </sb-file-input>
  * <sb-file-input label="Attachments" name="docs" multiple max-size="5000000"></sb-file-input>
  * ```
@@ -175,6 +181,9 @@ let fileInputSeq = 0;
  * the element styles it and adds the list, the hint and the messages. In the second the element renders
  * the field, submits each file under `name`, and fires `input` and `change` when the files change.
  * `files` reads and writes them in both.
+ *
+ * The `<input>` can also stand inside its `<label>`. Keep the two apart where you can: VoiceOver with Safari
+ * does not say the name of a file input that is inside its label.
  *
  * The limits help the user. They protect nothing: the server has to check every file again.
  */
@@ -417,7 +426,7 @@ export class FileInputElement
   }
 
   protected override decorateTag(): { readonly class: string } {
-    return { class: dropClass };
+    return { class: `${dropClass} ${separateLabelClass}` };
   }
 
   protected override decorate(control: HTMLElement): ControlAdditions {

@@ -67,6 +67,20 @@ const headerHeight = (height: number): void => {
 const frames = async (): Promise<void> => {
   for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
 };
+/** One turn of the wheel over the grid, returning once the grid has scrolled and come to rest. */
+async function turnWheel(y: number): Promise<void> {
+  const from = container.scrollTop;
+  const end = y > 0 ? container.scrollHeight - container.clientHeight : 0;
+  await userEvent.wheel(container, { delta: { y } });
+  if (Math.abs(end - from) >= 1) await expect.poll(() => container.scrollTop).not.toBe(from);
+  await expect
+    .poll(async () => {
+      const before = container.scrollTop;
+      await frames();
+      return container.scrollTop - before;
+    })
+    .toBe(0);
+}
 const headerBox = (): DOMRect =>
   container.querySelector('[role="columnheader"]')!.parentElement!.getBoundingClientRect();
 /** The rows by rank, from the upper edge of the grid, with the part of the grid that shows rows. */
@@ -129,8 +143,7 @@ describe('a header of 300 px in a grid of 200 px', () => {
     for (const y of [100, -100]) {
       const seen = new Set(whole());
       for (let i = 0; i < 9; i++) {
-        await userEvent.wheel(container, { delta: { y } });
-        await frames();
+        await turnWheel(y);
         for (const rank of whole()) seen.add(rank);
       }
       expect(seen.size).toBe(12);
@@ -142,22 +155,18 @@ describe('a header of 300 px in a grid of 200 px', () => {
 
   it('lets the keys bring every row wholly into view, down and up', async () => {
     const made = mount();
+    await frames();
     container.focus();
-    for (const key of ['{ArrowDown}', '{ArrowUp}']) {
-      for (let i = 0; i < 39; i++) {
-        await userEvent.keyboard(key);
-        expect(whole()).toContain(made.selectedRank);
-      }
-    }
-    expect(made.selectedRank).toBe(0);
-    for (const [key, rank] of [
-      ['{End}', 39],
-      ['{Home}', 0],
-    ] as const) {
+    /** The key has moved the cursor to `rank`, and that row has been brought wholly into view. */
+    const press = async (key: string, rank: number): Promise<void> => {
       await userEvent.keyboard(key);
-      expect(made.selectedRank).toBe(rank);
-      expect(whole()).toContain(rank);
-    }
+      await expect.poll(() => made.selectedRank).toBe(rank);
+      await expect.poll(whole).toContain(rank);
+    };
+    for (let rank = 1; rank < 40; rank++) await press('{ArrowDown}', rank);
+    for (let rank = 38; rank >= 0; rank--) await press('{ArrowUp}', rank);
+    await press('{End}', 39);
+    await press('{Home}', 0);
   });
 
   it('comes into view with the key that goes to it, and the rows with the key back', async () => {

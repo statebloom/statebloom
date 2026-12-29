@@ -385,10 +385,11 @@ function publintTarballs(tarballPaths) {
 // resolve (`./tokens.json` resolves on its own via `resolveJsonModule`). This is not a packaging
 // defect: attw's CLI README documents `--exclude-entrypoints styles.css` as the way to scope the
 // check away from non-JS asset exports.
-function stylesheetEntrypoints({ exports = {} }) {
-  return Object.keys(exports)
-    .filter((key) => key.endsWith('.css'))
-    .map((key) => key.slice('./'.length));
+// The JSX types (`./jsx/*`) have no JavaScript by design, which attw reports as unresolvable.
+function assetEntrypoints({ exports = {} }) {
+  return Object.entries(exports)
+    .filter(([key, target]) => key.endsWith('.css') || (target.types && !target.default))
+    .map(([key]) => key.slice('./'.length));
 }
 
 /**
@@ -404,7 +405,7 @@ function attwTarballs(tarballPaths) {
       continue;
     }
     console.log(`\n[attw] ${name} (--profile esm-only)`);
-    const excludeEntrypoints = stylesheetEntrypoints(manifest);
+    const excludeEntrypoints = assetEntrypoints(manifest);
     // The tarball path must come before `--exclude-entrypoints`: it is a variadic option and
     // swallows whatever follows it, including the positional tarball argument. With the tarball
     // after it, attw fails with "Specifying a directory requires the --pack option".

@@ -42,6 +42,7 @@ export const say = {
   notSelected: both(/\bnot selected\b/),
   off: both(/\boff\b/),
   on: both(/\bon\b/),
+  percentage: both(/\d ?%|\bpercent\b/),
   password: both(/\b(?:password|protected|secure)\b/),
   pressed: { nvda: /(?<!not )\bpressed\b/, voiceover: /(?<!not )\b(?:pressed|selected)\b/ },
   popup: both(/\b(?:expanded|dialog)\b/),

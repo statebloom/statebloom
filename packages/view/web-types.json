@@ -44,12 +44,12 @@
             "properties": [
               {
                 "name": "type",
-                "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute.",
+                "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected.",
                 "type": "'multiple' | 'single'"
               },
               {
                 "name": "collapsible",
-                "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`.",
+                "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored in `type=\"multiple\"`.",
                 "type": "boolean"
               },
               {
@@ -105,7 +105,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed.",
+                "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed. From the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -760,8 +760,8 @@
             {
               "name": "multiple",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -918,6 +918,7 @@
             "properties": [
               {
                 "name": "value",
+                "description": "The value the select submits for this option, from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -1119,6 +1120,7 @@
             "properties": [
               {
                 "name": "value",
+                "description": "The value the group selects this radio by, from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -1236,7 +1238,7 @@
               },
               {
                 "name": "value",
-                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and emits `change` when the clamped value actually moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
+                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
                 "type": "number"
               }
             ],
@@ -1551,12 +1553,12 @@
             "properties": [
               {
                 "name": "orientation",
-                "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
+                "description": "`\"horizontal\"` (default) or `\"vertical\"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
                 "type": "'horizontal' | 'vertical'"
               },
               {
                 "name": "type",
-                "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute.",
+                "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected.",
                 "type": "'multiple' | 'single'"
               },
               {
@@ -1619,7 +1621,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The value this toggle registers under when grouped (ignored when standalone).",
+                "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {

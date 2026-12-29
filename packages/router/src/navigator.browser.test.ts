@@ -707,29 +707,42 @@ describe('createHistoryNavigator beside code that calls history.pushState itself
           main.innerHTML = '<div style="height:5000px"></div>';
         };
         mount();
+        let view = Promise.resolve();
         nav.subscribe(() => {
           main.replaceChildren();
-          return wait(50).then(mount);
+          return (view = wait(50).then(mount));
         });
-        const at = async (y: number, go: () => void) => {
+        const next = (type: string) =>
+          new Promise((resolve) => addEventListener(type, resolve, { once: true }));
+        const frames = () =>
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        // Each step goes on once the view is mounted, the navigator has scrolled for it, and, after a
+        // scroll of this test's own, the navigator has heard of it.
+        const at = async (y: number, go: () => void, traverses = false) => {
+          const popped = traverses ? next('popstate') : undefined;
           go();
-          await wait(120);
-          if (y >= 0) scrollTo(0, y);
-          await wait(50);
+          await popped;
+          await view;
+          await frames();
+          if (y >= 0 && y !== scrollY) {
+            const scrolled = next('scroll');
+            scrollTo(0, y);
+            await scrolled;
+          }
           return scrollY;
         };
         await at(1000, () => nav.navigate('/a'));
         await at(2000, () => nav.navigate('/b'));
         await at(0, () => nav.navigate('/c'));
-        await at(-1, () => history.back());
+        await at(-1, () => history.back(), true);
         await at(50, () => history.pushState(copy ? history.state : null, '', '/x'));
         if (how === 'navigate') {
           await at(0, () => nav.navigate('/d'));
-          const x = await at(-1, () => history.back());
-          return { x, b: await at(-1, () => history.back()) };
+          const x = await at(-1, () => history.back(), true);
+          return { x, b: await at(-1, () => history.back(), true) };
         }
-        const a = await at(-1, () => history.go(-2));
-        return { a, b: await at(-1, () => history.forward()) };
+        const a = await at(-1, () => history.go(-2), true);
+        return { a, b: await at(-1, () => history.forward(), true) };
       },
       [leave, copyState] as const
     );

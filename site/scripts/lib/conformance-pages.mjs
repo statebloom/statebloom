@@ -181,11 +181,16 @@ function renderMethod({ title, who }, entries) {
   return out;
 }
 
-/** What nobody and nothing has answered yet, as list items. */
+/** What nobody and nothing has answered yet, as list items: one per reason, with the checks it covers. */
 function untested(entries) {
-  const items = entries
-    .filter(({ result }) => result === 'not-tested')
-    .map(({ check, notes }) => `- ${inline(checkName(check))}: ${inline(notes)}`);
+  const reasons = Map.groupBy(
+    entries.filter(({ result }) => result === 'not-tested'),
+    ({ notes }) => notes
+  );
+  const items = [...reasons].map(([notes, same]) => {
+    const checks = new Set(same.map(({ check }) => inline(checkName(check))));
+    return `- ${[...checks].join('; ')}: ${inline(notes)}`;
+  });
   for (const reader of READERS) {
     const { browser, tool } = reader;
     const missing = Object.keys(CHECKS).filter(

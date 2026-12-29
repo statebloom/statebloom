@@ -274,15 +274,20 @@ describe.each(engines)('density and target size in %s', (_name, type) => {
     await page.context().close();
   });
 
-  it.each([1280, 390])('compact cuts no text at %i px', async (width) => {
-    for (const sheet of [undefined, '/zoom.css', '/spacing.css']) {
-      const page = await open(width);
-      await setCompact(page, 'html');
-      if (sheet !== undefined) await page.addStyleTag({ url: sheet });
-      expect(await cut(page), sheet).toEqual([]);
-      await page.context().close();
-    }
-  });
+  it.each([1280, 390])(
+    'compact cuts no text at %i px',
+    async (width) => {
+      for (const sheet of [undefined, '/zoom.css', '/spacing.css']) {
+        const page = await open(width);
+        await setCompact(page, 'html');
+        if (sheet !== undefined) await page.addStyleTag({ url: sheet });
+        expect(await cut(page), sheet).toEqual([]);
+        await page.context().close();
+      }
+      // Three pages, each with a context of its own.
+    },
+    scaled(30_000)
+  );
 
   it('every control is 44px high with a coarse pointer, also compact, and 320px holds the page', async () => {
     const page = await open(320, true);

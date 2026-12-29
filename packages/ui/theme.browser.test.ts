@@ -195,20 +195,27 @@ describe.each([
     );
 
   describe.each(['styles.css', 'tokens.css and Tailwind'])('after %s', (sheet) => {
-    it('has the brand in each pinned mode, on <html> and in a subtree', async () => {
-      // One page for all modes: a new page for each is what takes the time here, and with other
-      // browsers running it went over the deadline.
-      const page = await open(sheet);
-      for (const name of ['light', ...THEMES.map((one) => one.name)]) {
-        await page.evaluate((mode) => (document.documentElement.dataset.theme = mode), name);
-        expect(Object.keys(written(name)).length).toBeGreaterThan(20);
-        expect(await differences(page, 'html', name), name).toEqual([]);
-        for (const nested of ['light', 'dark']) {
-          expect(await differences(page, `#${nested}`, nested), `${nested} in ${name}`).toEqual([]);
+    it(
+      'has the brand in each pinned mode, on <html> and in a subtree',
+      async () => {
+        // One page for all modes: a new page for each is what takes the time here, and with other
+        // browsers running it went over the deadline.
+        const page = await open(sheet);
+        for (const name of ['light', ...THEMES.map((one) => one.name)]) {
+          await page.evaluate((mode) => (document.documentElement.dataset.theme = mode), name);
+          expect(Object.keys(written(name)).length).toBeGreaterThan(20);
+          expect(await differences(page, 'html', name), name).toEqual([]);
+          for (const nested of ['light', 'dark']) {
+            expect(await differences(page, `#${nested}`, nested), `${nested} in ${name}`).toEqual(
+              []
+            );
+          }
         }
-      }
-      await page.close();
-    });
+        await page.close();
+        // Dozens of round trips to the browser.
+      },
+      scaled(30_000)
+    );
 
     it.each([
       ['light', 'no-preference', 'light'],

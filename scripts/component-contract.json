@@ -18,6 +18,36 @@
     "attributes": ["caption", "global-filter"],
     "properties": ["sort", "filters"]
   },
+  "reflected": {
+    "reason": "The attributes HTML itself reflects (ADR-0041 §2). Code writes no other attribute of an element's own.",
+    "names": ["disabled", "name", "open", "readonly", "required"]
+  },
+  "anyValue": [
+    {
+      "reason": "What the element is selected or submitted by, which any text can be.",
+      "elements": [
+        "sb-accordion",
+        "sb-accordion-item",
+        "sb-radio",
+        "sb-radio-group",
+        "sb-select",
+        "sb-select-item",
+        "sb-toggle",
+        "sb-toggle-group"
+      ],
+      "names": ["value"]
+    },
+    {
+      "reason": "A form field name, which any text can be.",
+      "elements": ["sb-radio-group", "sb-select"],
+      "names": ["name"]
+    },
+    {
+      "reason": "Text that names a control.",
+      "elements": ["sb-resizable"],
+      "names": ["aria-label", "aria-labelledby", "decrease-label", "increase-label"]
+    }
+  ],
   "elements": {
     "sb-app-shell": {},
     "sb-avatar": { "attributes": ["alt", "src", "initials", "size"] },
@@ -109,6 +139,8 @@
         "submitting-label",
         "cancel-label",
         "hide-cancel",
+        "hide-actions",
+        "form-id",
         "disabled",
         "readonly"
       ],
@@ -119,9 +151,10 @@
         "commit",
         "commitError",
         "body",
-        "testIds"
+        "testIds",
+        "loading"
       ],
-      "events": ["draft-change", "form-cancel"]
+      "events": ["draft-change", "form-cancel", "loading-change"]
     },
     "sb-empty-state": {
       "attributes": ["heading", "description", "heading-level", "size", "announce"],

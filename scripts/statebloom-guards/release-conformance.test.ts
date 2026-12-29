@@ -20,7 +20,13 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 afterAll(removeRepositories);
 
 function release(root: string, ...args: string[]) {
-  for (const dir of ['conformance', 'lib', 'screen-reader', 'statebloom-release.mjs']) {
+  for (const dir of [
+    'conformance',
+    'lib',
+    'screen-reader',
+    'statebloom-guards/starter-release.mjs',
+    'statebloom-release.mjs',
+  ]) {
     cpSync(join(REPO_ROOT, 'scripts', dir), join(root, 'scripts', dir), { recursive: true });
   }
   cpSync(join(REPO_ROOT, 'site/scripts/lib'), join(root, 'site/scripts/lib'), { recursive: true });
@@ -28,6 +34,15 @@ function release(root: string, ...args: string[]) {
   for (const { dir } of readWorkspaceManifests(REPO_ROOT).values()) {
     cpSync(join(REPO_ROOT, dir, 'package.json'), join(root, dir, 'package.json'));
   }
+  // The release also reads the starter's templates and the pending changesets: here, none.
+  for (const dir of ['template', 'template-app']) {
+    const path = join('packages/create-statebloom', dir);
+    cpSync(join(REPO_ROOT, path), join(root, path), {
+      recursive: true,
+      filter: (source) => !source.endsWith('node_modules'),
+    });
+  }
+  write(root, '.changeset/README.md', '');
   write(root, 'bin/pnpm', '#!/bin/sh\nexit 0\n');
   chmodSync(join(root, 'bin/pnpm'), 0o755);
   const { GITHUB_ACTIONS: _ci, ...env } = process.env;

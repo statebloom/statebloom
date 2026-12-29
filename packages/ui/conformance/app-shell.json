@@ -34,8 +34,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the landmarks, the links and the current page are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-reading",
@@ -53,8 +53,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the landmarks, the links and the current page are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-reading",
@@ -72,8 +72,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the landmarks, the links and the current page are read.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "os": "Windows",
@@ -145,8 +145,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches each link, the group and the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-operation",
@@ -164,8 +164,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches each link, the group and the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-operation",
@@ -183,8 +183,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches each link, the group and the menu button. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "os": "Windows",
@@ -256,8 +256,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Enter on the button says that it is expanded; Tab goes into the panel; Escape closes it and goes back to the button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Tab, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-overlay",
@@ -275,8 +275,8 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: Enter on the button says that it is expanded; Tab goes into the panel; Escape closes it and goes back to the button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Tab, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-overlay",
@@ -292,11 +292,10 @@
       },
       "platform": "macOS",
       "date": "2026-12-29",
-      "result": "fail",
-      "notes": "Tab goes into the panel: the page did not reach the expected state (window.__sr.active()?.name.includes(\"Overview\")). Tab goes into the panel: expected \"Overview\", link, heard \"Reports collapsed summary list 3 items\". Keys: Enter, Tab, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c",
-      "issue": 1033
+      "result": "pass",
+      "notes": "Heard as expected: Enter on the button says that it is expanded; Tab goes into the panel; Escape closes it and goes back to the button. Keys: Enter, Option+Tab, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "os": "Windows",
@@ -368,8 +367,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-announcements",
@@ -387,8 +386,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "check": "sr-announcements",
@@ -406,8 +405,8 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-8926ac939237e2eba0f2d84227e450a549304dd62a2a631ad6ee31459586764c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
+      "sourceHash": "sha256-afde0dc462eaf03d237e35ab71a88a5c2489272f18e92b119bf2eebe89756091"
     },
     {
       "os": "Windows",

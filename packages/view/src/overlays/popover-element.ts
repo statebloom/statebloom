@@ -7,6 +7,7 @@ import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { choiceValue } from '../invalid-value.js';
 import { nameCheck } from '../name-check-gate.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
@@ -102,7 +103,8 @@ export class PopoverElement extends HTMLElementBase {
   }
 
   public set align(next: 'center' | 'end' | 'start') {
-    this.#alignTo(next);
+    // `''` is how a framework clears a property.
+    this.#alignTo(next || undefined);
   }
 
   public static get observedAttributes(): readonly string[] {
@@ -115,7 +117,7 @@ export class PopoverElement extends HTMLElementBase {
   }
 
   #alignTo(value: unknown): void {
-    this.#align = value === 'end' || value === 'start' ? value : 'center';
+    this.#align = choiceValue(this, 'align', value, ['center', 'end', 'start'], 'center');
     if (this.anchor.active) this.anchor.start();
   }
 

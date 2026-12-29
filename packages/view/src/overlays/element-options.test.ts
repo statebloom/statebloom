@@ -1,7 +1,10 @@
 // The options of the elements without a declaration that are an attribute and a property: the same
 // reading of both, and a write after connect takes effect.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defineAccordion } from '../accordion.js';
+import { capture } from '../diagnostics.js';
 import { defineResizable } from '../resizable.js';
+import { defineToggleGroup } from '../toggle-group.js';
 import { defineContextMenu } from './context-menu-element.js';
 import { defineMenu, type MenuElement } from './menu-element.js';
 import { definePopover, type PopoverElement } from './popover-element.js';
@@ -10,6 +13,8 @@ import { defineToaster } from './toaster-element.js';
 import { defineTooltip, type TooltipElement } from './tooltip-element.js';
 
 beforeAll(() => {
+  defineAccordion();
+  defineToggleGroup();
   defineContextMenu();
   defineMenu();
   definePopover();
@@ -136,5 +141,60 @@ describe('sb-resizable step button labels', () => {
     expect([el.decreaseLabel, decrease.getAttribute('aria-label')]).toEqual(['Smaller', 'Smaller']);
     el.removeAttribute('decrease-label');
     expect(decrease.getAttribute('aria-label')).toBe('Decrease size');
+  });
+});
+
+describe('a value a compound element cannot use', () => {
+  it.each([
+    ['sb-accordion', 'type', 'many', 'single'],
+    ['sb-toggle-group', 'type', '', 'single'],
+    ['sb-toggle-group', 'orientation', 'up', 'horizontal'],
+    ['sb-resizable', 'orientation', 'up', 'vertical'],
+    ['sb-resizable', 'min', '20%', 10],
+    ['sb-resizable', 'max', 'wide', 90],
+    ['sb-resizable', 'step', '0', 5],
+    ['sb-menu', 'placement', 'up', 'bottom-start'],
+    ['sb-context-menu', 'placement', 'up', 'bottom-start'],
+    ['sb-tooltip', 'placement', 'up', 'top'],
+    ['sb-popover', 'align', 'middle', 'center'],
+    ['sb-toaster', 'duration', 'never', 5000],
+  ] as const)('%s reports %s="%s" once and uses the default', (tag, name, value, fallback) => {
+    const { events, stop } = capture();
+    const el = mount<HTMLElement & Record<string, unknown>>(`<${tag} ${name}="${value}"></${tag}>`);
+    el.setAttribute(name, value);
+    stop();
+    expect(el[name]).toBe(fallback);
+    expect(events.filter((event) => event.code === 'SB302').map((event) => event.message)).toEqual([
+      expect.stringContaining(`<${tag}> cannot use "${value}" as "${name}"`),
+    ]);
+  });
+
+  it('is silent for an empty number and a cleared property', () => {
+    const { events, stop } = capture();
+    const el = mount<HTMLElementTagNameMap['sb-resizable']>('<sb-resizable min=""></sb-resizable>');
+    el.orientation = '' as 'vertical';
+    stop();
+    expect([el.min, el.orientation]).toEqual([10, 'vertical']);
+    expect(events.filter((event) => event.code === 'SB302')).toEqual([]);
+  });
+});
+
+describe('a property HTML does not reflect', () => {
+  it.each([
+    ['sb-accordion', 'type', 'multiple'],
+    ['sb-accordion', 'collapsible', true],
+    ['sb-accordion-item', 'value', 'a'],
+    ['sb-toggle-group', 'type', 'multiple'],
+    ['sb-toggle-group', 'orientation', 'vertical'],
+    ['sb-toggle', 'value', 'a'],
+    ['sb-resizable', 'min', 20],
+    ['sb-resizable', 'orientation', 'horizontal'],
+  ] as const)('%s keeps a write of %s without the attribute', (tag, name, value) => {
+    const el = mount<HTMLElement & Record<string, unknown>>(`<${tag}></${tag}>`);
+    el[name] = value;
+    // A move connects it again, which reads no attribute over the write.
+    document.body.append(el);
+    expect(el[name]).toBe(value);
+    expect(el.hasAttribute(name)).toBe(false);
   });
 });

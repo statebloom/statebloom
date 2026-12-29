@@ -189,6 +189,12 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
     cancelLabel: { type: 'string' },
     /** Leaves the cancel button out. */
     hideCancel: false,
+    /** Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a
+     * dialog. Give the form a `formId` for them to name. */
+    hideActions: false,
+    /** The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets
+     * the form when its `form` attribute names it. */
+    formId: { type: 'string' },
     /** The name the form around the element submits the values under, as JSON. */
     name: { default: '', reflect: true },
     disabled: { default: false, reflect: true },
@@ -237,6 +243,8 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
     'draft-change': eventType<Readonly<DeclarativeDraft>>(),
     /** The user pressed Cancel. */
     'form-cancel': eventType(),
+    /** The form became busy with a commit, or stopped being busy. A button outside the form reads it. */
+    'loading-change': eventType<{ readonly loading: boolean }>(),
   },
   required: ['submitLabel', 'fields', 'initialValues', 'parse', 'commit'],
   messages: declarativeFormText,
@@ -333,6 +341,39 @@ export class DeclarativeFormElement
   declare private secretNames: Set<string> | undefined;
   /** Values taken from a stored state, to drop if their field turns out to be a secret. */
   readonly #storedValues = new Map<string, DraftValue>();
+  /** The `loading` that `loading-change` last reported. */
+  #reportedLoading = false;
+  /** The document a press on an outside button is watched on, while the element is connected. */
+  #pressRoot: Document | undefined;
+
+  /** Whether a commit is in flight: the element is `:state(loading)` then. Read-only; `loading-change`
+   * fires when it changes. */
+  public get loading(): boolean {
+    return this.submitting;
+  }
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.#pressRoot = this.ownerDocument;
+    this.#pressRoot.addEventListener('pointerdown', this.#onOutsidePress, true);
+  }
+
+  public override disconnectedCallback(): void {
+    this.#pressRoot?.removeEventListener('pointerdown', this.#onOutsidePress, true);
+    super.disconnectedCallback();
+  }
+
+  /** A press on a button outside that names this form delays the validation of a blur until it ends, as a
+   * press on the form's own buttons does: an error rendered between press and release can move the button. */
+  readonly #onOutsidePress = (event: PointerEvent): void => {
+    if (this.formId === undefined) return;
+    const button = event.composedPath().find((node) => (node as Element).nodeName === 'BUTTON') as
+      | HTMLButtonElement
+      | undefined;
+    if (button && !this.contains(button) && button.form === this.querySelector('form')) {
+      this.onPointerDown(event);
+    }
+  };
 
   /** Secrets are noted at each write, because two writes in one task render once. */
   protected override checkOption(name: string, value: unknown): void {
@@ -356,6 +397,8 @@ export class DeclarativeFormElement
       commit,
       commitError,
       fields,
+      formId,
+      hideActions,
       hideCancel,
       initialValues,
       parse,
@@ -377,6 +420,8 @@ export class DeclarativeFormElement
       commit: commit!,
       commitError,
       fields: fields!,
+      formId,
+      hideActions,
       hideCancel,
       initialValues: initialValues!,
       parse: parse!,
@@ -721,6 +766,10 @@ export class DeclarativeFormElement
    */
   protected override requestRender(): void {
     super.requestRender();
+    if (this.#reportedLoading !== this.submitting) {
+      this.#reportedLoading = this.submitting;
+      this.emit('loading-change', { loading: this.submitting });
+    }
     // Reflected, as HTML reflects it: the browser leaves a form element with the attribute out of
     // constraint validation. Not before the first configuration, when an upgrade may not have read the
     // attribute yet.
@@ -848,6 +897,15 @@ export class DeclarativeFormElement
     }
   };
 
+  /** A reset button outside the form replaces the draft, which is an edit: a busy form takes none. */
+  readonly #resetUnlessBusy = (event: Event): void => {
+    if (this.submitting) {
+      event.preventDefault();
+    } else {
+      this.handleReset(event);
+    }
+  };
+
   protected template() {
     const disabled = this.isDisabled();
     const busy = this.submitting ? 'true' : undefined;
@@ -856,8 +914,9 @@ export class DeclarativeFormElement
         autocomplete=${this.secretNames === undefined ? nothing : 'off'}
         class="space-y-4 @container"
         data-testid=${this.currentConfiguration.testId ?? nothing}
+        id=${this.currentConfiguration.formId ?? nothing}
         novalidate
-        @reset=${this.handleReset}
+        @reset=${this.#resetUnlessBusy}
         @submit=${this.handleSubmit}
       >
         ${this.currentConfiguration.body ?? nothing} ${this.validationSummary()}
@@ -867,42 +926,45 @@ export class DeclarativeFormElement
           (field) => `${field.kind}:${field.name}`,
           (field) => this.fieldTemplate(field, disabled)
         )}
-        <div class="flex flex-col gap-2 pt-4 @sb-md:flex-row @sb-md:justify-end">
-          ${
-            this.currentConfiguration.hideCancel
-              ? nothing
-              : html`
-                  <button
-                    aria-disabled=${ifDefined(busy)}
-                    class=${`${formClasses.button} ${formClasses.buttonGhost}`}
-                    data-testid=${this.currentConfiguration.testIds?.cancel ?? nothing}
-                    ?disabled=${disabled}
-                    type="button"
-                    @click=${this.#cancelUnlessBusy}
-                  >
-                    ${this.currentConfiguration.cancelLabel ?? this.text.cancel}
-                  </button>
-                `
-          }
-          <button
-            aria-disabled=${ifDefined(busy)}
-            class=${`${formClasses.button} ${formClasses.buttonPrimary}`}
-            data-testid=${this.currentConfiguration.testIds?.submit ?? nothing}
-            ?disabled=${disabled}
-            type="submit"
-          >
-            <!-- submittingLabel falls back to submitLabel, so a consumer that never sets it keeps
-                 the same label while in flight. -->
-            ${
-              this.submitting
-                ? (this.currentConfiguration.submittingLabel ??
-                  this.currentConfiguration.submitLabel)
-                : this.currentConfiguration.submitLabel
-            }
-          </button>
-        </div>
+        ${this.currentConfiguration.hideActions ? nothing : this.#actionsTemplate(disabled, busy)}
       </form>
     `;
+  }
+
+  #actionsTemplate(disabled: boolean, busy: 'true' | undefined): TemplateResult {
+    return html`<div class="flex flex-col gap-2 pt-4 @sb-md:flex-row @sb-md:justify-end">
+      ${
+        this.currentConfiguration.hideCancel
+          ? nothing
+          : html`
+              <button
+                aria-disabled=${ifDefined(busy)}
+                class=${`${formClasses.button} ${formClasses.buttonGhost}`}
+                data-testid=${this.currentConfiguration.testIds?.cancel ?? nothing}
+                ?disabled=${disabled}
+                type="button"
+                @click=${this.#cancelUnlessBusy}
+              >
+                ${this.currentConfiguration.cancelLabel ?? this.text.cancel}
+              </button>
+            `
+      }
+      <button
+        aria-disabled=${ifDefined(busy)}
+        class=${`${formClasses.button} ${formClasses.buttonPrimary}`}
+        data-testid=${this.currentConfiguration.testIds?.submit ?? nothing}
+        ?disabled=${disabled}
+        type="submit"
+      >
+        <!-- submittingLabel falls back to submitLabel, so a consumer that never sets it keeps
+             the same label while in flight. -->
+        ${
+          this.submitting
+            ? (this.currentConfiguration.submittingLabel ?? this.currentConfiguration.submitLabel)
+            : this.currentConfiguration.submitLabel
+        }
+      </button>
+    </div>`;
   }
 
   /** The id of a field's raw control, unique to this instance and a single token for any field
