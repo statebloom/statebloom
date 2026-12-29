@@ -131,7 +131,6 @@ describe('the graph of the root entry', () => {
       'src/messages.ts',
       'src/radio-group.ts',
       'src/reactive-controller.ts',
-      'src/reducer-signal.ts',
       'src/render-profiler.ts',
       'src/resizable.ts',
       'src/roving-tabindex-controller.ts',

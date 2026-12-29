@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
-import { effect, on, signal } from './signals.js';
+import { effect, signal, untrack } from './signals.js';
 import {
   DefineViewInvalidAttributeError,
   defineView,
@@ -507,14 +507,15 @@ describe('defineView — validated attribute-backed inputs', () => {
       props: { count: { default: 0, reflect: true } satisfies ViewPropDeclaration<number> },
       state: (inputs, host) => {
         host.addDisposer(
-          effect(
-            on(inputs.count, (count) => {
-              seen.push(count);
-              if (count <= 3 || left === 0) return;
-              left -= 1;
+          effect(() => {
+            const count = inputs.count();
+            seen.push(count);
+            if (count <= 3 || left === 0) return;
+            left -= 1;
+            untrack(() => {
               (host as unknown as { count: number }).count = 3;
-            })
-          )
+            });
+          })
         );
         return {};
       },
