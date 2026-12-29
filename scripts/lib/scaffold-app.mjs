@@ -144,7 +144,7 @@ class AppPage {
     await this.page.getByRole('navigation').getByRole('link', { name: link }).click();
     await this.page.getByRole('heading', { level: 1, name: heading }).waitFor();
     const { focus, title } = await this.page.evaluate(() => ({
-      focus: globalThis.document.activeElement.textContent.trim(),
+      focus: globalThis.document.activeElement?.textContent.trim(),
       title: globalThis.document.title,
     }));
     this.expect(focus === heading, `after the link ${link} the focus is on "${focus}"`);

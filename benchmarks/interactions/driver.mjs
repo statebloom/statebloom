@@ -77,14 +77,16 @@ export function buildPackages() {
 
 /** Builds the page with the Vite `plugins`, and serves it from this process. */
 export async function servePage(plugins = []) {
-  const { output } = await build({
-    configFile: false,
-    root: join(BENCHMARKS_DIR, 'interactions'),
-    logLevel: 'error',
-    plugins,
-    build: { write: false, target: 'esnext', chunkSizeWarningLimit: Infinity },
-    worker: { format: 'es' },
-  });
+  const { output } = /** @type {any} */ (
+    await build({
+      configFile: false,
+      root: join(BENCHMARKS_DIR, 'interactions'),
+      logLevel: 'error',
+      plugins,
+      build: { write: false, target: 'esnext', chunkSizeWarningLimit: Infinity },
+      worker: { format: 'es' },
+    })
+  );
   const files = Object.fromEntries(
     output.map((file) => [`/${file.fileName}`, file.type === 'chunk' ? file.code : file.source])
   );
@@ -190,7 +192,7 @@ export async function playScenario(id, { warmups, samples, deadlineMs = DEADLINE
         await session?.close();
         session = undefined;
       }
-      session ??= await openSession(id, served);
+      session ??= await openSession(id, /** @type {any} */ (served));
       const values = await playOnce(id, play, deadlineMs, session);
       if (play > warmups) taken.push(values);
     }

@@ -69,7 +69,7 @@ function factoriesOf(sourceFile) {
   for (const statement of sourceFile.statements) {
     if (!exported(statement)) continue;
     if (ts.isFunctionDeclaration(statement)) {
-      if (returnsTemplate(statement.type, sourceFile)) factories.push(statement.name.text);
+      if (returnsTemplate(statement.type, sourceFile)) factories.push(statement.name?.text);
     } else if (ts.isVariableStatement(statement)) {
       for (const { initializer, name, type } of statement.declarationList.declarations) {
         let value = initializer;

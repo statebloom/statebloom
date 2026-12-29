@@ -63,6 +63,7 @@ export const EXAMPLE_SOURCES = [
 function extractMarkedBlocks(text, repoRelativePath, fail) {
   const lines = text.split('\n');
   const found = new Map();
+  /** @type {{ id: string, startIdx: number } | null} */
   let open = null; // { id, startIdx }
   for (let i = 0; i < lines.length; i += 1) {
     const startMatch = lines[i].match(START_RE);

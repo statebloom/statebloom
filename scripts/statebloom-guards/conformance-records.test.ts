@@ -232,13 +232,13 @@ describe('the conformance gate of a release', () => {
     expect(untested('sr-reading', { approval: APPROVAL })).toEqual([]);
     const answered = (result: string) =>
       findings((_root, entries) =>
-        entries.flatMap((entry) =>
+        entries.flatMap((entry): Entry[] =>
           entry.check === '4.1.3'
             ? [
                 { ...entry, result: 'not-tested' },
                 { ...entry, method: 'human', result },
               ]
-            : entry
+            : [entry]
         )
       );
     expect(answered('pass')).toEqual([]);

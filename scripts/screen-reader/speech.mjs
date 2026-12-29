@@ -16,7 +16,11 @@ const PACE = { character: 50, lead: 30 };
 
 const speakingTime = (text) => PACE.lead + text.length * PACE.character;
 
-/** The whole words of a phrase that can have been spoken before it was cut off. */
+/**
+ * The whole words of a phrase that can have been spoken before it was cut off.
+ *
+ * @param {{ cut?: number | null, text: string }} phrase
+ */
 export function audible({ cut, text }) {
   if (typeof cut !== 'number') return text;
   const spoken = Math.max(0, Math.floor((cut - PACE.lead) / PACE.character));
@@ -189,6 +193,7 @@ export function timeVoiceOver(phrases, lines) {
   }
   const waiting = [];
   let j = 0;
+  /** @type {any} */
   let last = null;
   const leaveOut = () => {
     const { begun, stopped } = utterances[j];

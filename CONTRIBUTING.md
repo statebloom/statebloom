@@ -94,7 +94,7 @@ pnpm check
 ```
 
 `pnpm check` runs every CI gate that needs no browser or docs-site build: formatting (`fmt:check`),
-lint, the prose, generated-files, guard and disclosure checks, the guards' own tests, `pnpm test`
+lint, the types of the scripts (`check:types:scripts`), the prose, generated-files, guard and disclosure checks, the guards' own tests, `pnpm test`
 (which builds every package and example, then runs their tests) and the pack check. Please make
 sure it passes.
 CI also builds the docs site and runs the browser conformance checks (see the `check:*` and

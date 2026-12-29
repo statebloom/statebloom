@@ -221,7 +221,8 @@ function findText(sf) {
       return;
     }
     if (ts.isClassDeclaration(node)) {
-      const base = node.heritageClauses?.[0]?.types[0]?.expression?.getText(sf) ?? '';
+      const base =
+        /** @type {any} */ (node.heritageClauses?.[0]?.types[0])?.expression?.getText(sf) ?? '';
       if (/Error$/.test(base)) return;
     }
     if (ts.isNewExpression(node) && /Error$/.test(node.expression.getText(sf))) return;
@@ -296,7 +297,8 @@ function markersOf(sf) {
     const own = text.slice(lineStart, match.index).trim() === '';
     // A comment on a line of its own covers what follows it and any further comments.
     const after = own
-      ? match.index + /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/.exec(text.slice(match.index))[0].length
+      ? match.index +
+        /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/.exec(text.slice(match.index))?.[0].length
       : lineStart;
     return {
       end: own ? after : match.index,

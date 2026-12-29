@@ -84,7 +84,7 @@ export function normaliseSource(text, { keepLines = false } = {}) {
       } else if (
         ch === '/' &&
         (out === '' ||
-          BEFORE_REGEX.has(out.trimEnd().at(-1)) ||
+          BEFORE_REGEX.has(out.trimEnd().at(-1) ?? '') ||
           KEYWORD_BEFORE_REGEX.test(out.trimEnd().slice(-12)))
       ) {
         const end = endOfRegex(text, i);

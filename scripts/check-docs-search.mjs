@@ -88,7 +88,9 @@ const inPage = {
     [...globalThis.document.querySelectorAll('.search-results a')].map((link) =>
       link.getAttribute('href')
     ),
-  panelHidden: () => globalThis.document.querySelector('.search-panel')?.hidden ?? true,
+  panelHidden: () =>
+    /** @type {HTMLElement | null} */ (globalThis.document.querySelector('.search-panel'))
+      ?.hidden ?? true,
 };
 
 /** Press Tab from the top of `page` until the search box has focus; false when it never does. */
@@ -158,8 +160,8 @@ async function checkClicks(browser, baseUrl, failures) {
   if ((await search()) !== null) {
     await page.mouse.click(4, (page.viewportSize()?.height ?? 600) - 4);
     const state = await page.evaluate(() => ({
-      value: globalThis.document.querySelector('#docs-search-input').value,
-      hidden: globalThis.document.querySelector('.search-panel').hidden,
+      value: /** @type {any} */ (globalThis.document.querySelector('#docs-search-input')).value,
+      hidden: /** @type {any} */ (globalThis.document.querySelector('.search-panel')).hidden,
     }));
     if (state.value !== CLICK_QUERY || !state.hidden)
       fail(
@@ -180,6 +182,7 @@ async function checkFocus(browser, baseUrl, failures) {
   // The index is held back until focus has left, so the answer is late on any machine.
   for (const answer of ['results', 'error']) {
     const page = await context.newPage();
+    /** @type {PromiseWithResolvers<void>} */
     const { promise: released, resolve: release } = Promise.withResolvers();
     await page.route('**/pagefind/pagefind.js', async (route) => {
       await released;
@@ -192,11 +195,11 @@ async function checkFocus(browser, baseUrl, failures) {
     const isMacWebkit = engine === 'webkit' && process.platform === 'darwin';
     await page.keyboard.press(isMacWebkit ? 'Alt+Tab' : 'Tab');
     const hasLeft = await page.evaluate(
-      () => !globalThis.document.activeElement.closest('.search-form')
+      () => !globalThis.document.activeElement?.closest('.search-form')
     );
     release();
     const isShown = () =>
-      globalThis.document.querySelector('#docs-search-status').textContent !== '';
+      globalThis.document.querySelector('#docs-search-status')?.textContent !== '';
     await page.waitForFunction(isShown, null, { timeout: 10_000 });
     if (!hasLeft) fail('Tab from the search box did not leave the search.');
     else if (!(await page.evaluate(inPage.panelHidden)))
@@ -224,7 +227,7 @@ async function checkFocus(browser, baseUrl, failures) {
     });
     const focused = () =>
       page.evaluate(() => {
-        const { activeElement } = globalThis.document;
+        const activeElement = /** @type {Element} */ (globalThis.document.activeElement);
         return activeElement.getAttribute('href') ?? activeElement.id;
       });
     const before = failures.length;
@@ -347,9 +350,9 @@ async function checkPages(browser, baseUrl, policy, failures) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
     const state = await page.evaluate(() => ({
-      value: globalThis.document.querySelector('#docs-search-input').value,
+      value: /** @type {any} */ (globalThis.document.querySelector('#docs-search-input')).value,
       focus: globalThis.document.activeElement?.id,
-      hidden: globalThis.document.querySelector('.search-panel').hidden,
+      hidden: /** @type {any} */ (globalThis.document.querySelector('.search-panel')).hidden,
     }));
     if (state.value !== '' || state.focus !== 'docs-search-input' || !state.hidden)
       fail(
@@ -378,6 +381,7 @@ async function main() {
     ? wildcardPolicy(readFileSync(headersPath, 'utf8'))
     : undefined;
 
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const browsers = [];
   const closeAll = async () => {
@@ -393,7 +397,7 @@ async function main() {
   const failures = [];
   try {
     server = await startStaticServer(DIST_DIR, policy);
-    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     for (const engine of ENGINES) browsers.push(await launch(engine));
     await checkPages(browsers[0], baseUrl, policy, failures);
     for (const browser of browsers) {

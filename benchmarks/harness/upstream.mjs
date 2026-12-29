@@ -157,7 +157,7 @@ function freePort() {
     const probe = createServer();
     probe.once('error', reject);
     probe.listen(0, 'localhost', () => {
-      const { port } = probe.address();
+      const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address());
       probe.close(() => resolve(port));
     });
   });

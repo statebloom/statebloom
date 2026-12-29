@@ -29,11 +29,13 @@ export async function startPageServer(
   root,
   { evaluateTimeout = 15_000, loadTimeout = 60_000 } = {}
 ) {
+  /** @type {{ page: string } | null} */
   let page = null;
   let nextId = 0;
   const queue = [];
   const pending = new Map();
   let wake = () => {};
+  /** @type {(page: any) => void} */
   let onHello = () => {};
 
   const handlers = {
@@ -51,13 +53,15 @@ export async function startPageServer(
         return;
       }
       if (queue.length === 0) {
-        await new Promise((resolve) => {
-          const timer = setTimeout(resolve, POLL_MS);
-          wake = () => {
-            clearTimeout(timer);
-            resolve();
-          };
-        });
+        await /** @type {Promise<void>} */ (
+          new Promise((resolve) => {
+            const timer = setTimeout(resolve, POLL_MS);
+            wake = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          })
+        );
       }
       if (url.searchParams.get('page') !== page?.page || queue.length === 0) {
         response.writeHead(204).end();
@@ -89,6 +93,7 @@ export async function startPageServer(
         response.writeHead(403).end();
         return;
       }
+      /** @type {Buffer | string} */
       let body = await readFile(file);
       if (extname(file) === '.html') {
         body = body
@@ -106,7 +111,7 @@ export async function startPageServer(
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, '127.0.0.1', () => resolve(undefined));
   });
 
   const evaluate = (code, timeout = evaluateTimeout) =>
@@ -150,6 +155,6 @@ export async function startPageServer(
         clearTimeout(timer);
       }
     },
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`,
   };
 }
