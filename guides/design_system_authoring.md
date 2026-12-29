@@ -298,7 +298,7 @@ protected template() {
       ${formErrorSummary({
         id: 'task-form-errors',
         errors: this.fieldErrorEntries().map(({ field, message }) => ({
-          fieldId: field,
+          fieldId: `task-form-${field}`,
           label: this.fieldLabel(field),
           message,
         })),
