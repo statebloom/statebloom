@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/app-root.ts",
+    "find": "    this.put({ ...note, title });\n",
+    "replace": "",
+    "fails": "shows-a-write-at-once"
+  },
+  {
+    "file": "src/app-root.ts",
+    "find": "<div role=\"status\">",
+    "replace": "<div>",
+    "fails": "announces-the-conflict"
+  }
+]

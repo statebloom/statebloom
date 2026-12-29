@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/app-root.ts",
+    "find": "    window.addEventListener('popstate', () => void this.show());\n",
+    "replace": "",
+    "fails": "goes-back"
+  },
+  {
+    "file": "src/app-root.ts",
+    "find": "    this.renderRoot.querySelector('h1')?.focus();\n",
+    "replace": "",
+    "fails": "moves-focus-to-the-new-page"
+  }
+]

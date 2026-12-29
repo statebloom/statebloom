@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/ProfileForm.tsx",
+    "find": "profile.nickname || profile.name",
+    "replace": "profile.name",
+    "fails": "follows-what-the-user-types"
+  },
+  {
+    "file": "src/ProfileForm.tsx",
+    "find": "          hint=\"Shown to other people\"\n",
+    "replace": "",
+    "fails": "ties-the-hint-to-the-field"
+  }
+]

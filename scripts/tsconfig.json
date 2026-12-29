@@ -19,6 +19,8 @@
     "../**/node_modules",
     // The application under test, which benchmarks/tsconfig.json covers and the browser runs.
     "../benchmarks/statebloom",
-    "../benchmarks/interactions/src"
+    "../benchmarks/interactions/src",
+    // Projects of their own, which `eval:agents --check` type-checks with their stack.
+    "../benchmarks/agents/arms"
   ]
 }

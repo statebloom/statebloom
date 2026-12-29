@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "<li key={id}",
+    "replace": "<li key={index}",
+    "fails": "keeps-a-note-with-its-song"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "    (button ?? list.current?.querySelector('input') ?? heading.current)?.focus();\n",
+    "replace": "    button?.blur();\n",
+    "fails": "keeps-focus-when-a-song-goes"
+  }
+]

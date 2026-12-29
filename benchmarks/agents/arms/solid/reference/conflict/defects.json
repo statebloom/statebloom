@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "body: JSON.stringify({ revision: note.revision, title }),",
+    "replace": "body: JSON.stringify({ revision: 1, title }),",
+    "fails": "keeps-mine"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "<div role=\"status\">",
+    "replace": "<div>",
+    "fails": "announces-the-conflict"
+  }
+]

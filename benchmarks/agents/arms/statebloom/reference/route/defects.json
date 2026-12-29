@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/app.ts",
+    "find": "    navigator.subscribe(show);\n",
+    "replace": "",
+    "fails": "follows-a-link-without-a-new-document"
+  },
+  {
+    "file": "src/app.ts",
+    "find": "  transition.apply(location, { announcement: heading, title: `${heading} · Directory` });\n",
+    "replace": "  document.title = `${heading} · Directory`;\n",
+    "fails": "moves-focus-to-the-new-page"
+  }
+]
