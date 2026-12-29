@@ -57,6 +57,7 @@ beforeAll(async () => {
     'bin/statebloom-help.mjs',
     'dist/help-cli.js',
     'dist/diagnostic-registry.js',
+    'removed-exports.json',
   ]) {
     cpSync(join(VIEW, file), join(view, file));
   }

@@ -37,6 +37,11 @@ Write for the person upgrading. Say what changed in terms of public names, not h
 
 - A breaking change starts with `**Breaking:**`, names every affected identifier in backticks, and
   ends with a `Migration:` sentence saying what to change at the call site.
+- When a breaking change takes an export away or renames it, its entry says so in one of two forms:
+  ``Removed export: `oldName` from `@statebloom/view`.`` or
+  ``Renamed export: `oldName` from `@statebloom/view` to `newName` from `@statebloom/view`.`` The same change adds a
+  row for each to `packages/view/removed-exports.json`, with the version it ships in and the `Migration:` sentence of
+  the entry. `statebloom-help <oldName>` answers from that table (`pnpm run check:removed-exports`).
 - A deprecation starts with `**Deprecated:**` and names the replacement.
 - Cite the issue or pull request when there is one.
 

@@ -2,7 +2,7 @@
 // Node only: tests a command-line tool.
 import { describe, expect, it } from 'vitest';
 import { DIAGNOSTICS } from './diagnostic-registry.js';
-import { type ExportRecord, type HelpDocument, runHelp } from './help-cli.js';
+import { type ExportRecord, type HelpDocument, type RemovedExport, runHelp } from './help-cli.js';
 
 const EXPORTS: readonly ExportRecord[] = [
   {
@@ -108,6 +108,55 @@ describe('statebloom-help', () => {
       'RovingTabindexController  (class, from @statebloom/view/controllers)'
     );
     expect(result.out).not.toContain('signal  (function');
+  });
+
+  describe('for an export that a release removed', () => {
+    const removed: readonly RemovedExport[] = [
+      {
+        importPath: '@statebloom/view',
+        migration: 'Call `signal` with the initial value.',
+        name: 'createCell',
+        replacement: { importPath: '@statebloom/view', name: 'signal' },
+        version: '0.2.0',
+      },
+      {
+        importPath: '@statebloom/view/async',
+        migration: 'Write the three lines yourself.',
+        name: 'gone',
+        version: '0.3.0',
+      },
+    ];
+    const ask = (...argv: string[]) => {
+      const out: string[] = [];
+      const io = { err: (line: string) => out.push(line), out: (line: string) => out.push(line) };
+      return { code: runHelp(argv, io, EXPORTS, removed), out: out.join('\n') };
+    };
+
+    it('prints the version, the migration and the replacement', () => {
+      const { code, out } = ask('createCell');
+      expect(code).toBe(0);
+      expect(out).toContain('createCell  (not in @statebloom/view since @statebloom/view 0.2.0)');
+      expect(out).toContain('Migration: Call `signal` with the initial value.');
+      expect(out).toContain('function signal<T>(initial: T): Signal<T>');
+      expect(out).toContain("import { signal } from '@statebloom/view';");
+      expect(ask('gone').out).toContain('Nothing takes its place.');
+    });
+
+    it('prints the same with --json', () => {
+      const answer = JSON.parse(ask('--json', 'CREATECELL').out) as HelpDocument;
+      expect(answer).toMatchObject({
+        match: 'removed',
+        removed: [removed[0]],
+        exports: [EXPORTS[0]],
+      });
+    });
+
+    it('answers a name that exists again with the export', () => {
+      const again = [{ ...(removed[0] as RemovedExport), name: 'signal' }];
+      const out: string[] = [];
+      runHelp(['signal'], { err: () => {}, out: (line) => out.push(line) }, EXPORTS, again);
+      expect(out[0]).toBe('signal  (function, from @statebloom/view)');
+    });
   });
 
   describe('with --json', () => {

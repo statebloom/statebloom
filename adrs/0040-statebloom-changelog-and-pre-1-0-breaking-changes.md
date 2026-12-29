@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-04
 - Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
-  `pnpm release` refuses a pending changeset)
+  `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -89,6 +89,15 @@ breaking change they could not find in the changelog. The recorded shape is
 uses, read the installed packages' changelog sections newer than `--since`, and print the
 `**Breaking:**` and `**Deprecated:**` entries that name one of them. Rule 2 above already requires the
 identifiers such a command matches on, so the data exists before the command does.
+
+One table is inside this decision: `packages/view/removed-exports.json`, the exports that a release removed or
+renamed (#686). An agent that writes from its memory of an older version reads no changelog. `tsc` tells it that
+the export does not exist, and `statebloom-help <oldName>` then answers with the version, the replacement and the
+`Migration:` sentence. It adds no command, since `statebloom-help` exists, and no codemod, since it changes no
+file. The entry stays the source: it marks each such name with `Removed export:` or `Renamed export:`, the row is
+written in the same change, and `check:removed-exports` fails when an entry has no row or the two differ. The
+table is empty at 0.1.0. It differs from the manifest per release rejected below in that it is held to the changelog
+by that check.
 
 Alternatives:
 

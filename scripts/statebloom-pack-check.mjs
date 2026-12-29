@@ -77,7 +77,12 @@ const DOCS_BUNDLE_FILES = ['README.md', 'API.md'];
 // `statebloom-help` command reads offline. Not part of the global
 // `DOCS_BUNDLE_FILES`, because no other package ships one.
 const PACKAGE_EXTRA_DOCS = {
-  '@statebloom/view': ['AGENT_GUIDE.md', 'skills/statebloom/SKILL.md', 'help-exports.json'],
+  '@statebloom/view': [
+    'AGENT_GUIDE.md',
+    'skills/statebloom/SKILL.md',
+    'help-exports.json',
+    'removed-exports.json',
+  ],
 };
 
 // The two packages that register custom elements each ship a Custom Elements

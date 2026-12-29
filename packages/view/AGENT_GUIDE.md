@@ -4,7 +4,7 @@ This file ships inside the `@statebloom/view` package and matches the installed 
 
 It covers authoring rules that TypeScript does not catch, for quick reference while writing StateBloom code. For anything not covered here, see the canonical docs: https://docs.statebloom.dev/
 
-Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline.
+Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline. When `tsc` says that a StateBloom module does not export a name, ask for that name too: the command says which release removed or renamed it and what to use now.
 
 The package also ships a StateBloom skill for coding agents, with a reading order, a planning step, a map of what the framework already handles and a closing checklist: `skills/statebloom/SKILL.md` in the installed package.
 

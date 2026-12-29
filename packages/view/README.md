@@ -2005,12 +2005,14 @@ imports `AGENTS.md`, and a copy of the skill at `.claude/skills/statebloom/SKILL
 `npx --no statebloom-help --json <code|export>` and `--json --list` print one JSON document on stdout. The exit
 status is the same as without `--json`: 0 for a match, 1 for none, 2 for a usage error.
 
-- `match`: `exact` when a code or an export has that name, `description` when exports only mention the word,
-  `list` for `--list`, and `none`.
+- `match`: `exact` when a code or an export has that name, `removed` when a release removed or renamed it,
+  `description` when exports only mention the word, `list` for `--list`, and `none`.
 - `diagnostics`: `code`, `title`, `rewrite`, `url` and `name`, the name the code had before.
 - `exports`: `name`, `kind`, `importPath`, `signature`, `summary`, `docs` and, for a package with a core and
   advanced entries, `level`. A name on two entries has two records. A search of the descriptions gives at most
   five, and `omitted` says how many more there are.
+- `removed`: for a removed name its `importPath`, the first `version` without it, the `migration` sentence of the
+  changelog and the `replacement`, whose full record is in `exports`.
 - `suggestions`: up to five close names when nothing matched.
 - `query`: what was asked. `version`: `1`. It changes when a field is removed or changes its meaning.
 

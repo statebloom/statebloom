@@ -44,6 +44,8 @@ export function fixForCode(code: string, lookup: HelpLookup): string {
 // --- typecheck: tsc --------------------------------------------------------------------------
 
 const TSC_HINTS: Readonly<Record<string, string>> = {
+  TS2305:
+    'Import a name the module exports. For a StateBloom module, `npx --no statebloom-help <name>` says where the name is or what replaced it.',
   TS2304: 'Import or declare the name, or correct its spelling.',
   TS2307: 'Install the package, or correct the import path.',
   TS2322: 'Make the value and the declared type agree.',
@@ -51,6 +53,8 @@ const TSC_HINTS: Readonly<Record<string, string>> = {
   TS2345: 'Pass an argument of the parameter type, or widen the parameter.',
   TS2551: 'Use the property name the type declares (TypeScript suggests one above).',
   TS2552: 'Import or declare the name, or use the one TypeScript suggests.',
+  TS2724:
+    'Import the name TypeScript suggests. For a StateBloom module, `npx --no statebloom-help <name>` says where the name is or what replaced it.',
   TS6133: 'Remove the unused declaration, or use it.',
   TS7006: 'Give the parameter a type.',
 };

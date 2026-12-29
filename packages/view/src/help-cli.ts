@@ -2,7 +2,9 @@
 // with the package, with no network. The diagnostic half reads `diagnostic-registry.ts`, the same
 // module the dev checks print from, so it cannot drift from the messages. The export half reads
 // `help-exports.json`, written by `site/scripts/gen-api-reference.mjs` from the same declarations as
-// the API reference (one record per export of each package entry point and view subpath).
+// the API reference (one record per export of each package entry point and view subpath). The names that a
+// release removed are in `removed-exports.json`, which is written by hand with each breaking change and held to
+// the changelogs by `scripts/statebloom-guards/removed-exports.mjs`.
 //
 // Not exported from any package entry point; `bin/statebloom-help.mjs` is the one caller.
 
@@ -25,6 +27,19 @@ export interface ExportRecord {
   readonly signature: string;
   /** First paragraph of the doc comment; empty when there is none. */
   readonly summary: string;
+}
+
+/** An export that a release removed or renamed, as recorded in `removed-exports.json`. */
+export interface RemovedExport {
+  /** The module specifier that had it. */
+  readonly importPath: string;
+  /** The `Migration:` sentence of the changelog entry. */
+  readonly migration: string;
+  readonly name: string;
+  /** What to use now; absent when nothing takes its place. */
+  readonly replacement?: { readonly importPath: string; readonly name: string };
+  /** The first version of the package without it. */
+  readonly version: string;
 }
 
 /** Where the command writes. Injected so tests read the output without spawning a process. */
@@ -59,13 +74,15 @@ export interface HelpDocument {
   readonly exports: readonly ExportRecord[];
   /**
    * How the entries were found: by their `exact` name or code, in the `description` of an export, or as the
-   * `list` of all codes. `none` when there is no entry.
+   * `list` of all codes. `removed` when a release removed the name, and `none` when there is no entry.
    */
-  readonly match: 'description' | 'exact' | 'list' | 'none';
+  readonly match: 'description' | 'exact' | 'list' | 'none' | 'removed';
   /** How many more exports mention the word, when not all are in `exports`. */
   readonly omitted?: number;
   /** Absent for `--list`. */
   readonly query?: string;
+  /** For `removed`: what happened to the name. `exports` then has the replacements. */
+  readonly removed?: readonly RemovedExport[];
   /** Names of exports close to a query without a match. */
   readonly suggestions: readonly string[];
   /** Changes when a field is removed or changes its meaning. */
@@ -87,6 +104,11 @@ export function loadExportIndex(
   return parsed.exports;
 }
 
+/** Loads `removed-exports.json` next to the package root. */
+function loadRemovedExports(): readonly RemovedExport[] {
+  return JSON.parse(readFileSync(new URL('../removed-exports.json', import.meta.url), 'utf8'));
+}
+
 function printDiagnostic(entry: HelpDiagnostic, io: HelpIo): void {
   io.out(`${entry.code}  ${entry.title}`);
   io.out(`  Rewrite: ${entry.rewrite}`);
@@ -106,6 +128,17 @@ function printExport(record: ExportRecord, io: HelpIo): void {
     io.out(`  Level: advanced. ${root} itself does not export it.`);
   } else if (record.level === 'core') io.out('  Level: core.');
   io.out(`  Docs: ${record.docs}`);
+}
+
+function printRemoved(
+  { importPath, migration, name, replacement, version }: RemovedExport,
+  io: HelpIo
+) {
+  const pkg = importPath.split('/').slice(0, 2).join('/');
+  io.out(`${name}  (not in ${importPath} since ${pkg} ${version})`);
+  io.out(`  Migration: ${migration}`);
+  if (replacement === undefined) io.out('  Nothing takes its place.');
+  else io.out(`  Use ${replacement.name} from ${replacement.importPath}.`);
 }
 
 /** Levenshtein distance, case-insensitive. */
@@ -147,7 +180,11 @@ function diagnosticFacts({ code, name, rewrite, title, url }: DiagnosticEntry): 
 }
 
 /** The answer to `query`, or to `--list` without one. */
-function lookUp(query: string | undefined, index: readonly ExportRecord[]): HelpDocument {
+function lookUp(
+  query: string | undefined,
+  index: readonly ExportRecord[],
+  removedExports: readonly RemovedExport[]
+): HelpDocument {
   const nothing = { version: 1, diagnostics: [], exports: [], suggestions: [] } as const;
   if (query === undefined) {
     return { ...nothing, match: 'list', diagnostics: DIAGNOSTICS.map(diagnosticFacts) };
@@ -157,10 +194,23 @@ function lookUp(query: string | undefined, index: readonly ExportRecord[]): Help
     return { ...nothing, query, match: 'exact', diagnostics: [diagnosticFacts(diagnostic)] };
   }
   const needle = query.toLowerCase();
-  const exact = index.filter((record) => record.name === query);
-  const exports =
-    exact.length > 0 ? exact : index.filter((record) => record.name.toLowerCase() === needle);
+  /** The entries with this name, in the case given if there is one. */
+  const named = <T extends { readonly name: string }>(entries: readonly T[]): readonly T[] => {
+    const exact = entries.filter(({ name }) => name === query);
+    return exact.length > 0 ? exact : entries.filter(({ name }) => name.toLowerCase() === needle);
+  };
+  const exports = named(index);
   if (exports.length > 0) return { ...nothing, query, match: 'exact', exports };
+  const removed = named(removedExports);
+  if (removed.length > 0) {
+    const replacements = index.filter((record) =>
+      removed.some(
+        ({ replacement }) =>
+          replacement?.name === record.name && replacement.importPath === record.importPath
+      )
+    );
+    return { ...nothing, query, match: 'removed', removed, exports: replacements };
+  }
 
   // No export has that name: look the word up in the exports' descriptions ("listbox", "keyboard").
   const described = index.filter((record) => record.summary.toLowerCase().includes(needle));
@@ -178,7 +228,7 @@ function lookUp(query: string | undefined, index: readonly ExportRecord[]): Help
 }
 
 function printAnswer(answer: HelpDocument, io: HelpIo): void {
-  const { diagnostics, exports, match, omitted, query } = answer;
+  const { diagnostics, exports, match, omitted, query, removed = [] } = answer;
   if (match === 'list') {
     for (const entry of diagnostics) io.out(`${entry.code}  ${entry.title}`);
     return;
@@ -187,8 +237,9 @@ function printAnswer(answer: HelpDocument, io: HelpIo): void {
   if (match === 'description') {
     io.out(`No export is named "${query}". Exports whose description mentions it:`);
   }
+  for (const entry of removed) printRemoved(entry, io);
   exports.forEach((record, index) => {
-    if (index > 0 || match === 'description') io.out('');
+    if (index > 0 || match !== 'exact') io.out('');
     printExport(record, io);
   });
   if (omitted !== undefined) {
@@ -201,7 +252,8 @@ function printAnswer(answer: HelpDocument, io: HelpIo): void {
 export function runHelp(
   argv: readonly string[],
   io: HelpIo,
-  exports: readonly ExportRecord[] | undefined
+  exports: readonly ExportRecord[] | undefined,
+  removedExports: readonly RemovedExport[] = []
 ): number {
   const json = argv.includes('--json');
   const [query, ...extra] = argv.filter((arg) => arg !== '--json');
@@ -214,7 +266,7 @@ export function runHelp(
     return 2;
   }
 
-  const answer = lookUp(query === '--list' ? undefined : query, exports ?? []);
+  const answer = lookUp(query === '--list' ? undefined : query, exports ?? [], removedExports);
   if (json) io.out(JSON.stringify(answer, null, 2));
   if (answer.match !== 'none') {
     if (!json) printAnswer(answer, io);
@@ -245,6 +297,7 @@ export function runHelpCli(argv: readonly string[]): number {
         process.stdout.write(`${line}\n`);
       },
     },
-    loadExportIndex()
+    loadExportIndex(),
+    loadRemovedExports()
   );
 }
