@@ -520,6 +520,45 @@ status is the same as without it. After a usage error stdout is empty.
 `@statebloom/testing` is not installed it stops instead of looking the name up on the registry:
 `statebloom-verify` is a command inside `@statebloom/testing` and has no package of its own.
 
+## What changed in the elements: `statebloom-contract`
+
+```bash
+npx --no statebloom-contract                          # the elements of the app, from its root
+npx --no -- statebloom-contract --base origin/main    # what changed since the branch began
+```
+
+The command lists the attributes, properties and events of each `defineView` element in `src/`, for a person who
+reviews a change. With `--base` it lists what changed since the working tree branched off from that git ref:
+
+```
+my-field
+  + attribute size: number, default 4
+  + property size: number, default 4
+  - event save: CustomEvent<string>
+- my-old: removed
+
+statebloom-contract: 1 element, 4 changes since origin/main (3f2c9a1b), 2 removed
+```
+
+With `--fail-on-removed` it exits 1 when a tag, attribute, property or event is gone. It exits 2 for a usage error or a
+base that git does not have, and 0 otherwise.
+
+It reads the source with the app's own TypeScript, 5.9 or later, and builds nothing. An entry has to be a literal, or a
+constant that the file declares or imports by a relative path. What it cannot read, such as a tag built at run time, it
+lists at the end, because a change there does not show. Types are compared as text: when `Task` in
+`CustomEvent<Task>` gains a field, the event is reported as unchanged.
+
+`--json` prints one document:
+
+- `version` is 1. It changes when a field is removed or changes its meaning.
+- `ok` is `false` only when `--fail-on-removed` found a removal.
+- `elements` has each element with its `tag`, `file`, `line`, `attributes`, `properties` and `events`. An attribute or
+  property has a `type` and a `default` where they could be read.
+- `unread` has what could not be read, as `file`, `line`, `message` and `fix`.
+- With `--base`, `base` has the `ref` and the `commit` that was compared, and `changes` has one entry per change:
+  `change` (`added`, `changed` or `removed`), `kind` (`element`, `attribute`, `property` or `event`), `tag`, `name`, and
+  `before` and `after` as text.
+
 ## Testing this package
 
 ```bash
