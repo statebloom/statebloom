@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.
 
 <!-- /generated:definition -->
 

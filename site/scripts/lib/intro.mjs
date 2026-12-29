@@ -22,7 +22,7 @@ import { exampleFromText } from './doc-examples.mjs';
 
 export const HOME_TITLE = 'StateBloom helps you build interfaces using web standards';
 
-export const DEFINITION = `${HOME_TITLE}. Ready-made components can be used alone or inside React, Vue, and other frameworks.`;
+export const DEFINITION = `${HOME_TITLE}. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.`;
 
 /** Repository-relative sources the intro reads. */
 export const COUNTER_SOURCE = 'examples/devtools-demo/src/hello-counter.ts';
