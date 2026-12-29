@@ -18,8 +18,8 @@ import {
   PACKAGES,
   packPackages,
   repoRoot,
-  runInherit,
 } from './lib/create-local.mjs';
+import { runInherit } from './lib/run.mjs';
 import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 
 const CLI = join(repoRoot, 'packages/create-statebloom/bin/create-statebloom.mjs');

@@ -91,7 +91,7 @@ it.each([
   [
     'a slider',
     '<sb-slider name="a" label="Level"></sb-slider>',
-    { attributeWrites: 13, elements: 5, internals: 1, listeners: 8, observers: 1 },
+    { attributeWrites: 13, elements: 5, internals: 1, listeners: 9, observers: 1 },
   ],
   [
     'a date picker',

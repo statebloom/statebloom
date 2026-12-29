@@ -15,6 +15,7 @@ const { scripts } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'ut
 const NOT_LOCAL: Readonly<Record<string, string>> = {
   'check:benchmark-counts': 'a browser',
   'check:create-statebloom-nobuild': 'a browser',
+  'check:docs-playground': 'a browser and the built docs site',
   'check:docs-reflow': 'a browser and the built docs site',
   'check:docs-search': 'a browser and the built docs site',
   'check:docs-site-build-output': 'the built docs site',
@@ -23,6 +24,7 @@ const NOT_LOCAL: Readonly<Record<string, string>> = {
   'check:gallery': 'a browser',
   'check:island': 'a browser',
   'check:native-upgrade': 'a browser',
+  'check:ssr-interop': 'a browser',
   'check:types:site': 'the dependencies and generated pages of the docs site',
   'check:usage-samples': 'a browser',
 };

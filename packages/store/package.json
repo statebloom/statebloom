@@ -44,6 +44,10 @@
     "./internal": {
       "types": "./dist/internal.d.ts",
       "default": "./dist/internal.js"
+    },
+    "./internal/inspect": {
+      "types": "./dist/inspect.d.ts",
+      "default": "./dist/inspect.js"
     }
   },
   "scripts": {

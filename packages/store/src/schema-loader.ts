@@ -41,8 +41,9 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  *
  * The library creates its own tables: `intents` (the log of the writes made on this page) and, while a
  * large snapshot is applied, `statebloom_staged_rows`. A `sql` that declares one of them is
- * refused with `ClientSchemaError`, and so is a name in `entities` that `sql` does not define, and a
- * parent table that `entities` does not name.
+ * refused with `ClientSchemaError`, and so is a schema-qualified `CREATE TABLE` (write the bare
+ * name), a name in `entities` that `sql` does not define, and a parent table that `entities` does not
+ * name.
  *
  * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
  * `Table` is then those names, and `emit` takes no other. The page needs only that type:
@@ -141,7 +142,18 @@ export function definedTables(schema: ClientSchema): string[] {
  */
 function checkSchema(schema: ClientSchema): void {
   const statements = splitSchemaBlocks(schema.sql).join('\n');
-  const declared = [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))].map(tableName);
+  const matches = [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))];
+  // A match followed by a dot named the schema, not the table.
+  const qualified = matches.find((match) =>
+    /^\s*\./.test(match.input.slice(match.index + match[0].length))
+  );
+  if (qualified !== undefined) {
+    throw new ClientSchemaError(
+      `[store] the schema qualifies a table with "${tableName(qualified)}": write the bare table ` +
+        'name in CREATE TABLE'
+    );
+  }
+  const declared = matches.map(tableName);
   const reserved = LIBRARY_TABLES.filter((table) => declared.includes(table));
   if (reserved.length > 0) {
     throw new ClientSchemaError(

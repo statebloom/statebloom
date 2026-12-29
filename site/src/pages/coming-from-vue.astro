@@ -182,12 +182,12 @@ const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-int
   </p>
 
   <p>
-    A check in this repository builds a page with Nuxt and load it in Chromium, Firefox and WebKit
+    A check in this repository builds pages with Next and Astro and loads them in Chromium, Firefox and WebKit
     (<a href={publicSourceUrl('examples/framework-interop-ssr', { tree: true })}><code>framework-interop-ssr</code></a>). The server writes an
     <code>sb-input</code> around an authored input, an <code>sb-button</code> around an authored
     button and an <code>sb-pagination</code>, each with <code>defer-hydration</code>. The check types
     before any script runs, then verifies that hydration reports nothing, that the text and the
-    server's attributes stay, and that events reach the framework. Importing the element modules on
+    server's attributes stay, and that events reach the framework. Nuxt is not checked. Importing the element modules on
     the server works.
   </p>
 

@@ -1,6 +1,4 @@
 .next/
-.nuxt/
-.output/
 .astro/
 out/
 dist/

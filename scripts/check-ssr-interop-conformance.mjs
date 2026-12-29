@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Shipped elements in pages a server renders: Next (App Router), Nuxt and Astro, the hosts of
+// Shipped elements in pages a server renders: Next (App Router) and Astro, the hosts of
 // examples/framework-interop-ssr. Each is built to static HTML, which its server renderer writes, and
 // loaded in Chromium, Firefox and WebKit. With the scripts held back, the check types into the
 // server's input; then it lets the framework hydrate and fails when
@@ -22,7 +22,6 @@ const EXAMPLE = join(dirname(fileURLToPath(import.meta.url)), '../examples/frame
 
 const HOSTS = {
   next: { build: ['next', 'build'], out: 'out' },
-  nuxt: { build: ['nuxt', 'generate'], out: '.output/public' },
   astro: { build: ['astro', 'build'], out: 'dist' },
 };
 

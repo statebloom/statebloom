@@ -22,4 +22,5 @@
 #      per project.
 #   3. A row hides its advisory only for the named project. Active rows print on every run.
 #
-# There are no rows today.
+GHSA-42h4-gpjh-8xhf	workspace	2027-01-31	domutils 3 reached only through astro's svgo in the private SSR interop example, a build of our own markup; fixed only in 4.x, which css-select 6 does not accept
+GHSA-67qx-9g9r-35qr	workspace	2027-01-31	domutils 3 reached only through astro's svgo in the private SSR interop example, a build of our own markup; fixed only in 4.x, which css-select 6 does not accept
