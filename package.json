@@ -67,10 +67,11 @@
     "conformance:probe": "node scripts/conformance/probe.mjs",
     "conformance:record": "node scripts/conformance/record-human.mjs",
     "check:imports": "node scripts/disclosure/check-imports.mjs .",
-    "build:site": "pnpm --filter gallery... run build && npm --prefix site run sync:gallery && node scripts/check-statebloom-generated.mjs --write && npm --prefix site run gen:designer-docs && npm --prefix site run gen:components && npm --prefix site run gen:conformance && npm --prefix site run build && npm --prefix site run gen:md-mirrors && npm --prefix site run gen:llms-full",
+    "build:site": "pnpm --filter gallery... run build && npm --prefix site run sync:gallery && node scripts/check-statebloom-generated.mjs --write && npm --prefix site run gen:designer-docs && npm --prefix site run gen:components && npm --prefix site run gen:conformance && node site/scripts/gen-playground.mjs && npm --prefix site run build && npm --prefix site run gen:md-mirrors && npm --prefix site run gen:llms-full",
     "check:docs-site-build-output": "node scripts/statebloom-guards/docs-site-build-output.mjs",
     "check:docs-search": "node scripts/check-docs-search.mjs",
     "check:docs-reflow": "node scripts/check-docs-reflow.mjs",
+    "check:docs-playground": "node scripts/check-docs-playground.mjs",
     "test:guards": "vitest run --config scripts/statebloom-guards/vitest.config.ts",
     "test:site": "vitest run --config scripts/statebloom-guards/vitest.site.config.ts"
   },
