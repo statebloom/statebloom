@@ -277,7 +277,9 @@ const createCore = createStoreCore({
           headers: { authorization: `Bearer ${auth.token}`, 'content-type': 'application/json' },
           method,
         });
-        return { body: await response.json(), status: response.status };
+        const { status } = response;
+        // A 204, the answer to a delete, has no body to parse.
+        return { body: status === 204 ? undefined : await response.json(), status };
       },
       workspaceId: session.workspaceId,
     }),
@@ -547,14 +549,15 @@ the rules it has to keep. `expectStoreCore` of `@statebloom/testing` checks them
 
 ```ts
 // store-core.test.ts
-import { expectStoreCore } from '@statebloom/testing';
+import { expectStoreCore, scriptedSubmitPort } from '@statebloom/testing';
 import { it } from 'vitest';
-import { createCore } from './store-core.js'; // yours: (emit) => StoreCore
+import { createCore } from './store-core.js'; // yours: (emit, submit) => StoreCore
 
 const workspaceId = '7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b';
 
-it('keeps the rules of a store core', () =>
-  expectStoreCore(createCore, {
+it('keeps the rules of a store core', () => {
+  const submit = scriptedSubmitPort<{ title: string }>(); // in place of your server
+  return expectStoreCore((emit) => createCore(emit, submit), {
     boot: { userId: 'user-1', workspaceId },
     // A write and a synced batch that each change the projection's window.
     emit: {
@@ -568,6 +571,7 @@ it('keeps the rules of a store core', () =>
       ts: 1,
     },
     projection: { name: 'notes', params: { limit: 10 } },
+    submit,
     sync: {
       changes: [
         {
@@ -582,12 +586,14 @@ it('keeps the rules of a store core', () =>
       ],
       table: 'notes',
     },
-  }));
+  });
+});
 ```
 
 It throws an error that lists every rule the core breaks. It checks that a `setAuth` for another user or
-workspace is refused, and that a `flush` with no write to send is answered. It does not test a `flush`
-that sends a write, whose answer waits for a server.
+workspace is refused. It asks for a `flush` with no write to send, and for one that sends the write of `emit`:
+the core serves a read while the server is slow, and answers the `flush` once the server has. So let
+`createCore` take the submit port, and give it `submit`.
 
 What the two lanes of `runStoreCore` may do to your core:
 
@@ -1060,7 +1066,10 @@ store.
 
 ### The server is bring-your-own
 
-The package ships no server, no wire format and no transport. The application supplies:
+The package ships no server, no wire format and no transport. `expectSyncServer` of `@statebloom/testing`
+runs your server through the rules of this section: see [Check your server](#check-your-server).
+[`examples/reference-server`](../../examples/reference-server) is a small server that keeps them, over SQLite
+and HTTP, and its README names the code for each. The application supplies:
 
 - `IntentSubmitPort.submit(intent, signal)` (`intent/coordinator.ts`), which sends one write and returns
   `ack`, `reject`, `conflict` or `retry`. An `ack` states with `rebaseSiblings` whether its
@@ -1102,6 +1111,51 @@ The package ships no server, no wire format and no transport. The application su
   write is judged as new: a create is refused as a duplicate key and listed as a reject, and an edit
   conflicts with the revision it produced itself. A delete leaves no row to remember it by, which is one more
   reason to accept the delete of a row that is gone.
+
+#### Check your server
+
+`expectSyncServer` takes the two adapters your application gives the store, the submit port and the sync
+source, and runs one case for each rule. It needs neither a browser nor PGlite. Point it at a server that
+runs, on data of its own, since it leaves the rows it creates:
+
+```ts
+// server.test.ts
+import { expectSyncServer } from '@statebloom/testing';
+import { it } from 'vitest';
+import { source, submit, workspaceId } from './adapters.js'; // yours, signed in as a test user
+
+it('keeps the rules of a sync server', () =>
+  expectSyncServer({
+    create: (n) => ({ title: `Note ${n}`, workspace_id: workspaceId }),
+    source,
+    submit,
+    table: 'notes',
+    update: (n) => ({ title: `Edit ${n}` }),
+  }));
+```
+
+It prints each case with its rule and what the server did, and throws the same report when a rule is broken.
+
+| Case                      | Rule                                                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `revision-from-1`         | The revision of a row starts at 1.                                                                                                                                          |
+| `revision-reported`       | The answer to a write has the revision it produced.                                                                                                                         |
+| `stale-write`             | A write whose expected revision is stale is a conflict that holds the current row, also when two arrive at once.                                                            |
+| `repeat-accepted`         | An accepted `intent_id` is accepted again and applied once, also when both are under way at once.                                                                           |
+| `repeat-conflicting`      | A conflicting `intent_id` is a conflict again, with the row as it is now.                                                                                                   |
+| `refusal-commits-nothing` | A refused write changed nothing. The case creates a row that exists.                                                                                                        |
+| `delete-accepted`         | A delete is accepted, with a 204 or a revision, and accepted again.                                                                                                         |
+| `delete-stale`            | A delete whose expected revision is stale is a conflict, and the row stays.                                                                                                 |
+| `delete-of-a-gone-row`    | The delete of a row that is already gone is accepted. A 404 is a refusal.                                                                                                   |
+| `feed-changes`            | The feed delivers each change, at the revision the answer had.                                                                                                              |
+| `feed-deletes`            | The feed delivers a deleted row as a `delete`, or as a newer version of the row.                                                                                            |
+| `snapshot-complete`       | The rows of a snapshot follow its `reset`, and one `snapshot-end` follows them.                                                                                             |
+| `snapshot-first`          | The changes made since the snapshot was taken follow its `snapshot-end`, and none is lost. The case writes while the feed opens, so a server that loses few may pass a run. |
+
+Four rules stay with you, since no answer of a server shows whether it keeps them. The report lists them:
+how long an `intent_id` is remembered, that it is recorded in the transaction of its write, that a server
+which may have committed never answers with a refusal, and that conflicts and the feed hold only rows the
+user may read. For an application without deletes, `deletes: false` moves their cases to that list.
 
 ### While the connection is down
 
@@ -1309,8 +1363,7 @@ turns it off.
 - The package does not detect connectivity.
 - Writes are not guaranteed to be idempotent by the package; that depends on the server's handling of
   `intent_id`.
-- No server is provided, so there is no reference implementation of the revision check in this
-  package.
+- The package has no server. `examples/reference-server` is one to read, for a single process.
 - A confirmed create whose row a snapshot omits is collected only when the feed sends
   `snapshot-end` and the snapshot started after the sink was created. Without the marker, it keeps
   showing until a `delete` for it arrives, its workspace is evicted or the store closes. A create the
@@ -1324,7 +1377,8 @@ registry.
 
 - **Tests.** `pnpm --filter @statebloom/store test` runs the suites of the package: the write path, sync,
   eviction and the store core over a real PGlite database, the history of `createLocalStore` under random
-  sequences of writes, and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
+  sequences of writes, six invariants of the store core under random sequences of writes, answers, sync
+  batches, revocations and failing statements (`store-invariants.property.test.ts`), and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
   [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three
   browsers.
 - **Use.** No application outside this project has adopted it, and the API has not been through a public

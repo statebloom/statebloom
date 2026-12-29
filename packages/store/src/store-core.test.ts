@@ -1,7 +1,7 @@
 // The default store core over a real engine: what it answers, which queries it runs again, and what it
 // derives from its map of tables.
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
-import { expectStoreCore } from '@statebloom/testing';
+import { expectStoreCore, scriptedSubmitPort } from '@statebloom/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryBuilder } from './client-db.js';
 import { compileTables, type StoreTables } from './core-tables.js';
@@ -251,15 +251,21 @@ describe('createStoreCore', () => {
       sync: { changes: [row(2, 'synced')], table: 'notes' },
     };
     const checked = (
-      change: (event: StoreEvent, asked: StoreRequest['kind'] | undefined) => StoreEvent | undefined
-    ) =>
-      expectStoreCore(
+      change: (
+        event: StoreEvent,
+        asked: StoreRequest['kind'] | undefined
+      ) => StoreEvent | undefined,
+      handles: (req: StoreRequest, handle: StoreCore['handle']) => Promise<void> = (req, handle) =>
+        handle(req)
+    ) => {
+      const submit = scriptedSubmitPort<Note>();
+      return expectStoreCore(
         (emit) => {
           const kinds = new Map<string | undefined, StoreRequest['kind']>();
           const core = createStoreCore<Note, 'notes'>({
             projections: projectionsCounting({}),
             schema: SCHEMA,
-            submit: () => ({ submit: () => new Promise(() => {}) }),
+            submit: () => submit,
             tables: TABLES,
           })((event) => {
             const told = change(event, kinds.get(event.requestId));
@@ -269,12 +275,13 @@ describe('createStoreCore', () => {
             handle(req) {
               const asked = req as StoreRequest;
               kinds.set(asked.requestId, asked.kind);
-              return core.handle(asked);
+              return handles(asked, core.handle);
             },
           };
         },
-        { ...samples, timeoutMs: 200 }
+        { ...samples, submit, timeoutMs: 200 }
       );
+    };
 
     await checked((event) => event);
     // A core that names no request, and one that reads a subscription only when asked.
@@ -312,7 +319,31 @@ describe('createStoreCore', () => {
       checked((event, asked) =>
         asked === 'flush' && event.kind === 'answered' ? undefined : event
       )
-    ).rejects.toThrow(/handle:\n- `flush` is answered with an `answered` event[^-]*$/);
+    ).rejects.toThrow(
+      /handle:\n- `flush` is answered with an `answered` event[^\n]*\n- a `flush` that sent a write is answered[^\n]*$/
+    );
+    // One that answers a flush and sends nothing, and one that serves nobody until the server has answered.
+    await expect(
+      checked(
+        (event) => event,
+        (req, handle) =>
+          handle(req.kind === 'flush' ? { ...req, kind: 'unsubscribe', subscriptionId: '-' } : req)
+      )
+    ).rejects.toThrow(/handle:\n- a `flush` sends the writes the server has not answered$/);
+    const flushed = Promise.withResolvers<void>();
+    let flushes = 0;
+    await expect(
+      checked(
+        (event, asked) => {
+          if (asked === 'flush' && (flushes += 1) === 2) flushed.resolve();
+          return event;
+        },
+        async (req, handle) => {
+          if (req.kind === 'inspect') await flushed.promise;
+          await handle(req);
+        }
+      )
+    ).rejects.toThrow(/handle:\n- a read is answered while a `flush` waits for the server$/);
     await expect(
       checked((event, asked) =>
         asked === 'setAuth' && event.kind === 'error'
@@ -330,13 +361,14 @@ describe('createStoreCore', () => {
       StoreRequest,
       { kind: 'emit' }
     >;
+    const submit = scriptedSubmitPort<Note>();
     const answersTheLast = expectStoreCore(
       (emit) => {
         let last: string | undefined;
         const core = createStoreCore<Note, 'notes'>({
           projections: projectionsCounting({}),
           schema: SCHEMA,
-          submit: () => ({ submit: () => new Promise(() => {}) }),
+          submit: () => submit,
           tables: TABLES,
         })((event) => {
           const isAnswer = event.requestId !== undefined && last !== undefined;
@@ -353,12 +385,13 @@ describe('createStoreCore', () => {
         boot: { userId: 'user-a', workspaceId: WS },
         emit: spec,
         projection: { name: 'notes' },
+        submit,
         sync: { changes: [row(2, 'synced')], table: 'notes' },
         timeoutMs: 200,
       }
     );
     await expect(answersTheLast).rejects.toThrow(
-      /handle:\n- a write asked for while a `sync` is handled, and the `sync`, are each answered$/
+      /handle:\n- a write asked for while a `sync` is handled, and the `sync`, are each answered\n- a `flush` that sent a write is answered [^\n]*$/
     );
   });
 

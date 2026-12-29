@@ -319,6 +319,30 @@ importers:
         specifier: workspace:*
         version: link:../../packages/view
     devDependencies:
+      '@statebloom/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+
+  examples/reference-server:
+    devDependencies:
+      '@statebloom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@statebloom/store':
+        specifier: workspace:*
+        version: link:../../packages/store
+      '@statebloom/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.11
+      reference-consumer:
+        specifier: workspace:*
+        version: link:../reference-consumer
       typescript:
         specifier: ^7.1.2
         version: 7.1.2

@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "declaration": true,
+    "declarationMap": true,
+    "composite": true,
+    "noEmit": false,
+    // `node src/main.ts` runs the source as it is, so imports name the `.ts` file.
+    "erasableSyntaxOnly": true,
+    "rewriteRelativeImportExtensions": true,
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "types": ["node"]
+  },
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/store" },
+    { "path": "../../packages/testing" },
+    { "path": "../reference-consumer" }
+  ],
+  "include": ["src/**/*"]
+}
