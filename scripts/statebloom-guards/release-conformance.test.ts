@@ -1,5 +1,5 @@
-// `pnpm release` and the conformance records: a real publish refuses while an entry is stale or
-// missing, and a dry run reports it and goes on. The release script runs as a process in a small
+// `pnpm release` and the two gates it reads files for: a real publish refuses while a conformance entry
+// is stale or missing, or a changeset is pending, and a dry run reports either and goes on. The release script runs as a process in a small
 // repository, with a `pnpm` that does nothing.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync } from 'node:fs';
@@ -34,7 +34,7 @@ function release(root: string, ...args: string[]) {
   for (const { dir } of readWorkspaceManifests(REPO_ROOT).values()) {
     cpSync(join(REPO_ROOT, dir, 'package.json'), join(root, dir, 'package.json'));
   }
-  // The release also reads the starter's templates and the pending changesets: here, none.
+  // The release also reads the starter's templates and the pending changesets (the test's, if any).
   for (const dir of ['template', 'template-app']) {
     const path = join('packages/create-statebloom', dir);
     cpSync(join(REPO_ROOT, path), join(root, path), {
@@ -93,5 +93,34 @@ describe('the conformance step of a release', () => {
     expect(status, out).toBe(0);
     expect(out).toContain(`dry run passed for ${PUBLIC_PACKAGES.length} packages`);
     expect(out).toContain(FINDING);
+  });
+});
+
+describe('the changesets step of a release', () => {
+  function withChangeset(): string {
+    const root = withRecord(false);
+    write(
+      root,
+      '.changeset/tone.md',
+      "---\n'@statebloom/ui': minor\ncreate-statebloom: patch\n---\n\nA tone.\n"
+    );
+    return root;
+  }
+
+  it.each([[[]], [['--pack-only', 'out']], [['--publish-packed', 'out']]])(
+    'refuses %j while a changeset is pending, before anything is built',
+    (args) => {
+      const { out, status } = release(withChangeset(), ...args);
+      expect(status).toBe(1);
+      expect(out).toContain('FAILED at step "changesets"');
+      expect(out).toContain('1 changeset is pending in .changeset/ (tone.md)');
+      expect(out).not.toContain('pack:check');
+    }
+  );
+
+  it('reports it in a dry run without failing', () => {
+    const { out, status } = release(withChangeset(), '--dry-run');
+    expect(status, out).toBe(0);
+    expect(out).toContain('1 changeset is pending');
   });
 });

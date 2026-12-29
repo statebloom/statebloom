@@ -386,6 +386,23 @@ export function publishSourceFindings(env, publicRepo = PUBLIC_REPO) {
 }
 
 /**
+ * The changeset gate of a real publish: nothing is pending. `changeset version` consumes every
+ * changeset, so one that is left means the manifests hold the versions of before that change.
+ *
+ * @param {readonly string[]} files The changeset files of `.changeset/`.
+ * @returns {string[]}
+ */
+export function pendingChangesetFindings(files) {
+  if (files.length === 0) return [];
+  const count = files.length === 1 ? '1 changeset is' : `${files.length} changesets are`;
+  return [
+    `${count} pending in .changeset/ (${files[0]}${files.length > 1 ? ', …' : ''}). Before the first ` +
+      'publish, delete them: 0.1.0 has no earlier version to describe a change from. Before a later one, ' +
+      'run `pnpm run version-packages` and commit the result (CONTRIBUTING.md, "Releasing").',
+  ];
+}
+
+/**
  * `order` is a build order: every workspace package a member names in any dependency field
  * (`devDependencies` included) comes earlier in `order`.
  *
