@@ -39,7 +39,7 @@ describe('syncStatus: what it shows', () => {
     const line = show({ pending: 0 });
     expect(line.dataset.phase).toBe('synced');
     expect(line.textContent?.trim()).toBe('');
-    expect(line.className).toContain('min-h-5');
+    expect(line.className).toContain('sb:min-h-5');
   });
 
   it('shows the number of writes on their way', () => {
@@ -83,7 +83,7 @@ describe('syncStatus: what it shows', () => {
 
   it('keeps the same height class in every phase', () => {
     for (const phase of ['offline', 'retrying', 'saving', 'stalled', 'synced'] as const) {
-      expect(syncStatusClass(phase)).toContain('min-h-5');
+      expect(syncStatusClass(phase)).toContain('sb:min-h-5');
     }
   });
 });

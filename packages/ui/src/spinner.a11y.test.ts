@@ -25,7 +25,7 @@ describe('spinner — semantics', () => {
     expect(el.getAttribute('role')).toBe('status');
     expect(el.textContent?.trim()).toBe('Loading');
     const text = el.querySelector('span');
-    expect(text?.className).toContain('sr-only');
+    expect(text?.className).toContain('sb:sr-only');
     // The name lives in the content, so there is no second, competing `aria-label`.
     expect(el.hasAttribute('aria-label')).toBe(false);
   });
@@ -105,14 +105,14 @@ describe('spinner — announcement', () => {
 describe('spinnerClass — size mapping (bridged @theme utilities only)', () => {
   it('defaults to the md (32px) size', () => {
     const cls = spinnerClass({});
-    expect(cls).toContain('h-8 w-8');
-    expect(cls).toContain('animate-spin');
-    expect(cls).toContain('border-accent-strong');
+    expect(cls).toContain('sb:h-8 sb:w-8');
+    expect(cls).toContain('sb:animate-spin');
+    expect(cls).toContain('sb:border-accent-strong');
   });
 
   it('maps each size to its dimensions', () => {
-    expect(spinnerClass({ size: 'sm' })).toContain('h-4 w-4');
-    expect(spinnerClass({ size: 'lg' })).toContain('h-12 w-12');
+    expect(spinnerClass({ size: 'sm' })).toContain('sb:h-4 sb:w-4');
+    expect(spinnerClass({ size: 'lg' })).toContain('sb:h-12 sb:w-12');
   });
 
   it('appends escape-hatch class last', () => {

@@ -71,31 +71,31 @@ describe('drawer() a11y', () => {
     it('inline-start: logical start inset, full height, end-rounded (mirrors under RTL for free)', () => {
       openDrawerShape({ placement: 'inline-start' });
       const el = dialogOf();
-      expect(el.className).toContain('inset-y-0');
-      expect(el.className).toContain('start-0');
-      expect(el.className).toContain('h-full');
-      expect(el.className).toContain('rounded-e-surface');
-      expect(el.className).not.toContain('end-0');
-      expect(el.className).not.toContain('m-auto');
+      expect(el.className).toContain('sb:inset-y-0');
+      expect(el.className).toContain('sb:start-0');
+      expect(el.className).toContain('sb:h-full');
+      expect(el.className).toContain('sb:rounded-e-surface');
+      expect(el.className).not.toContain('sb:end-0');
+      expect(el.className).not.toContain('sb:m-auto');
     });
 
     it('inline-end: logical end inset, full height, start-rounded', () => {
       openDrawerShape({ placement: 'inline-end' });
       const el = dialogOf();
-      expect(el.className).toContain('inset-y-0');
-      expect(el.className).toContain('end-0');
-      expect(el.className).toContain('h-full');
-      expect(el.className).toContain('rounded-s-surface');
-      expect(el.className).not.toContain('start-0');
+      expect(el.className).toContain('sb:inset-y-0');
+      expect(el.className).toContain('sb:end-0');
+      expect(el.className).toContain('sb:h-full');
+      expect(el.className).toContain('sb:rounded-s-surface');
+      expect(el.className).not.toContain('sb:start-0');
     });
 
     it('block-end: full inline extent, bottom-anchored, top-rounded', () => {
       openDrawerShape({ placement: 'block-end' });
       const el = dialogOf();
-      expect(el.className).toContain('inset-x-0');
-      expect(el.className).toContain('bottom-0');
-      expect(el.className).toContain('rounded-t-surface');
-      expect(el.className).not.toContain('h-full');
+      expect(el.className).toContain('sb:inset-x-0');
+      expect(el.className).toContain('sb:bottom-0');
+      expect(el.className).toContain('sb:rounded-t-surface');
+      expect(el.className).not.toContain('sb:h-full');
     });
 
     it('caps block-end height with the size scale via min(), keeping the dvh viewport floor', () => {
@@ -127,15 +127,15 @@ describe('drawer() a11y', () => {
       expect(cap).not.toContain('min(');
     };
     const SIZE_CLASS: Record<'lg' | 'md' | 'sm' | 'xl', string> = {
-      lg: 'max-w-2xl',
-      md: 'max-w-md',
-      sm: 'max-w-sm',
-      xl: 'max-w-4xl',
+      lg: 'sb:max-w-2xl',
+      md: 'sb:max-w-md',
+      sm: 'sb:max-w-sm',
+      xl: 'sb:max-w-4xl',
     };
 
     /** Centred by the automatic margin at the width of its size, and not pinned to an edge. */
     const expectCentered = (element: HTMLDialogElement, size: keyof typeof SIZE_CLASS): void => {
-      expect(element).toHaveClass('m-auto', SIZE_CLASS[size], 'rounded-surface');
+      expect(element).toHaveClass('sb:m-auto', SIZE_CLASS[size], 'sb:rounded-surface');
       expect(element).not.toHaveClass('fixed');
     };
 
@@ -325,7 +325,7 @@ describe('drawer() a11y', () => {
   describe('text-bearing sizing', () => {
     it('renders no fixed h-* utility on any text-bearing node (title, message, actions)', () => {
       openDrawerShape();
-      const fixedHeight = /(^|\s)h-\d/;
+      const fixedHeight = /(^|\s)(?:sb:)?h-\d/;
       for (const candidate of overlayOf().querySelectorAll<HTMLElement>('h2, p, button, div')) {
         if (candidate.hasAttribute('data-overlay-close')) continue;
         expect(candidate.className).not.toMatch(fixedHeight);

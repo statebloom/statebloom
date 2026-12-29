@@ -18,8 +18,8 @@ const markTrigger = (demo?: Element): void => {
 
 function single(title: string, options: Options): TemplateResult {
   const value = signal('');
-  return html`<div class="sb-stack w-full max-w-sm" ${ref(markTrigger)}>
-    <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+  return html`<div class="sb-stack sb:w-full sb:max-w-sm" ${ref(markTrigger)}>
+    <h3 class="sb-heading sb:text-sm sb:text-text-muted">${title}</h3>
     ${live(() =>
       datePicker({ ...options, onChange: (next) => value.set(next as string), value: value() })
     )}
@@ -29,8 +29,8 @@ function single(title: string, options: Options): TemplateResult {
 
 function range(title: string, options: Options): TemplateResult {
   const value = signal<DateRange>(['', '']);
-  return html`<div class="sb-stack w-full max-w-sm" ${ref(markTrigger)}>
-    <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+  return html`<div class="sb-stack sb:w-full sb:max-w-sm" ${ref(markTrigger)}>
+    <h3 class="sb-heading sb:text-sm sb:text-text-muted">${title}</h3>
     ${live(() =>
       datePicker({
         ...options,

@@ -22,15 +22,15 @@ export const section: GallerySection = {
     defineDataList(); // registers <sb-data-list>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Wide container</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Wide container</h3>
         ${dataList({ items: ITEMS })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Narrow container</h3>
-        <div class="w-full max-w-sm">${dataList({ items: ITEMS.slice(0, 3) })}</div>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Narrow container</h3>
+        <div class="sb:w-full sb:max-w-sm">${dataList({ items: ITEMS.slice(0, 3) })}</div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-data-list .items=${ITEMS}></sb-data-list>
       </div>
     </div>`;

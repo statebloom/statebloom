@@ -23,14 +23,15 @@ classes and the icon mirror utility live in its `dist`. Paths are relative to th
 
 ```css
 @import 'tailwindcss';
-@import '@statebloom/ui/variants.css'; /* :state() variants */
+@import '@statebloom/ui/variants.css'; /* the `sb:` classes and :state() variants */
 @import '@statebloom/ui/tokens.css'; /* optional starting-point theme */
 @source '../node_modules/@statebloom/ui/dist';
 @source '../node_modules/@statebloom/view/dist';
 ```
 
-A Tailwind build of this entry contains `.border-border-control` and `.bg-success-strong`; without the
-`@source` lines it contains neither. No Tailwind pipeline? Use `styles.css` instead (see "No-build /
+The components mark their classes with `sb:`, as in `sb:px-4`, and `variants.css` is what makes them
+compile. A Tailwind build of this entry has rules for `sb:border-border-control` and
+`sb:bg-success-strong`; without `variants.css` or the `@source` lines it has neither. No Tailwind pipeline? Use `styles.css` instead (see "No-build /
 island styling" below), never both.
 
 **2. Write the HTML.** Where an element takes a native control, write the control yourself. It keeps
@@ -275,16 +276,17 @@ the package's public surface, in the same sense as a token name. A rename or rem
 breaking in the changeset and the changelog; before 1.0 it can ship in a minor release. A `data-`
 attribute that is not in the table is an internal detail.
 
-### `variants.css` — required for `:state()` styling
+### `variants.css`: required with Tailwind
 
-Tailwind 4 ships no built-in `state-*` variant, so **import `variants.css` alongside your Tailwind
-entry** or the `state-checked:`/`state-on:`/`state-open:`/`state-selected:`/`state-disabled:`/`state-horizontal:`
+**Import `variants.css` alongside your Tailwind entry.** It declares the `sb:` variant, which every class
+of a component starts with, so without it the components render unstyled. It also declares the
+`state-*` variants, which Tailwind 4 does not have: without them the `state-checked:`/`state-on:`/`state-open:`/`state-selected:`/`state-disabled:`/`state-horizontal:`
 utilities that `radioCardClass()`, `segmentedItemClass()`, `accordionTriggerClass()` and
-`resizableClass()` emit will compile to **nothing, silently**:
+`resizableClass()` emit compile to **nothing, silently**:
 
 ```css
 @import 'tailwindcss';
-@import '@statebloom/ui/variants.css'; /* :state() variants */
+@import '@statebloom/ui/variants.css'; /* the `sb:` classes and :state() variants */
 @import '@statebloom/ui/tokens.css'; /* optional starting-point theme */
 @source '../node_modules/@statebloom/ui/dist';
 @source '../node_modules/@statebloom/view/dist';
@@ -311,12 +313,14 @@ when there is no authored CSS to bleed.
 
 `@statebloom/ui` ships its **own `cn`**: `cx` from `@statebloom/view` for conditional/array/object inputs, plus an **opt-in**
 `tailwind-merge` step (like shadcn/ui's `twMerge(cx(...))`). A factory composes its base classes with the
-consumer's optional `class` passed **last**; with the merge entry loaded, on a Tailwind conflict (`px-3` vs a
+consumer's optional `class` passed **last**; with the merge entry loaded, on a Tailwind conflict (`sb:px-3` vs a
 consumer's `px-6`) the last value is kept, so the consumer's override wins.
 
 `tailwind-merge` is ~8.7 KB gzip, so it is **not** imported by `cn` or any component: a page that
-renders one `badge()` does not ship it, and without the merge entry `cn` is a plain join (both conflicting
-classes stay and CSS source order picks the winner). A host that wants overrides to win imports the entry
+renders one `badge()` does not ship it, and without the merge entry `cn` is a plain join. Both classes then
+stay on the element, and yours still wins in a Tailwind build: the rules of the `sb:` classes have no
+specificity. The merge entry also takes away a default that your class replaces only in part or that is
+keyed to the same state (`data-[state=checked]:bg-…`). To have it, import the entry
 once at boot (the island example's import map lists `tailwind-merge` because the package depends on
 it, but the page does not import the entry, so its `cn` is a plain join):
 
@@ -334,7 +338,7 @@ bundled with vite, minified ESM, browser: `skeleton` 3,746 → ≤ 4,400; `badge
 3,953 → ≤ 4,700; `button` 7,768 → ≤ 8,900; `dialog` 26,321 → ≤ 27,500; the merge entry alone is 9,904.
 The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `dialog()` creates an `<sb-overlay>`, which is in its number.
 
-`cn` is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
+`cn` reads `sb:px-3` as `px-3`, and is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
 `text-2xs`, `duration-fast`/`-base`/`-slow`, `ease-standard`, `rounded-control`, `rounded-surface`,
 `ring-focus`, `outline-focus`, `stroke-icon`), so a consumer
 `shadow-none`, `text-xs`, `duration-200`, `rounded-none`, ring width or z-index class
@@ -347,14 +351,14 @@ classes of its own, so its `class`, `tabClass` and per-tab `class` are joined as
 cascade decides which of their rules apply. Even with the merge entry loaded:
 
 - **The class has to compile.** A Tailwind build that scans your sources generates every class you
-  pass. The island stylesheet, `styles.css`, is a closed set: it holds the classes the primitives
-  use and nothing else, so `class: 'px-10'` or `class: 'bg-accent-soft-border'` adds no rule there. On
+  pass. The island stylesheet, `styles.css`, is a closed set: it holds the `sb:` classes the primitives
+  use and nothing else, so `class: 'px-10'` adds no rule there. On
   the island, override with plain CSS instead ("Overriding the island with plain CSS" below).
 - **A state-keyed default beats a plain class while the state holds.** `tailwind-merge` replaces
-  `bg-surface` with your `bg-accent-soft`, but it keeps a default such as
-  `data-[state=checked]:bg-accent-soft` or `state-on:bg-surface`, because the variant makes it a
-  different group, and its selector (specificity 0-2-0) beats your plain class (0-1-0) whenever the
-  state is on. Pass the same variant to override it: `data-[state=checked]:bg-success-soft`.
+  `sb:bg-surface` with your `bg-accent-soft`, but it keeps a default such as
+  `sb:data-[state=checked]:bg-accent-soft` or `sb:state-on:bg-surface`, because the variant makes it a
+  different group. Its selector has the specificity of the state alone (0-1-0), the same as your plain
+  class, and comes later in the stylesheet, so it wins whenever the state is on. Pass the same variant to override it: `data-[state=checked]:bg-success-soft`.
 - **Unlayered CSS beats layered CSS.** A Tailwind build puts its utilities in `@layer utilities`, so
   an unlayered rule anywhere on the page (a site stylesheet's `button { … }`) beats your class too.
 
@@ -365,7 +369,7 @@ and resolve. This package ships a **runnable starting-point theme**, `@statebloo
 
 ```css
 @import 'tailwindcss';
-@import '@statebloom/ui/variants.css'; /* :state() variants */
+@import '@statebloom/ui/variants.css'; /* the `sb:` classes and :state() variants */
 @import '@statebloom/ui/tokens.css'; /* or provide equivalent @theme tokens of your own */
 @source '../node_modules/@statebloom/ui/dist';
 @source '../node_modules/@statebloom/view/dist';
@@ -690,22 +694,38 @@ carries no `integrity` check. A production page installs the package and bundles
 stylesheet.
 
 `styles.css` is generated (`pnpm --filter @statebloom/ui run gen:styles`, from
-`styles.entry.css`) and inlines `tokens.css` + `variants.css` + every utility class this
-package's factories and `@statebloom/view`'s styled form primitives can emit, so no separate
-`<link>`s are needed for those two. It is **reset-free**: it never imports Tailwind's
-preflight stylesheet, so it only adds the classes it defines and never zeroes out the host page's
-existing styling.
+`styles.entry.css`) and holds the tokens, the layout classes and a rule for every class that a
+component of this package or of `@statebloom/view` uses, so no separate `<link>` is needed for
+`tokens.css`. No other class has a rule: a word in a comment, in this README or in a test never becomes
+one, and `styles.node.test.ts` checks that.
 
-Only the `@source` lines in `styles.entry.css` feed the build (automatic source detection is off), so
-class names written in this README, in `DESIGN.md` or in tests never become rules in `styles.css`.
+**What it can change on your page.** Every class it styles starts with `sb:` (the components' own, such
+as `sb:px-4`) or `sb-` (the [layout classes](#layout-and-text)), so your `.container`, `.collapse` or
+`.hidden` stays yours, and a rule of yours for such a name does not reach a component. It brings no
+reset, styles no bare element and sets `box-sizing` only on elements that carry one of those classes.
+These reach the whole page:
+
+- **Custom properties on `:root`**: `--sb-*`, and the Tailwind theme keys the components read, such as
+  `--spacing`, `--text-sm` and `--color-surface`. Nothing on your page shows them unless it reads the same name. A value you
+  set yourself wins, and the components then use it: a `--spacing` of yours resizes them.
+- **`color-scheme` on `:root`**, which follows the theme. With a dark system setting and no `data-theme`,
+  the browser draws the page's own form controls, scrollbars and background dark. A page that has only a light look sets
+  `data-theme="light"` on `<html>`, or `:root { color-scheme: light }`.
+- **Names that are global in CSS**: the keyframes `sb-spin` and `sb-pulse`, Tailwind's registered
+  `--tw-*` properties, and the cascade layers `theme`, `properties` and `statebloom`.
+
+`src/host-page.browser.test.ts` loads the sheet beside a page that uses 28 common utility names as its
+own classes, in Chromium, Firefox and WebKit, and compares every computed style.
+
+The `sb:` classes are not a set of utilities for your page. Which of them exist follows the components
+and changes with any release; override through the hooks below.
 
 **Coverage caveat:** the `@source` scan covers `packages/ui/src` and `packages/view/src`
 completely, but is only independently verified against `tokens.css` for the tokens `<sb-input>`
 itself references. A utility whose `@theme` variable is not in `tokens.css` is not generated by
 Tailwind's JIT scanner regardless of consumption path. The remedy is `tokens.css` coverage, and
-`styles.css` is unaffected. The micro type step `text-2xs` and the `duration-fast` / `ease-standard` motion
-tokens (the latter two used by `button()`) are defined in `tokens.json` (and so in `tokens.css` and
-`styles.css`); `styles.node.test.ts` fails if a slice factory emits a class with no rule, or if any
+`styles.css` is unaffected. The `duration-fast` and `ease-standard` motion
+tokens that `button()` uses are defined in `tokens.json` (and so in `tokens.css`); `styles.node.test.ts` fails if a slice factory emits a class with no rule, or if any
 named `z-*` or `shadow-*` class in either source tree has no rule.
 
 An app running its own Tailwind build uses `@source` as documented above in "Quick start" **instead
@@ -723,7 +743,7 @@ case; `styles.css` exists only for the no-Tailwind-pipeline case documented abov
 @layer theme, statebloom.base, statebloom.components;
 ```
 
-The theme tokens are in `theme`, the one `box-sizing: border-box` rule is in `statebloom.base`, and
+The theme tokens are in `theme`, the `box-sizing: border-box` rule of the components is in `statebloom.base`, and
 every utility class is in `statebloom.components`. A rule outside any layer beats every layered
 rule, whatever its specificity and whatever order the stylesheets load in. So your own plain CSS,
 written against the hooks below, overrides a primitive's look without `!important`, and a `<style>`

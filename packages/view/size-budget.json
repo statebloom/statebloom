@@ -8,7 +8,7 @@
     "./controllers": 3450,
     "./primitives": 16100,
     "./latency-budget": 1600,
-    "./forms": 21280,
+    "./forms": 21350,
     "./overlays": 52450,
     "./virtual-list": 37400,
     "./table": 38100,

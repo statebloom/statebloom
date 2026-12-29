@@ -127,14 +127,16 @@ export const section: GallerySection = {
 
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">A select and a menu inside a dialog</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+          A select and a menu inside a dialog
+        </h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openMove }, 'Move task…')}
           ${readout('Last action', () => lastMove())}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">A dialog opened from a menu item</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">A dialog opened from a menu item</h3>
         <div class="sb-cluster">
           <sb-menu>
             <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>

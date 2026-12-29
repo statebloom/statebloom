@@ -7,7 +7,7 @@
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no source files found, no
 // packages/ui/tokens.css to check against, or Tailwind could not be loaded).
 //
-// Seven rules on the two source trees, applied to real code only: comments are blanked first, so prose that names a banned
+// Eight rules on the two source trees, applied to real code only: comments are blanked first, so prose that names a banned
 // utility is not a finding.
 //   design-token-palette-color      raw Tailwind palette colours (bg-red-50, bg-black/40); use a
 //                                   semantic token utility (the modal scrim is bg-overlay).
@@ -27,6 +27,11 @@
 //   design-token-focus-ring-width   a numeric ring-/outline- width under a focus variant
 //                                   (focus-visible:ring-2); use ring-focus / outline-focus, which read
 //                                   --sb-focus-ring-width. Test files are exempt (a consumer's width).
+//   design-token-class-prefix       a utility class without the `sb:` of a component's own classes
+//                                   (`px-4` for `sb:px-4`). styles.css has no rule for it, and in an
+//                                   application's Tailwind build it is not overridden by `class`
+//                                   (ADR-0046 §7). Checked by compiling every word with a `-`, `:` or
+//                                   `[` in it; test files are exempt.
 //   design-token-logical-properties ml-/mr-/pl-/pr- in the packages/ui primitives; use ms-/me-/ps-/pe-.
 //
 // Two more rules cover every file that can paint: the packages, the site, the examples and the
@@ -47,7 +52,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { blankComments } from '../lib/blank-js-comments.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import {
@@ -123,6 +128,18 @@ const THEME_KEY_RULE = {
   detail: `utility with no theme key, so Tailwind generates nothing for it; use a tier defined in packages/ui/tokens.json (${LAYER_TIERS}, shadow-raised/shadow-sticky/shadow-overlay/shadow-toast) or add the key there`,
 };
 
+const CLASS_PREFIX_RULE = {
+  id: 'design-token-class-prefix',
+  detail:
+    'utility class without the prefix of a component’s own classes; write it with `sb:` in front',
+};
+/** The variant that `variants.css` declares for the classes of the components. */
+const SB_VARIANT = '@custom-variant sb (:where(&));';
+/** Modules whose text is CSS, where a word such as `inline-block` is a value. */
+const CLASS_PREFIX_EXEMPT = new Set([`${UI_SRC}/pre-upgrade.ts`, `${VIEW_SRC}/pre-upgrade.ts`]);
+/** A word that may be a utility class. A bare word such as `flex` is also a CSS value, so it is not read. */
+const CLASS_WORD = /(?<=^|[\s'"`])(?!sb[:-])[a-z@[*-][^\s'"`]*[-:[][^\s'"`]*(?=$|[\s'"`])/gm;
+
 /**
  * A class that is a named layer or elevation utility: `z-<name>` or `shadow-<name>`, with an
  * optional `/<n>` opacity for a shadow colour, optional variants (`focus:shadow-md`) and an
@@ -181,9 +198,16 @@ export async function compileTailwind(candidates, stylesheets) {
   return compiler.build([...candidates]);
 }
 
-/** The subset of `utilities` that compile to no rule against the `tokens.css` at `tokensPath`. */
+/**
+ * The subset of `utilities` that compile to no rule against the `tokens.css` at `tokensPath` and the
+ * `variants.css` beside it.
+ */
 export async function uncompiledUtilities(utilities, tokensPath) {
-  const css = await compileTailwind(utilities, [readFileSync(tokensPath, 'utf8')]);
+  const variants = join(dirname(tokensPath), 'variants.css');
+  const css = await compileTailwind(utilities, [
+    readFileSync(tokensPath, 'utf8'),
+    existsSync(variants) ? readFileSync(variants, 'utf8') : SB_VARIANT,
+  ]);
   return new Set([...utilities].filter((cls) => !hasRule(css, cls)));
 }
 
@@ -308,6 +332,7 @@ async function main(argv) {
   }
   let count = 0;
   const named = [];
+  const words = [];
   for (const rel of files) {
     const code = blankComments(readFileSync(join(root, rel), 'utf8'));
     for (const hit of findInCode(rel, code)) {
@@ -316,6 +341,20 @@ async function main(argv) {
     }
     if (!isTestFile(rel)) {
       for (const use of namedLayerUtilities(code)) named.push({ rel, ...use });
+      if (CLASS_PREFIX_EXEMPT.has(rel)) continue;
+      for (const m of code.matchAll(CLASS_WORD)) {
+        words.push({ line: lineOf(code, m.index), rel, word: m[0] });
+      }
+    }
+  }
+  if (words.length > 0) {
+    const missing = await uncompiledUtilities(new Set(words.map(({ word }) => word)), tokensPath);
+    for (const { rel, line, word } of words) {
+      if (missing.has(word)) continue;
+      console.log(
+        `FAIL [${CLASS_PREFIX_RULE.id}] ${rel}:${line}: ${CLASS_PREFIX_RULE.detail}: ${word}`
+      );
+      count += 1;
     }
   }
   if (named.length > 0) {

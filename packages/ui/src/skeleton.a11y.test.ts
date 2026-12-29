@@ -36,14 +36,14 @@ describe('skeleton — semantics', () => {
 describe('skeletonClass — shape mapping (bridged @theme utilities only)', () => {
   it('defaults to the text shape', () => {
     const cls = skeletonClass({});
-    expect(cls).toContain('h-4 w-full');
-    expect(cls).toContain('animate-pulse');
-    expect(cls).toContain('bg-surface-muted');
+    expect(cls).toContain('sb:h-4 sb:w-full');
+    expect(cls).toContain('sb:animate-pulse');
+    expect(cls).toContain('sb:bg-surface-muted');
   });
 
   it('maps block and circle shapes', () => {
-    expect(skeletonClass({ shape: 'block' })).toContain('h-24 w-full');
-    expect(skeletonClass({ shape: 'circle' })).toContain('rounded-full');
+    expect(skeletonClass({ shape: 'block' })).toContain('sb:h-24 sb:w-full');
+    expect(skeletonClass({ shape: 'circle' })).toContain('sb:rounded-full');
   });
 
   it('appends escape-hatch class last', () => {

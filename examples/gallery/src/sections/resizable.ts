@@ -116,7 +116,7 @@ export const section: GallerySection = {
     // Registers <sb-resizable>.
     defineResizable();
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">Side by side (vertical separator)</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Side by side (vertical separator)</h3>
       ${split({
         label: 'Folders and messages',
         panes: ['Folders', 'Message'],
@@ -135,7 +135,7 @@ export const section: GallerySection = {
             Priya Nair shared the weekly report. Twelve tasks are open and three are due this week.
           </div>`,
       })}
-      <h3 class="sb-heading text-sm text-text-muted">Stacked (horizontal separator)</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Stacked (horizontal separator)</h3>
       ${split({
         label: 'Editor and preview',
         panes: ['Editor', 'Preview'],

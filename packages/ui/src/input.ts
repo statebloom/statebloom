@@ -148,7 +148,7 @@ export type InputAddon =
 
 /** What `<sb-input>` and `input()` take. */
 export const inputDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible `<label>` of the field, and its name. */
     label: { type: 'string' },
@@ -237,9 +237,9 @@ export type InputSize = InputOptions['size'];
 
 // A `kind: 'text'` addon's type size per control size.
 const textAddonSizes: Record<InputSize, string> = {
-  sm: 'text-sm',
-  md: 'text-sm',
-  lg: 'text-base',
+  sm: 'sb:text-sm',
+  md: 'sb:text-sm',
+  lg: 'sb:text-base',
 };
 
 // The segmented-wrapper classes, used only on the addon path (see the safety property note above
@@ -261,7 +261,8 @@ const textAddonSizes: Record<InputSize, string> = {
 //     no-addon path satisfies via `fieldBase`.
 //   - `overflow-hidden` would only clip addon backgrounds to this radius. The addons have no
 //     background of their own, so it would clip nothing, but it would clip the input's ring.
-const inputGroupWrapperBase = 'flex w-full items-center rounded-control border bg-surface';
+const inputGroupWrapperBase =
+  'sb:flex sb:w-full sb:items-center sb:rounded-control sb:border sb:bg-surface';
 
 // The `<input>` inside a segmented wrapper: no border and no background of its own (the wrapper's
 // `border`/`bg-surface` show around and through it instead), but it keeps `fieldBase`'s
@@ -277,7 +278,7 @@ const inputGroupWrapperBase = 'flex w-full items-center rounded-control border b
 // opacity. The addons render at `text-text-muted`, which clears AA on `bg-surface` on every theme,
 // so they stay legible while the input itself dims.
 const inputGroupControlBase =
-  'font-[family-name:inherit] flex min-w-0 flex-1 self-stretch border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:min-w-0 sb:flex-1 sb:self-stretch sb:border-0 sb:bg-transparent sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 
 /**
  * Id used for a `kind: 'text'` addon's `aria-describedby` entry (see the ordering note above
@@ -302,21 +303,23 @@ function renderInputAddon(
     case 'icon':
       // Decorative: aria-hidden, no tabindex; see the InputAddon file header's kind-by-kind
       // contract.
-      return html`<span aria-hidden="true" class="flex items-center px-3 text-text-muted"
+      return html`<span
+        aria-hidden="true"
+        class="sb:flex sb:items-center sb:px-3 sb:text-text-muted"
         >${addon.content}</span
       >`;
     case 'text':
       // Meaningful: not aria-hidden, carries the id template() folds into aria-describedby.
       // No height: a text addon can wrap (SC 1.4.12).
       return html`<span
-        class=${`flex ${textAddonSizes[size]} items-center px-3 text-text-muted`}
+        class=${`sb:flex ${textAddonSizes[size]} sb:items-center sb:px-3 sb:text-text-muted`}
         id=${ifDefined(id)}
         >${addon.content}</span
       >`;
     case 'action':
       // The caller's control is placed as-is: not aria-hidden, not wrapped in anything that would
       // change its focusability or accessible name.
-      return html`<span class="flex items-center px-1">${addon.content}</span>`;
+      return html`<span class="sb:flex sb:items-center sb:px-1">${addon.content}</span>`;
   }
 }
 
@@ -453,7 +456,7 @@ export class InputElement
       // `font-normal`: a CSS reset lets a control inherit the weight of the `<label>` around it.
       class: cn(
         fieldBase,
-        'font-normal',
+        'sb:font-normal',
         CONTROL_MIN_BLOCK_CLASS[this.size],
         fieldSizes[this.size],
         fieldBorderClass(this.invalid),
@@ -461,7 +464,7 @@ export class InputElement
       ),
       content,
       describedBy: [this.describedby, hintId, errorId],
-      labelClass: 'block text-sm font-semibold text-app-fg',
+      labelClass: 'sb:block sb:text-sm sb:font-semibold sb:text-app-fg',
     };
   }
 
@@ -524,7 +527,7 @@ export class InputElement
                 // wrapper-level opacity fades the addon spans (which are not disabled) and fails
                 // the axe contrast sweep at 2.26:1. The dimming lives on the natively disabled
                 // `<input>`, which axe correctly skips.
-                disabled ? 'cursor-not-allowed' : undefined
+                disabled ? 'sb:cursor-not-allowed' : undefined
               )
             : undefined
         )}

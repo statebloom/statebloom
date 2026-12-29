@@ -194,7 +194,7 @@ describe('breadcrumbClass — override contract', () => {
   it('lets a conflicting consumer utility deterministically win the primitive default', () => {
     const cls = breadcrumbClass({ class: 'w-auto' });
     expect(cls).toContain('w-auto');
-    expect(cls).not.toContain('w-full');
+    expect(cls).not.toContain('sb:w-full');
   });
 
   it('appends a non-conflicting escape-hatch class', () => {

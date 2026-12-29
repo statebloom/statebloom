@@ -51,7 +51,7 @@ export const section: GallerySection = {
 
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Command palette in a dialog</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Command palette in a dialog</h3>
         <div class="sb-cluster">
           ${button(
             { attrs: { 'data-gallery-open': '' }, onClick: openPalette, variant: 'outline' },
@@ -61,7 +61,7 @@ export const section: GallerySection = {
       </div>
       <div class="sb-grid">
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">Inline, with a disabled command</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Inline, with a disabled command</h3>
           ${command({
             emptyLabel: 'No matching commands',
             items: COMMANDS,
@@ -72,7 +72,7 @@ export const section: GallerySection = {
           ${readout('Last command', () => lastRun() || '(none)')}
         </div>
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">Empty result</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Empty result</h3>
           ${command({
             emptyLabel: 'No commands yet',
             items: [],

@@ -42,11 +42,13 @@ export const section: GallerySection = {
     };
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Page, message only</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Page, message only</h3>
         ${errorState({ message: 'The member list could not be loaded.' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Page, with retry and a second action</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+          Page, with retry and a second action
+        </h3>
         ${live(() =>
           errorState({
             actionLabel: 'Retry',
@@ -60,7 +62,7 @@ export const section: GallerySection = {
         )}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Page, retry in progress</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Page, retry in progress</h3>
         ${errorState({
           actionLabel: 'Retry',
           actionPending: true,
@@ -68,14 +70,14 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Banner</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Banner</h3>
         ${errorState({
           message: 'Changes could not be saved. Check your connection.',
           layout: 'banner',
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Banner, with action</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Banner, with action</h3>
         ${errorState({
           actionLabel: 'Try again',
           message: 'Changes could not be saved.',
@@ -83,7 +85,7 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         ${retried.element} ${readout('Last action', () => retried.action())}
       </div>
     </div>`;

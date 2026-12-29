@@ -32,8 +32,8 @@ export const section: GallerySection = {
       [scan, { message: 'The connection was lost. Remove it and try again.', status: 'error' }],
     ]);
     return html`<div class="sb-stack">
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Several files, with limits</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Several files, with limits</h3>
         ${fileInput({
           accept: '.pdf,image/*',
           hint: 'PDF or images, up to 3 files of 5 MB. You can drop them here.',
@@ -46,8 +46,8 @@ export const section: GallerySection = {
         ${readout('Files', () => String(files().length))}
       </div>
       <div class="sb-grid">
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Files on their way</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Files on their way</h3>
           ${fileInput({
             fileStates: states,
             files: [report, plan, scan],
@@ -55,8 +55,8 @@ export const section: GallerySection = {
             multiple: true,
           })}
         </div>
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Limits not kept</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Limits not kept</h3>
           ${fileInput({
             accept: '.png',
             files: [file('photo.png', 2400), file('notes.txt', 100, 'text/plain')],
@@ -64,8 +64,10 @@ export const section: GallerySection = {
             maxSize: 2000,
           })}
         </div>
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Required, with an error of the page</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+            Required, with an error of the page
+          </h3>
           ${fileInput({
             errorMessage: 'Add the signed contract.',
             invalid: true,
@@ -73,8 +75,8 @@ export const section: GallerySection = {
             required: true,
           })}
         </div>
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled</h3>
           ${fileInput({
             disabled: true,
             files: [file('Certificate.pdf', 9000)],
@@ -82,8 +84,8 @@ export const section: GallerySection = {
           })}
         </div>
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Your own file input</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Your own file input</h3>
         <sb-file-input hint="A PDF of up to 1 MB." max-size="1000000">
           <label for="own-receipt">Receipt</label>
           <input type="file" id="own-receipt" name="own-receipt" accept=".pdf" />

@@ -31,8 +31,8 @@ function aligned(align: Align, label: string, text: string): TemplateResult {
       aria-labelledby=${titleId}
       class=${popoverContentClass()}
     >
-      <div id=${titleId} class="font-medium">${label}</div>
-      <div class="text-text-muted">${text}</div>
+      <div id=${titleId} class="sb:font-medium">${label}</div>
+      <div class="sb:text-text-muted">${text}</div>
     </div>
   </sb-popover>`;
 }
@@ -56,7 +56,7 @@ export const section: GallerySection = {
     definePopover(); // registers <sb-popover>
     const last = signal('none');
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">With controls and a close button</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">With controls and a close button</h3>
       <div class="sb-cluster">
         <sb-popover align="start">
           <button
@@ -75,8 +75,8 @@ export const section: GallerySection = {
           >
             <div class="sb-stack">
               <div>
-                <div id="popover-share-title" class="font-medium">Share this document</div>
-                <div class="text-text-muted">Anyone with the link can view it.</div>
+                <div id="popover-share-title" class="sb:font-medium">Share this document</div>
+                <div class="sb:text-text-muted">Anyone with the link can view it.</div>
               </div>
               <div class="sb-cluster">
                 ${button({ size: 'sm', onClick: () => last.set('Copy link') }, 'Copy link')}
@@ -87,7 +87,7 @@ export const section: GallerySection = {
         </sb-popover>
         ${readout('Last action', () => last())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Aligned to the start, center or end of the trigger
       </h3>
       <div class="sb-cluster">

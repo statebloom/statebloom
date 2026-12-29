@@ -90,7 +90,7 @@ export function checkboxGroupSummaryState(
 
 /** What `<sb-checkbox-group>` and `checkboxGroup()` take. */
 export const checkboxGroupDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The group's name, shown as the `<legend>`. */
     label: { type: 'string' },
@@ -122,8 +122,9 @@ export const checkboxGroupDeclaration = /* @__PURE__ */ declareElement({
   control: { labelClick: 'focus', rendered: '[role="checkbox"]:not(:disabled)' },
 });
 
-const fieldsetClass = 'mx-0 flex flex-col gap-2 rounded-control border border-border p-3';
-const legendClass = 'px-1 text-sm font-semibold text-app-fg';
+const fieldsetClass =
+  'sb:mx-0 sb:flex sb:flex-col sb:gap-2 sb:rounded-control sb:border sb:border-border sb:p-3';
+const legendClass = 'sb:px-1 sb:text-sm sb:font-semibold sb:text-app-fg';
 
 let groupSeq = 0;
 
@@ -252,7 +253,7 @@ export class CheckboxGroupElement
           ? nothing
           : html`<legend class=${legendClass}>${label}${marker}</legend>`
       }${noteId === undefined ? nothing : html`<span hidden id=${noteId}>${word}</span>`}
-      <div class="inline-flex">
+      <div class="sb:inline-flex">
         ${checkboxMarkup({
           ...shared,
           autofocus: this.autofocus,
@@ -268,7 +269,7 @@ export class CheckboxGroupElement
         this.#items,
         (item) => item.value,
         (item) =>
-          html`<div class="inline-flex">
+          html`<div class="sb:inline-flex">
             ${checkboxMarkup({
               ...shared,
               disabled: disabled || item.disabled === true,

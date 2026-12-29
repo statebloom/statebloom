@@ -60,7 +60,9 @@ names it uses. Only `/animation` reaches `motion`, and only `/anchor` and `/over
 on `/element` and not on `/animation`, so timing a native `Element.animate` loads no engine.
 
 The surface classes of `/overlays` are Tailwind utilities inside this package's `dist`, so a Tailwind v4
-host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file.
+host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file. They
+start with `sb:`, which `@statebloom/ui/variants.css` declares; without that package, write
+`@custom-variant sb (:where(&));` in the entry.
 
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
 code. `ContextMenuElement`'s `show(point)` takes viewport coordinates; without one it opens at its
@@ -657,7 +659,7 @@ registerIcons({
 `icon('ArrowLeft')` then carries `data-icon-directional` on its `<svg>` and mirrors with CSS under
 `dir="rtl"`, so it follows `<html dir>`, any RTL ancestor, a nested `dir="ltr"` island and a live `dir`
 change with no call-site code and no re-render. A bare-fragment entry renders unmirrored. The
-mirror is the Tailwind utility `[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100`: a Tailwind host `@source`s this package as
+mirror is the Tailwind utility `[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100`, marked `sb:`: a Tailwind host `@source`s this package as
 for every other runtime utility (`@source '../node_modules/@statebloom/view/dist';`, relative to your CSS
 entry; Tailwind v4 does not scan `node_modules`), and `@statebloom/ui/styles.css` already carries it. `@statebloom/ui`'s
 date-picker relies on `ArrowLeft`/`ArrowRight` being registered directional. Why CSS rather than paired

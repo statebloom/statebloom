@@ -68,7 +68,7 @@ describe('<sb-checkbox-group> structure', () => {
     for (const name of ['Select all', 'Free', 'Pro', 'Enterprise']) {
       expect(page.getByRole('checkbox', { exact: true, name }).elements()).toHaveLength(1);
     }
-    expect(group.className).not.toMatch(/(^|\s)h-\d/);
+    expect(group.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
   });
 
   it('takes its name from an outside label, whose click moves focus and checks nothing', () => {

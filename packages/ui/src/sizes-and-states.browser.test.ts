@@ -188,7 +188,7 @@ describe('brand accent in Chromium', () => {
 describe('skeleton motion in Chromium', () => {
   it('pulses by default and stops when the user asks for reduced motion', async () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('pulse');
+    expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('sb-pulse');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('none');
     await page.emulateMedia({ reducedMotion: 'no-preference' });

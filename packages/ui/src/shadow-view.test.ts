@@ -34,7 +34,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const CLASSES = 'bg-accent-strong text-accent-contrast rounded-control shadow-overlay text-sm';
+const CLASSES =
+  'sb:bg-accent-strong sb:text-accent-contrast sb:rounded-control sb:shadow-overlay sb:text-sm';
 const define = (tag: `${string}-${string}`, styles: string) =>
   defineView({
     tag,

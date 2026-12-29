@@ -277,10 +277,10 @@ function releaseScrollLock(): void {
 }
 
 const SIZE_CLASS: Record<OverlaySize, string> = {
-  lg: 'max-w-2xl',
-  md: 'max-w-md',
-  sm: 'max-w-sm',
-  xl: 'max-w-4xl',
+  lg: 'sb:max-w-2xl',
+  md: 'sb:max-w-md',
+  sm: 'sb:max-w-sm',
+  xl: 'sb:max-w-4xl',
 };
 
 // The drawer (slide-in) placements. The centered class string in `template()` below is separate;
@@ -302,9 +302,9 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 // The padding, border and scroll behavior of every placement. `scroll-p-*` keeps the ring of a control
 // that focus scrolls to inside the scroller, on the content region and on a stacked dialog.
 const SURFACE_BASE =
-  'overflow-hidden data-[overlay-stacked]:overflow-auto data-[overlay-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-[var(--sb-overlay-padding,calc(var(--spacing,0.25rem)*6))] backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+  'sb:overflow-hidden sb:data-[overlay-stacked]:overflow-auto sb:data-[overlay-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface)] sb:p-[var(--sb-overlay-padding,calc(var(--spacing,0.25rem)*6))] sb:backdrop:bg-overlay sb:open:flex sb:open:flex-col sb:print:open:hidden';
 
-const DRAWER_SURFACE_BASE = `fixed m-0 ${SURFACE_BASE}`;
+const DRAWER_SURFACE_BASE = `sb:fixed sb:m-0 ${SURFACE_BASE}`;
 
 // Rounded only on the edge that is not flush with the viewport; the flush edge stays square.
 // `rounded-e-*`/`rounded-s-*` are logical (they mirror alongside the drawer's own `start-0`/`end-0`);
@@ -316,11 +316,11 @@ function drawerSurfaceClass(
 ): string {
   switch (placement) {
     case 'inline-start':
-      return `${DRAWER_SURFACE_BASE} inset-y-0 start-0 end-auto h-full w-full ${widthClass} rounded-e-surface`;
+      return `${DRAWER_SURFACE_BASE} sb:inset-y-0 sb:start-0 sb:end-auto sb:h-full sb:w-full ${widthClass} sb:rounded-e-surface`;
     case 'inline-end':
-      return `${DRAWER_SURFACE_BASE} inset-y-0 start-auto end-0 h-full w-full ${widthClass} rounded-s-surface`;
+      return `${DRAWER_SURFACE_BASE} sb:inset-y-0 sb:start-auto sb:end-0 sb:h-full sb:w-full ${widthClass} sb:rounded-s-surface`;
     case 'block-end':
-      return `${DRAWER_SURFACE_BASE} inset-x-0 top-auto bottom-0 w-full max-w-none rounded-t-surface`;
+      return `${DRAWER_SURFACE_BASE} sb:inset-x-0 sb:top-auto sb:bottom-0 sb:w-full sb:max-w-none sb:rounded-t-surface`;
   }
 }
 
@@ -823,7 +823,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
     const surfaceClass =
       placement === 'center'
-        ? `m-auto w-[calc(100%-2rem)] ${size} rounded-surface ${SURFACE_BASE}`
+        ? `sb:m-auto sb:w-[calc(100%-2rem)] ${size} sb:rounded-surface ${SURFACE_BASE}`
         : drawerSurfaceClass(placement, size);
     return html`
       <dialog
@@ -838,10 +838,10 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         @pointerdown=${this.#handleBackdropPointerDown}
         @keydown=${this.#handleKeydown}
       >
-        <header class="mb-4 flex shrink-0 items-start justify-between gap-4">
-          <div class="min-w-0 space-y-1 wrap-anywhere">
+        <header class="sb:mb-4 sb:flex sb:shrink-0 sb:items-start sb:justify-between sb:gap-4">
+          <div class="sb:min-w-0 sb:space-y-1 sb:wrap-anywhere">
             <h2
-              class="text-xl font-semibold text-[color:var(--sb-app-fg)] last:m-0"
+              class="sb:text-xl sb:font-semibold sb:text-[color:var(--sb-app-fg)] sb:last:m-0"
               id=${this.#titleId}
             >
               ${this.heading}
@@ -849,7 +849,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
             ${
               this.description
                 ? html`<p
-                    class="m-0 text-sm text-[color:var(--sb-text-muted)]"
+                    class="sb:m-0 sb:text-sm sb:text-[color:var(--sb-text-muted)]"
                     data-overlay-description
                     id=${this.#descriptionId}
                   >
@@ -860,7 +860,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </div>
           <button
             aria-label=${this.text.close}
-            class="flex h-8 min-h-[var(--sb-target-min,24px)] w-8 min-w-[var(--sb-target-min,24px)] shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-sm text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
+            class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)]"
             data-overlay-close
             type="button"
             @click=${this.#handleClose}
@@ -869,7 +869,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </button>
         </header>
         <div
-          class="-m-[calc(var(--sb-focus-ring-width,2px)+2px)] min-h-0 flex-1 overflow-y-auto overscroll-contain p-[calc(var(--sb-focus-ring-width,2px)+2px)] scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
+          class="sb:-m-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:min-h-0 sb:flex-1 sb:overflow-y-auto sb:overscroll-contain sb:p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:data-[overlay-stacked]:flex-none sb:data-[overlay-stacked]:overflow-visible"
           data-overlay-content
         >
           ${this.body}
@@ -877,7 +877,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         ${
           this.footer === undefined
             ? nothing
-            : html`<div class="mt-4 shrink-0" data-overlay-footer>${this.footer}</div>`
+            : html`<div class="sb:mt-4 sb:shrink-0" data-overlay-footer>${this.footer}</div>`
         }
       </dialog>
     `;

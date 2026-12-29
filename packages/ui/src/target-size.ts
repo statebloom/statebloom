@@ -21,9 +21,9 @@
 // of holding it. So the inline floor is for controls whose inline size is at risk and whose content
 // is a single icon glyph (square icon-only shells: `p-1.5`/`h-7 w-7`), never for text buttons, whose
 // measured inline size clears 24px through padding and label alone.
-export const TARGET_SIZE_MIN_BLOCK_CLASS = 'min-h-[var(--sb-target-min,24px)]';
+export const TARGET_SIZE_MIN_BLOCK_CLASS = 'sb:min-h-[var(--sb-target-min,24px)]';
 /** Inline-axis counterpart of `TARGET_SIZE_MIN_BLOCK_CLASS`. */
-export const TARGET_SIZE_MIN_INLINE_CLASS = 'min-w-[var(--sb-target-min,24px)]';
+export const TARGET_SIZE_MIN_INLINE_CLASS = 'sb:min-w-[var(--sb-target-min,24px)]';
 
 /** Both axes, for square, icon-only pointer targets. See the inline/block note in this file's header. */
 export const TARGET_SIZE_MIN_CLASS = `${TARGET_SIZE_MIN_BLOCK_CLASS} ${TARGET_SIZE_MIN_INLINE_CLASS}`;
@@ -32,10 +32,11 @@ export const TARGET_SIZE_MIN_CLASS = `${TARGET_SIZE_MIN_BLOCK_CLASS} ${TARGET_SI
  * The AA floor alone, for a target that keeps its size with a coarse pointer: a breadcrumb link, which
  * is text, and the switch's track and the slider's thumb, whose row or track takes the press.
  */
-export const TARGET_SIZE_FIXED_BLOCK_CLASS = 'min-h-[24px]';
+export const TARGET_SIZE_FIXED_BLOCK_CLASS = 'sb:min-h-[24px]';
 
 /**
  * For the `<label>` of a small box. With a fine pointer the row is as high as its text and SC 2.5.8 holds
  * by spacing. With a coarse one padding makes one line of it as high as the token.
  */
-export const TARGET_ROW_CLASS = 'any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]';
+export const TARGET_ROW_CLASS =
+  'sb:any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]';

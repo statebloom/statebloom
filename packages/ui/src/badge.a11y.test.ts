@@ -47,10 +47,10 @@ describe('badge — semantics', () => {
 describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   it('defaults to the neutral tone', () => {
     const cls = badgeClass({});
-    expect(cls).toContain('bg-neutral-soft');
-    expect(cls).toContain('text-neutral-soft-text');
-    expect(cls).toContain('rounded-[var(--sb-radius-sm)]');
-    expect(cls).toContain('text-xs');
+    expect(cls).toContain('sb:bg-neutral-soft');
+    expect(cls).toContain('sb:text-neutral-soft-text');
+    expect(cls).toContain('sb:rounded-[var(--sb-radius-sm)]');
+    expect(cls).toContain('sb:text-xs');
   });
 
   // Neutral's border uses the certified >=3:1 border-control token, not the faint
@@ -58,15 +58,15 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   // background, but neutral has no color to lean on.
   it('gives the neutral tone a border-control edge, not the faint neutral-soft-border', () => {
     const cls = badgeClass({ tone: 'neutral' });
-    expect(cls).toContain('border-border-control');
+    expect(cls).toContain('sb:border-border-control');
     expect(cls).not.toContain('border-neutral-soft-border');
   });
 
   it('maps each tone to its token family', () => {
-    expect(badgeClass({ tone: 'info' })).toContain('bg-info-soft');
-    expect(badgeClass({ tone: 'success' })).toContain('bg-success-soft');
-    expect(badgeClass({ tone: 'warning' })).toContain('bg-warning-soft');
-    expect(badgeClass({ tone: 'destructive' })).toContain('bg-destructive-soft');
+    expect(badgeClass({ tone: 'info' })).toContain('sb:bg-info-soft');
+    expect(badgeClass({ tone: 'success' })).toContain('sb:bg-success-soft');
+    expect(badgeClass({ tone: 'warning' })).toContain('sb:bg-warning-soft');
+    expect(badgeClass({ tone: 'destructive' })).toContain('sb:bg-destructive-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -77,7 +77,7 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   it('lets a conflicting consumer utility deterministically win the primitive default', () => {
     const cls = badgeClass({ class: 'rounded-none' });
     expect(cls).toContain('rounded-none');
-    expect(cls).not.toContain('rounded-[var(--sb-radius-sm)]');
+    expect(cls).not.toContain('sb:rounded-[var(--sb-radius-sm)]');
   });
 });
 

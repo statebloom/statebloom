@@ -14,6 +14,10 @@ import { setClassMerger } from './cn.js';
 // list in step with tokens.json; override-contract.node.test.ts fails when a `shadow-*` or `z-*` tier is
 // missing here.
 const twMerge = extendTailwindMerge({
+  // `sb:` marks a component's class (variants.css) and says nothing about when it applies, so a
+  // consumer's `px-6` replaces the component's `sb:px-3`.
+  experimentalParseClassName: ({ className, parseClassName }) =>
+    parseClassName(className.startsWith('sb:') ? className.slice(3) : className),
   extend: {
     theme: {
       shadow: ['raised', 'sticky', 'overlay', 'toast'],

@@ -46,10 +46,10 @@ import {
 } from '@statebloom/view';
 import { hasCommandModifier } from './modifier-keys.js';
 // What a CSS reset takes off a `<button>`, so the tabs are the same with and without one, and the
-// smallest target. `:where()`
-// gives these no specificity: every class of the page wins, in any order.
+// smallest target. Like every `sb:` class they have no specificity: every class of the page wins, in
+// any order.
 const tabReset =
-  '[:where(&)]:m-0 [:where(&)]:border-0 [:where(&)]:bg-transparent [:where(&)]:p-0 [:where(&)]:[font:inherit] [:where(&)]:min-h-[var(--sb-target-min,24px)]';
+  'sb:m-0 sb:border-0 sb:bg-transparent sb:p-0 sb:[font:inherit] sb:min-h-[var(--sb-target-min,24px)]';
 
 /** One tab and its panel in `<sb-tabs>`. */
 export interface TabSpec {
@@ -82,7 +82,7 @@ export interface TabsTabChangeDetail {
 /** What `<sb-tabs>` and `tabs()` take. */
 export const tabsDeclaration = /* @__PURE__ */ declareElement({
   control: { rendered: '[role="tab"][tabindex="0"]' },
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user selected another tab. */
     'tab-change': eventType<TabsTabChangeDetail>(),

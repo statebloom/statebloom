@@ -425,7 +425,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     define: defineButton,
     focus: 'button',
     read: (element) =>
-      find(element, 'button').classList.contains('bg-info-strong') ? 'info' : 'warning',
+      find(element, 'button').classList.contains('sb:bg-info-strong') ? 'info' : 'warning',
     states: () => [
       { properties: { tone: 'info' }, shows: 'info' },
       { properties: { tone: 'warning' }, shows: 'warning' },

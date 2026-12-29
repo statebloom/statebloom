@@ -36,13 +36,13 @@ describe('errorState — semantics', () => {
 describe('errorStateClass — layout mapping (bridged @theme utilities only, danger not destructive)', () => {
   it('defaults to the page (centered) layout', () => {
     const cls = errorStateClass({});
-    expect(cls).toContain('text-center');
-    expect(cls).toContain('text-danger-soft-text');
+    expect(cls).toContain('sb:text-center');
+    expect(cls).toContain('sb:text-danger-soft-text');
   });
 
   it('maps the banner layout', () => {
     const cls = errorStateClass({ layout: 'banner' });
-    expect(cls).toContain('bg-danger-soft');
+    expect(cls).toContain('sb:bg-danger-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -88,7 +88,7 @@ describe('errorState — primary action', () => {
     expect(btn?.type).toBe('button');
     // StateBloom button behavior (AC4): reuses buttonClass's focus-ring/interactive classes, not a
     // hand-rolled element.
-    expect(btn?.className).toContain('focus-visible:ring-focus');
+    expect(btn?.className).toContain('sb:focus-visible:ring-focus');
   });
 
   it('fires onActivate on click, and passes testId through', () => {
@@ -164,9 +164,9 @@ describe('errorState — secondary action', () => {
     expect(buttons[1]?.textContent?.trim()).toBe('Go back');
     // Structural hierarchy: primary is buttonClass's filled `primary` variant, secondary the
     // lower-emphasis `outline` variant, never both the same weight.
-    expect(buttons[0]?.className).toContain('bg-neutral-strong');
-    expect(buttons[1]?.className).not.toContain('bg-neutral-strong');
-    expect(buttons[1]?.className).toContain('border-border-strong');
+    expect(buttons[0]?.className).toContain('sb:bg-neutral-strong');
+    expect(buttons[1]?.className).not.toContain('sb:bg-neutral-strong');
+    expect(buttons[1]?.className).toContain('sb:border-border-strong');
   });
 
   it('supports a secondary-only call (e.g. pure alternative navigation, no retry)', () => {
