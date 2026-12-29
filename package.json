@@ -26,6 +26,7 @@
     "smoke:create-statebloom-add": "node scripts/create-statebloom-add-smoke.mjs",
     "check:create-statebloom-nobuild": "node scripts/create-statebloom-nobuild-check.mjs",
     "check:framework-interop": "node scripts/check-framework-interop-conformance.mjs",
+    "check:ssr-interop": "node scripts/check-ssr-interop-conformance.mjs",
     "check:island": "node scripts/check-statebloom-island-conformance.mjs",
     "check:gallery": "node scripts/check-gallery.mjs",
     "check:native-upgrade": "node scripts/check-native-upgrade-conformance.mjs",

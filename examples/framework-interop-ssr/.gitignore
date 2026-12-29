@@ -1,0 +1,7 @@
+.next/
+.nuxt/
+.output/
+.astro/
+out/
+dist/
+next-env.d.ts

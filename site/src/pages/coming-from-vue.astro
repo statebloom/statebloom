@@ -1,4 +1,5 @@
 ---
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Vue": a concise translation from Vue's Composition API onto the canonical concepts
@@ -178,6 +179,16 @@ const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-int
   <p>
     Bind <code>null</code> to remove the attribute: Vue writes <code>false</code> as the text <code>"false"</code>. The hydration test of this repository uses React; this form has not been run with Vue’s server rendering. An element you set up through attributes alone shows nothing until it upgrades, so give
     a server-rendered field your own control.
+  </p>
+
+  <p>
+    A check in this repository builds a page with Nuxt and load it in Chromium, Firefox and WebKit
+    (<a href={publicSourceUrl('examples/framework-interop-ssr', { tree: true })}><code>framework-interop-ssr</code></a>). The server writes an
+    <code>sb-input</code> around an authored input, an <code>sb-button</code> around an authored
+    button and an <code>sb-pagination</code>, each with <code>defer-hydration</code>. The check types
+    before any script runs, then verifies that hydration reports nothing, that the text and the
+    server's attributes stay, and that events reach the framework. Importing the element modules on
+    the server works.
   </p>
 
   <h2>What doesn't map</h2>
