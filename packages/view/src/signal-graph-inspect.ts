@@ -45,6 +45,8 @@ export interface NodeRef {
 export interface NodeInspection extends NodeRef {
   /** How many changes were recorded. */
   readonly changeCount: number;
+  /** For a signal without a `name`: where it was created, as `/src/cart.ts:12`. */
+  readonly createdAt: string | undefined;
   /** What currently reads this node. A computed nothing observes has none. */
   readonly dependents: readonly NodeRef[];
   /** False for an effect, and for a computed that has not evaluated yet. */
@@ -94,17 +96,17 @@ export interface NodeRegistry {
   /** Make `view` (a `readonly()` wrapper) resolve to the node `target` resolves to. */
   alias(view: object, target: object): void;
   computedProbe<T>(fn: () => T): ComputedProbe<T>;
-  inspect(handle: object): NodeInspection | undefined;
   /** The writes until now have reached every effect: forget them. */
   flushed(): void;
+  inspect(handle: object): NodeInspection | undefined;
   /** Live nodes that were given a name, in creation order. */
   named(): NodeRef[];
-  /** `listener` runs after a recorded change. Not per-write: only writes that changed a value. */
-  subscribe(listener: () => void): () => void;
   /** Ids of the signals that the node of `handle` reads, directly or through computeds. */
   readSignals(handle: object): ReadonlySet<number>;
   /** Say that the signal `handle` holds the value of the context `key`. */
   setContext(handle: object, key: unknown): void;
+  /** `listener` runs after a recorded change. Not per-write: only writes that changed a value. */
+  subscribe(listener: () => void): () => void;
   trackEffect(handle: object, node: GraphNode): void;
   trackSignal(handle: SignalHandle, node: GraphNode): void;
   /**
@@ -229,6 +231,7 @@ export function createNodeRegistry(): NodeRegistry {
       dependents: refsOf(entry.node.observers),
       lastChange: entry.lastChange,
       changeCount: entry.changeCount,
+      createdAt: creationSite(entry.created?.stack),
     };
   };
 

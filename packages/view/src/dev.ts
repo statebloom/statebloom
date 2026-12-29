@@ -19,6 +19,13 @@ export {
 } from './render-profiler.js';
 export type { RenderCause } from './render-cause.js';
 export {
+  devSnapshot,
+  type DevSnapshot,
+  type DevSnapshotNode,
+  type DevSnapshotOptions,
+  type DevSnapshotStore,
+} from './dev-snapshot.js';
+export {
   DefineViewInstrumentationController,
   getInspectableComponents,
   installDefineViewProfiler,
