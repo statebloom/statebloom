@@ -4,12 +4,14 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // Routing with @statebloom/router: a route table and matchRoutes, the currentMatch signal read by a
 // view, a navigator, and focus, title and announcement on each navigation (createRouteTransition).
 // Every code sample is a docgen-example block of examples/router-demo (site/scripts/lib/
-// doc-examples.mjs), read at build time: router-demo.ts (tested by router-demo.test.ts) and
-// router-shell.ts (tested by router-shell.test.ts, which the focus sample comes from). The
+// doc-examples.mjs), read at build time: router-demo.ts (tested by router-demo.test.ts),
+// router-shell.ts (tested by router-shell.test.ts, which the focus sample comes from) and, for the
+// hand-written loop, packages/router/src/hand-written-loop.test.ts. The
 // behaviour stated here is pinned in packages/router/README.md and its tests.
 import routerDemoSource from '../../../examples/router-demo/src/router-demo.ts?raw';
 import routerShellSource from '../../../examples/router-demo/src/router-shell.ts?raw';
 import routerShellTestSource from '../../../examples/router-demo/src/router-shell.test.ts?raw';
+import handLoopSource from '../../../packages/router/src/hand-written-loop.test.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
@@ -21,8 +23,20 @@ const ROUTER_SHELL_TEST = `${DEMO}/router-shell.test.ts`;
 
 const routesSample = exampleFromText(routerDemoSource, ROUTER_DEMO, 'routes');
 const pageSample = exampleFromText(routerShellSource, ROUTER_SHELL, 'thing-page');
-const loopSample = exampleFromText(routerShellSource, ROUTER_SHELL, 'router-loop');
+const HAND_LOOP = 'packages/router/src/hand-written-loop.test.ts';
+const callSample = exampleFromText(routerShellSource, ROUTER_SHELL, 'router-call');
+const loopSample = exampleFromText(handLoopSource, HAND_LOOP, 'router-loop');
 const focusSample = exampleFromText(routerShellTestSource, ROUTER_SHELL_TEST, 'focus-test');
+const lazySample = `startRouter({
+  navigator: createHistoryNavigator(),
+  container: document.querySelector('main')!,
+  routes: [
+    { path: '/', mount: mountHome },
+    { path: '/settings', lazy: () => import('./settings-page.js') },
+  ],
+  loadError: mountLoadError,
+  title: (match) => (match?.route.path === '/settings' ? 'Settings' : 'Home'),
+});`;
 const ROUTER_README = publicSourceUrl('packages/router/README.md');
 ---
 <DocsLayout
@@ -33,12 +47,11 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
 
   <p>
     The application the scaffold writes (<a href="/getting-started/#project">Getting Started</a>) has a
-    router in <code>src/router.ts</code>. In another project, add <code>@statebloom/router</code>, then
-    write one small loop that
-    connects its parts: a route table and <code>matchRoutes</code>, the <code>currentMatch</code>
-    <a href="/glossary/#signal">signal</a>, a navigator, and <code>createRouteTransition</code> for
-    focus, title and announcement.
-    The router subscribes to nothing on its own, so the loop is yours to change.
+    router in <code>src/router.ts</code>. In another project, add <code>@statebloom/router</code>,
+    write a route table, and call <a href="#loop"><code>startRouter</code></a>: it connects the
+    table, the <code>currentMatch</code> <a href="/glossary/#signal">signal</a>, a navigator, and
+    focus, title and announcement. Its parts stay exported for a
+    <a href="#by-hand">loop of your own</a>.
     <a href={publicSourceUrl('examples/router-demo', { tree: true })}><code>examples/router-demo</code></a>
     holds the code below with its tests.
   </p>
@@ -92,46 +105,70 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
 
   <CodeBlock lang="ts" code={pageSample} />
 
-  <h2 id="loop">Run the router loop</h2>
+  <h2 id="loop">Start the router</h2>
 
   <p>
-    On each navigation the loop matches the location, renders the route's view into the page's
-    <code>&lt;main&gt;</code>, and then calls <code>transition.apply</code>. It also turns clicks on
-    same-origin links into navigations, so a plain <code>&lt;a href&gt;</code> works.
-    <a href={publicSourceUrl(ROUTER_SHELL)}><code>router-shell.ts</code></a>, which imports
-    <code>resolve</code> from <code>router-demo.ts</code>:
+    <code>startRouter</code> takes a navigator, the routes, the element they mount into and a title
+    function, and returns a function that stops it. A route's <code>mount</code> renders its view
+    and returns what removes it.
+    <a href={publicSourceUrl(ROUTER_SHELL)}><code>router-shell.ts</code></a>:
   </p>
 
-  <CodeBlock lang="ts" code={loopSample} />
+  <CodeBlock lang="ts" code={callSample} />
 
   <ul>
     <li>
-      Call <code>startRouter</code> once at startup with a navigator and the element the routes
-      render into. A page uses <code>createHistoryNavigator()</code> (the History API) or
-      <code>createNavigationApiNavigator()</code>, which returns the History navigator in a browser
-      without the Navigation API; a test uses <code>createMemoryNavigator(['/'])</code>,
-      which never touches <code>window</code>. All three have the same methods:
-      <code>getLocation</code>, <code>navigate</code>, <code>go</code>, <code>subscribe</code>,
-      <code>createHref</code> and <code>dispose</code>.
+      Call it once at startup. A page passes <code>createHistoryNavigator()</code> (the History API)
+      or <code>createNavigationApiNavigator()</code>, which returns the History navigator in a
+      browser without the Navigation API; a test passes <code>createMemoryNavigator(['/'])</code>,
+      which never touches <code>window</code>.
     </li>
     <li>
-      Give the routes an element that holds only what the loop renders: <code>render</code> adds its
-      output after any markup already there, and the transition focuses the first
-      <code>&lt;h1&gt;</code> it finds in the element. In the scaffold that is
-      <code>&lt;main id="main-content"&gt;</code> in <code>index.html</code>, emptied of the demo
-      sections.
+      Give it an element that holds only what the routes mount. The transition focuses the first
+      <code>&lt;h1&gt;</code> it finds there. In the scaffold that is
+      <code>&lt;main id="main-content"&gt;</code> in <code>index.html</code>.
     </li>
     <li>
-      <code>shouldHandleLinkClick</code> leaves a click to the browser when a modifier key is held,
-      the button is not the primary one, or the link has <code>download</code> or another
-      <code>target</code>. <code>navigate</code> throws a <code>TypeError</code> for a target on
-      another origin; leave the site with a plain link or <code>location.assign</code>.
+      A click on a link to the same origin becomes a navigation, anywhere in the document. A click
+      with a modifier key, another button, <code>download</code> or another <code>target</code> is
+      left to the browser.
     </li>
     <li>
-      A route's title is a string in your app's language, so the loop passes it to
-      <code>apply</code>; there is no title field on a route.
+      A view is mounted again when its route or pathname changes. A change of the query or the
+      fragment alone keeps it, and a route's <code>layout</code> stays while the branch has it.
+    </li>
+    <li>
+      A route's title is a string in your app's language, so the title function returns it; there is
+      no title field on a route.
     </li>
   </ul>
+
+  <h3 id="lazy">Load a route on demand</h3>
+
+  <p>
+    Give a route <code>lazy</code> in place of <code>mount</code>, naming a module that exports
+    <code>mount</code>. The old view stays until the module has loaded. Focus, announcement and the
+    restored scroll position follow. When the load fails, the failure goes to
+    <code>reportError</code> and the <code>loadError</code> view is mounted.
+    <a href={publicSourceUrl('packages/router/src/start-router.test.ts')}><code>start-router.test.ts</code></a>
+    and, in real engines,
+    <a href={publicSourceUrl('packages/router/src/start-router.browser.test.ts')}><code>start-router.browser.test.ts</code></a>
+    check this.
+  </p>
+
+  <CodeBlock lang="ts" code={lazySample} />
+
+  <h2 id="by-hand">Write the loop yourself</h2>
+
+  <p>
+    For a policy of your own, such as data that is loaded before a view shows, write the loop from
+    the same parts. On each navigation it matches the location, renders the view and then calls
+    <code>transition.apply</code>. It publishes the match with <code>setCurrentMatch</code>, and it
+    turns clicks on same-origin links into navigations.
+    <a href={publicSourceUrl(HAND_LOOP)}><code>hand-written-loop.test.ts</code></a>:
+  </p>
+
+  <CodeBlock lang="ts" code={loopSample} />
 
   <h2 id="focus">Focus, title and announcement on navigation</h2>
 
@@ -186,8 +223,8 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
     The router changes no links. After each navigation, give the link of the current page
     <code>aria-current="page"</code>. <a href="/components/side-nav/">Side navigation</a> has the few lines
     for it and styles that link, and <a href="/components/app-shell/">Application shell</a> puts the
-    navigation beside the page. Links outside <code>&lt;main&gt;</code> need the click listener of the
-    loop above on <code>document</code>.
+    navigation beside the page. A loop of your own that listens on <code>&lt;main&gt;</code> alone does
+    not see links outside it.
   </p>
 
   <h2 id="scroll">Scroll position</h2>
@@ -210,7 +247,7 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
   <h2 id="test">Test it</h2>
 
   <p>
-    Drive the loop with a memory navigator in a DOM test, and check where focus is after each step.
+    Start the router with a memory navigator in a DOM test, and check where focus is after each step.
     <a href={publicSourceUrl(ROUTER_SHELL_TEST)}><code>router-shell.test.ts</code></a> runs in
     happy-dom (<code>// @vitest-environment happy-dom</code> on line 1):
   </p>

@@ -3,7 +3,7 @@
 import { createHistoryNavigator } from '@statebloom/router';
 import { installUnregisteredElementCheck, skipLink } from '@statebloom/view';
 import { defineToaster } from '@statebloom/view/overlays';
-import { startRouter } from './router';
+import { startPages } from './router';
 import './theme-switch';
 
 defineToaster();
@@ -11,7 +11,7 @@ defineToaster();
 // The first Tab stop of the page.
 document.body.prepend(skipLink({ href: '#main-content', label: 'Skip to content' }));
 
-startRouter(createHistoryNavigator(), document.getElementById('page')!);
+startPages(createHistoryNavigator(), document.getElementById('page')!);
 
 // The app has mounted, so the message index.html keeps for a failed start goes. It stays when an
 // element threw on the way here and public/load-failure.js is already showing it.

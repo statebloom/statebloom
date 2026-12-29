@@ -5,7 +5,7 @@
 import { createMemoryNavigator, setCurrentMatch } from '@statebloom/router';
 import { teardownAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startRouter } from './router-shell.js';
+import { startShell } from './router-shell.js';
 
 let stop: (() => void) | undefined;
 afterEach(() => {
@@ -20,7 +20,7 @@ function setup(path = '/') {
   const navigator = createMemoryNavigator([path]);
   const main = document.createElement('main');
   document.body.append(main);
-  stop = startRouter(navigator, main);
+  stop = startShell(navigator, main);
   return { navigator, main };
 }
 

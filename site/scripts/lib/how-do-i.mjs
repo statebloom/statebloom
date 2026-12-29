@@ -99,7 +99,7 @@ export const HOW_DO_I = [
     need: 'Routing, and focus, title and announcement on navigation',
     guide: { title: 'Routing', path: '/routing/' },
     example: { label: 'router-demo', repoPath: 'examples/router-demo', tree: true },
-    exports: ['matchRoutes', 'currentMatch', 'createRouteTransition'],
+    exports: ['startRouter'],
     from: '@statebloom/router',
   },
   {
