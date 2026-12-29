@@ -46,6 +46,7 @@ const DEVELOPER_TEXT = [
   'packages/view/src/help-cli.ts',
   'packages/view/src/name-check.ts',
   'packages/view/src/script-sinks.ts',
+  'packages/view/src/shortcut-check.ts',
   'packages/view/src/signal-stringify-check.ts',
   'packages/view/src/strict-read-check.ts',
 ];

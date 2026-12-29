@@ -65,6 +65,7 @@ export const NAV = [
           { href: '/announcements/', title: 'Announcements, toasts and focus' },
         ],
       },
+      { href: '/shortcuts/', title: 'Keyboard shortcuts' },
       { href: '/translation/', title: 'Translating built-in text' },
       { href: '/tools/', title: 'Hot reloading and devtools' },
       { href: '/no-build/', title: 'Without a build step' },

@@ -124,6 +124,13 @@ export const HOW_DO_I = [
     from: '@statebloom/view',
   },
   {
+    need: 'Keyboard shortcuts, and their text for each platform',
+    guide: { title: 'Keyboard shortcuts', path: '/shortcuts/' },
+    example: { label: 'shortcuts.ts', repoPath: 'examples/devtools-demo/src/docs/shortcuts.ts' },
+    exports: ['bindShortcuts', 'shortcutText', 'shortcutAria'],
+    from: '@statebloom/view/shortcuts',
+  },
+  {
     need: 'Arrow-key focus in a listbox, or in a toolbar or list (set its role)',
     guide: { title: 'Keyboard interaction', path: '/accessibility/#keyboard' },
     example: { label: 'member-picker-stage2.ts', repoPath: 'examples/devtools-demo/src/member-picker-stage2.ts' },

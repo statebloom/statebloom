@@ -112,6 +112,16 @@ export interface GridMessages {
   readonly selectRow: (name: string) => string;
 }
 
+/** Text of `shortcutText()` of `@statebloom/view/shortcuts`. */
+export interface ShortcutMessages {
+  /**
+   * What the key `name` is called on a keyboard of this language, for example `Strg` for `Control`. `name` is
+   * `Control`, `Alt`, `Shift` or the key as the shortcut has it (`Escape`, `Space`, `F2`). Return `name` for
+   * a key whose name stays. A Mac shows symbols for the modifiers.
+   */
+  readonly keyName: (name: string) => string;
+}
+
 /** Text of `<sb-table>`, beside {@link GridMessages}. */
 export interface TableMessages {
   /** Accessible description of a sortable header: that it can be activated. */
@@ -139,6 +149,7 @@ export interface MessageCatalog {
   readonly grid: GridMessages;
   readonly overlay: OverlayMessages;
   readonly resizable: ResizableMessages;
+  readonly shortcut: ShortcutMessages;
   readonly table: TableMessages;
   readonly toaster: ToasterMessages;
 }

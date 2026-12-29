@@ -602,6 +602,18 @@ export const PINNED_COLUMN_ORDER = {
   url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
 } as const satisfies DiagnosticEntry;
 
+/** SB414: a keyboard shortcut that cannot be read, or that another one of its scope hides. */
+export const SHORTCUT_SETUP = {
+  anchor: 'shortcut-setup',
+  code: 'SB414',
+  name: 'SHORTCUT_SETUP',
+  rewrite:
+    'Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.',
+  sources: ['packages/view/src/shortcut-check.ts'],
+  title: 'Shortcut that cannot work',
+  url: 'https://docs.statebloom.dev/diagnostics/#shortcut-setup',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -678,6 +690,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   ROW_GROWTH_SETUP,
   FORM_WITHOUT_NOVALIDATE,
   PINNED_COLUMN_ORDER,
+  SHORTCUT_SETUP,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];
