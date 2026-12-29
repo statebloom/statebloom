@@ -539,8 +539,8 @@ Before the first publish through the workflow, an owner of the npm organization 
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
   whatever package held that name. Every instruction in this repository says `npx --no <command>`,
   and a package that adds a `bin` reserves its name the same way. `statebloom-theme`, a `bin` of
-  `@statebloom/ui`, `statebloom-template-check`, the `bin` of `@statebloom/template-check`, and `statebloom-mcp`,
-  the `bin` of `@statebloom/mcp`, have no placeholder yet and need one before the first release;
+  `@statebloom/ui`, `statebloom-template-check`, the `bin` of `@statebloom/template-check`, `statebloom-mcp`, the `bin` of
+  `@statebloom/mcp`, and `statebloom-contract`, a `bin` of `@statebloom/testing`, have no placeholder yet and need one before the first release;
 - the repository `statebloom/statebloom`, public, since npm generates no provenance from a private
   repository;
 - the `private` flags: no package in `PUBLIC_PACKAGES` is still `"private": true`;

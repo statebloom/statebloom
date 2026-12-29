@@ -31,6 +31,9 @@ const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
 await devSnapshot({ signal: 'count' });`;
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
+const TESTING_README_CONTRACT = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#what-changed-in-the-elements-statebloom-contract',
+});
 const TESTING_README_JSON = publicSourceUrl('packages/testing/README.md', {
   suffix: '#json-output',
 });
@@ -139,6 +142,14 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       covered leaves the list of checks by hand for that run. The wording of names, the keys inside a control and what it
       could not open stay on it, by name. <code>npx --no -- statebloom-verify --json</code> prints the report as one
       <a href="#json">JSON document</a>.
+    </li>
+    <li>
+      <strong><code>npm run contract</code></strong>, which runs <code>statebloom-contract</code> from
+      <code>@statebloom/testing</code>: the attributes, properties and events of each <code>defineView</code> element,
+      for the person who reviews what an agent wrote. With <code>--base origin/main</code> it lists what a branch added,
+      changed and removed, and with <code>--fail-on-removed</code> it fails on a removal. <code>--json</code> prints the same
+      as one document (<a href={TESTING_README_CONTRACT}>every field</a>). The scaffold's README has a workflow that
+      posts this report and the one of <code>verify</code> on a pull request.
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then

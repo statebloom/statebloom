@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint . && statebloom-template-check && ast-grep scan src",
     "test": "vitest run",
-    "verify": "statebloom-verify"
+    "verify": "statebloom-verify",
+    "contract": "statebloom-contract"
   },
   "dependencies": {
     "@statebloom/core": "^0.1.0",
