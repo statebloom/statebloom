@@ -471,8 +471,16 @@ reader entry says `not-tested`, without the owner's approval. Before you dispatc
 5. Where an entry still says `not-tested`, a person answers it in the same way, and where it says
    `fail`, fix the bug and repeat the check. Otherwise the owner accepts the entry:
    add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
-6. Commit the records and merge them to `main`. Commits that change only the records leave them
-   current.
+6. Record the gallery jobs of a CI run of these sources:
+   `pnpm run conformance:evidence --gallery-run <run id>`.
+7. Write the accessibility conformance report: `pnpm run conformance:report`. The first one needs
+   `--contact <address>`, the address the report names, and a row for each of the two files it writes in
+   `scripts/disclosure/allow.tsv`, which accepts that address. The command writes nothing while a level A
+   or AA criterion has no current evidence, and names it.
+8. Commit the records and the report and merge them to `main`. Commits that change only these leave them
+   current. The merge deploys the docs site, which publishes the report at `/conformance/report/` with a
+   link from `/conformance/`. Do this right before you dispatch the workflow, which refuses to publish
+   while the report is not the one of the versions being released.
 
 `pnpm run check:accessibility-claims` fails when a published text says more than these records support,
 for example that the components are "accessible" before a person has listened to all of them.

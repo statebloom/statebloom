@@ -43,6 +43,9 @@ overrides:
   # Optional screen recorder of the screen reader setup CLI. Unused here, and it would add
   # ffmpeg-static with its install script; `-` removes it.
   '@guidepup/setup>@guidepup/record': '-'
+  # The design system that the OpenACR command copies beside a report (35 MB). scripts/conformance/report-html.mjs
+  # uses the template that needs no other file.
+  '@openacr/openacr>uswds': '-'
 
 # Same install layout whether or not CI is set, so a later pnpm command does not reinstall.
 enableGlobalVirtualStore: false

@@ -70,6 +70,16 @@ export const APPLICATION_CRITERIA = {
  */
 export const GALLERY_CHECK = 'check-gallery';
 
+/** The criteria that check decides, each of them for every section. */
+export const GALLERY_CRITERIA = {
+  '1.4.3': 'Contrast (Minimum)',
+  '1.4.4': 'Resize Text',
+  '1.4.10': 'Reflow',
+  '1.4.12': 'Text Spacing',
+  '2.1.2': 'No Keyboard Trap',
+  '2.5.8': 'Target Size (Minimum)',
+};
+
 /**
  * The assistive technologies, each with the platforms it is one question on. A record of a `required`
  * one is asked of every section and holds a release back while it is missing; the others are "not

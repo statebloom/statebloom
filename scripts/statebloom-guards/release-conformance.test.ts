@@ -6,6 +6,8 @@ import { chmodSync, cpSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { readEvidence } from '../conformance/evidence.mjs';
+import { buildReport, REPORT_SOURCE, reportSource } from '../conformance/report.mjs';
 import { PUBLIC_PACKAGES, readWorkspaceManifests } from '../lib/statebloom-publish.mjs';
 import {
   record,
@@ -19,7 +21,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 afterAll(removeRepositories);
 
-function release(root: string, ...args: string[]) {
+/** What a release reads of the repository, beside the records. */
+function prepare(root: string): void {
   for (const dir of [
     'conformance',
     'lib',
@@ -45,6 +48,17 @@ function release(root: string, ...args: string[]) {
   write(root, '.changeset/README.md', '');
   write(root, 'bin/pnpm', '#!/bin/sh\nexit 0\n');
   chmodSync(join(root, 'bin/pnpm'), 0o755);
+}
+
+/** Runs a release of `root` with the report that its records give, if they give one. */
+function release(root: string, ...args: string[]) {
+  prepare(root);
+  const { report } = buildReport(root, readEvidence(root), 'a11y@example.com');
+  if (report !== undefined) write(root, REPORT_SOURCE, reportSource(report));
+  return runRelease(root, ...args);
+}
+
+function runRelease(root: string, ...args: string[]) {
   const { GITHUB_ACTIONS: _ci, ...env } = process.env;
   const { status, stderr, stdout } = spawnSync(
     process.execPath,
@@ -82,9 +96,18 @@ describe('the conformance step of a release', () => {
     });
   });
 
+  it('refuses with current evidence and no report of it', () => {
+    const root = withRecord(false);
+    prepare(root);
+    const { out, status } = runRelease(root, '--publish-packed', 'out');
+    expect(status).toBe(1);
+    expect(out).toContain('FAILED at step "conformance-report"');
+    expect(out).toContain(`there is no ${REPORT_SOURCE}`);
+  });
+
   it('goes on with current evidence', () => {
     const { out } = release(withRecord(false), '--publish-packed', 'out');
-    expect(out).not.toContain('"conformance"');
+    expect(out).not.toContain('"conformance');
     expect(out).toContain('FAILED at step "publish-plan"');
   });
 

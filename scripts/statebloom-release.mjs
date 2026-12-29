@@ -7,9 +7,11 @@
 //      nothing to check. Then the conformance gate (`releaseFindings` in
 //      scripts/conformance/evidence.mjs): every gallery section has a complete conformance record
 //      whose review and screen reader entries were made against the sources being released, and no
-//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval. Then the
-//      changeset gate (`pendingChangesetFindings`): no changeset is pending, since a publish with one
-//      ships its change under a version whose changelog does not have it;
+//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval. Once that
+//      holds, the accessibility conformance report has to be the one of these records and versions
+//      (`reportFindings` in scripts/conformance/report.mjs). Then the changeset gate
+//      (`pendingChangesetFindings`): no changeset is pending, since a publish with one ships its change
+//      under a version whose changelog does not have it;
 //   1. `pnpm run pack:check` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still
@@ -63,6 +65,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readEvidence, releaseFindings as conformanceFindings } from './conformance/evidence.mjs';
+import { reportFindings } from './conformance/report.mjs';
 import {
   packedReleases,
   pendingChangesetFindings,
@@ -139,13 +142,24 @@ function main() {
     return 1;
   }
 
-  const staleEvidence = conformanceFindings(readEvidence(repoRoot));
+  const evidence = readEvidence(repoRoot);
+  const staleEvidence = conformanceFindings(evidence);
   if (staleEvidence.length > 0 && !dryRun) {
     console.error('\n[release] FAILED at step "conformance"; nothing was built or published:');
     for (const finding of staleEvidence) console.error(`  - ${finding}`);
     console.error(
       'Repeat the checks of these sections: CONTRIBUTING.md, "Screen reader pass before a release".'
     );
+    return 1;
+  }
+
+  // Without current evidence there is no report to ask for, and the findings above say what is missing.
+  const staleReport = staleEvidence.length > 0 ? [] : reportFindings(repoRoot, evidence);
+  if (staleReport.length > 0 && !dryRun) {
+    console.error(
+      '\n[release] FAILED at step "conformance-report"; nothing was built or published:'
+    );
+    for (const finding of staleReport) console.error(`  - ${finding}`);
     return 1;
   }
 
@@ -203,7 +217,13 @@ function main() {
   }
   const count = PUBLIC_PACKAGES.length;
   console.log(`\n[release] dry run passed for ${count} packages; nothing was published.`);
-  const blockers = [...blocksPublish, ...sourceFindings, ...staleEvidence, ...pending];
+  const blockers = [
+    ...blocksPublish,
+    ...sourceFindings,
+    ...staleEvidence,
+    ...staleReport,
+    ...pending,
+  ];
   if (blockers.length > 0) {
     console.log('[release] each of these blocks a real publish:');
     for (const blocker of blockers) console.log(`  - ${blocker}`);
