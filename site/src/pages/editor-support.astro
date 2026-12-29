@@ -26,10 +26,16 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // scripts/statebloom-guards/template-server.test.ts. The VS Code extension and the JetBrains
 // configuration are files of the scaffold (`.vscode/extensions/`, `.lsp4ij/`).
 const SCAFFOLD = publicSourceUrl('packages/create-statebloom/template', { tree: true });
+const vsCodeSettings = `{
+  "html.customData": [
+    "./node_modules/@statebloom/view/vscode.html-data.json",
+    "./node_modules/@statebloom/ui/vscode.html-data.json"
+  ]
+}`;
 ---
 <DocsLayout
   title="Editor support"
-  description="The custom-elements.json and web-types.json files that StateBloom packages ship for editors, what they cover and omit, and the template diagnostics the scaffold enables."
+  description="The manifest, web-types and VS Code custom data files that StateBloom packages ship for editors, what they cover and omit, and the template diagnostics the scaffold enables."
 >
   <h1>Editor support</h1>
 
@@ -117,12 +123,22 @@ const SCAFFOLD = publicSourceUrl('packages/create-statebloom/template', { tree: 
   </p>
 
   <p>
-    <strong>VS Code</strong> reads a different format, <code>html.customData</code>, its own HTML
-    custom-data schema, which StateBloom does not emit. That would be a third file describing the
-    same elements, and it has not been done.
-    Tag completion is what is missing. Checking what you write inside a template — tags, attributes,
-    events, bound property types — comes from the template diagnostics below, which work in VS Code
-    while you type.
+    <strong>VS Code</strong> reads its own format,
+    <code>html.customData</code>. Both packages ship it as <code>vscode.html-data.json</code>, and a
+    scaffolded project lists the files in <code>.vscode/settings.json</code>. In another project, add
+    them there:
+  </p>
+
+  <CodeBlock lang="json" code={vsCodeSettings} />
+
+  <p>
+    This completes <code>sb-</code> tags, their attributes and the values of an attribute that takes a
+    fixed set, with the manifest's description, in <code>.html</code> files. It does not reach the
+    markup in <code>html</code> templates in <code>.ts</code> files: VS Code applies HTML custom data
+    to its HTML support. Completion there is
+    <a href="https://github.com/statebloom/statebloom/issues/696">issue 696</a>. Checking of those
+    templates, with tags, attributes, events and bound types, comes from the template diagnostics
+    below, which work in VS Code while you type.
   </p>
 
   <p>
