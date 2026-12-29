@@ -179,6 +179,45 @@ describe('the attempts that count towards the cap', () => {
     expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
   });
 
+  it('are also those between which the server decided a write in another flush', async () => {
+    const { c, edit, sentNow } = setup(['poison', 'b', 'c', 'd'], (id) =>
+      id === 'poison' ? shed(2000) : ACK
+    );
+    await edit('poison');
+    await c.flush();
+    for (const other of ['b', 'c', 'd']) {
+      expect(c.listRejects()).toEqual([]);
+      sentNow();
+      await vi.advanceTimersByTimeAsync(1000);
+      await edit(other);
+      await c.flush();
+      expect(sentNow()).toEqual([other]); // the poison waits out its delay
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(sentNow()).toEqual(['poison']);
+    }
+    expect(c.listRejects()).toEqual([
+      expect.objectContaining({ intentId: 'poison', reason: 'unanswered' }),
+    ]);
+  });
+
+  it('are at most one of an outage that starts after the server decided a write', async () => {
+    let isUp = true;
+    const { c, edit } = setup(['a', 'b', 'c'], (id, attempt) => {
+      if (id === 'a') return isUp && attempt > 1 ? ACK : shed(2000);
+      return isUp ? ACK : shed(2000);
+    });
+    await edit('a', 'b');
+    await c.flush(); // the attempt at a counts, since b was decided
+    await edit('c');
+    await c.flush();
+    isUp = false;
+    await vi.advanceTimersByTimeAsync(60_000); // the first attempt counts, since c was decided
+    expect(c.listRejects()).toEqual([]);
+    isUp = true;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed', 'confirmed']);
+  });
+
   it.each<[string, () => Answer]>([
     ['is shed', () => shed(2000)],
     [

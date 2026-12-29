@@ -920,10 +920,13 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
   queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
   result (`intent/coordinator.retry.test.ts`, suite "a rate limit").
-- An attempt fails when `submit` throws or the server answers with a retryable status. It counts only
-  in a flush in which the server accepted or refused another write. When it decided none, the device
-  is offline or the server is down, and every write is sent again until that ends, however long it
-  takes. So a write that is alone in the queue is retried without end and is not listed as unanswered
+- An attempt fails when `submit` throws or the server answers with a retryable status. It counts when the
+  server accepted or refused another write in the same flush. An attempt answered with a retryable status
+  other than 429, a 500 for example, also counts when the server decided any write since the attempt before:
+  the server works, and still has no answer for this write. When it decided none, the device is offline or
+  the server is down, and every write is sent again until that ends, however long it takes. An outage that
+  starts after the server decided a write counts as one attempt at the most. A write is therefore retried
+  without end, and not listed as unanswered, while the user makes no other write
   (`intent/coordinator.retry.test.ts`, suite "the attempts that count towards the cap").
 - A write with `DEFAULT_RETRY_ATTEMPT_CAP` (3) failed attempts that count is listed by `listRejects` with
   `reason` `'unanswered'`, beside the plain rejects (`reason` `'refused'`). It stays queued and its
@@ -1121,8 +1124,8 @@ The package ships no server, no wire format and no transport. The application su
   when the server accepted or refused another write in the same flush. When every submit throws, the
   device looks offline: the application calls `flush` on reconnect
   (`intent/coordinator.retry.test.ts`, suite "a write that is listed as retrying"). A throw counts toward
-  the retry cap by the same rule as a retryable status (see "Conflict policy"), so a write is not
-  listed as unanswered for having been made offline ("does not count a throw while every submit of
+  the retry cap only in a flush in which the server decided another write (see "Conflict policy"), so a
+  write is not listed as unanswered for having been made offline ("does not count a throw while every submit of
   the flush throws: an offline write is never surfaced").
 - A submit that gets no answer within `submitTimeoutMs` (`DEFAULT_SUBMIT_TIMEOUT_MS`, 30 s) counts as
   one that threw, with a `TimeoutError`, so a request that hangs after a network change does not hold
