@@ -5,6 +5,15 @@ import { matchPath, matchRoutes, type RouteObject } from './match.js';
 // Named mount stubs used as route identity markers in assertions.
 const mkMount = (label: string) => Object.assign(() => () => {}, { _label: label });
 
+describe('the note for statebloom-verify', () => {
+  it('has each route table that was matched against, in development', () => {
+    const routes: RouteObject[] = [{ path: '/' }, { path: '/summary' }];
+    matchRoutes(routes, '/');
+    const tables = (globalThis as Record<symbol, unknown>)[Symbol.for('statebloom.route-tables')];
+    expect(tables).toContain(routes);
+  });
+});
+
 describe('matchPath', () => {
   it('matches static and extracts no params', () => {
     expect(matchPath('projects', true, '/projects')).toMatchObject({
