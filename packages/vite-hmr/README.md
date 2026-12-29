@@ -94,7 +94,7 @@ module keeps to itself does not reload the page either, but an edit creates it a
 
 The dev server answers `GET /__statebloom/snapshot` with what `devSnapshot()` of `@statebloom/view/dev` returns in a page
 that is open in a browser: the renders with their causes, the signal graph and the intent logs
-([fields](https://docs.statebloom.dev/agents/#snapshot)). The `dev_snapshot` tool of `@statebloom/mcp` reads it.
+([fields](https://docs.statebloom.dev/agent-tools/#snapshot)). The `dev_snapshot` tool of `@statebloom/mcp` reads it.
 
 ```bash
 curl "http://localhost:5173/__statebloom/snapshot?signal=count"

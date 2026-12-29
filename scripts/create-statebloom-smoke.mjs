@@ -431,9 +431,10 @@ const VERIFY_SEEDS = [
     expect: ['unknown-tag', 'register the element with defineView({ tag })'],
   },
   {
+    // Not a signal that is not called (SB201): the template rung reports that one first.
     rung: 'lint',
-    seed: "import { html, signal } from '@statebloom/view';\nconst count = signal(0);\nexport const view = html`<p>${count}</p>`;\n",
-    expect: ['[SB201]', 'Fix: Write ${count()} instead of ${count}'],
+    seed: LINT_SEEDS[0].seed,
+    expect: ['[SB210]', 'Fix: Replace onclick=${handler} with @click=${handler}'],
   },
   {
     rung: 'boot',

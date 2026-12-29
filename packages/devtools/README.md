@@ -99,7 +99,7 @@ nothing. A source you write yourself for a local log (`fidelity: 'full'`) provid
 `devSnapshot()` of `@statebloom/view/dev` returns the renders with their causes, the signal graph and the intent
 logs as one plain object. An installation adds the logs of its `store` and of its `timeTravel` source, with the
 redaction below; the log of a local store goes through the same redaction, though the time-travel panel shows
-its values. `label` names the installation there. [The Agents page](https://docs.statebloom.dev/agents/#snapshot)
+its values. `label` names the installation there. [Tools for agents](https://docs.statebloom.dev/agent-tools/#snapshot)
 has the shape and how to call it in a page.
 
 ## Ids of the synced store

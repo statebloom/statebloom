@@ -34,7 +34,11 @@ export const NAV = [
       { href: '/getting-started/', title: 'Getting Started' },
       { href: '/tutorial/', title: 'Tutorial' },
       { href: '/how-do-i/', title: 'How do I…?' },
-      { href: '/agents/', title: 'For coding agents' },
+      {
+        href: '/agents/',
+        title: 'For coding agents',
+        children: [{ href: '/agent-tools/', title: 'Tools for agents' }],
+      },
     ],
   },
   {

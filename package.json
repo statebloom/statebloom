@@ -33,7 +33,7 @@
     "check:baseline-usage": "node scripts/statebloom-guards/baseline-usage.mjs",
     "check:audit": "node scripts/statebloom-guards/dependency-audit.mjs --project workspace",
     "check:audit:site": "node scripts/statebloom-guards/dependency-audit.mjs --project site",
-    "check:types:scripts": "tsc -p scripts/tsconfig.json",
+    "check:types:scripts": "pnpm --filter @statebloom/view... run build && tsc -p scripts/tsconfig.json",
     "check:types:site": "npm --prefix site run check:types",
     "check:design-tokens": "node scripts/statebloom-guards/design-tokens.mjs",
     "check:doc-examples": "node scripts/check-doc-examples.mjs",

@@ -26,7 +26,7 @@ Each answer of the first four is the JSON document that `statebloom-help --json`
 `dev_snapshot` reads a page that is open in a browser on the Vite dev server, by default the one at
 `http://localhost:5173`. Pass another address of this computer as `url`, and the name of a signal as `signal` to get the
 graph around it. The answer is `page`, the path of the page, and `snapshot`, whose
-[fields](https://docs.statebloom.dev/agents/#snapshot) are those of `devSnapshot()`. It has no value of a signal. The dev
+[fields](https://docs.statebloom.dev/agent-tools/#snapshot) are those of `devSnapshot()`. It has no value of a signal. The dev
 server needs the plugin of `@statebloom/vite-hmr`, and renders are measured only in a page that calls
 `installStatebloomDevtools()` of `@statebloom/devtools`.
 

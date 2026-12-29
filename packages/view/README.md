@@ -923,7 +923,7 @@ template reads. A computed is not a cause; the signal behind it is.
 
 `devSnapshot({ signal? })` returns the render stats, the signal graph and the intent logs of the devtools as one
 object that is safe to serialise, for an agent or a script
-([shape](https://docs.statebloom.dev/agents/#snapshot)).
+([shape](https://docs.statebloom.dev/agent-tools/#snapshot)).
 
 `subscribeRenderStats` and `subscribeInspectable` call their listeners once per microtask turn with
 the state at the end of it, so mounting N views is a single notification. A `MountHost` without a

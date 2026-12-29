@@ -1,6 +1,7 @@
 {
   // `pnpm run check:types:scripts`: the scripts, the benchmark harness and their tests. JSDoc types are
-  // checked too, since a `.ts` file that imports a script reads them.
+  // checked too, since a `.ts` file that imports a script reads them. The command builds @statebloom/view
+  // first: two scripts import from its `dist/`.
   "extends": "./statebloom-guards/templates/tsconfig.json",
   "compilerOptions": {
     "allowImportingTsExtensions": true,

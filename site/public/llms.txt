@@ -10,6 +10,7 @@ today.
 
 - [Getting Started](https://docs.statebloom.dev/getting-started/): install path and the verbatim `defineView` hello-world walkthrough.
 - [StateBloom for coding agents](https://docs.statebloom.dev/agents/): what ships for an agent (the skill, `AGENT_GUIDE.md`, `statebloom-help`), what `create-statebloom` sets up (`AGENTS.md`, `npm run verify`, the lint preset), the feedback loop in the order an agent meets it, a starter prompt, and the Markdown copy every page has.
+- [Tools for agents](https://docs.statebloom.dev/agent-tools/): the JSON output of `statebloom-verify`, `statebloom-help` and `statebloom-template-check`, the MCP server `@statebloom/mcp`, and `devSnapshot()`, which says what a running page rendered and why.
 - [Concepts](https://docs.statebloom.dev/concepts/): the model in brief, and the concept pages below in reading order.
 - [Tutorial](https://docs.statebloom.dev/tutorial.md): one real component taken from `defineView` through a hosted controller to a fully audited, ejected element, with no paradigm switch.
 - [How do I…?](https://docs.statebloom.dev/how-do-i/): each need an app has (a list that keeps row identity, fetching with cancellation, a focus test, optimistic writes) with its guide, an example and the export to use; the agent skill shipped in `@statebloom/view` prints the same rows.

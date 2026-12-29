@@ -2,6 +2,8 @@
 // from" pages say about `defaultValue`, `value`, events and `defer-hydration` holds for the code
 // they print.
 import '@angular/compiler';
+// As an adopter's page has it. Without it SB415 lands in whichever test is running when the check looks.
+import '@statebloom/ui/styles.css';
 import { createComponent as createAngularComponent } from '@angular/core';
 import { provideZonelessChangeDetection, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';

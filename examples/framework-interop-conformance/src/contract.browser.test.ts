@@ -60,7 +60,9 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-const head = '<!doctype html><meta charset="utf-8"><title>contract</title>';
+// The page needs no styles. Without the property, SB415 reports the missing stylesheet once a test lasts long enough.
+const head =
+  '<!doctype html><meta charset="utf-8"><title>contract</title><style>:root { --sb-styles: own }</style>';
 const hydrationPage =
   head +
   ROOTS.map(

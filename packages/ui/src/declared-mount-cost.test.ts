@@ -11,6 +11,10 @@ import { defineDatePicker } from './date-picker.js';
 import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
 
+// The development check for a missing stylesheet (SB415) runs once per page and adds a probe element, at a time
+// that can fall into any count. It is no cost of an element.
+vi.mock('./stylesheet-check-gate.js', () => ({ stylesheetCheck: undefined }));
+
 const ELEMENTS = 100;
 
 beforeAll(() => {

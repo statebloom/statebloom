@@ -1,5 +1,5 @@
-// moved-anchors.mjs: the sections that left Getting Started, Concepts, Coming from React and
-// Accessible components for pages of their own, stated once.
+// moved-anchors.mjs: the sections that left Getting Started, For coding agents, Concepts, Coming from
+// React and Accessible components for pages of their own, stated once.
 //
 // Each entry keeps an old link working: `id` is the anchor the section had on the old page (the
 // key), `to` is where it lives now and `title` names it. src/components/MovedSections.astro, placed
@@ -32,6 +32,11 @@ export const MOVED_ANCHORS = {
     { id: 'debugging-statebloom-devtools', to: '/tools/#devtools', title: 'Devtools' },
     { id: 'agents', to: '/agents/', title: 'Setting up a coding agent' },
     { id: 'agent-prompt', to: '/agents/#agent-prompt', title: 'The starter prompt' },
+  ],
+  '/agents/': [
+    { id: 'json', to: '/agent-tools/#json', title: 'JSON output' },
+    { id: 'mcp', to: '/agent-tools/#mcp', title: 'The MCP server' },
+    { id: 'snapshot', to: '/agent-tools/#snapshot', title: 'Read what a running page did' },
   ],
   '/concepts/': [
     { id: 'signals', to: '/signals/#signals', title: 'Signals' },
