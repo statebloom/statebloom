@@ -6,7 +6,7 @@
     "./messages": 3050,
     "./async": 2500,
     "./controllers": 3450,
-    "./primitives": 16200,
+    "./primitives": 16250,
     "./latency-budget": 1600,
     "./forms": 21450,
     "./overlays": 52600,

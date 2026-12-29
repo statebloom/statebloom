@@ -61,6 +61,7 @@ import { choiceValue } from './invalid-value.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining, parseValueList, toggleInList } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
@@ -317,48 +318,23 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #applyValueAttribute(raw: string): void {
-    const parsed = this.#parseValueAttribute(raw);
+    const parsed = parseValueList(raw, this.#type === 'multiple');
     this.#attributeParsed = parsed;
     this.#pressedSig.set(parsed);
   }
 
-  /** `type="multiple"` accepts a comma-separated initial value list; `type="single"` takes the whole
-   * attribute as one value. */
-  #parseValueAttribute(raw: string): readonly string[] {
-    if (this.#type !== 'multiple') return [raw];
-    return raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v !== '');
-  }
-
-  /** Registered toggles in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered toggles in DOM order. */
   #orderedItems(): ToggleGroupItemHandle[] {
-    return [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#items);
   }
 
   #enabledItems(): ToggleGroupItemHandle[] {
     return this.#orderedItems().filter((item) => !item.disabled());
   }
 
-  /** The registered handle whose element is `node`, or `undefined` when `node` is not one of ours
-   * (or not an element at all, e.g. `document.activeElement` is `null` before any focus). A node
-   * inside a toggle (an icon, a label span) resolves to that toggle; a node in an editable control
-   * nested in a toggle does not, because the control owns its keys. */
+  /** The toggle that `node` is in; see {@link itemContaining}. */
   #itemAt(node: EventTarget | null): ToggleGroupItemHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const item of this.#items) {
-      if (item.element.contains(target)) {
-        return isInsideEditableControl(target, item.element) ? undefined : item;
-      }
-    }
-    return undefined;
+    return itemContaining(this.#items, node);
   }
 
   #recomputeTabStop(): void {
@@ -395,14 +371,8 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #toggle(value: string): void {
-    const current = this.#pressedSig.peek();
-    const on = current.includes(value);
-    if (this.#type === 'multiple') {
-      this.#pressedSig.set(on ? current.filter((v) => v !== value) : [...current, value]);
-    } else {
-      // Single mode is deselectable.
-      this.#pressedSig.set(on ? [] : [value]);
-    }
+    // Single mode is deselectable.
+    this.#pressedSig.set(toggleInList(this.#pressedSig.peek(), value, this.#type === 'multiple'));
     this.#recomputeTabStop();
     reportChoice(this);
   }
