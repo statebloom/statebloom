@@ -54,7 +54,9 @@ import { unknownTable, type IntentChange, type IntentPersistence } from './store
 /** The API boundary: persist a submitted intent and report the server's verdict. */
 export interface IntentSubmitPort<V extends object> {
   /**
-   * Sends one write. The coordinator aborts `signal` when no answer came within
+   * Sends one write. Answer `reject` only when the server has applied nothing. When it may have applied the
+   * write, answer `retry` or throw: the write is then sent again under its id, while a refused write that
+   * the user makes again has a new one. The coordinator aborts `signal` when no answer came within
    * {@link CoordinatorOptions.submitTimeoutMs}: pass it to `fetch`, so the request is cancelled.
    */
   submit(intent: Intent<Partial<V>>, signal?: AbortSignal): Promise<ServerResult<V>>;

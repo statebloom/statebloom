@@ -887,12 +887,18 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   conflict or a refusal, and discarding an unanswered write, delete the row first in the same way:
   if the delete fails the call rejects, the write stays listed, and the call can be made again
   (`intent/bindings.test.ts`, suite "a dismissal the store does not take").
-- A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
+- A refusal that is not a conflict (a 4xx other than 401, 408 and 429) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
-  "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
+  "surfaces a plain reject"). It says that the server applied nothing, so the user can make the write
+  again, which gives it a new `intent_id`.
+- An answer that leaves open whether the write was applied is never listed as a refusal. A 408, a 429 and
+  every 5xx are retryable, a 500 included, since a server can fail after it has committed. So is a 2xx in
+  which the adapter reads no revision, which is also logged. The write is sent again under the same
+  `intent_id`, and a server that remembers the id applies it once
+  (`intent/bindings.undecided.test.ts`). A retryable answer keeps the overlay and
   requeues the write. That write waits out the server's delay, counted from the end of the flush,
   then the coordinator flushes it again; a flush that runs sooner does not send it, and goes on with
-  other entities' writes (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry";
+  other entities' writes (`intent/bindings.test.ts`, "408/429 and every 5xx -> retry";
   `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
   overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
   it again, even when another flush runs first").
@@ -1028,8 +1034,21 @@ The package ships no server, no wire format and no transport. The application su
   so a base row or synced row at revision 0 is refused (`createLog`, `syncBase`, `createLocalStore`),
   and an edit of an existing row with `expectedRevision` 0 throws. A server that numbers from 0 must
   add one before its rows reach the client.
-- The same answer to a repeated `intent_id`. A write whose answer was lost is sent again while the page is
-  open, with no age limit. A page can stay open for days without a connection, so remember an applied
+- Each `intent_id` applied at most once. A write whose answer was lost, or did not say whether the write was
+  applied, is sent again with the same `intent_id`. What the server answers to the repeat depends on what became of the first one:
+  - **Accepted:** accepted again, and nothing is applied. The answer has the revision the write produced
+    then, also when the row has moved on. A server that did not keep it answers with the row's
+    current revision, and the adapter's `readAck` says `rebaseSiblings: false`. Never a conflict: the user
+    would be asked about their own write.
+  - **Conflicting:** a conflict again, with the row as it is now. Nothing was applied, so the server need
+    not remember the write and can judge it anew: its expected revision is still stale.
+  - **Refused:** nothing was applied, so the server can judge it anew here too. It refuses the write again, or
+    accepts it when the reason is gone.
+
+  A refusal or a conflict therefore has to mean that nothing was committed. Record the `intent_id` in the
+  transaction that applies the write, so that a server that fails between the two cannot apply it twice.
+
+  A repeat has no age limit while the page is open. A page can stay open for days without a connection, so remember an applied
   `intent_id` at least that long, or as long as the row it wrote. Once the server has forgotten it, the
   write is judged as new: a create is refused as a duplicate key and listed as a reject, and an edit
   conflicts with the revision it produced itself.

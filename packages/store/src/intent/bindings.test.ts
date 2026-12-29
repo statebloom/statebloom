@@ -93,10 +93,11 @@ describe('toServerResult', () => {
     });
   });
 
-  it('2xx without a readable revision -> reject', () => {
+  it('2xx without a readable revision -> retry: the write may be applied', () => {
     const response: MutationResponse = { status: 201, body: {} };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: false })).toEqual({
-      type: 'reject',
+      type: 'retry',
+      retryAfterMs: 2000,
     });
   });
 
@@ -142,8 +143,8 @@ describe('toServerResult', () => {
     }
   });
 
-  it('400/403/404/410/413/418/422/500 -> reject', () => {
-    for (const status of [400, 403, 404, 410, 413, 418, 422, 500]) {
+  it('400/403/404/410/413/418/422 -> reject', () => {
+    for (const status of [400, 403, 404, 410, 413, 418, 422]) {
       const response: MutationResponse = { status, body: {} };
       expect(toServerResult(response, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual(
         { type: 'reject' }
@@ -174,15 +175,18 @@ describe('toServerResult', () => {
     });
   });
 
-  // A timeout, rate limit, gateway failure or unavailable service is a write the server never
-  // evaluated; it retries instead of reverting the optimistic write.
-  it('408/429/502/503/504 -> retry', () => {
+  // None of these says that the server applied nothing: it may have failed after it committed. The write
+  // retries instead of reverting.
+  it('408/429 and every 5xx -> retry', () => {
     const bodies: ReadonlyArray<[number, unknown]> = [
       [408, {}],
       [429, { error: { code: 'rate_limited', message: 'slow down' } }],
+      [500, { error: { message: 'after the commit' } }],
       [502, '<html>Bad Gateway</html>'],
       [503, { error: { message: 'db down' } }],
       [504, null],
+      [507, null],
+      [520, '<html></html>'],
     ];
     for (const [status, body] of bodies) {
       const response: MutationResponse = { status, body };

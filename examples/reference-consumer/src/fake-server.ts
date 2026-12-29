@@ -6,7 +6,8 @@
 //     returns 409 with this app's `{ ok:false, reason:'stale_revision', head:{ rev, record } }`
 //     envelope, so the client surfaces a conflict instead of silently clobbering (invariant I4);
 //   - idempotency: a create/update replayed with the same `intent_id` returns the original response
-//     rather than applying twice (invariant I3 replay-safety, e.g. after an offline reconnect).
+//     rather than applying twice (invariant I3 replay-safety, e.g. after an offline reconnect). One it
+//     refused, or answered with a conflict, changed nothing, so its replay is judged anew.
 //
 // It imports only the kernel's public transport types.
 import type { MutationResponse, MutationSender } from '@statebloom/store';
@@ -104,7 +105,7 @@ export function createFakeBookmarkServer(): FakeBookmarkServer {
       }
     }
 
-    if (intentId !== undefined) idempotency.set(intentId, response);
+    if (intentId !== undefined && response.status < 300) idempotency.set(intentId, response);
     return response;
   };
 

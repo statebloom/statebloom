@@ -2716,7 +2716,8 @@ describe('a submit that throws', () => {
     readConflict: () => undefined,
   };
 
-  it('an adapter that throws on the response rejects that intent, recorded, and the flush goes on to other entities', async () => {
+  it('an adapter that throws on a 2xx keeps that intent queued, since the server may have applied it, and the flush goes on to other entities', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     const sent: string[] = [];
     const send: MutationSender = async ({ path }) => {
       sent.push(path);
@@ -2730,6 +2731,7 @@ describe('a submit that throws', () => {
       persistence: fakePersistence().persistence,
       submit: createHttpIntentSubmitPort<Task>({ mutation, send, workspaceId: TEST_WS }),
       initial: twoEntities(),
+      scheduleRetry: () => {},
     });
     await c.emit(spec('poison', A, 1));
     await c.emit(spec('healthy', B, 2));
@@ -2737,22 +2739,23 @@ describe('a submit that throws', () => {
     await c.flush();
 
     expect(sent).toEqual(['/tasks/A', '/tasks/B']); // B is sent in the same flush
-    expect(c.listRejects().map((r) => r.intentId)).toEqual(['poison']); //
+    expect(c.listRejects()).toEqual([]);
+    expect(c.listRetrying().map((r) => r.intentId)).toEqual(['poison']);
     expect(statusOf(c, asIntentId('healthy'))).toBe('confirmed');
   });
 
   const broken = (): never => {
     throw new TypeError('the adapter is wrong');
   };
-  it.each<[string, Partial<EntityMutationAdapter>, string, number]>([
-    ['readRevision', { readRevision: broken }, 'task.status.update', 200],
-    ['readRevision', { readRevision: () => undefined }, 'task.status.update', 204],
-    ['readConflict', { readConflict: broken }, 'task.status.update', 409],
-    ['updatePath', { updatePath: broken }, 'task.status.update', 200],
-    ['createPath', { createPath: broken }, 'task.create', 200],
+  it.each<[string, 'refuses' | 'retries', Partial<EntityMutationAdapter>, string, number]>([
+    ['readRevision', 'retries', { readRevision: broken }, 'task.status.update', 200],
+    ['readRevision', 'retries', { readRevision: () => undefined }, 'task.status.update', 204],
+    ['readConflict', 'refuses', { readConflict: broken }, 'task.status.update', 409],
+    ['updatePath', 'refuses', { updatePath: broken }, 'task.status.update', 200],
+    ['createPath', 'refuses', { createPath: broken }, 'task.create', 200],
   ])(
-    'a failing %s rejects the write and is reported once, without the change or the body (%#)',
-    async (callback, override, auditLabel, status) => {
+    'a failing %s %s the write and is reported once, without the change or the body (%#)',
+    async (callback, outcome, override, auditLabel, status) => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
         const c = createWritePathCoordinator<Task, string>({
@@ -2765,11 +2768,15 @@ describe('a submit that throws', () => {
             workspaceId: TEST_WS,
           }),
           initial: twoEntities(),
+          scheduleRetry: () => {},
         });
         await c.emit({ ...spec('a1', A, 1), auditLabel, change: { note: 'user text' } });
         await c.flush();
 
-        expect(c.listRejects().map((r) => r.reason)).toEqual(['refused']);
+        expect(c.listRejects().map((r) => r.reason)).toEqual(
+          outcome === 'refuses' ? ['refused'] : []
+        );
+        expect(c.hasRetrying()).toBe(outcome === 'retries');
         expect(error).toHaveBeenCalledTimes(1);
         const reported = error.mock.calls[0]?.map(String).join(' ');
         expect(reported).toContain(callback);
