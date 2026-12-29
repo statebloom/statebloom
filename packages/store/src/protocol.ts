@@ -177,7 +177,7 @@ export type StoreEvent = Message &
     // a `setAuth` of another user than the store's and `'store-workspace'` for one of another workspace
     // (`auth-refusal.ts`), `'wasm-blocked'` for a boot whose engine the worker's Content-Security-Policy
     // blocks (a `WasmBlockedError`, `wasm-blocked.ts`), `'wasm-download'` for one that could not load
-    // `pglite.wasm` (a `WasmDownloadError`), `'client-schema'` for a mistake in the application's
+    // the WebAssembly file `context.file` (a `WasmDownloadError`), `'client-schema'` for a mistake in the application's
     // schema (a `ClientSchemaError`, `client-schema-error.ts`), and `'request'` when the
     // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`). It is
     // `'projection'` when an open subscription could not be read again after a change: `context.projection`

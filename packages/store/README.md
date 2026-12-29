@@ -742,9 +742,9 @@ pages in place of `/*`, and check the header the worker's response gets.
 Where the policy blocks WebAssembly, `openEngine` rejects with `WasmBlockedError`, whose `failure`
 is `'wasm-blocked'`, before it opens anything. Its message is fixed and names the missing keyword.
 Let the boot throw it: `runStoreCore` reports it, and `createStore` rejects with `WasmBlockedError`. The
-same goes for `WasmDownloadError` (`failure` `'wasm-download'`), when `pglite.wasm` cannot be loaded: the
-server does not have it, sends it as another type than `application/wasm` or breaks off, or the device is
-offline. The browser's own error is its `cause` in the worker only. After it, boot in a new worker.
+same goes for `WasmDownloadError` (`failure` `'wasm-download'`), when `pglite.wasm` or `initdb.wasm` cannot be
+loaded: the server does not have it, sends it as another type than `application/wasm` or breaks off, or the
+device is offline. The message names the file, as does the error's `file`. The browser's own error is its `cause` in the worker only. After it, boot in a new worker.
 
 An application's own `zod` schemas in the worker are not covered. Building an object schema with
 `zod` tests once whether `eval` is allowed. Under this policy the browser reports a violation, and

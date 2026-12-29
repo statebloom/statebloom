@@ -34,7 +34,13 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
   return {
     kind: 'error',
     ...(isOwn
-      ? { message: thrown.message, context: { failure: thrown.failure } }
+      ? {
+          message: thrown.message,
+          context: {
+            failure: thrown.failure,
+            ...(thrown instanceof WasmDownloadError && { file: thrown.file }),
+          },
+        }
       : { message: '[store] the store core failed to boot' }),
     ...answering(req),
   };
