@@ -204,11 +204,18 @@ async function openPage() {
       queueMicrotask(() => worker.onmessage?.({ data }));
     }
   );
+  let tick = (): void => {};
   const store = await createOptimisticStore<Table>({
     optimistic: [noteRows, titleRows],
     schedule: (flush) => setTimeout(flush, 0),
     userId: 'user-a',
-    watchdog: { startTimer: () => () => {} },
+    watchdog: {
+      missThreshold: 1,
+      startTimer(run) {
+        tick = run;
+        return () => {};
+      },
+    },
     worker,
     workspaceId: WS,
   });
@@ -224,6 +231,8 @@ async function openPage() {
       };
     },
     store,
+    /** The time the page waits for a sign of its worker is over. */
+    tick: () => tick(),
     verdicts,
   };
 }
@@ -285,6 +294,43 @@ describe('a write the worker has not answered', () => {
     await plain.agrees();
     expect(notes.seen).toEqual(['one', 'mine']);
     expect(plain.seen).toEqual(['one', 'mine']);
+  });
+
+  it('stays over a row that somebody else wrote before it, and gives way to one written after it', async () => {
+    const { block, notes, store, verdicts } = await opened();
+    const unblock = block();
+    const emitted = store.emit(write({ title: 'mine' }));
+    await beforePaint();
+    unblock();
+    // Another tab's write reaches this one through the server's feed.
+    await store.applyChanges('notes', [note(1, 'earlier')]);
+    await emitted;
+    await notes.agrees();
+    expect(notes.seen).toEqual(['one', 'mine']);
+
+    verdicts.push({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.flush();
+    await vi.waitFor(async () => expect((await store.syncState()).pending).toBe(0));
+    await store.applyChanges('notes', [note(1, 'later', 3)]);
+    await notes.agrees();
+    expect(notes.seen).toEqual(['one', 'mine', 'later']);
+  });
+
+  it('goes back when the worker stops before answering, and shows again if it was stored after all', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { block, notes, store, tick } = await opened();
+    const unblock = block();
+    const emitted = store.emit(write({ title: 'mine' }));
+    await beforePaint();
+    tick(); // asks
+    tick(); // and has no answer
+    await expect(emitted).rejects.toMatchObject({ failure: 'unresponsive' });
+    await vi.waitFor(() => expect(notes.seen).toEqual(['one', 'mine', 'one']));
+
+    unblock(); // it was busy, and stores the write now
+    await vi.waitFor(() => expect(notes.seen.at(-1)).toBe('mine'));
+    await notes.agrees();
+    expect(notes.seen).toEqual(['one', 'mine', 'one', 'mine']);
   });
 
   it('is dropped by write and not by row: the answer to the first keeps the second', async () => {
@@ -451,16 +497,16 @@ describe('a write the worker has not answered', () => {
 });
 
 // What the core cannot be made to do at a chosen moment, with the worker's part written out.
-describe('a worker that stops halfway', () => {
+describe('a write the worker has not stored', () => {
   interface Scripted {
     readonly answer: (event: StoreEvent) => void;
     readonly emitted: Promise<void>;
     readonly id: string;
     /** Subscribes once more. */
-    readonly open: () => Pick<Scripted, 'seen' | 'subscribe'>;
-    readonly seen: string[];
-    readonly subscribe: Extract<StoreRequest, { kind: 'subscribe' }>;
-    readonly tick: () => void;
+    readonly open: () => {
+      readonly seen: string[];
+      readonly subscribe: Extract<StoreRequest, { kind: 'subscribe' }>;
+    };
   }
   const whole = (title: string) =>
     ({ result: { count: 1, rows: [{ id: 1, title }], start: 0 }, type: 'reset' }) as const;
@@ -468,7 +514,6 @@ describe('a worker that stops halfway', () => {
   /** A page that shows "one" and has written "mine". */
   async function written(): Promise<Scripted> {
     const posted: StoreRequest[] = [];
-    let tick = (): void => {};
     const worker: WorkerLike = {
       onmessage: null,
       postMessage(message) {
@@ -484,13 +529,7 @@ describe('a worker that stops halfway', () => {
       optimistic: [titleRows],
       schedule: (flush) => flush(),
       userId: 'user-a',
-      watchdog: {
-        missThreshold: 1,
-        startTimer(run) {
-          tick = run;
-          return () => {};
-        },
-      },
+      watchdog: { startTimer: () => () => {} },
       worker,
       workspaceId: WS,
     });
@@ -510,10 +549,10 @@ describe('a worker that stops halfway', () => {
     const spec = write({ title: 'mine' });
     const emitted = store.emit(spec);
     expect(seen).toEqual(['one', 'mine']);
-    return { answer, emitted, id: spec.id, open, seen, subscribe, tick: () => tick() };
+    return { answer, emitted, id: spec.id, open };
   }
 
-  it('before storing the write: it stays over the first rows of a subscription whose query failed', async () => {
+  it('stays over the first rows of a subscription whose query failed', async () => {
     const { answer, emitted, id, open } = await written();
     const { seen, subscribe } = open();
     const { subscriptionId } = subscribe;
@@ -529,17 +568,5 @@ describe('a worker that stops halfway', () => {
     answer({ delta: whole('theirs'), kind: 'delta', subscriptionId });
     expect(new Set(seen)).toEqual(new Set(['mine', 'theirs']));
     expect(seen.at(-1)).toBe('theirs');
-  });
-
-  it('before answering: the row goes back when `emit` rejects', async () => {
-    const { answer, emitted, id, seen, subscribe, tick } = await written();
-    tick(); // asks
-    tick(); // and has no answer
-    await expect(emitted).rejects.toMatchObject({ failure: 'unresponsive' });
-    expect(seen).toEqual(['one', 'mine', 'one']);
-    // It had stored the write after all.
-    const { subscriptionId } = subscribe;
-    answer({ delta: whole('mine'), kind: 'delta', subscriptionId, writes: [id] });
-    expect(seen.at(-1)).toBe('mine');
   });
 });
