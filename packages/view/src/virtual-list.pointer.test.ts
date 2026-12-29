@@ -378,6 +378,41 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     expect(activates).toEqual([]);
   });
 
+  it('a mouse that stays where it went down opens its row when the page moved below it', () => {
+    const activates: number[] = [];
+    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    const at = over(rowHost(3));
+
+    mouseAt('pointerdown', rowHost(3));
+    container.style.marginTop = `${ROW_H}px`;
+    mouseAt('pointerup', rowHost(2), at);
+    expect(activates).toEqual([3]);
+
+    // The list's own scroll puts another row there.
+    container.style.marginTop = '';
+    mouseAt('pointerdown', rowHost(3));
+    container.scrollTop = ROW_H;
+    mouseAt('pointerup', rowHost(4), at);
+    expect(activates).toEqual([3]);
+  });
+
+  it.each(['mouse', 'touch'])('a %s press does nothing once its row has no data', (pointerType) => {
+    const activates: number[] = [];
+    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    const rows = mkRows(0, 6);
+    list.apply(reset(0, rows, 6));
+    const host = rowHost(3);
+    const at = { pointerType, ...over(host) };
+
+    press('pointerdown', host, at);
+    list.apply(reset(0, rows.map((row, i) => (i === 3 ? null : row)) as Row[], 6));
+    press('pointerup', container, at);
+
+    expect(activates).toEqual([]);
+    expect(list.selectedRank).toBe(0);
+  });
+
   it('a mouse release is recognized inside a closed shadow root', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });
