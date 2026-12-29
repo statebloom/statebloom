@@ -23,9 +23,9 @@
 //
 // It is generic over the fetch function (`(signal) => Promise<T>`) and knows nothing about HTTP or
 // specific fetch clients; the application layer owns that. Auto-refetch on a dependency signal
-// change is not a dedicated method: compose the existing `effect`/`on` primitives, e.g.
-// `effect(on(dep, () => void resource.run((s) => apiFetch(url(dep()), { signal: s }))))`. Each
-// `run()` cancels the prior in-flight request (via `createAbortHandle().renew()`), so that
+// change is not a dedicated method: read the dependency in an `effect`, e.g.
+// `effect(() => { const id = dep(); void resource.run((s) => apiFetch(url(id), { signal: s })); })`.
+// Each `run()` cancels the prior in-flight request (via `createAbortHandle().renew()`), so that
 // composition gives "re-fetch and cancel the previous request when a dependency changes" with no
 // extra machinery. Call sites whose trigger already owns an effect/subscription (a workspace-store
 // bridge) or a non-signal lifecycle (`FormAssociatedElement.configurationChanged`) call `run()`

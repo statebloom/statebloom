@@ -47,7 +47,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | `@statebloom/view/animation`               | `AnimationController`, `springTransition` and their types. Loads `motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `@statebloom/view/announcer`               | The whole announcer module: the `announce` of the root, `mountAnnouncer`, `teardownAnnouncer`, which resets it between tests, and the timing constants.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@statebloom/view/messages`                | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@statebloom/view/signals`                 | The whole reactivity core without the renderer: the signal functions of the root, `on`, `unowned`, the inspection functions, `keyedMap` and `reducerSignal`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@statebloom/view/signals`                 | The whole reactivity core without the renderer: the signal functions of the root, `unowned`, the inspection functions and `keyedMap`.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@statebloom/view/element`                 | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. For an element written by hand: `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `DEFAULT_TAG_PREFIX`, `iconClass` and the `MOTION_*` timing tokens. An application component uses `defineView`.                                                                                                                                                |
 | `@statebloom/view/latency-budget`          | The `measureBudget`/`assertWithinBudget` gate and `observeInputLatency`, without signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `@statebloom/view/content-security-policy` | `PAGE_POLICY`, `STORE_WORKER_POLICY` and `policyHeader()`: the Content-Security-Policy this package is tested under, as data. It imports nothing, so a Vite config or a server can load it in Node.                                                                                                                                                                                                                                                                                                                                                                            |
@@ -992,33 +992,14 @@ Scope note: this list covers `@statebloom/view/overlays` only. The exports of th
 listed, because "no direct application caller" carries no information about a reactivity or
 rendering primitive; it is proven by what is built on top of it.
 
-## Core by design: `reducerSignal` and `keyedMap`
+## Why `keyedMap` is here
 
-Two exports of `@statebloom/view/signals` have **no caller in this repository outside their own tests**:
-`reducerSignal` and `keyedMap`. If you look for a call site to learn from, there is none; that is
-intended.
-
-> `keyedMap` has a direct peer in Solid 2.0 (`mapArray`). None of Solid 2.0, Lit, Svelte 5, Preact
-> Signals or TC39 Signals ships a reducer primitive, so `reducerSignal` has no direct peer in those
-> libraries.
-
-**Why they exist without a consumer.** A reactivity library without a reducer primitive and without
-per-key incrementality is incomplete, whatever a given app needs; both are standard in comparable
-libraries (Solid's `mapArray`/`indexArray`, the reducer pattern generally). The core reactivity
-surface is not shaped by whether one app dispatches actions. These two are siblings of
-`signal`/`effect`/`untrack`/`batch`: "no call site" says no more about them than it says about
-`untrack`.
-
-Their unit and property tests (`reducer-signal.test.ts`, `reducer-signal.property.test.ts`,
-`keyed-map.test.ts`, `keyed-map.property.test.ts`) are the evidence behind them; this repository has
-no rendering caller or gallery section for either.
-
-One consumer that looks plausible and is **not** one: the intent state machine
-(`packages/store/src/intent/machine.ts`) is `(state, action) => state` spelled as named
-functions, and is the most reducer-shaped code in the repository. It is also **pure by design and
-holds no signals**; that purity is what makes the intent log auditable and testable in isolation, and
-converting it would inject reactivity into a pure domain module. Each module header repeats this
-warning.
+`keyedMap`, an export of `@statebloom/view/signals`, has no caller in this repository outside its own
+tests, and no application is known to use it, so count it as unproven. It stays because it is hard to
+write correctly: it keeps one signal and one owner scope per key while a list changes, so a change to
+one row re-runs only that row's effects and a removed row's cleanups run. Solid 2.0 ships the same
+idea as `mapArray`. Its unit and property tests (`keyed-map.test.ts`, `keyed-map.property.test.ts`)
+are the evidence behind it.
 
 ## Grids as elements
 
