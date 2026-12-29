@@ -1,6 +1,7 @@
 // What a store core runs when access was withdrawn: `revokeWorkspace` and `evictProject`. Each deletes the
 // data in one transaction (`evict.ts`), then drops it from the coordinator's memory.
 import type { ProjectId, WorkspaceId } from '@statebloom/core';
+import type { StoreBackend } from './backend.js';
 import type { PgliteEngine } from './engine.js';
 import {
   deleteProject,
@@ -13,6 +14,7 @@ import { internalsOf, type WritePathCoordinator } from './intent/coordinator.js'
 import { definedTables, type ClientSchema } from './schema-loader.js';
 
 export interface EvictProjectOptions<V extends object> {
+  backend?: StoreBackend;
   /** The coordinator `bootCoordinator` returned for this store. */
   coordinator: WritePathCoordinator<V>;
   engine: PgliteEngine;
@@ -44,9 +46,11 @@ export interface EvictProjectOptions<V extends object> {
 export async function evictProject<V extends object>(
   options: EvictProjectOptions<V>
 ): Promise<void> {
-  const { coordinator, engine, projectId, scopedTables } = options;
+  const { backend, coordinator, engine, projectId, scopedTables } = options;
   await internalsOf(coordinator).evict(() =>
-    engine.transaction((tx) => deleteProject(tx, projectId, scopedTables))
+    engine.transaction((tx) =>
+      (backend?.deleteProject ?? deleteProject)(tx, projectId, scopedTables)
+    )
   );
 }
 
@@ -70,6 +74,7 @@ export class RevokeWorkspaceError extends Error {
 }
 
 export interface RevokeWorkspaceOptions<V extends object> {
+  backend?: StoreBackend;
   /** The coordinator `bootCoordinator` returned for this store. */
   coordinator: WritePathCoordinator<V>;
   engine: PgliteEngine;
@@ -94,7 +99,7 @@ export interface RevokeWorkspaceOptions<V extends object> {
 export async function revokeWorkspace<V extends object>(
   options: RevokeWorkspaceOptions<V>
 ): Promise<void> {
-  const { coordinator, engine, schema, scopedTables, workspaceId } = options;
+  const { backend, coordinator, engine, schema, scopedTables, workspaceId } = options;
   const served = internalsOf(coordinator);
   if (idKey(served.workspaceId) !== idKey(workspaceId)) {
     throw new RevokeWorkspaceError(
@@ -112,7 +117,10 @@ export async function revokeWorkspace<V extends object>(
   }
   const kept = Object.keys(scopedTables).filter((table) => scopedTables[table] === null);
   await served.discard(
-    () => engine.transaction((tx) => deleteWorkspace(tx, workspaceId, scopedTables)),
+    () =>
+      engine.transaction((tx) =>
+        (backend?.deleteWorkspace ?? deleteWorkspace)(tx, workspaceId, scopedTables)
+      ),
     new Set(kept)
   );
 }

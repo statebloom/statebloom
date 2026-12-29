@@ -2,6 +2,7 @@
 // examples/reference-server. This module also runs from `dist`, so it names the sources by `../src`.
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { engineSwap } from './engine-swap';
 
 const source = (name: string): string => fileURLToPath(new URL(`../src/${name}`, import.meta.url));
 const TYPES: Record<string, string> = {
@@ -29,6 +30,8 @@ export async function buildApp(): Promise<Map<string, string | Uint8Array>> {
     configFile: false,
     envFile: false,
     logLevel: 'silent',
+    // Spike (#1019): the store of another engine, by `SPIKE_ENGINE`.
+    plugins: [engineSwap()],
     root: source('.'),
   });
   const files = new Map<string, string | Uint8Array>([

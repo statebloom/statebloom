@@ -531,7 +531,7 @@ export async function deleteProject(
     conditions.push(params.isAnyOf('id', held.intents.map(idKey)));
     const deleted = await tx.query<{ entity: string; id: string; table: string }>(
       `DELETE FROM intents WHERE ${conditions.join(' OR ')} ` +
-        'RETURNING id, entity_table AS table, entity_id AS entity',
+        'RETURNING id, entity_table AS "table", entity_id AS entity',
       params.values
     );
     for (const { entity, id, table } of deleted.rows) {

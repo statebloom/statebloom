@@ -22,6 +22,7 @@ import { asEntityId, asIntentId, type WorkspaceId } from '@statebloom/core';
 import type { ProjectionResult } from '@statebloom/boundaries';
 import { answering, requestFailedEvent } from './answer.js';
 import { refusalOf, type StoreIdentity } from './auth-refusal.js';
+import type { StoreBackend } from './backend.js';
 import { createBootTimer } from './boot.js';
 import {
   checkProjectionTables,
@@ -80,6 +81,8 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
   CoordinatorOptions<V>,
   'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry' | 'submitTimeoutMs'
 > {
+  /** Spike (#1019): what runs on another engine than PGlite. Give `openEngine` with it. */
+  backend?: StoreBackend;
   /**
    * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, or to keep
    * the engine for a query of the application's own.
@@ -312,6 +315,7 @@ function buildCore<V extends object, Table extends string>(
     try {
       const coordinator = await bootCoordinator<V, Table>({
         engine,
+        ...(options.backend && { backend: options.backend }),
         schema,
         submit: options.submit({ auth: () => auth, userId, workspaceId }),
         workspaceId,
@@ -329,7 +333,7 @@ function buildCore<V extends object, Table extends string>(
         feed: createSyncStateFeed(coordinator, emit),
         registry,
         sink: createSyncBackSinks(
-          createBaseTableSink(engine, tables.sink),
+          options.backend?.sink(engine, tables.sink) ?? createBaseTableSink(engine, tables.sink),
           tables.entities.map((entity) => ({ ...entity, coordinator })),
           coordinator
         ),
@@ -503,7 +507,15 @@ function buildCore<V extends object, Table extends string>(
         const { workspaceId } = req.scope;
         const { scopedTables } = tables;
         const { schema } = options;
-        await revokeWorkspace({ coordinator, engine, schema, scopedTables, workspaceId });
+        const { backend } = options;
+        await revokeWorkspace({
+          coordinator,
+          engine,
+          schema,
+          scopedTables,
+          workspaceId,
+          ...(backend && { backend }),
+        });
         await readDue(store); // the page has windows without its rows before it has the answer
         break;
       }
@@ -515,7 +527,14 @@ function buildCore<V extends object, Table extends string>(
           throw new Error('[store] no table of the store core has a project rule');
         }
         const { projectId } = req.scope;
-        await evictProject({ coordinator, engine, projectId, scopedTables });
+        const { backend } = options;
+        await evictProject({
+          coordinator,
+          engine,
+          projectId,
+          scopedTables,
+          ...(backend && { backend }),
+        });
         await readDue(store);
         break;
       }

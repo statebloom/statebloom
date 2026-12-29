@@ -41,7 +41,7 @@ const MAX_PARAMETERS = 65_535;
 /** The column of {@link STAGED_ROWS_TABLE} that holds the order in which the changes came. */
 const STAGED_ORDER = 'statebloom_order';
 
-interface TableStatements {
+export interface TableStatements {
   clear: string;
   /** Every column an upsert binds, in parameter order: the key, the revision, then `columns`. */
   columns: ReadonlyArray<string>;
@@ -61,6 +61,14 @@ interface TableStatements {
   /** Writes `rows` changes to {@link STAGED_ROWS_TABLE}, each as {@link stagedValues} gives it. */
   stage: (rows: number) => string;
   upsert: string;
+}
+
+/** Spike (#1019): what of the sink depends on the SQL dialect. */
+export interface SinkDialect {
+  /** `value` as the column stores it; throws for one its type does not take. */
+  encode(table: string, column: string, value: unknown): unknown;
+  readonly maxParameters: number;
+  statements(entry: BaseTableSinkEntry): TableStatements;
 }
 
 function tableStatements(entry: BaseTableSinkEntry): TableStatements {
@@ -139,9 +147,10 @@ function stagedValues(statements: TableStatements, change: RowChange): unknown[]
 async function stageChanges(
   tx: PgliteTransaction,
   statements: TableStatements,
-  changes: ReadonlyArray<RowChange>
+  changes: ReadonlyArray<RowChange>,
+  maxParameters = MAX_PARAMETERS
 ): Promise<void> {
-  const atOnce = Math.max(1, Math.floor(MAX_PARAMETERS / statements.columns.length));
+  const atOnce = Math.max(1, Math.floor(maxParameters / statements.columns.length));
   for (let from = 0; from < changes.length; from += atOnce) {
     const some = changes.slice(from, from + atOnce);
     await tx.query(
@@ -202,9 +211,32 @@ async function applyChange(
 export function createBaseTableSink(
   engine: Pick<PgliteEngine, 'transaction'>,
   entries: ReadonlyArray<BaseTableSinkEntry>,
-  { chunkRows = SYNC_CHUNK_ROWS }: { readonly chunkRows?: number } = {}
+  {
+    chunkRows = SYNC_CHUNK_ROWS,
+    dialect,
+  }: { readonly chunkRows?: number; readonly dialect?: SinkDialect } = {}
 ): ChunkedSyncSink {
-  const byTable = new Map(entries.map((entry) => [entry.table, tableStatements(entry)]));
+  const byTable = new Map(
+    entries.map((entry) => [entry.table, (dialect?.statements ?? tableStatements)(entry)])
+  );
+  /** `changes` with each value as its column stores it. */
+  const encoded = (
+    table: string,
+    changes: ReadonlyArray<RowChange>
+  ): ReadonlyArray<RowChange> => {
+    if (dialect === undefined) return changes;
+    const own = statementsOf(table);
+    const pick = (row: Record<string, unknown>, columns: ReadonlyArray<string>) =>
+      Object.fromEntries(
+        columns.map((column) => [column, dialect.encode(table, column, row[column] ?? null)])
+      );
+    return changes.map((change): RowChange => {
+      if (change.op === 'upsert') return { op: 'upsert', row: pick(change.row, own.columns) };
+      return change.op === 'delete'
+        ? { key: pick(change.key, [own.idColumn]), op: 'delete' }
+        : change;
+    });
+  };
   function statementsOf(table: string) {
     const statements = byTable.get(table);
     if (statements === undefined) {
@@ -214,13 +246,14 @@ export function createBaseTableSink(
   }
 
   async function write(
+    table: string,
     statements: TableStatements,
     changes: ReadonlyArray<RowChange>,
     also?: (tx: PgliteTransaction) => Promise<void>
   ): Promise<void> {
     if (changes.length === 0 && also === undefined) return;
     await engine.transaction(async (tx) => {
-      for (const change of changes) await applyChange(tx, statements, change);
+      for (const change of encoded(table, changes)) await applyChange(tx, statements, change);
       await also?.(tx);
     });
   }
@@ -246,7 +279,7 @@ export function createBaseTableSink(
             store: () =>
               engine.transaction(async (tx) => {
                 if (at === first) await tx.exec(own.createStaged);
-                await stageChanges(tx, own, rows);
+                await stageChanges(tx, own, encoded(table, rows), dialect?.maxParameters);
               }),
           };
         }
@@ -266,7 +299,7 @@ export function createBaseTableSink(
     do {
       const to = Math.max(from + chunkRows, snapshotEnd); // a small snapshot is not cut
       const adopts = changes.slice(from, to);
-      yield { adopts, store: (also) => write(own, adopts, also) };
+      yield { adopts, store: (also) => write(table, own, adopts, also) };
       from = to;
     } while (from < changes.length);
   }
@@ -291,7 +324,7 @@ export function createBaseTableSink(
     async applyChangesWith(table, changes, also) {
       const own = statementsOf(table);
       checkRevisions(table, own, changes);
-      await write(own, changes, also);
+      await write(table, own, changes, also);
     },
     applyInChunks,
   };

@@ -1,0 +1,22 @@
+{
+  "name": "engine-spike",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike for #1019: the synced store of reference-consumer on PGlite, SQLite WASM and TanStack DB. Never merged.",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "@statebloom/core": "workspace:*",
+    "@statebloom/store": "workspace:*",
+    "@tanstack/db": "1.0.0-rc.1.10",
+    "kysely": "^0.29.7",
+    "reference-consumer": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

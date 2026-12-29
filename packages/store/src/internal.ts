@@ -44,3 +44,18 @@ export { createSyncStateFeed, type SyncStateFeed, type SyncStateSource } from '.
 // under the context it carries, opened when the core begins the request (`BeginRequest`), and
 // decode a received `trace` (absent or malformed: no parent).
 export { traceParent, withTracing, type BeginRequest } from './trace.js';
+
+// Spike (#1019): what a backend for another engine is made of.
+export type { StoreBackend } from './backend.js';
+export { deleteProject, deleteWorkspace, type EvictedWrites } from './evict.js';
+export {
+  decideConflicts,
+  projectNamer,
+  type ConflictReads,
+  type EvictedEntity,
+  type OwnerRow,
+} from './evict-conflicts.js';
+export { canonicalId, idKey } from './id-key.js';
+export type { SinkDialect, TableStatements } from './sync/base-table-sink.js';
+export { entityIdColumn } from './schema-loader.js';
+export { unknownTable } from './intent/store.js';

@@ -20,6 +20,7 @@
 
 import type { EntityId, WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
+import type { StoreBackend } from '../backend.js';
 import type { PgliteEngine } from '../engine.js';
 import {
   isChunked,
@@ -689,6 +690,7 @@ export interface BootCoordinatorOptions<
   V extends object,
   Table extends string = never,
 > extends Omit<CoordinatorOptions<V, Table>, 'entities' | 'initial' | 'persistence'> {
+  backend?: StoreBackend;
   /** Authoritative base rows the overlay starts from: by table, then by entity id. */
   base?: SeedRows<V>;
   engine: PgliteEngine;
@@ -707,13 +709,17 @@ export interface BootCoordinatorOptions<
 export async function bootCoordinator<V extends object, Table extends string = never>(
   options: BootCoordinatorOptions<V, Table>
 ): Promise<WritePathCoordinator<V, Table>> {
-  const { base, engine, schema, ...rest } = options;
-  await loadSchema(engine, schema);
+  const { backend, base, engine, schema, ...rest } = options;
+  await (backend?.loadSchema ?? loadSchema)(engine, schema);
   const { entities } = schema;
   return createWritePathCoordinator<V, Table>({
     ...rest,
     entities,
     initial: createLog<V>(base),
-    persistence: createPgliteIntentPersistence<V>(engine, options.workspaceId, entities),
+    persistence: (backend?.persistence ?? createPgliteIntentPersistence)<V>(
+      engine,
+      options.workspaceId,
+      entities
+    ),
   });
 }

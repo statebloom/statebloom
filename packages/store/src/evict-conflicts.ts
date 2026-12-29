@@ -163,7 +163,7 @@ export function projectNamer(
 }
 
 /** One row of an owner query. */
-interface OwnerRow {
+export interface OwnerRow {
   /** False for a dependent row that names a pivot with no row here. */
   readonly hasPivot: boolean;
   readonly id: string;
@@ -236,9 +236,8 @@ function addOwner(by: OwnersBy, table: string, id: string, project: string): voi
  * in no project, and the pivot key of each dependent row whose pivot has no row here.
  */
 async function syncedOwners(
-  tx: PgliteTransaction,
-  ids: ReadonlySet<string>,
-  scopedTables: EvictProjectScopedTables
+  reads: ConflictReads,
+  ids: ReadonlySet<string>
 ): Promise<{
   dangling: ReadonlyArray<{ id: string; key: string; pivot: ProjectPivot; table: string }>;
   synced: OwnersBy;
@@ -246,8 +245,8 @@ async function syncedOwners(
   const synced: OwnersBy = new Map();
   const dangling: Array<{ id: string; key: string; pivot: ProjectPivot; table: string }> = [];
   const loose = [...ids].map((id) => id.toLowerCase().replaceAll(/[{}-]/g, ''));
-  for (const [sql, { pivot, table }] of ownerQueries(scopedTables)) {
-    for (const row of (await tx.query<OwnerRow>(sql, [loose])).rows) {
+  for (const { pivot, rows, table } of await reads.owners(loose)) {
+    for (const row of rows) {
       const id = idOf(row.id);
       const project = idOf(row.project);
       const key = idOf(row.pivot);
@@ -298,12 +297,64 @@ export async function evictedConflicts(
   projectId: ProjectId,
   scopedTables: EvictProjectScopedTables
 ): Promise<EvictedConflicts> {
-  const conflicts = (
-    await tx.query<{ entity: string; id: string; table: string; value: unknown }>(
-      `SELECT id, entity_table AS table, entity_id AS entity, conflict_snapshot->'value' AS value
-         FROM intents WHERE conflict_snapshot IS NOT NULL`
-    )
-  ).rows.map(({ entity, id, table, value }): ConflictedWrite => ({
+  return decideConflicts(sqlReads(tx, scopedTables), projectId, scopedTables);
+}
+
+/** Spike (#1019): what {@link decideConflicts} reads of the store, so an engine without SQL can give it. */
+export interface ConflictReads {
+  conflicts(): Promise<
+    ReadonlyArray<{ entity: string; id: string; table: string; value: unknown }>
+  >;
+  /** {@link NEWEST_CREATES}. */
+  creates(): Promise<ReadonlyArray<{ change: JsonRecord; id: string; table: string }>>;
+  logged(): Promise<ReadonlyArray<{ id: string; table: string }>>;
+  /** What {@link ownerQueries} return for ids with case, braces and hyphens dropped. */
+  owners(loose: ReadonlyArray<string>): Promise<
+    ReadonlyArray<{
+      readonly pivot?: ProjectPivot | undefined;
+      readonly rows: ReadonlyArray<OwnerRow>;
+      readonly table: string;
+    }>
+  >;
+}
+
+function sqlReads(tx: PgliteTransaction, scopedTables: EvictProjectScopedTables): ConflictReads {
+  return {
+    conflicts: async () =>
+      (
+        await tx.query<{ entity: string; id: string; table: string; value: unknown }>(
+          `SELECT id, entity_table AS "table", entity_id AS entity, conflict_snapshot->'value' AS value
+             FROM intents WHERE conflict_snapshot IS NOT NULL`
+        )
+      ).rows,
+    creates: async () =>
+      (
+        await tx.query<{ change: JsonRecord; id: string; table: string }>(
+          `SELECT entity_table AS "table", entity_id AS id, change FROM ${NEWEST_CREATES}`
+        )
+      ).rows,
+    logged: async () =>
+      (
+        await tx.query<{ id: string; table: string }>(
+          'SELECT DISTINCT entity_table AS "table", entity_id AS id FROM intents'
+        )
+      ).rows,
+    async owners(loose) {
+      const found = [];
+      for (const [sql, { pivot, table }] of ownerQueries(scopedTables)) {
+        found.push({ pivot, rows: (await tx.query<OwnerRow>(sql, [loose])).rows, table });
+      }
+      return found;
+    },
+  };
+}
+
+export async function decideConflicts(
+  reads: ConflictReads,
+  projectId: ProjectId,
+  scopedTables: EvictProjectScopedTables
+): Promise<EvictedConflicts> {
+  const conflicts = (await reads.conflicts()).map(({ entity, id, table, value }): ConflictedWrite => ({
     entity: { id: idKey(entity), table },
     id,
     record: isRecord(value) ? value : {},
@@ -311,19 +362,11 @@ export async function evictedConflicts(
   if (conflicts.length === 0) {
     return { elsewhere: new Map(), entities: [], intents: [], unsynced: new Map() };
   }
-  const creates = (
-    await tx.query<{ change: JsonRecord; id: string; table: string }>(
-      `SELECT entity_table AS table, entity_id AS id, change FROM ${NEWEST_CREATES}`
-    )
-  ).rows.map(({ change, id, table }): LoggedWrite => ({
+  const creates = (await reads.creates()).map(({ change, id, table }): LoggedWrite => ({
     entity: { id: idKey(id), table },
     record: change,
   }));
-  const logged = (
-    await tx.query<{ id: string; table: string }>(
-      'SELECT DISTINCT entity_table AS table, entity_id AS id FROM intents'
-    )
-  ).rows;
+  const logged = await reads.logged();
 
   const columnRef = columnResolver(scopedTables);
   const ids = new Set(logged.map(({ id }) => idKey(id)));
@@ -339,7 +382,7 @@ export async function evictedConflicts(
   }
 
   const project = idKey(projectId);
-  const { dangling, synced } = await syncedOwners(tx, ids, scopedTables);
+  const { dangling, synced } = await syncedOwners(reads, ids);
   const danglingOwners: OwnersBy = new Map();
   /** What the writes say, the strongest first. */
   const evidence: ReadonlyArray<{ owners: OwnersBy; writes: ReadonlyArray<LoggedWrite> }> = [
