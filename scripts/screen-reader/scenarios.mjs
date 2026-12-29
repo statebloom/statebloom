@@ -117,6 +117,9 @@ const tabIntoPanel = () =>
 /** NVDA reads the focused field's text, which has no group separators; VoiceOver its `aria-valuetext`. */
 const BUDGET = { nvda: /\b1234 50\b/, voiceover: /\b1 234 50\b/ };
 
+/** The focus is on the summary of an open `<details>`. */
+const GROUP_OPEN = `document.activeElement.matches('details[open] > summary')`;
+
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -745,9 +748,20 @@ export const SCENARIOS = {
         ['Profile', say.link, say.currentPage],
       ],
     }),
-    operation('Enter opens a group', [focus('summary|Settings'), press('Enter')], {
+    // Long enough after Enter to catch a late phrase.
+    operation('Enter opens a group', [focus('summary|Settings'), press('Enter', LIVE)], {
+      dom: GROUP_OPEN,
       hear: [say.expanded],
     }),
+    operation('coming back to the open group says that it is expanded', reread, {
+      dom: GROUP_OPEN,
+      hear: ['Settings', say.expanded],
+    }),
+    operation(
+      'for comparison, a plain details',
+      [focus('summary|Reference group'), press('Enter', LIVE), ...reread],
+      { comparison: true, page: '/fixture.html?case=reference-details' }
+    ),
   ],
   callout: [
     reading('the tone, the title and the text are read', [read()], {

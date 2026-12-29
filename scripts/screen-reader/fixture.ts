@@ -287,6 +287,17 @@ CASES['reference-states'] = () => {
     </table>`;
 };
 
+/** A group of links as the side navigation's, written with `<details>` alone and no styles. */
+CASES['reference-details'] = () =>
+  html`<details>
+    <summary>Reference group</summary>
+    <ul>
+      ${['Reference one', 'Reference two', 'Reference three', 'Reference four'].map(
+        (label) => html`<li><a href="#reference">${label}</a></li>`
+      )}
+    </ul>
+  </details>`;
+
 /** A popup that closes as the package's do: the state is set, the popup hidden, then focus returns. */
 CASES['reference-popup'] = () => {
   const show = (event: Event): void => {
