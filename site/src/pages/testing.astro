@@ -192,8 +192,9 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
     on a stop with no visible focus change, outside the viewport, or a focus trap, and
     <code>expectFocusContained(page, selector)</code> checks that a modal keeps focus.
     With <code>@playwright/test</code> installed, <code>npm run verify -- --browser</code> also loads
-    the dev server in Chromium and runs axe there. Every report also lists the accessibility checks
-    it does not make, with how to do each by hand.
+    the dev server in Chromium, runs axe there, walks Tab through each page of the router and opens and
+    closes each overlay it finds from the keyboard. Every report also lists the accessibility checks
+    it did not make, with how to do each by hand.
   </p>
 
   <p>

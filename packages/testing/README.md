@@ -409,19 +409,20 @@ browser" above.
 
 ```bash
 npx --no statebloom-verify            # from the app's root; --root <dir> to point elsewhere
-npx --no statebloom-verify --browser  # also loads the dev server in Chromium
+npx --no -- statebloom-verify --browser  # also loads the dev server in Chromium
+npx --no -- statebloom-verify --json     # the report as one JSON document
 ```
 
 The package's `bin` runs one ladder over an app and stops at the first rung that finds a problem:
 
-| Rung        | Runs                                                                                                     | Fails on                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `typecheck` | `tsc --noEmit`; `tsc -b --noEmit` when `tsconfig.json` lists no file of its own, only `references`       | any type error                                                                                                        |
-| `template`  | `statebloom-template-check` from `@statebloom/template-check`                                            | an unknown tag, attribute, property or event, a value of the wrong type, or a signal that is not called in a template |
-| `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules   | an error-severity finding (warnings are printed as notes)                                                             |
-| `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element                            |
-| `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                      | an axe violation or a failing test                                                                                    |
-| `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe | the same console problems, a page error, an axe violation including colour contrast                                   |
+| Rung        | Runs                                                                                                                                                                 | Fails on                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `typecheck` | `tsc --noEmit`; `tsc -b --noEmit` when `tsconfig.json` lists no file of its own, only `references`                                                                   | any type error                                                                                                        |
+| `template`  | `statebloom-template-check` from `@statebloom/template-check`                                                                                                        | an unknown tag, attribute, property or event, a value of the wrong type, or a signal that is not called in a template |
+| `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules                                                               | an error-severity finding (warnings are printed as notes)                                                             |
+| `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config                                                             | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element                            |
+| `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                                                                                  | an axe violation or a failing test                                                                                    |
+| `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe, on each page of the router; then the keyboard checks below | the same console problems, a page error, an axe violation including colour contrast                                   |
 
 A rung reads `pass` only when its check ran. The `a11y` rung reads `skip` when the page was not
 scanned and no test ran, and whatever a passing rung left out, such as the axe scan of `--browser`
@@ -449,9 +450,117 @@ makes, each with a check to do by hand: keyboard operation beyond your own tests
 visible focus, content that opens on interaction, routes and states other than the booted page, and
 whether alt text and accessible names say the right thing.
 
+### The keyboard checks of `--browser`
+
+`--browser` does part of those checks. An area it covered leaves the list for that run, and one it covered in part
+stays with what is left. On the first page and on each page of the route table that the application gives
+`matchRoutes` of `@statebloom/router`:
+
+- **Tab.** It walks Tab and Shift+Tab through the page, as `tabWalk` does, and fails on a stop that keeps the focus,
+  shows no focus or is out of view, and when focus falls to `<body>`.
+- **Overlays.** It presses each Tab stop that is no link, text field or submit button, each on a new page. When a
+  dialog, drawer, menu, popover, select or combobox opens, it checks that focus moves in, scans it with axe, presses
+  Escape, and checks that it closes and that focus is back on the trigger. The list of a select or combobox may leave
+  focus on its trigger.
+
+The page has a browser profile of its own, and every request but GET, HEAD and OPTIONS is blocked, so a pressed
+button writes nothing through HTTP. A WebSocket is not blocked.
+
+Under "Not exercised" it names what it did not open: a control that says it opens something and did not, a submit
+button, a trigger inside an open overlay, a path with a parameter, and what the time did not allow. "Dialogs, menus and
+other content" then stays on the list of checks by hand. Three things always stay: the keys inside a
+control and whether the Tab order makes sense, the states a page shows only later, and the wording of names and alt
+text.
+
+### JSON output
+
+`--json` prints the report as one JSON document and nothing else on stdout; progress goes to stderr. The exit
+status is the same as without it. After a usage error stdout is empty.
+
+```json
+{
+  "version": 1,
+  "ok": false,
+  "failedAt": "template",
+  "steps": [
+    {
+      "name": "template",
+      "status": "fail",
+      "rerun": "npx --no statebloom-template-check",
+      "findings": [
+        {
+          "code": "SB201",
+          "column": 77,
+          "file": "src/hello-counter.ts",
+          "line": 20,
+          "rule": "bare-signal-read",
+          "message": "bare-signal-read: [SB201] Bare signal …",
+          "fix": "Write ${count()} instead of ${count}: call the signal to read its value."
+        }
+      ],
+      "notes": [],
+      "notExercised": []
+    }
+  ],
+  "handChecks": [{ "area": "focus order and visible focus", "check": "Tab through the page; …" }]
+}
+```
+
+- `steps` has every rung in order. `status` is `pass`, `fail`, `skipped` (its tool is not installed, or it was
+  not asked for) or `not-run` (an earlier rung failed). `notes` do not fail a rung, and `notExercised` says what
+  the rung could not check.
+- A finding always has `message` and `fix`. It has `code` (a StateBloom diagnostic, or a TypeScript error such as
+  `TS2322`), `rule`, `file`, `line`, `column` and `selector` when the rung knows them. `line` and `column` start at 1.
+- `toolFailed` is `true` when a tool crashed, ran out of time or could not start. The finding then says nothing
+  about a mistake in the application.
+- `handChecks` are the accessibility checks left to a person, on a passing run too.
+- `snapshot`, with `--browser` only, is what `devSnapshot()` of `@statebloom/view/dev` returned in the first page after
+  it loaded: the renders with their causes, the signal graph and the intent logs
+  ([fields](https://docs.statebloom.dev/agents/#snapshot)). It is absent when the page did not load.
+- `version` changes when a field is removed or changes its meaning. A new field does not change it.
+
 `--no` makes `npx` run the command only from the app's own `node_modules`. Where
 `@statebloom/testing` is not installed it stops instead of looking the name up on the registry:
 `statebloom-verify` is a command inside `@statebloom/testing` and has no package of its own.
+
+## What changed in the elements: `statebloom-contract`
+
+```bash
+npx --no statebloom-contract                          # the elements of the app, from its root
+npx --no -- statebloom-contract --base origin/main    # what changed since the branch began
+```
+
+The command lists the attributes, properties and events of each `defineView` element in `src/`, for a person who
+reviews a change. With `--base` it lists what changed since the working tree branched off from that git ref:
+
+```
+my-field
+  + attribute size: number, default 4
+  + property size: number, default 4
+  - event save: CustomEvent<string>
+- my-old: removed
+
+statebloom-contract: 1 element, 4 changes since origin/main (3f2c9a1b), 2 removed
+```
+
+With `--fail-on-removed` it exits 1 when a tag, attribute, property or event is gone. It exits 2 for a usage error or a
+base that git does not have, and 0 otherwise.
+
+It reads the source with the app's own TypeScript, 5.9 or later, and builds nothing. An entry has to be a literal, or a
+constant that the file declares or imports by a relative path. What it cannot read, such as a tag built at run time, it
+lists at the end, because a change there does not show. Types are compared as text: when `Task` in
+`CustomEvent<Task>` gains a field, the event is reported as unchanged.
+
+`--json` prints one document:
+
+- `version` is 1. It changes when a field is removed or changes its meaning.
+- `ok` is `false` only when `--fail-on-removed` found a removal.
+- `elements` has each element with its `tag`, `file`, `line`, `attributes`, `properties` and `events`. An attribute or
+  property has a `type` and a `default` where they could be read.
+- `unread` has what could not be read, as `file`, `line`, `message` and `fix`.
+- With `--base`, `base` has the `ref` and the `commit` that was compared, and `changes` has one entry per change:
+  `change` (`added`, `changed` or `removed`), `kind` (`element`, `attribute`, `property` or `event`), `tag`, `name`, and
+  `before` and `after` as text.
 
 ## Testing this package
 
@@ -461,6 +570,5 @@ pnpm run build   # tsc — also type-checks the test files (this package's own b
 pnpm run test    # vitest
 ```
 
-`pnpm pack:check:testing` additionally packs this package with `pnpm pack` and installs it
-into a scaffolded temp project exactly as an external consumer would — the proof that the kit works
-outside the monorepo.
+`pnpm pack:check` packs this package with the others and imports it in a project outside the monorepo, and
+`pnpm smoke:create-statebloom` runs the tests of a scaffolded application with the packed kit. CI runs both.

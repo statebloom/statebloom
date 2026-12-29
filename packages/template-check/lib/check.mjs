@@ -536,15 +536,31 @@ function readDiagnostics(output) {
   return diagnostics;
 }
 
+/** What to do about a finding, by its rule. */
+const FIXES = {
+  'bare-signal-read': 'Write ${count()} instead of ${count}: call the signal to read its value.',
+  'missing-import':
+    'Import the module that registers this element in the file whose template renders it.',
+  unchecked: 'Annotate the template function with the TemplateResult type of @statebloom/view.',
+  'unknown-attribute':
+    'Use an attribute the element declares, or bind a property instead with .name=${value}.',
+  'unknown-event':
+    'Listen for an event the element declares (check the spelling), or add an event of your own to ' +
+    'HTMLElementEventMap.',
+  'unknown-property':
+    'Use a property the element declares, or declare it in its props or properties.',
+  'unknown-tag':
+    'Correct the tag name, or register the element with defineView({ tag }) at the top level of a ' +
+    'module. Declare the tag of any other element on HTMLElementTagNameMap.',
+  'wrong-type': 'Bind a value of the type the attribute, property or event accepts.',
+};
+
 /**
- * @typedef {object} Finding
- * @property {string} file
- * @property {number} line from 1, as `tsc` counts lines
- * @property {number} column from 1, in UTF-16 units
- * @property {string} rule
- * @property {string} message
- * @property {string} [code] the diagnostic code of StateBloom (`SB201`), for a mistake that has one
- * @property {number} [typescript] the number of the `tsc` error behind the finding
+ * The shape that `statebloom-verify --json` prints too. `column` is in UTF-16 units, and `line` counts as `tsc`
+ * does. `typescript` is the number of the `tsc` error behind the finding.
+ *
+ * @typedef {import('../../testing/src/verify/finding.js').Finding} SharedFinding
+ * @typedef {SharedFinding & { column: number, file: string, line: number, rule: string, typescript?: number }} Finding
  */
 
 /**
@@ -753,7 +769,7 @@ function checkInCopy(config, copy, unsaved) {
     // A circular type can be reported outside every template: at the name of the template function.
     const above = template === undefined ? [line] : [line, positionOf(starts, template.start).line];
     if (above.some((number) => lines[number - 2]?.includes(IGNORE))) continue;
-    findings.push({ code, column, file, line, message, rule, typescript });
+    findings.push({ code, column, file, fix: FIXES[rule], line, message, rule, typescript });
   }
   findings.sort((a, b) =>
     a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.column - b.column

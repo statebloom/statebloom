@@ -28,7 +28,7 @@
 //     rather than disappearing from the manifest. Classes are listed in registration order.
 //   - a class that extends `declaredElement(name)` or `declaredOptions(name, Base)`: the
 //     `declareElement({…})` call the constant `name` holds. It gives the attributes, the options as properties, the events, the `size` values and
-//     the descriptions (the comment on each entry). Its entries have to be literals; `…spread` of a
+//     the descriptions (the comment on each entry), through packages/testing/lib/declaration-reader.mjs. Its entries have to be literals; `…spread` of a
 //     constant of the package and a constant list of choices are followed. An entry it cannot read
 //     throws. The class's own members are read as below.
 //   - for any other class, `static observedAttributes` (a getter or a property whose value is an array of string
@@ -60,6 +60,11 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ts from 'typescript/ast';
 import { API } from 'typescript/sync';
+import {
+  NATIVE_EVENTS,
+  sourceReader,
+  squash,
+} from '../packages/testing/lib/declaration-reader.mjs';
 import { jsxTypeArtifacts, renderJsxTypes } from './lib/element-jsx-types.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { stampRegions } from './lib/statebloom-generated.mjs';
@@ -134,46 +139,17 @@ export function readPackageSources(root, pkg) {
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-const squash = (text) => text.replaceAll(/\s+/g, ' ').trim();
-
-/**
- * The first paragraph of the JSDoc immediately before `node`, as plain text (`{@link X}` becomes
- * `` `X` ``), and whether the comment carries `@internal`.
- */
-function docOf(sf, node) {
-  const ranges = ts.getLeadingCommentRanges(sf.text, node.getFullStart()) ?? [];
-  const docs = ranges.filter((range) => sf.text.startsWith('/**', range.pos));
-  const last = docs.at(-1);
-  if (last === undefined) return { summary: '', internal: false };
-  const lines = sf.text
-    .slice(last.pos + 3, last.end - 2)
-    .split('\n')
-    .map((line) => line.replace(/^\s*\*? ?/, '').trimEnd());
-  const internal = lines.some((line) => /^@internal\b/.test(line));
-  const paragraph = [];
-  for (const line of lines) {
-    if (line.startsWith('@')) break;
-    if (line === '') {
-      if (paragraph.length > 0) break;
-      continue;
-    }
-    paragraph.push(line);
-  }
-  const summary = squash(paragraph.join(' ')).replaceAll(
-    /\{@link\s+([^}|\s]+)(?:\s*\|?\s*[^}]*)?\}/g,
-    (_m, target) => `\`${target}\``
-  );
-  return { summary, internal };
-}
+const {
+  constantsOf,
+  declarationReader,
+  docOf,
+  literalValue,
+  stringArray,
+  stringLiteralValue,
+  unwrap,
+} = sourceReader(ts);
 
 const hasModifier = (node, kind) => (node.modifiers ?? []).some((m) => m.kind === kind);
-
-function stringLiteralValue(node) {
-  return node !== undefined &&
-    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-    ? node.text
-    : undefined;
-}
 
 /** Every string-ish literal text under `node` (string, template head, middle, tail). */
 function literalTexts(node) {
@@ -328,14 +304,6 @@ function superclassOf(cls) {
   return type === undefined ? undefined : { name: type.expression.getText(), type };
 }
 
-function stringArray(node) {
-  if (node === undefined) return undefined;
-  const target = ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ? node.expression : node;
-  if (!ts.isArrayLiteralExpression(target)) return undefined;
-  const values = target.elements.map((e) => stringLiteralValue(e));
-  return values.every((v) => v !== undefined) ? values : undefined;
-}
-
 function observedAttributesOf(sf, chain) {
   for (const cls of chain) {
     for (const member of cls.members) {
@@ -400,43 +368,6 @@ function classAttributes(sf, chain) {
   }));
 }
 
-/** Skip `as const`, `satisfies T` and parentheses. */
-function unwrap(node) {
-  return node !== undefined &&
-    (ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isParenthesizedExpression(node))
-    ? unwrap(node.expression)
-    : node;
-}
-
-/** The value of a literal string, number or boolean, or `undefined`. */
-function literalValue(node) {
-  if (node === undefined) return undefined;
-  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
-  if (ts.isNumericLiteral(node)) return Number(node.text);
-  if (
-    ts.isPrefixUnaryExpression(node) &&
-    node.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(node.operand)
-  ) {
-    return -Number(node.operand.text);
-  }
-  return stringLiteralValue(node);
-}
-
-/** The top-level constants of a file, as `[name, variable declaration]`. */
-const constantsOf = (sf) =>
-  sf.statements
-    .filter((statement) => ts.isVariableStatement(statement))
-    .flatMap((statement) => [...statement.declarationList.declarations])
-    .filter((declaration) => ts.isIdentifier(declaration.name))
-    .map((declaration) => [declaration.name.text, declaration]);
-
-/** The type of a platform event an element can declare as `'native'`. */
-const NATIVE_EVENTS = { change: 'Event', click: 'PointerEvent', input: 'InputEvent' };
-
 /** The events a call to one of the shared value reporters fires (`forms/value-events.ts`). */
 const VALUE_REPORTERS = {
   reportChange: ['change'],
@@ -481,126 +412,21 @@ function readDeclaration(object, constants, path) {
   const fail = (what, node) => {
     throw new Error(
       `gen-element-manifests: ${path}: cannot read ${what} from \`${squash(node.getText()).slice(0, 80)}\`. ` +
-        'Write it as a literal, or teach scripts/gen-element-manifests.mjs the new form.'
+        'Write it as a literal, or teach packages/testing/lib/declaration-reader.mjs the new form.'
     );
   };
-  /** The entries of an object literal, with those of the constants it spreads. */
-  const entriesOf = (node) => {
-    const target = unwrap(node);
-    if (target === undefined) return [];
-    if (!ts.isObjectLiteralExpression(target)) return fail('an object', target);
-    return target.properties.flatMap((entry) => {
-      if (ts.isSpreadAssignment(entry)) {
-        const spread = constants.get(entry.expression.getText())?.initializer;
-        return spread === undefined ? fail('a spread', entry) : entriesOf(spread);
-      }
-      if (!ts.isPropertyAssignment(entry)) return fail('an entry', entry);
-      const name = ts.isIdentifier(entry.name) ? entry.name.text : stringLiteralValue(entry.name);
-      return [{ name, node: entry, value: entry.initializer }];
-    });
-  };
-  const strings = (node, what) => {
-    const target = unwrap(node);
-    const list =
-      target !== undefined && ts.isIdentifier(target)
-        ? constants.get(target.text)?.initializer
-        : target;
-    return stringArray(unwrap(list)) ?? fail(what, node);
-  };
+  const { entriesOf, readEvent, readOption, readProperty } = declarationReader(constants, fail);
   const top = new Map(entriesOf(object).map(({ name, value }) => [name, value]));
   const attributes = [];
   const members = [];
-  const quoted = (value) => (typeof value === 'string' ? `'${value}'` : String(value));
   let sizes = [];
-
-  const addOption = ({ name, node, value }) => {
-    const description = docOf(node.getSourceFile(), node).summary;
-    const target = unwrap(value);
-    let fields = new Map();
-    let initial = literalValue(target);
-    let choices;
-    if (ts.isObjectLiteralExpression(target)) {
-      fields = new Map(entriesOf(target).map((entry) => [entry.name, unwrap(entry.value)]));
-      if (fields.has('default')) {
-        initial = literalValue(fields.get('default')) ?? fail(`the default of "${name}"`, target);
-      }
-      const type = fields.get('type');
-      if (type !== undefined && !ts.isStringLiteral(type)) {
-        choices = strings(type, `the choices of "${name}"`);
-      }
-    } else if (ts.isCallExpression(target) && target.expression.getText() === 'enumProp') {
-      choices = strings(target.arguments[0], `the choices of "${name}"`);
-      initial = literalValue(target.arguments[1]) ?? fail(`the default of "${name}"`, target);
-    } else if (initial === undefined) {
-      fail(`the option "${name}"`, target);
-    }
-    const declared = stringLiteralValue(fields.get('type'));
-    const attributeType =
-      choices?.map(quoted).join(' | ') ??
-      (declared === 'length'
-        ? 'number | string'
-        : initial === undefined
-          ? (declared ?? fail(`the type of "${name}"`, target))
-          : typeof initial);
-    if (name === 'size' && choices !== undefined) sizes = choices;
-    const pair = fields.has('pairAttributes')
-      ? strings(fields.get('pairAttributes'), `the attributes of "${name}"`)
-      : [];
-    const type = [
-      attributeType,
-      ...(fields.has('rich') ? ['ElementContent'] : []),
-      ...(pair.length > 0 ? [`readonly [${attributeType}, ${attributeType}]`] : []),
-      ...(fields.has('nullable') ? ['null'] : initial === undefined ? ['undefined'] : []),
-    ].join(' | ');
-    const shared = {
-      ...(description !== '' && { description }),
-      ...(initial !== undefined && { default: quoted(initial) }),
-    };
-    const reflects = fields.get('reflect')?.kind === ts.SyntaxKind.TrueKeyword;
-    const defaultProperty = stringLiteralValue(fields.get('defaultProperty'));
-    const names = [
-      stringLiteralValue(fields.get('attribute')) ??
-        name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
-      ...pair,
-    ];
-    for (const attribute of names) {
-      attributes.push({
-        name: attribute,
-        type: { text: attributeType },
-        ...shared,
-        fieldName: defaultProperty ?? name,
-      });
-    }
-    members.push({
-      kind: 'field',
-      name,
-      type: { text: type },
-      ...shared,
-      ...(reflects && { reflects }),
-    });
-    if (defaultProperty !== undefined) {
-      members.push({
-        kind: 'field',
-        name: defaultProperty,
-        type: { text: type },
-        description: `The \`${name}\` until it is changed, and after a form reset.`,
-        ...('default' in shared && { default: shared.default }),
-      });
-    }
-  };
-
-  for (const entry of entriesOf(top.get('props'))) addOption(entry);
-  for (const { name, node, value } of entriesOf(top.get('properties'))) {
-    const initial = literalValue(value);
-    if (!ts.isAsExpression(value) && initial === undefined) fail(`the type of "${name}"`, value);
-    const description = docOf(node.getSourceFile(), node).summary;
-    members.push({
-      kind: 'field',
-      name,
-      type: { text: ts.isAsExpression(value) ? squash(value.type.getText()) : typeof initial },
-      ...(description !== '' && { description }),
-    });
+  for (const entry of entriesOf(top.get('props'))) {
+    const option = readOption(entry);
+    attributes.push(...option.attributes);
+    members.push(...option.members);
+    if (entry.name === 'size') sizes = option.choices ?? sizes;
   }
+  for (const entry of entriesOf(top.get('properties'))) members.push(readProperty(entry));
   const messages = top.get('messages');
   if (messages !== undefined) {
     const type = constants.get(messages.getText())?.type;
@@ -643,26 +469,7 @@ function readDeclaration(object, constants, path) {
     readonly: true,
   });
 
-  const events = entriesOf(top.get('events')).map(({ name, node, value }) => {
-    const description = docOf(node.getSourceFile(), node).summary;
-    if (stringLiteralValue(value) === 'native') {
-      const type = NATIVE_EVENTS[name] ?? fail(`the type of the native event "${name}"`, node);
-      return { name, type: { text: type }, description: description || 'The native event.' };
-    }
-    if (!ts.isCallExpression(value) || value.expression.getText() !== 'eventType') {
-      return fail(`the event "${name}"`, value);
-    }
-    const detail = value.typeArguments?.[0];
-    const init = new Map(entriesOf(value.arguments[0]).map((entry) => [entry.name, entry.value]));
-    const flag = (key, fallback) => `${key}: ${literalValue(init.get(key)) ?? fallback}`;
-    return {
-      name,
-      type: { text: detail ? `CustomEvent<${squash(detail.getText())}>` : 'CustomEvent' },
-      description: [flag('bubbles', true), flag('cancelable', false), flag('composed', true)].join(
-        ', '
-      ),
-    };
-  });
+  const events = entriesOf(top.get('events')).map(readEvent);
   return { attributes, events, members, sizes };
 }
 

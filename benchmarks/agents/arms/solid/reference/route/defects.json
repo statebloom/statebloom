@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "    { component: NotFound, path: '*404' },\n",
+    "replace": "",
+    "fails": "has-a-page-for-an-unknown-address"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "    if (!isFirstPage) title.focus();\n",
+    "replace": "",
+    "fails": "moves-focus-to-the-new-page"
+  }
+]

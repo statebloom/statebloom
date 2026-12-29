@@ -12,7 +12,6 @@ import { PUBLIC_REPO } from '../../site/scripts/lib/public-repo.mjs';
 import {
   buildOrderFindings,
   closureFindings,
-  CONSUMER_VERSIONS,
   declaresTypes,
   generatedDocsFor,
   githubOwnerRepo,
@@ -630,17 +629,5 @@ describe('pack-check installs', () => {
     expect(hint).toContain('2026-03-03T12:00:00.000Z');
     expect(hint).toContain('10080');
     expect(hint).toMatch(/wait/i);
-  });
-
-  it('give the testing consumer the versions the workspace declares', () => {
-    const read = (file: string) => JSON.parse(readFileSync(resolve(REPO_ROOT, file), 'utf8'));
-    const overrides = readFileSync(resolve(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf8');
-    const override = (name: string) => new RegExp(`^  ${name}: (\\S+)$`, 'm').exec(overrides)?.[1];
-    expect(CONSUMER_VERSIONS.vitest).toBe(read('package.json').devDependencies.vitest);
-    expect(CONSUMER_VERSIONS.vitest).toBe(override('vitest'));
-    expect(CONSUMER_VERSIONS['happy-dom']).toBe(
-      read('packages/testing/package.json').devDependencies['happy-dom']
-    );
-    expect(CONSUMER_VERSIONS['happy-dom']).toBe(override('happy-dom'));
   });
 });

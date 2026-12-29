@@ -11,11 +11,11 @@
 //     builds, lints, tests and runs the project.
 // Packing is `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
 // `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit } from './run.mjs';
 import { VENDOR_PATH } from './vendor-view.mjs';
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -45,6 +45,8 @@ export const PACKAGES = [
   { name: 'statebloom-lint-preset', build: true },
   // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
   { name: '@statebloom/template-check', build: false },
+  // @statebloom/mcp: the lookups for a coding agent, a devDependency.
+  { name: '@statebloom/mcp', build: true },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
@@ -58,27 +60,6 @@ export const PACKAGES = [
   // monorepo.
   { name: '@statebloom/testing', build: true },
 ];
-
-/** Run a command, streaming its output live (for steps whose full output must be inspectable). */
-export function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout (for steps whose output we need to parse) while still printing it. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
 
 const CLI_PATH = join(repoRoot, 'packages/create-statebloom/bin/create-statebloom.mjs');
 const VENDOR_FILE = join(repoRoot, 'packages/create-statebloom/template', VENDOR_PATH);

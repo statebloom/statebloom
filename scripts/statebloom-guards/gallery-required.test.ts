@@ -11,19 +11,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { THEMES } from '../lib/gallery/config.mjs';
 import { body, entries, lineAt } from './workflow-text.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CI = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
 
 const ENGINES = ['chromium', 'firefox', 'webkit'];
-/** The themes check:gallery knows. The script runs when imported, so its list is read as text. */
-const THEMES = [
-  .../^const THEMES = \[([^\]]*)\]/m
-    .exec(readFileSync(resolve(REPO_ROOT, 'scripts/check-gallery.mjs'), 'utf8'))![1]
-    .matchAll(/'([^']+)'/g),
-].map(([, id]) => id);
-
 const SCAN = [
   '- env:',
   'THEMES: ${{ matrix.themes }}',

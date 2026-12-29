@@ -47,7 +47,7 @@
 //     application that is scripts/lib/scaffold-app.mjs, which also runs, in a short form, against the
 //     dev server in boot.
 //   - verify runs the scaffold's `npm run verify` (statebloom-verify) green, with and without
-//     --browser, then plants one mistake per rung and requires that rung to fail with its fix.
+//     --browser, and `npm run contract` (statebloom-contract), then plants one mistake per rung and requires that rung to fail with its fix.
 //     --browser finds Playwright, Vite and axe-core only in `node_modules` directories from the app's
 //     directory up (never through NODE_PATH or global folders). The scaffold ships no Playwright by
 //     design, so the step first requires `--browser` to report it missing, even with this
@@ -61,13 +61,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bootCheck } from './lib/boot-server.mjs';
-import {
-  createLocalProject,
-  installInApp,
-  PACKAGES,
-  repoRoot,
-  runInherit,
-} from './lib/create-local.mjs';
+import { createLocalProject, installInApp, PACKAGES, repoRoot } from './lib/create-local.mjs';
+import { runCapture, runInherit } from './lib/run.mjs';
 import { checkBrandedApp, checkScaffoldApp } from './lib/scaffold-app.mjs';
 import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
@@ -277,6 +272,7 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
     '__statebloomInstallHmr',
     'acceptDefineViewHotReload',
     'installDefineViewHotReload',
+    'statebloom:dev-snapshot',
   ];
   const offenders = [];
 
@@ -514,6 +510,11 @@ async function verifyCheck(projectDir, seeds) {
     throw new Error('the scaffold does not pass statebloom-verify as shipped');
   if (shipped.output.includes('was not loaded')) {
     throw new Error('statebloom-verify did not load every script of the scaffold as shipped');
+  }
+  console.log('\n[verify] pnpm run contract');
+  const contract = runCapture('pnpm', ['run', 'contract'], projectDir);
+  if (!/^sb-[a-z-]+ {2}src\//m.test(contract) || contract.includes('Not read')) {
+    throw new Error(`statebloom-contract does not list the elements of the scaffold:\n${contract}`);
   }
   console.log('\n[verify] statebloom-verify --browser before Playwright is installed in the app');
   const missing = runVerify(projectDir, ['--browser'], {

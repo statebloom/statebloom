@@ -32,6 +32,7 @@ export const PUBLIC_PACKAGES = Object.freeze([
   '@statebloom/devtools',
   '@statebloom/vite-hmr',
   '@statebloom/template-check',
+  '@statebloom/mcp',
   'statebloom-lint-preset',
   'create-statebloom',
 ]);
@@ -383,6 +384,23 @@ export function publishSourceFindings(env, publicRepo = PUBLIC_REPO) {
     );
   }
   return findings;
+}
+
+/**
+ * The changeset gate of a real publish: nothing is pending. `changeset version` consumes every
+ * changeset, so one that is left means the manifests hold the versions of before that change.
+ *
+ * @param {readonly string[]} files The changeset files of `.changeset/`.
+ * @returns {string[]}
+ */
+export function pendingChangesetFindings(files) {
+  if (files.length === 0) return [];
+  const count = files.length === 1 ? '1 changeset is' : `${files.length} changesets are`;
+  return [
+    `${count} pending in .changeset/ (${files[0]}${files.length > 1 ? ', …' : ''}). Before the first ` +
+      'publish, delete them: 0.1.0 has no earlier version to describe a change from. Before a later one, ' +
+      'run `pnpm run version-packages` and commit the result (CONTRIBUTING.md, "Releasing").',
+  ];
 }
 
 /**
@@ -848,10 +866,3 @@ export function lockReleaseAgeFailure(fresh, workspaceYaml, now) {
     'site/ and commit the lockfile. Do not lower `minimumReleaseAge` to get past it.'
   );
 }
-
-/**
- * The `vitest` and `happy-dom` ranges the testing pack check's consumer project declares: the
- * workspace's own ranges (root `devDependencies`, `pnpm-workspace.yaml` `overrides`). Held here
- * because the override block is YAML; a guard test fails when this drifts from the workspace.
- */
-export const CONSUMER_VERSIONS = Object.freeze({ vitest: '^5.0.5', 'happy-dom': '^21.0.4' });

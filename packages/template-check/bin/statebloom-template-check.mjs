@@ -42,17 +42,20 @@ function check({ json, project = '.' }) {
   const isDirectory = statSync(project, { throwIfNoEntry: false })?.isDirectory() === true;
   const result = checkTemplates(isDirectory ? join(project, 'tsconfig.json') : project);
   const { files, templates } = result;
-  const findings = result.findings.map(({ code, column, file, line, message, rule }) => ({
+  const findings = result.findings.map(({ code, column, file, fix, line, message, rule }) => ({
     code,
     column,
     file: relative('', file),
+    fix,
     line,
     message,
     rule,
   }));
   const count = findings.length;
-  if (json) console.log(JSON.stringify({ version: 1, files, templates, findings }, null, 2));
-  else {
+  if (json) {
+    const ok = count === 0;
+    console.log(JSON.stringify({ version: 1, ok, files, templates, findings }, null, 2));
+  } else {
     for (const { column, file, line, message, rule } of findings) {
       console.log(`${file}(${line},${column}): error ${rule}: ${message}`);
     }

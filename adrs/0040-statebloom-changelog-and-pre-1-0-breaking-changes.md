@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-04
-- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`)
+- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
+  `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -89,6 +90,15 @@ uses, read the installed packages' changelog sections newer than `--since`, and 
 `**Breaking:**` and `**Deprecated:**` entries that name one of them. Rule 2 above already requires the
 identifiers such a command matches on, so the data exists before the command does.
 
+One table is inside this decision: `packages/view/removed-exports.json`, the exports that a release removed or
+renamed (#686). An agent that writes from its memory of an older version reads no changelog. `tsc` tells it that
+the export does not exist, and `statebloom-help <oldName>` then answers with the version, the replacement and the
+`Migration:` sentence. It adds no command, since `statebloom-help` exists, and no codemod, since it changes no
+file. The entry stays the source: it marks each such name with `Removed export:` or `Renamed export:`, the row is
+written in the same change, and `check:removed-exports` fails when an entry has no row or the two differ. The
+table is empty at 0.1.0. It differs from the manifest per release rejected below in that it is held to the changelog
+by that check.
+
 Alternatives:
 
 - **Build the changes command now,** as Declare does. With no published version there is no earlier
@@ -148,13 +158,14 @@ Alternatives:
 
 ## Consequences
 
-- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `store`, `observe`, `router`,
+- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `mcp`, `store`, `observe`, `router`,
   `template-check`, `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
   convention, and `@changesets/cli` is a development dependency of the workspace. The contributing
-  guide asks for a changeset with every change to a published package.
-- The first publish is `changeset publish` of `0.1.0` with no pending changesets. Every later release
-  goes through `changeset version`.
+  guide asks for a changeset with every change to a published package from the first publish on.
+- The first publish is `0.1.0` with no pending changesets: those written before it are deleted, not
+  versioned. Every later release goes through `changeset version`. `pnpm release` refuses to publish while a
+  changeset is pending, which covers both (#1030).
 - No deprecation window is owed before 1.0, except where the second bullet of Decision 3 asks for one.
 - Not built: the changes command and any codemod. Their triggers are in Decision 2.

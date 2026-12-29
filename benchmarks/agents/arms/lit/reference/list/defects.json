@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/app-root.ts",
+    "find": "          ({ id }) => id,\n",
+    "replace": "          (_, index) => index,\n",
+    "fails": "keeps-the-row-of-a-song"
+  },
+  {
+    "file": "src/app-root.ts",
+    "find": "    (button ?? this.renderRoot.querySelector<HTMLElement>('h1'))?.focus();\n",
+    "replace": "    button?.blur();\n",
+    "fails": "keeps-focus-when-a-song-goes"
+  }
+]

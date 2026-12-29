@@ -24,10 +24,12 @@ Node.js `^22.18 || ^24 || >=26`. Use Yarn with `nodeLinker: node-modules`.
 | `npm run lint`      | Runs oxlint, the check of the `html` templates and the StateBloom rules    |
 | `npm run typecheck` | Runs TypeScript                                                            |
 | `npm run verify`    | Runs all of these checks, boots the page, and prints the fix for a problem |
+| `npm run contract`  | Lists the attributes, properties and events of your elements               |
 
 `npm run verify` scans the page as it loads. The `*.a11y.test.ts` files scan what opens later: the
 dialog, a failed save and an empty result. They run without layout, so check contrast, narrow screens
-and focus in a browser. `npm run verify -- --browser` checks the contrast of the first page, after
+and focus in a browser. `npm run verify -- --browser` checks the contrast of both pages, walks Tab through
+them, and opens and closes the edit dialog from the keyboard, after
 `npm install -D @playwright/test` and `npx --no playwright install chromium`.
 
 ## Where things are
@@ -68,7 +70,7 @@ A theme is a set of values for those tokens. Yours goes in `src/theme.css`, and 
 file with your design tokens:
 
 ```bash
-npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+npx --no -- statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
 ```
 
 [A theme from your brand](https://docs.statebloom.dev/brand-theme/) has its options, and the
@@ -83,6 +85,58 @@ file. Add the origin of your server to `connect-src` there.
 `npm run dev` and `npm run preview` send the policy. `npm run build` writes it to `dist/_headers`, which
 Cloudflare Pages and Netlify read. On another host, set the same header yourself. The
 [security model](https://docs.statebloom.dev/security/#policy) explains each directive.
+
+## Review a change: `npm run contract`
+
+`npm run contract` lists the attributes, properties and events of each `defineView` element in `src/`.
+`npm run contract -- --base origin/main` lists what a branch changed in them: the tags, attributes, properties and
+events that were added, changed or removed. With `--fail-on-removed` it fails when something is gone that another
+file, or another application, may still use.
+
+On GitHub, this workflow writes both reports in a comment on each pull request, and updates the comment on each push:
+
+`````yaml
+# .github/workflows/review.yml
+name: Review
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the base branch, to compare with
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Report
+        env:
+          BASE: origin/${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}
+        run: |
+          status=0
+          {
+            echo '### Elements'
+            echo '````'
+            npm run --silent contract -- --base "$BASE" --fail-on-removed || status=1
+            echo '````'
+            echo '### Verify'
+            echo '````'
+            npm run --silent verify || status=1
+            echo '````'
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PULL_REQUEST" --edit-last --create-if-none --body-file report.md
+          exit "$status"
+`````
+
+A pull request from a fork gets no comment, because its token can only read. There the last command fails, and
+the report is in the summary of the run. Leave `--fail-on-removed` out if a removal should not fail the check.
 
 ## When you deploy
 

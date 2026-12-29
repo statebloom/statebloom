@@ -4,7 +4,7 @@ This file ships inside the `@statebloom/view` package and matches the installed 
 
 It covers authoring rules that TypeScript does not catch, for quick reference while writing StateBloom code. For anything not covered here, see the canonical docs: https://docs.statebloom.dev/
 
-Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline.
+Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline. When `tsc` says that a StateBloom module does not export a name, ask for that name too: the command says which release removed or renamed it and what to use now.
 
 The package also ships a StateBloom skill for coding agents, with a reading order, a planning step, a map of what the framework already handles and a closing checklist: `skills/statebloom/SKILL.md` in the installed package.
 
@@ -12,8 +12,10 @@ The package also ships a StateBloom skill for coding agents, with a reading orde
 
 ## Accessibility
 
-Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself, keyboard
-and focus in a real browser.
+Type checks, lint and an axe scan cannot tell whether these hold. `npx --no -- statebloom-verify --browser` proves a
+part: Tab and Shift+Tab reach every control, leave it and show where focus is, and what a button, menu or select
+opens takes focus, closes with Escape and gives focus back. It presses no other key inside a control, submits no
+form and judges no name. Check the rest yourself, keyboard and focus in a real browser.
 
 - **Names.** Every control, composite widget and dialog has an accessible name. Use visible text or a
   `<label>`; use `aria-label` or `aria-labelledby` where no `<label>` or own text names it. The name

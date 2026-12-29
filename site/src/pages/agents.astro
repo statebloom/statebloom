@@ -11,6 +11,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 import sb201Thrown from '../../../packages/view/src/__fixtures__/sb201-thrown.txt?raw';
 import sb201Help from '../../../packages/view/src/__fixtures__/sb201-help.txt?raw';
+import mcpConfig from '../../../packages/create-statebloom/template/.mcp.json?raw';
 // The starter prompt below: one source (site/scripts/lib/agent-prompt.mjs), rendered into the static
 // HTML so it reads without scripts; the inline script at the end of the page only adds copying.
 import { AGENT_PROMPT } from '../../scripts/lib/agent-prompt.mjs';
@@ -25,10 +26,20 @@ const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: 
 const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
+const MCP = publicSourceUrl('packages/mcp/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
-const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
+const snapshotCall = `const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');
 await devSnapshot({ signal: 'count' });`;
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
+const TESTING_README_CONTRACT = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#what-changed-in-the-elements-statebloom-contract',
+});
+const TESTING_README_JSON = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#json-output',
+});
+const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
+  suffix: '#json-output-of-statebloom-help',
+});
 const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   suffix: '#using-statebloom-with-a-coding-agent',
 });
@@ -83,7 +94,8 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       such as <code>listbox</code>, lists the exports whose description mentions it, and
       <code>--list</code> lists every code. It reads <code>help-exports.json</code>, the export index
       that ships in the package and is written from the same declarations as the
-      <a href="/api-reference/">API reference</a>, and it needs no network.
+      <a href="/api-reference/">API reference</a>, and it needs no network. With <code>--json</code> the answer is
+      one <a href="#json">JSON document</a>.
     </li>
   </ul>
 
@@ -125,7 +137,19 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       fix. Its report lists what it could not check, and on every run the accessibility checks left to
       do by hand: keyboard operation, focus order, content that opens on interaction, other routes and
       the wording of alt text. <code>npm run verify -- --browser</code> also loads the dev server in
-      Chromium through Playwright.
+      Chromium through Playwright. There it walks Tab and Shift+Tab through each page of the router, opens each overlay it
+      finds from the keyboard, and checks that focus moves in, that Escape closes it and that focus comes back. What it
+      covered leaves the list of checks by hand for that run. The wording of names, the keys inside a control and what it
+      could not open stay on it, by name. <code>npx --no -- statebloom-verify --json</code> prints the report as one
+      <a href="#json">JSON document</a>.
+    </li>
+    <li>
+      <strong><code>npm run contract</code></strong>, which runs <code>statebloom-contract</code> from
+      <code>@statebloom/testing</code>: the attributes, properties and events of each <code>defineView</code> element,
+      for the person who reviews what an agent wrote. With <code>--base origin/main</code> it lists what a branch added,
+      changed and removed, and with <code>--fail-on-removed</code> it fails on a removal. <code>--json</code> prints the same
+      as one document (<a href={TESTING_README_CONTRACT}>every field</a>). The scaffold's README has a workflow that
+      posts this report and the one of <code>verify</code> on a pull request.
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
@@ -145,6 +169,25 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       <a href="/editor-support/">Editor Support</a> says what each layer catches.
     </li>
   </ul>
+
+  <h2 id="mcp">The MCP server</h2>
+
+  <p>
+    An agent in a chat application, or in an editor that gives it no terminal, cannot run
+    <code>statebloom-help</code>. <a href={MCP}><code>@statebloom/mcp</code></a> serves the same lookups over the
+    <a href="https://modelcontextprotocol.io/">Model Context Protocol</a>: <code>lookup_export</code>,
+    <code>lookup_diagnostic</code>, <code>list_diagnostics</code> and <code>search_exports</code>. Each answers with the
+    <a href="#json">JSON document</a> of <code>statebloom-help</code>. The server reads the packages installed in the
+    project and needs no network.
+  </p>
+  <p>
+    A project made with <code>create-statebloom</code> has the package and its configuration for two clients:
+    <code>.mcp.json</code> for Claude Code and <code>.vscode/mcp.json</code> for VS Code. Both clients ask before they start a
+    server that a project configures. In another project, run
+    <code>npm install -D @statebloom/mcp</code> and add this as <code>.mcp.json</code>:
+  </p>
+  <CodeBlock lang="json" code={mcpConfig} />
+  <p>The README of the package has the form for VS Code.</p>
 
   <h2 id="loop">The feedback loop</h2>
 
@@ -194,16 +237,46 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   <CodeBlock lang="html" code={exchange.corrected} />
   <p><a href="/diagnostics/">Diagnostics</a> lists every code with its rewrite and a fix section.</p>
 
+  <h2 id="json">JSON output</h2>
+
+  <p>
+    <code>statebloom-verify</code>, <code>statebloom-help</code> and <code>statebloom-template-check</code> take
+    <code>--json</code>. Each then prints one JSON document and nothing else on stdout, and exits as it does without the
+    flag. <code>version</code> is <code>1</code> in all three. It changes when a field is removed or changes its meaning.
+  </p>
+  <ul>
+    <li>
+      <code>statebloom-verify --json</code>: <code>ok</code>, <code>failedAt</code>, the <code>steps</code> with
+      their <code>status</code> and <code>findings</code>, and in <code>handChecks</code> the accessibility checks left to a
+      person. A finding has <code>message</code> and <code>fix</code>, and <code>code</code>, <code>rule</code>,
+      <code>file</code>, <code>line</code>, <code>column</code> and <code>selector</code> when the step knows them.
+      <code>toolFailed</code> marks a tool that crashed or ran out of time.
+      (<a href={TESTING_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-help --json &lt;code|export&gt;</code>: <code>match</code> says whether the name was found
+      (<code>exact</code>, <code>description</code> or <code>none</code>). <code>diagnostics</code> and
+      <code>exports</code> have the facts of the text output, and <code>suggestions</code> has close names when nothing
+      matched. (<a href={VIEW_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-template-check --json</code>: <code>ok</code>, the number of <code>files</code> and
+      <code>templates</code>, and the <code>findings</code> with the same fields as those of
+      <code>statebloom-verify</code>.
+    </li>
+  </ul>
+
   <h2 id="snapshot">Read what a running page did</h2>
 
   <p>
     The <a href="/tools/#devtools">devtools</a> show a person which signal caused a render. An agent with a
-    browser tool reads the same facts with one call. In a page of the Vite dev server that calls
-    <code>installStatebloomDevtools()</code>, evaluate:
+    browser tool reads the same facts with one call. In a page that calls <code>installStatebloomDevtools()</code>, on a
+    Vite dev server with the plugin of <code>@statebloom/vite-hmr</code>, evaluate:
   </p>
   <CodeBlock lang="ts" code={snapshotCall} />
   <p>
-    <code>devSnapshot()</code> is in <code>@statebloom/view/dev</code>. It returns a plain object that
+    This is <code>devSnapshot()</code> of <code>@statebloom/view/dev</code>, in the copy of the package that the
+    application uses. It returns a plain object that
     <code>JSON.stringify</code> keeps whole:
   </p>
   <ul>
@@ -220,6 +293,22 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <code>stores</code>: the intents and conflicts of each store that the devtools were given.
+    </li>
+  </ul>
+  <p>
+    Two commands give the same object to an agent that cannot evaluate code in the page:
+  </p>
+  <ul>
+    <li>
+      <code>npx --no -- statebloom-verify --browser --json</code> has it as <code>snapshot</code>, taken in the first
+      page after it loaded. This run measures the renders of an application without the devtools too.
+    </li>
+    <li>
+      The <code>dev_snapshot</code> tool of <code>statebloom-mcp</code> takes it from a page that is open in a browser on
+      your dev server. It asks through the Vite plugin of <code>@statebloom/vite-hmr</code>, which the scaffold has, and
+      returns the path of the page beside it. Its <code>signal</code> argument is the option of
+      <code>devSnapshot()</code>, and <code>url</code> is the address of the dev server
+      (default <code>http://localhost:5173</code>).
     </li>
   </ul>
   <p>
