@@ -88,6 +88,7 @@ const emitSpec = (auditLabel = 'task.status.update') => ({
   entityTable: 'tasks',
   entityId: A,
   change: { status: 'blocked' },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel,
   ts: 1,
@@ -476,6 +477,7 @@ describe('write-path coordinator loop', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -485,6 +487,7 @@ describe('write-path coordinator loop', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'in_progress' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 2,
@@ -509,6 +512,7 @@ describe('overlapping flush', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: 'blocked' },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts: 1,
@@ -622,6 +626,7 @@ describe('emit while an intent is pending', () => {
     entityTable: 'tasks',
     entityId: A,
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -813,7 +818,6 @@ describe('emit while an intent is pending', () => {
     };
     // The shape of an application's task adapter.
     const mutation: EntityMutationAdapter = {
-      createAuditLabel: 'task.create',
       createPath: () => '/tasks',
       updatePath: (_ws, entityId) => `/tasks/${entityId}`,
       readRevision: dataRevision,
@@ -914,6 +918,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
     entityTable: 'tasks',
     entityId,
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1, // what the UI reads: the synced base, which the lagging stream has not advanced
     auditLabel: 'task.status.update',
     ts,
@@ -1077,6 +1082,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: 'todo', workspace_id },
+    op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
     ts: 1,
@@ -1088,6 +1094,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
     entityId,
     // A raw field diff, exactly as `buildTaskUpdateIntent` produces: NO workspace_id anywhere in it.
     change: { status: 'in_progress' } as Partial<Scoped>,
+    op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.status.update',
     ts: 2,
@@ -1186,6 +1193,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     entityTable: 'tasks',
     entityId: A,
     change: { status: 'blocked' },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts: 1,
@@ -1371,6 +1379,7 @@ describe('coordinator.gc', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -1380,6 +1389,7 @@ describe('coordinator.gc', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'in_progress' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 2,
@@ -1407,6 +1417,7 @@ describe('coordinator.gc', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -1448,6 +1459,7 @@ describe('automatic garbage collection', () => {
     entityTable: 'tasks',
     entityId: asEntityId(entityId),
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -1683,6 +1695,7 @@ describe('a queued create followed by an update of the same entity', () => {
     entityTable: 'tasks',
     entityId: NEW,
     change: { status: 'todo' },
+    op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
     ts: 1,
@@ -1692,6 +1705,7 @@ describe('a queued create followed by an update of the same entity', () => {
     entityTable: 'tasks',
     entityId: NEW,
     change: { status: 'in_progress' },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts: 2,
@@ -1832,6 +1846,7 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     entityTable: 'tasks',
     entityId: NEW,
     change: { status: id },
+    op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel: 'task.status.update',
     ts,
@@ -1889,6 +1904,7 @@ describe('retrying records and failed claims', () => {
     entityTable: 'tasks',
     entityId: A,
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts: 1,
@@ -2063,6 +2079,7 @@ describe('queued intents that write different fields', () => {
     entityTable: 'tasks',
     entityId: A,
     change,
+    op: 'update' as const,
     expectedRevision: 3,
     auditLabel: label,
     ts,
@@ -2193,6 +2210,7 @@ describe('overlapping emits', () => {
     entityTable: 'tasks',
     entityId,
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -2339,6 +2357,7 @@ describe('an emit whose persistence fails', () => {
     entityTable: 'tasks',
     entityId,
     change,
+    op: revision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: revision,
     auditLabel: revision === 0 ? 'task.create' : 'task.status.update',
     ts: Number(id.replaceAll(/\D/g, '')),
@@ -2494,6 +2513,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
     entityTable: 'tasks',
     entityId: A,
     change,
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -2582,6 +2602,7 @@ describe('overlapping flushes and one entity', () => {
     entityTable: 'tasks',
     entityId,
     change: { status },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -2696,6 +2717,7 @@ describe('a submit that throws', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: 'done' },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -2709,14 +2731,14 @@ describe('a submit that throws', () => {
     });
   /** An adapter whose `readRevision` dereferences `body.data`, as a real one does: a 204 throws. */
   const mutation: EntityMutationAdapter = {
-    createAuditLabel: 'task.create',
     createPath: () => '/tasks',
     updatePath: (_ws, entityId) => `/tasks/${entityId}`,
     readRevision: (body) => (body as { data: { revision: number } }).data.revision,
     readConflict: () => undefined,
   };
 
-  it('an adapter that throws on the response rejects that intent, recorded, and the flush goes on to other entities', async () => {
+  it('an adapter that throws on a 2xx keeps that intent queued, since the server may have applied it, and the flush goes on to other entities', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     const sent: string[] = [];
     const send: MutationSender = async ({ path }) => {
       sent.push(path);
@@ -2730,6 +2752,7 @@ describe('a submit that throws', () => {
       persistence: fakePersistence().persistence,
       submit: createHttpIntentSubmitPort<Task>({ mutation, send, workspaceId: TEST_WS }),
       initial: twoEntities(),
+      scheduleRetry: () => {},
     });
     await c.emit(spec('poison', A, 1));
     await c.emit(spec('healthy', B, 2));
@@ -2737,22 +2760,25 @@ describe('a submit that throws', () => {
     await c.flush();
 
     expect(sent).toEqual(['/tasks/A', '/tasks/B']); // B is sent in the same flush
-    expect(c.listRejects().map((r) => r.intentId)).toEqual(['poison']); //
+    expect(c.listRejects()).toEqual([]);
+    expect(c.listRetrying().map((r) => r.intentId)).toEqual(['poison']);
     expect(statusOf(c, asIntentId('healthy'))).toBe('confirmed');
   });
 
   const broken = (): never => {
     throw new TypeError('the adapter is wrong');
   };
-  it.each<[string, Partial<EntityMutationAdapter>, string, number]>([
-    ['readRevision', { readRevision: broken }, 'task.status.update', 200],
-    ['readRevision', { readRevision: () => undefined }, 'task.status.update', 204],
-    ['readConflict', { readConflict: broken }, 'task.status.update', 409],
-    ['updatePath', { updatePath: broken }, 'task.status.update', 200],
-    ['createPath', { createPath: broken }, 'task.create', 200],
+  it.each<
+    [string, 'refuses' | 'retries', Partial<EntityMutationAdapter>, 'create' | 'update', number]
+  >([
+    ['readRevision', 'retries', { readRevision: broken }, 'update', 200],
+    ['readRevision', 'retries', { readRevision: () => undefined }, 'update', 204],
+    ['readConflict', 'refuses', { readConflict: broken }, 'update', 409],
+    ['updatePath', 'refuses', { updatePath: broken }, 'update', 200],
+    ['createPath', 'refuses', { createPath: broken }, 'create', 200],
   ])(
-    'a failing %s rejects the write and is reported once, without the change or the body (%#)',
-    async (callback, override, auditLabel, status) => {
+    'a failing %s %s the write and is reported once, without the change or the body (%#)',
+    async (callback, outcome, override, op, status) => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
         const c = createWritePathCoordinator<Task, string>({
@@ -2765,15 +2791,22 @@ describe('a submit that throws', () => {
             workspaceId: TEST_WS,
           }),
           initial: twoEntities(),
+          scheduleRetry: () => {},
         });
-        await c.emit({ ...spec('a1', A, 1), auditLabel, change: { note: 'user text' } });
+        const entityId = op === 'create' ? asEntityId('new') : A;
+        const expectedRevision = op === 'create' ? 0 : 1;
+        const change = { note: 'user text' };
+        await c.emit({ ...spec('a1', entityId, 1), change, expectedRevision, op });
         await c.flush();
 
-        expect(c.listRejects().map((r) => r.reason)).toEqual(['refused']);
+        expect(c.listRejects().map((r) => r.reason)).toEqual(
+          outcome === 'refuses' ? ['refused'] : []
+        );
+        expect(c.hasRetrying()).toBe(outcome === 'retries');
         expect(error).toHaveBeenCalledTimes(1);
         const reported = error.mock.calls[0]?.map(String).join(' ');
         expect(reported).toContain(callback);
-        expect(reported).toContain(auditLabel);
+        expect(reported).toContain('task.status.update');
         expect(reported).not.toMatch(/user text|server text/);
         if (Object.values(override).includes(broken)) {
           expect(reported).toContain('the adapter is wrong');
@@ -2903,6 +2936,7 @@ describe('a write that keeps failing', () => {
     entityTable: 'tasks',
     entityId,
     change,
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts: 1,
@@ -3184,6 +3218,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     entityTable: 'tasks',
     entityId: NOTE,
     change: { status: 'draft' },
+    op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
     ts,
@@ -3209,6 +3244,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       entityTable: 'tasks',
       entityId: NOTE,
       change: { status: 'final' },
+      op: (revision ?? 0) === 0 ? 'create' : 'update',
       expectedRevision: revision ?? 0,
       auditLabel: 'task.status.update',
       ts: 2,
@@ -3366,6 +3402,7 @@ describe('an emit of an intent already in the log', () => {
       entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
+      op: 'update' as const,
       expectedRevision: 1,
       auditLabel: 'task.status.update',
       ts: 1,
@@ -3388,6 +3425,7 @@ describe('overlapping flushes settling different entities', () => {
     entityTable: 'tasks',
     entityId,
     change: { status: 'doing' },
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
     ts,
@@ -3532,6 +3570,7 @@ describe('emit and a change JSON cannot store', () => {
         entityTable: 'tasks',
         entityId: A,
         change: change as Partial<Task>,
+        op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
         ts: 1,

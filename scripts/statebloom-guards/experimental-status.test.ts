@@ -30,12 +30,12 @@ const PLACES: readonly Place[] = [
   { path: 'packages/store/package.json', part: ['"description"', '\n'], unlinked: true },
   {
     path: 'packages/store/README.md',
-    part: ['## The worker store is', '## Two entry points'],
+    part: ['## The worker store is', '## Three entry points'],
     unlinked: true,
   },
   {
     path: 'packages/store/README.md',
-    part: ['## Two entry points', '## External dependencies'],
+    part: ['## Three entry points', '## External dependencies'],
     unlinked: true,
   },
   { path: 'packages/store/CHANGELOG.md' },

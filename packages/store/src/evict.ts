@@ -244,7 +244,7 @@ async function createsOf(
 ): Promise<ReadonlyArray<string>> {
   const params = new Params();
   const creates = await tx.query<{ id: string }>(
-    `SELECT entity_id AS id FROM intents WHERE expected_revision = 0 ` +
+    `SELECT entity_id AS id FROM intents WHERE op = 'create' ` +
       `AND ${params.isAnyOf('entity_table', [table])} AND (${condition(params)})`,
     params.values
   );

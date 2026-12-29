@@ -74,6 +74,12 @@ export type IntentStatus =
   | 'superseded' // replaced by a newer intent before submit
   | 'abandoned'; // user cancelled
 
+/**
+ * What an {@link Intent} does to the row of its entity: `create` makes it, `update` changes the fields its
+ * `change` holds.
+ */
+export type IntentOp = 'create' | 'update';
+
 /** An optimistic, auditable write — the unit that crosses the Projection ↔ Sync boundary. */
 export interface Intent<Change> {
   /** Semantic label, e.g. 'task.status.blocked'. */
@@ -83,9 +89,10 @@ export interface Intent<Change> {
   entityId: EntityId;
   /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */
   entityTable: string;
-  /** Base revision it was computed against (causal). */
+  /** Base revision it was computed against (causal). 0 for a `create`: there is no row yet. */
   expectedRevision: number;
   id: IntentId;
+  op: IntentOp;
   /** Set on confirm; overlay until base.revision ≥ this. */
   serverRevision?: number;
   status: IntentStatus;

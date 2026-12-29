@@ -22,12 +22,12 @@ CREATE INDEX notes_workspace_idx ON notes (workspace_id);`;
 // 20 intents: 12 queued edits, 6 confirmed ones the base has not caught up with, and 2 creates.
 const SEED = `INSERT INTO notes (id, workspace_id, body, priority, revision)
   SELECT md5(n::text)::uuid, '${WS}', 'base', n, 1 FROM generate_series(1, ${BASE_ROWS}) AS n;
-INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts)
-  SELECT 'edit ' || n, 'notes', md5(n::text)::uuid::text, '${WS}', '{"body": "edited"}', 1, 'note.edit',
+INSERT INTO intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, ts)
+  SELECT 'edit ' || n, 'notes', md5(n::text)::uuid::text, '${WS}', 'update', '{"body": "edited"}', 1, 'note.edit',
     CASE WHEN n <= 12 THEN 'queued' ELSE 'confirmed' END, CASE WHEN n > 12 THEN 2 END, n
   FROM generate_series(1, 18) AS n;
-INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, ts)
-  SELECT 'create ' || n, 'notes', md5('create ' || n)::uuid::text, '${WS}',
+INSERT INTO intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, ts)
+  SELECT 'create ' || n, 'notes', md5('create ' || n)::uuid::text, '${WS}', 'create',
     jsonb_build_object('workspace_id', '${WS}', 'body', 'created', 'priority', 0),
     0, 'note.create', 'queued', 100 + n
   FROM generate_series(1, 2) AS n;`;

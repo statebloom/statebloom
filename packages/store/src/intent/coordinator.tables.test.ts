@@ -43,6 +43,7 @@ const write = (
   change: { title },
   entityId: SEVEN,
   entityTable,
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
   ts: 1,
@@ -118,7 +119,9 @@ describe('two tables with an entity of the same id', () => {
   it('a refused create of one leaves the writes to the other', async () => {
     const { c, statuses } = await setup({ i1: { type: 'reject' } });
     const NINE = asEntityId('9');
-    await c.emit(write('i1', 'tasks', 'new', { entityId: NINE, expectedRevision: 0 }));
+    await c.emit(
+      write('i1', 'tasks', 'new', { entityId: NINE, expectedRevision: 0, op: 'create' })
+    );
     await c.emit(write('i2', 'notes', 'edited', { entityId: NINE }));
     await c.flush();
     expect(statuses()).toEqual(['i1:rejected', 'i2:queued']);

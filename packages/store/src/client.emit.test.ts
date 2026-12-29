@@ -17,6 +17,7 @@ const spec = (id: string): WireNewIntent => ({
   entityTable: 'notes',
   entityId: 'note-1',
   change: { title: 'typed' },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
   ts: 1,

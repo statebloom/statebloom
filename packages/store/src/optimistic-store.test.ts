@@ -152,6 +152,7 @@ const write = (change: Partial<NoteValue>, id = 1, entityTable: Table = 'notes')
   change: change as Record<string, unknown>,
   entityId: String(id),
   entityTable,
+  op: 'update' as const,
   expectedRevision: 1,
   id: `write-${nextWrite++}`,
   ts: 1,

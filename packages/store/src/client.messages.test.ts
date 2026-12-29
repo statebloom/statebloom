@@ -156,6 +156,7 @@ async function subscribed({ secondDelta = false } = {}) {
         change: { title },
         entityId,
         entityTable: 'notes',
+        op: 'update',
         expectedRevision: 1,
         id: '00000000-0000-4000-8000-000000000001',
         ts: 1,

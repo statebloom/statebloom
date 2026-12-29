@@ -25,7 +25,7 @@ function examplesOf(heading: string): string[] {
 
 // What the examples leave to the application.
 const APPLICATION = {
-  'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/store/internal';
+  'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/store/worker';
 export declare function createCore(emit: (event: StoreEvent) => void): StoreCore;`,
   'app.d.ts': `declare const userId: string;
 declare const workspaceId: import('@statebloom/core').WorkspaceId;
@@ -45,7 +45,7 @@ function typeCheck(examples: Record<string, string>): string[] {
     noEmit: true,
     paths: {
       '@statebloom/store': [`${SRC}index.ts`],
-      '@statebloom/store/internal': [`${SRC}internal.ts`],
+      '@statebloom/store/worker': [`${SRC}worker.ts`],
     },
     skipLibCheck: true,
     strict: true,
@@ -92,7 +92,7 @@ describe('the README worker wiring', () => {
   });
 
   it('would report an example that does not compile', () => {
-    const wrong = `import { runStoreCore } from '@statebloom/store/internal';
+    const wrong = `import { runStoreCore } from '@statebloom/store/worker';
 runStoreCore('core', () => {});`;
     expect(typeCheck({ 'store.worker.ts': wrong })).toEqual([
       expect.stringContaining("Argument of type 'string' is not assignable"),

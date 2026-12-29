@@ -90,6 +90,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
           entityTable: 'tasks',
           entityId,
           change: { status: action.status },
+          op: 'update',
           expectedRevision: 1,
           auditLabel: 'x',
           ts: seq,

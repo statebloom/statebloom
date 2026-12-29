@@ -38,6 +38,7 @@ function create(table: string, entityId: string, change: Partial<Row> = {}): New
     change: { title: 'new', ...change },
     entityId: asEntityId(entityId),
     entityTable: table,
+    op: 'create' as const,
     expectedRevision: 0,
     id: asIntentId(`${table} ${entityId}`),
     ts,
@@ -47,6 +48,7 @@ const edit = (id: string, table: string, entityId: string, change: Partial<Row>)
   ...create(table, entityId),
   auditLabel: 'row.edit',
   change,
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
 });

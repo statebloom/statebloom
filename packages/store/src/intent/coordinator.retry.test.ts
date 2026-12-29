@@ -81,6 +81,7 @@ const editOf = (id: string) => ({
   entityTable: 'tasks',
   entityId: asEntityId(id),
   change: { title: 'edited' },
+  op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'task.title.update',
   ts: 1,

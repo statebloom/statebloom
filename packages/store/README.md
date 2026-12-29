@@ -18,8 +18,8 @@ and what your server has to do.
 
 ## The worker store is experimental
 
-`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction and everything in
-`@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
+`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction, the store core of
+`@statebloom/store/worker` and everything in `@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
 and no protocol.
 
 Any release may change:
@@ -28,6 +28,11 @@ Any release may change:
 - `StoreCore`;
 - `IntentPersistence`;
 - the columns of the `intents` table.
+
+An application whose worker is written as in "A store worker" reads and writes none of these. The names it
+imports, from `@statebloom/store` and `@statebloom/store/worker`, change only with a changelog entry that
+says what to do ([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)). Names in
+`@statebloom/store/internal` may change in any release.
 
 An upgrade never meets old data, because every load starts with an empty store.
 
@@ -48,15 +53,19 @@ This notice goes after one release that changes none of these.
   `SharedWorker` of its own.
 - **Signing out is closing the store**: call `destroy()` (see "Users and sign-out").
 
-## Two entry points
+## Three entry points
 
-| Entry point                  | For                                                                                                                                                                                             | Stability                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not. |
-| `@statebloom/store/internal` | A composition root wiring its own store worker: the default store core and `runStoreCore`, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction.   | Experimental: the seam below the worker store.                                   |
+| Entry point                  | For                                                                                                                                                                                             | Stability                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not.        |
+| `@statebloom/store/worker`   | The module of a store worker, beside the root entry: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.                                                                   | Curated public API, for the experimental worker store.                                  |
+| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project eviction, the sync-state feed, tracing.                                 | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4). |
 
-`src/index.guard.test.ts` pins what the `@statebloom/store` entry exports: it fails when an
-export names an app entity, or when one of the deliberately excluded adapters or sources returns.
+A name is on one entry. A worker that runs the default store core imports nothing from `/internal`.
+
+`src/index.guard.test.ts` pins what the entries export: it fails when an export of the root names an app
+entity, when one of the deliberately excluded adapters or sources returns, when `/worker` gains a name that
+is not on its list, and when two entries have the same name.
 The other two generic-core packages, `@statebloom/view` (signals + owned renderer) and `@statebloom/boundaries`
 (boundary contract types), sit alongside this one; together the three form the whole kernel.
 
@@ -67,11 +76,11 @@ Compatibility and deprecation expectations for this entry-point table are define
 
 The kernel's external runtime dependencies match `package.json`:
 
-- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/store/internal`).
-  An **optional peer dependency** (`^0.6.0`): only `@statebloom/store/internal`'s `openEngine` loads it, so
-  install it yourself (`npm i @electric-sql/pglite`) if you import `/internal`; the root entry (`createLocalStore`,
+- **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/store/worker`).
+  An **optional peer dependency** (`^0.6.0`): only the boot of a store core loads it, so
+  install it yourself (`npm i @electric-sql/pglite`) if you have a store worker; the root entry (`createLocalStore`,
   the intent machine) never does and `npm i @statebloom/store` does not install it.
-- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/store/internal`).
+- **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/store/worker`).
 
 Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@statebloom/boundaries`) supply common types, observability hooks, and boundary contracts.
 
@@ -186,7 +195,7 @@ if (timing.totalMs > BUDGET_MS) {
 ## A store worker
 
 The synced store runs in a worker. `createStoreCore`, from
-`@statebloom/store/internal`, is everything such a worker needs but the parts that are yours: the
+`@statebloom/store/worker`, is everything such a worker needs but the parts that are yours: the
 schema, the tables, the projections and the way a write reaches your server. This is a complete one, for
 an application with notes. Its schema:
 
@@ -222,7 +231,7 @@ import {
   createStoreCore,
   runStoreCore,
   type StoreRequest,
-} from '@statebloom/store/internal';
+} from '@statebloom/store/worker';
 import { schema } from './schema.js';
 
 interface NoteRow {
@@ -267,7 +276,6 @@ const notes: ProjectionDefinition<{ limit: number }, NoteRow> = {
 
 // How this server takes a write and answers it.
 const mutation: EntityMutationAdapter = {
-  createAuditLabel: 'note.create',
   createPath: (workspaceId) => `/workspaces/${workspaceId}/notes`,
   updatePath: (workspaceId, id) => `/workspaces/${workspaceId}/notes/${id}`,
   readRevision: (body) => (body as { revision?: number }).revision,
@@ -553,7 +561,8 @@ the same class.
 ### A core of your own
 
 `StoreCore` is the interface between `runStoreCore` and a core. An application the default core does not
-fit writes its own, from the parts this package exports. The documentation of `StoreCore.handle` lists
+fit writes its own, from the parts `@statebloom/store/internal` exports. `StoreCore`, `StoreRequest`, `StoreEvent`
+and `runStoreCore` are in `@statebloom/store/worker`. The documentation of `StoreCore.handle` lists
 the rules it has to keep. `expectStoreCore` of `@statebloom/testing` checks them against a real engine:
 
 ```ts
@@ -575,6 +584,7 @@ it('keeps the rules of a store core', () =>
       entityTable: 'notes',
       expectedRevision: 0,
       id: '00000000-0000-4000-8000-000000000002',
+      op: 'create',
       ts: 1,
     },
     projection: { name: 'notes', params: { limit: 10 } },
@@ -830,6 +840,12 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
   apart. A table that `entities` does not name is refused before anything is stored.
+- **Every write says whether it creates or updates its row**, in `op`: `'create'` with `expectedRevision` 0,
+  since there is no row yet, or `'update'` with the revision of the row it was made on. A write whose two
+  fields contradict each other is refused before anything is stored. The log, the SQL overlay and
+  `createHttpIntentSubmitPort` all read `op`: a create shows as a row of its own and is sent as a POST, an
+  update as a PATCH. The `auditLabel` is a name for people and decides nothing (`intent/op.test.ts`).
+  There is no `op` for a delete.
 - **A table can name its parent.** When the rows of a table belong to rows of another one, give its
   entry in `entities` the column that holds the parent's id:
 
@@ -887,12 +903,18 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   conflict or a refusal, and discarding an unanswered write, delete the row first in the same way:
   if the delete fails the call rejects, the write stays listed, and the call can be made again
   (`intent/bindings.test.ts`, suite "a dismissal the store does not take").
-- A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
+- A refusal that is not a conflict (a 4xx other than 401, 408 and 429) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
-  "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
+  "surfaces a plain reject"). It says that the server applied nothing, so the user can make the write
+  again, which gives it a new `intent_id`.
+- An answer that leaves open whether the write was applied is never listed as a refusal. A 408, a 429 and
+  every 5xx are retryable, a 500 included, since a server can fail after it has committed. So is a 2xx in
+  which the adapter reads no revision, which is also logged. The write is sent again under the same
+  `intent_id`, and a server that remembers the id applies it once
+  (`intent/bindings.undecided.test.ts`). A retryable answer keeps the overlay and
   requeues the write. That write waits out the server's delay, counted from the end of the flush,
   then the coordinator flushes it again; a flush that runs sooner does not send it, and goes on with
-  other entities' writes (`intent/bindings.test.ts`, "408/429/502/503/504 -> retry";
+  other entities' writes (`intent/bindings.test.ts`, "408/429 and every 5xx -> retry";
   `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
   overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
   it again, even when another flush runs first").
@@ -1026,10 +1048,23 @@ The package ships no server, no wire format and no transport. The application su
 - A server that keeps a per-row revision starting at 1, rejects a write whose expected revision is
   stale, and reports the revision a write produced. Revision 0 means "no row yet" and marks a create,
   so a base row or synced row at revision 0 is refused (`createLog`, `syncBase`, `createLocalStore`),
-  and an edit of an existing row with `expectedRevision` 0 throws. A server that numbers from 0 must
+  and an update with `expectedRevision` 0 throws. A server that numbers from 0 must
   add one before its rows reach the client.
-- The same answer to a repeated `intent_id`. A write whose answer was lost is sent again while the page is
-  open, with no age limit. A page can stay open for days without a connection, so remember an applied
+- Each `intent_id` applied at most once. A write whose answer was lost, or did not say whether the write was
+  applied, is sent again with the same `intent_id`. What the server answers to the repeat depends on what became of the first one:
+  - **Accepted:** accepted again, and nothing is applied. The answer has the revision the write produced
+    then, also when the row has moved on. A server that did not keep it answers with the row's
+    current revision, and the adapter's `readAck` says `rebaseSiblings: false`. Never a conflict: the user
+    would be asked about their own write.
+  - **Conflicting:** a conflict again, with the row as it is now. Nothing was applied, so the server need
+    not remember the write and can judge it anew: its expected revision is still stale.
+  - **Refused:** nothing was applied, so the server can judge it anew here too. It refuses the write again, or
+    accepts it when the reason is gone.
+
+  A refusal or a conflict therefore has to mean that nothing was committed. Record the `intent_id` in the
+  transaction that applies the write, so that a server that fails between the two cannot apply it twice.
+
+  A repeat has no age limit while the page is open. A page can stay open for days without a connection, so remember an applied
   `intent_id` at least that long, or as long as the row it wrote. Once the server has forgotten it, the
   write is judged as new: a create is refused as a duplicate key and listed as a reject, and an edit
   conflicts with the revision it produced itself.
@@ -1224,6 +1259,8 @@ turns it off.
 
 - No automatic merge of concurrent edits; every stale write is surfaced to the application.
 - Conflicts are per row; there is no per-field conflict.
+- A write creates or updates a row. The store sends no hard delete, and a soft delete, an update that sets
+  the deleted column, hides the row once the server's row says so.
 - A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read
   until it syncs, and a write the server had not answered is gone.
 - Every load downloads the engine, from the browser's cache after the first, and syncs from the server.

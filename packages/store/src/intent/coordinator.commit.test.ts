@@ -44,6 +44,7 @@ const write = (
   change: { title: id },
   entityId: asEntityId(entityId),
   entityTable: 'tasks',
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
   ts: (ts += 1),
