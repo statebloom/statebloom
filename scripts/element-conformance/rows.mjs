@@ -85,7 +85,12 @@ export const ROWS = [
   }),
   // Files cannot come from markup, so there is no entry. An authored input submits an empty file.
   row('sb-file-input', { roles: [['button', 'Attachments']] }),
-  authored('sb-file-input', { roles: [['button', 'Photo']], entries: { photo: [{}] } }),
+  authored('sb-file-input', {
+    // The input refers to the label around it. The engines leave the input itself out of that name, and
+    // Playwright adds what it says of the button.
+    roles: [['button', /^Photo(?: Choose File)?$/]],
+    entries: { photo: [{}] },
+  }),
   row('sb-input', { roles: [['textbox', 'Email']], entries: { email: ['ada@example.com'] } }),
   authored('sb-input', {
     roles: [['textbox', 'Work email']],

@@ -248,10 +248,5 @@
     "file": "site/usage/number-input.md",
     "text": "**Not tested with a screen reader yet.** The role is on a text field.",
     "reason": "Says that a component was not tested."
-  },
-  {
-    "file": "packages/ui/README.md",
-    "text": "An inside its works too, but VoiceOver with Safari does not say its name.",
-    "reason": "Says what one screen reader leaves out of a plain HTML file input."
   }
 ]

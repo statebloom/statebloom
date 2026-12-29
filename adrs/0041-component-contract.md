@@ -205,6 +205,7 @@ text. A control accepts one of two forms.
   | `sb-switch`                                                            | `role="switch"`; without it the control is announced as a checkbox             |
   | `sb-button`                                                            | `aria-busy` and `aria-disabled` while `loading`, when it also stops activation |
   | `sb-slider`                                                            | `aria-valuetext`, from `valueText`                                             |
+  | `sb-file-input`                                                        | `aria-labelledby`, for an input that only the `<label>` around it names        |
 
 - `sb-file-input` also styles a `<label for>` that stands beside the control in the tag, since it is the
   form its docs show first (VoiceOver with Safari does not say the name of a file input inside its label,
@@ -216,6 +217,8 @@ text. A control accepts one of two forms.
 - `sb-file-input` also changes the files of the control when the user drops files or removes one. The
   browser fires no event for that, so the element fires `input` and `change` from the control, and a
   listener on it hears every change.
+- The label an `sb-file-input` refers to in `aria-labelledby` gets an `id` if it has none. Without that
+  reference VoiceOver with Safari does not say the name of a file field inside its label (#1034).
 - It may append nodes of its own, such as the hint and the error, and keeps them after the author's
   children. It records what it added and removes only that. One `MutationObserver` per element restores
   its additions, and the position of its own nodes, when a host rewrites an attribute, adds children or

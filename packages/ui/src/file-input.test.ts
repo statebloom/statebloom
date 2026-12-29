@@ -79,6 +79,61 @@ function folderNamed(name: string): void {
   });
 }
 
+describe('the name of an input the author wrote', () => {
+  // A locator finds the input by its name, so each expectation makes its own.
+  const expectName = async (name: string): Promise<void> => {
+    await taskEnd();
+    const input = page.elementLocator(document.querySelector('input')!);
+    await expect.element(input).toHaveAccessibleName(name);
+  };
+
+  it.each([
+    ['its label', '<label>Logo <input type="file"></label>', 'Logo'],
+    [
+      'its aria-label',
+      '<label>Logo <input type="file" aria-label="Company logo"></label>',
+      'Company logo',
+    ],
+    [
+      'its aria-labelledby',
+      '<b id="other">Emblem</b><label>Logo <input type="file" aria-labelledby="other"></label>',
+      'Emblem',
+    ],
+    [
+      'each of its labels',
+      '<label>Logo <input type="file" id="logo"></label><label for="logo">of the company</label>',
+      'Logo of the company',
+    ],
+  ])('is %s', async (_case, children, name) => {
+    document.body.innerHTML = `<sb-file-input hint="A PNG.">${children}</sb-file-input>`;
+    await expectName(name);
+  });
+
+  // The full-width button takes away the file status that VoiceOver says, so only the wrapped input has it.
+  it('takes the status text away only from an input inside its label', async () => {
+    document.body.innerHTML = `
+      <sb-file-input><label>Logo <input type="file"></label></sb-file-input>
+      <sb-file-input><label for="apart">Logo</label><input type="file" id="apart"></sb-file-input>`;
+    await taskEnd();
+    const [around, apart] = document.querySelectorAll('input');
+    expect(around!.classList).toContain('file:w-full');
+    expect(apart!.classList).not.toContain('file:w-full');
+    expect(apart!.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('follows its label, keeps an id of the author, and gives way to a later aria-label', async () => {
+    document.body.innerHTML =
+      '<sb-file-input><label id="mine">Logo <input type="file"></label></sb-file-input>';
+    await expectName('Logo');
+    const label = document.querySelector('label')!;
+    expect(label.id).toBe('mine');
+    label.firstChild!.nodeValue = 'Emblem ';
+    await expectName('Emblem');
+    document.querySelector('input')!.setAttribute('aria-label', 'Company logo');
+    await expectName('Company logo');
+  });
+});
+
 describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
   const source = form === 'authored' ? 'input' : 'sb-file-input';
 
