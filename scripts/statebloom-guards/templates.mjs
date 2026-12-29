@@ -103,9 +103,9 @@ function checkDocs(root) {
   return {
     findings: findings
       .filter(
-        ({ code, message, rule }) =>
+        ({ message, rule, typescript }) =>
           rule !== 'missing-import' &&
-          (rule !== 'wrong-type' || MISFIT.has(code)) &&
+          (rule !== 'wrong-type' || (typescript !== undefined && MISFIT.has(typescript))) &&
           (rule !== 'unknown-tag' || message.includes('Did you mean'))
       )
       .map((finding) => {
