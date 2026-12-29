@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 import { teardownAnnouncer } from '../announcer.js';
+import { scaledTimeout } from '../timeout-scale.test.support.js';
 import { defineOverlay, type OverlayElement } from './overlay-element.js';
 import { toast } from './toast.js';
 import { defineToaster } from './toaster-element.js';
@@ -85,11 +86,16 @@ async function settled(): Promise<void> {
   }
 }
 
-/** macOS WebKit's plain Tab skips buttons unless full keyboard access is on. */
+/** Presses Tab and waits until focus has moved. macOS WebKit's plain Tab skips buttons unless full
+ * keyboard access is on. */
 async function tab({ shift = false } = {}): Promise<void> {
+  const from = document.activeElement;
   if (server.browser === 'webkit' && server.platform === 'darwin') {
     await userEvent.keyboard(shift ? '{Shift>}{Alt>}{Tab}{/Alt}{/Shift}' : '{Alt>}{Tab}{/Alt}');
   } else await userEvent.tab({ shift });
+  await expect
+    .poll(() => document.activeElement, { timeout: scaledTimeout(10_000) })
+    .not.toBe(from);
   await settled();
 }
 
@@ -106,7 +112,10 @@ async function enter(
 
 const LONG = 'Could not save the changes. Check the connection and try again.';
 
-describe('a toast at 320 by 256 CSS px', () => {
+// A test presses up to a handful of Tabs, each over a second on a busy machine.
+const timeout = scaledTimeout(30_000);
+
+describe('a toast at 320 by 256 CSS px', { timeout }, () => {
   describe.each([
     ['one toast', [LONG]],
     ['two toasts', [LONG, 'Changes saved to this device, and shared.']],
@@ -183,7 +192,7 @@ describe('a toast at 320 by 256 CSS px', () => {
   );
 });
 
-describe('where the stack is', () => {
+describe('where the stack is', { timeout }, () => {
   it('stays at the top while it hides no focused control, and starts there again', async () => {
     const buttons = mount(3);
     buttons[0]!.style.marginTop = '24px';

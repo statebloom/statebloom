@@ -329,8 +329,17 @@ describe('a grid of 5,000,000 rows', () => {
     await drift(gridOf(element));
     const before = place(element);
     const rank = COUNT / 2 + 20;
-    await userEvent.click(page.elementLocator(rowOf(element, rank).querySelector('input')!));
-    expect(element.selection).toEqual([`t${rank}`]);
+    const box = (): HTMLInputElement => rowOf(element, rank).querySelector('input')!;
+    // The window the drift asked for is drawn, and the box is what a click on it would hit.
+    await element.updateComplete;
+    await expect
+      .poll(() => {
+        const { left, top, width, height } = box().getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2) === box();
+      })
+      .toBe(true);
+    await userEvent.click(page.elementLocator(box()));
+    await expect.poll(() => element.selection).toEqual([`t${rank}`]);
     await quiet();
     expectPlace(element, before);
   });

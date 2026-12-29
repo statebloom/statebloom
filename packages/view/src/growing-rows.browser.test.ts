@@ -83,11 +83,20 @@ window.view = () => {
     .sort((a, b) => a.rank - b.rank);
 };
 // How soon after a scroll the list wrote the position itself, which ends the momentum of a finger.
-let scrolled = -Infinity;
-grid.addEventListener('scroll', () => { scrolled = performance.now(); });
-const wrote = () => { if (window.state) window.state.soonest = Math.min(window.state.soonest, performance.now() - scrolled); };
+// Counted from when the list first read the new position, which is when its wait starts: on a busy
+// page the scroll event can reach a listener long after that.
+let read = 0;
+let seen = -Infinity;
+const wrote = () => { if (window.state) window.state.soonest = Math.min(window.state.soonest, performance.now() - seen); };
 const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
-Object.defineProperty(grid, 'scrollTop', { get, set(top) { wrote(); set.call(this, top); } });
+Object.defineProperty(grid, 'scrollTop', {
+  get() {
+    const top = get.call(this);
+    if (top !== read) { read = top; seen = performance.now(); }
+    return top;
+  },
+  set(top) { wrote(); set.call(this, top); },
+});
 grid.scrollTo = function (options) { wrote(); Element.prototype.scrollTo.call(this, options); };
 window.room = () => grid.getBoundingClientRect().top + grid.clientHeight - header.getBoundingClientRect().bottom;
 // What a frame moved, while recording: every row in view in two frames by the same distance.
@@ -236,6 +245,12 @@ describe.each(engines)('rows that grow in %s', (_name, type) => {
           await inPage(page, (fixture) => fixture.record());
           for (let i = 0; i < 20; i++) {
             await page.mouse.wheel(0, notch);
+            // The rows have moved by it: a busy page can take longer than the pause below.
+            await page.waitForFunction(
+              ([way, far]) => (globalThis as unknown as Fixture).state.moved * way! >= far!,
+              [Math.sign(notch), (i + 1) * Math.abs(notch) - 1],
+              { timeout: scaled(10_000) }
+            );
             // Sometimes long enough for the late correction of `scrollTop` to come in between.
             await page.waitForTimeout(i % 10 === 9 ? 300 : 40);
           }
@@ -244,9 +259,8 @@ describe.each(engines)('rows that grow in %s', (_name, type) => {
             fixture.state.stop = true;
             return fixture.state;
           });
-          // The list waits 120 ms after a scroll. A busy page hears the event some frames later than the
-          // list did, so half of that tells a late correction from a write within the gesture.
-          expect(soonest, 'no write during a scroll').toBeGreaterThan(60);
+          // The list waits 120 ms after it has seen a scroll; a timer may be a little early.
+          expect(soonest, 'no write during a scroll').toBeGreaterThan(100);
           expect(bent, `${what}, ${notch}: rows in view move together`).toBeLessThanOrEqual(1);
           expect(Math.abs(moved - 20 * notch), `${what}, ${notch}`).toBeLessThanOrEqual(1);
         }

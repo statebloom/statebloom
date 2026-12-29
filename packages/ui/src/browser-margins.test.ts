@@ -96,6 +96,7 @@ import { defineSyncStatus, syncStatus } from './sync-status.js';
 import { defineTabs } from './tabs.js';
 import { defineTextarea, textarea } from './textarea.js';
 import { taskEnd } from './declared.test.support.js';
+import { scaledTimeout } from './timeout-scale.test.support.js';
 import { tooltipContentClass } from './tooltip.js';
 
 declare global {
@@ -887,7 +888,19 @@ async function shoot(scene: Scene): Promise<Measured[]> {
   document.body.append(host);
   await scene(host);
   await settle();
-  const measured = measure();
+  // What a scene shows may be placed a frame or more later: wait until the layout holds still.
+  let measured = measure();
+  await expect
+    .poll(
+      async () => {
+        const before = JSON.stringify(measured);
+        await settle();
+        measured = measure();
+        return JSON.stringify(measured) === before;
+      },
+      { timeout: scaledTimeout(10_000) }
+    )
+    .toBe(true);
   for (const element of document.body.querySelectorAll('*')) tags.add(element.localName);
   for (const cleanup of cleanups.splice(0)) cleanup();
   document.body.replaceChildren();
@@ -949,19 +962,24 @@ afterAll(async () => {
 });
 
 describe('styles.css without a CSS reset places and sizes what a component renders like preflight', () => {
-  it.each(Object.entries(scenes))('%s', async (_name, scene) => {
-    const plain = await shoot(scene);
-    // First in the document, so its layer is the first one.
-    document.head.prepend(preflight);
-    // Without this a preflight that did not load would leave both sides equal.
-    const probe = document.createElement('p');
-    document.body.append(probe);
-    expect(getComputedStyle(probe).marginBlockEnd).toBe('0px');
-    probe.remove();
-    const reset = await shoot(scene).finally(() => preflight.remove());
+  // A scene is mounted and measured twice.
+  it.each(Object.entries(scenes))(
+    '%s',
+    { timeout: scaledTimeout(30_000) },
+    async (_name, scene) => {
+      const plain = await shoot(scene);
+      // First in the document, so its layer is the first one.
+      document.head.prepend(preflight);
+      // Without this a preflight that did not load would leave both sides equal.
+      const probe = document.createElement('p');
+      document.body.append(probe);
+      expect(getComputedStyle(probe).marginBlockEnd).toBe('0px');
+      probe.remove();
+      const reset = await shoot(scene).finally(() => preflight.remove());
 
-    expect(differences(plain, reset)).toEqual([]);
-  });
+      expect(differences(plain, reset)).toEqual([]);
+    }
+  );
 });
 
 describe('the comparison renders every component', () => {
