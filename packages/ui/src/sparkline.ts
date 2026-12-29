@@ -64,7 +64,7 @@ export function sparkline(options: SparklineOptions): TemplateResult {
       aria-hidden=${hidden}
       role=${role}
       aria-label=${label}
-      class=${cn('h-8 bg-[color:var(--sb-surface-muted)] rounded-sm opacity-30', options.class)}
+      class=${cn('h-8 bg-[color:var(--sb-surface-muted)] rounded-[var(--sb-radius-sm)] opacity-30', options.class)}
       data-testid=${testId ?? nothing}
     ></div>`;
   }

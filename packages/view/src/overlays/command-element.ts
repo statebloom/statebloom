@@ -501,7 +501,7 @@ class CommandView {
             ${
               item.shortcut
                 ? html`<kbd
-                    class="rounded border border-[color:var(--sb-border)] px-1.5 py-0.5 font-mono"
+                    class="rounded-[var(--sb-radius-sm)] border border-[color:var(--sb-border)] px-1.5 py-0.5 font-mono"
                   >
                     ${item.shortcut}
                   </kbd>`

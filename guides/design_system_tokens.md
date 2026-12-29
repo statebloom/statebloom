@@ -311,14 +311,14 @@ area around its track grows. A day in the date picker grows in height only. A co
 
 ### Radius
 
-| Name               | Default               | What it changes                            | Name from                  |
-| ------------------ | --------------------- | ------------------------------------------ | -------------------------- |
-| `--sb-radius-sm`   | `6px`                 | Badges.                                    | StateBloom                 |
-| `--sb-radius-md`   | `10px`                | Controls, menus and popups.                | StateBloom                 |
-| `--sb-radius-lg`   | `16px`                | Cards, dialogs, drawers and panels.        | StateBloom                 |
-| `--sb-radius-xl`   | `24px`                | No component; for your own large surfaces. | StateBloom                 |
-| `--radius-control` | `var(--sb-radius-md)` | `rounded-control`.                         | StateBloom, a Tailwind key |
-| `--radius-surface` | `var(--sb-radius-lg)` | `rounded-surface`.                         | StateBloom, a Tailwind key |
+| Name               | Default               | What it changes                                                                | Name from                  |
+| ------------------ | --------------------- | ------------------------------------------------------------------------------ | -------------------------- |
+| `--sb-radius-sm`   | `6px`                 | Badges, key hints, the group box of a declarative form and an empty sparkline. | StateBloom                 |
+| `--sb-radius-md`   | `10px`                | Controls, menus and popups.                                                    | StateBloom                 |
+| `--sb-radius-lg`   | `16px`                | Cards, dialogs, drawers and panels.                                            | StateBloom                 |
+| `--sb-radius-xl`   | `24px`                | No component; for your own large surfaces.                                     | StateBloom                 |
+| `--radius-control` | `var(--sb-radius-md)` | `rounded-control`.                                                             | StateBloom, a Tailwind key |
+| `--radius-surface` | `var(--sb-radius-lg)` | `rounded-surface`.                                                             | StateBloom, a Tailwind key |
 
 ### Focus ring and icons
 
@@ -399,8 +399,9 @@ Every color key is bridged **verbatim**, with no key renamed, so the arbitrary-v
 and `rounded-lg` in your app. The
 bridge adds two new Tailwind radius keys instead, `--radius-control: var(--sb-radius-md)` and
 `--radius-surface: var(--sb-radius-lg)`, which give `rounded-control` (buttons, fields, menus, popups) and
-`rounded-surface` (cards, dialogs, drawers, panels). The components use only those two spellings, plus
-`rounded-[calc(var(--sb-radius-md)-4px)]` for an item nested inside a `p-1` control.
+`rounded-surface` (cards, dialogs, drawers, panels). The components use those two spellings,
+`rounded-[var(--sb-radius-sm)]` for small boxes such as a badge, and `rounded-[calc(var(--sb-radius-md)-4px)]`
+for an item nested inside a `p-1` control.
 
 ## Color tokens — OKLCH
 

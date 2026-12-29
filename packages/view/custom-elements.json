@@ -781,6 +781,9 @@
             },
             {
               "name": "--sb-accent-soft-text"
+            },
+            {
+              "name": "--sb-radius-sm"
             }
           ],
           "cssStates": []

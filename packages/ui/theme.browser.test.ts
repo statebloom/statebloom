@@ -15,6 +15,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from '@playwright/test';
+import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { servePolicyPage, type PolicyPage } from '../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './src/timeout-scale.test.support.js';
@@ -31,14 +32,52 @@ const CLASSES = ['bg', 'text', 'rounded'].map(
   (kind, i) => `${kind}-${['accent-strong', 'accent-contrast', 'control'][i]}`
 );
 
+const source = (rel: string): string => JSON.stringify(path(rel));
+
+/** The components with a small box: an empty sparkline, a group of checkboxes and a key hint. */
+const entry = `
+import { html, render } from ${source('./node_modules/@statebloom/view/dist/index.js')};
+import { command, defineCommand } from ${source('./node_modules/@statebloom/view/dist/overlays/index.js')};
+import { declarativeForm } from ${source('./src/forms/declarative-form-element.ts')};
+import { sparkline } from ${source('./src/sparkline.ts')};
+defineCommand();
+render(html\`
+  \${sparkline({ color: 'red', data: [], testId: 'sparkline' })}
+  \${declarativeForm({
+    commit: () => {}, initialValues: {}, parse: () => ({ data: {}, success: true }), submitLabel: 'Submit',
+    fields: [{ kind: 'checkboxes', label: 'Days', name: 'days', options: [{ label: 'Monday', value: 'mon' }] }],
+  })}
+  \${command({ items: [{ id: 'save', label: 'Save', shortcut: 'S' }], label: 'Go' })}
+\`, document.getElementById('boxes'));
+`;
+const SMALL_BOXES = ['[data-testid="sparkline"]', 'fieldset > div', 'kbd'];
+
+async function bundle(project: string): Promise<string> {
+  const input = join(project, 'entry.ts');
+  writeFileSync(input, entry);
+  const result = await build({
+    configFile: false,
+    envFile: false,
+    logLevel: 'silent',
+    root: path('.'),
+    build: { write: false, target: 'esnext', minify: false, rollupOptions: { input } },
+  });
+  const chunk = [result]
+    .flat()
+    .flatMap((r) => ('output' in r ? r.output : []))
+    .find((o) => o.type === 'chunk' && o.isEntry);
+  if (chunk?.type !== 'chunk') throw new Error('vite produced no chunk');
+  return chunk.code;
+}
+
 let theme: string;
 let server: PolicyPage;
 const sheets: Record<string, string> = {};
 
 beforeAll(async () => {
-  server = await servePolicyPage({});
   const project = mkdtempSync(join(tmpdir(), 'statebloom-ui-theme-'));
   try {
+    server = await servePolicyPage({ '/boxes.js': await bundle(project) });
     const brand = {
       font: { $type: 'fontFamily', $value: [FONT, 'monospace'] },
       gray: { $type: 'color', $value: '#78716c' },
@@ -56,6 +95,7 @@ beforeAll(async () => {
 
     for (const [target, link] of [
       ['.', 'node_modules/@statebloom/ui'],
+      ['../view', 'node_modules/@statebloom/view'],
       ['../../node_modules/tailwindcss', 'node_modules/tailwindcss'],
     ] as const) {
       mkdirSync(dirname(join(project, link)), { recursive: true });
@@ -68,6 +108,8 @@ beforeAll(async () => {
         "@import '@statebloom/ui/tokens.css';",
         "@import './theme.css';",
         "@import '@statebloom/ui/layout.css' layer(components);",
+        "@source './node_modules/@statebloom/ui/dist';",
+        "@source './node_modules/@statebloom/view/dist';",
         `@source inline('${CLASSES.join(' ')}');`,
       ].join('\n')
     );
@@ -113,7 +155,8 @@ describe.each([
   async function open(
     sheet: string,
     attribute = '',
-    mode: Pick<BrowserContextOptions, 'colorScheme' | 'contrast'> = {}
+    mode: Pick<BrowserContextOptions, 'colorScheme' | 'contrast'> = {},
+    extra = ''
   ): Promise<Page> {
     const page = await browser.newPage(mode);
     const nested = ['light', ...THEMES.map(({ name }) => name)]
@@ -122,7 +165,7 @@ describe.each([
     await page.goto(
       server.add(
         `<!doctype html><html lang="en" ${attribute}><head><title>t</title></head>` +
-          `<body><main class="sb-page"><button class="${CLASSES.join(' ')}">Save</button></main>${nested}</body></html>`,
+          `<body><main class="sb-page"><button class="${CLASSES.join(' ')}">Save</button></main>${nested}${extra}</body></html>`,
         [sheets[sheet]!]
       )
     );
@@ -219,6 +262,19 @@ describe.each([
       expect(found.ring).toBe(true);
       expect(found.font).toMatch(/^".*", monospace$/);
       expect(found.font.replaceAll('\\', '')).toContain(FONT);
+      await page.close();
+    });
+
+    it('gives the small boxes the small radius', async () => {
+      const boxes = '<div id="boxes"></div><script type="module" src="/boxes.js"></script>';
+      const page = await open(sheet, '', {}, boxes);
+      for (const selector of SMALL_BOXES) {
+        const radius = await page
+          .locator(selector)
+          .evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
+        // `--radius=3px` is the corner of a control, and this step is 6/10 of that one.
+        expect(Number.parseFloat(radius), selector).toBeCloseTo(1.8, 1);
+      }
       await page.close();
     });
   });

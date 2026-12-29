@@ -3507,6 +3507,9 @@
               "name": "--sb-target-min"
             },
             {
+              "name": "--sb-radius-sm"
+            },
+            {
               "name": "--sb-border"
             },
             {
@@ -6247,6 +6250,9 @@
           "cssProperties": [
             {
               "name": "--sb-surface-muted"
+            },
+            {
+              "name": "--sb-radius-sm"
             }
           ],
           "cssStates": []
