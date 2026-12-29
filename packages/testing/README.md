@@ -363,14 +363,14 @@ npx --no statebloom-verify --browser  # also loads the dev server in Chromium
 
 The package's `bin` runs one ladder over an app and stops at the first rung that finds a problem:
 
-| Rung        | Runs                                                                                                     | Fails on                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `typecheck` | `tsc --noEmit`; `tsc -b --noEmit` when `tsconfig.json` lists no file of its own, only `references`       | any type error                                                                             |
-| `template`  | `statebloom-templates` from `statebloom-lint-preset`                                                     | an unknown tag, attribute, property or event, or a value of the wrong type in a template   |
-| `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules   | an error-severity finding (warnings are printed as notes)                                  |
-| `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element |
-| `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                      | an axe violation or a failing test                                                         |
-| `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe | the same console problems, a page error, an axe violation including colour contrast        |
+| Rung        | Runs                                                                                                     | Fails on                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `typecheck` | `tsc --noEmit`; `tsc -b --noEmit` when `tsconfig.json` lists no file of its own, only `references`       | any type error                                                                                                        |
+| `template`  | `statebloom-template-check` from `@statebloom/template-check`                                            | an unknown tag, attribute, property or event, a value of the wrong type, or a signal that is not called in a template |
+| `lint`      | `oxlint .`, then `ast-grep scan src` when an `sgconfig.yml` points at `statebloom-lint-preset`'s rules   | an error-severity finding (warnings are printed as notes)                                                             |
+| `boot`      | `index.html`'s own script files loaded into happy-dom (or jsdom) under Vitest with the app's Vite config | a thrown error, `console.error`, a coded diagnostic (`[SB203] …`), an unregistered element                            |
+| `a11y`      | axe-core over the booted page, then the app's `*.a11y.test.*` files                                      | an axe violation or a failing test                                                                                    |
+| `browser`   | with `--browser`: the Vite dev server loaded in Chromium through Playwright, with console checks and axe | the same console problems, a page error, an axe violation including colour contrast                                   |
 
 A rung reads `pass` only when its check ran. The `a11y` rung reads `skip` when the page was not
 scanned and no test ran, and whatever a passing rung left out, such as the axe scan of `--browser`

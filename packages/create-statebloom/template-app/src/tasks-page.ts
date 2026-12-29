@@ -117,10 +117,3 @@ export const TasksPage = defineView({
     </div>
   `,
 });
-
-// Tells TypeScript and the template check of `npm run lint` that the tag exists.
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-tasks-page': HTMLElement;
-  }
-}

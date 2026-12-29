@@ -452,8 +452,9 @@ malformed attribute.
 **The returned class is typed from the declarations.** `defineView` returns a
 `DefinedViewConstructor`: an instance carries each `props`/`properties` entry as a typed property, and
 `addEventListener` types a declared event's `detail`. Name the instance type with
-`ElementOf<typeof VolumeControl>` (for example in an `HTMLElementTagNameMap` augmentation) instead of
-hand-writing an interface that mirrors the definition.
+`ElementOf<typeof VolumeControl>` instead of hand-writing an interface that mirrors the definition.
+`statebloom-template-check` finds the call by itself. For `createElement('volume-control')` and
+`querySelector('volume-control')` to return the element's type, map the tag to it on `HTMLElementTagNameMap`.
 
 **Event defaults are `bubbles: true, composed: true, cancelable: false`**, overridable per
 declaration. The first two deliberately differ from the DOM's own `false`: a declared event exists to be

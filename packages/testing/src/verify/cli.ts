@@ -2,7 +2,7 @@
 // rung, and stops at the first rung that finds a problem:
 //
 //   typecheck  tsc --noEmit
-//   template   statebloom-templates (types inside html`...` templates, which tsc does not read)
+//   template   statebloom-template-check (types inside html`...` templates, which tsc does not read)
 //   lint       oxlint ., then ast-grep scan src (statebloom-lint-preset's rules)
 //   boot       index.html's scripts loaded into happy-dom (or jsdom) under the app's Vite
 //              config: anything thrown, any coded diagnostic (`[SB203] ...`), any console.error,
@@ -124,7 +124,7 @@ export function parseVerifyArgs(argv: readonly string[], cwd: string): VerifyOpt
 const TOOL_PACKAGES: Readonly<Record<string, string>> = {
   'ast-grep': '@ast-grep/cli',
   'statebloom-help': '@statebloom/view',
-  'statebloom-templates': 'statebloom-lint-preset',
+  'statebloom-template-check': '@statebloom/template-check',
   tsc: 'typescript',
 };
 
@@ -483,19 +483,19 @@ async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
 }
 
 async function template(root: string, timeoutMs: number): Promise<RungResult> {
-  const rerun = 'npx --no statebloom-templates';
-  const checker = tool(root, 'statebloom-templates', []);
+  const rerun = 'npx --no statebloom-template-check';
+  const checker = tool(root, 'statebloom-template-check', []);
   if (checker === undefined) {
     return skipped(
       'template',
       '',
-      'statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)'
+      '@statebloom/template-check is not installed, so html`...` templates were not type-checked (npm install -D @statebloom/template-check @ast-grep/cli typescript)'
     );
   }
   const result = await run(root, checker, timeoutMs);
   if (result.incomplete !== undefined) {
     return rung('template', rerun, [
-      unfinished('statebloom-templates', result.incomplete, result.output, rerun),
+      unfinished('statebloom-template-check', result.incomplete, result.output, rerun),
     ]);
   }
   if (result.status === 0) return rung('template', rerun, []);
@@ -506,7 +506,7 @@ async function template(root: string, timeoutMs: number): Promise<RungResult> {
     // Without a finding the check itself could not run, and says why.
     findings.length > 0
       ? findings
-      : [rawFailure('statebloom-templates', result.output, 'Read the output above.')]
+      : [rawFailure('statebloom-template-check', result.output, 'Read the output above.')]
   );
 }
 

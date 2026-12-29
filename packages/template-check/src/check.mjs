@@ -1,4 +1,4 @@
-// `statebloom-templates`: checks the html`` templates of a project, which `tsc` does not look into.
+// `statebloom-template-check`: checks the html`` templates of a project, which `tsc` does not look into.
 //
 // It copies the project's own files to a temporary directory, rewrites each template binding there as a
 // typed call (rewrite.mjs), runs the project's own `tsc` on the copy, and reports what `tsc` says about
@@ -6,8 +6,11 @@
 // `@statebloom/view/element`. Nothing here knows a type, an element or an attribute.
 //
 // Only command lines are used: `tsc --showConfig`, `--listFilesOnly` and a plain check, and `ast-grep`
-// to find the templates. So the check does not depend on a compiler API, and runs under TypeScript 6, 7
-// and later. The reasons, and what was rejected: README.md, "Template check".
+// to find the templates. So the check does not depend on a compiler API. The reasons, and what was
+// rejected: DESIGN.md.
+//
+// `ast-grep` also finds the `defineView({ tag })` calls. The copy gets the `HTMLElementTagNameMap` entry
+// of each, so that a project writes none.
 //
 // `tsc` finds everything but one mistake: a tag used in a file that does not import the module declaring
 // it. `HTMLElementTagNameMap` is global, so the imports are followed here.
@@ -25,23 +28,25 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, normalize, parse, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { rewriteTemplates } from './rewrite.mjs';
 
 /** A comment with this text on the line above a finding, or above its template, keeps the line. */
-const IGNORE = 'statebloom-templates-ignore';
-const ENTRY = 'statebloom-templates.check.ts';
-const ENTRY_SOURCE = `import type { TemplateChecks } from '@statebloom/view/element';
+const IGNORE = 'statebloom-template-check-ignore';
+const ENTRY = 'statebloom-template-check.ts';
+const ENTRY_SOURCE = `import type { ElementOf } from '@statebloom/view';
+import type { TemplateChecks } from '@statebloom/view/element';
 declare global {
   const __statebloomTemplate: TemplateChecks;
+  type __StatebloomElement<View extends abstract new () => HTMLElement> = ElementOf<View>;
 }
 export const planted: string = 0;
 `;
 // The last line is wrong on purpose. `tsc` reports no type error at all while a file has a syntax
 // error, and without this one that would look like a pass.
-const PLANTED_LINE = 5;
-const CONFIG = 'statebloom-templates.tsconfig.json';
+const PLANTED_LINE = 7;
+const CONFIG = 'statebloom-template-check.tsconfig.json';
 // The settings of a build are turned off; `null` takes away what the project's own file sets.
 const CHECK_OPTIONS = {
   composite: false,
@@ -68,6 +73,12 @@ const VALUE_NAME = String.raw`{ all: [{ any: [{ kind: import_specifier }, { kind
 const TYPES_ONLY = `{ has: { stopBy: end, ${SPECIFIERS} }, not: { has: { stopBy: end, any: [${VALUE_NAME}, { kind: namespace_import }, { kind: identifier, inside: { kind: import_clause } }] } } }`;
 const IMPORTS = String.raw`{ any: [{ kind: import_statement }, { kind: export_statement, has: { field: source, kind: string } }], not: { regex: "^(?:import|export)\\s+type\\b" } }`;
 
+// A `defineView` call with a `tag`. Its type can be named in three places: as the value of a variable of
+// the module, as a statement of the module, which gets a variable, and as the default export.
+const VIEW = String.raw`kind: call_expression, all: [{ has: { field: function, regex: "^defineView$" } }, { has: { field: arguments, has: { kind: object, has: { any: [{ kind: pair, all: [{ has: { field: key, regex: "^['\"]?tag['\"]?$" } }, { has: { field: value, pattern: $TAG } }] }, { all: [{ kind: shorthand_property_identifier, regex: "^tag$" }, { pattern: $TAG }] }] } } } }]`;
+const OF_MODULE = 'any: [{ kind: program }, { kind: export_statement, inside: { kind: program } }]';
+const VARIABLE = `inside: { any: [{ kind: lexical_declaration }, { kind: variable_declaration }], inside: { ${OF_MODULE} } }`;
+
 // Each rule only finds; `ast-grep` ships the parser.
 const RULES = [
   ['template', 'kind: call_expression, has: { field: function, regex: "^html$" }'],
@@ -85,14 +96,30 @@ const RULES = [
     'declared',
     'kind: property_signature, inside: { kind: interface_body, inside: { kind: interface_declaration, has: { field: name, regex: "^HTMLElementTagNameMap$" } } }',
   ],
+  [
+    'view',
+    `${VIEW}, inside: { kind: variable_declarator, has: { field: name, kind: identifier, pattern: $NAME }, ${VARIABLE} }`,
+  ],
+  ['view-statement', `${VIEW}, inside: { kind: expression_statement, inside: { kind: program } }`],
+  ['view-default', `${VIEW}, inside: { kind: export_statement, inside: { kind: program } }`],
+  [
+    'text-constant',
+    String.raw`kind: variable_declarator, all: [{ has: { field: name, kind: identifier, pattern: $NAME } }, { has: { field: value, regex: "^['\"]", pattern: $TEXT } }], ${VARIABLE}`,
+  ],
 ]
   .map(([id, rule]) => `id: ${id}\nlanguage: TypeScript\nrule: { ${rule} }`)
   .join('\n---\n');
 
 /** The check could not run, which is not a pass. */
 export class TemplateCheckError extends Error {}
+/** `tsc` stopped at a syntax error, or at another one that keeps it from checking the types. */
+export class ProjectNotCheckedError extends TemplateCheckError {}
 
-/** The command that runs `name` of `packageName`, installed at `from` or above it. */
+/**
+ * The command that runs `name` of `packageName`, installed at `from` or above it.
+ *
+ * @returns {string[]}
+ */
 function findTool(from, packageName, name) {
   for (let dir = from; ; dir = dirname(dir)) {
     const manifest = join(dir, 'node_modules', packageName, 'package.json');
@@ -113,6 +140,7 @@ function findTool(from, packageName, name) {
   }
 }
 
+/** @param {string[]} tool what `findTool` returns */
 function run([command, ...first], args, cwd) {
   const result = spawnSync(command, [...first, ...args], {
     cwd,
@@ -153,11 +181,16 @@ function positionOf(starts, offset) {
   return { line, column: offset - starts[line - 1] + 1 };
 }
 
-/** What `ast-grep` finds in `files`, by file: `{ kind, start, end, text }`, sorted. */
-function scan(astGrep, files, sources, cwd) {
+/**
+ * What `ast-grep` finds in the copies at `root` of `files`, by file: `{ kind, start, end, text, names }`,
+ * sorted. `names` holds what a rule captured.
+ */
+function scan(astGrep, files, sources, root) {
   const found = new Map(files.map((file) => [file, []]));
+  const copies = new Map(files.map((file) => [relative(root, mirrored(root, file)), file]));
+  const paths = [...copies.keys()];
   // A command line has a length limit.
-  for (let from = 0; from < files.length; from += 200) {
+  for (let from = 0; from < paths.length; from += 200) {
     const { status, stderr, stdout } = run(
       astGrep,
       [
@@ -167,20 +200,29 @@ function scan(astGrep, files, sources, cwd) {
         '--json=compact',
         '--no-ignore=hidden',
         '--no-ignore=vcs',
-        ...files.slice(from, from + 200),
+        ...paths.slice(from, from + 200),
       ],
-      cwd
+      root
     );
     if (status !== 0) throw new TemplateCheckError(`ast-grep failed:\n${stderr}`);
-    for (const { file, range, ruleId, text } of JSON.parse(stdout)) {
+    for (const { file, metaVariables, range, ruleId, text } of JSON.parse(stdout)) {
       const { start, end } = range.byteOffset;
-      found.get(resolve(cwd, file)).push({ kind: ruleId, start, end, text });
+      const names = Object.fromEntries(
+        Object.entries(metaVariables?.single ?? {}).map(([name, { range: at, text: code }]) => [
+          name,
+          { start: at.byteOffset.start, text: code },
+        ])
+      );
+      found.get(copies.get(normalize(file))).push({ kind: ruleId, start, end, text, names });
     }
   }
   for (const [file, nodes] of found) {
     if (nodes.length === 0) continue;
     const at = offsetsOf(sources.get(file));
-    for (const node of nodes) Object.assign(node, { start: at(node.start), end: at(node.end) });
+    for (const node of nodes) {
+      Object.assign(node, { start: at(node.start), end: at(node.end) });
+      for (const name of Object.values(node.names)) name.start = at(name.start);
+    }
   }
   return found;
 }
@@ -280,39 +322,118 @@ function mirrorPackages(root, files) {
 }
 
 /**
- * The tags that a file uses without importing, itself or through what it imports, the project file that
- * declares them. `aliases` gives the paths a specifier can stand for by `compilerOptions.paths`. A file
- * that reaches an alias whose module was not found is not judged: it could lead anywhere.
+ * A function that gives the project file which the import `text` in `file` loads: `null` for none, as with
+ * a package, and `undefined` when it could be one that was not found. `aliases` gives the paths a
+ * specifier can stand for by `compilerOptions.paths`.
  */
-function missingImports(rewritten, scanned, aliases, verbatim) {
-  const declaredIn = new Map();
-  const imports = new Map();
+function importResolver(scanned, aliases) {
   const moduleAt = (path) => {
     const source = path.replace(/\.([cm]?)js$/, '.$1ts');
     return [source, `${path}.ts`, join(path, 'index.ts')].find((file) => scanned.has(file));
   };
-  for (const [file, nodes] of scanned) {
-    const targets = [];
-    for (const { kind, text } of nodes) {
-      if (kind === 'declared') {
-        const tag = /^(?:readonly\s+)?['"]([^'"]+)/.exec(text)?.[1];
-        if (tag !== undefined) declaredIn.set(tag, [...(declaredIn.get(tag) ?? []), file]);
-      }
-      const loads =
-        kind === 'import' || kind === 'dynamic' || (verbatim && kind === 'type-names-import');
-      if (!loads) continue;
-      const specifier = /(['"])([^'"]+)\1[^'"]*$/.exec(text)?.[2];
-      if (specifier === undefined) continue;
-      if (/^\.\.?(?:\/|$)/.test(specifier)) {
-        const target = moduleAt(resolve(dirname(file), specifier));
-        if (target !== undefined) targets.push(target);
-      } else {
-        const paths = aliases(specifier);
-        if (paths.length > 0) targets.push(paths.map(moduleAt).find((path) => path !== undefined));
-        else if (specifier.startsWith('#')) targets.push(undefined);
-      }
+  return (file, text) => {
+    const specifier = /(['"])([^'"]+)\1[^'"]*$/.exec(text)?.[2];
+    if (specifier === undefined) return null;
+    if (/^\.\.?(?:\/|$)/.test(specifier)) {
+      return moduleAt(resolve(dirname(file), specifier)) ?? null;
     }
-    imports.set(file, targets);
+    const paths = aliases(specifier);
+    if (paths.length > 0) return paths.map(moduleAt).find((path) => path !== undefined);
+    return specifier.startsWith('#') ? undefined : null;
+  };
+}
+
+const IDENTIFIER = /^[\w$]+$/;
+const textOf = (code) => /^(['"`])([^'"`$\\]+)\1(?:\s+as\s+const)?$/.exec(code)?.[2];
+
+/** The tag that `code` in `file` stands for: a text, or the name of a constant of the module or of one
+ * it imports from. `undefined` for anything else. */
+function tagOf(scanned, targetOf, file, code) {
+  if (!IDENTIFIER.test(code)) return textOf(code);
+  const constantIn = (module, name) => {
+    const constant = scanned
+      .get(module)
+      ?.find(({ kind, names }) => kind === 'text-constant' && names.NAME.text === name);
+    return constant && textOf(constant.names.TEXT.text);
+  };
+  const own = constantIn(file, code);
+  if (own !== undefined) return own;
+  for (const { kind, text } of scanned.get(file)) {
+    if (!kind.endsWith('import')) continue;
+    for (const specifier of /\{([^}]*)\}/.exec(text)?.[1].split(',') ?? []) {
+      const [name, as = name] = specifier.trim().split(/\s+as\s+/);
+      if (as === code) return constantIn(targetOf(file, text), name);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The tags of the project. `declaredIn` has the files to import for a tag: those that register it or
+ * declare it. `views` has, by file, the `defineView` calls whose element the check itself declares: all
+ * but those whose tag the project declares.
+ */
+function readTagMap(scanned, targetOf) {
+  const declared = new Set();
+  const declaredIn = new Map();
+  const views = new Map();
+  const declare = (tag, file) => {
+    declared.add(tag);
+    if (!file.endsWith('.d.ts')) declaredIn.set(tag, [...(declaredIn.get(tag) ?? []), file]);
+  };
+  for (const [file, nodes] of scanned) {
+    for (const { kind, text } of nodes) {
+      if (kind !== 'declared') continue;
+      const key = /^(?:readonly\s+)?(?:\[([^\]]+)\]|(['"][^'"]+['"]))/.exec(text);
+      const tag = key === null ? undefined : tagOf(scanned, targetOf, file, key[1] ?? key[2]);
+      if (tag !== undefined) declare(tag, file);
+    }
+  }
+  for (const [file, nodes] of scanned) {
+    for (const { kind, names, start } of nodes) {
+      if (!kind.startsWith('view')) continue;
+      const code = names.TAG.text;
+      const tag = tagOf(scanned, targetOf, file, code);
+      const isKnown = declared.has(tag);
+      if (tag !== undefined) declare(tag, file);
+      // TypeScript itself reads a constant that is not found here, such as `[TAGS.card]`.
+      if (isKnown || (tag === undefined && !/^[\w$]+(?:\.[\w$]+)*$/.test(code))) continue;
+      const variable = kind === 'view-statement' ? `__statebloomView${start}` : undefined;
+      const self = basename(file).replace(/\.([cm]?)ts$/, '.$1js');
+      const value =
+        kind === 'view-default'
+          ? `import(${JSON.stringify(`./${self}`)}).default`
+          : (variable ?? names.NAME.text);
+      const view = {
+        key: tag === undefined ? `[${code}]` : JSON.stringify(tag),
+        start,
+        value,
+        variable,
+      };
+      views.set(file, [...(views.get(file) ?? []), view]);
+    }
+  }
+  return { declaredIn, views };
+}
+
+/**
+ * The tags that a file uses without importing, itself or through what it imports, a file of
+ * `declaredIn`. A file that reaches an alias whose module was not found is not judged: it could lead
+ * anywhere.
+ */
+function missingImports(rewritten, scanned, { declaredIn, targetOf, verbatim }) {
+  const imports = new Map();
+  for (const [file, nodes] of scanned) {
+    const targets = nodes
+      .filter(
+        ({ kind }) =>
+          kind === 'import' || kind === 'dynamic' || (verbatim && kind === 'type-names-import')
+      )
+      .map(({ text }) => targetOf(file, text));
+    imports.set(
+      file,
+      targets.filter((target) => target !== null)
+    );
   }
   const missing = [];
   for (const [file, { tags }] of rewritten) {
@@ -339,6 +460,32 @@ function missingImports(rewritten, scanned, aliases, verbatim) {
 // `tsc` found a type that depends on itself. The project alone has none, or its own type check fails:
 // the checks caused it, and the types they are about are `any`.
 const CIRCULAR = new Set([2310, 2456, 2502, 2506, 7022, 7023, 7024]);
+
+/** What `tsc` calls a signal where a template takes a text. The first name is the check's own, for a value
+ * between the tags; one inside a generic function, whose type is still open, is printed in another way. */
+const SIGNAL_TYPE =
+  /^Argument of type '(?:[^'<]*\bSignalNotCalled\b|[^']*\b(?:Computed|ReadonlySignal|Signal)<)/;
+const BY_TEXT = new Set(['attribute', 'child']);
+
+/** The place of the signal when `tsc` says that the whole value of a binding is one that is not called. */
+function bareSignalAt(source, { kind, value }, at, message) {
+  if (value === undefined || !BY_TEXT.has(kind) || !SIGNAL_TYPE.test(message)) return undefined;
+  const before = /^[\s(]*/.exec(source.slice(value.start, value.end))?.[0] ?? '';
+  const start = value.start + before.length;
+  return at === undefined || at === start ? start : undefined;
+}
+
+function describeBareSignal(source, { value }) {
+  const code = source.slice(value.start, value.end).trim();
+  const call = /^[\w$.]+$/.test(code)
+    ? `Bare signal \`${code}\` in a template renders the signal function, not its value. Call it: \`\${${code}()}\`.`
+    : 'A signal in this value is not called, so the template renders the signal function, not its value. Call it to read its value.';
+  return {
+    code: 'SB201',
+    rule: 'bare-signal-read',
+    message: `[SB201] ${call} See: https://docs.statebloom.dev/diagnostics/#bare-signal-read`,
+  };
+}
 
 const SIGIL = { attribute: '', event: '@', flag: '?', property: '.' };
 
@@ -390,30 +537,59 @@ function readDiagnostics(output) {
 }
 
 /**
- * @param {string} config the project's tsconfig.json
- * @returns {{ files: number, templates: number, findings: { code?: number, column: number, file: string, line: number, message: string, rule: string }[] }}
- *   `code` is the number of the `tsc` error behind a finding
+ * @typedef {object} Finding
+ * @property {string} file
+ * @property {number} line from 1, as `tsc` counts lines
+ * @property {number} column from 1, in UTF-16 units
+ * @property {string} rule
+ * @property {string} message
+ * @property {string} [code] the diagnostic code of StateBloom (`SB201`), for a mistake that has one
+ * @property {number} [typescript] the number of the `tsc` error behind the finding
  */
-export function checkTemplates(config) {
+
+/**
+ * @param {string} config the project's tsconfig.json
+ * @param {ReadonlyMap<string, string>} [unsaved] the text an editor holds, by real path, in place of the
+ *   file's
+ * @returns {{ files: number, templates: number, findings: Finding[] }}
+ */
+export function checkTemplates(config, unsaved = new Map()) {
   if (!existsSync(config)) throw new TemplateCheckError(`${config} does not exist.`);
-  const copy = realpathSync(mkdtempSync(join(tmpdir(), 'statebloom-templates-')));
+  const copy = realpathSync(mkdtempSync(join(tmpdir(), 'statebloom-template-check-')));
   try {
-    return checkInCopy(realpathSync(config), copy);
+    return checkInCopy(realpathSync(config), copy, unsaved);
   } finally {
     rmSync(copy, { force: true, recursive: true });
   }
 }
 
-function checkInCopy(config, copy) {
+/**
+ * @param {string} config
+ * @param {string} copy
+ * @param {ReadonlyMap<string, string>} unsaved
+ */
+function checkInCopy(config, copy, unsaved) {
   const cwd = dirname(config);
   const tsc = findTool(cwd, 'typescript', 'tsc');
   const astGrep = findTool(cwd, '@ast-grep/cli', 'ast-grep');
   const project = readProject(tsc, config, copy);
-  const sources = new Map(project.files.map((file) => [file, readFileSync(file, 'utf8')]));
-  const typescript = project.files.filter((file) => /(?<!\.d)\.[cm]?ts$/.test(file));
-  const scanned = scan(astGrep, typescript, sources, cwd);
+  const sources = new Map(
+    project.files.map((file) => [file, unsaved.get(file) ?? readFileSync(file, 'utf8')])
+  );
+  /** @param {string} file one of the project */
+  const textOfFile = (file) => sources.get(file) ?? '';
+  const configs = configChain(config);
+  mirrorPackages(copy, [...configs, ...project.files]);
+  for (const file of configs) copyFileSync(file, mirrored(copy, file));
+  for (const [file, source] of sources) writeFileSync(mirrored(copy, file), source);
+
+  const typescript = project.files.filter((file) => /\.[cm]?ts$/.test(file));
+  const scanned = scan(astGrep, typescript, sources, copy);
+  const targetOf = importResolver(scanned, aliasesOf(project.paths, configs));
+  const { declaredIn, views } = readTagMap(scanned, targetOf);
 
   const rewritten = new Map();
+  let files = 0;
   let templates = 0;
   for (const [file, nodes] of scanned) {
     const of = (kind) => nodes.filter((node) => node.kind === kind);
@@ -421,25 +597,25 @@ function checkInCopy(config, copy) {
       ...of('template').map((node) => ({ ...node, foreign: false })),
       ...of('svg').map((node) => ({ ...node, foreign: true })),
     ];
-    if (calls.length === 0 || !project.roots.includes(file)) continue;
-    templates += calls.length;
+    const isChecked = calls.length > 0 && project.roots.includes(file);
+    if (!isChecked && !views.has(file)) continue;
+    if (isChecked) {
+      files++;
+      templates += calls.length;
+    }
     rewritten.set(
       file,
-      rewriteTemplates(sources.get(file), {
+      rewriteTemplates(textOfFile(file), {
         lives: of('live'),
         strings: of('string'),
-        templates: calls,
+        templates: isChecked ? calls : [],
         values: of('value'),
+        views: views.get(file) ?? [],
       })
     );
   }
 
-  const configs = configChain(config);
-  mirrorPackages(copy, [...configs, ...project.files]);
-  for (const file of configs) copyFileSync(file, mirrored(copy, file));
-  for (const [file, source] of sources) {
-    writeFileSync(mirrored(copy, file), rewritten.get(file)?.text ?? source);
-  }
+  for (const [file, { text }] of rewritten) writeFileSync(mirrored(copy, file), text);
   const home = dirname(mirrored(copy, config));
   writeFileSync(join(home, ENTRY), ENTRY_SOURCE);
   writeFileSync(
@@ -455,6 +631,8 @@ function checkInCopy(config, copy) {
 
   const originals = new Map([...rewritten.keys()].map((file) => [relative(cwd, file), file]));
   const raw = [];
+  /** The tags of the elements whose type `tsc` could not work out. */
+  const uncheckedTags = new Set();
   let checked = false;
   const starts = new Map();
   for (const { file: shown, line, column, code, message } of readDiagnostics(output)) {
@@ -475,23 +653,47 @@ function checkInCopy(config, copy) {
     const segment = segments.find(({ start, end }) => offset >= start && offset < end);
     if (segment === undefined) continue;
     if (CIRCULAR.has(code)) {
+      const at = segment.from + (segment.copy ? offset - segment.start : 0);
+      const node = scanned
+        .get(file)
+        .find(({ kind, names, start }) =>
+          kind === 'view' ? names.NAME.start === at : kind.startsWith('view-') && start === at
+        );
+      const problem =
+        node === undefined
+          ? 'The templates here could not be checked: give the template function a return type (TemplateResult).'
+          : 'This element could not be checked: its type depends on itself. Give its template the return type TemplateResult, and its state() a return type if that is not enough.';
       raw.push({
         file,
-        at: segment.from + (segment.copy ? offset - segment.start : 0),
+        at,
+        // The entry for the tag map comes after the last line. What `tsc` says there follows from what it
+        // says about the element.
+        isEntry: segment.from === textOfFile(file).length,
         origin: {},
         rule: 'unchecked',
-        message: `The templates here could not be checked: give the template function a return type (TemplateResult). ${message}`,
+        message: `${problem} ${message}`,
       });
+      if (node !== undefined)
+        uncheckedTags.add(tagOf(scanned, targetOf, file, node.names.TAG.text));
       continue;
     }
-    if (segment.origin !== undefined) {
+    const source = textOfFile(file);
+    /** `at` is undefined when `tsc` means the whole value. */
+    const report = (origin, at) => {
+      const signalAt = bareSignalAt(source, origin, at, message);
+      if (signalAt === undefined && origin.kind === 'child') return;
       raw.push({
         file,
-        at: segment.origin.at,
-        code,
-        origin: segment.origin,
-        ...describe(segment.origin, message),
+        at: signalAt ?? at ?? origin.at,
+        origin,
+        typescript: code,
+        ...(signalAt === undefined
+          ? describe(origin, message)
+          : describeBareSignal(source, origin)),
       });
+    };
+    if (segment.origin !== undefined) {
+      report(segment.origin);
       continue;
     }
     // What `tsc` says about the check's own inserted text is not about a binding. It reports the arrow
@@ -508,21 +710,22 @@ function checkInCopy(config, copy) {
         inner = binding;
       }
     }
-    if (inner !== undefined) {
-      raw.push({ file, at, code, origin: inner.origin, ...describe(inner.origin, message) });
-    }
+    if (inner !== undefined) report(inner.origin, at);
   }
 
   if (!checked) {
-    throw new TemplateCheckError(
+    throw new ProjectNotCheckedError(
       `tsc did not check the types. Correct these errors first:\n${output}`
     );
   }
 
-  // An unknown name leaves its value without a type, and an unknown tag all its bindings.
+  // An unknown name leaves its value without a type, and an unknown tag all its bindings. So does an
+  // element that could not be checked.
   const same = (a, b) => a.file === b.file && a.origin.element === b.origin.element;
   const own = raw.filter(
     (finding) =>
+      !(finding.isEntry && uncheckedTags.size > 0) &&
+      !uncheckedTags.has(finding.origin.tag) &&
       !raw.some(
         (other) =>
           other !== finding &&
@@ -534,11 +737,11 @@ function checkInCopy(config, copy) {
       )
   );
   const findings = [];
-  for (const { file, at, code, message, rule } of [
+  for (const { file, at, code, message, rule, typescript } of [
     ...own,
-    ...missingImports(rewritten, scanned, aliasesOf(project.paths, configs), project.verbatim),
+    ...missingImports(rewritten, scanned, { declaredIn, targetOf, verbatim: project.verbatim }),
   ]) {
-    const source = sources.get(file);
+    const source = textOfFile(file);
     const lines = source.split(LINE_END);
     const starts = lineStartsOf(source);
     const { line, column } = positionOf(starts, at);
@@ -550,10 +753,10 @@ function checkInCopy(config, copy) {
     // A circular type can be reported outside every template: at the name of the template function.
     const above = template === undefined ? [line] : [line, positionOf(starts, template.start).line];
     if (above.some((number) => lines[number - 2]?.includes(IGNORE))) continue;
-    findings.push({ code, column, file, line, message, rule });
+    findings.push({ code, column, file, line, message, rule, typescript });
   }
   findings.sort((a, b) =>
     a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.column - b.column
   );
-  return { files: rewritten.size, findings, templates };
+  return { files, findings, templates };
 }

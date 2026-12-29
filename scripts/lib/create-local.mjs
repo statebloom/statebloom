@@ -43,6 +43,8 @@ export const PACKAGES = [
   { name: '@statebloom/router', build: true },
   { name: '@statebloom/ui', build: true },
   { name: 'statebloom-lint-preset', build: true },
+  // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
+  { name: '@statebloom/template-check', build: false },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
@@ -99,9 +101,9 @@ export async function assertBuilt() {
       // not a package directory
     }
   }
-  const unbuilt = PACKAGES.filter(({ name }) => {
+  const unbuilt = PACKAGES.filter(({ build, name }) => {
     const dir = dirsByName.get(name);
-    return dir === undefined || !existsSync(join(dir, 'dist'));
+    return dir === undefined || (build && !existsSync(join(dir, 'dist')));
   }).map(({ name }) => name);
   if (!existsSync(CLI_PATH) || !existsSync(VENDOR_FILE)) unbuilt.push('create-statebloom');
   if (unbuilt.length > 0) {

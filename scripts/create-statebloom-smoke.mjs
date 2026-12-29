@@ -306,14 +306,16 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
 
 /** Run the scaffold's own template check as its `pnpm run lint` does. Exit 2 means it did not run. */
 function runTemplateCheck(projectDir) {
-  const result = spawnSync('pnpm', ['exec', 'statebloom-templates'], {
+  const result = spawnSync('pnpm', ['exec', 'statebloom-template-check'], {
     cwd: projectDir,
     encoding: 'utf8',
   });
   if (result.error) throw result.error;
   process.stdout.write(`${result.stdout}${result.stderr}`);
   if (result.status !== 0 && result.status !== 1) {
-    throw new Error(`statebloom-templates exited ${result.status}: it could not check the project`);
+    throw new Error(
+      `statebloom-template-check exited ${result.status}: it could not check the project`
+    );
   }
   return { status: result.status, findings: parseTemplateFindings(result.stdout) };
 }
@@ -327,7 +329,7 @@ function assertExactFindings(actual, expected) {
   const describe = (findings) =>
     findings.map((f) => `  ${f.file}:${f.line} ${f.rule}`).join('\n') || '  (none)';
   throw new Error(
-    'statebloom-templates did not report exactly the planted findings.\n' +
+    'statebloom-template-check did not report exactly the planted findings.\n' +
       `missing (planted, not reported):\n${describe(missing)}\n` +
       `unexpected (reported, not planted):\n${describe(unexpected)}`
   );
@@ -355,14 +357,14 @@ async function templateDiagnosticsCheck(projectDir) {
     runInherit('pnpm', ['run', 'typecheck'], projectDir);
     const clean = runTemplateCheck(projectDir);
     if (clean.status !== 0) {
-      throw new Error("statebloom-templates reported the README's own code");
+      throw new Error("statebloom-template-check reported the README's own code");
     }
 
     const { source, expected } = buildFindingsFixture();
     await plant(FIXTURE_FINDINGS_PATH, source);
     console.log('\n[template-diagnostics] planted mistakes');
     const { findings, status } = runTemplateCheck(projectDir);
-    if (status === 0) throw new Error('statebloom-templates passed planted template errors');
+    if (status === 0) throw new Error('statebloom-template-check passed planted template errors');
     assertExactFindings(findings, expected);
   } finally {
     for (const path of planted) await rm(join(projectDir, path), { force: true });
@@ -373,7 +375,7 @@ const LINT_SEED_PATH = 'src/lint-seed.ts';
 const LINT_SEED_HTML = "import { html } from '@statebloom/view';\n";
 
 // One mistake per security rule of statebloom-lint-preset, and the code `npm run lint` must report.
-// Each passes oxlint and statebloom-templates, so ast-grep, the last step, is what fails.
+// Each passes oxlint and statebloom-template-check, so ast-grep, the last step, is what fails.
 const LINT_SEEDS = [
   {
     code: 'SB210',

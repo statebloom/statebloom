@@ -21,12 +21,6 @@ export const ThingPage = defineView({
   state: () => ({ match: currentMatch }),
   template: ({ match }) => html`<h1>Thing ${match().params.thingId}</h1>`,
 });
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-thing-page': HTMLElement;
-  }
-}
 // docgen-example:end thing-page
 
 // docgen-example:start router-loop

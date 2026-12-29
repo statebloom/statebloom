@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-04
+- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -113,10 +114,10 @@ Alternatives:
   `Migration:` sentence. A deprecation alias is added when the old and new forms cannot be swapped in
   one upgrade, for example when the replacement needs a staged migration in the consumer.
 - **A minor of `@statebloom/view` is a minor of the packages with a peer on it** (`ui`, `router`,
-  `devtools`, `vite-hmr`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
-  a consumer who stays on the old `view`, so it must not ship in a patch. The five packages are a
+  `devtools`, `vite-hmr`, `template-check`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
+  a consumer who stays on the old `view`, so it must not ship in a patch. The six packages are a
   `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
-  bump and version, so a changeset for `view` alone takes all five from `0.1.0` to `0.2.0`
+  bump and version, so a changeset for `view` alone takes all six from `0.1.0` to `0.2.0`
   (`scripts/statebloom-guards/changeset-peers.test.ts`). A patch of `view` releases no dependent, and a
   minor of a dependent does not release `view`. After such a minor the versions of the group differ,
   and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
@@ -148,7 +149,7 @@ Alternatives:
 ## Consequences
 
 - The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `store`, `observe`, `router`,
-  `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
+  `template-check`, `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
   convention, and `@changesets/cli` is a development dependency of the workspace. The contributing

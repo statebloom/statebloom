@@ -1,0 +1,20 @@
+{
+  // The package ships its sources as they are, so `build` only checks their types.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": false,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true,
+    // Not every function of a `.mjs` file writes the types of its parameters.
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "types": ["node"]
+  },
+  "include": ["bin/*.mjs", "src/*.mjs"]
+}

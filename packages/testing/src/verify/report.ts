@@ -79,9 +79,10 @@ export function parseTscOutput(output: string): Finding[] {
   return findings;
 }
 
-// --- template: statebloom-templates ------------------------------------------------------------
+// --- template: statebloom-template-check -------------------------------------------------------
 
 const TEMPLATE_HINTS: Readonly<Record<string, string>> = {
+  'bare-signal-read': 'Write ${count()} instead of ${count}: call the signal to read its value.',
   'missing-import':
     'Import the module that registers this element in the file whose template renders it.',
   unchecked: 'Annotate the template function with the TemplateResult type of @statebloom/view.',
@@ -93,12 +94,12 @@ const TEMPLATE_HINTS: Readonly<Record<string, string>> = {
   'unknown-property':
     'Use a property the element declares, or declare it in its props or properties.',
   'unknown-tag':
-    'Correct the tag name, or register the element with defineView({ tag }) and declare the tag ' +
-    'on HTMLElementTagNameMap next to that call.',
+    'Correct the tag name, or register the element with defineView({ tag }) at the top level of a ' +
+    'module. Declare the tag of any other element on HTMLElementTagNameMap.',
   'wrong-type': 'Bind a value of the type the attribute, property or event accepts.',
 };
 
-/** Each `file(line,column): error rule: message` of `statebloom-templates`, with the lines after it. */
+/** Each `file(line,column): error rule: message` of `statebloom-template-check`, with the lines after it. */
 export function parseTemplateOutput(output: string): Finding[] {
   const findings: { fix: string; location: string; message: string }[] = [];
   for (const line of output.split(/\r?\n/)) {

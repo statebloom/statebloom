@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// `statebloom-template-check [-p <tsconfig.json>] [--json]`: checks the html`` templates of a project
+// against the types of its elements. See ../src/check.mjs. Without `-p` it reads ./tsconfig.json.
+//
+// Each finding is `file(line,column): error <rule>: <message>`, the form `tsc` uses. With `--json` there
+// is one JSON document on stdout; README.md, "JSON output".
+// Exit: 0 no finding; 1 findings; 2 the check could not run, which is not a pass.
+import { statSync } from 'node:fs';
+import console from 'node:console';
+import { join, relative } from 'node:path';
+import process from 'node:process';
+import { parseArgs } from 'node:util';
+import { checkTemplates, TemplateCheckError } from '../src/check.mjs';
+
+const USAGE = 'Usage: statebloom-template-check [-p <tsconfig.json or its directory>] [--json]';
+
+/** The options, or `undefined` for a command line it does not know. */
+function readOptions() {
+  try {
+    const { values } = parseArgs({
+      options: {
+        json: { type: 'boolean' },
+        project: { type: 'string', short: 'p' },
+      },
+    });
+    return values;
+  } catch {
+    return undefined;
+  }
+}
+
+/** @param {{ json?: boolean, project?: string }} options */
+function check({ json, project = '.' }) {
+  const isDirectory = statSync(project, { throwIfNoEntry: false })?.isDirectory() === true;
+  const result = checkTemplates(isDirectory ? join(project, 'tsconfig.json') : project);
+  const { files, templates } = result;
+  const findings = result.findings.map(({ code, column, file, line, message, rule }) => ({
+    code,
+    column,
+    file: relative('', file),
+    line,
+    message,
+    rule,
+  }));
+  const count = findings.length;
+  if (json) console.log(JSON.stringify({ version: 1, files, templates, findings }, null, 2));
+  else {
+    for (const { column, file, line, message, rule } of findings) {
+      console.log(`${file}(${line},${column}): error ${rule}: ${message}`);
+    }
+    console.log(
+      `${count} template problem${count === 1 ? '' : 's'} in ${templates} templates of ${files} files.`
+    );
+  }
+  process.exitCode = count === 0 ? 0 : 1;
+}
+
+const options = readOptions();
+if (options === undefined) {
+  console.error(USAGE);
+  process.exitCode = 2;
+} else {
+  try {
+    check(options);
+  } catch (error) {
+    if (!(error instanceof TemplateCheckError)) throw error;
+    console.error(`statebloom-template-check: ${error.message}`);
+    process.exitCode = 2;
+  }
+}
