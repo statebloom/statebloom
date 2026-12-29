@@ -76,7 +76,8 @@ function place(element: Element): { rank: number; share: number } {
 async function mount(
   tag: 'sb-table' | 'sb-virtual-list',
   options: Partial<TableElement<Task>> = {},
-  height = '300px'
+  height = '300px',
+  parent: Element = document.body
 ): Promise<Grid> {
   const element = document.createElement(tag) as Grid;
   element.style.height = height;
@@ -89,7 +90,7 @@ async function mount(
     rows: tasks,
     ...options,
   });
-  document.body.append(element);
+  parent.append(element);
   await element.updateComplete;
   return element;
 }
@@ -299,6 +300,24 @@ describe.each(['sb-table', 'sb-virtual-list'] as const)('a relative row height o
     expect(new Set(rowsOf(element).map((row) => row.offsetHeight))).toEqual(new Set([72]));
     expect(rowOf(element, 1).offsetTop).toBe(0);
     expect(rowOf(element, 1).style.transform).toBe('translateY(72px)');
+    expect(events.events.filter(({ code }) => code === 'SB410')).toEqual([]);
+  });
+
+  it('gets its height when a grid that was first connected hidden is shown', async () => {
+    root.style.fontSize = '200%';
+    const section = document.createElement('section');
+    section.style.display = 'none';
+    document.body.append(section);
+    const element = await mount(tag, {}, '300px', section);
+    await frames();
+    expect(headerOf(element).offsetHeight).toBe(0); // it has had no layout yet
+    section.style.display = '';
+    await frames();
+    expect(headerOf(element).offsetHeight).toBe(72);
+    expect(new Set(rowsOf(element).map((row) => row.offsetHeight))).toEqual(new Set([72]));
+    expect(rowOf(element, 1).style.transform).toBe('translateY(72px)');
+    expect(gridOf(element).scrollHeight).toBe(72 * (ROWS + 1));
+    expect(cut(element)).toEqual([]);
     expect(events.events.filter(({ code }) => code === 'SB410')).toEqual([]);
   });
 
