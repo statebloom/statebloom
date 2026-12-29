@@ -5,10 +5,6 @@ A minimal [StateBloom](https://github.com/statebloom/statebloom) app: no virtual
 signals-reactive data. This scaffold puts both to work in a few files. It is the project
 `create-statebloom` writes with `--minimal`; without that option you get a small styled application.
 
-The worker store of `@statebloom/store` is experimental:
-[what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental).
-This app uses `createLocalStore`, which is not.
-
 ## Run it
 
 ```bash

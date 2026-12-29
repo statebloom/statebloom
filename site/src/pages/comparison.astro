@@ -105,7 +105,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
       </tr>
       <tr>
         <td>Ships a local data store</td>
-        <td>Yes (<code>@statebloom/store</code>; its worker store is experimental, <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>)</td>
+        <td>Yes (<code>@statebloom/store</code>; see its <a href={publicSourceUrl('packages/store/README.md', { suffix: '#maturity' })}>maturity</a>)</td>
         <td>No</td>
         <td>No</td>
         <td>No</td>
@@ -302,8 +302,6 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     overlays, the <a href="/glossary/#intent">intent</a> queue, conflict handling and the sync seam. You supply the schema, the
     <a href="/glossary/#projection">projections</a>, the server that accepts writes and the transport that delivers changes back. The
     server and its database are yours; StateBloom has no server side.
-    The worker store of <code>@statebloom/store</code> is experimental:
-    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
 
   <h3 id="not-framework">Not a full framework</h3>

@@ -109,9 +109,6 @@ reasons for each.
 | `create-statebloom`      | Project scaffolder (`npm create statebloom`)                            |
 | `statebloom-lint-preset` | oxlint config and ast-grep rules for StateBloom authoring patterns      |
 
-The worker store of `@statebloom/store` is experimental:
-[what may change](packages/store/README.md#the-worker-store-is-experimental).
-
 ## Accessibility features
 
 <!-- generated:accessibility-features -->
