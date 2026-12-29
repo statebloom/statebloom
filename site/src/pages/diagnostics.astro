@@ -350,20 +350,6 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     template read it. The error is thrown in every build, production included.
   </p>
 
-  <h3 id="render-error-contained"><span id="SB107"></span>Render error contained in its element <code class="diag-code">{codeOf('render-error-contained')}</code></h3>
-
-  <p>
-    <code>template()</code> or <code>state()</code> of a <code>defineView</code> element threw, or a controller
-    during an update. The element shows its <code>fallback</code>, or nothing, and the write that caused the
-    update returned as usual. The message names the tag, and the error follows it with its stack. Every build
-    reports it, production included, and so does <code>onRenderError()</code>.
-  </p>
-  <p>
-    <strong>Fix:</strong> correct what threw, or handle the data the template cannot show, such as a missing
-    value. Give the component a <a href="/defining-components/#errors"><code>fallback</code></a> for what the
-    user sees until the next change of what the template read.
-  </p>
-
   <h3 id="mount-host-compose"><span id="SB106"></span><code>mount*</code> function without a <code>MountHost</code> <code class="diag-code">{codeOf('mount-host-compose')}</code></h3>
 
   <p>
@@ -388,6 +374,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     callback inside the mount function, <code>new MountHost(() => {'{}'})</code>, silences the rule
     without composing anything: a no-op host is for an element class that needs a controller host
     (see <a href="/content-projection/">content projection</a>). The mount function needs a working callback.
+  </p>
+
+  <h3 id="render-error-contained"><span id="SB107"></span>Render error contained in its element <code class="diag-code">{codeOf('render-error-contained')}</code></h3>
+
+  <p>
+    <code>template()</code> or <code>state()</code> of a <code>defineView</code> element threw, or a controller
+    during an update. The element shows its <code>fallback</code>, or nothing, and the write that caused the
+    update returned as usual. The message names the tag, and the error follows it with its stack. Every build
+    reports it, production included, and so does <code>onRenderError()</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> correct what threw, or handle the data the template cannot show, such as a missing
+    value. Give the component a <a href="/defining-components/#errors"><code>fallback</code></a> for what the
+    user sees until the next change of what the template read.
   </p>
 
   <h2 id="signals-and-templates">Signals and templates</h2>
@@ -631,6 +631,24 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <strong>Fix:</strong> write such data with <code>createFrameWriter()</code> from
     <code>@statebloom/view/async</code>, or put writes that are one change in <code>batch()</code>.
     <a href="/signals/#once-per-frame">Data that arrives on its own</a> compares the two.
+  </p>
+
+  <h3 id="effect-outlives-element"><span id="SB215"></span>Effect that outlives its element <code class="diag-code">{codeOf('effect-outlives-element')}</code></h3>
+
+  <p>
+    <code>state()</code> runs once for an element and owns nothing, so an <code>effect()</code> created there runs
+    until its stop function is called. When it reads a signal that lives longer than the element, such as a
+    shared store, each element that was created and removed leaves one more effect that runs on every write.
+    Development builds report it once per component, when an element is removed and an effect of its
+    <code>state()</code> still runs. The lint rule <code>effect-without-disposer</code> (warning) reports an
+    <code>effect(…)</code> in <code>state</code> whose result is thrown away.
+  </p>
+  <p>
+    <strong>Fix:</strong> register it with the element, <code>host.addDisposer(effect(…))</code>. For work that has
+    to start again when the element comes back, start it in a
+    <a href="/controllers/">controller</a>'s <code>hostConnected</code> and stop it in
+    <code>hostDisconnected</code>. An effect that should go on on purpose is created inside
+    <code>unowned()</code>, and neither check reports it.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>

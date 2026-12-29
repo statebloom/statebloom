@@ -298,6 +298,21 @@ export const RENDERS_BETWEEN_FRAMES = {
   url: 'https://docs.statebloom.dev/diagnostics/#renders-between-frames',
 } as const satisfies DiagnosticEntry;
 
+/** SB215: an effect of `state()` that still runs after its element was removed. */
+export const EFFECT_OUTLIVES_ELEMENT = {
+  anchor: 'effect-outlives-element',
+  code: 'SB215',
+  name: 'EFFECT_OUTLIVES_ELEMENT',
+  rewrite:
+    "Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.",
+  sources: [
+    'packages/view/src/state-effects-check.ts',
+    'packages/statebloom-lint-preset/rules/effect-without-disposer.yml',
+  ],
+  title: 'Effect that outlives its element',
+  url: 'https://docs.statebloom.dev/diagnostics/#effect-outlives-element',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -664,6 +679,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNMARKED_SCRIPT_ADDRESS,
   UNSAFE_DIRECTIVE_IMPORT,
   RENDERS_BETWEEN_FRAMES,
+  EFFECT_OUTLIVES_ELEMENT,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,

@@ -163,13 +163,14 @@ mistake's stable `SB` code, names the fix, and links the page section for that c
 link come from `@statebloom/view`'s diagnostic registry (`diagnostic-registry.ts`), which lists each
 rule file among the code's sources.
 
-| Rule                  | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
-| --------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
-| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
-| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
-| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
-| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
+| Rule                      | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
+| ------------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `bare-signal-read`        | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
+| `inert-key-attribute`     | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
+| `signal-polling`          | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
+| `effect-without-disposer` | SB215 | warning  | an `effect(…)` in `state` of `defineView` whose result is thrown away                                         | `host.addDisposer(effect(…))`, or a controller                            |
+| `hand-built-overlay`      | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
+| `store-data-any-cast`     | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
 
 **Errors and warnings.** A rule is an error when a match is wrong every time it occurs (a bare signal
 renders the function, a `key=` reconciles nothing, the store read already has a type). It is a
@@ -195,6 +196,8 @@ template, so each rule trades some reach for precision:
   positive.
 - `signal-polling` inspects only a callback written inline; `setInterval(tick, 1000)` is not read.
   A callback that writes the signal it reads (a clock) is a timer and no poll, so it does not fire.
+- `effect-without-disposer` reads a `state` function written inside the `defineView()` call. It reports an effect
+  over the element's own signals too, which is harmless: it is collected with the element.
 - `store-data-any-cast` matches the store's read methods by name, so another object's `project()`
   matches too.
 
