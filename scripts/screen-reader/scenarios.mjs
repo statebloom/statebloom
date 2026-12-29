@@ -698,6 +698,11 @@ export const SCENARIOS = {
       [focus('button|Remove Report.pdf'), press('Enter')],
       { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
     ),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation('for comparison, plain file inputs with each kind of label', [tour()], {
+      comparison: true,
+      page: '/fixture.html?case=reference-files',
+    }),
   ],
   'app-shell': [
     reading('the landmarks, the links and the current page are read', [read()], {

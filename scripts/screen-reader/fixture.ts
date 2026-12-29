@@ -298,6 +298,39 @@ CASES['reference-details'] = () =>
     </ul>
   </details>`;
 
+/**
+ * File inputs with each way to a label, with and without a description, for the authored form of the file
+ * input. The last two have their label around them and are tied to it a second time.
+ */
+CASES['reference-files'] = () =>
+  html`<p>
+      <label>Reference around <input type="file" /></label>
+    </p>
+    <p>
+      <label>
+        Reference around described <input type="file" aria-describedby="reference-file-hint" />
+      </label>
+    </p>
+    <p>
+      <label for="reference-file-for">Reference apart</label>
+      <input type="file" id="reference-file-for" />
+    </p>
+    <p>
+      <label for="reference-file-described">Reference apart described</label>
+      <input type="file" id="reference-file-described" aria-describedby="reference-file-hint" />
+    </p>
+    <p>
+      <label for="reference-file-both">
+        Reference both <input type="file" id="reference-file-both" />
+      </label>
+    </p>
+    <p>
+      <label id="reference-file-label">
+        Reference labelledby <input type="file" aria-labelledby="reference-file-label" />
+      </label>
+    </p>
+    <p id="reference-file-hint">Reference file hint.</p>`;
+
 /** A popup that closes as the package's do: the state is set, the popup hidden, then focus returns. */
 CASES['reference-popup'] = () => {
   const show = (event: Event): void => {
