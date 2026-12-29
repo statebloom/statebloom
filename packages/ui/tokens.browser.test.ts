@@ -203,6 +203,37 @@ describe('density beside the Tailwind theme of a page, in Chromium', () => {
   });
 });
 
+describe('a theme token that a page overrides, in Chromium', () => {
+  const TOKEN = '--text-lg--line-height';
+  const override = {
+    layered: `@layer theme { :root { ${TOKEN}: 9; } }`,
+    plain: `:root { ${TOKEN}: 9; }`,
+  };
+  /** What wins on <html> with `first` loaded before `second`. */
+  async function winner(first: string, second: string): Promise<string> {
+    await page.goto(server.add('<!doctype html><html><head></head></html>', [first, second]));
+    return (await prop('html', TOKEN)) === '9' ? 'page' : 'package';
+  }
+
+  it.each(['layered', 'plain'] as const)(
+    'styles.css leaves it to a %s rule of the page, in either load order',
+    async (kind) => {
+      const sheet = read('./styles.css');
+      expect(sheet).toContain(`${TOKEN}:`);
+      expect(await winner(sheet, override[kind])).toBe('page');
+      expect(await winner(override[kind], sheet)).toBe('page');
+    }
+  );
+
+  it('would keep it from the page with a rule outside @layer theme', async () => {
+    const unlayered = `:root, :host { ${TOKEN}: 1; }`;
+    expect(await winner(unlayered, override.layered)).toBe('package');
+    expect(await winner(override.layered, unlayered)).toBe('package');
+    expect(await winner(override.plain, unlayered)).toBe('package');
+    expect(await winner(unlayered, override.plain)).toBe('page');
+  });
+});
+
 describe('the dark: variant in Chromium', () => {
   it.each([
     ['dark', 'light', 'dark'],

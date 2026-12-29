@@ -20,7 +20,7 @@
  * `--font-mono`) across their whole page, in both import orders, on the combination this package's
  * README recommends.
  *
- * Measured in real Chromium (`scripts/check-ui-styles-cascade.mjs`), adopter value vs island value:
+ * Measured in real Chromium (tokens.browser.test.ts keeps the first and the last row), adopter value vs island value:
  *
  *   island theme block                              | adopter @layer theme | adopter plain :root
  *   ------------------------------------------------|----------------------|--------------------

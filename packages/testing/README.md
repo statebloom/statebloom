@@ -570,6 +570,5 @@ pnpm run build   # tsc — also type-checks the test files (this package's own b
 pnpm run test    # vitest
 ```
 
-`pnpm pack:check:testing` additionally packs this package with `pnpm pack` and installs it
-into a scaffolded temp project exactly as an external consumer would — the proof that the kit works
-outside the monorepo.
+`pnpm pack:check` packs this package with the others and imports it in a project outside the monorepo, and
+`pnpm smoke:create-statebloom` runs the tests of a scaffolded application with the packed kit. CI runs both.

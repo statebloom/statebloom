@@ -866,10 +866,3 @@ export function lockReleaseAgeFailure(fresh, workspaceYaml, now) {
     'site/ and commit the lockfile. Do not lower `minimumReleaseAge` to get past it.'
   );
 }
-
-/**
- * The `vitest` and `happy-dom` ranges the testing pack check's consumer project declares: the
- * workspace's own ranges (root `devDependencies`, `pnpm-workspace.yaml` `overrides`). Held here
- * because the override block is YAML; a guard test fails when this drifts from the workspace.
- */
-export const CONSUMER_VERSIONS = Object.freeze({ vitest: '^5.0.5', 'happy-dom': '^21.0.4' });
