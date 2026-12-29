@@ -10,6 +10,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // (scripts/lib/moved-anchors.mjs). #no-ssr is linked from the glossary ("island") and ADR-0017.
 import sampleSource from '../../../examples/framework-interop-conformance/src/samples/react.tsx?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'form');
 const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'hydration');
