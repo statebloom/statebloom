@@ -2208,7 +2208,7 @@ is announced) and keeps the page from moving when it fills.
 that did not go through, in the order given, each with a Retry and a Discard button:
 
 - A refused write (`reason` `'refused'`, or no `reason`, as in a local store's `log.rejects`):
-  Retry calls `reapply(reject)`, which writes `reject.change` again, waits for a promise it returns,
+  Retry calls `reapply(reject)`, which writes `reject.change` again with `reject.op`, waits for a promise it returns,
   then calls `store.acknowledgeReject(intentId)` and `store.flush()` when the store has one. When
   `reapply` throws or its promise rejects, the reject stays listed. Discard calls
   `acknowledgeReject`.
@@ -2234,8 +2234,8 @@ Focus the user moved elsewhere while the action ran stays where it is.
 returnFocus? })` lists every write that lost against a newer version on the server. Each shows the fields
 that differ, with the user's value and the server's, and two buttons:
 
-- **Keep mine** calls `keepMine(conflict)`, which writes the change again with the server's revision as
-  `expectedRevision`. It waits for a promise that returns, then clears the conflict and calls
+- **Keep mine** calls `keepMine(conflict)`, which writes the change again with the conflict's `op` and the
+  server's revision as `expectedRevision`. It waits for a promise that returns, then clears the conflict and calls
   `store.flush()` when the store has one. When `keepMine` throws or its promise rejects, the conflict
   stays listed. When the new write loses too, it is listed as a conflict of its own.
 - **Use theirs** writes nothing. A local store takes the server's row (`adoptConflict`); the synced store
@@ -2245,8 +2245,9 @@ that differ, with the user's value and the server's, and two buttons:
 `fields` with the values that differ. Data of your own fits with those two. `describe(conflict)` says
 what the conflict is about and `fieldLabel(field, conflict)` names a field. Text, numbers and booleans are
 shown as they are. For a date, a list or an id that stands for something, give
-`formatValue(value, field, conflict)`, which returns text or a template. Announcements and focus are
-those of `rejectNotice`.
+`formatValue(value, field, conflict)`, which returns text or a template. A conflict with `op: 'delete'`
+has no fields, and without a `describe` it says that the user deleted what the server changed
+(`messages.deleteConflict`). Announcements and focus are those of `rejectNotice`.
 
 `syncStatus({ offline?, pending?, retrying?, unanswered?, messages? })` is one line of text:
 empty when everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying
@@ -2276,7 +2277,7 @@ render(
   ${rejectNotice({
     rejects: coordinator.listRejects(),
     store: coordinator,
-    reapply: (r) => coordinator.emit(editOf(r.entityId, r.change)),
+    reapply: (r) => coordinator.emit(editOf(r.entityId, r.op, r.change)),
     describe: (r) => t('task.notSaved', { task: titleOf(r.entityId) }),
     returnFocus: () => taskList,
   })}`,
@@ -2296,15 +2297,18 @@ const stop = store.subscribeSyncState<Task>((state) =>
     ${rejectNotice({
       rejects: state.rejects,
       store,
-      reapply: (r) => store.emit(editOf(r.entityId, r.change)),
+      reapply: (r) => store.emit(editOf(r.entityId, r.op, r.change)),
       describe: (r) => t('task.notSaved', { task: titleOf(r.entityId) }),
       returnFocus: () => taskList,
     })}
     ${conflictNotice({
       conflicts: state.conflicts.map(resolveConflict),
       store,
-      keepMine: (c) => store.emit(editOf(c.entityId, c.change, c.serverRevision)),
-      describe: (c) => t('task.conflict', { task: titleOf(c.entityId) }),
+      keepMine: (c) => store.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
+      describe: (c) =>
+        t(c.op === 'delete' ? 'task.deleteConflict' : 'task.conflict', {
+          task: titleOf(c.entityId),
+        }),
       fieldLabel: (field) => t(`task.${field}`),
       returnFocus: () => taskList,
     })}`,

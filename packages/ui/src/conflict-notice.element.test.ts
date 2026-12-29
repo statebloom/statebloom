@@ -110,6 +110,17 @@ describe('what conflictNotice() lists', () => {
     expect(app.item('b')!.querySelector('dl')).toBeNull();
   });
 
+  it('says that the user deleted what the server changed, unless describe says otherwise', () => {
+    const app = mountApp([{ ...conflict('a'), op: 'delete' }]);
+    expect(app.item('a')!.textContent).toContain('You deleted this');
+
+    const described = mountApp([{ ...conflict('b'), op: 'delete' }], {
+      describe: ({ task }) => `${task} is gone.`,
+    });
+    expect(described.item('b')!.textContent).toContain('Task b is gone.');
+    expect(described.item('b')!.textContent).not.toContain('You deleted this');
+  });
+
   it('shows text, numbers and booleans by itself, and says when there is no value', () => {
     const app = mountApp([
       conflict('a', [

@@ -301,7 +301,7 @@ export interface PreactUiElements {
       'store'?: HTMLElementTagNameMap['sb-conflict-notice']['store'] | undefined;
       /** Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared. */
       'keepMine'?: HTMLElementTagNameMap['sb-conflict-notice']['keepMine'] | undefined;
-      /** What a conflict is about, in the user's terms. Default: the `conflict` message. */
+      /** What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete. */
       'describe'?: HTMLElementTagNameMap['sb-conflict-notice']['describe'] | undefined;
       /** The name of a field, in the user's terms. Default: the name in the data. */
       'fieldLabel'?: HTMLElementTagNameMap['sb-conflict-notice']['fieldLabel'] | undefined;
