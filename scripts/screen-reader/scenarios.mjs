@@ -12,7 +12,8 @@
 // expression that must hold in the page, so a key that never arrived is told from a silent one).
 // A list that starts with a name takes a role or state only from what is said besides that name.
 // `unsaid` names what one reader does not say of a plain ARIA control either, as a comparison step
-// showed: `{ <reader>: { tokens, note } }`. The note goes into the record.
+// showed: `{ <reader>: { tokens, note } }`, with a `browser` where it is so with that one alone. The note
+// goes into the record.
 import { say } from './vocabulary.mjs';
 
 /** The checks a section can have, each one entry per screen reader and browser in its record. */
@@ -61,7 +62,7 @@ const reread = [
   ['press', 'Shift+Tab'],
   ['press', 'Tab'],
 ];
-const unsaidBy = (reader, tokens, note) => ({ [reader]: { note, tokens } });
+const unsaidBy = (reader, tokens, note, browser) => ({ [reader]: { browser, note, tokens } });
 const CELL_SELECTED = unsaidBy(
   'voiceover',
   [say.selected, say.selectedOption],
@@ -117,6 +118,13 @@ const tabIntoPanel = () =>
 /** NVDA reads the focused field's text, which has no group separators; VoiceOver its `aria-valuetext`. */
 const BUDGET = { nvda: /\b1234 50\b/, voiceover: /\b1 234 50\b/ };
 
+/** #506, where the owner accepted the gap. */
+const STALE_EXPANDED = unsaidBy(
+  'nvda',
+  [say.collapsed],
+  'After Escape NVDA with Firefox says "expanded" for the button and does not always correct it: in 22 of 40 tries it never said "collapsed" (2 of 20 in https://github.com/statebloom/statebloom/actions/runs/52471760973 and 20 of 20 in https://github.com/statebloom/statebloom/actions/runs/52476284221). For a plain HTML popup it never did in 40 of 40. This is an approved gap: https://github.com/statebloom/statebloom/issues/506.',
+  'Firefox'
+);
 const GROUP_OPENS = unsaidBy(
   'voiceover',
   [say.expanded],
@@ -1067,6 +1075,7 @@ export const SCENARIOS = {
     overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Share'),
       hear: ['Share', say.button, say.collapsed],
+      unsaid: STALE_EXPANDED,
     }),
     overlay(
       'a popover with only text says that it opened',
