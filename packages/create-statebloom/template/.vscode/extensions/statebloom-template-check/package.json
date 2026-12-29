@@ -9,6 +9,9 @@
   "engines": {
     "vscode": "^1.89.0"
   },
+  "peerDependencies": {
+    "vscode": "^1.89.0"
+  },
   "categories": [
     "Linters"
   ],
