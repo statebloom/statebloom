@@ -6,7 +6,7 @@ and in the editor while you type.
 ```bash
 npm install -D @statebloom/template-check @ast-grep/cli typescript
 npx --no statebloom-template-check         # reads ./tsconfig.json
-npx --no statebloom-template-check -p app  # reads app/tsconfig.json
+npx --no -- statebloom-template-check -p app  # reads app/tsconfig.json
 ```
 
 A project made with `npm create statebloom` has it, as a step of `npm run lint` and of
@@ -82,7 +82,7 @@ has the same fields. `version` changes when a field is removed or changes its me
 
 ## In the editor
 
-`npx --no statebloom-template-check --lsp` is a language server. It publishes the findings of the project, with
+`npx --no -- statebloom-template-check --lsp` is a language server. It publishes the findings of the project, with
 the text above, for the documents as they are in the editor, saved or not. The project that
 `npm create statebloom` makes configures it for VS Code and for JetBrains IDEs;
 [Editor support](https://docs.statebloom.dev/editor-support/) says how to use it there and elsewhere.

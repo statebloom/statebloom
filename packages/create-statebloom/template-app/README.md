@@ -69,7 +69,7 @@ A theme is a set of values for those tokens. Yours goes in `src/theme.css`, and 
 file with your design tokens:
 
 ```bash
-npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+npx --no -- statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
 ```
 
 [A theme from your brand](https://docs.statebloom.dev/brand-theme/) has its options, and the

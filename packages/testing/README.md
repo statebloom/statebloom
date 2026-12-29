@@ -409,8 +409,8 @@ browser" above.
 
 ```bash
 npx --no statebloom-verify            # from the app's root; --root <dir> to point elsewhere
-npx --no statebloom-verify --browser  # also loads the dev server in Chromium
-npx --no statebloom-verify --json     # the report as one JSON document
+npx --no -- statebloom-verify --browser  # also loads the dev server in Chromium
+npx --no -- statebloom-verify --json     # the report as one JSON document
 ```
 
 The package's `bin` runs one ladder over an app and stops at the first rung that finds a problem:

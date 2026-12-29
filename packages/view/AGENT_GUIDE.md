@@ -12,7 +12,7 @@ The package also ships a StateBloom skill for coding agents, with a reading orde
 
 ## Accessibility
 
-Type checks, lint and an axe scan cannot tell whether these hold. `npx --no statebloom-verify --browser` proves a
+Type checks, lint and an axe scan cannot tell whether these hold. `npx --no -- statebloom-verify --browser` proves a
 part: Tab and Shift+Tab reach every control, leave it and show where focus is, and what a button, menu or select
 opens takes focus, closes with Escape and gives focus back. It presses no other key inside a control, submits no
 form and judges no name. Check the rest yourself, keyboard and focus in a real browser.

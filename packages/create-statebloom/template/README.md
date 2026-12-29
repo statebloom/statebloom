@@ -363,7 +363,7 @@ trust the project. LSP4IJ reads `.lsp4ij/lsp/statebloom-template-check/template.
 findings while you type. It needs `node` on your `PATH`. JetBrains IDEs also complete StateBloom's own
 elements from the `web-types.json` the packages ship.
 
-**Other editors.** `npx --no statebloom-template-check --lsp` is a language server for the TypeScript files
+**Other editors.** `npx --no -- statebloom-template-check --lsp` is a language server for the TypeScript files
 of this project. The output of the command without `--lsp` has the form `tsc` uses, for an editor that
 reads errors from a command.
 

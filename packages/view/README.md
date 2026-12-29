@@ -2002,7 +2002,7 @@ imports `AGENTS.md`, and a copy of the skill at `.claude/skills/statebloom/SKILL
 
 ### JSON output of `statebloom-help`
 
-`npx --no statebloom-help --json <code|export>` and `--json --list` print one JSON document on stdout. The exit
+`npx --no -- statebloom-help --json <code|export>` and `--json --list` print one JSON document on stdout. The exit
 status is the same as without `--json`: 0 for a match, 1 for none, 2 for a usage error.
 
 - `match`: `exact` when a code or an export has that name, `removed` when a release removed or renamed it,

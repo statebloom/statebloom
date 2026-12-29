@@ -608,7 +608,7 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
     mkdirSync(join(app, 'src'));
     writeFileSync(join(app, 'src', 'a.ts'), "export const n: number = 'x';\n");
     const output = await verifyOutput(app, false);
-    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no tsc -b --noEmit)');
+    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no -- tsc -b --noEmit)');
     expect(output).toContain('src/a.ts:1  TS2322');
   });
 });
@@ -928,7 +928,7 @@ if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
   it('are never a bare npx, so a tool that is not installed is not fetched from the registry', async () => {
     installPassingApp();
     const output = await verifyOutput(root, false);
-    expect(output).toContain('npx --no tsc --noEmit');
+    expect(output).toContain('npx --no -- tsc --noEmit');
     expect(output).toContain('npx --no statebloom-template-check');
     expect(output).toContain('npx --no oxlint . && npx --no ast-grep scan src');
     expect(output).toContain('npx --no vitest run src/menu.a11y.test.ts');
@@ -942,7 +942,7 @@ if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
     expect(output).not.toContain('npx --no tsc');
     expect(output).not.toContain('npx --no oxlint');
     expect(output).toContain('(needs @playwright/test and `npx --no playwright install chromium`)');
-    expect(output).toContain('npx --no statebloom-verify --browser');
+    expect(output).toContain('npx --no -- statebloom-verify --browser');
     expectNoBareNpx(output);
   });
 
