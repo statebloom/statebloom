@@ -30,6 +30,8 @@ export const de: MessageCatalog = {
   conflictNotice: {
     announce: (count) => `Konflikt mit einer neueren Fassung: ${changes(count)}.`,
     conflict: 'Dies wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    deleteConflict:
+      'Sie haben dies gelöscht, aber es wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
     empty: 'leer',
     keepMine: 'Meine behalten',
     label: 'Änderungen mit Konflikt',

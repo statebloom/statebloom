@@ -158,6 +158,8 @@ export interface ConflictNoticeMessages {
   readonly announce: (count: number) => string;
   /** The text of a conflict when there is no `describe`. */
   readonly conflict: string;
+  /** The same for a delete. */
+  readonly deleteConflict: string;
   /** Shown for a field without a value. */
   readonly empty: string;
   /** The button that writes the user's change again. */

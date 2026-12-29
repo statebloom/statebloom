@@ -47,6 +47,8 @@ export interface ConflictNoticeConflict {
   /** The fields that differ, in the order to show them. */
   readonly fields: ReadonlyArray<ConflictNoticeField>;
   readonly intentId: string; // parse-once-exempt: structural input; ui does not depend on store's IntentId brand
+  /** What the write does. A `'delete'` has no fields to compare, so its text is `messages.deleteConflict`. */
+  readonly op?: 'create' | 'delete' | 'update' | undefined;
 }
 
 /**
@@ -77,6 +79,8 @@ const conflictNoticeText: MessageSource<ConflictNoticeMessages> = /* @__PURE__ *
         ? 'A change conflicts with a newer version.'
         : `${count} changes conflict with a newer version.`,
     conflict: 'This was changed on the server after you opened it. Choose which version to keep.',
+    deleteConflict:
+      'You deleted this, but it was changed on the server after you opened it. Choose which version to keep.',
     empty: 'empty',
     keepMine: 'Keep mine',
     label: 'Changes in conflict',
@@ -97,7 +101,7 @@ export interface ConflictNoticeOptions<C extends ConflictNoticeConflict> {
   readonly conflicts: ReadonlyArray<C>;
   /**
    * What a conflict is about, in the user's terms: `"Write the docs" was changed on the server.`
-   * Defaults to `messages.conflict`.
+   * Defaults to `messages.conflict`, and to `messages.deleteConflict` for a delete.
    */
   readonly describe?: ((conflict: C) => string) | undefined;
   /** The name of a field, in the user's terms. Defaults to the name in the data. */
@@ -108,9 +112,9 @@ export interface ConflictNoticeOptions<C extends ConflictNoticeConflict> {
    */
   readonly formatValue?: ((value: unknown, field: string, conflict: C) => unknown) | undefined;
   /**
-   * Writes the change again against the server's revision, for example `(c) =>
-   * store.update(c.entityId, c.change, { expectedRevision: c.serverRevision })`. A returned promise is
-   * awaited before the conflict is cleared; when it rejects, the conflict stays listed.
+   * Writes the change again against the server's revision, with the conflict's `op`, so that a delete
+   * deletes again. A returned promise is awaited before the conflict is cleared; when it rejects, the
+   * conflict stays listed.
    */
   readonly keepMine: (conflict: C) => unknown;
   /** Overrides the built-in text. */
@@ -134,7 +138,8 @@ export const conflictNoticeDeclaration = /* @__PURE__ */ declareElement({
     /** Writes the change again against the server's revision. A returned promise is awaited before the
      * conflict is cleared. */
     keepMine: undefined as ((conflict: never) => unknown) | undefined,
-    /** What a conflict is about, in the user's terms. Default: the `conflict` message. */
+    /** What a conflict is about, in the user's terms. Default: the `conflict` message, or
+     * `deleteConflict` for a delete. */
     describe: undefined as ((conflict: never) => string) | undefined,
     /** The name of a field, in the user's terms. Default: the name in the data. */
     fieldLabel: undefined as ((field: string, conflict: never) => string) | undefined,
@@ -217,7 +222,12 @@ function conflictItem<C extends ConflictNoticeConflict>(
   const { fields, intentId } = conflict;
   const textId = `sb-conflict-notice-${intentId}`;
   return html`<li class=${conflictNoticeItemClass()} tabindex="-1" data-conflict-id=${intentId}>
-    <p id=${textId} class="sb:m-0">${options.describe?.(conflict) ?? messages.conflict}</p>
+    <p id=${textId} class="sb:m-0">
+      ${
+        options.describe?.(conflict) ??
+        (conflict.op === 'delete' ? messages.deleteConflict : messages.conflict)
+      }
+    </p>
     ${
       fields.length === 0
         ? nothing
@@ -264,13 +274,15 @@ function conflictItem<C extends ConflictNoticeConflict>(
  *   conflicts: localStore.log.conflicts.map(resolveConflict),
  *   store: localStore,
  *   keepMine: (c) =>
- *     localStore.update(c.entityId, c.change, { expectedRevision: c.serverRevision }),
+ *     c.op === 'delete'
+ *       ? localStore.dispatch(deletionOf(c.entityId, c.serverRevision))
+ *       : localStore.update(c.entityId, c.change, { expectedRevision: c.serverRevision }),
  *   describe: (c) => `"${titleOf(c.entityId)}" was changed on the server.`,
  * });
  * conflictNotice({
  *   conflicts: syncState.conflicts.map(resolveConflict),
  *   store: storeHandle,
- *   keepMine: (c) => storeHandle.emit(editOf(c.entityId, c.change, c.serverRevision)),
+ *   keepMine: (c) => storeHandle.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
  *   formatValue: (value) => (value instanceof Date ? day.format(value) : String(value)),
  * });
  * ```

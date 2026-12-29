@@ -1214,7 +1214,7 @@
               },
               {
                 "name": "describe",
-                "description": "What a conflict is about, in the user's terms. Default: the `conflict` message.",
+                "description": "What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete.",
                 "type": "((conflict: never) => string) | undefined"
               },
               {

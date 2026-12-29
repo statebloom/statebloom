@@ -1764,7 +1764,7 @@
               "type": {
                 "text": "((conflict: never) => string) | undefined"
               },
-              "description": "What a conflict is about, in the user's terms. Default: the `conflict` message."
+              "description": "What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete."
             },
             {
               "kind": "field",
