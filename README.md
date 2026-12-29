@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.
 
 <!-- /generated:definition -->
 
@@ -76,6 +76,8 @@ export const HelloCounter = defineView({
 
 Use StateBloom when:
 
+- your application runs in the browser behind a login: a dashboard, an admin console or an internal
+  tool;
 - you want components that any page or framework renders as standard elements;
 - you want UI components, a local store and a router from one project;
 - coding agents write your code and people review it;
@@ -91,6 +93,10 @@ Pick something else when:
 
 [Compared with Lit, Solid and Preact Signals](https://docs.statebloom.dev/comparison/) gives the
 reasons for each.
+
+StateBloom has no server rendering because the applications it is made for sit behind a login and
+already run in the browser
+([client-rendered islands](https://docs.statebloom.dev/coming-from-react/#no-ssr)).
 
 ## Packages
 

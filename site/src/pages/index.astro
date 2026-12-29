@@ -104,6 +104,7 @@ const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.h
   <h2>Is StateBloom right for you?</h2>
   <p>Use StateBloom when:</p>
   <ul>
+    <li>your application runs in the browser behind a login: a dashboard, an admin console or an internal tool;</li>
     <li>you want components that any page or framework renders as standard elements;</li>
     <li>you want UI components, a local store and a router from one project;</li>
     <li>coding agents write your code and people review it;</li>
@@ -119,6 +120,13 @@ const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.h
   </ul>
   <p>
     <a href="/comparison/">Compared with Lit, Solid and Preact Signals</a> gives the reasons for each.
+    The same page sets the components beside <a href="/comparison/#component-libraries">component
+    libraries</a>, the store beside <a href="/comparison/#sync-engines">sync engines</a> and the whole
+    set beside <a href="/comparison/#remix">Remix</a>.
+  </p>
+  <p>
+    StateBloom has no server rendering because the applications it is made for sit behind a login and
+    already run in the browser (<a href="/coming-from-react/#no-ssr">client-rendered islands</a>).
   </p>
 
   <style>
