@@ -404,6 +404,27 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     expect(activates).toEqual([3]);
   });
 
+  it('opens the row once for a press with no pointerdown, as Safari sends after a text drag', () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    // The recorded sequence: the press on selected text, then the click after the drag.
+    const send = (type: string, rank: number): void => {
+      const Kind = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+      rowHost(rank).dispatchEvent(
+        new Kind(type, { bubbles: true, button: 0, detail: 1, pointerId: 1 } as PointerEventInit)
+      );
+    };
+    send('pointerdown', 1);
+    send('mousedown', 1);
+    for (const type of ['mousedown', 'pointerup', 'mouseup', 'click']) send(type, 2);
+
+    expect(activates).toEqual([2]);
+    expect(list.selectedRank).toBe(2);
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) send(type, 3);
+    expect(activates).toEqual([2, 3]);
+  });
+
   it('a pen contact behaves like touch: activates on pointerup, not after pointercancel', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });

@@ -484,4 +484,24 @@ describe('Table — a mouse press opens its row only on release over it', () => 
     await userEvent.click(row(2));
     expect(activates).toEqual([2]);
   });
+
+  it('opens the row of the first click after selected text was dragged', async () => {
+    const activates: number[] = [];
+    const table = mount({ onActivate: (rank) => activates.push(rank) });
+    table.apply(reset(0, mkRows(0, 3), 3));
+    const row = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
+
+    await userEvent.dragAndDrop(row(0), row(2));
+    // WebKit on macOS drags selected text only when the press on it is held, so this blocks the page during it.
+    const hold = (): void => {
+      const end = performance.now() + 400;
+      while (performance.now() < end);
+    };
+    addEventListener('pointerdown', hold, { capture: true, once: true });
+    await userEvent.dragAndDrop(row(1), headerRow());
+    removeEventListener('pointerdown', hold, { capture: true });
+    expect(activates).toEqual([]);
+    await userEvent.click(row(2));
+    expect(activates).toEqual([2]);
+  });
 });

@@ -268,6 +268,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   container.addEventListener('focus', onFocus);
   container.addEventListener('keyup', onPreviewEnd);
   container.addEventListener('blur', onPreviewEnd);
+  container.addEventListener('pointerdown', pointer.notePointerDown, true);
+  container.addEventListener('mousedown', pointer.handleMouseDown, true);
   container.addEventListener('pointerdown', pointer.handlePointerDown);
   container.addEventListener('click', pointer.handleClick);
   container.addEventListener('dblclick', onDoubleClick);
@@ -369,6 +371,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       container.removeEventListener('focus', onFocus);
       container.removeEventListener('keyup', onPreviewEnd);
       container.removeEventListener('blur', onPreviewEnd);
+      container.removeEventListener('pointerdown', pointer.notePointerDown, true);
+      container.removeEventListener('mousedown', pointer.handleMouseDown, true);
       container.removeEventListener('pointerdown', pointer.handlePointerDown);
       container.removeEventListener('click', pointer.handleClick);
       container.removeEventListener('dblclick', onDoubleClick);

@@ -399,7 +399,11 @@ export interface PointerInput {
   /** Drops a pending press and its gesture listeners without activating anything. */
   cancel(): void;
   readonly handleClick: (e: MouseEvent) => void;
+  /** Listens in the capture phase, as {@link PointerInput.notePointerDown} does. */
+  readonly handleMouseDown: () => void;
   readonly handlePointerDown: (e: PointerEvent) => void;
+  /** Listens in the capture phase, so that a cell which stops the event is still seen. */
+  readonly notePointerDown: () => void;
 }
 
 /** A pointer held down on a row, waiting for its `pointerup` to become a press. */
@@ -618,15 +622,33 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     doc.addEventListener('pointercancel', onCancel, true);
   };
 
-  // A `click` with no press behind it (`detail` 0): `row.click()`, or assistive technology that
-  // sends no pointer events. It acts as a tap, and a real press has `detail` > 0, so it never acts
-  // twice.
+  // WebKit on macOS (Safari 27.3.1) sends no `pointerdown` for the first press after a drag of
+  // selected text: only `mousedown`, `pointerup`, `mouseup` and `click` (#965).
+  let pointerDownSeen = false;
+  let unannounced = false;
+
+  const notePointerDown = (): void => {
+    pointerDownSeen = true;
+  };
+
+  const handleMouseDown = (): void => {
+    unannounced = !pointerDownSeen;
+    pointerDownSeen = false;
+    // The press that started the text drag got no `pointerup` and may still be pending.
+    if (unannounced) cancel();
+  };
+
+  // A `click` with no press behind it: one with `detail` 0 (`row.click()`, or assistive technology
+  // that sends no pointer events), or one whose press had no `pointerdown`. It acts as a tap. Every
+  // other click follows a press that `pointerup` handles, so no click acts twice. A mouse released
+  // on another row clicks their common ancestor, which is no row.
   const handleClick = (e: MouseEvent): void => {
-    if (e.detail !== 0) return;
+    if (e.detail && !unannounced) return;
     const rank = targetRank(s, e);
     if (rank === null) return;
     tapRow({
-      columnKey: editableCellAt(s, e.target)?.key ?? null,
+      // A mouse click selects and opens, and edits nothing.
+      columnKey: e.detail ? null : (editableCellAt(s, e.target)?.key ?? null),
       rank,
       ctrlKey: e.ctrlKey,
       metaKey: e.metaKey,
@@ -634,5 +656,5 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     });
   };
 
-  return { handleClick, handlePointerDown, cancel };
+  return { handleClick, handleMouseDown, handlePointerDown, notePointerDown, cancel };
 }
