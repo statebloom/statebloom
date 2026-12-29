@@ -3,7 +3,8 @@
 //   1. refuses while the starter would be left behind (scripts/statebloom-guards/starter-release.mjs);
 //   2. `changeset version`;
 //   3. moves each range of the two template package.json files that no longer accepts the version
-//      of its package to `^<version>`;
+//      of its package to `^<version>`, and each exact pin of a package in a template file to its
+//      version;
 //   4. updates pnpm-lock.yaml for the new ranges;
 //   5. builds `create-statebloom` and what it builds from, so `template/vendor/` holds the bundle
 //      of the new versions (a publish builds it again in `prepack`).
@@ -15,6 +16,7 @@ import { readWorkspaceManifests } from './lib/statebloom-publish.mjs';
 import {
   readTemplates,
   STARTER,
+  stalePins,
   staleRanges,
   starterReleaseFindings,
 } from './statebloom-guards/starter-release.mjs';
@@ -27,9 +29,15 @@ function run(args) {
   if (result.status !== 0) throw new Error(`\`pnpm ${args.join(' ')}\` failed.`);
 }
 
-function moveTemplateRanges() {
+function moveTemplateVersions() {
+  const workspace = readWorkspaceManifests(repoRoot);
+  for (const { path, moved } of stalePins(repoRoot, workspace)) {
+    writeFileSync(join(repoRoot, path), moved);
+    console.log(`[version] ${path}: moved the pinned versions`);
+  }
+  // Read after the pins: a package.json may hold both.
   const templates = readTemplates(repoRoot);
-  const stale = staleRanges(readWorkspaceManifests(repoRoot), templates);
+  const stale = staleRanges(workspace, templates);
   for (const { path, manifest } of templates) {
     const moved = stale.filter((entry) => entry.path === path);
     if (moved.length === 0) continue;
@@ -45,7 +53,7 @@ if (findings.length > 0) {
   process.exit(1);
 }
 run(['changeset', 'version']);
-moveTemplateRanges();
+moveTemplateVersions();
 // A new peer range on a workspace package leaves the lockfile behind, and CI installs it frozen.
 run(['install', '--no-frozen-lockfile']);
 run(['--filter', `${STARTER}...`, 'run', 'build']);

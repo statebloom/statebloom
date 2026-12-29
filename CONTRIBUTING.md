@@ -415,9 +415,10 @@ needs one in every release of a package a new project gets: `@statebloom/view`, 
 carries a built copy of, every package its two template `package.json` files name, and what those
 depend on. `pnpm run check:starter-release`, run by CI, `pnpm check` and `pnpm release`, fails
 while such a changeset is pending and none is for `create-statebloom`, or while a template range
-does not accept the version of its package. `pnpm run version-packages` runs that check, then
-`changeset version`, moves the template ranges to the new versions, updates `pnpm-lock.yaml` and builds the bundle; commit
-the template manifests and the lockfile with the version bumps.
+does not accept the version of its package or a template file pins another one (the CDN address in
+the template README). `pnpm run version-packages` runs that check, then
+`changeset version`, moves the template ranges and pins to the new versions, updates `pnpm-lock.yaml` and builds the bundle; commit
+the template files and the lockfile with the version bumps.
 
 The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
 commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark

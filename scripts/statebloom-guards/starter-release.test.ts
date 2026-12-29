@@ -20,7 +20,7 @@ let count = 0;
  * Runs the guard over a tree where `view` bundles `observe`, the template pins `view`, and
  * `boundaries` reaches no new project.
  */
-function guard(changesets: string[], viewVersion = '0.1.0') {
+function guard(changesets: string[], viewVersion = '0.1.0', readme = '') {
   count += 1;
   const root = join(scratch, `${count}`);
   const write = (path: string, text: string): void => {
@@ -40,6 +40,7 @@ function guard(changesets: string[], viewVersion = '0.1.0') {
   manifest('create-statebloom', { name: 'create-statebloom', version: '0.1.0' });
   manifest('create-statebloom/template', { dependencies: { '@statebloom/view': '^0.1.0' } });
   manifest('create-statebloom/template-app', {});
+  write('packages/create-statebloom/template/README.md', readme);
   write('.changeset/README.md', '# Changesets\n');
   changesets.forEach((front, index) => {
     write(`.changeset/change-${index}.md`, `---\n${front}\n---\n\nA change.\n`);
@@ -75,6 +76,14 @@ describe('starter-release', () => {
     const result = guard([], '0.2.0');
     expect(result.status, result.out).toBe(1);
     expect(result.out).toContain('^0.1.0, which does not accept 0.2.0');
+  });
+
+  it('fails on a file of a template that pins another version', () => {
+    const address = 'https://esm.sh/@statebloom/view@0.1.0?dev';
+    expect(guard([], '0.1.0', address).status).toBe(0);
+    const result = guard([], '0.1.1', address);
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain('README.md pins @statebloom/view@0.1.0');
   });
 
   it('reads a caret range as npm does', () => {

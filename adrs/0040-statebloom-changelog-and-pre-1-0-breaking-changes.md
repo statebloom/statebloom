@@ -124,8 +124,8 @@ Alternatives:
 - **Versions stay independent, and the starter is released with what it carries.** `create-statebloom`
   carries a built copy of `view` and names StateBloom packages in its two template `package.json` files. A
   release of any of those, or of what they depend on, needs a changeset of `create-statebloom`, and
-  its template ranges have to accept the new versions (`check:starter-release`; `version-packages`
-  moves the ranges). One `fixed` version for the starter and everything it names was rejected: a
+  its template ranges have to accept the new versions and its exact pins name them (`check:starter-release`;
+  `version-packages` moves both). One `fixed` version for the starter and everything it names was rejected: a
   breaking store change would move `view` and `ui` to a new minor as well, so an application that
   uses only elements would have to change its ranges, and 1.0 could not be declared per package.
 - **What a version persists or exchanges is never a call-site change.** A change to data a package

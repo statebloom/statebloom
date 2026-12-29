@@ -10,13 +10,15 @@
 // releases one of them. The guard fails when
 //   - such a changeset is pending and none is pending for `create-statebloom`. Remedy: `pnpm
 //     changeset`, pick `create-statebloom`;
-//   - a range of a template package.json does not accept the workspace's version of the package.
-//     Remedy: `pnpm run version-packages`, which runs `changeset version` and then moves the ranges.
+//   - a range of a template package.json does not accept the workspace's version of the package, or
+//     a file of a template pins another version of it (`<name>@1.2.3`, as the CDN address in the
+//     README does). Remedy: `pnpm run version-packages`, which runs `changeset version` and then moves
+//     both.
 //
 // Usage: node scripts/statebloom-guards/starter-release.mjs [--root <dir>]
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { readWorkspaceManifests } from '../lib/statebloom-publish.mjs';
@@ -26,10 +28,13 @@ export const STARTER = 'create-statebloom';
 /** The package the scaffold carries a built copy of, besides the ones its manifests name. */
 const VENDORED = '@statebloom/view';
 
-const TEMPLATE_MANIFESTS = [
-  'packages/create-statebloom/template/package.json',
-  'packages/create-statebloom/template-app/package.json',
+const TEMPLATE_DIRS = [
+  'packages/create-statebloom/template',
+  'packages/create-statebloom/template-app',
 ];
+
+/** A package name with an exact version after it, as a CDN address has it. */
+const PIN = /(@[a-z0-9-]+\/[a-z0-9-]+|[a-z0-9-]+)@(\d+\.\d+\.\d+)/g;
 
 export const RANGE_FIELDS = ['dependencies', 'devDependencies'];
 
@@ -44,10 +49,10 @@ export const RANGE_FIELDS = ['dependencies', 'devDependencies'];
  * @returns {Template[]}
  */
 export function readTemplates(root) {
-  return TEMPLATE_MANIFESTS.map((path) => ({
-    path,
-    manifest: JSON.parse(readFileSync(join(root, path), 'utf8')),
-  }));
+  return TEMPLATE_DIRS.map((dir) => {
+    const path = `${dir}/package.json`;
+    return { path, manifest: JSON.parse(readFileSync(join(root, path), 'utf8')) };
+  });
 }
 
 /**
@@ -142,6 +147,30 @@ export function staleRanges(workspace, templates) {
 }
 
 /**
+ * The files of the templates that pin a version of a workspace package other than the workspace's,
+ * each with its text moved to that version. `vendor/` is left out: the build writes it.
+ *
+ * @param {string} root
+ * @param {Workspace} workspace
+ */
+export function stalePins(root, workspace) {
+  return TEMPLATE_DIRS.flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true, withFileTypes: true }).flatMap((entry) => {
+      const path = relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+      if (!entry.isFile() || /\/(node_modules|vendor)\//.test(path)) return [];
+      const pins = [];
+      const moved = readFileSync(join(root, path), 'utf8').replaceAll(PIN, (pin, name, pinned) => {
+        const version = workspace.get(name)?.manifest.version;
+        if (version === undefined || version === pinned) return pin;
+        pins.push({ name, pinned, version });
+        return `${name}@${version}`;
+      });
+      return pins.length === 0 ? [] : [{ path, pins, moved }];
+    })
+  );
+}
+
+/**
  * The released starter packages, when the pending changesets release one of them and not the
  * starter.
  *
@@ -172,6 +201,14 @@ export function starterReleaseFindings(root) {
       `${path} \`${field}\` has ${name} at ${range}, which does not accept ${version}. ` +
       'Run `pnpm run version-packages`, or set the range.'
   );
+  for (const { path, pins } of stalePins(root, workspace)) {
+    for (const { name, pinned, version } of pins) {
+      findings.push(
+        `${path} pins ${name}@${pinned}, and the workspace has ${version}. ` +
+          'Run `pnpm run version-packages`, or set the pin.'
+      );
+    }
+  }
   const missing = missingStarterChangeset(workspace, templates, readChangesets(root));
   if (missing.length > 0) {
     const names = [...new Set(missing.map(({ name }) => name))].sort();
