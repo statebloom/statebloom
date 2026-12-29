@@ -477,7 +477,7 @@ tokens" below).
 became of your brand color. It runs with Node alone.
 
 ```bash
-npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
+npx --no -- statebloom-theme brand.json --accent color.brand.primary --out src/theme.css
 ```
 
 Load the file after `styles.css`, or after `tokens.css` in a Tailwind build. It sets only the tokens that

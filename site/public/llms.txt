@@ -65,7 +65,7 @@ today.
 - [Components](https://docs.statebloom.dev/components/): the ready-made components of `@statebloom/ui` and `@statebloom/view`, one page each with a live demo in eight themes.
 - [Theming & Tokens](https://docs.statebloom.dev/theming/): human framing around the token reference above (the theme switcher as a live demo).
 - [From a brand to an app](https://docs.statebloom.dev/brand-to-app/): step by step from a brand color, font and corner radius to a new app that wears them, with density and one card of your own.
-- [A theme from your brand](https://docs.statebloom.dev/brand-theme/): `npx --no statebloom-theme brand.json --accent color.brand.primary` (from `@statebloom/ui`) writes a theme for all four modes from DTCG design tokens and reports the contrast of the brand color.
+- [A theme from your brand](https://docs.statebloom.dev/brand-theme/): `npx --no -- statebloom-theme brand.json --accent color.brand.primary` (from `@statebloom/ui`) writes a theme for all four modes from DTCG design tokens and reports the contrast of the brand color.
 - [Overriding & Extending Styles](https://docs.statebloom.dev/overrides/): human framing around the override contract above.
 - [llms-full.txt](https://docs.statebloom.dev/llms-full.txt): the text of every page listed above in one file, written by the site build, for readers who would rather read once than follow each link.
 

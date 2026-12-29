@@ -473,13 +473,13 @@ async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
     return skipped('typecheck', '', 'TypeScript is not installed (npm install -D typescript)');
   const compile = (...args: string[]) =>
     run(root, { ...tsc, args: [...tsc.args, ...args] }, timeoutMs);
-  let rerun = 'npx --no tsc --noEmit';
+  let rerun = 'npx --no -- tsc --noEmit';
   let result = await compile('--noEmit', '--pretty', 'false');
   if (result.status === 0 && result.incomplete === undefined) {
     const config = await compile('--showConfig');
     if (config.status !== 0 || config.incomplete !== undefined) result = config;
     else if (onlyReferences(config.stdout)) {
-      rerun = 'npx --no tsc -b --noEmit';
+      rerun = 'npx --no -- tsc -b --noEmit';
       // `-b` is accepted only as the first argument.
       result = await compile('-b', '--noEmit', '--pretty', 'false');
     }
@@ -822,7 +822,7 @@ async function browser(
   lookup: HelpLookup,
   timeoutMs: number
 ): Promise<RungResult> {
-  const rerun = 'npx --no statebloom-verify --browser';
+  const rerun = 'npx --no -- statebloom-verify --browser';
   if (!requested) {
     return skipped(
       'browser',
