@@ -9,5 +9,3 @@ sentence; a deprecation starts with **Deprecated:** and names the replacement
 ## 0.1.0
 
 First published version. No earlier version was published, so there is nothing to migrate from.
-
-The worker store of `@statebloom/store` is experimental: [what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental). `createLocalStore` is not.

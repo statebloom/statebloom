@@ -16,28 +16,6 @@ Script on your origin can read the store. The
 [threat model](https://docs.statebloom.dev/security/#local-data) says what is protected, what is not,
 and what your server has to do.
 
-## The worker store is experimental
-
-`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction, the store core of
-`@statebloom/store/worker` and everything in `@statebloom/store/internal` are experimental. `createLocalStore` is not: it has no worker
-and no protocol.
-
-Any release may change:
-
-- the messages between the page and its worker;
-- `StoreCore`;
-- `IntentPersistence`;
-- the columns of the `intents` table.
-
-An application whose worker is written as in "A store worker" reads and writes none of these. The names it
-imports, from `@statebloom/store` and `@statebloom/store/worker`, change only with a changelog entry that
-says what to do ([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)). Names in
-`@statebloom/store/internal` may change in any release.
-
-An upgrade never meets old data, because every load starts with an empty store.
-
-This notice goes after one release that changes none of these.
-
 ## What the store keeps, and how long
 
 `createStore` opens a database in memory, in a worker of the page. Every tab has a store of its own.
@@ -55,11 +33,11 @@ This notice goes after one release that changes none of these.
 
 ## Three entry points
 
-| Entry point                  | For                                                                                                                                                                                             | Stability                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Curated public API. Its worker store is experimental; `createLocalStore` is not.        |
-| `@statebloom/store/worker`   | The module of a store worker, beside the root entry: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.                                                                   | Curated public API, for the experimental worker store.                                  |
-| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project eviction, the sync-state feed, tracing.                                 | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4). |
+| Entry point                  | For                                                                                                                                                                                              | Stability                                                                                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handles, sync. | Curated public API: a name changes with a changelog entry ([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)). See [Maturity](#maturity). |
+| `@statebloom/store/worker`   | The module of a store worker, beside the root entry: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.                                                                    | The same.                                                                                                                                                                |
+| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project eviction, the sync-state feed, tracing.                                  | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4).                                                                                  |
 
 A name is on one entry. A worker that runs the default store core imports nothing from `/internal`.
 
@@ -1285,6 +1263,26 @@ turns it off.
   showing until a `delete` for it arrives, its workspace is evicted or the store closes. A create the
   server confirmed just before the `reset` arrived but wrote after the snapshot was taken is collected at
   the marker and shows again when its row arrives.
+
+## Maturity
+
+Pre-publish. Package name `@statebloom/store`, version `0.1.0`, `private: true`: it is not published to any
+registry.
+
+- **Tests.** `pnpm --filter @statebloom/store test` runs the suites of the package: the write path, sync,
+  eviction and the store core over a real PGlite database, the history of `createLocalStore` under random
+  sequences of writes, and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
+  [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three
+  browsers.
+- **Use.** No application outside this project has adopted it, and the API has not been through a public
+  breaking-change cycle. What the page and its worker say to each other and the columns of the `intents` table
+  are no interface: any release may change them. An application whose worker is written as in "A store
+  worker" reads neither.
+- **How long data lasts.** The store is online-first ([ADR-0042](../../adrs/0042-online-first-store.md)). It
+  is in memory, and nothing survives a reload: the store starts empty and syncs again from your server.
+- **A write the server has not answered** is kept and sent again while the page is open, and is lost when the
+  page closes or reloads. The browser asks the user first, and it does not do so in every case: see
+  [When the user leaves with unsaved writes](#when-the-user-leaves-with-unsaved-writes).
 
 ## What this package does _not_ do
 

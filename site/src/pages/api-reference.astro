@@ -1,6 +1,5 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
-import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 // One line per package, linking to that package's generated reference (src/pages/api/<slug>.md,
 // from scripts/gen-api-reference.mjs). A package's page lists its other entry points and, when its
@@ -82,10 +81,6 @@ const packages = [
       ))
     }
   </ul>
-  <p>
-    The worker store of <code>@statebloom/store</code> is experimental:
-    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
-  </p>
   <p>
     <code>create-statebloom</code> and <code>statebloom-lint-preset</code> have no page: the first is
     a command-line scaffolder with no importable API, and the second exports one oxlint

@@ -5,10 +5,6 @@ tasks you can filter and sort, a dialog that edits one, a save that takes time a
 page, and a theme the user chooses. It uses ready-made components, a router and a local store, and it
 has no sign-in and no real server.
 
-The worker store of `@statebloom/store` is experimental:
-[what may change](https://github.com/statebloom/statebloom/blob/main/packages/store/README.md#the-worker-store-is-experimental).
-This app uses `createLocalStore`, which is not.
-
 ## Run it
 
 ```bash

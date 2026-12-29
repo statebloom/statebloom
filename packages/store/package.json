@@ -1,7 +1,7 @@
 {
   "name": "@statebloom/store",
   "version": "0.1.0",
-  "description": "The data store of StateBloom: an in-memory intent-log store, and an experimental worker store on PGlite that syncs to your server.",
+  "description": "The data store of StateBloom: an in-memory intent-log store, and an in-memory store in a worker, on PGlite, that syncs with your server.",
   "files": [
     "dist",
     "API.md",
