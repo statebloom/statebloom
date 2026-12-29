@@ -94,10 +94,3 @@ export const RenameTitle = defineView({
           </p>
         `,
 });
-
-// `<sb-rename-title>` for TypeScript and the template diagnostics; see hello-counter.ts.
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-rename-title': HTMLElement;
-  }
-}

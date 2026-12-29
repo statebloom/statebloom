@@ -1,0 +1,13 @@
+{
+  "id": "statebloom-template-check",
+  "name": "StateBloom template check",
+  "programArgs": {
+    "default": "node \"$PROJECT_DIR$/node_modules/@statebloom/template-check/bin/statebloom-template-check.mjs\" --lsp"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": { "name": "TypeScript", "patterns": ["*.ts"] },
+      "languageId": "typescript"
+    }
+  ]
+}

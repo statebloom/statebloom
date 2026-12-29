@@ -53,8 +53,8 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
     <li>
       <code>mount(tag)</code> creates the element, appends it to <code>document.body</code> and
       returns <code>{'{'} el, unmount {'}'}</code>. <code>el</code> has the type
-      <code>HTMLElementTagNameMap</code> gives the tag, so declaring your element there, as the
-      scaffold's components do, types it. <code>mount(Class)</code> mounts an instance of a
+      <code>HTMLElementTagNameMap</code> gives the tag, and <code>HTMLElement</code> for a tag that is
+      not in it. <code>mount(Class)</code> mounts an instance of a
       registered class with the class's type, and <code>mountElement(el)</code> mounts an element
       you built.
     </li>

@@ -21,7 +21,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 /** Every `run:` command of the workflow, a folded (`>-`) block joined into one line. */
 function runCommands(text: string): string[] {
   const lines = text.split('\n');
-  const commands = [];
+  const commands: string[] = [];
   for (const [index, line] of lines.entries()) {
     const match = /^(\s*)(?:- )?run: (.*)$/.exec(line);
     if (!match) continue;
@@ -29,7 +29,7 @@ function runCommands(text: string): string[] {
       commands.push(match[2]);
       continue;
     }
-    const block = [];
+    const block: string[] = [];
     for (const next of lines.slice(index + 1)) {
       if (next.trim() !== '' && next.length - next.trimStart().length <= match[1].length) break;
       block.push(next.trim());

@@ -13,6 +13,7 @@ function run(...args) {
   if (status !== 0) process.exit(status ?? 1);
 }
 
+/** @type {string | null} */
 let base = null;
 try {
   base = git('merge-base', 'origin/main', 'HEAD');

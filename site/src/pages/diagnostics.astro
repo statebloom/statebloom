@@ -384,7 +384,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     A StateBloom signal is a callable reactive cell: <code>count()</code> reads its value (and
     subscribes when read inside an <a href="/glossary/#effect">effect</a> or <a href="/glossary/#computed">computed</a>), and <code>count.set(v)</code> writes it. If
     you are used to React, Vue or Svelte, you may write <code>{'${count}'}</code> in an
-    <code>html</code> template. That inserts the signal function without reading its value, and TypeScript does not
+    <code>html</code> template. That inserts the signal function without reading its value, and <code>tsc</code> does not
     report it, because a template interpolation accepts almost any type.
   </p>
   <CodeBlock lang="ts" code={bareSignal} />
@@ -403,7 +403,10 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     The lint rule <code>bare-signal-read</code> (error) reports the same mistake before the code runs,
     when the interpolated name is declared from <code>signal()</code> or <code>computed()</code> in an
     enclosing scope or in a <code>defineView</code> <code>state</code> object. A signal that reaches
-    the template any other way is left to the runtime check.
+    the template any other way, such as an import or a prop, is reported by
+    <code>statebloom-template-check</code>, which reads the types: see
+    <a href="/editor-support/">Editor support</a>. A project created with <code>create-statebloom</code>
+    runs both in <code>npm run lint</code>.
   </p>
 
   <h3 id="inert-key-attribute"><span id="SB202"></span>Inert <code>key=</code> attribute in an <code>html</code> template <code class="diag-code">{codeOf('inert-key-attribute')}</code></h3>

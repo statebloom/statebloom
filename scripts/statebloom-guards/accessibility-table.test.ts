@@ -109,7 +109,7 @@ describe('the table of accessibility features', () => {
       ...sources,
       checkExceptions: [{ check: 'target-size', issue: 56, section: 'badge' }],
     };
-    expect(statuses(evidenceOf(), excepted)['Target size']).toBe(
+    expect(statuses(evidenceOf(), excepted as never)['Target size']).toBe(
       `tested with open bugs ${bug(56)}`
     );
   });

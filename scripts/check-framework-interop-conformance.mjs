@@ -111,6 +111,7 @@ function runInherit(cmd, args, cwd) {
   }
 }
 
+/** @returns {Promise<import('node:http').Server>} */
 function startStaticServer(serverRoot) {
   return new Promise((resolvePromise, reject) => {
     const server = createServer((req, res) => {
@@ -134,9 +135,11 @@ function startStaticServer(serverRoot) {
 }
 
 function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => (error ? reject(error) : resolvePromise()));
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolvePromise, reject) => {
+      server.close((error) => (error ? reject(error) : resolvePromise()));
+    })
+  );
 }
 
 /**
@@ -251,7 +254,9 @@ async function main() {
     process.exit(2);
   }
   const engines = ENGINES.filter(({ name }) => wanted.includes(name));
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const engineResults = [];
   try {

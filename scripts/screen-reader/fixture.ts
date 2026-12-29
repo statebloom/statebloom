@@ -32,7 +32,7 @@ const CASES: Record<string, () => TemplateResult> = {
           ? emptyState({
               announce: true,
               description: 'No members match the filter.',
-              title: 'No matches',
+              heading: 'No matches',
             })
           : html`<p>Three members (${count})</p>`,
         host
@@ -92,7 +92,7 @@ const CASES: Record<string, () => TemplateResult> = {
         actions: [
           {
             label: 'Apply',
-            onSelect: () => toast.error('Could not apply the change.', { duration: 60_000 }),
+            onSelect: () => void toast.error('Could not apply the change.', { duration: 60_000 }),
           },
         ],
         onClose: () => handle.destroy(),

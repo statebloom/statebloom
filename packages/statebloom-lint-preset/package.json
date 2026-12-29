@@ -12,10 +12,7 @@
   "engines": {
     "node": "^22.18 || ^24 || >=26"
   },
-  "description": "oxlint config, a type check of html`` templates (`statebloom-templates`) and an ast-grep rule pack for StateBloom's view-layer authoring patterns (MountHost composition, custom-element registration safety, no-`any`) and its runtime-only footguns (bare signal reads, inert `key=`, signal polling, hand-built overlays, `any` on store data), each footgun rule tagged with its SB diagnostic code.",
-  "bin": {
-    "statebloom-templates": "./bin/statebloom-templates.mjs"
-  },
+  "description": "oxlint config and an ast-grep rule pack for StateBloom's view-layer authoring patterns (MountHost composition, custom-element registration safety, no-`any`) and its runtime-only footguns (bare signal reads, inert `key=`, signal polling, hand-built overlays, `any` on store data), each footgun rule tagged with its SB diagnostic code.",
   "exports": {
     "./oxlint/preset.js": {
       "types": "./dist/oxlint/preset.d.ts",
@@ -30,14 +27,10 @@
   },
   "peerDependencies": {
     "@ast-grep/cli": ">=0.51.3",
-    "oxlint": "^1.57.0",
-    "typescript": ">=6.0.0"
+    "oxlint": "^1.57.0"
   },
   "peerDependenciesMeta": {
     "@ast-grep/cli": {
-      "optional": true
-    },
-    "typescript": {
       "optional": true
     }
   },
@@ -49,7 +42,6 @@
     "dist",
     "oxlint",
     "bin",
-    "templates",
     "rules",
     "sgconfig.yml",
     "LICENSE",

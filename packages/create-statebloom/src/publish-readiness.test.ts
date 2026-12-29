@@ -66,6 +66,7 @@ const HOSTED_DOMAIN =
 const THIRD_PARTY_HOSTS: Record<string, string> = {
   'ast-grep.github.io':
     'ast-grep runs the lint preset rules; the scaffold README and diagnostics page link its docs.',
+  'microsoft.github.io': 'The Language Server Protocol, which the template check speaks.',
 };
 const STATEBLOOM_HOST = /https?:\/\/([a-z0-9.-]*statebloom[a-z0-9.-]*)/gi;
 const GITHUB_LINK = /(?:github\.com|raw\.githubusercontent\.com)[/:]([\w.-]+)(?:\/([\w.-]+))?/gi;

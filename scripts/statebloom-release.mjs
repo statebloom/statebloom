@@ -183,7 +183,7 @@ function main() {
   // Step 2 passed, so every name in PUBLIC_PACKAGES has a workspace package.
   const failed = [];
   for (const name of PUBLIC_PACKAGES) {
-    const dir = workspace.get(name).dir;
+    const dir = workspace.get(name)?.dir;
     if (!run('pnpm', PUBLISH_DRY_RUN_ARGS, publishEnv, dir)) failed.push(name);
   }
   if (failed.length > 0) {

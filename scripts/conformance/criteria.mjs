@@ -118,5 +118,5 @@ export const TOUCH_PLATFORMS = ['iOS', 'Android'];
 /** The screen readers every section is driven with, and the browser each reads. */
 export const READERS = TECHNOLOGIES.filter(({ required }) => required).flatMap(
   ({ browsers, platforms: [platform], tools: [tool] }) =>
-    browsers.map((browser) => ({ browser, platform, tool }))
+    (browsers ?? []).map((browser) => ({ browser, platform, tool }))
 );

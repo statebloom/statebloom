@@ -36,9 +36,9 @@ export function unusable(results) {
     const stats = statistics(results, SUBJECT, id);
     if (stats === undefined || stats.rounds < MIN_ROUNDS) {
       problems.push(`${id}: ${stats?.rounds ?? 0} rounds; at least ${MIN_ROUNDS} are needed`);
-    } else if (stats.noise > MAX_NOISE) {
+    } else if ((stats.noise ?? 0) > MAX_NOISE) {
       problems.push(
-        `${id}: rounds differ by ${(stats.noise * 100).toFixed(1)}%; above ${MAX_NOISE * 100}% the machine was not quiet`
+        `${id}: rounds differ by ${((stats.noise ?? 0) * 100).toFixed(1)}%; above ${MAX_NOISE * 100}% the machine was not quiet`
       );
     }
   }
@@ -69,8 +69,8 @@ export function incomparable(baseline, candidate) {
  */
 export function compareTiming(baseline, candidate) {
   return SUITES[baseline.suite].gated.map((id) => {
-    const was = statistics(baseline, SUBJECT, id);
-    const is = statistics(candidate, SUBJECT, id);
+    const was = /** @type {any} */ (statistics(baseline, SUBJECT, id));
+    const is = /** @type {any} */ (statistics(candidate, SUBJECT, id));
     const tolerance = Math.max(DEVIATIONS * was.noise, MIN_TOLERANCE);
     const change = is.median / was.median - 1;
     return {

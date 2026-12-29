@@ -66,7 +66,7 @@ export function publishedValues(results) {
       values[`benchmark.${id}.${library}`] = FORMAT[unit](median);
     }
   }
-  const compared = { ...verdict.metrics, ...verdict.operations.byOperation };
+  const compared = { ...verdict?.metrics, ...verdict?.operations.byOperation };
   for (const [name, { ratio }] of Object.entries(compared)) {
     values[`benchmark.${name}.vs-median`] = `${ratio.toFixed(2)}x`;
   }

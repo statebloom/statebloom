@@ -284,7 +284,7 @@ than leaving the page in a broken state.
 
 `npm run verify` runs `statebloom-verify` from `@statebloom/testing`. It checks the project in this
 order and stops at the first step that finds a problem: `tsc`, template diagnostics
-(`statebloom-templates`), lint (`oxlint` and the StateBloom ast-grep rules), a boot of `index.html` in
+(`statebloom-template-check`), lint (`oxlint` and the StateBloom ast-grep rules), a boot of `index.html` in
 happy-dom, then accessibility (an axe scan of the booted page and every `*.a11y.test.ts`). The boot
 fails on an error thrown while the app starts, on `console.error`, on any coded diagnostic such as
 `[SB203]`, and on a custom element in the page that nothing registered. Each problem is printed with
@@ -302,18 +302,18 @@ Playwright, with the same console checks and an axe scan that includes contrast.
 
 TypeScript checks your `.ts` code but never looks inside an `` html`...` `` template, so a typo'd
 attribute, a misspelled event or a wrong-typed binding in markup compiles without complaint. This
-scaffold adds template diagnostics for that gap: `statebloom-templates`, from
-`statebloom-lint-preset`. It copies your project to a temporary directory, writes every tag and
+scaffold adds template diagnostics for that gap: `statebloom-template-check`, from
+`@statebloom/template-check`. It copies your project to a temporary directory, writes every tag and
 binding of a template there as a typed expression, and runs this project's own `tsc` on the copy. So a
 template is judged by the same types as the rest of your code, under the TypeScript version you
 install.
 
-**CI and the command line.** `npm run lint` runs `oxlint`, then `statebloom-templates`, then
+**CI and the command line.** `npm run lint` runs `oxlint`, then `statebloom-template-check`, then
 `ast-grep scan src`, and exits non-zero on any template error or StateBloom lint error.
-`npx --no statebloom-templates` runs the template check alone.
+`npx --no statebloom-template-check` runs the template check alone, and prints JSON with `--json`.
 
 A finding is printed as `file(line,column): error <rule>: <message>`. To keep a line the check reports
-on purpose, put a comment with `statebloom-templates-ignore` on the line above it or above the
+on purpose, put a comment with `statebloom-template-check-ignore` on the line above it or above the
 template.
 
 **The StateBloom lint rules.** The last step runs the [ast-grep](https://ast-grep.github.io/) rules
@@ -340,41 +340,43 @@ the scan; a warning is advice. To keep a line a rule flags on purpose, put
 `// ast-grep-ignore: <rule-id>` on the line above it. With pnpm, `pnpm-workspace.yaml` allows
 `@ast-grep/cli`'s install script, which pnpm 11 otherwise refuses.
 
-**VS Code.** Run the task **Check templates** (_Tasks: Run Task_). `.vscode/tasks.json` puts the
-findings into the Problems panel, each linked to its place in the template. They do not appear while you
-type: TypeScript 7 has no plugin that can look into a template.
+**VS Code.** The findings appear in the template while you type, once you install the extension this project
+brings along: open the Extensions view, find **StateBloom template check** under **Recommended**, and
+choose **Install Workspace Extension**. Its source is in `.vscode/extensions/statebloom-template-check`. VS
+Code runs it only in a folder you trust. Without it, the task **Check templates** (_Tasks: Run Task_) puts
+the findings into the Problems panel when you run it.
 
-**Other editors.** The output has the form `tsc` uses, so an editor that reads `tsc` errors from a
-command can read these. JetBrains IDEs also complete StateBloom's own elements from the `web-types.json`
-the packages ship.
+**JetBrains IDEs.** Install the free plugin [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) and
+trust the project. LSP4IJ reads `.lsp4ij/lsp/statebloom-template-check/template.json` and shows the
+findings while you type. It needs `node` on your `PATH`. JetBrains IDEs also complete StateBloom's own
+elements from the `web-types.json` the packages ship.
+
+**Other editors.** `npx --no statebloom-template-check --lsp` is a language server for the TypeScript files
+of this project. The output of the command without `--lsp` has the form `tsc` uses, for an editor that
+reads errors from a command.
 
 ### What each layer catches
 
-| Layer                                            | Catches                                                                                                                                                                                                                                                                     | Does not catch                                                                                                                  |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript (`npm run typecheck`)                 | Your `.ts` code, including `defineView`'s `props`, `properties`, `events` and `state()` types, `host.emit()` details checked against the declared event, and the options of a factory such as `combobox({ … })`                                                             | Anything inside an `` html`...` `` template                                                                                     |
-| Template diagnostics (`npm run lint`)            | Inside templates: unknown tags (a typo, or an element nothing declares), a tag whose declaring module the template's file does not import, unknown attributes, properties and events, a value or an attribute text of the wrong type, and a listener for another event type | Values that only exist at runtime; the text of a native element's attribute (`<button type="buton">`) and the attributes of SVG |
-| Runtime checks (in the browser)                  | `defineView` definition errors (two inputs sharing a name or attribute), attribute values that cannot be parsed, `host.emit()` of an undeclared event, and in development a `<sb-…>` element in the page that nothing registered                                            | Mistakes on code paths that never run                                                                                           |
-| StateBloom lint rules (`npm run lint`, ast-grep) | The mistakes listed above, before the code runs                                                                                                                                                                                                                             | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types                            |
+| Layer                                            | Catches                                                                                                                                                                                                                                                                                                                      | Does not catch                                                                                                                  |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript (`npm run typecheck`)                 | Your `.ts` code, including `defineView`'s `props`, `properties`, `events` and `state()` types, `host.emit()` details checked against the declared event, and the options of a factory such as `combobox({ … })`                                                                                                              | Anything inside an `` html`...` `` template                                                                                     |
+| Template diagnostics (`npm run lint`)            | Inside templates: unknown tags (a typo, or an element nothing declares), a tag whose declaring module the template's file does not import, unknown attributes, properties and events, a value or an attribute text of the wrong type, a listener for another event type, and a signal that is not called (`${count}`, SB201) | Values that only exist at runtime; the text of a native element's attribute (`<button type="buton">`) and the attributes of SVG |
+| Runtime checks (in the browser)                  | `defineView` definition errors (two inputs sharing a name or attribute), attribute values that cannot be parsed, `host.emit()` of an undeclared event, and in development a `<sb-…>` element in the page that nothing registered                                                                                             | Mistakes on code paths that never run                                                                                           |
+| StateBloom lint rules (`npm run lint`, ast-grep) | The mistakes listed above, before the code runs                                                                                                                                                                                                                                                                              | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types                            |
 
 The runtime checks throw during development; in a production build the attribute and `emit` checks
 log a warning instead and keep the page running.
 
 ### Declaring your elements
 
-A template names an element by its tag, so TypeScript has to know which element a tag stands for. Each
-`defineView` element needs one declaration on `HTMLElementTagNameMap`; without it, a template that uses
-the tag reports an unknown tag. `src/hello-counter.ts`, `src/rename-title.ts` and `src/app.ts` each
-carry one for their element. Put the declaration in the module that calls `defineView`: a template that
-uses the tag then has to import that module, which is how a template whose element is never registered
-on its code path gets caught.
-
-An element with no inputs or events maps to `HTMLElement`. One with `props`, `properties` or `events`
-maps to the type `defineView` generates, `ElementOf<typeof View>`:
+An element you make with `defineView` needs no declaration. The template check finds each `defineView` call
+with a `tag` at the top level of a module and reads the attributes, properties and events off the
+definition. A template that uses the tag has to import that module, which is how a template whose element
+is never registered on its code path gets caught.
 
 ```ts
 // src/color-field.ts
-import { defineView, eventType, html, type ElementOf } from '@statebloom/view';
+import { defineView, eventType, html } from '@statebloom/view';
 
 export const ColorField = defineView({
   tag: 'my-color-field',
@@ -385,17 +387,9 @@ export const ColorField = defineView({
   template: (_state, { maxLength, value }) =>
     html`<label>Color <input maxlength=${maxLength()} .value=${value()} /></label>`,
 });
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'my-color-field': ElementOf<typeof ColorField>;
-  }
-}
 ```
 
-Attributes, properties and events are then checked against the definition, so there is no second copy
-of them to keep in step. The elements of `@statebloom/view` and `@statebloom/ui` declare their default
-`sb-*` tags themselves:
+The elements of `@statebloom/view` and `@statebloom/ui` declare their default `sb-*` tags themselves:
 
 ```ts
 // src/theme-panel.ts
@@ -429,20 +423,14 @@ export const ThemePanel = defineView({
     })}
   `,
 });
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'my-theme-panel': HTMLElement;
-  }
-}
 ```
 
 A misspelled name is reported in both forms: `@value-chnage` and `.vaule` by the template check, and
 `combobox({ lable: 'Font' })` by `tsc`.
 
-The declaration records one tag: if you change the `tag` in the `defineView` call, change the key here
-to match. If you register the library's elements under another prefix or tag, declare those tags
-yourself, with the element's class:
+Any other element goes on `HTMLElementTagNameMap`, or its tag is reported as unknown: an element class of
+your own or of another library, a `defineView` call inside a function, and an element of the library that
+you register under another prefix or tag. Declare the tag with the element's class:
 
 ```ts
 // src/acme-elements.ts
@@ -460,6 +448,9 @@ declare global {
 
 export const fontPicker = html`<acme-combobox label="Font" name="font"></acme-combobox>`;
 ```
+
+The same entry gives `document.querySelector('my-color-field')` the element's own type in your code. For a
+`defineView` element, map the tag to `ElementOf<typeof ColorField>`.
 
 An event that your own code dispatches with no element that declares it goes on `HTMLElementEventMap`,
 in the same way.

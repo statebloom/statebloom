@@ -107,10 +107,10 @@ async function main(argv) {
   const recordPath = updatePath(name, sequence);
   if (existsSync(join(REPO_ROOT, recordPath))) throw new Error(`${recordPath} already exists`);
   mkdirSync(join(REPO_ROOT, UPDATES_DIR), { recursive: true });
-  for (const [path, content] of [
+  for (const [path, content] of /** @type {[string, unknown][]} */ ([
     [baselinePath(name), data],
     [recordPath, record],
-  ]) {
+  ])) {
     writeFileSync(join(REPO_ROOT, path), `${JSON.stringify(content, null, 2)}\n`);
     console.log(`bench:baseline: wrote ${path}`);
   }

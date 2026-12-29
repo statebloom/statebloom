@@ -226,7 +226,7 @@ async function mount(browser, url) {
     const undefinedTags = await page.evaluate(async () => {
       // oxlint-disable-next-line no-undef -- runs in the browser page
       const elements = [...document.querySelectorAll('*')].filter((e) => e.localName.includes('-'));
-      await Promise.all(elements.map((element) => element.updateComplete));
+      await Promise.all(elements.map((element) => /** @type {any} */ (element).updateComplete));
       for (let task = 0; task < 4; task += 1) await new Promise((done) => setTimeout(done, 20));
       return elements.filter((e) => !e.matches(':defined')).map((e) => e.localName);
     });

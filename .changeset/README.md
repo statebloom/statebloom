@@ -18,9 +18,9 @@ A change to `view`, to a package the `create-statebloom` templates name, or to w
 depends on also names `create-statebloom` here or in another pending changeset
 (`pnpm run check:starter-release`).
 
-`view`, `ui`, `router`, `devtools` and `vite-hmr` are a `linked` group: a `minor` of `view` gives the
-other four a minor as well, because their peer range on `view` moves. When their versions differ, since
-one of the four had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
+`view`, `ui`, `router`, `devtools`, `vite-hmr` and `template-check` are a `linked` group: a `minor` of
+`view` gives the other five a minor as well, because their peer range on `view` moves. When their
+versions differ, since one of the five had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
 
 A change is breaking when code or a stylesheet written against the previous version can stop
 working: a removed or renamed export, element tag, attribute, property, event, `:state()` hook or

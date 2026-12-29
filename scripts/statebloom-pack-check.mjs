@@ -755,6 +755,7 @@ async function main() {
   const tarballDir = join(scratchRoot, 'tarballs');
   await mkdir(tarballDir, { recursive: true });
 
+  /** @type {string | null} */
   let failedStep = null;
   try {
     failedStep = 'generate-docs';

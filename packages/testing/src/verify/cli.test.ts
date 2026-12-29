@@ -25,7 +25,7 @@ const HOSTILE = 'Jane Doe & 100% ^(x)';
 /** The tools the ladder spawns, by bin name. */
 const LADDER_TOOLS = [
   'tsc',
-  'statebloom-templates',
+  'statebloom-template-check',
   'oxlint',
   'ast-grep',
   'vitest',
@@ -74,12 +74,12 @@ function installLadder(): void {
     { 'bin/tsc': NODE_SCRIPT, 'bin/tsserver': NODE_SCRIPT }
   );
   installPackage(
-    join(modules, 'statebloom-lint-preset'),
+    join(modules, '@statebloom', 'template-check'),
     {
-      name: 'statebloom-lint-preset',
-      bin: { 'statebloom-templates': './bin/statebloom-templates.mjs' },
+      name: '@statebloom/template-check',
+      bin: { 'statebloom-template-check': './bin/statebloom-template-check.mjs' },
     },
-    { 'bin/statebloom-templates.mjs': NODE_SCRIPT }
+    { 'bin/statebloom-template-check.mjs': NODE_SCRIPT }
   );
   installPackage(
     join(modules, 'oxlint'),
@@ -279,7 +279,7 @@ describe('spawnPlan', () => {
       expect(out).toEqual(
         expect.arrayContaining([
           '  - typecheck: TypeScript is not installed (npm install -D typescript)',
-          '  - template: statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)',
+          '  - template: @statebloom/template-check is not installed, so html`...` templates were not type-checked (npm install -D @statebloom/template-check @ast-grep/cli typescript)',
           '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)',
           '  - boot: the app was not started in a DOM: it needs vitest and happy-dom (npm install -D vitest happy-dom)',
         ])
@@ -746,7 +746,7 @@ describe('the commands the report prints', () => {
     const scripts: Record<string, string> = {
       // `--showConfig` prints a JSON object.
       'typescript/bin/tsc': "console.log('{}');",
-      'statebloom-lint-preset/bin/statebloom-templates.mjs': '',
+      '@statebloom/template-check/bin/statebloom-template-check.mjs': '',
       'oxlint/bin/oxlint': '',
       '@ast-grep/cli/ast-grep': "console.log('[]');",
       // The boot run gets the report path in its environment; the a11y run does not and fails.
@@ -770,7 +770,7 @@ else { console.log(' FAIL  src/menu.a11y.test.ts'); process.exit(1); }`,
     installPassingApp();
     const output = await verifyOutput(root, false);
     expect(output).toContain('npx --no tsc --noEmit');
-    expect(output).toContain('npx --no statebloom-templates');
+    expect(output).toContain('npx --no statebloom-template-check');
     expect(output).toContain('npx --no oxlint . && npx --no ast-grep scan src');
     expect(output).toContain('npx --no vitest run src/menu.a11y.test.ts');
     expectNoBareNpx(output);

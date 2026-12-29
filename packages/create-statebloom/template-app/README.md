@@ -94,8 +94,8 @@ Cloudflare Pages and Netlify read. On another host, set the same header yourself
 - [Components](https://docs.statebloom.dev/components/): what `@statebloom/ui` has, with live demos.
 - [Routing](https://docs.statebloom.dev/routing/), [forms](https://docs.statebloom.dev/forms/) and
   [data store](https://docs.statebloom.dev/data-store/).
-- [Editor support](https://docs.statebloom.dev/editor-support/): the template check in your editor, and
-  how to declare your own elements for it.
+- [Editor support](https://docs.statebloom.dev/editor-support/): the template check in your editor
+  while you type. `.vscode/extensions/` and `.lsp4ij/` have its configuration.
 - `AGENTS.md` and `.agents/skills/statebloom/`: the rules for a coding agent that works here.
 - `npm create statebloom@latest my-app -- --minimal`: three small components with no styles, for
   learning `defineView`, signals and the store on their own.
