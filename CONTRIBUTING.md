@@ -532,15 +532,15 @@ environment: it waits until its required reviewer approves the run.
 
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
-- the npm names: the `@statebloom` organization, which owns the scope of the eleven
+- the npm names: the `@statebloom` organization, which owns the scope of the twelve
   `@statebloom/*` packages, and the unscoped names `create-statebloom` and `statebloom-lint-preset`.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
   whatever package held that name. Every instruction in this repository says `npx --no <command>`,
   and a package that adds a `bin` reserves its name the same way. `statebloom-theme`, a `bin` of
-  `@statebloom/ui`, and `statebloom-template-check`, the `bin` of `@statebloom/template-check`, have
-  no placeholder yet and need one before the first release;
+  `@statebloom/ui`, `statebloom-template-check`, the `bin` of `@statebloom/template-check`, and `statebloom-mcp`,
+  the `bin` of `@statebloom/mcp`, have no placeholder yet and need one before the first release;
 - the repository `statebloom/statebloom`, public, since npm generates no provenance from a private
   repository;
 - the `private` flags: no package in `PUBLIC_PACKAGES` is still `"private": true`;
@@ -551,7 +551,7 @@ Before the first publish through the workflow, an owner of the npm organization 
   branch runs that branch's copy of them; the branch rule is the check such a dispatch cannot
   change. Required reviewers and deployment branch rules are available on a public repository on
   the Free plan, which a provenance publish needs anyway;
-- a trusted publisher on each of the thirteen packages: GitHub Actions, organization `statebloom`,
+- a trusted publisher on each of the fourteen packages: GitHub Actions, organization `statebloom`,
   repository `statebloom`, workflow file `publish.yml`, environment `npm-publish`, with
   `npm publish` allowed (a new configuration allows only `npm stage publish` unless `npm publish`
   is ticked). npm refuses the token exchange from a job outside the named environment. From the

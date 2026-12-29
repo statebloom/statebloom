@@ -45,6 +45,8 @@ export const PACKAGES = [
   { name: 'statebloom-lint-preset', build: true },
   // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
   { name: '@statebloom/template-check', build: false },
+  // @statebloom/mcp: the lookups for a coding agent, a devDependency.
+  { name: '@statebloom/mcp', build: true },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its

@@ -11,6 +11,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 import sb201Thrown from '../../../packages/view/src/__fixtures__/sb201-thrown.txt?raw';
 import sb201Help from '../../../packages/view/src/__fixtures__/sb201-help.txt?raw';
+import mcpConfig from '../../../packages/create-statebloom/template/.mcp.json?raw';
 // The starter prompt below: one source (site/scripts/lib/agent-prompt.mjs), rendered into the static
 // HTML so it reads without scripts; the inline script at the end of the page only adds copying.
 import { AGENT_PROMPT } from '../../scripts/lib/agent-prompt.mjs';
@@ -25,6 +26,7 @@ const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: 
 const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
+const MCP = publicSourceUrl('packages/mcp/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
 await devSnapshot({ signal: 'count' });`;
@@ -153,6 +155,25 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       <a href="/editor-support/">Editor Support</a> says what each layer catches.
     </li>
   </ul>
+
+  <h2 id="mcp">The MCP server</h2>
+
+  <p>
+    An agent in a chat application, or in an editor that gives it no terminal, cannot run
+    <code>statebloom-help</code>. <a href={MCP}><code>@statebloom/mcp</code></a> serves the same lookups over the
+    <a href="https://modelcontextprotocol.io/">Model Context Protocol</a>: <code>lookup_export</code>,
+    <code>lookup_diagnostic</code>, <code>list_diagnostics</code> and <code>search_exports</code>. Each answers with the
+    <a href="#json">JSON document</a> of <code>statebloom-help</code>. The server reads the packages installed in the
+    project and needs no network.
+  </p>
+  <p>
+    A project made with <code>create-statebloom</code> has the package and its configuration for two clients:
+    <code>.mcp.json</code> for Claude Code and <code>.vscode/mcp.json</code> for VS Code. Both clients ask before they start a
+    server that a project configures. In another project, run
+    <code>npm install -D @statebloom/mcp</code> and add this as <code>.mcp.json</code>:
+  </p>
+  <CodeBlock lang="json" code={mcpConfig} />
+  <p>The README of the package has the form for VS Code.</p>
 
   <h2 id="loop">The feedback loop</h2>
 

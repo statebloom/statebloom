@@ -298,6 +298,14 @@ An `ok` does not cover them.
 Playwright, with the same console checks and an axe scan that includes contrast. Install it first:
 `npm install -D @playwright/test` and `npx --no playwright install chromium`.
 
+## Coding agents
+
+`AGENTS.md` and the skill in `.agents/skills/statebloom` tell a coding agent how this project works.
+`statebloom-mcp`, from `@statebloom/mcp`, gives an agent without a terminal the lookups of `statebloom-help`: an
+export's signature and import path, and the rewrite for a diagnostic code. `.mcp.json` configures it for Claude
+Code and `.vscode/mcp.json` for VS Code; both ask before they start it. It reads the installed packages only and
+needs no network.
+
 ## Editor setup and template diagnostics
 
 TypeScript checks your `.ts` code but never looks inside an `` html`...` `` template, so a typo'd
