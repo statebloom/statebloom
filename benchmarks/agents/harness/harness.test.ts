@@ -96,12 +96,12 @@ describe('effortUntilVerified', () => {
 describe('isolation', () => {
   it('leaves no path of the repository in the environment', () => {
     const env = {
-      HOME: '/home/a',
+      HOME: '/root',
       INIT_CWD: '/repo',
       npm_config_x: 'y',
       PATH: '/repo/node_modules/.bin:/bin',
     };
-    expect(withoutRepository(env, '/repo')).toEqual({ HOME: '/home/a', PATH: '/bin' });
+    expect(withoutRepository(env, '/repo')).toEqual({ HOME: '/root', PATH: '/bin' });
   });
 
   it('marks a transcript that names the repository', () => {
