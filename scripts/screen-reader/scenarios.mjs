@@ -697,6 +697,7 @@ export const SCENARIOS = {
         ['Remove Report.pdf', say.button],
         ['Photo', say.invalid, 'photo.png', 'too large'],
         ['Contract', say.invalid, say.required, 'Add the signed contract'],
+        ['Receipt', 'A PDF of up to 1 MB'],
         ['Logo', 'A PNG of up to 1 MB'],
       ],
     }),

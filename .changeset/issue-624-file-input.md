@@ -7,7 +7,8 @@ or attributes:
 
 ```html
 <sb-file-input hint="PDF, up to 5 MB each" max-size="5000000">
-  <label>Attachments <input type="file" name="docs" accept=".pdf" multiple /></label>
+  <label for="docs">Attachments</label>
+  <input type="file" id="docs" name="docs" accept=".pdf" multiple />
 </sb-file-input>
 <sb-file-input
   label="Attachments"
@@ -17,6 +18,8 @@ or attributes:
   max-size="5000000"
 ></sb-file-input>
 ```
+
+The input can also stand inside its `<label>`, but VoiceOver with Safari then does not say its name.
 
 Chosen files are a list with name, size and a Remove button, and files can be dropped on the field.
 `accept`, `max-size`, `max-files` and `multiple` give a message that names the file and the limit. The server

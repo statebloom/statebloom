@@ -185,7 +185,11 @@
       "notes": "Tab reads each field and each Remove button by name: on \"Logo\" expected \"Logo\", heard \"A PNG of up to 1 MB. file upload button\". Keys: Tab, Enter.",
       "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-be7f65f000b5aa199fb677c3f38db1a8e57213d3fcf1dd16943c7105cb678913",
-      "issue": 1034
+      "issue": 1034,
+      "approval": {
+        "link": "https://github.com/statebloom/statebloom/issues/1034",
+        "reason": "Owner decision of 2026-12-29: VoiceOver leaves out the name of a plain HTML file input inside its label too. The docs, demo and README show the label apart from the input first and keep the other form supported."
+      }
     },
     {
       "os": "Windows",

@@ -84,6 +84,10 @@ export const section: GallerySection = {
       </div>
       <div class="sb-stack w-full max-w-sm">
         <h3 class="sb-heading text-sm text-text-muted">Your own file input</h3>
+        <sb-file-input hint="A PDF of up to 1 MB." max-size="1000000">
+          <label class="block text-sm font-semibold text-app-fg" for="own-receipt">Receipt</label>
+          <input type="file" id="own-receipt" name="own-receipt" accept=".pdf" />
+        </sb-file-input>
         <sb-file-input hint="A PNG of up to 1 MB." max-size="1000000">
           <label>Logo <input type="file" name="own-logo" accept=".png" /></label>
         </sb-file-input>

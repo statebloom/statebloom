@@ -1504,6 +1504,18 @@ the form. An empty field is valid unless it is `required`.
 
 ## `file-input`: files, limits and progress
 
+With an `<input>` of your own, put its label beside it and tie the two with `for` and `id`:
+
+```html
+<sb-file-input hint="PDF, up to 5 MB each" max-size="5000000">
+  <label for="docs">Attachments</label>
+  <input type="file" id="docs" name="docs" accept=".pdf" multiple />
+</sb-file-input>
+```
+
+An `<input>` inside its `<label>` works too, but VoiceOver with Safari does not say its name. Or let the
+element render the field:
+
 ```ts
 fileInput({
   accept: '.pdf,image/*',

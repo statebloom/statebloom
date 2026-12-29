@@ -166,7 +166,8 @@ let fileInputSeq = 0;
  *
  * ```html
  * <sb-file-input max-size="5000000">
- *   <label>Attachments <input type="file" name="docs" multiple></label>
+ *   <label for="docs">Attachments</label>
+ *   <input type="file" id="docs" name="docs" multiple>
  * </sb-file-input>
  * <sb-file-input label="Attachments" name="docs" multiple max-size="5000000"></sb-file-input>
  * ```
@@ -175,6 +176,9 @@ let fileInputSeq = 0;
  * the element styles it and adds the list, the hint and the messages. In the second the element renders
  * the field, submits each file under `name`, and fires `input` and `change` when the files change.
  * `files` reads and writes them in both.
+ *
+ * The `<input>` can also stand inside its `<label>`. Keep the two apart where you can: VoiceOver with Safari
+ * does not say the name of a file input that is inside its label.
  *
  * The limits help the user. They protect nothing: the server has to check every file again.
  */
