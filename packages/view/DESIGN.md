@@ -1197,11 +1197,15 @@ always tell the two apart. In a high grid a pixel of the scrollbar is less than 
 in a low grid a fast flick is more. A recent `wheel` or `touchstart` event decides between the two limits.
 
 After steps the scrollbar is not where the position maps to. `scrollTop` and `shift` are corrected together
-when nothing has scrolled for 120 ms and no finger is down, which moves no row. A write during a scroll
-would end the momentum of a finger. The first and last 1,000,000 px map one to one, so the wheel reaches
-both ends without a correction. A press compares the list's position and not `scrollTop`, so a correction
-does not cancel a tap. The rows are laid out in the same task as the write: until they are, Firefox finds
-what is under the mouse at the new `scrollTop` among rows still drawn for the old one, and the click is lost.
+when nothing has scrolled for a second and no finger is down, which moves no row. A write during a scroll
+would end the momentum of a finger. In WebKit it also undoes a turn of the wheel that comes with it: with a
+wait of 120 ms, 27 of 120 turns that came 80 to 158 ms after another were lost. A relative write (`scrollBy`)
+and a write in an animation frame were tried, and lose turns too. Within four heights of the grid from an end
+the wait is still 120 ms, because `scrollTop` could run out there before the rows do. The first and last
+1,000,000 px map one to one, so the wheel reaches both ends without a correction. A press compares the list's
+position and not `scrollTop`, so a correction does not cancel a tap. The rows are laid out in the same task as
+the write: until they are, Firefox finds what is under the mouse at the new `scrollTop` among rows still drawn
+for the old one, and the click is lost.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.

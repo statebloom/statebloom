@@ -11,8 +11,9 @@
 //   - A jump (a drag of the scrollbar) maps the whole range onto the rows. The first and the last
 //     `EXACT_ENDS` pixels map one to one, so the wheel gets to both ends.
 //   - After steps `scrollTop` is no longer where the position maps to, and the scrollbar would run out
-//     before the rows do. It is corrected once the scroll has been quiet for a moment, with `shift`, so no
-//     row moves. Never during a scroll: a write would end the momentum of a finger.
+//     before the rows do. It is corrected once the scroll has been quiet for a while, with `shift`, so no
+//     row moves. Never during a scroll: a write would end the momentum of a finger, and undo a turn of the
+//     wheel in WebKit.
 //
 // Rows that grow (growing-rows.ts) are measured while they scroll, so what is in view turns out to lie at
 // another offset than it was taken to. Such a list keeps its own position at any height (`track`), and
@@ -49,9 +50,19 @@ export const SPACER_LIMIT = 4_000_000;
 /** How much of each end of the range maps one to one. */
 const EXACT_ENDS = 1_000_000;
 
-/** How long a scroll has to be quiet before `scrollTop` is corrected. `scrollend` would tell, but is not
- * yet in every browser the package supports. */
-const QUIET_MS = 120;
+/**
+ * How long a scroll has to be quiet before `scrollTop` is corrected. `scrollend` would tell, but is not
+ * yet in every browser the package supports, and comes after each turn of a wheel.
+ *
+ * WebKit scrolls in a thread of its own, and a write undoes what that thread scrolled since the last frame.
+ * Measured on 2026-12-29 (WebKit 27.2, no load): with a write 120 ms after each turn of the wheel, 27 of 120
+ * turns that came 80 to 158 ms after another moved nothing. So the wait is longer than the pauses between two
+ * turns. The scrollbar of a list that passes the limit is off by a fraction of a pixel meanwhile.
+ */
+const QUIET_MS = 1000;
+
+/** The same near an end, where `scrollTop` could run out before the rows do. */
+const QUIET_NEAR_END_MS = 120;
 
 export interface ScrollPosition {
   /** Stop the timer and the listeners. */
@@ -137,9 +148,9 @@ export function createScrollPosition(
         (SPACER_LIMIT - 2 * EXACT_ENDS)
     );
   const lastOffset = (): number => Math.max(0, extent + headerHeight() - container.clientHeight);
-  /** Whether the browser can scroll no further one way. */
-  const atEnd = (): boolean =>
-    top <= 0 || top >= container.scrollHeight - container.clientHeight - 1;
+  /** Whether the browser can scroll no further than `room` one way. */
+  const nearEnd = (room: number): boolean =>
+    top <= room || top >= container.scrollHeight - container.clientHeight - 1 - room;
 
   const setShift = (next: number): void => {
     if (next === shift) return;
@@ -181,14 +192,19 @@ export function createScrollPosition(
   };
   const waitForQuiet = (): void => {
     clearTimeout(timer);
-    timer = setTimeout(quiet, QUIET_MS);
+    timer = setTimeout(() => {
+      if (nearEnd(4 * container.clientHeight)) quiet();
+      else timer = setTimeout(quiet, QUIET_MS - QUIET_NEAR_END_MS);
+    }, QUIET_NEAR_END_MS);
   };
 
   const onWheel = (): void => {
     gesture = true;
     // Measured rows can leave more to scroll than `scrollTop` has. Nothing moves then, and the correction
     // must not wait until the user gives up.
-    if (timer === undefined || !measured || container.scrollTop !== top || !atEnd()) waitForQuiet();
+    if (timer === undefined || !measured || container.scrollTop !== top || !nearEnd(0)) {
+      waitForQuiet();
+    }
   };
   const onTouchStart = ({ target }: TouchEvent): void => {
     gesture = true;
@@ -222,7 +238,7 @@ export function createScrollPosition(
     if (distance === 0) return offset;
     top = scrollTop;
     // The scrollbar or a script that reaches an end means the first or the last row.
-    const jumps = Math.abs(distance) > stepLimit() || (measured && !gesture && atEnd());
+    const jumps = Math.abs(distance) > stepLimit() || (measured && !gesture && nearEnd(0));
     if (jumps) setShift(shiftAt(top));
     // Past an end only by as much as the browser itself lets the content be pulled.
     offset = clamp(top + shift, Math.min(0, top), Math.max(lastOffset(), top + excess - slack()));

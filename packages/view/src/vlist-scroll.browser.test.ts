@@ -198,10 +198,14 @@ async function open(
 
 const view = (page: Page): Promise<View> => page.evaluate(() => globalThis.view());
 
-/** Waits until the list is quiet and shows loaded rows, the late correction included. Real time: the engine's
- * own scrolling is under test, and it follows no clock of the page. */
-async function settled(page: Page): Promise<View> {
-  await page.waitForTimeout(300);
+/** Longer than the list waits with the late correction, away from the ends and near them. */
+const CORRECTED = 1200;
+const CORRECTED_NEAR_END = 300;
+
+/** Waits until the list is quiet and shows loaded rows. Real time: the engine's own scrolling is under test, and
+ * it follows no clock of the page. */
+async function settled(page: Page, wait = CORRECTED_NEAR_END): Promise<View> {
+  await page.waitForTimeout(wait);
   await expect.poll(async () => (await view(page)).labels).toBe(true);
   return view(page);
 }
@@ -291,7 +295,7 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, drag, launch, rati
           .evaluate((el) => el.scrollTop / (el.scrollHeight - el.clientHeight));
         const half = Math.round(GRAB + (quarter - GRAB) / share / 2);
         await dragTo(half);
-        const middle = await settled(page);
+        const middle = await settled(page, CORRECTED);
         // One pixel of the thumb is some thousand rows.
         expect(middle.whole[0]).toBeGreaterThan(MIDDLE * 0.9);
         expect(middle.whole[0]).toBeLessThan(MIDDLE * 1.1);
@@ -343,7 +347,8 @@ describe.each(engines)('5,000,000 rows in $name', ({ context, drag, launch, rati
           for (let i = 0; i < 10; i++) {
             await page.mouse.wheel(0, notch);
             // Sometimes long enough for the late correction to come between two notches.
-            await page.waitForTimeout(i % 3 === 2 ? 350 : 30);
+            const pause = from === MIDDLE ? CORRECTED : CORRECTED_NEAR_END;
+            await page.waitForTimeout(i % 5 === 4 ? pause : 30);
           }
           const after = await settled(page);
           expect(after.offset! - before.offset!).toBeCloseTo(10 * notch, 0);
