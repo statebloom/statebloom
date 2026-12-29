@@ -152,21 +152,28 @@ describe('<sb-app-shell>', () => {
     expect(nav.matches(':popover-open')).toBe(true);
   });
 
-  it('is closed and says collapsed before Escape returns the focus to the button', async () => {
+  it('says collapsed before Escape returns the focus to the button', async () => {
     const shell = mount();
     await userEvent.click(toggleOf(shell)!);
     await expect.poll(() => toggleOf(shell)!.getAttribute('aria-expanded')).toBe('true');
     shell.querySelector('a')!.focus();
-    // A browser takes the state of the button from the panel, so the attribute alone is not enough.
-    let atFocus: unknown;
-    toggleOf(shell)!.addEventListener('focus', () => {
-      atFocus = {
-        expanded: toggleOf(shell)!.getAttribute('aria-expanded'),
-        open: shell.querySelector('nav')!.matches(':popover-open'),
-      };
-    });
+    const toggle = toggleOf(shell)!;
+    // While the panel shows, a browser takes the state from it if the button has `popovertarget`.
+    const collapsed = () =>
+      toggle.ariaExpanded === 'false' && !toggle.hasAttribute('popovertarget');
+    const steps: string[] = [];
+    // A frame has to pass in between: a screen reader is told of a new state later than of the focus.
+    window.addEventListener(
+      'keydown',
+      () => requestAnimationFrame(() => steps.push(`frame, collapsed: ${collapsed()}`)),
+      { once: true }
+    );
+    toggle.addEventListener('focus', () => steps.push(`focus, collapsed: ${collapsed()}`));
     await userEvent.keyboard('{Escape}');
-    await expect.poll(() => atFocus).toEqual({ expanded: 'false', open: false });
+    await expect.poll(() => steps).toEqual(['frame, collapsed: true', 'focus, collapsed: true']);
+    expect(shell.querySelector('nav')!.matches(':popover-open')).toBe(false);
+    await expect.poll(() => toggle.hasAttribute('popovertarget')).toBe(true);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('gives the <nav> back when it is removed', () => {

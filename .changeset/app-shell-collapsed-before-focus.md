@@ -2,6 +2,5 @@
 '@statebloom/ui': patch
 ---
 
-`<sb-app-shell>` returns the focus from its closing panel to the menu button only once the panel is
-closed and the button has `aria-expanded="false"`, so a screen reader does not say "expanded" for a
-closed panel (#1038).
+After Escape in the panel of `<sb-app-shell>`, the menu button is marked collapsed two frames before
+the focus returns to it, so NVDA does not say "expanded" for a closed panel (#1038).

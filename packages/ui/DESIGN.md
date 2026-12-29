@@ -70,11 +70,13 @@ breakpoint.
 its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would
 change its form again and again.
 
-**Focus.** The button takes the focus once the `<nav>` is hidden. Browsers take the expanded state of a button
-with `popovertarget` from the panel, so NVDA with Chrome says "expanded" when the button gets the focus while
-the panel still shows, whatever `aria-expanded` is. When the column comes back, the browser closes the popover
-and moves the focus to the button, which goes away, so the shell puts it back on the link that had it. If the
-button itself had the focus, the `<nav>` takes it.
+**Focus.** The button takes the focus before the `<nav>` is hidden, since a browser drops focus from a hidden
+element to `<body>`. After Escape in the panel it does so two frames later: NVDA is told of the focus at once
+and of `aria-expanded` with the next frame, and says "expanded" for a panel that closes in the same task. For
+those frames the button has no `popovertarget`, from which browsers take the state of the panel in place of
+the attribute. A plain button with `popovertarget` is read as "expanded" too. When the column comes back, the
+browser closes the popover and moves the focus to the button, which goes away, so the shell puts it back on
+the link that had it. If the button itself had the focus, the `<nav>` takes it.
 
 **No modes and no options.** The application writes the three landmarks, so their names and ids are its own.
 Icons without text in place of the column would hide the names of the links. That is another design.

@@ -11,7 +11,7 @@ import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view/primitives';
 import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
-import { effect, html, nothing, render, signal, type TemplateResult } from '@statebloom/view';
+import { effect, html, render, signal, type TemplateResult } from '@statebloom/view';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>
@@ -366,79 +366,13 @@ CASES['reference-popup'] = () => {
     </div>`;
 };
 
-/**
- * A button and its popover, closed with Escape from inside, in the ways a component can tie the two
- * together. They tell which of them make a reader say the old state when the focus returns.
- */
-CASES['reference-panels'] = () => {
-  const frames = (run: () => void): void =>
-    void requestAnimationFrame(() => requestAnimationFrame(run));
-  const inside = html`<button type="button">Reference inside</button>`;
-  const pair = (
-    way: string,
-    set: {
-      /** Escape as a script handles it. */
-      readonly escape?: (panel: HTMLElement, button: HTMLElement) => void;
-      readonly manual?: boolean;
-      /** The event that writes `aria-expanded`; without it the browser's own state is all there is. */
-      readonly on?: 'beforetoggle' | 'toggle';
-      /** The button opens the panel with a script and not with `popovertarget`. */
-      readonly scripted?: boolean;
-    }
-  ): TemplateResult => {
-    const id = `reference-panel-${way}`;
-    const button = (): HTMLElement => document.querySelector(`[data-way=${way}]`)!;
-    const panel = (): HTMLElement => document.getElementById(id)!;
-    const write = (name: string) => (event: Event) => {
-      if (name === set.on)
-        button().ariaExpanded = String((event as ToggleEvent).newState === 'open');
-    };
-    const keydown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || set.escape === undefined) return;
-      event.preventDefault();
-      set.escape(panel(), button());
-    };
-    return html`<div>
-        <button
-          type="button"
-          data-way=${way}
-          aria-controls=${set.on ? id : nothing}
-          aria-expanded=${set.on ? 'false' : nothing}
-          popovertarget=${set.scripted ? nothing : id}
-          @click=${set.scripted ? () => panel().togglePopover() : nothing}
-        >
-          Reference ${way}
-        </button>
-      </div>
-      <p>Reference text between.</p>
-      <div
-        id=${id}
-        popover=${set.manual ? 'manual' : 'auto'}
-        @beforetoggle=${write('beforetoggle')}
-        @toggle=${write('toggle')}
-        @keydown=${keydown}
-      >
-        ${inside}
-      </div>`;
-  };
-  const held = (panel: HTMLElement, button: HTMLElement): void => {
-    button.ariaExpanded = 'false';
-    frames(() => {
-      button.focus();
-      panel.hidePopover();
-    });
-  };
-  const hideFirst = (panel: HTMLElement, button: HTMLElement): void => {
-    panel.hidePopover();
-    button.ariaExpanded = 'false';
-    button.focus();
-  };
-  return html`${pair('native', {})} ${pair('early', { on: 'beforetoggle' })}
-  ${pair('late', { on: 'toggle' })} ${pair('scripted', { on: 'beforetoggle', scripted: true })}
-  ${pair('manual', { escape: hideFirst, manual: true, on: 'toggle' })}
-  ${pair('held', { escape: held, on: 'beforetoggle' })}
-  ${pair('unlinked', { escape: held, on: 'beforetoggle', scripted: true })}`;
-};
+/** A popover tied to its button by HTML alone, with the button in a box of its own as the app shell's. */
+CASES['reference-popover'] = () =>
+  html`<div>
+      <button type="button" popovertarget="reference-popover">Reference popover</button>
+    </div>
+    <p>Reference text between.</p>
+    <div popover id="reference-popover"><button type="button">Reference inside</button></div>`;
 
 /** Native modal dialogs: one that opens on a field with a value, and an alert dialog with a message. */
 CASES['reference-dialogs'] = () => {
