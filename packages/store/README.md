@@ -821,12 +821,29 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
   apart. A table that `entities` does not name is refused before anything is stored.
-- **Every write says whether it creates or updates its row**, in `op`: `'create'` with `expectedRevision` 0,
-  since there is no row yet, or `'update'` with the revision of the row it was made on. A write whose two
-  fields contradict each other is refused before anything is stored. The log, the SQL overlay and
-  `createHttpIntentSubmitPort` all read `op`: a create shows as a row of its own and is sent as a POST, an
-  update as a PATCH. The `auditLabel` is a name for people and decides nothing (`intent/op.test.ts`).
-  There is no `op` for a delete.
+- **Every write says whether it creates, updates or deletes its row**, in `op`: `'create'` with
+  `expectedRevision` 0, since there is no row yet, or `'update'` or `'delete'` with the revision of the row it
+  was made on. A write whose two fields contradict each other is refused before anything is stored. The log,
+  the SQL overlay and `createHttpIntentSubmitPort` all read `op`: a create shows as a row of its own and is
+  sent as a POST, an update as a PATCH, and a delete hides its row and is sent as a DELETE. The
+  `auditLabel` is a name for people and decides nothing (`intent/op.test.ts`).
+- **A delete hides its row at once** and takes an empty `change`:
+
+  ```ts
+  await store.emit({
+    auditLabel: 'note.delete',
+    change: {},
+    entityId: note.id,
+    entityTable: 'notes',
+    expectedRevision: note.revision,
+    id: crypto.randomUUID(),
+    op: 'delete',
+    ts: Date.now(),
+  });
+  ```
+
+  See "Deleting a row" for what happens when the server does not accept it.
+
 - **A table can name its parent.** When the rows of a table belong to rows of another one, give its
   entry in `entities` the column that holds the parent's id:
 
@@ -1012,6 +1029,32 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
 There is no CRDT, no operational transform and no automatic field-level merge. Concurrent edits to
 different fields of one row still conflict, because the revision is per row.
 
+### Deleting a row
+
+A write with `op` `'delete'` goes through the same states as any other (`intent/delete.test.ts`).
+
+- The row is hidden from the moment the write is made: from every query over `optimisticEntity`, and from the
+  coordinator's `project`. It stays hidden while the server has not answered, also while the write is sent
+  again after a lost or undecided answer, always under the same `intent_id`.
+- Once the server has accepted the delete, the row stays hidden until the feed removes it, with a `delete`
+  or a snapshot without it, or sends a newer version of it. A server that keeps the row and sets the
+  deleted column sends that version, and your query filters it out as before.
+- When the server refuses the delete, or answers with a conflict, the row shows again as the store holds it.
+  The entry on `listRejects` or `listConflicts` has `op: 'delete'` and an empty `change`, so your `reapply`
+  and `keepMine` have to read `op`: `store.emit({ …, change, op, expectedRevision: serverRevision })`
+  deletes the row again. `conflictNotice` has no fields to compare for a delete, so say in `describe` what
+  the user deleted.
+- Edits of the row that were made before the delete and not sent yet are sent first. A refused delete
+  therefore costs none of them. A delete of a row whose create has no answer waits for that answer, and is
+  refused with the create.
+- While a delete hides a row, `emit` rejects any other write to it. Give a new row an id of its own.
+  The deletes of a parent and of its children are writes of their own: deleting a task hides no comment.
+- Revoking the workspace or the project removes the delete with the row, and an answer that arrives later
+  changes nothing.
+
+With `createLocalStore`, pass the same write to `dispatch`. `resolve` with an `ack` takes the row out of the
+store.
+
 ### The server is bring-your-own
 
 The package ships no server, no wire format and no transport. The application supplies:
@@ -1031,6 +1074,12 @@ The package ships no server, no wire format and no transport. The application su
   so a base row or synced row at revision 0 is refused (`createLog`, `syncBase`, `createLocalStore`),
   and an update with `expectedRevision` 0 throws. A server that numbers from 0 must
   add one before its rows reach the client.
+- For deletes, a server that takes a `DELETE` at the adapter's `updatePath`, with `expected_revision` and
+  `intent_id` in the body as for a PATCH. `createHttpIntentSubmitPort` hands both to your `send`, which can
+  move them to headers when something between drops the body of a DELETE. Answer 204 without a body, or
+  another 2xx with a revision the adapter reads. After any other 2xx the delete is sent again, since a proxy
+  may have answered. Accept a delete of a row that is already gone: a 404 is a refusal, and the user is told that the
+  delete was not saved.
 - Each `intent_id` applied at most once. A write whose answer was lost, or did not say whether the write was
   applied, is sent again with the same `intent_id`. What the server answers to the repeat depends on what became of the first one:
   - **Accepted:** accepted again, and nothing is applied. The answer has the revision the write produced
@@ -1048,7 +1097,8 @@ The package ships no server, no wire format and no transport. The application su
   A repeat has no age limit while the page is open. A page can stay open for days without a connection, so remember an applied
   `intent_id` at least that long, or as long as the row it wrote. Once the server has forgotten it, the
   write is judged as new: a create is refused as a duplicate key and listed as a reject, and an edit
-  conflicts with the revision it produced itself.
+  conflicts with the revision it produced itself. A delete leaves no row to remember it by, which is one more
+  reason to accept the delete of a row that is gone.
 
 ### While the connection is down
 
@@ -1247,8 +1297,8 @@ turns it off.
 
 - No automatic merge of concurrent edits; every stale write is surfaced to the application.
 - Conflicts are per row; there is no per-field conflict.
-- A write creates or updates a row. The store sends no hard delete, and a soft delete, an update that sets
-  the deleted column, hides the row once the server's row says so.
+- A soft delete made as an update that sets the deleted column hides the row only once the server's row says
+  so. Use `op: 'delete'`, which hides it at once, whatever the server does with the row.
 - A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read
   until it syncs, and a write the server had not answered is gone.
 - Every load downloads the engine, from the browser's cache after the first, and syncs from the server.

@@ -255,6 +255,7 @@ describe('write-path coordinator loop', () => {
         entityId: A,
         change: { status: 'blocked' },
         auditLabel: 'task.status.update',
+        op: 'update',
         attempt: 1,
       },
     ]);
@@ -316,6 +317,7 @@ describe('write-path coordinator loop', () => {
     expect(unanswered()).toEqual([
       {
         intentId: 'i1',
+        op: 'update',
         entityTable: 'tasks',
         entityId: A,
         change: { status: 'blocked' },
@@ -2992,6 +2994,7 @@ describe('a write that keeps failing', () => {
     expect(c.listRejects()).toEqual([
       {
         intentId: POISON,
+        op: 'update',
         entityTable: 'tasks',
         entityId: A,
         change: { status: 'blocked' },

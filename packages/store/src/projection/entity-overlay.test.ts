@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
-import type { Intent } from '@statebloom/boundaries';
+import type { Intent, IntentOp } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { rowKey } from '../id-key.js';
@@ -52,6 +52,7 @@ interface ScenarioIntent {
   readonly change: Partial<Note>;
   /** A base-less insert (`note.create`, expected revision 0). */
   readonly create?: boolean;
+  readonly deletes?: true;
   readonly serverRevision?: number;
   readonly status: Status;
 }
@@ -140,6 +141,40 @@ const SCENARIOS: ReadonlyArray<Scenario> = [
     intents: [{ change: CREATED, create: true, status: 'rejected' }],
   },
   {
+    name: 'a queued delete hides the row and the edit before it',
+    base: { body: 'Old', color: 'gray', revision: 1 },
+    intents: [
+      { change: { body: 'New' }, status: 'pending' },
+      { change: {}, deletes: true, status: 'queued' },
+    ],
+  },
+  {
+    name: 'a confirmed delete hides the row it has not reached',
+    base: { body: 'Old', color: 'gray', revision: 1 },
+    intents: [{ change: {}, deletes: true, serverRevision: 2, status: 'confirmed' }],
+  },
+  {
+    name: 'a confirmed delete lets go of a row that is newer',
+    base: { body: 'Back', color: 'gray', revision: 2 },
+    intents: [{ change: {}, deletes: true, serverRevision: 2, status: 'confirmed' }],
+  },
+  {
+    name: 'a refused delete leaves the row and the edit before it',
+    base: { body: 'Old', color: 'gray', revision: 1 },
+    intents: [
+      { change: { body: 'New' }, status: 'pending' },
+      { change: {}, deletes: true, status: 'rejected' },
+    ],
+  },
+  {
+    name: 'insert-as-base: a delete hides the create and its edit',
+    intents: [
+      { change: CREATED, create: true, serverRevision: 1, status: 'confirmed' },
+      { change: { color: 'blue' }, status: 'pending' },
+      { change: {}, deletes: true, status: 'queued' },
+    ],
+  },
+  {
     name: 'a pending clear-to-null shows null over the base value',
     base: { body: 'Old', color: 'gray', revision: 1 },
     intents: [{ change: { color: null }, status: 'pending' }],
@@ -174,6 +209,11 @@ const SCENARIOS: ReadonlyArray<Scenario> = [
   },
 ];
 
+const opOf = ({ create, deletes }: ScenarioIntent): IntentOp => {
+  if (deletes) return 'delete';
+  return create === true ? 'create' : 'update';
+};
+
 async function fresh(): Promise<PgliteEngine> {
   const engine = await openEngine();
   await engine.exec(CREATE_INTENTS_TABLE);
@@ -197,7 +237,7 @@ async function seed(engine: PgliteEngine, index: number, scenario: Scenario): Pr
       `INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status,
          server_revision, ts, workspace_id)
        VALUES ('${iid(entity * 100 + j)}', 'notes', '${nid(entity)}',
-         '${it.create === true ? 'create' : 'update'}', '${JSON.stringify(change)}',
+         '${opOf(it)}', '${JSON.stringify(change)}',
          ${it.create === true ? 0 : 1}, '${it.create === true ? 'note.create' : 'note.edit'}',
          '${it.status}', ${it.serverRevision ?? 'NULL'}, ${j + 1}, '${WS}');`
     );
@@ -224,7 +264,7 @@ function logOf(index: number, scenario: Scenario): IntentLog<Note> {
     entityTable: 'notes',
     entityId,
     change: it.change,
-    op: it.create === true ? ('create' as const) : ('update' as const),
+    op: opOf(it),
     expectedRevision: it.create === true ? 0 : 1,
     auditLabel: it.create === true ? 'note.create' : 'note.edit',
     status: it.status,

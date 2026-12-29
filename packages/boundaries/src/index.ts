@@ -76,15 +76,15 @@ export type IntentStatus =
 
 /**
  * What an {@link Intent} does to the row of its entity: `create` makes it, `update` changes the fields its
- * `change` holds.
+ * `change` holds, `delete` removes it.
  */
-export type IntentOp = 'create' | 'update';
+export type IntentOp = 'create' | 'delete' | 'update';
 
 /** An optimistic, auditable write — the unit that crosses the Projection ↔ Sync boundary. */
 export interface Intent<Change> {
   /** Semantic label, e.g. 'task.status.blocked'. */
   auditLabel: string;
-  /** The optimistic delta. */
+  /** The optimistic delta. Empty for a `delete`. */
   change: Change;
   entityId: EntityId;
   /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */

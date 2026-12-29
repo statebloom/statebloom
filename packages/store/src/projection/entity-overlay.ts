@@ -3,6 +3,8 @@
 // key wins), looked up per base row, where it overrides columns by key presence (an explicit
 // JSON null clears), with an `optimistic` flag marking overridden rows; plus a UNION-ed
 // insert-overlay branch for not-yet-synced creates (a create is an intent whose `op` is `create`), whose synthesized row the same folded change overlays the same way.
+// An overlaying `delete` leaves the entity's row out of both branches. No write overlays after one
+// (`createIntent` refuses it), so its place in the order does not matter.
 // Nothing in that rule is entity-specific. This module authors it once over an
 // `EntityOverlayDescriptor`, so any entity instantiates the overlay by config rather than forking
 // the SQL.
@@ -126,8 +128,8 @@ const DEFAULT_DELETED_COLUMN: CastColumn = { name: 'deleted_at', pgType: 'timest
  * applies in `ts` order, so the newest write to each key wins and an earlier in-flight or confirmed
  * field is not reverted by a later write to another field. A create-only intent (no base row yet)
  * is UNION-ed in as a synthesized optimistic row from its `change`, which those same overlaying
- * intents override like a base row. A query folds every overlaying intent in the log once, even when
- * it reads a single row. Use as a subquery:
+ * intents override like a base row. An entity with an overlaying delete has no row. A query folds every
+ * overlaying intent in the log once, even when it reads a single row. Use as a subquery:
  * `selectFrom(optimisticEntity(qb, descriptor, [...]).as('t'))`.
  */
 export function optimisticEntity<DB, Overlayable extends string, Passthrough extends string>(
@@ -163,8 +165,9 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   //
   // `o.change` is NULL when no intent overlays the entity, and `{}` when one does without setting a
   // key: an empty `change`, or a non-object one, which `->>` could not read either. That is what
-  // flags a row optimistic. The confirmed test is the per-intent handoff: a confirmed intent
-  // overlays while the base is behind it, or while there is no base row (I1).
+  // flags a row optimistic. It is a JSON null when one of them is a delete, and `isKept` then drops the
+  // row. The confirmed test is the per-intent handoff: a confirmed intent overlays while the base is
+  // behind it, or while there is no base row (I1).
   //
   // The innermost SELECT must not refer to `entity`. Postgres then runs it at most once per branch,
   // whatever it estimates. Joining a grouped subquery instead is only as good as the estimate: on a
@@ -175,9 +178,11 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   const layered = (entity: RawBuilder<unknown>) => sql<{ change: unknown }>`
     LATERAL (
       SELECT (
-        SELECT jsonb_object_agg(f.entity_id, coalesce(f.change, '{}'::jsonb))
+        SELECT jsonb_object_agg(f.entity_id,
+          CASE WHEN f.deleted THEN 'null'::jsonb ELSE coalesce(f.change, '{}'::jsonb) END)
         FROM (
           SELECT i.entity_id,
+            bool_or(i.op = 'delete') AS deleted,
             jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.op = 'create') DESC, i.id)
               FILTER (WHERE e.key IS NOT NULL) AS change
           FROM intents AS i
@@ -198,10 +203,13 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
     )
   `;
 
+  const isKept = sql<boolean>`o.change IS DISTINCT FROM 'null'::jsonb`;
+
   // Branch A: base rows, each with its folded overlaying intents (update overlay).
   const overlaid = kb
     .selectFrom(sql.table(descriptor.baseTable).as('t'))
     .crossJoin(layered(sql`t.${sql.ref(idColumn)}`).as('o'))
+    .where(isKept)
     .select([
       sql`t.${sql.ref(idColumn)}`.as(idColumn),
       ...descriptor.scopeColumns.map((c) => sql`t.${sql.ref(c.name)}`.as(c.name)),
@@ -258,6 +266,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   const inserted = kb
     .selectFrom(created)
     .crossJoin(layered(sql`c.entity_id`).as('o'))
+    .where(isKept)
     .select([
       asBaseId(sql`c.entity_id`).as(idColumn),
       ...descriptor.scopeColumns.map((c) =>

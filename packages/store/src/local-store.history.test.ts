@@ -3,7 +3,7 @@
 import { rowKey } from './id-key.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
+import { asEntityId, asIntentId, type EntityId, type IntentId } from '@statebloom/core';
 import { createLocalStore, plainSignalFactory, type LocalStore } from './local-store.js';
 import { project, type ServerResult } from './intent/machine.js';
 
@@ -29,6 +29,17 @@ const store = (historyLimit?: number, seeded = false): LocalStore<Doc> =>
   });
 const newest = (s: LocalStore<Doc>, id: EntityId = DOC): Doc | undefined =>
   s.projectionAt(id, s.stepCount())?.value;
+const remove = (s: LocalStore<Doc>, id: EntityId = DOC): IntentId =>
+  s.dispatch({
+    auditLabel: 'doc.delete',
+    change: {},
+    entityId: id,
+    entityTable: 'local',
+    expectedRevision: s.project(id)?.revision ?? 1,
+    id: asIntentId(crypto.randomUUID()),
+    op: 'delete',
+    ts: 0,
+  });
 const titles = (s: LocalStore<Doc>): Array<string | undefined> =>
   Array.from({ length: s.stepCount() + 1 }, (_, step) => s.projectionAt(DOC, step)?.value.title);
 
@@ -102,6 +113,35 @@ describe('an acknowledged step', () => {
   });
 });
 
+describe('a delete', () => {
+  it.each(LIMITS)('hides its row at once, and returns it when refused (limit %s)', (limit) => {
+    const s = store(limit, true);
+    const refused = remove(s);
+    expect(s.project(DOC)).toBeUndefined();
+    expect(newest(s)).toBeUndefined();
+    expect(() => s.update(DOC, { title: 'x' })).toThrow('a row that is being deleted');
+    s.resolve(refused, { type: 'reject' });
+    expect(s.log.rejects).toMatchObject([{ intentId: refused, op: 'delete' }]);
+    expect(s.project(DOC)?.value.title).toBe('Draft');
+    expect(newest(s)?.title).toBe('Draft');
+  });
+
+  it.each(LIMITS)('takes the row out of the store, which can be made again (limit %s)', (limit) => {
+    const s = store(limit, true);
+    s.resolve(remove(s), ack(1));
+    expect(s.log.base.size).toBe(0);
+    expect(s.log.intents).toEqual([]);
+    expect(newest(s)).toBeUndefined();
+
+    const again = s.update(DOC, { title: 'Again', status: 'todo' });
+    expect(s.log.intents).toMatchObject([{ id: again, op: 'create' }]);
+    s.resolve(again, ack(1));
+    expect(s.project(DOC)?.value.title).toBe('Again');
+    expect(newest(s)?.title).toBe('Again');
+    if (limit === undefined) expect(titles(s)).toEqual(['Draft', undefined, 'Again']);
+  });
+});
+
 describe('an edit queued behind a create', () => {
   const createAndEdit = (limit: number) => {
     const s = store(limit);
@@ -145,6 +185,7 @@ describe('an edit queued behind a create', () => {
 describe('the newest step', () => {
   type Action =
     | { readonly doc: 0 | 1; readonly field: keyof Doc; readonly kind: 'update' }
+    | { readonly doc: 0 | 1; readonly kind: 'delete' }
     | { readonly kind: 'ack'; readonly offset: number; readonly pick: number }
     | { readonly kind: 'reject'; readonly pick: number }
     | { readonly kind: 'retry'; readonly pick: number }
@@ -165,6 +206,10 @@ describe('the newest step', () => {
         field: fc.constantFrom('status' as const, 'title' as const),
       }),
     },
+    fc.record({
+      kind: fc.constant('delete' as const),
+      doc: fc.constantFrom(0 as const, 1 as const),
+    }),
     { weight: 3, arbitrary: fc.record({ kind: fc.constant('ack' as const), pick, offset }) },
     fc.record({ kind: fc.constantFrom('reject' as const, 'retry' as const), pick }),
     fc.record({
@@ -186,9 +231,16 @@ describe('the newest step', () => {
     let answered = 0;
     const s = store(limit, seeded);
     actions.forEach((act, i) => {
-      if (act.kind === 'update') {
+      if (act.kind === 'update' || act.kind === 'delete') {
         const id = act.doc === 0 ? DOC : OTHER;
-        s.update(id, s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' });
+        const isShown = s.project(id) !== undefined;
+        if (act.kind === 'delete') {
+          if (isShown) remove(s, id);
+        } else if (isShown) s.update(id, { [act.field]: `v${i}` });
+        // No write goes to a row that a delete still hides.
+        else if (!s.log.intents.some((it) => it.op === 'delete' && it.entityId === id)) {
+          s.update(id, { title: `n${i}`, status: '' });
+        }
       } else {
         const pending = s.log.intents.filter((it) => it.status === 'pending');
         const target = pending[act.pick % Math.max(pending.length, 1)];
@@ -224,7 +276,7 @@ describe('the newest step', () => {
   function answer(
     s: LocalStore<Doc>,
     id: IntentId,
-    act: Exclude<Action, { kind: 'update' }>,
+    act: Exclude<Action, { kind: 'delete' | 'update' }>,
     held: number,
     i: number
   ): void {

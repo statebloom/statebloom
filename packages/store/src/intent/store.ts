@@ -24,7 +24,7 @@ export interface IntentUpdate {
   readonly conflict?: ConflictServerRow;
   /** The revision an ack rebased the write onto (see `rebasedIds` in machine.ts). */
   readonly expectedRevision?: number;
-  /** `'update'` with `expectedRevision`: a rebased write changes a row that is there. */
+  /** With `expectedRevision`: a create that was rebased is an `'update'`, since the row is there. */
   readonly op?: IntentOp;
   readonly serverRevision?: number;
   readonly status?: IntentStatus;

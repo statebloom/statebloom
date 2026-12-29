@@ -562,7 +562,8 @@ describe('revisions start at 1', () => {
     ['create', 1],
     ['update', 0],
     ['update', Number.NaN],
-    ['delete', 1],
+    ['delete', 0],
+    ['upsert', 1],
     [undefined, 1],
   ])('a write with op %s at expectedRevision %d throws', (op, expectedRevision) => {
     expect(() =>
@@ -576,7 +577,7 @@ describe('revisions start at 1', () => {
         auditLabel: 'task.status.update',
         ts: 1,
       })
-    ).toThrow(/a create expects 0, an update the revision of its row/);
+    ).toThrow(/a create expects 0, an update or a delete the revision of its row/);
   });
 
   it('a create of an entity with a base throws', () => {
@@ -1240,6 +1241,7 @@ describe('rejects', () => {
       intentId: I1,
       entityTable: 'tasks',
       entityId: A,
+      op: 'update',
       change: { status: 'blocked' },
       auditLabel: 'task.status.update',
     });

@@ -10,7 +10,7 @@
 // `task.status.update`), enforced at `emit`.
 
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
-import type { Intent } from '@statebloom/boundaries';
+import type { Intent, IntentOp } from '@statebloom/boundaries';
 import { recordGauge, traced } from '@statebloom/observe';
 import type { PgliteTransaction } from '../engine.js';
 import type { EvictedWrites } from '../evict.js';
@@ -78,6 +78,7 @@ export interface IntentRetrying<V> {
   readonly entityId: EntityId;
   readonly entityTable: string;
   readonly intentId: IntentId;
+  readonly op: IntentOp;
 }
 
 /**
@@ -393,8 +394,11 @@ interface CoordinatorInternals<V> {
     ) => Promise<void>,
     since?: number
   ): Promise<void>;
-  /** The entities of `entityTable` with a `confirmed` create, by their `idKey`. */
-  confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId>;
+  /**
+   * The entities of `entityTable` with a `confirmed` create or delete, by their `idKey`. No row of theirs
+   * may ever arrive to let the write go.
+   */
+  confirmedWithoutRow(entityTable: string): ReadonlyMap<string, EntityId>;
   /**
    * Runs `purge`, which deletes the log's rows, behind every step already under way, then
    * drops everything the coordinator holds in memory. Until `purge` resolves nothing is dropped, so if
@@ -811,14 +815,12 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     else forgetAnsweredDeletes();
   }
 
-  function isConfirmedCreate(it: Intent<Partial<V>>, entityTable: string): boolean {
-    return it.status === 'confirmed' && it.op === 'create' && it.entityTable === entityTable;
-  }
-
-  function confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId> {
+  function confirmedWithoutRow(entityTable: string): ReadonlyMap<string, EntityId> {
     return new Map(
       state.log.intents
-        .filter((it) => isConfirmedCreate(it, entityTable))
+        .filter(
+          (it) => it.status === 'confirmed' && it.op !== 'update' && it.entityTable === entityTable
+        )
         .map((it) => [idKey(it.entityId), it.entityId])
     );
   }
@@ -864,7 +866,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           ids: [id],
           set: {
             status: settled.status,
-            ...(result.type === 'ack' && { serverRevision: result.serverRevision }),
+            ...(settled.serverRevision !== undefined && {
+              serverRevision: settled.serverRevision,
+            }),
             // An eviction reads from the snapshot which project the conflict belongs to.
             ...(result.type === 'conflict' && {
               conflict: { revision: result.currentRevision, value: result.currentValue },
@@ -872,13 +876,17 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           },
         },
       ];
-      const rebased = result.type === 'ack' ? rebasedIds(before, answered) : [];
-      if (result.type === 'ack' && rebased.length > 0) {
-        changes.push({
-          op: 'update',
-          ids: rebased,
-          set: { expectedRevision: result.serverRevision, op: 'update' },
-        });
+      if (result.type === 'ack') {
+        const rebased = new Set(rebasedIds(before, answered));
+        for (const op of ['update', 'delete'] as const) {
+          const ids = answered.intents.filter((it) => rebased.has(it.id) && it.op === op);
+          if (ids.length === 0) continue;
+          changes.push({
+            op: 'update',
+            ids: ids.map((it) => it.id),
+            set: { expectedRevision: result.serverRevision, op },
+          });
+        }
       }
       if (refused.length > 0) {
         changes.push({ op: 'update', ids: refused, set: { status: 'rejected' } });
@@ -1422,7 +1430,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   };
   const own: CoordinatorInternals<V> = {
     applySynced,
-    confirmedCreates,
+    confirmedWithoutRow,
     discard: (purge) =>
       commit('discard', () => ({
         store: purge,

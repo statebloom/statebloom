@@ -57,7 +57,7 @@ import {
   type NewIntent,
   type ProjectedEntity,
   type ServerResult,
-  type SyncBaseRow,
+  type SyncBaseEntry,
 } from './intent/machine.js';
 import { isSemanticAuditLabel } from './intent/coordinator.js';
 import { logAtStep } from './time-travel.js';
@@ -133,7 +133,7 @@ export interface LocalStore<V extends object> {
    *  `serverRevision` as `expectedRevision`, then clear. No-op if the id is not a surfaced conflict. */
   clearConflict(intentId: IntentId): void;
   /** Append + submit an already-built intent spec (the escape hatch that shares the synced tier's own
-   *  `NewIntent` builders verbatim). Returns the intent id. */
+   *  `NewIntent` builders verbatim), a delete (`op` `'delete'`) for example. Returns the intent id. */
   dispatch(spec: NewIntent<V>): IntentId;
   /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base, put
    *  together when it is read (once per write; a reader of `log` re-runs on every write). This
@@ -166,10 +166,10 @@ export interface LocalStore<V extends object> {
    *  `{type:'reject'}`, or a `{type:'conflict'}` snapshot. Thin wrapper over machine
    *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
    *  ack is its handoff: the change is applied to the entity's base at the acknowledged
-   *  revision (or the held one, if higher) and the confirmed intent leaves the live log. Afterwards
-   *  every queued intent of the entity that is no longer held behind an unacknowledged insert is submitted: a
-   *  write waiting on a create goes pending once the create acks, and a `retry` verdict's intent
-   *  goes pending again, so both can be resolved in turn. A reject records an observable
+   *  revision (or the held one, if higher), or the base row goes for a delete, and the confirmed intent
+   *  leaves the live log. Afterwards every queued intent of the entity that is no longer held behind an
+   *  unacknowledged insert is submitted: a write waiting on a create goes pending once the create acks,
+   *  and a `retry` verdict's intent goes pending again, so both can be resolved in turn. A reject records an observable
    *  `IntentReject` in `log.rejects` (the "no silent revert" record) and the overlay drops. This is
    *  the seam the synced tier's server normally drives; the local tier exposes it so a consumer (e.g.
    *  a demo or a fully-offline app) can model the full optimistic lifecycle without transport. */
@@ -210,12 +210,13 @@ function shows<V>({ intent: { status }, replaced }: Step<V>): boolean {
   return status === 'queued' || status === 'pending' || (status === 'confirmed' && !replaced);
 }
 
-/** The row an acknowledged write leaves over `held`, at the higher of the two revisions. */
-function acknowledgedRow<V extends object>(
+/** What an acknowledged write leaves over `held`: its row, at the higher of the two revisions, or none. */
+function acknowledged<V extends object>(
   held: BaseRow<V> | undefined,
-  { change, entityId, entityTable, serverRevision }: Intent<Partial<V>>
-): SyncBaseRow<V> | undefined {
+  { change, entityId, entityTable, op, serverRevision }: Intent<Partial<V>>
+): SyncBaseEntry<V> | undefined {
   if (serverRevision === undefined) return undefined;
+  if (op === 'delete') return { entityId, entityTable, deleted: true };
   return {
     entityId,
     entityTable,
@@ -310,21 +311,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   }
 
   const listeners = new Set<(log: IntentLog<V>) => void>();
-  // Monotonic counters for auto-assigned ids/timestamps. `clock` tracks the highest `ts` seen (explicit
-  // or auto) so an auto `ts` is always strictly greater than every prior intent's; later update wins.
+  // The `ts` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
+  // writes before it have settled or not: the step history holds those too, and projects them by `ts`.
   let clock = 0;
-  // Ids in the order appended. The machine keeps a `ts` above every unsettled write's, and the last
-  // id here that is still unsettled holds the highest.
-  let appendOrder: IntentId[] = [];
-
-  function newestTs(): number {
-    let last = appendOrder.at(-1);
-    while (last !== undefined && !intents.has(last)) {
-      appendOrder.pop();
-      last = appendOrder.at(-1);
-    }
-    return (last === undefined ? undefined : intents.get(last)?.ts) ?? Number.NEGATIVE_INFINITY;
-  }
 
   // The step history time travel reads, kept apart from the live log so that log can let go
   // of settled intents: one cell per appended intent, in append order, holding its latest status, over
@@ -347,7 +336,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       replace(conflicts, prev.conflicts, next.conflicts, (it) => it.intentId);
       replace(rejects, prev.rejects, next.rejects, (it) => it.intentId);
       const row = next.base.get(key);
-      if (row !== undefined) rows.set(key, row);
+      if (row === undefined) rows.delete(key);
+      else rows.set(key, row);
       if (next.intents.length + next.conflicts.length + next.rejects.length === 0) logs.delete(key);
       else logs.set(key, next);
       whole = undefined;
@@ -382,14 +372,12 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // that is higher (nothing else advances this base), which lets the confirmed intent go
   // (`syncBaseBatch`). Superseded intents go too (`collectGarbage`): neither overlays any more.
   function compact(log: IntentLog<V>): IntentLog<V> {
-    const acknowledged = new Map<string, SyncBaseRow<V>>();
+    let folded = log;
     for (const it of log.intents) {
       if (it.status !== 'confirmed') continue;
-      const key = entityKey(it);
-      const row = acknowledgedRow(acknowledged.get(key) ?? log.base.get(key), it);
-      if (row !== undefined) acknowledged.set(key, row);
+      const entry = acknowledged(folded.base.get(entityKey(it)), it);
+      if (entry !== undefined) folded = syncBaseBatch(folded, [entry]);
     }
-    const folded = syncBaseBatch(log, [...acknowledged.values()]);
     const collected = new Set(collectGarbage(folded));
     return collected.size === 0
       ? folded
@@ -408,9 +396,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         if (dropped === undefined) return;
       } else if (shows(oldest)) {
         // Folded as `compact` folds it into the live base.
-        const key = entityKey(oldest.intent);
-        const row = acknowledgedRow(historyBase.get(key), oldest.intent);
-        if (row !== undefined) historyBase.set(key, Object.freeze(row));
+        const entry = acknowledged(historyBase.get(entityKey(oldest.intent)), oldest.intent);
+        if (entry !== undefined) writeOutcome(historyBase, syncOutcome(historyBase, [entry]));
       }
       steps.delete(dropped.intent.id);
     }
@@ -429,14 +416,14 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // A step's intent as `project` must read it over the history's base. `project` lets a confirmed
   // write go once base has its revision, which holds for a base a server feeds. This tier's acks may
-  // repeat or go below the held revision, and the step's change is still not in that base.
+  // repeat or go below the held revision, and the step's change is still not in that base. A replaced one
+  // may be above it, when the row was deleted and made again since.
   function overHistoryBase({ intent, replaced }: Step<V>): Intent<Partial<V>> {
     const { serverRevision, status } = intent;
     const held = historyBase.get(entityKey(intent))?.revision;
-    if (status !== 'confirmed' || replaced || held === undefined) return intent;
-    return serverRevision === undefined || serverRevision > held
-      ? intent
-      : { ...intent, serverRevision: held + 1 };
+    if (status !== 'confirmed' || held === undefined || serverRevision === undefined) return intent;
+    if (serverRevision > held !== replaced) return intent;
+    return { ...intent, serverRevision: replaced ? held : held + 1 };
   }
 
   // The history as one log, with the live log's conflicts and rejects. Reads the log's signal, so a
@@ -455,8 +442,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // Clear a surfaced conflict, first adopting its server row into base when `adopt`. The conflict's
   // rejected intent leaves the history with it, as an acknowledged reject's does. An adopted row
-  // has no step, so it goes into the history's base too (under the same no-regress rule), and
-  // `projectionAt(entity, stepCount())` agrees with `project(entity)`.
+  // has no step, so it goes into the history's base too, and `projectionAt(entity, stepCount())` agrees
+  // with `project(entity)`.
   function dropConflict(intentId: IntentId, adopt: boolean): void {
     const conflict = conflicts.get(intentId);
     if (conflict === undefined) return;
@@ -471,9 +458,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     const adopted = adopt
       ? syncBase(prev, entityTable, entityId, serverValue, serverRevision)
       : prev;
-    if (adopt) {
-      const entry = { entityId, entityTable, value: serverValue, revision: serverRevision };
-      writeOutcome(historyBase, syncOutcome(historyBase, [entry]));
+    const adoptedRow = adopted.base.get(key);
+    if (adopt && adoptedRow !== undefined) {
+      historyBase.set(key, adoptedRow);
       for (const step of steps.values()) {
         if (step.intent.status === 'confirmed' && entityKey(step.intent) === key) {
           step.replaced = true;
@@ -499,17 +486,12 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     if (intents.has(spec.id)) {
       throw new Error(`an intent with id ${spec.id} is already in the log`);
     }
-    clock = Math.max(clock, spec.ts);
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);
-    const ts = Math.max(spec.ts, newestTs() + 1);
+    const ts = Math.max(spec.ts, clock + 1);
     const next = submitReleased(createIntent(prev, { ...spec, ts }));
+    clock = ts;
     record(next, spec.id);
-    if (appendOrder.length > 2 * intents.size + 8) {
-      appendOrder = appendOrder.filter((id) => intents.has(id));
-    }
-    // Before the commit: a reader that writes from there must find this id.
-    appendOrder.push(spec.id);
     commit(key, prev, compact(next));
     return spec.id;
   }

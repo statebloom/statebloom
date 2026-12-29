@@ -404,6 +404,20 @@ describe('a write the worker has not answered', () => {
     expect(notes.seen).toEqual(['one', 'zzz', 'hidden', undefined]);
   });
 
+  it('takes the row out of the window when it deletes it, before the server answers', async () => {
+    const { store, verdicts } = await openPage();
+    await store.applyChanges('notes', [note(1, 'one'), note(2, 'two')]);
+    const page = await watch<NoteRow>(store, 'notes');
+    await store.emit({ ...write({}), op: 'delete' });
+    await page.agrees();
+    expect(page.seen).toEqual(['one', undefined]);
+
+    verdicts.push({ type: 'reject' });
+    await store.flush();
+    await vi.waitFor(() => expect(page.seen).toEqual(['one', undefined, 'one']));
+    await page.agrees();
+  });
+
   it('is dropped when the store refuses it, and an earlier one stays', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { block, notes, store } = await opened();
