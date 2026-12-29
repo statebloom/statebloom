@@ -3310,6 +3310,52 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     expect(c.listRejects()).toEqual([]);
   });
 
+  it('takes the answer to an edit that was on its way when its row was made again', async () => {
+    const sent: string[] = [];
+    const { persistence } = fakePersistence();
+    const parked = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    let isParked = false;
+    const c = createWritePathCoordinator<Task, string>({
+      entities: { tasks: 'id' },
+      workspaceId: TEST_WS,
+      persistence: {
+        async write(changes, tx) {
+          if (isParked) {
+            isParked = false;
+            reached.resolve();
+            await parked.promise;
+          }
+          await persistence.write(changes, tx);
+        },
+      },
+      submit: {
+        async submit(intent) {
+          sent.push(intent.id);
+          return intent.id === 'edit'
+            ? { type: 'reject' }
+            : { rebaseSiblings: true, serverRevision: 1, type: 'ack' };
+        },
+      },
+    });
+    await c.emit({
+      ...create('edit', 1),
+      auditLabel: 'task.status.update',
+      expectedRevision: 1,
+      op: 'update',
+    });
+    isParked = true;
+    const flushed = c.flush();
+    await reached.promise; // its claim is being stored
+    const made = c.emit({ ...create('again', 2), change: {} });
+    parked.resolve();
+    await Promise.all([flushed, made]);
+    await c.flush();
+
+    expect(sent).toEqual(['edit', 'again']);
+    expect(c.listRejects().map((it) => it.intentId)).toEqual(['edit']);
+  });
+
   it('ignores an emit that is repeated after its write was replaced and collected', async () => {
     const sent: string[] = [];
     const c = createWritePathCoordinator<Task, string>({

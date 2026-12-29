@@ -260,7 +260,9 @@ export function awaitsInsert<V extends object>(log: IntentLog<V>, intentId: Inte
   const target = log.intents[index];
   if (target === undefined) return false;
   const key = entityKey(target);
-  return (target.op === 'create' ? log.intents.slice(0, index) : log.intents).some(
+  // One the submit port was handed goes first, as it did then: the later insert waits for its answer.
+  const isFirst = target.op === 'create' || sentIntents.has(target);
+  return (isFirst ? log.intents.slice(0, index) : log.intents).some(
     (it) => entityKey(it) === key && isUnackedInsert(log, it)
   );
 }
