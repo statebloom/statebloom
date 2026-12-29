@@ -59,7 +59,8 @@
   "sb-tabs": { "events": ["change", "input"] },
   "sb-textarea": { "events": ["change", "input"] },
   "sb-toaster": {},
-  "sb-toggle-group": { "events": ["change", "input"], "parts": ["sb-toggle"] },
+  "sb-toggle": { "events": ["change", "input"] },
+  "sb-toggle-group": { "events": ["change", "input"] },
   "sb-tooltip": {},
   "sb-virtual-list": {
     "events": [

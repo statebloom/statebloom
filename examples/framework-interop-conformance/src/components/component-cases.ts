@@ -1,5 +1,6 @@
 // What each shipped component needs to be exercised by `component-spec.ts`: one entry per component,
-// with the tags of a compound element (accordion, radio group, select, toggle group) in one entry.
+// with the tags of a compound element (accordion, radio group, select) in one entry. A toggle is a
+// control on its own too, so it and the toggle group each have one.
 // `coverage.json` lists the components, their parts and the events they declare; the type below makes
 // a missing entry a compile error, and `check:component-elements` compares the list with the manifests.
 import {
@@ -86,7 +87,7 @@ export interface ComponentCase {
   /** Children the host renders. The nodes under `each` carry `data-item`. */
   readonly children?: readonly HostNode[];
   readonly define: () => void;
-  /** The control that keeps focus while the host renders. */
+  /** The control that keeps focus while the host renders: a descendant, or the element itself. */
   readonly focus?: string;
   /** What the user does before the host renders again, and how to see that it was kept. */
   readonly keeps?: {
@@ -827,6 +828,16 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { duration: '5000' }, shows: '5000' },
       { attributes: { duration: '6000' }, shows: '6000' },
     ],
+  },
+  // Alone, outside a group: the element is the control and the host's listeners hear it.
+  'sb-toggle': {
+    children: [each('span', {})],
+    define: () => defineToggleGroup(),
+    focus: 'sb-toggle',
+    keeps: { change: click(), read: attribute('aria-pressed') },
+    read: attribute('aria-label'),
+    states: labelled,
+    triggers: valueTriggers(click()),
   },
   'sb-toggle-group': {
     children: [each('sb-toggle', { value: '{item}' })],
