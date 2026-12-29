@@ -460,7 +460,7 @@ describe('bootCoordinator', () => {
       close: async () => {},
       exec: async () => {},
       query: empty,
-      transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
+      transaction: (fn) => fn({ exec: async () => {}, query: empty }),
     };
     const scheduleRetry = vi.fn();
     const coordinator = await bootCoordinator<Task, string>({
@@ -492,7 +492,7 @@ describe('bootCoordinator', () => {
         close: async () => {},
         exec: async () => {},
         query: empty,
-        transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
+        transaction: (fn) => fn({ exec: async () => {}, query: empty }),
       };
       const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
       let signal: AbortSignal | undefined;
@@ -544,7 +544,7 @@ describe('bootCoordinator', () => {
       close: async () => {},
       exec: async () => {},
       query: empty,
-      transaction: (fn) => fn({ copyFrom: async () => {}, exec: async () => {}, query: empty }),
+      transaction: (fn) => fn({ exec: async () => {}, query: empty }),
     };
     const poison = asIntentId('aaaaaaaa-1111-4111-8111-111111111111');
     const unsendable = new TypeError('Do not know how to serialize a BigInt');

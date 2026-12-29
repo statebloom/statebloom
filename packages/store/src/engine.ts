@@ -10,11 +10,6 @@ export interface QueryResult<Row> {
 
 /** The narrow query surface available inside `PgliteEngine.transaction()`. */
 export interface PgliteTransaction {
-  /**
-   * Bulk-load rows with one `COPY <target> FROM`: `target` is the quoted table and column
-   * list (`"t" ("a", "b")`), `data` the rows in COPY's text format, one per line.
-   */
-  copyFrom(target: string, data: string): Promise<void>;
   /** Run one or more `;`-separated statements without parameters, e.g. a block of DDL. */
   exec(sql: string): Promise<void>;
   query<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
@@ -27,7 +22,7 @@ export interface PgliteEngine {
   exec(sql: string): Promise<void>;
   query<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
   /**
-   * Run `fn` inside a single PGlite transaction: every `tx.exec`, `tx.query` and `tx.copyFrom`
+   * Run `fn` inside a single PGlite transaction: every `tx.exec` and `tx.query`
    * commits together on return, or rolls back together if `fn` throws. DDL is transactional too. A
    * sync apply uses this to commit a batch once instead of once per row. Inside `fn` use only `tx`: the
    * engine's own methods wait for the transaction to end, so calling one from `fn` never completes.
@@ -139,10 +134,6 @@ export async function openEngine(options: OpenEngineOptions = {}): Promise<Pglit
     transaction: (fn) =>
       db.transaction((tx) =>
         fn({
-          async copyFrom(target, data) {
-            // PGlite serves a query's `blob` option as the file `/dev/blob`.
-            await tx.query(`COPY ${target} FROM '/dev/blob'`, [], { blob: new Blob([data]) });
-          },
           async exec(sql) {
             await tx.exec(sql);
           },

@@ -186,7 +186,10 @@ describe('a batch of 50,000 rows', () => {
     expect({
       statements: count.statements - statements - others - reads,
       transactions: count.transactions - before,
-    }).toEqual({ statements: ROWS + 2, transactions: chunks });
+    }).toEqual({
+      statements: chunks + 1, // one for each chunk of rows, and one that makes the table for them
+      transactions: chunks,
+    });
     handle({ kind: 'dispose' });
     await until('closed');
   }, 120_000);

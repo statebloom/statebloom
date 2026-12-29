@@ -32,3 +32,20 @@ every machine. The time a write takes was not measured again.
 
 The price is that a write has to be found by its entity, by its id and by its place in the order of the log.
 The store holds a map for each, and `commit` is the one place that changes them.
+
+## sync/base-table-sink.ts
+
+A snapshot of more than one chunk is staged in a table of the library's own, one `INSERT` of many rows for
+each chunk (#740). The values are bound parameters, as in the direct upsert, so PGlite writes each one as the
+type of its column: a `Date`, a `bigint`, bytes, a list and a JSON document need no code here. Two other ways
+were left out for that reason:
+
+- **A JSON recordset** as one parameter. JSON carries no bytes and no `bigint`, and a string for a `jsonb`
+  column would arrive as a JSON string, where the direct upsert reads it as a document.
+- **`COPY` from a file of text.** The sink would have to write every type in the form `COPY` reads, and to
+  ask the database for the types first. `PgliteTransaction.copyFrom` had no other caller and is gone.
+
+A repeated key, an older revision and a delete are not worked out as the rows are staged. An `INSERT` cannot
+update one row twice, and only the database knows whether two spellings are one key. So the staged table has
+no key, a delete is a row without a revision, and the last transaction takes the row that the changes would
+have left one after the other. It sorts the rows for that, while a write of the user waits for it.

@@ -277,6 +277,71 @@ describe('createBaseTableSink with a batch of several chunks', () => {
     const direct = await apply(100);
     expect(direct).toHaveLength(3);
     expect(await apply(1)).toEqual(direct);
+    expect(await apply(2)).toEqual(direct); // two rows in one statement
+  });
+
+  it('ends in the table that the changes give one after the other, however they fall into chunks', async () => {
+    const db = await store();
+    await db.exec(
+      'CREATE TABLE marks (id uuid PRIMARY KEY, revision integer NOT NULL, title text)'
+    );
+    const id = (n: number): string => `ABCDEF00-0000-4000-8000-00000000000${n}`;
+    const mark = (n: number, revision: number, title: string): RowChange => ({
+      op: 'upsert',
+      row: { id: id(n), revision, title },
+    });
+    const remove = (n: number): RowChange => ({ op: 'delete', key: { id: id(n).toLowerCase() } });
+    const batch: ReadonlyArray<RowChange> = [
+      { op: 'reset' },
+      mark(1, 1, 'older'),
+      mark(1, 3, 'newest'),
+      mark(1, 2, 'late'),
+      mark(2, 2, 'first of two'),
+      mark(2, 2, 'second of two'),
+      mark(3, 9, 'deleted'),
+      remove(3),
+      mark(4, 9, 'deleted'),
+      remove(4),
+      mark(4, 1, 'made again'),
+      mark(5, 1, 'five'),
+      remove(6),
+      mark(6, 1, 'six'),
+      // The same key in another spelling.
+      { op: 'upsert', row: { id: id(5).toLowerCase(), revision: 2, title: 'five again' } },
+    ];
+    const apply = async (chunkRows: number) => {
+      const entry = { columns: ['title'], table: 'marks' };
+      await createBaseTableSink(db, [entry], { chunkRows }).applyChanges('marks', batch);
+      return (await db.query<{ title: string }>('SELECT * FROM marks ORDER BY id')).rows;
+    };
+    const direct = await apply(100);
+    expect(direct.map((row) => row.title)).toEqual([
+      'newest',
+      'second of two',
+      'made again',
+      'five again',
+      'six',
+    ]);
+    for (const chunkRows of [1, 2, 3, 5, 12]) expect(await apply(chunkRows)).toEqual(direct);
+  });
+
+  it('stages a wide row in as many statements as its parameters need', async () => {
+    const db = await store();
+    const columns = Array.from({ length: 1598 - 4 }, (_, n) => `c${n}`);
+    await db.exec(`CREATE TABLE wide (id integer PRIMARY KEY, revision integer NOT NULL,
+      ${columns.map((column) => `${column} text`).join(', ')});`);
+    const rows = Array.from({ length: 45 }, (_, n): RowChange => ({
+      op: 'upsert',
+      row: { c0: `first ${n}`, c1593: `last ${n}`, id: n, revision: 1 },
+    }));
+    await createBaseTableSink(db, [{ columns, table: 'wide' }], { chunkRows: 44 }).applyChanges(
+      'wide',
+      [{ op: 'reset' }, ...rows]
+    );
+    const read = await db.query('SELECT id, c0, c1593 FROM wide ORDER BY id');
+    expect(read.rows).toEqual(
+      rows.map((_, n) => ({ c0: `first ${n}`, c1593: `last ${n}`, id: n }))
+    );
   });
 
   it('applies two batches asked for at once one after the other', async () => {

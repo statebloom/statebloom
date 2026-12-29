@@ -18,7 +18,6 @@ export function watched(engine: PgliteEngine, at: (sql?: string) => void): Pglit
       around(() =>
         engine.transaction((tx) =>
           fn({
-            copyFrom: (target, data) => around(() => tx.copyFrom(target, data), `COPY ${target}`),
             exec: (sql) => around(() => tx.exec(sql), sql),
             query: (sql, params) => around(() => tx.query(sql, params), sql),
           })
