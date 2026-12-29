@@ -33,7 +33,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 import { type FormErrorSummaryMessages, messageSource, type MessageSource } from '../messages.js';
 import { focusFragment } from '../transient-focus.js';
-import { formClasses } from './form-associated-element.js';
+import { formClasses } from './form-classes.js';
 
 /** One invalid field's entry in a {@link formErrorSummary} list: its target `id`, label, and message. */
 export interface FormErrorSummaryEntry {

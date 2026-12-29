@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ComboboxElement } from '../overlays/combobox.js';
 import { COMMAND_DEFAULT_TAG, CommandElement, defineCommand } from '../overlays/command-element.js';
-import { formClasses } from './form-associated-element.js';
+import { formClasses } from './form-classes.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-combobox')) customElements.define('sb-combobox', ComboboxElement);

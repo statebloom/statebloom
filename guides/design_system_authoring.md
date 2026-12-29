@@ -1236,7 +1236,7 @@ and if so, does it need an action.
   condition is true; there is no auto-dismiss, and it is the right home for a **recovery action**:
   the failure and the fix live in the same place, so "retry" or "go back" reads as an obvious next
   step rather than a disconnected control somewhere else on the page.
-- **A field error** (`input`/`select`/`form-associated-element.ts`'s `formClasses.error` +
+- **A field error** (`input`/`select`/`form-classes.ts`'s `formClasses.error` +
   `field()`): a failure **scoped to one input's value**, e.g. "Enter a valid email." It is
   validation feedback on a piece of user-entered data and never a load/operation failure; it has no
   independent recovery action of its own beyond the user correcting the field: `errorState()` would
