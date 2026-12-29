@@ -46,7 +46,7 @@ describe('re-insertion', () => {
   it('keeps the size the user set', () => {
     const { el, handle } = mount();
     const changes: number[] = [];
-    el.addEventListener('change', (e) => changes.push((e.target as ResizableElement).value));
+    el.addEventListener('size-change', (e) => changes.push((e.target as ResizableElement).value));
     key(handle, 'ArrowRight');
     key(handle, 'ArrowRight');
     expect(el.value).toBe(40);
@@ -242,7 +242,7 @@ describe('edge cases', () => {
     const { el, handle } = mount();
     el.setAttribute('value', '50');
     const changes: number[] = [];
-    el.addEventListener('change', (e) => changes.push((e.target as ResizableElement).value));
+    el.addEventListener('size-change', (e) => changes.push((e.target as ResizableElement).value));
     el.remove();
     el.setAttribute('max', '40');
     document.body.append(el);
@@ -309,7 +309,7 @@ describe('a value assigned before the first connect', () => {
   it('emits no change for the assignment or the first-connect clamp', () => {
     const { el } = build();
     const onChange = vi.fn();
-    el.addEventListener('change', onChange);
+    el.addEventListener('size-change', onChange);
     el.value = 70;
     el.setAttribute('max', '60');
     document.body.append(el);
@@ -356,7 +356,7 @@ describe('a property assigned before the tag is defined', () => {
     const { el, handle } = create(tag);
     document.body.append(el);
     const onChange = vi.fn();
-    el.addEventListener('change', onChange);
+    el.addEventListener('size-change', onChange);
     el.value = 50;
 
     customElements.define(tag, class extends ResizableElement {}); // upgrades `el` in place
@@ -386,7 +386,7 @@ describe('a property assigned before the tag is defined', () => {
     const tag = freshTag();
     const { el, handle } = create(tag);
     const onChange = vi.fn();
-    el.addEventListener('change', onChange);
+    el.addEventListener('size-change', onChange);
     el.value = 50;
     customElements.define(tag, class extends ResizableElement {});
     customElements.upgrade(el);

@@ -31,7 +31,7 @@ export const section: GallerySection = {
     const short = signal('');
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Default length (6) with a hint</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Default length (6) with a hint</h3>
         <sb-otp-input
           label="Verification code"
           name="otp"
@@ -39,12 +39,12 @@ export const section: GallerySection = {
         ></sb-otp-input>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Custom length (4)</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Custom length (4)</h3>
         ${otpInput({ label: 'PIN', length: 4, onInput: (value) => short.set(value) })}
         ${readout('Value', () => short() || '(empty)')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
           Driven from code: verify, then clear (the code is 123456)
         </h3>
         ${live(() =>
@@ -86,11 +86,11 @@ export const section: GallerySection = {
         ${readout('Verified', () => String(verified()))}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled</h3>
         <sb-otp-input label="Backup code" value="4821" disabled></sb-otp-input>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Required</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Required</h3>
         <sb-otp-input label="Invitation code" length="5" required></sb-otp-input>
       </div>
     </div>`;

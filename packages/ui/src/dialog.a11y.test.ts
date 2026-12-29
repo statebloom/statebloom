@@ -96,7 +96,7 @@ describe('dialog() a11y', () => {
     openConfirmShape();
     const message = document.body.querySelector<HTMLElement>('[data-dialog-message]')!;
     expect(message.textContent).toContain('This cannot be undone.');
-    expect(message.className).toContain('text-text-muted');
+    expect(message.className).toContain('sb:text-text-muted');
     // The message is body copy, not the dialog's accessible description; `description` is.
     expect(dialogOf().hasAttribute('aria-describedby')).toBe(false);
   });
@@ -272,7 +272,7 @@ describe('dialog() a11y', () => {
       handle.update({ description: undefined, size: undefined } as object);
       await taskEnd();
       expect(document.querySelector('[data-overlay-description]')).toBeNull();
-      expect(dialogOf().className).toContain('max-w-md');
+      expect(dialogOf().className).toContain('sb:max-w-md');
     });
 
     it('does not hear the close of an overlay in its body', async () => {

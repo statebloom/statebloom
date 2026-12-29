@@ -18,8 +18,10 @@ import type {} from '../dist/resizable.js';
 import type {} from '../dist/table-element.js';
 import type {} from '../dist/toggle-group.js';
 import type {} from '../dist/virtual-list-element.js';
+import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command-element.js';
+import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
@@ -41,8 +43,7 @@ export interface PreactViewElements {
       'value'?: HTMLElementTagNameMap['sb-accordion']['value'] | undefined;
       /** Controlled open set — the `type="multiple"` analog of `value`. */
       'values'?: HTMLElementTagNameMap['sb-accordion']['values'] | undefined;
-      'oninput'?: Listener<HTMLElementTagNameMap['sb-accordion'], InputEvent> | undefined;
-      'onchange'?: Listener<HTMLElementTagNameMap['sb-accordion'], Event> | undefined;
+      'onopen-change'?: Listener<HTMLElementTagNameMap['sb-accordion'], CustomEvent<AccordionOpenChangeDetail>> | undefined;
     }
   >;
   'sb-accordion-item': Tag<
@@ -250,12 +251,11 @@ export interface PreactViewElements {
       'max'?: HTMLElementTagNameMap['sb-resizable']['max'] | undefined;
       /** Percentage points moved per arrow key or per step-control click. */
       'step'?: HTMLElementTagNameMap['sb-resizable']['step'] | undefined;
-      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
+      /** The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`). */
       'value'?: HTMLElementTagNameMap['sb-resizable']['value'] | undefined;
       'decrease-label'?: string | undefined;
       'increase-label'?: string | undefined;
-      'oninput'?: Listener<HTMLElementTagNameMap['sb-resizable'], InputEvent> | undefined;
-      'onchange'?: Listener<HTMLElementTagNameMap['sb-resizable'], Event> | undefined;
+      'onsize-change'?: Listener<HTMLElementTagNameMap['sb-resizable'], CustomEvent<ResizableSizeChangeDetail>> | undefined;
     }
   >;
   'sb-select': Tag<

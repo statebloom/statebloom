@@ -31,44 +31,44 @@ export const section: GallerySection = {
     defineCard(); // registers <sb-card>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Tones</h3>
         <div class="sb-grid">
           ${TONES.map(([tone, label]) =>
             card(
               { tone },
-              html`<p class="font-semibold">${label}</p>
-                <p class="text-sm">Last synced 4 minutes ago.</p>`
+              html`<p class="sb:font-semibold">${label}</p>
+                <p class="sb:text-sm">Last synced 4 minutes ago.</p>`
             )
           )}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Sizes</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Sizes</h3>
         <div class="sb-grid">
           ${SIZES.map(([size, label]) =>
             card(
               { size },
-              html`<p class="font-semibold">${label} padding</p>
-                <p class="text-sm">One sentence of body text.</p>`
+              html`<p class="sb:font-semibold">${label} padding</p>
+                <p class="sb:text-sm">One sentence of body text.</p>`
             )
           )}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Regions</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Regions</h3>
         <div class="sb-grid">
           ${card(
             {
               media: html`<img src=${COVER} alt="" />`,
-              header: html`<p class="m-0 font-semibold">Riverside Tower</p>`,
+              header: html`<p class="sb:m-0 sb:font-semibold">Riverside Tower</p>`,
               footer: button({ size: 'sm', variant: 'outline' }, 'Open Riverside Tower'),
             },
-            html`<p class="m-0 text-sm">12 open tasks.</p>`
+            html`<p class="sb:m-0 sb:text-sm">12 open tasks.</p>`
           )}
           <sb-card>
             <img data-card-media src=${COVER} alt="" />
-            <div data-card-header><p class="m-0 font-semibold">Harbor Lofts</p></div>
-            <div data-card-body><p class="m-0 text-sm">3 open tasks.</p></div>
+            <div data-card-header><p class="sb:m-0 sb:font-semibold">Harbor Lofts</p></div>
+            <div data-card-body><p class="sb:m-0 sb:text-sm">3 open tasks.</p></div>
             <div data-card-footer>
               <sb-button size="sm" variant="outline" label="Open Harbor Lofts"></sb-button>
             </div>
@@ -76,15 +76,15 @@ export const section: GallerySection = {
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <div class="sb-grid">
           <sb-card tone="info">
-            <p class="font-semibold">Info</p>
-            <p class="text-sm">Last synced 4 minutes ago.</p>
+            <p class="sb:font-semibold">Info</p>
+            <p class="sb:text-sm">Last synced 4 minutes ago.</p>
           </sb-card>
           <sb-card size="lg">
-            <p class="font-semibold">Large padding</p>
-            <p class="text-sm">One sentence of body text.</p>
+            <p class="sb:font-semibold">Large padding</p>
+            <p class="sb:text-sm">One sentence of body text.</p>
           </sb-card>
         </div>
       </div>

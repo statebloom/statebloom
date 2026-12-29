@@ -67,6 +67,7 @@ import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { nameCheck } from '../name-check-gate.js';
+import { startsPress } from '../press-start.js';
 import type { Dispose } from '../signals.js';
 import { MenuTree } from './menu-tree.js';
 import { parsePlacement } from './placement.js';
@@ -367,6 +368,10 @@ export class ContextMenuElement extends HTMLElementBase {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (startsPress(event)) {
+      this.onPointerDown(event);
+      return;
+    }
     const { press } = this;
     if (!press || event.pointerId !== press.id) return;
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_SLOP_PX) {

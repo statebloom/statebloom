@@ -24,5 +24,5 @@ previous one in the listener to stay on it.
 
 **Breaking:** `sb-tabs` uses `value` and `defaultValue` in place of `selected`, takes `label` and
 `labelledby` in place of `ariaLabel` and `ariaLabelledby`, and `root-class` in place of the tablist's
-`class`. It fires `input` and `change` when the selection changes. Choosing the selected tab again
+`class`. It fires `tab-change` when the selection changes. Choosing the selected tab again
 reports nothing.

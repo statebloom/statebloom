@@ -17,7 +17,7 @@ const glyphs: Record<CalloutGlyph, TemplateResult> = {
 /** A decorative 20px glyph in the colour of the text around it. */
 export function calloutGlyph(name: CalloutGlyph): TemplateResult {
   return html`<svg
-    class="size-5 shrink-0 stroke-icon"
+    class="sb:size-5 sb:shrink-0 sb:stroke-icon"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"

@@ -45,10 +45,10 @@ export type IconSize = 'xs' | 'sm' | 'md' | 'lg';
 
 // Kept private — consumers only need the resolved class string via `iconClass`.
 const ICON_SIZES: Record<IconSize, string> = {
-  xs: 'size-3',
-  sm: 'size-4',
-  md: 'size-5',
-  lg: 'size-6',
+  xs: 'sb:size-3',
+  sm: 'sb:size-4',
+  md: 'sb:size-5',
+  lg: 'sb:size-6',
 };
 
 /** Options for {@link icon} and {@link iconClass}: the accessible name, extra classes and size. */
@@ -71,7 +71,7 @@ export interface IconOptions {
  */
 export function iconClass(options: IconOptions = {}): string {
   const { size = 'sm', class: extra } = options;
-  return cx(ICON_SIZES[size], 'stroke-icon', extra);
+  return cx(ICON_SIZES[size], 'sb:stroke-icon', extra);
 }
 
 /**
@@ -213,7 +213,7 @@ function iconSvg(entry: RegisteredIcon | undefined, options: IconOptions): Templ
     entry === undefined
       ? EMPTY_ICON_FRAGMENT
       : directional
-        ? svg`<g class="origin-center [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100">${entry.fragment}</g>`
+        ? svg`<g class="sb:origin-center sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100">${entry.fragment}</g>`
         : entry.fragment;
   return html`<svg
     class=${iconClass(options)}

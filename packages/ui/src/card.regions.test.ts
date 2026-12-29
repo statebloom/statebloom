@@ -101,7 +101,7 @@ async function mounted(fill: (host: HTMLElement) => void, dir = 'ltr'): Promise<
   document.body.append(host);
   fill(host);
   await loaded(host);
-  return host.querySelector<HTMLElement>('sb-card, .rounded-surface')!;
+  return host.querySelector<HTMLElement>(String.raw`sb-card, .sb\:rounded-surface`)!;
 }
 
 const part = (surface: Element, name: string): HTMLElement =>

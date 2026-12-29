@@ -105,7 +105,7 @@ describe('accordion styling: roles, ARIA and custom states match the plain primi
     expect(first!.hasCustomState('open')).toBe(true);
     expect(first!.getAttribute('aria-expanded')).toBe('true');
     expect(second!.hasCustomState('open')).toBe(false);
-    expect(first!.className).toContain('state-open:after:rotate-[225deg]');
+    expect(first!.className).toContain('sb:state-open:after:rotate-[225deg]');
   });
 
   it('a disabled item sets :state(disabled) and aria-disabled on its trigger and leaves the tab order', () => {
@@ -114,14 +114,14 @@ describe('accordion styling: roles, ARIA and custom states match the plain primi
     expect(disabled.hasCustomState('disabled')).toBe(true);
     expect(disabled.getAttribute('aria-disabled')).toBe('true');
     expect(disabled.getAttribute('tabindex')).toBe('-1');
-    expect(disabled.className).toContain('state-disabled:text-text-muted');
+    expect(disabled.className).toContain('sb:state-disabled:text-text-muted');
   });
 
   it('the panel padding applies only while open: the primitive zeroes it inline when collapsed', () => {
     const root = mount({ value: 'shipping' });
     const [open, closed] = panelsOf(root);
     expect(open!.style.padding).toBe('');
-    expect(open!.className).toContain('pb-4');
+    expect(open!.className).toContain('sb:pb-4');
     expect(closed!.style.padding).toMatch(/^0(px)?$/);
     expect(closed!.getAttribute('hidden')).toBe('until-found');
   });
@@ -132,7 +132,7 @@ describe('accordion styling: behaviour is the primitive’s', () => {
     const root = mount();
     for (const trigger of triggersOf(root)) {
       expect(trigger.querySelectorAll('button, input, [tabindex], a[href]')).toHaveLength(0);
-      expect(trigger.className).toContain('focus-visible:ring-focus');
+      expect(trigger.className).toContain('sb:focus-visible:ring-focus');
     }
   });
 

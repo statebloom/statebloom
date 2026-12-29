@@ -28,11 +28,11 @@ export type ForcedColorsTone = 'destructive' | 'info' | 'neutral' | 'success' | 
 // runtime prefix concatenation). No `print-color-adjust` (it would override the user's ink choice)
 // and no new `@custom-variant`; screen rendering is untouched since both prefixes are media-scoped.
 export const TONE_FORCED_COLORS_CLASS: Record<ForcedColorsTone, string> = {
-  neutral: 'forced-colors:border-solid print:border-solid',
-  info: 'forced-colors:border-solid forced-colors:underline print:border-solid print:underline',
-  success: 'forced-colors:border-dashed print:border-dashed',
+  neutral: 'sb:forced-colors:border-solid sb:print:border-solid',
+  info: 'sb:forced-colors:border-solid sb:forced-colors:underline sb:print:border-solid sb:print:underline',
+  success: 'sb:forced-colors:border-dashed sb:print:border-dashed',
   warning:
-    'forced-colors:border-dashed forced-colors:underline print:border-dashed print:underline',
+    'sb:forced-colors:border-dashed sb:forced-colors:underline sb:print:border-dashed sb:print:underline',
   destructive:
-    'forced-colors:border-dotted forced-colors:underline forced-colors:font-bold print:border-dotted print:underline print:font-bold',
+    'sb:forced-colors:border-dotted sb:forced-colors:underline sb:forced-colors:font-bold sb:print:border-dotted sb:print:underline sb:print:font-bold',
 };

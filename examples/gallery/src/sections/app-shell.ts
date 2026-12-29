@@ -24,7 +24,7 @@ const parts = (name: string): TemplateResult =>
         </ul>`
       )}
     </nav>
-    <section class="sb-stack p-4" aria-label=${`${name}, page`}>
+    <section class="sb-stack sb:p-4" aria-label=${`${name}, page`}>
       <h4 class="sb-heading">Overview</h4>
       <p class="sb-text">Twelve open tasks. The next inspection is on Thursday.</p>
     </section>`;
@@ -53,12 +53,12 @@ export const section: GallerySection = {
     defineAppShell(); // registers <sb-app-shell>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Wide enough for a column</h3>
-        <div class="border border-border">${appShell({}, parts('Wide'))}</div>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Wide enough for a column</h3>
+        <div class="sb:border sb:border-border">${appShell({}, parts('Wide'))}</div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Narrow, as an element</h3>
-        <div class="w-full max-w-sm border border-border" ${ref(markToggle)}>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Narrow, as an element</h3>
+        <div class="sb:w-full sb:max-w-sm sb:border sb:border-border" ${ref(markToggle)}>
           <sb-app-shell data-narrow-shell>${parts('Narrow')}</sb-app-shell>
         </div>
       </div>

@@ -412,7 +412,7 @@ describe('DeclarativeFormElement — action row responds to its own form contain
   it('establishes container-type on the <form> via the `@container` utility', () => {
     const element = mountForm();
     const form = element.querySelector('form')!;
-    expect(form.className).toContain('@container');
+    expect(form.className).toContain('sb:@container');
   });
 
   // Focus order must equal visual order (WCAG 2.4.3 / 1.3.2). A `*-reverse` flex direction

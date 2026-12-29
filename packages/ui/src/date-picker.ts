@@ -99,6 +99,7 @@ import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { PressGuard } from './press-guard.js';
+import { listenPress } from './press-start.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-size.js';
 
 // The dialog's Tab stops, in order: its native buttons (month navigation, presets, Clear) and the one
@@ -473,7 +474,7 @@ function monthGrid(first: CalendarDate, firstDay: number): CalendarDate[] {
 // flowed text: the formatted date, or for the range trigger a longer "Jun 20, 2026 – Jun 26, 2026"
 // string, which wraps to a second line at 320px with the text-spacing overrides.
 const triggerBase =
-  'font-[family-name:inherit] flex w-full items-center justify-between gap-2 rounded-control border border-border-control data-[invalid]:border-destructive forced-colors:data-[invalid]:border-dashed bg-surface text-app-fg focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:items-center sb:justify-between sb:gap-2 sb:rounded-control sb:border sb:border-border-control sb:data-[invalid]:border-destructive sb:forced-colors:data-[invalid]:border-dashed sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // `size`: the height of `control-size.ts`, and `input.ts`'s padding and type size (16px type below `md`,
 // `text-sm` from `md` up for `sm` and `md`, `text-base` throughout for `lg`: iOS Safari zooms on a
 // focused field under 16px), so a date picker lines up with the inputs beside it. They are copied
@@ -481,14 +482,14 @@ const triggerBase =
 // a date picker does not otherwise load. The three maps apply to the trigger button, whose text can
 // wrap and keeps some block padding, to the text-entry `<input>` and to the icon-only trigger beside it.
 const triggerSizes: Record<DatePickerSize, string> = {
-  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-base md:text-sm`,
-  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-1 text-base md:text-sm`,
-  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-1.5 text-base`,
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} sb:px-3 sb:py-1 sb:text-base sb:md:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} sb:px-4 sb:py-1.5 sb:text-base`,
 };
 const entryInputSizes: Record<DatePickerSize, string> = {
-  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-base md:text-sm`,
-  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-0.5 text-base md:text-sm`,
-  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-0.5 text-base`,
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} sb:px-4 sb:py-0.5 sb:text-base`,
 };
 /** The glyph on the trigger, in both of its forms. */
 const calendarIcon = (): TemplateResult =>
@@ -499,9 +500,9 @@ const calendarIcon = (): TemplateResult =>
   );
 
 const entryTriggerSizes: Record<DatePickerSize, string> = {
-  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} min-w-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]`,
-  md: `${CONTROL_MIN_BLOCK_CLASS.md} min-w-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]`,
-  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} min-w-[max(var(--sb-control-lg,3rem),var(--sb-target-min,24px))]`,
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} sb:min-w-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} sb:min-w-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} sb:min-w-[max(var(--sb-control-lg,3rem),var(--sb-target-min,24px))]`,
 };
 // Text-entry mode uses two strings rather than `triggerBase`, because the two controls have
 // different jobs: the `<input>` carries the value and grows, the trigger is a square icon-only
@@ -518,13 +519,13 @@ const entryTriggerSizes: Record<DatePickerSize, string> = {
 // content width, which would push the page past 320px (`pnpm check:gallery` fails a page that
 // scrolls horizontally at 320 CSS px in the light theme).
 const entryInputBase =
-  'font-[family-name:inherit] min-w-0 flex-1 rounded-control border border-border-control bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 data-[invalid]:border-2 data-[invalid]:border-destructive forced-colors:data-[invalid]:border-dashed';
+  'sb:font-[family-name:inherit] sb:min-w-0 sb:flex-1 sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50 sb:data-[invalid]:border-2 sb:data-[invalid]:border-destructive sb:forced-colors:data-[invalid]:border-dashed';
 // A range endpoint's `<input>` sits inside a block-level wrapper carrying its own `<label>`,
 // not directly in the flex row, so `entryInputBase`'s `flex-1` has nothing to act on there — `w-full`
 // is what makes the field fill its wrapper. The `min-w-0` in the base is still load-bearing: it is
 // the WRAPPER's `flex-1 min-w-0` that lets two fields plus the trigger shrink instead of pushing the
 // page past 320px (the reflow failure `pnpm check:gallery` checks for in the light theme).
-const rangeEntryInputBase = `${entryInputBase} w-full`;
+const rangeEntryInputBase = `${entryInputBase} sb:w-full`;
 // The endpoint wrapper uses `grow basis-40` with `flex-wrap` on the row rather than `flex-1`. With
 // two fields sharing one row inside `max-w-sm`, a 320px viewport leaves each field ~96px, and under
 // the SC 1.4.12 overrides (0.12em letter-spacing, 0.16em word-spacing) a `YYYY-MM-DD` value needs
@@ -535,15 +536,15 @@ const rangeEntryInputBase = `${entryInputBase} w-full`;
 // on generated-CSS source order, the same plain-join `cx` hazard `triggerBase` documents above).
 // `min-w-0` defeats the flex item's `min-width: auto` content floor, which keeps the page from
 // overflowing 320px even before the wrap point.
-const rangeEntryFieldBase = 'min-w-0 grow basis-40';
+const rangeEntryFieldBase = 'sb:min-w-0 sb:grow sb:basis-40';
 // The trigger is a square at the height of the field. `shrink-0` keeps it when the field beside it is
 // squeezed.
 const entryTriggerBase =
-  'font-[family-name:inherit] inline-flex shrink-0 items-center justify-center rounded-control border border-border-control bg-surface text-app-fg focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:inline-flex sb:shrink-0 sb:items-center sb:justify-center sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // `fixed m-0` are the position and margin `AnchorController` writes through the CSSOM once it
 // places the dialog, as classes rather than a `style` attribute, which a strict CSP blocks.
 const dialogBase =
-  'fixed m-0 z-overlay w-72 rounded-control border border-border bg-surface p-3 text-sm text-app-fg shadow-overlay';
+  'sb:fixed sb:m-0 sb:z-overlay sb:w-72 sb:rounded-control sb:border sb:border-border sb:bg-surface sb:p-3 sb:text-sm sb:text-app-fg sb:shadow-overlay';
 // The month-nav chevron buttons. Two accessibility criteria bear on this one size, and they resolve
 // differently:
 //
@@ -559,7 +560,7 @@ const dialogBase =
 // none) a `<button>` keeps the browser's own button face, which is mid-grey under a dark
 // `color-scheme` and puts the muted text below 4.5:1. `border-0` is the same reset for the border:
 // the browser's default is a 2px outset frame that the island stylesheet does not remove.
-const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_SIZE_MIN_CLASS} items-center justify-center rounded-control border-0 bg-transparent p-0 text-text-muted transition-colors duration-fast ease-standard hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring`;
+const navButtonBase = `sb:font-[family-name:inherit] sb:inline-flex sb:h-7 sb:w-7 ${TARGET_SIZE_MIN_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring`;
 // `accent-strong`/`accent-contrast` (the `accent` tone of `button()`) is the AA-verified filled-accent
 // pairing in every theme `catppuccin-contrast.node.test.ts` covers (light, dark, high-contrast,
 // dark-high-contrast and the four Catppuccin flavors).
@@ -611,7 +612,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // unused by every other day state here (`data-[in-range]`'s `underline` is the only other decoration,
 // and an in-range day is inside the window by definition, so the two never co-occur).
 const dayBase =
-  'h-[max(calc(var(--spacing)*8),var(--sb-target-min,24px))] w-8 rounded-control p-0 text-center text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[outside]:text-text-soft data-[today]:font-semibold data-[today]:border data-[today]:border-border-control data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[in-range]:bg-accent-soft data-[in-range]:text-accent-soft-text data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-transparent forced-colors:data-[selected]:outline forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:[outline-color:Highlight] forced-colors:data-[in-range]:underline forced-colors:data-[disabled]:line-through';
+  'sb:h-[max(calc(var(--spacing)*8),var(--sb-target-min,24px))] sb:w-8 sb:rounded-control sb:p-0 sb:text-center sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-accent-soft sb:hover:text-accent-soft-text sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[outside]:text-text-soft sb:data-[today]:font-semibold sb:data-[today]:border sb:data-[today]:border-border-control sb:data-[selected]:bg-[color:var(--sb-accent-strong)] sb:data-[selected]:text-[color:var(--sb-accent-contrast)] sb:data-[in-range]:bg-accent-soft sb:data-[in-range]:text-accent-soft-text sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:hover:bg-transparent sb:forced-colors:data-[selected]:outline sb:forced-colors:data-[selected]:outline-2 sb:forced-colors:data-[selected]:[outline-color:Highlight] sb:forced-colors:data-[in-range]:underline sb:forced-colors:data-[disabled]:line-through';
 
 // The messages about a refused entry are factual and free of "must", deadline or urgency framing.
 const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =
@@ -647,7 +648,7 @@ const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =
 
 /** What `<sb-date-picker>` and `datePicker()` take. */
 export const datePickerDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible label of the picker, and its name. In range text entry it names the group of the two
      * fields. */
@@ -799,6 +800,7 @@ export class DatePickerElement
   /** Whether `min` or `max` changed, so that a date refused for them has to be read again. */
   #limitsChanged = false;
   readonly #press = new PressGuard(this);
+  #stopPresses: (() => void) | undefined;
   /** Whether the message of a new error waits for a press to end. The validity has it at once. */
   #hushed = false;
   /** The range announcement that waits for focus to be back on the trigger. */
@@ -957,7 +959,7 @@ export class DatePickerElement
     this.#open = true;
     this.#seedRangeAnchorFromTypedStart();
     this.#focused = this.#rangeAnchor ?? this.#range?.start ?? this.#date ?? todayCivil();
-    document.addEventListener('pointerdown', this.#onOutsidePointer, true);
+    this.#stopPresses = listenPress(document, this.#onOutsidePointer, true);
     document.addEventListener('keydown', this.#onDocumentEscape, true);
     document.addEventListener('keydown', this.#onDocumentKeydown);
     this.#focusGridPending = true;
@@ -972,7 +974,7 @@ export class DatePickerElement
     // A pending (anchor-only) range pick does not survive a close: Escape/outside-click cancels it,
     // as single mode discards an uncommitted focus move. The next open always starts fresh.
     this.#rangeAnchor = null;
-    document.removeEventListener('pointerdown', this.#onOutsidePointer, true);
+    this.#stopPresses?.();
     document.removeEventListener('keydown', this.#onDocumentEscape, true);
     document.removeEventListener('keydown', this.#onDocumentKeydown);
     this.#anchored = false;
@@ -1621,7 +1623,9 @@ export class DatePickerElement
 
   /** The classes of the visible label. */
   get #labelClass(): string {
-    return this.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg';
+    return this.hideLabel
+      ? visuallyHiddenClass()
+      : 'sb:mb-2 sb:block sb:text-sm sb:font-semibold sb:text-app-fg';
   }
 
   /** The visible label for the control `id`, when the picker has one of its own. */
@@ -1673,7 +1677,7 @@ export class DatePickerElement
 
   /** The always-visible format under the text fields. */
   #formatTemplate(id: string): TemplateResult {
-    return html`<p class="mt-1 mb-0 text-xs text-text-muted" data-dp-hint id=${id}>
+    return html`<p class="sb:mt-1 sb:mb-0 sb:text-xs sb:text-text-muted" data-dp-hint id=${id}>
       ${this.text.formatHint}
     </p>`;
   }
@@ -1694,7 +1698,7 @@ export class DatePickerElement
     const autocomplete: AutocompleteToken = this.autocomplete ?? 'off';
     return html`
       ${this.#ownLabel(inputId)}
-      <div class="flex items-center gap-2">
+      <div class="sb:flex sb:items-center sb:gap-2">
         <input
           aria-describedby=${ifDefined(describedBy)}
           aria-invalid=${invalid ? 'true' : 'false'}
@@ -1726,7 +1730,7 @@ export class DatePickerElement
         message !== null
           ? html`${errorDescription(errorId, message)}
               <p
-                class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
+                class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
                 data-dp-error
                 role="alert"
               >
@@ -1774,7 +1778,9 @@ export class DatePickerElement
       onInput: (event: Event) => void
     ): TemplateResult => html`
       <div class=${rangeEntryFieldBase}>
-        <label class="mb-1 block text-xs font-medium text-text-muted" for=${id}>${label}</label>
+        <label class="sb:mb-1 sb:block sb:text-xs sb:font-medium sb:text-text-muted" for=${id}
+          >${label}</label
+        >
         <input
           aria-describedby=${ifDefined(describedBy(own))}
           aria-invalid=${invalid ? 'true' : 'false'}
@@ -1804,7 +1810,7 @@ export class DatePickerElement
     const message = (id: string, field_: string, text: string): TemplateResult =>
       html`${errorDescription(id, text)}
         <p
-          class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
+          class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
           data-dp-error
           data-dp-error-field=${field_}
           role="alert"
@@ -1827,7 +1833,7 @@ export class DatePickerElement
                 >${this.label}${requiredMarker(this.required)}</span
               >`
         }
-        <div class="flex flex-wrap items-end gap-2">
+        <div class="sb:flex sb:flex-wrap sb:items-end sb:gap-2">
           ${field(
             'start',
             startId,
@@ -1915,7 +1921,7 @@ export class DatePickerElement
         @click=${this.#onTriggerClick}
         @keydown=${this.#onTriggerKeydown}
       >
-        <span class=${range || date ? '' : 'text-text-soft'} id=${valueId}>${display}</span>
+        <span class=${range || date ? '' : 'sb:text-text-soft'} id=${valueId}>${display}</span>
         ${calendarIcon()}
       </button>
       ${this.#helpTemplate()}
@@ -1925,7 +1931,7 @@ export class DatePickerElement
           : this.errorMessage
             ? html`${errorDescription(errorId, this.errorMessage)}
                 <p
-                  class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
+                  class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
                   data-dp-error
                   role="alert"
                 >
@@ -1981,7 +1987,7 @@ export class DatePickerElement
         role="dialog"
         @keydown=${this.#onDialogKeydown}
       >
-        <div class="mb-2 flex items-center justify-between">
+        <div class="sb:mb-2 sb:flex sb:items-center sb:justify-between">
           <button
             aria-label=${this.text.previousMonth}
             class=${navButtonBase}
@@ -1995,7 +2001,11 @@ export class DatePickerElement
               { size: 'sm' }
             )}
           </button>
-          <h2 aria-live="polite" class="m-0 text-sm font-semibold text-app-fg" id=${captionId}>
+          <h2
+            aria-live="polite"
+            class="sb:m-0 sb:text-sm sb:font-semibold sb:text-app-fg"
+            id=${captionId}
+          >
             ${caption}
           </h2>
           <button
@@ -2015,7 +2025,7 @@ export class DatePickerElement
         <table
           aria-labelledby=${captionId}
           aria-multiselectable=${ifDefined(isRange ? 'true' : undefined)}
-          class="w-full border-separate border-spacing-0"
+          class="sb:w-full sb:border-separate sb:border-spacing-0"
           role="grid"
         >
           <thead>
@@ -2023,7 +2033,7 @@ export class DatePickerElement
               ${headers.map(
                 (header) =>
                   html`<th
-                    class="px-0 pt-0 pb-1 text-xs font-normal text-text-muted"
+                    class="sb:px-0 sb:pt-0 sb:pb-1 sb:text-xs sb:font-normal sb:text-text-muted"
                     role="columnheader"
                     scope="col"
                   >
@@ -2084,9 +2094,9 @@ export class DatePickerElement
         </table>
         ${isRange ? this.#rangeAnnouncementTemplate() : nothing}
         ${isRange ? this.#presetsTemplate() : nothing}
-        <div class="mt-2 flex justify-end border-t border-border pt-2">
+        <div class="sb:mt-2 sb:flex sb:justify-end sb:border-t sb:border-border sb:pt-2">
           <button
-            class="inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center rounded-control border-0 bg-transparent px-2 py-1 font-[family-name:inherit] text-xs text-text-muted hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring"
+            class="sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[family-name:inherit] sb:text-xs sb:text-text-muted sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring"
             data-dp-clear
             type="button"
             @click=${this.#clear}
@@ -2117,13 +2127,16 @@ export class DatePickerElement
     if (presets.length === 0) return html`${nothing}`;
     const bounds = this.#bounds;
     return html`
-      <div class="mt-2 flex flex-col gap-1 border-t border-border pt-2" data-dp-presets>
+      <div
+        class="sb:mt-2 sb:flex sb:flex-col sb:gap-1 sb:border-t sb:border-border sb:pt-2"
+        data-dp-presets
+      >
         ${presets.map((preset) => {
           // A preset reaching outside `min`/`max` is inert, like an out-of-window day.
           const isDisabled = rangeOutOfBounds(parseRange(preset.range), bounds);
           return html`<button
             aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
-            class="${TARGET_SIZE_MIN_BLOCK_CLASS} rounded-control border-0 bg-transparent px-2 py-1 text-start font-[family-name:inherit] text-xs text-app-fg hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+            class="${TARGET_SIZE_MIN_BLOCK_CLASS} sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:text-start sb:font-[family-name:inherit] sb:text-xs sb:text-app-fg sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50"
             data-dp-preset
             ?data-disabled=${isDisabled}
             type="button"

@@ -96,7 +96,7 @@ describe('resizable styling: the separator contract matches the plain primitive'
     expect(horizontal.el.matches(':state(horizontal)')).toBe(true);
     expect(horizontal.handle.getAttribute('aria-orientation')).toBe('horizontal');
     expect(horizontal.handle.getAttribute('data-orientation')).toBe('horizontal');
-    expect(horizontal.el.className).toContain('state-horizontal:h-64');
+    expect(horizontal.el.className).toContain('sb:state-horizontal:h-64');
   });
 
   it('the target floor holds on the handle and the step buttons, inline and as a class', () => {
@@ -104,9 +104,9 @@ describe('resizable styling: the separator contract matches the plain primitive'
     for (const node of [handle, ...steps]) {
       expect(node.style.getPropertyValue('min-inline-size')).toBe('var(--sb-target-min, 24px)');
       expect(node.style.getPropertyValue('min-block-size')).toBe('var(--sb-target-min, 24px)');
-      expect(node.className).toContain('min-h-[var(--sb-target-min,24px)]');
-      expect(node.className).toContain('min-w-[var(--sb-target-min,24px)]');
-      expect(node.className).toContain('focus-visible:ring-focus');
+      expect(node.className).toContain('sb:min-h-[var(--sb-target-min,24px)]');
+      expect(node.className).toContain('sb:min-w-[var(--sb-target-min,24px)]');
+      expect(node.className).toContain('sb:focus-visible:ring-focus');
     }
   });
 });

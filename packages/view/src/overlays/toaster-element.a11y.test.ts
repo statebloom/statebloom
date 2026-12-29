@@ -183,11 +183,11 @@ describe('ToasterElement buttons without a CSS reset', () => {
     const buttons = Array.from(statusOf(el)!.querySelectorAll('button'));
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
-      expect(button.classList.contains('bg-transparent')).toBe(true);
-      expect(button.classList.contains('border-0')).toBe(true);
+      expect(button.classList.contains('sb:bg-transparent')).toBe(true);
+      expect(button.classList.contains('sb:border-0')).toBe(true);
     }
     const dismiss = el.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!;
-    expect(dismiss.classList.contains('text-current')).toBe(true);
+    expect(dismiss.classList.contains('sb:text-current')).toBe(true);
     expect(dismiss.className).not.toMatch(/text-current\/\d+/);
   });
 });
@@ -195,7 +195,7 @@ describe('ToasterElement buttons without a CSS reset', () => {
 describe('ToasterElement print', () => {
   it('hides its fixed region in print', () => {
     const el = mount();
-    expect(el.querySelector('[role="region"]')!.classList.contains('print:hidden')).toBe(true);
+    expect(el.querySelector('[role="region"]')!.classList.contains('sb:print:hidden')).toBe(true);
   });
 });
 
@@ -571,7 +571,7 @@ describe('ToasterElement — inside an open modal dialog', () => {
         const el = mount();
         const { dialog } = openModal();
         expect(dialog.contains(stackOf(el))).toBe(true);
-        expect(stackOf(el).classList.contains('fixed')).toBe(true);
+        expect(stackOf(el).classList.contains('sb:fixed')).toBe(true);
         expect(stackOf(el).hasAttribute('popover')).toBe(false);
         expect(stackOf(el).hasAttribute('style')).toBe(false);
       });

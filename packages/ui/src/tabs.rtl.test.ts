@@ -31,7 +31,7 @@ interface Mounted {
   onChange: ReturnType<typeof vi.fn>;
 }
 
-/** `el`, set up before it enters `parent`, reporting each `change` to `onChange`. */
+/** `el`, set up before it enters `parent`, reporting each `tab-change` to `onChange`. */
 function setUp(
   parent: Element,
   options: Partial<Pick<TabsElement, 'orientation' | 'tabs' | 'value'>> = {}
@@ -39,7 +39,7 @@ function setUp(
   const el = document.createElement('sb-tabs');
   const onChange = vi.fn();
   Object.assign(el, { tabs: BASE_TABS, value: 'one', ...options });
-  el.addEventListener('change', () => onChange(el.value));
+  el.addEventListener('tab-change', () => onChange(el.value));
   parent.append(el);
   return { el, onChange };
 }

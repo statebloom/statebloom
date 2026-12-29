@@ -54,7 +54,8 @@ const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-int
         <td><code>watchEffect(() =&gt; …)</code></td>
         <td><a href="/signals/#effects">Effect</a>: <code>effect(() =&gt; …)</code></td>
         <td>Both auto-track reads. <code>watch(source, cb)</code>'s explicit-dependency form maps to
-          <code>effect(on(source, cb))</code>.</td>
+          an effect that reads the source and does the rest inside
+          <a href="/signals/#one-dependency"><code>untrack()</code></a>.</td>
       </tr>
       <tr>
         <td><code>&lt;script setup&gt;</code> + <code>&lt;template&gt;</code></td>

@@ -61,7 +61,7 @@ const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messag
 
 /** What `<sb-sync-status>` takes: its attributes and the shared options of `syncStatus()`. */
 export const syncStatusDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   messages: syncStatusText,
   props: {
     /** No connection. */
@@ -155,10 +155,10 @@ export function syncStatusState(source: SyncStatusSource): SyncStatusState {
 }
 
 const phaseClasses: Record<SyncStatusPhase, string> = {
-  offline: 'px-2 bg-warning-soft text-warning-soft-text',
-  retrying: 'px-2 bg-warning-soft text-warning-soft-text',
-  saving: 'text-text-muted',
-  stalled: 'px-2 bg-danger-soft text-danger-soft-text font-medium',
+  offline: 'sb:px-2 sb:bg-warning-soft sb:text-warning-soft-text',
+  retrying: 'sb:px-2 sb:bg-warning-soft sb:text-warning-soft-text',
+  saving: 'sb:text-text-muted',
+  stalled: 'sb:px-2 sb:bg-danger-soft sb:text-danger-soft-text sb:font-medium',
   synced: '',
 };
 
@@ -169,7 +169,7 @@ export function syncStatusClass(
 ): string {
   // `min-h-5` is the line height of `text-sm`: the empty synced line keeps the height of a full one.
   return cn(
-    'm-0 inline-flex min-h-5 items-center rounded-control text-sm',
+    'sb:m-0 sb:inline-flex sb:min-h-5 sb:items-center sb:rounded-control sb:text-sm',
     phaseClasses[phase],
     options.class
   );

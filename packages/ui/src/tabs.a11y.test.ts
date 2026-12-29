@@ -24,7 +24,7 @@ interface Mounted {
   onChange: ReturnType<typeof vi.fn>;
 }
 
-/** `el`, set up before it enters `parent`, reporting each `change` to `onChange`. */
+/** `el`, set up before it enters `parent`, reporting each `tab-change` to `onChange`. */
 function setUp(
   parent: Element,
   options: Partial<Pick<TabsElement, 'orientation' | 'tabs' | 'value'>> = {}
@@ -32,7 +32,7 @@ function setUp(
   const el = document.createElement('sb-tabs');
   const onChange = vi.fn();
   Object.assign(el, { tabs: BASE_TABS, value: 'one', ...options });
-  el.addEventListener('change', () => onChange(el.value));
+  el.addEventListener('tab-change', () => onChange(el.value));
   parent.append(el);
   return { el, onChange };
 }
@@ -205,16 +205,14 @@ describe('TabsElement a11y', () => {
     expect(document.activeElement).toBe(byValue(buttons, 'two'));
   });
 
-  it('fires input, then change, from the tag once its value is the clicked one', () => {
+  it('fires tab-change from the tag once its value is the clicked one', () => {
     const { buttons, el } = mount({ value: 'one' });
-    const heard: string[] = [];
-    for (const type of ['input', 'change']) {
-      el.addEventListener(type, (event) => {
-        heard.push(`${event.type} ${(event.target as TabsElement).value}`);
-      });
-    }
+    const heard: unknown[] = [];
+    el.addEventListener('tab-change', (event) => {
+      heard.push([event.detail, (event.target as TabsElement).value]);
+    });
     byValue(buttons, 'three').click();
-    expect(heard).toEqual(['input three', 'change three']);
+    expect(heard).toEqual([[{ value: 'three' }, 'three']]);
   });
 
   it('takes its default from the value attribute, also written as HTML', async () => {
@@ -228,7 +226,7 @@ describe('TabsElement a11y', () => {
     expect(el.querySelector('[aria-selected="true"]')!.textContent.trim()).toBe('Two');
   });
 
-  it("fires change with the clicked tab's value", () => {
+  it("fires tab-change with the clicked tab's value", () => {
     const { buttons, onChange } = mount({ value: 'one' });
     byValue(buttons, 'three').click();
     expect(onChange).toHaveBeenCalledWith('three');

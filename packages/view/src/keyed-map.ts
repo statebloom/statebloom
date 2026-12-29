@@ -2,7 +2,7 @@
 // `ReadonlySignal`/`Signal`/`Computed`-shaped array source into a live, identity-keyed collection
 // where a value change on one key notifies only that key's subscribers, and an insert, removal or
 // reorder notifies only the collection. Built entirely on the public `./signals.js` surface, so it
-// lives in its own sibling module, like `from-object.ts` and `reducer-signal.ts`.
+// lives in its own sibling module, like `from-object.ts`.
 //
 // Do not merge it with `fromObject` (a fixed key set with nothing to dispose) or `vlist-identity.ts`
 // (rank<->id remapping that holds no signals). `virtual-list.ts` does not use it.
@@ -34,8 +34,7 @@
 //     was. A cleanup that throws strands no other key and is rethrown once the sync or the dispose is
 //     complete (`releaseAll`).
 //
-// No product call site, by intent (the README's "Core by design: `reducerSignal` and `keyedMap`");
-// the gallery's `mountKeyedMap()` makes the channel split observable.
+// No product call site, by intent (the README's "Why `keyedMap` is here").
 //
 // Design decisions and rejected alternatives: packages/view/DESIGN.md, `keyed-map.ts`.
 

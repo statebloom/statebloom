@@ -48,7 +48,7 @@ export interface ErrorStateTestIds {
 /** What `<sb-error-state>` takes: its attributes, its property, its event and the shared options of
  * `errorState()`. */
 export const errorStateDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user activated a recovery button. It does not fire while that action is pending. */
     'action-activate': eventType<ErrorStateActionDetail>(),
@@ -100,8 +100,8 @@ export interface ErrorStateOptions extends Omit<
 // forced-colors-safe channels (border-style and text-decoration-line are not color-adjusted); `page`
 // gets `underline` since it already carries `font-medium` as its weight signal.
 const errorStateLayouts: Record<ErrorStateLayout, string> = {
-  banner: `${INLINE_MESSAGE_CLASS} bg-danger-soft text-danger-soft-text forced-colors:border forced-colors:border-dashed`,
-  page: 'p-8 text-center font-medium text-danger-soft-text forced-colors:underline',
+  banner: `${INLINE_MESSAGE_CLASS} sb:bg-danger-soft sb:text-danger-soft-text sb:forced-colors:border sb:forced-colors:border-dashed`,
+  page: 'sb:p-8 sb:text-center sb:font-medium sb:text-danger-soft-text sb:forced-colors:underline',
 };
 
 /** Compose the resolved class string for an error state (exported for callers and tests). */
@@ -155,7 +155,7 @@ export function errorState(options: ErrorStateOptions): TemplateResult {
     ${message}
     ${
       hasActions
-        ? html`<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+        ? html`<div class="sb:mt-3 sb:flex sb:flex-wrap sb:items-center sb:justify-center sb:gap-2">
             ${errorStateActionButton(options, 'primary')}
             ${errorStateActionButton(options, 'secondary')}
           </div>`

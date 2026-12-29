@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { blankComments } from '../../scripts/lib/blank-js-comments.mjs';
+import { classRuns, componentCode } from '../../scripts/lib/component-classes.mjs';
 import { hasRule, namedLayerUtilities } from '../../scripts/statebloom-guards/design-tokens.mjs';
 import { badgeClass, type BadgeTone } from './src/badge.js';
 import { buttonClass, type ButtonSize, type ButtonTone, type ButtonVariant } from './src/button.js';
@@ -16,6 +15,10 @@ import { skeletonClass } from './src/skeleton.js';
 import { spinnerClass } from './src/spinner.js';
 
 const stylesPath = fileURLToPath(new URL('./styles.css', import.meta.url));
+
+/** The stylesheet without its comments and its list of layers, whose names have dots too. */
+const rules = (): string =>
+  readFileSync(stylesPath, 'utf8').replaceAll(/\/\*[\s\S]*?\*\/|@layer [^{};]*(?=[{;])/g, '');
 
 describe('styles.css (no-build island stylesheet)', () => {
   it('does NOT ship Tailwind preflight (the global CSS reset)', () => {
@@ -32,7 +35,7 @@ describe('styles.css (no-build island stylesheet)', () => {
     // against tokens.css's `--color-surface`. A resolved rule here proves the @source scan
     // reached input.ts and tokens.css supplied the color.
     const css = readFileSync(stylesPath, 'utf8');
-    expect(css).toMatch(/\.bg-surface\s*\{[^}]*background-color/);
+    expect(css).toMatch(/\.sb\\:bg-surface\)\s*\{[^}]*background-color/);
   });
 
   it('contains no unresolved @import (fully inlined, single self-contained file)', () => {
@@ -40,61 +43,58 @@ describe('styles.css (no-build island stylesheet)', () => {
     expect(css).not.toMatch(/@import/);
   });
 
-  it('sets box-sizing: border-box globally', () => {
-    // Without preflight, the browser's own UA default for a real <input> is content-box in
-    // Chrome/WebKit, so inputBase's `w-full border ... px-3 py-2` (packages/ui/src/input.ts)
-    // computes its padding/border on top of the full-width calculation, visibly overflowing the
-    // element's container. styles.entry.css adds this one preflight rule back, and only this one;
-    // see that file's comment for why it is safe alongside "reset-free by design".
-    const css = readFileSync(stylesPath, 'utf8');
-    expect(css).toMatch(/\*,\s*::before,\s*::after\s*\{[^}]*box-sizing:\s*border-box/);
+  it('has a rule for every `sb:` class of the components, and for no other utility', async () => {
+    const css = rules();
+    const code = componentCode(fileURLToPath(new URL('../..', import.meta.url)));
+    // Every class the sheet names, as it is written in the source.
+    const named = new Set(
+      [...css.matchAll(/\.((?:[\w-]|\\[^\n])+)/g)]
+        .map(([, name]) => name!.replaceAll(/\\(.)/g, '$1'))
+        .filter((name) => /^[a-z@[]/i.test(name))
+    );
+    const own = [...named].filter((name) => name.startsWith('sb:'));
+    expect(own.length).toBeGreaterThan(500);
+    expect(own.filter((name) => !code.includes(name))).toEqual([]);
+    // `group/sb` marks an element that others select by, and has no rule of its own. The rest are the
+    // layout classes, which are for the page.
+    const layout = readFileSync(fileURLToPath(new URL('./layout.css', import.meta.url)), 'utf8');
+    const others = [...named].filter((name) => !name.startsWith('sb:'));
+    expect(others.filter((name) => name !== 'group/sb' && !layout.includes(`.${name}`))).toEqual(
+      []
+    );
+    expect(others.every((name) => name === 'group/sb' || name.startsWith('sb-'))).toBe(true);
+
+    const classes = classRuns(code)
+      .split('\n')
+      .map((run) => /^[^'"`]+/.exec(run)![0].replace(/[,;)}>]*$/, ''))
+      // `sb:` alone is the prefix itself, and a class with a quote in it (`content-['']`) is cut short.
+      .filter((name) => name !== 'sb:' && !name.endsWith('['));
+    expect(classes.filter((name) => !hasRule(css, name))).toEqual([]);
   });
 
-  it('builds only from the component sources, never from prose in the directory it is run from', () => {
-    // Tailwind's automatic source detection scans the directory the CLI runs in. The entry turns it
-    // off (`source(none)` on the utilities import), so a class written only in a README there must
-    // not become a rule, while the classes the components emit still do. The scratch directory
-    // stands in for the package root; the real entry is imported from it by absolute path.
-    const dir = mkdtempSync(join(tmpdir(), 'statebloom-ui-source-scan-'));
-    try {
-      writeFileSync(
-        join(dir, 'README.md'),
-        'A class named only here: `px-77` and `bg-accent-soft-border`.\n'
+  it('selects nothing by a bare element or by `*` outside the components', () => {
+    const css = rules();
+    const wide = [...css.matchAll(/(?<=[{};]\s*)([^{};@]+)\{([^{}]*)/g)]
+      .map(([, selector, body]) => ({
+        body: body!,
+        selector: selector!.replaceAll(/\s+/g, ' ').trim(),
+      }))
+      .filter(
+        ({ selector }) =>
+          selector !== '' &&
+          !/^(?:to|from|[\d.]+%)$/.test(selector) &&
+          !/sb|:root|:host|\[data-theme|\[data-density/.test(selector)
       );
-      writeFileSync(
-        join(dir, 'planted.test.ts'),
-        "export const planted = 'z-dev duration-slow';\n"
-      );
-      const entry = fileURLToPath(new URL('./styles.entry.css', import.meta.url));
-      writeFileSync(join(dir, 'entry.css'), `@import ${JSON.stringify(entry)};\n`);
-      const tailwindcss = fileURLToPath(
-        new URL('./node_modules/.bin/tailwindcss', import.meta.url)
-      );
-      const built = spawnSync(tailwindcss, ['-i', 'entry.css', '-o', '-'], {
-        cwd: dir,
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      expect(built.status, built.stderr).toBe(0);
-      expect(built.stdout).not.toMatch(/\.px-77\b/);
-      expect(built.stdout).not.toMatch(/\.bg-accent-soft-border\b/);
-      expect(built.stdout).not.toMatch(/\.z-dev\b/);
-      expect(built.stdout).not.toMatch(/\.duration-slow\b/);
-      // Component classes (packages/ui/src and packages/view/src) still reach the output.
-      expect(built.stdout).toMatch(/\.px-3\s*\{/);
-      expect(built.stdout).toMatch(/\.ps-5\s*\{/);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }, 60_000);
+    // Tailwind's fallback for an engine without `@property`: it sets its own variables and paints nothing.
+    expect(wide.map(({ selector }) => selector)).toEqual(['*, ::before, ::after, ::backdrop']);
+    for (const line of wide[0]!.body.split(';')) expect(line.trim()).toMatch(/^(?:--tw-|$)/);
+    expect(css).toMatch(/\[class\*='sb:'\][^{]*\{\s*box-sizing: border-box/);
+  });
 
-  it('does not contain classes that only the README and DESIGN.md mention', () => {
-    // `px-10`, `bg-accent-soft-border`, `duration-slow` and `z-dev` appear in packages/ui prose as
-    // examples of classes the closed island stylesheet does not carry.
-    const css = readFileSync(stylesPath, 'utf8');
-    for (const name of ['px-10', 'bg-accent-soft-border', 'duration-slow', 'z-dev']) {
-      expect(css).not.toMatch(new RegExp(`\\.${name}\\s*\\{`));
-    }
+  it('gives its keyframes names of their own', () => {
+    const names = [...readFileSync(stylesPath, 'utf8').matchAll(/@keyframes ([\w-]+)/g)];
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.map(([, name]) => name).filter((name) => !name!.startsWith('sb-'))).toEqual([]);
   });
 
   it('carries the generated-file banner (scripts/gen-ui-styles.mjs prepends it)', () => {
@@ -108,11 +108,10 @@ describe('styles.css (no-build island stylesheet)', () => {
     );
   });
 
-  it('defines.text-2xs,.duration-fast and.ease-standard', () => {
+  it('defines .duration-fast and .ease-standard', () => {
     const css = readFileSync(stylesPath, 'utf8');
-    expect(css).toMatch(/\.text-2xs\s*\{[^}]*font-size/);
-    expect(css).toMatch(/\.duration-fast\s*\{[^}]*transition-duration/);
-    expect(css).toMatch(/\.ease-standard\s*\{[^}]*--tw-ease/);
+    expect(css).toMatch(/\.sb\\:duration-fast\)\s*\{[^}]*transition-duration/);
+    expect(css).toMatch(/\.sb\\:ease-standard\)\s*\{[^}]*--tw-ease/);
   });
 
   it("leaves Tailwind's own --radius-md and --radius-lg at Tailwind's values", () => {
@@ -133,8 +132,8 @@ describe('styles.css (no-build island stylesheet)', () => {
       }
     }
     // The components' radii come from the bridged utilities instead.
-    expect(css).toMatch(/\.rounded-control\s*\{\s*border-radius:\s*var\(--sb-radius-md\)/);
-    expect(css).toMatch(/\.rounded-surface\s*\{\s*border-radius:\s*var\(--sb-radius-lg\)/);
+    expect(css).toMatch(/\.sb\\:rounded-control\)\s*\{\s*border-radius:\s*var\(--sb-radius-md\)/);
+    expect(css).toMatch(/\.sb\\:rounded-surface\)\s*\{\s*border-radius:\s*var\(--sb-radius-lg\)/);
   });
 
   it('has a rule for every named z-* and shadow-* utility in packages/ui/src and packages/view/src', () => {

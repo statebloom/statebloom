@@ -89,20 +89,20 @@ export const section: GallerySection = {
 
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Dialog with a form control</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Dialog with a form control</h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openRename }, 'Rename project…')}
           ${live(() => html`<span>Current name: ${projectName()}</span>`)}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Long text</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Long text</h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openTerms }, 'Read the terms…')}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Alert dialog</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Alert dialog</h3>
         <div class="sb-cluster">
           ${button(
             {

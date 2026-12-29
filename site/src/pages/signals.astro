@@ -141,6 +141,17 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     leave out to run an effect only once: it depends on exactly what it read.
   </p>
 
+  <h3 id="one-dependency">Following only some of what it reads</h3>
+
+  <p>
+    To run an effect only when certain signals change, read those first and do the rest inside
+    <code>untrack()</code>. This is what <code>on(source, fn)</code> does in Solid and
+    <code>watch(source, fn)</code> in Vue. A cleanup registered with <code>onCleanup()</code> inside
+    <code>untrack()</code> still belongs to the effect.
+  </p>
+
+  <CodeBlock lang="ts" code={sample('one-dependency')} />
+
   <p id="nested-effects">
     An effect created while another effect or a computed is running belongs to that one. It is
     stopped before its parent runs again and when its parent stops, so an inner effect that follows

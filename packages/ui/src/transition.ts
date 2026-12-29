@@ -5,4 +5,4 @@
 
 /** For a control inside its label or group. */
 export const TRANSITION_IN_USE_CLASS =
-  '[:is(:hover,:focus-within)>&]:transition-colors [:is(:hover,:focus-within)>&]:duration-fast [:is(:hover,:focus-within)>&]:ease-standard';
+  'sb:[:is(:hover,:focus-within)>&]:transition-colors sb:[:is(:hover,:focus-within)>&]:duration-fast sb:[:is(:hover,:focus-within)>&]:ease-standard';

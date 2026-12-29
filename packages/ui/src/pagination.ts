@@ -161,7 +161,7 @@ export interface PaginationPageChangeDetail {
 /** What `<sb-pagination>` takes: its attributes, its properties, its event and the shared options of
  * `pagination()`. */
 export const paginationDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user chose a page. `page` is that page already. */
     'page-change': eventType<PaginationPageChangeDetail>(),
@@ -225,10 +225,11 @@ export interface PaginationOptions extends Omit<
 // the nav's own resolved width reflect the space its caller gives it (rather than shrinking to
 // content), which is what makes that container-type measurement meaningful. See packages/ui/DESIGN.md for
 // why this is a container query and not a viewport media query.
-const navBase = 'flex w-full @container';
+const navBase = 'sb:flex sb:w-full sb:@container';
 // `list-none` drops the `<ul>`/`<li>` markers: styles.css ships without a reset, so the browser's list default would show them.
-const listBase = 'm-0 flex flex-wrap items-center gap-1 p-0 list-none';
-const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text-text-muted';
+const listBase = 'sb:m-0 sb:flex sb:flex-wrap sb:items-center sb:gap-1 sb:p-0 sb:list-none';
+const ellipsisClass =
+  'sb:inline-flex sb:min-w-8 sb:items-center sb:justify-center sb:px-1 sb:text-text-muted';
 // Below this container width, every numbered/ellipsis `<li>` (marked `data-pagination-range`) is
 // hidden (AT + visually: `hidden` is `display: none`, restored to the `<li>` default of `list-item`
 // once there is room) in favor of the single compact "Page N of M" `<li>` (marked
@@ -239,13 +240,13 @@ const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text
 // focus from a button the user just pressed), so they get the native disabled look here and their
 // click is not bound.
 const endButtonDisabledClass =
-  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[disabled]:border-transparent';
+  'sb:data-[disabled]:pointer-events-none sb:data-[disabled]:opacity-50 sb:data-[disabled]:border-transparent';
 // Forced colors give the filled current page the border every other page has, so it takes a
 // thicker one in `Highlight`, on the same `::before` that draws it.
 const currentPageClass =
-  'forced-colors:data-[current]:before:border-2 forced-colors:data-[current]:before:[border-color:Highlight]';
-const rangeItemClass = 'hidden @sb-sm:list-item';
-const compactItemClass = '@sb-sm:hidden';
+  'sb:forced-colors:data-[current]:before:border-2 sb:forced-colors:data-[current]:before:[border-color:Highlight]';
+const rangeItemClass = 'sb:hidden sb:@sb-sm:list-item';
+const compactItemClass = 'sb:@sb-sm:hidden';
 
 /**
  * The generic Pagination primitive:

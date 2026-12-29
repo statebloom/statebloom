@@ -81,7 +81,7 @@ export interface AccordionPanelClassOptions {
  */
 export function accordionClass(options: AccordionClassOptions = {}): string {
   return cn(
-    'block w-full min-w-0 divide-y divide-border overflow-hidden rounded-surface border border-border bg-surface text-app-fg',
+    'sb:block sb:w-full sb:min-w-0 sb:divide-y sb:divide-border sb:overflow-hidden sb:rounded-surface sb:border sb:border-border sb:bg-surface sb:text-app-fg',
     options.class
   );
 }
@@ -91,7 +91,7 @@ export function accordionClass(options: AccordionClassOptions = {}): string {
  * full width.
  */
 export function accordionItemClass(options: AccordionItemClassOptions = {}): string {
-  return cn('block min-w-0', options.class);
+  return cn('sb:block sb:min-w-0', options.class);
 }
 
 /**
@@ -100,7 +100,7 @@ export function accordionItemClass(options: AccordionItemClassOptions = {}): str
  * so the trigger row sets the look; the heading level stays the consumer's.
  */
 export function accordionHeadingClass(options: AccordionHeadingClassOptions = {}): string {
-  return cn('m-0 text-sm font-medium', options.class);
+  return cn('sb:m-0 sb:text-sm sb:font-medium', options.class);
 }
 
 /**
@@ -122,7 +122,7 @@ export function accordionHeadingClass(options: AccordionHeadingClassOptions = {}
  */
 export function accordionTriggerClass(options: AccordionTriggerClassOptions = {}): string {
   return cn(
-    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center justify-between gap-3 px-4 py-3 text-start text-sm font-medium text-app-fg transition-colors duration-fast ease-standard hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-inset focus-visible:ring-focus-ring after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none state-open:after:translate-y-0.5 state-open:after:rotate-[225deg] state-disabled:cursor-not-allowed state-disabled:text-text-muted state-disabled:hover:bg-transparent state-disabled:active:bg-transparent forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through`,
+    `sb:flex sb:w-full sb:min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-between sb:gap-3 sb:px-4 sb:py-3 sb:text-start sb:text-sm sb:font-medium sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:active:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-inset sb:focus-visible:ring-focus-ring sb:after:block sb:after:size-2 sb:after:shrink-0 sb:after:-translate-y-0.5 sb:after:rotate-45 sb:after:border-r-2 sb:after:border-b-2 sb:after:border-current sb:after:content-[''] sb:after:transition-[rotate,translate] sb:after:duration-fast sb:after:ease-standard sb:motion-reduce:after:transition-none sb:state-open:after:translate-y-0.5 sb:state-open:after:rotate-[225deg] sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:state-disabled:hover:bg-transparent sb:state-disabled:active:bg-transparent sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     options.class
   );
 }
@@ -132,5 +132,5 @@ export function accordionTriggerClass(options: AccordionTriggerClassOptions = {}
  * keeps its own `display: block`; the padding shows only while it is open (see this file's header).
  */
 export function accordionPanelClass(options: AccordionPanelClassOptions = {}): string {
-  return cn('block px-4 pb-4 text-sm text-app-fg', options.class);
+  return cn('sb:block sb:px-4 sb:pb-4 sb:text-sm sb:text-app-fg', options.class);
 }

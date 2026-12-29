@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-28
-- Scope: the custom properties and Tailwind keys that `@statebloom/ui` publishes. What each one does is in
+- Scope: the custom properties and Tailwind keys that `@statebloom/ui` publishes, and the names of the
+  classes its components carry (§7). What each one does is in
   the [token guide](../guides/design_system_tokens.md).
 - Related: [ADR-0008](0008-headless-state-exposure-styling-contract.md) (how a component exposes its state to
   styles), [ADR-0011](0011-baseline-support-floor.md) (browser support) and
@@ -43,8 +44,8 @@ The selectors of `tokens.css` have no specificity, so that an application's own 
 prefix that also lets an unrelated `--border` of the page restyle every component, with no message. The
 prefix makes an override deliberate.
 
-The Tailwind keys and classes leave the prefix out, `--color-surface` and `bg-surface`, because an application
-chooses to import them. A key that would redefine one of Tailwind's own gets another name: `rounded-control`
+The Tailwind keys leave the prefix out, so an application writes `bg-surface` for `--color-surface`, because it
+chooses to import them. The classes of the components themselves have a prefix (§7). A key that would redefine one of Tailwind's own gets another name: `rounded-control`
 is ours, and `rounded-md` stays Tailwind's.
 
 `pnpm check:design-tokens` fails on a read of an unprefixed or undeclared property.
@@ -75,6 +76,24 @@ brand theme is a stylesheet that sets tokens. No component knows which theme is 
 A component that needs a value first looks for the role among the tokens. A new token is added when the role is
 new, and when an application would want to change it apart from the others.
 
+### 7. The classes of a component start with `sb:`
+
+A component writes `sb:px-4`, never `px-4` (#1028, decided by the owner on 2026-12-29).
+
+- **`styles.css` has rules for those classes, for the `sb-` layout classes, and for no other.** The file is made
+  for a page that is already there. With Tailwind's own names it defined `.collapse`, `.container` and
+  `.hidden`, some of them only because a comment used the word, and a page with such a class was restyled. It
+  also set `box-sizing` on every element; it now sets it on the elements that carry one of its classes. Its
+  keyframes are `sb-spin` and `sb-pulse`, since keyframes have one namespace per page.
+- **`sb` is a Tailwind variant, declared in `variants.css` as `(:where(&))`.** So one spelling works in both
+  paths: the generated file, and an application's own Tailwind build that scans the packages. There the rule has
+  no specificity, and a utility passed through `class` wins without `tailwind-merge`. Tailwind's own `prefix()`
+  was not possible: it applies to a whole build, so an application would have to prefix its own classes too.
+- **The names are no API.** Which `sb:` classes exist follows the components. An application overrides through
+  the hooks of ADR-0008, the element names, `class` and tokens.
+- `check:design-tokens` fails on a class without the prefix in a component, `styles.node.test.ts` on a rule
+  that no component uses, and `host-page.browser.test.ts` loads the file beside a page with the same names.
+
 ## Consequences
 
 - An application changes one property to change a role everywhere.
@@ -91,4 +110,6 @@ new, and when an application would want to change it apart from the others.
 - **No prefix.** Shorter names, and a page that uses the same word restyles the components by accident.
 - **Stable values.** It would make every correction of a color, for contrast too, a breaking change.
 - **CSS `light-dark()`.** It has two values. There are four shipped themes, and an application may add more.
+- **Rules scoped to the elements, such as `:where(sb-input) .flex`.** The page's own `.flex` would still reach
+  into the components, and what an author puts inside a card would still be styled.
 - **Tokens for each component.** Hundreds of names to keep, for changes that a class or a part can make.

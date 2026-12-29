@@ -47,13 +47,13 @@ export const section: GallerySection = {
     defineCombobox(); // registers <sb-combobox>
     const city = signal('ber');
     return html`<div class="sb-stack">
-      <p class="mt-4 mb-4">
+      <p class="sb:mt-4 sb:mb-4">
         The list opens when you click or tap the field or its button, type in the field or press the
         down arrow key. Escape closes it.
       </p>
       <div class="sb-grid">
         <div class="sb-stack" ${ref(markField)}>
-          <h3 class="sb-heading text-sm text-text-muted">Filtering as you type</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Filtering as you type</h3>
           ${live(() =>
             combobox({
               emptyLabel: 'No city matches',
@@ -68,7 +68,7 @@ export const section: GallerySection = {
           ${readout('Current value', () => city() || '(none)')}
         </div>
         <div class="sb-stack" ${ref(markField)}>
-          <h3 class="sb-heading text-sm text-text-muted">Empty result</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Empty result</h3>
           ${combobox({
             emptyLabel: 'No archived cities',
             label: 'Archived city',
@@ -77,7 +77,7 @@ export const section: GallerySection = {
           })}
         </div>
         <div class="sb-stack">
-          <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled</h3>
           ${combobox({ disabled: true, label: 'Office city', options: CITIES, value: 'lis' })}
         </div>
       </div>
