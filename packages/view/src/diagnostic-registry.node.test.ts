@@ -33,6 +33,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB104: { anchor: 'mount-host-flush-loop', name: 'MOUNT_HOST_FLUSH_LOOP' },
   SB105: { anchor: 'define-view-flush-loop', name: 'DEFINE_VIEW_FLUSH_LOOP' },
   SB106: { anchor: 'mount-host-compose', name: 'MOUNT_HOST_COMPOSE' },
+  SB107: { anchor: 'render-error-contained', name: 'RENDER_ERROR_CONTAINED' },
   SB201: { anchor: 'bare-signal-read', name: 'SIGNAL_STRINGIFIED' },
   SB202: { anchor: 'inert-key-attribute', name: 'INERT_KEY_ATTRIBUTE' },
   SB203: { anchor: 'top-level-signal-read', name: 'STRICT_READ_UNTRACKED' },

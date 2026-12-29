@@ -1,5 +1,6 @@
 // defineView declarative light-DOM content projection.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html, nothing } from 'lit-html';
 import { defineView, type Renderable } from './define-view.js';
@@ -8,7 +9,6 @@ import {
   installDefineViewHotReload,
   uninstallDefineViewHotReload,
 } from './define-view-hmr.js';
-import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 import { signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
@@ -355,18 +355,17 @@ describe('defineView — declarative content projection', () => {
       const tag = freshTag();
       const { input } = mountFocused(tag);
       const broken = signal(true);
-      expect(() =>
-        surfaceReactionErrors(() =>
-          defineView({
-            tag,
-            state: () => ({}),
-            template: (_s, { content }) => {
-              if (broken()) throw new Error('not yet');
-              return html`<section>${content}</section>`;
-            },
-          })
-        )
-      ).toThrow('not yet');
+      const errors = containedErrors(() =>
+        defineView({
+          tag,
+          state: () => ({}),
+          template: (_s, { content }) => {
+            if (broken()) throw new Error('not yet');
+            return html`<section>${content}</section>`;
+          },
+        })
+      );
+      expect(errors).toMatchObject([{ message: 'not yet' }]);
       expect(document.activeElement).toBe(document.body);
       broken.set(false);
       await Promise.resolve();
@@ -383,19 +382,18 @@ describe('defineView — declarative content projection', () => {
     const button = el.querySelector('button')!;
     button.focus();
     let fail = true;
-    expect(() =>
-      surfaceReactionErrors(() =>
-        defineView({
-          tag,
-          state: (inputs) => {
-            const { content } = inputs;
-            if (fail) throw new Error('storage is blocked');
-            return { content };
-          },
-          template: ({ content }) => html`<section>${content}</section>`,
-        })
-      )
-    ).toThrow('storage is blocked');
+    const errors = containedErrors(() =>
+      defineView({
+        tag,
+        state: (inputs) => {
+          const { content } = inputs;
+          if (fail) throw new Error('storage is blocked');
+          return { content };
+        },
+        template: ({ content }) => html`<section>${content}</section>`,
+      })
+    );
+    expect(errors).toMatchObject([{ message: 'storage is blocked' }]);
     expect([...el.childNodes]).toEqual(nodes);
     expect(document.activeElement).toBe(button);
 

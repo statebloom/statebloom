@@ -170,6 +170,42 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     </li>
   </ul>
 
+  <h2 id="errors">When a component cannot render</h2>
+
+  <p>
+    An error in <code>template()</code> or <code>state()</code> stays in its element. The write that caused
+    the render returns, and the other elements that read the signal update. So one row with unexpected data
+    does not stop the code that delivered it. The element shows its <code>fallback</code>, or nothing when it
+    has none:
+  </p>
+
+  <CodeBlock lang="ts" code={sample('fallback')} />
+
+  <ul>
+    <li>
+      The next change of a signal that the template read tries the template again. After a
+      <code>state()</code> that threw, a changed input or a new connect runs <code>state()</code> again.
+    </li>
+    <li>
+      <code>fallback(error, inputs)</code> gets no state, which may not exist. Keep it simple: when it throws
+      too, the element shows nothing.
+    </li>
+    <li>
+      Every contained error is in the console with a code, in production too
+      (<a href="/diagnostics/#render-error-contained">SB107</a>).
+    </li>
+    <li>
+      An error in an event handler or in an <code>effect()</code> of your own is not contained.
+    </li>
+  </ul>
+
+  <p>
+    To send these errors to your error reporting, register a handler once where the application starts. It
+    returns a function that removes it:
+  </p>
+
+  <CodeBlock lang="ts" code={sample('on-render-error')} />
+
   <p>
     <a href={publicSourceUrl(SAMPLES)}><code>components.ts</code></a> holds the code above, and
     <code>components.test.ts</code> beside it runs each sample.

@@ -1,7 +1,7 @@
 {
   "entries": {
-    ".": 20150,
-    "./signals": 3650,
+    ".": 20650,
+    "./signals": 3670,
     "./element": 14800,
     "./messages": 3050,
     "./async": 2500,
@@ -11,10 +11,10 @@
     "./forms": 21450,
     "./overlays": 52600,
     "./virtual-list": 37450,
-    "./table": 38100,
+    "./table": 38150,
     "./growing-rows": 17250,
     "./shadow": 440,
-    "./context": 3200,
+    "./context": 3210,
     "./announcer": 1400,
     "./anchor": 7800,
     "./animation": 24450,

@@ -62,17 +62,26 @@ updated but the DOM isn't" bug.
 
 A commit can fail: the DOM-patching call itself (a template that throws while `render(...)` builds or
 patches DOM) or a controller's `hostUpdated` hook can both throw, on either host. Neither host lets
-that error vanish: it propagates out of whatever caller triggered the commit (a `signal.set()`, an
-explicit `requestUpdate()`), the same as any other effect-body throw (`signals.ts`'s per-effect
-isolation). Both hosts also settle the _pending `updateComplete` promise_ the same way once that
-error has propagated:
+that error vanish:
+
+- **A `defineView` element contains it** (ADR-0045 §6). The element shows the `fallback` of its definition, or
+  nothing. The error goes to `console.error` with its code (SB107) and to the handler of `onRenderError()`, and
+  the caller that triggered the update (a `signal.set()`, an explicit `requestUpdate()`) returns. The same
+  holds for `template()`, for `state()`, for a `computed()` that the template reads and for `hostUpdate`. The
+  render effect stays subscribed to what the update read, so the next change of that tries again. After a
+  `state()` that threw, a change of an input or a new connect runs `state()` again. Errors of
+  `hostConnected`, `hostDisconnected` and disposers are not part of an update and are thrown as before.
+- **A `MountHost` throws it** out of the caller that triggered the commit: it has no element to show a
+  fallback in.
+
+Both hosts settle the _pending `updateComplete` promise_ the same way:
 
 - **`defineView`** settles the pending `updateComplete` to **`false`** ("the update did not complete
   cleanly"), the same convention it uses when the element disconnects mid-flight
   (`disconnectedCallback`, and `requestUpdate()`'s own post-disconnect guard). The DOM commit and the
   `hostUpdated` fan-out sit inside a `try`/`finally`, so a throw from either still settles the
   promise. A `template()` or `hostUpdate` that throws during a re-render also settles `updateComplete`
-  to `false` before the error propagates. Because `requestUpdate()` only opens a _new_ promise when none is pending, a promise that
+  to `false`. Because `requestUpdate()` only opens a _new_ promise when none is pending, a promise that
   never settled would be reused by every later `requestUpdate()` on that element. A failed commit
   does not wedge the element: it settles only the promise instance that was pending at the time, and
   the next successful render commits and resolves `updateComplete` to `true` as usual.
@@ -404,10 +413,7 @@ takes focus, clicks on the label, and the browser's message.
   and `packages/vite-hmr/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
   `create-statebloom`'s scaffold and installable directly in an existing app; see that package's
   README). Dev-only and tree-shaken from production.
-- **`template()` has no error boundary.** A throw on a signal-driven re-render propagates out of the
-  write that triggered it and leaves every sibling view that already re-rendered in the new state, so
-  the page can end up half-updated. The runtime does not contain it; an application that needs to
-  should catch it around the write, for example at the route.
+- **An element is its own error boundary, and no ancestor is one.** See "Failed-update settlement" in §1.
 - [`design_system_authoring.md`](./design_system_authoring.md) §9 ("Coming from React"): maps a
   React developer's `useEffect`/`onClick` intuitions onto this document's scheduling and events
   sections.

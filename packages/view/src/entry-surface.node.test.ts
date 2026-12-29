@@ -42,7 +42,7 @@ const CORE = {
   values: ['cx', 'styleProperties', 'safeUrl', 'trustedHtml', 'trustedUrl', 'resolveTextDirection'],
   registration: ['defineElement', 'configureTagPrefix', 'tag'],
   looks: ['icon', 'registerIcons', 'visuallyHiddenClass'],
-  page: ['announce', 'skipLink', 'installUnregisteredElementCheck'],
+  page: ['announce', 'skipLink', 'installUnregisteredElementCheck', 'onRenderError'],
 };
 
 /** Names on the root entry and on one subpath; `signals-entry.ts` and `DESIGN.md` say why. */

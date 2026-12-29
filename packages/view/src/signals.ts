@@ -130,6 +130,13 @@ function isUnchanged<T>(next: T, prev: T, options: SignalOptions<T> | undefined)
   return Object.is(next, prev);
 }
 
+/** Internal, for the render effect of `defineView`; not in the public type of `effect()`. */
+export interface RenderEffectOptions extends NamedNodeOptions {
+  /** Run the body when checking the sources throws, as a computed does, instead of reporting the error to the
+   * write: the body reads the failing source again, so the error arises where the element contains it. */
+  readonly bodyGetsSourceErrors: true;
+}
+
 /** Thrown when a reaction touches itself synchronously during its own run: an effect writing to a
  * signal it also reads, or a computed reading itself mid-recompute, also through `.peek()`,
  * `untrack()` or other computeds. The CHECK/DIRTY algorithm has
@@ -966,6 +973,8 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  */
 export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Dispose {
   const owner = currentOwner;
+  const bodyGetsSourceErrors =
+    (options as Partial<RenderEffectOptions> | undefined)?.bodyGetsSourceErrors === true;
   let cleanup: Dispose | undefined;
   // `running`: `fn` (or its cleanups) is executing now. `staleDuringRun`: the strongest colour
   // something gave this effect while it was running (CLEAN = none). `markStale` cannot queue it (it
@@ -1021,7 +1030,7 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
       try {
         if (reaction.state === CHECK) {
           try {
-            verifySources(reaction);
+            verifySources(reaction, bodyGetsSourceErrors);
           } catch (err) {
             // verifySources may have raised the state to DIRTY; widen past the CHECK narrowing.
             if ((reaction.state as NodeState) === DIRTY) lastRunFailed = true; // see `lastRunFailed`

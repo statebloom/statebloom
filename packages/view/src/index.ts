@@ -53,6 +53,7 @@ export {
   type ViewPropsOf,
   type ViewPropValue,
 } from './define-view.js';
+export { onRenderError } from './render-errors.js';
 // The type of `DefineViewHost.ariaDefaults`, sourced from its own leaf module (which imports
 // nothing at all). Costs no bytes: `define-view.js` already imports this module as a value.
 export { AriaDefaults, type AriaDefaultAttribute } from './aria-defaults.js';

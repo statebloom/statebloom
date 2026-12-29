@@ -21,6 +21,7 @@ import {
 import { UNDECLARED_EVENT } from './diagnostic-registry.js';
 import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
+import { nothing } from 'lit-html';
 import { hotReloadHook, instrumentationHook } from './define-view-hooks.js';
 import { applyAttributeChange, installInputAccessors } from './define-view-inputs.js';
 import {
@@ -52,8 +53,17 @@ import type { ReactiveController } from './reactive-controller.js';
 // The package's own batching wrapper around `render()`, not lit-html's raw export, so this
 // element's own render effect gets the same auto-batched `@event=` handlers every consumer does.
 import { render } from './render.js';
+import { reportRenderError } from './render-errors.js';
 import { openStrictReadWindow } from './strict-read-check.js';
-import { effect, signal, unowned, untrack, type Dispose, type Signal } from './signals.js';
+import {
+  effect,
+  signal,
+  unowned,
+  untrack,
+  type Dispose,
+  type RenderEffectOptions,
+  type Signal,
+} from './signals.js';
 
 /** Caps the pathological re-entrant render drain: a controller whose `hostUpdate`/
  * `hostUpdated` unconditionally calls `requestUpdate()`, so every drained render immediately dirties
@@ -121,6 +131,9 @@ const hotControlsByInstance = new WeakMap<object, HotReloadInstanceControls>();
  * with the HMR steps, like `hotControlsByInstance`. */
 const hotInstancesByDefinition = new WeakMap<object, Set<HotReloadInstanceControls>>();
 
+/** The failure of a source reaches the template that reads it, which the element contains. */
+const RENDER_EFFECT: RenderEffectOptions = { bodyGetsSourceErrors: true };
+
 /** Elements whose `state()` has returned (whatever it returned, `undefined` included). Kept apart
  * from `viewState`'s value, and module-private rather than an instance field, so it adds no
  * reserved input name (`RESERVED_VIEW_FIELDS`). */
@@ -140,7 +153,7 @@ const stateGeneration = new WeakMap<object, object>();
  * only by the HMR steps, so it is compiled out with `stateGeneration`. */
 const stateControllers = new WeakMap<object, readonly ReactiveController[]>();
 
-/** What the render effect's first run threw, boxed so a thrown `undefined` still counts. */
+/** What an update threw, boxed so a thrown `undefined` still counts. */
 interface RenderFailure {
   readonly error: unknown;
 }
@@ -245,8 +258,8 @@ interface ViewElement<
    * upgrade case) already has a signal to land in, read on first render.
    */
   readonly inputAccessors: InputAccessors<P, R>;
-  /** Returns the first run's failure, if it threw; see `installRenderEffect`. */
-  installRenderEffect(state: S): RenderFailure | undefined;
+  /** Returns whether the first run rendered; see `installRenderEffect`. */
+  installRenderEffect(state: S): boolean;
   /** The latest computed template awaiting a DOM commit; see `hasLatestTemplate`. */
   latestTemplate: Renderable;
   /** See `flushing`. */
@@ -333,7 +346,7 @@ export function createDefinedViewClass<
       return deriveViewState(this, def);
     }
 
-    installRenderEffect(state: S): RenderFailure | undefined {
+    installRenderEffect(state: S): boolean {
       return installRenderEffect(this, def, state);
     }
 
@@ -556,13 +569,13 @@ function connectView<
   // never this capture block), so a hot-swapped generation renders the original projected content
   // rather than an empty recapture (by then the light DOM has been drained into the template's
   // rendered output, so recapturing would find nothing to move).
-  let firstRenderFailure: RenderFailure | undefined;
+  let rendered = false;
   connecting.add(el);
   try {
     if (captures) {
       // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
       // every commit of `inputs.content` re-inserts them. They leave the element after `state()`: when
-      // that throws, they are still on the page, with the focus.
+      // that throws and there is no `fallback`, they are still on the page, with the focus.
       el.capturedContent = [...el.childNodes];
       (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
     }
@@ -583,24 +596,30 @@ function connectView<
     // every reconnect. A `state()` that threw never lands in the set, so the next connect retries it. In
     // development, a hot swap that happened while this element was detached is caught up first, so
     // the render below never pairs the new template with the previous generation's state.
-    if (!stateDerived.has(el)) el.viewState = el.deriveState();
-    else viewHotReload?.refresh(el, def);
-    if (captures) detachContent(el, el.capturedContent!);
-    // Unless its own `state()` removed it.
-    if (el.isConnected) {
+    let failure: RenderFailure | undefined;
+    try {
+      if (!stateDerived.has(el)) el.viewState = el.deriveState();
+      else viewHotReload?.refresh(el, def);
+    } catch (error) {
+      failure = { error };
+    }
+    if (failure !== undefined && captures && def.activeOptions.fallback === undefined) {
+      // Nothing replaces the children, so they stay, and the next connect captures them again. The
+      // development check of the children may have made `content` a getter, which that could not assign.
+      el.capturedContent = undefined;
+      delete (el.inputAccessors as { content?: Renderable }).content;
+    } else if (captures) {
+      detachContent(el, el.capturedContent!);
+    }
+    if (failure !== undefined) {
+      containRenderError(el, def, failure.error, 'state()');
+    } else if (el.isConnected) {
+      // Unless its own `state()` removed it.
       el.connected = true;
-      // A throw from this first render leaves the render effect alive (see `installRenderEffect`);
-      // finish connecting below, then rethrow it.
-      firstRenderFailure = el.installRenderEffect(el.viewState as S);
+      rendered = el.installRenderEffect(el.viewState as S);
     }
   } finally {
     connecting.delete(el);
-    // `state()` threw: the next connect captures the children again. The development check of the
-    // children may have made `content` a getter, which that could not assign.
-    if (captures && !stateDerived.has(el)) {
-      el.capturedContent = undefined;
-      delete (el.inputAccessors as { content?: Renderable }).content;
-    }
     if (!el.isConnected) disconnectView(el, def);
   }
   if (el.connected) {
@@ -619,9 +638,86 @@ function connectView<
     el.controllers.connect();
     // Last, because a focus listener can remove the element. A commit that `schedule` deferred, or the
     // first one that works after a failure, restores the focus itself.
-    if (!firstRenderFailure && !el.commitScheduled) restoreFocus(el);
+    if (rendered && !el.commitScheduled) restoreFocus(el);
+  } else if (el.isConnected) {
+    // `state()` threw. An edit that corrects it reaches this element too, and so does a new input.
+    viewHotReload?.register(el, def);
+    retryOnInput(el, def);
   }
-  if (firstRenderFailure) throw firstRenderFailure.error;
+}
+
+/** Connect `el`, whose `state()` threw, again when one of its inputs changes: `state()` may have failed on
+ * what an input held. In the place of the render effect, so a disconnect ends it. */
+function retryOnInput<
+  S,
+  P extends ViewProps,
+  R extends ViewProperties,
+  E extends ViewEvents,
+  C extends ViewCssStates,
+>(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
+  let watching = false;
+  const stop = effect(() => {
+    for (const input of el.propSignals.values()) input();
+    if (!watching) {
+      watching = true;
+      return;
+    }
+    stop();
+    el.disposeEffect = undefined;
+    untrack(() => unowned(() => connectView(el, def)));
+  });
+  el.disposeEffect = stop;
+}
+
+/**
+ * The element's own answer to a throwing update (ADR-0045 §6): render the `fallback` of the definition, or
+ * nothing, and report `error`. Never throws, so the write that caused the update returns and the other effects
+ * of that write run. The render effect stays subscribed to what the update read before it threw, so the next
+ * change of that tries again.
+ *
+ * The fallback is committed now, also under an injected scheduler: a commit that is still with the
+ * scheduler must not put the failed update on the page (`hasLatestTemplate`).
+ */
+function containRenderError<
+  S,
+  P extends ViewProps,
+  R extends ViewProperties,
+  E extends ViewEvents,
+  C extends ViewCssStates,
+>(
+  el: ViewElement<S, P, R, E, C>,
+  def: ViewDefinition<S, P, R, E, C>,
+  error: unknown,
+  failed: string
+): void {
+  el.hasLatestTemplate = false;
+  const { fallback } = def.activeOptions;
+  // not-ui-text: a diagnostic
+  let shown = fallback === undefined ? 'nothing' : 'its fallback';
+  let fallbackFailure: RenderFailure | undefined;
+  if (fallback !== undefined) {
+    try {
+      commitTemplate(el, fallback(error, el.inputAccessors), undefined);
+    } catch (fallbackError) {
+      fallbackFailure = { error: fallbackError };
+      shown = 'nothing';
+    }
+  }
+  // Children that were never taken out stay: `state()` threw and nothing replaces them.
+  if (shown === 'nothing' && el.capturedContent !== undefined) {
+    try {
+      commitTemplate(el, nothing, undefined);
+    } catch (clearError) {
+      // A directive or an effect of the old template that threw while it was taken off the page.
+      fallbackFailure ??= { error: clearError };
+    }
+  } else if (shown === 'nothing') {
+    shown = 'what is between its tags'; // not-ui-text: a diagnostic
+  }
+  reportRenderError(error, el, failed, shown);
+  if (fallbackFailure !== undefined) {
+    reportRenderError(fallbackFailure.error, el, 'its fallback', shown);
+  }
 }
 
 /**
@@ -1002,11 +1098,9 @@ function deriveViewState<
  * mid-loop and would otherwise clear it early). Reads `activeOptions.template` so a hot-swapped
  * template renders on the next run; in production `activeOptions === options` always.
  *
- * A throw from the effect's first run is caught here and handed back to the caller instead of
- * escaping `effect()`, which disposes a reaction whose first run throws. Kept alive, the effect stays
- * subscribed to whatever it read before the throw (the input the template choked on), so the next
- * write re-renders, the same recovery a throw on any later render gets. The caller finishes
- * connecting (controllers, HMR) and then rethrows, so the error still surfaces exactly once.
+ * A throw is contained here (`containRenderError`) and never leaves the effect, so the effect stays
+ * subscribed to what it read before the throw (the input the template choked on), and the next write of
+ * that re-renders. Returns whether the first run rendered.
  */
 function installRenderEffect<
   S,
@@ -1014,16 +1108,9 @@ function installRenderEffect<
   R extends ViewProperties,
   E extends ViewEvents,
   C extends ViewCssStates,
->(
-  el: ViewElement<S, P, R, E, C>,
-  def: ViewDefinition<S, P, R, E, C>,
-  state: S
-): RenderFailure | undefined {
-  let firstRun = true;
-  let firstRunFailure: RenderFailure | undefined;
+>(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>, state: S): boolean {
+  let rendered = true;
   el.disposeEffect = effect(() => {
-    const isFirstRun = firstRun;
-    firstRun = false;
     // The last deferred commit's reads were tracked for this run; the commit this run schedules
     // tracks its own.
     releaseCommitTracking(el);
@@ -1057,13 +1144,13 @@ function installRenderEffect<
       const resolve = el.resolveUpdate;
       el.resolveUpdate = undefined;
       resolve?.(false);
-      if (!isFirstRun) throw error;
-      firstRunFailure = { error };
+      rendered = false;
+      containRenderError(el, def, error, 'its render');
     } finally {
       el.flushing = false;
     }
-  });
-  return firstRunFailure;
+  }, RENDER_EFFECT);
+  return rendered;
 }
 
 /** `disconnectedCallback`'s body. */
@@ -1149,11 +1236,19 @@ function scheduleCommit<
   // op joins that op's trace when it runs.
   const tracer = flushTracer;
   const trace = tracer?.capture();
-  def.schedule(
+  const commit =
     tracer === undefined || trace === undefined
       ? () => el.commitRender()
-      : () => tracer.run(trace, {}, (runCommit) => el.commitRender(runCommit))
-  );
+      : () => tracer.run(trace, {}, (runCommit) => el.commitRender(runCommit));
+  def.schedule(() => {
+    try {
+      commit();
+    } catch (error) {
+      // The render effect contains what a commit inside its own run threw.
+      if (el.flushing) throw error;
+      untrack(() => containRenderError(el, def, error, 'its render'));
+    }
+  });
 }
 
 /** Patch the DOM with `latestTemplate` and fan `hostUpdated`: the deferred half of a render. Runs
@@ -1191,8 +1286,8 @@ function commitRender<
   // `committed` starts `false` and flips `true` only once both calls below have returned without
   // throwing, so the `finally` settles `true` on success and `false` on either throw,
   // `defineView`'s "did not complete cleanly" convention, also used by the disconnect branch above.
-  // The `finally` does not catch: the original error keeps propagating to whatever caller (a
-  // `signal.set()`, this element's own `requestUpdate()`) triggered this commit.
+  // The `finally` does not catch: the error goes on to the render effect, or to the callback the
+  // scheduler ran, which contain it.
   let committed = false;
   try {
     // Inside the render effect's run (the synchronous scheduler), the effect tracks what lit-html
@@ -1239,7 +1334,7 @@ function commitTemplate(
  * read a signal and write it (a measurement), which a tracking reaction would refuse as a cycle.
  *
  * A commit that throws keeps what it read before the throw tracked, as the render effect does for
- * a throwing render, and the error reaches the scheduler's caller.
+ * a throwing render, so a change of that tries again.
  */
 function trackDeferredCommit<
   S,

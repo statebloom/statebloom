@@ -216,8 +216,9 @@ declare module 'react' {
       until the server answers.
     </li>
     <li>
-      <strong>Error boundaries.</strong> No component catches a subtree's render error. An error
-      surfaces where it happens. In the data layer, a write the server rejects shows a notice and
+      <strong>Error boundaries.</strong> No component catches a subtree's render error. Each element
+      contains its own and shows its <code>fallback</code>
+      (<a href="/defining-components/#errors">When a component cannot render</a>). In the data layer, a write the server rejects shows a notice and
       is never reverted silently.
     </li>
     <li>
