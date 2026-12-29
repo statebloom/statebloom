@@ -1165,6 +1165,28 @@ row, or none, is under the mouse then, and a click must not open what the user d
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
 
+## shortcuts.ts, shortcut-keys.ts
+
+Keyboard shortcuts of an application (#1015). The application says what a shortcut does and when it is
+allowed; this entry has the cases that are easy to get wrong.
+
+- **The list is a function that an effect runs.** WCAG 2.1.4 asks that a shortcut of one character can be
+  switched off or changed. With a function, a signal does both, and there is no second way to update a list.
+- **One listener on `window`, in the bubble phase.** A widget handles its keys first and calls
+  `preventDefault()`, which leaves the shortcut out. Several calls share the listener, so one press runs one
+  shortcut: the innermost scope wins, then the first in the list.
+- **A shortcut of the page stops at a modal dialog**, one of `OverlayElement` (`open-modals.ts`) or one the
+  page opened with `showModal()`. For a scope, the dialog has to be outside the scope element and open: Firefox
+  and Safari leave the focus on an element of a dialog that closed.
+- **A character is matched by `event.key` and ignores Shift, AltGr and Option**, since they are how some layouts
+  write it. A digit is matched by `event.code`: on a French layout it needs Shift. A letter is matched by
+  `event.key`, and by `event.code` when the key wrote another script. The last letter typed tells whether a
+  key that wrote punctuation belongs to such a layout, because Q and W write some on a Hebrew one.
+- **`shift` before a character is refused.** `shift+?` would match on some layouts only.
+- **A sequence whose start is a shortcut is reported (SB414)**, and does not make the shorter one wait.
+- **`shortcutAria()` returns `undefined` for a sequence.** A space in `aria-keyshortcuts` separates two
+  shortcuts.
+
 ## growing-rows.ts, vlist-growing-model.ts
 
 `rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with

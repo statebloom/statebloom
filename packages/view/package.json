@@ -101,6 +101,10 @@
       "types": "./dist/shadow.d.ts",
       "default": "./dist/shadow.js"
     },
+    "./shortcuts": {
+      "types": "./dist/shortcuts.d.ts",
+      "default": "./dist/shortcuts.js"
+    },
     "./context": {
       "types": "./dist/context.d.ts",
       "default": "./dist/context.js"

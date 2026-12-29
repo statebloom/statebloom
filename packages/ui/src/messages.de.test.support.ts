@@ -129,6 +129,7 @@ export const de: MessageCatalog = {
     unanswered: 'Eine Änderung ist noch nicht gespeichert. Der Server hat nicht geantwortet.',
   },
   resizable: { decrease: 'Verkleinern', increase: 'Vergrößern' },
+  shortcut: { keyName: (name) => (name === 'Control' ? 'Strg' : name) },
   slider: { lower: 'Minimum (von)', upper: 'Maximum (bis)' },
   spinner: { label: 'Wird geladen' },
   syncStatus: {

@@ -151,6 +151,7 @@ const MIRROR_SLUGS = [
   'api/view/pre-upgrade',
   'api/view/primitives',
   'api/view/shadow',
+  'api/view/shortcuts',
   'api/view/signals',
   'api/view/table',
   'api/view/virtual-list',

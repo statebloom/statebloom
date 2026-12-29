@@ -59,9 +59,8 @@ import { isPointerAction } from './pointer-highlight.js';
 
 /**
  * One row. Carries no domain concept: a display label and optional already-formatted trailing metadata.
- * What it does is the host's answer to `item-activate`. A host that needs platform-specific shortcut
- * glyphs (`⌘K` vs `Ctrl+K`) formats them before building this: the primitive never parses a shortcut
- * spec.
+ * What it does is the host's answer to `item-activate`. The primitive never parses a shortcut:
+ * `shortcutText()` of `@statebloom/view/shortcuts` writes the text for the platform.
  */
 export interface CommandItem {
   /** When `true` the row is announced via `aria-disabled` and is never activated. */

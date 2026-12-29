@@ -998,6 +998,19 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   </p>
   <CodeBlock lang="ts" code={pinnedColumns} />
 
+  <h3 id="shortcut-setup"><span id="SB414"></span>Shortcut that cannot work <code class="diag-code">{codeOf('shortcut-setup')}</code></h3>
+
+  <p>
+    <code>bindShortcuts()</code> got a shortcut that never runs. Its <code>keys</code> cannot be read, or another
+    shortcut of the same scope answers first. That is one with the same keys, on one platform at least, or one
+    whose keys begin a sequence: with <code>g</code> and <code>g i</code>, pressing G runs the first. Development
+    builds report each case once.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the keys as in <a href="/shortcuts/#keys"><code>mod+shift+k</code>, <code>g i</code>
+    or <code>?</code></a>, give one of the two other keys, or give one the <code>scope</code> of an element.
+  </p>
+
   <h2 id="store-data">Store data</h2>
 
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>
