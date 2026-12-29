@@ -18,12 +18,20 @@ A project made with `npm create statebloom` has it, with the configuration below
 | `lookup_diagnostic` | the title and the rewrite of a code such as `SB201`                               |
 | `list_diagnostics`  | every code with its title and rewrite                                             |
 | `search_exports`    | the exports whose name or description has a word, such as `listbox`: at most ten  |
+| `dev_snapshot`      | the renders with their causes, the signal graph and the intents of a running page |
 
-Each answer is the JSON document that `statebloom-help --json` prints. The README of `@statebloom/view` lists its
+Each answer of the first four is the JSON document that `statebloom-help --json` prints. The README of `@statebloom/view` lists its
 [fields](https://github.com/statebloom/statebloom/blob/main/packages/view/README.md#json-output-of-statebloom-help).
 
-The server reads the `@statebloom/view` that is installed in the project, so the answers match that version. It
-sends nothing over the network and changes no file.
+`dev_snapshot` reads a page that is open in a browser on the Vite dev server, by default the one at
+`http://localhost:5173`. Pass another address of this computer as `url`, and the name of a signal as `signal` to get the
+graph around it. The answer is `page`, the path of the page, and `snapshot`, whose
+[fields](https://docs.statebloom.dev/agents/#snapshot) are those of `devSnapshot()`. It has no value of a signal. The dev
+server needs the plugin of `@statebloom/vite-hmr`, and renders are measured only in a page that calls
+`installStatebloomDevtools()` of `@statebloom/devtools`.
+
+The server reads the `@statebloom/view` that is installed in the project, so the lookups match that version. It
+connects to nothing but the dev server on this computer, and changes no file.
 
 ## Configuration
 

@@ -554,6 +554,7 @@ describe('a check that did not run', () => {
 const page = {
   close: async () => {},
   evaluate: async (code) =>
+    code.includes('devSnapshot') ? { version: 1 } :
     code.includes('route-tables') ? ${JSON.stringify(routes)} : { previousIndicator: null, repeatOf: -1, stop: null },
   goto: async (url) => appendFileSync(${JSON.stringify(join(app, 'visited.txt'))}, url + '\\n'),
   keyboard: { press: async () => {} },
@@ -577,6 +578,24 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
     );
     return app;
   }
+
+  it('puts the snapshot of the page into the JSON of a browser run, when the app has it', async () => {
+    const app = browserApp();
+    const snapshotOf = async (json: boolean): Promise<unknown> => {
+      const lines: string[] = [];
+      const io = { err: () => {}, out: (line: string) => lines.push(line) };
+      await runVerify({ browser: true, json, root: app }, io);
+      return json ? (JSON.parse(lines.join('\n')) as { snapshot?: unknown }).snapshot : lines;
+    };
+    expect(await snapshotOf(true)).toBeUndefined();
+    installPackage(
+      join(app, 'node_modules/@statebloom/view'),
+      { name: '@statebloom/view', exports: { './dev': './dev.js' } },
+      { 'dev.js': '' }
+    );
+    expect(await snapshotOf(true)).toEqual({ version: 1 });
+    expect(await snapshotOf(false)).not.toContain('snapshot');
+  });
 
   it('lists the missing axe scan of the browser rung', async () => {
     const output = await verifyOutput(browserApp(), true);

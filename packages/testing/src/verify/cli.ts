@@ -68,6 +68,7 @@ import {
   parseTscOutput,
   toVerifyDocument,
 } from './report.js';
+import { measureRenders, snapshotInPage } from './snapshot.js';
 import type {
   AxeViolation,
   BootReport,
@@ -818,7 +819,7 @@ async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T> {
 
 async function browser(
   root: string,
-  requested: boolean,
+  { browser: requested, json = false }: VerifyOptions,
   lookup: HelpLookup,
   timeoutMs: number
 ): Promise<RungResult> {
@@ -855,8 +856,10 @@ async function browser(
       },
     ]);
   }
+  const hasSnapshot = json && resolveOptional('@statebloom/view/dev') !== undefined;
   const server = await vite.createServer({
     root,
+    ...(hasSnapshot ? { plugins: [measureRenders()] } : {}),
     clearScreen: false,
     logLevel: 'error',
     server: { host: '127.0.0.1', port: 0 },
@@ -865,6 +868,7 @@ async function browser(
   const notes: string[] = [];
   const notExercised: string[] = [];
   let handChecks: RungResult['handChecks'];
+  let snapshot: unknown;
   try {
     await server.listen();
     const url = server.resolvedUrls?.local[0];
@@ -923,6 +927,13 @@ async function browser(
       );
       notes.push(...fromConsole.notes.map((note) => `${on}${note}`));
       const routes = await page.evaluate<readonly string[]>(ROUTES_IN_PAGE);
+      if (hasSnapshot && path === base) {
+        try {
+          snapshot = await page.evaluate(snapshotInPage(base));
+        } catch (error) {
+          notes.push(`no snapshot of the page: ${String(error).split('\n')[0] ?? ''}`);
+        }
+      }
       await page.close();
       return routes;
     };
@@ -993,6 +1004,7 @@ async function browser(
   return {
     ...rung('browser', rerun, findings, { notes, notExercised }),
     ...(handChecks === undefined ? {} : { handChecks }),
+    ...(snapshot === undefined ? {} : { snapshot }),
   };
 }
 
@@ -1021,7 +1033,7 @@ export async function runVerify(options: VerifyOptions, io: VerifyIo): Promise<n
       },
     ],
     ['a11y', () => a11y(root, bootReport, timeoutMs)],
-    ['browser', () => browser(root, options.browser, lookup, timeoutMs)],
+    ['browser', () => browser(root, options, lookup, timeoutMs)],
   ];
   const results: RungResult[] = [];
   let failed = false;

@@ -2,7 +2,10 @@
 // `@statebloom/view` is the built help command with an export index of two entries, since the real index is
 // generated and a fresh clone has none.
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,9 +82,10 @@ afterAll(async () => {
 });
 
 describe('statebloom-mcp', () => {
-  it('lists a tool for each lookup', async () => {
+  it('lists its tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map(({ name }) => name).toSorted()).toEqual([
+      'dev_snapshot',
       'list_diagnostics',
       'lookup_diagnostic',
       'lookup_export',
@@ -114,6 +118,60 @@ describe('statebloom-mcp', () => {
 
   it('refuses an argument that the command would read as an option', async () => {
     expect((await call('lookup_export', { name: '--help' })).isError).toBe(true);
+  });
+
+  describe('dev_snapshot', () => {
+    /** Calls the tool against a server on this computer that answers with `listener`. */
+    async function snapshotFrom(listener: RequestListener, args: Record<string, unknown> = {}) {
+      const server = createServer(listener).listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      try {
+        const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/app`;
+        return await call('dev_snapshot', { url, ...args });
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
+    }
+    const json: (status: number, body: object) => RequestListener =
+      (status, body) => (_, response) =>
+        void response
+          .writeHead(status, { 'content-type': 'application/json' })
+          .end(JSON.stringify(body));
+
+    it('reads the endpoint below the address of the dev server', async () => {
+      const body = { page: '/app/', snapshot: { version: 1 } };
+      let asked: string | undefined;
+      const { isError, text } = await snapshotFrom(
+        (request, response) => {
+          asked = request.url;
+          json(200, body)(request, response);
+        },
+        { signal: 'cart total' }
+      );
+      expect(isError).toBe(false);
+      expect(JSON.parse(text)).toEqual(body);
+      expect(asked).toBe('/app/__statebloom/snapshot?signal=cart+total');
+    });
+
+    it('says what is missing: a page, the plugin or the server', async () => {
+      const noPage = await snapshotFrom(json(504, { error: 'Open the app.' }));
+      expect(noPage).toEqual({ isError: true, text: 'Open the app.' });
+      const noPlugin = await snapshotFrom(
+        (_, response) => void response.writeHead(200, { 'content-type': 'text/html' }).end('<p>')
+      );
+      expect(noPlugin.text).toContain('statebloomDefineViewHmr()');
+      const noServer = await call('dev_snapshot', { url: 'http://127.0.0.1:9' });
+      expect(noServer.text).toContain('npm run dev');
+    });
+
+    it('refuses the address of another computer', async () => {
+      for (const url of ['https://example.com', 'http://localhost.example.com', 'file:///etc']) {
+        const { isError, text } = await call('dev_snapshot', { url });
+        expect(isError).toBe(true);
+        expect(text).not.toContain('No dev server');
+      }
+    });
   });
 
   it('says what to do in a directory without StateBloom', async () => {

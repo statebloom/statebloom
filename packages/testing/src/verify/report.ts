@@ -27,6 +27,8 @@ export interface RungResult {
   readonly notExercised: readonly string[];
   /** The command that reproduces the rung on its own; empty when its tool is not installed. */
   readonly rerun: string;
+  /** What `devSnapshot()` of `@statebloom/view/dev` returned in the booted page. */
+  readonly snapshot?: unknown;
   readonly status: RungStatus;
 }
 
@@ -479,6 +481,8 @@ export interface VerifyDocument {
   readonly failedAt?: RungName;
   readonly handChecks: readonly HandCheck[];
   readonly ok: boolean;
+  /** What `devSnapshot()` of `@statebloom/view/dev` returned in the page of a browser run. */
+  readonly snapshot?: unknown;
   readonly steps: readonly VerifyStep[];
   /** Changes when a field is removed or changes its meaning. */
   readonly version: 1;
@@ -487,6 +491,7 @@ export interface VerifyDocument {
 /** The same results as {@link formatReport}, as data. */
 export function toVerifyDocument(results: readonly RungResult[]): VerifyDocument {
   const failed = results.find((result) => result.status === 'fail');
+  const snapshot = results.find((result) => result.snapshot !== undefined)?.snapshot;
   return {
     version: 1,
     ok: failed === undefined,
@@ -500,5 +505,6 @@ export function toVerifyDocument(results: readonly RungResult[]): VerifyDocument
       notExercised,
     })),
     handChecks: handChecksOf(results),
+    ...(snapshot === undefined ? {} : { snapshot }),
   };
 }

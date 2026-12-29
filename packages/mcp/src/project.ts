@@ -1,4 +1,4 @@
-// What the tools read from the project they serve: its own installed `@statebloom/view`, and nothing else.
+// What the tools read from the project they serve: its own installed `@statebloom/view`, and its dev server.
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -39,6 +39,32 @@ export function help(root: string, query: string): Promise<string> {
     }
   );
   return promise;
+}
+
+/** The snapshot of a page that is open on the dev server at `url`, from the endpoint of `@statebloom/vite-hmr`. */
+export async function devSnapshot(url: string, signal: string | undefined): Promise<string> {
+  const address = new URL('__statebloom/snapshot', url.endsWith('/') ? url : `${url}/`);
+  if (signal !== undefined) address.searchParams.set('signal', signal);
+  let response: Response;
+  try {
+    response = await fetch(address, {
+      headers: { accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error(
+      `No dev server answered at ${url}. Start it with \`npm run dev\`, and pass the address it prints as url.`
+    );
+  }
+  if (response.headers.get('content-type') !== 'application/json') {
+    throw new Error(
+      `The server at ${url} has no snapshots. Its Vite config needs the plugin statebloomDefineViewHmr() of @statebloom/vite-hmr.`
+    );
+  }
+  const body = (await response.json()) as { error?: string };
+  if (!response.ok) throw new Error(body.error ?? `The dev server answered ${response.status}.`);
+  return JSON.stringify(body, null, 2);
 }
 
 /** The exports whose name or description has `text`, in the shape of `statebloom-help --json`. */
