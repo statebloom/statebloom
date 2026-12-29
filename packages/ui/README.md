@@ -685,6 +685,10 @@ stylesheet:
 <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/styles.css" />
 ```
 
+The esm.sh link is for prototyping: the page uses whatever the CDN serves for that URL, and the link
+carries no `integrity` check. A production page installs the package and bundles or self-hosts the
+stylesheet.
+
 `styles.css` is generated (`pnpm --filter @statebloom/ui run gen:styles`, from
 `styles.entry.css`) and inlines `tokens.css` + `variants.css` + every utility class this
 package's factories and `@statebloom/view`'s styled form primitives can emit, so no separate
