@@ -36,6 +36,7 @@ import { isTestFile, lineOf, listFiles, parseOptions, rootFrom, runGuard } from 
 const ROOTS = ['packages/view/src', 'packages/ui/src'];
 /** Files whose text is for the developer: checks, diagnostics and the help command. */
 const DEVELOPER_TEXT = [
+  'packages/ui/src/stylesheet-check.ts',
   'packages/view/src/declared-element-checks.ts',
   'packages/view/src/define-unregistered-element-check.ts',
   'packages/view/src/define-view-callback-collision-check.ts',

@@ -76,6 +76,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB412: { anchor: 'form-without-novalidate', name: 'FORM_WITHOUT_NOVALIDATE' },
   SB413: { anchor: 'pinned-column-order', name: 'PINNED_COLUMN_ORDER' },
   SB414: { anchor: 'shortcut-setup', name: 'SHORTCUT_SETUP' },
+  SB415: { anchor: 'missing-stylesheet', name: 'MISSING_STYLESHEET' },
   SB501: { anchor: 'store-data-any-cast', name: 'STORE_DATA_ANY_CAST' },
   SB601: { anchor: 'latency-budget-exceeded', name: 'LATENCY_BUDGET_EXCEEDED' },
 };

@@ -178,5 +178,6 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB404 (Menu nested in a menu popup): Use a submenu: follow an item of the outer menu with its popup as the next sibling, instead of nesting sb-menu.
 - [ ] No SB405 (Control without a name): Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.
 - [ ] No SB414 (Shortcut that cannot work): Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.
+- [ ] No SB415 (Stylesheet of the components is missing): Without Tailwind, load @statebloom/ui/styles.css. In a Tailwind CSS file, import @statebloom/ui/variants.css and add an @source line for the dist of @statebloom/ui and of @statebloom/view. With styles of your own, set :root { --sb-styles: own }.
 - [ ] No SB501 (any on store data): Type the store (createLocalStore<Todo>(...)) and use the typed projection, or parse the value, instead of casting it to any.
 - [ ] No SB601 (Latency budget exceeded): Make the measured work faster, or raise the budget for that gate on purpose. To report overruns without throwing, call setBudgetMode('lenient') at bootstrap or pass { mode: 'lenient' } to that gate; the library's own gates never throw.

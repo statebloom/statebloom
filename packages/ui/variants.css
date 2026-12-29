@@ -44,6 +44,11 @@
    the class names apart from those of the page (#1028). */
 @custom-variant sb (:where(&));
 
+/* A mark for the development check of the stylesheet (SB415): this file is in the build. */
+:root {
+  --sb-variants: 1;
+}
+
 /* `dark:` follows the theme, not only the OS. Tailwind's built-in `dark` variant reads
    `prefers-color-scheme` alone, so `dark:` utilities stayed light on `<html data-theme="dark">`
    and turned dark on `data-theme="light"` with a dark OS. This one matches an element inside a
