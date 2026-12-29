@@ -250,19 +250,28 @@ describe('createStoreCore', () => {
       projection: { name: 'notes' },
       sync: { changes: [row(2, 'synced')], table: 'notes' },
     };
-    const checked = (change: (event: StoreEvent) => StoreEvent | undefined) =>
+    const checked = (
+      change: (event: StoreEvent, asked: StoreRequest['kind'] | undefined) => StoreEvent | undefined
+    ) =>
       expectStoreCore(
         (emit) => {
+          const kinds = new Map<string | undefined, StoreRequest['kind']>();
           const core = createStoreCore<Note, 'notes'>({
             projections: projectionsCounting({}),
             schema: SCHEMA,
             submit: () => ({ submit: () => new Promise(() => {}) }),
             tables: TABLES,
           })((event) => {
-            const told = change(event);
+            const told = change(event, kinds.get(event.requestId));
             if (told !== undefined) emit(told);
           });
-          return { handle: (req) => core.handle(req as StoreRequest) };
+          return {
+            handle(req) {
+              const asked = req as StoreRequest;
+              kinds.set(asked.requestId, asked.kind);
+              return core.handle(asked);
+            },
+          };
         },
         { ...samples, timeoutMs: 200 }
       );
@@ -290,6 +299,21 @@ describe('createStoreCore', () => {
         return told;
       })
     ).rejects.toThrow(/handle:\n- a `delta` names in `writes` the write its window contains[^-]*$/);
+    // One that never answers a flush, and one that takes the credentials of anybody.
+    await expect(
+      checked((event, asked) =>
+        asked === 'flush' && event.kind === 'answered' ? undefined : event
+      )
+    ).rejects.toThrow(/handle:\n- `flush` is answered with an `answered` event[^-]*$/);
+    await expect(
+      checked((event, asked) =>
+        asked === 'setAuth' && event.kind === 'error'
+          ? { kind: 'answered', requestId: event.requestId ?? '' }
+          : event
+      )
+    ).rejects.toThrow(
+      /handle:\n- a `setAuth` for another user [^\n]*'store-owner'`\n- a `setAuth` for another workspace [^\n]*'store-workspace'`$/
+    );
   });
 
   it('is held to the rule that two requests at once each get their own answer', async () => {
