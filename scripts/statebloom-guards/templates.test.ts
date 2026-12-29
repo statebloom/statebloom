@@ -58,7 +58,13 @@ function check(
     })
   );
   return checkTemplates(join(project, 'tsconfig.json')).findings.map(
-    ({ file, line, message, rule }) => ({ file: relative(project, file), line, message, rule })
+    ({ file, fix, line, message, rule }) => ({
+      file: relative(project, file),
+      fix,
+      line,
+      message,
+      rule,
+    })
   );
 }
 
@@ -83,6 +89,8 @@ describe('what the scaffold README teaches', () => {
     const { expected, source } = buildFindingsFixture();
     const findings = check({ ...readmeFiles(README), [FIXTURE_FINDINGS_PATH]: source });
     expect(findings.map(({ file, line, rule }) => ({ file, line, rule }))).toEqual(expected);
+    // The fixture has a mistake for every rule but `unchecked`.
+    expect(findings.filter(({ fix }) => typeof fix !== 'string')).toEqual([]);
   });
 });
 
@@ -525,11 +533,12 @@ describe('the command', () => {
     const { findings, ...rest } = JSON.parse(json.stdout) as {
       findings: { column: number; file: string; line: number; message: string; rule: string }[];
     };
-    expect(rest).toEqual({ files: 1, templates: 1, version: 1 });
+    expect(rest).toEqual({ files: 1, ok: false, templates: 1, version: 1 });
     expect(findings).toEqual([
       expect.objectContaining({
         code: 'SB201',
         file: 'src/a.ts',
+        fix: expect.stringContaining('call the signal'),
         line: 8,
         rule: 'bare-signal-read',
       }),

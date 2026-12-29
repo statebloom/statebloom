@@ -59,6 +59,7 @@ could not run, stdout is empty and stderr has the reason.
 ```json
 {
   "version": 1,
+  "ok": false,
   "files": 5,
   "templates": 9,
   "findings": [
@@ -66,6 +67,7 @@ could not run, stdout is empty and stderr has the reason.
       "code": "SB201",
       "column": 77,
       "file": "src/hello-counter.ts",
+      "fix": "Write ${count()} instead of ${count}: call the signal to read its value.",
       "line": 20,
       "message": "[SB201] Bare signal `count` in a template renders …",
       "rule": "bare-signal-read"
@@ -75,7 +77,8 @@ could not run, stdout is empty and stderr has the reason.
 ```
 
 `file` is relative to the working directory, `line` and `column` start at 1, and `code` is there only for a
-mistake that has a [diagnostic code](https://docs.statebloom.dev/diagnostics/).
+mistake that has a [diagnostic code](https://docs.statebloom.dev/diagnostics/). A finding of `statebloom-verify --json`
+has the same fields. `version` changes when a field is removed or changes its meaning.
 
 ## In the editor
 

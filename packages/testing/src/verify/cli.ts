@@ -61,7 +61,7 @@ import {
   formatReport,
   parseAstGrepJson,
   parseOxlintUnix,
-  parseTemplateOutput,
+  parseTemplateJson,
   parseTscOutput,
   toVerifyDocument,
 } from './report.js';
@@ -495,7 +495,7 @@ async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
 
 async function template(root: string, timeoutMs: number): Promise<RungResult> {
   const rerun = 'npx --no statebloom-template-check';
-  const checker = tool(root, 'statebloom-template-check', []);
+  const checker = tool(root, 'statebloom-template-check', ['--json']);
   if (checker === undefined) {
     return skipped(
       'template',
@@ -510,7 +510,7 @@ async function template(root: string, timeoutMs: number): Promise<RungResult> {
     ]);
   }
   if (result.status === 0) return rung('template', rerun, []);
-  const findings = parseTemplateOutput(result.stdout);
+  const findings = parseTemplateJson(result.stdout) ?? [];
   return rung(
     'template',
     rerun,

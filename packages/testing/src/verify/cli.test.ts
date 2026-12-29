@@ -793,6 +793,23 @@ if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
         severity: 'error',
       },
     ]);
+    const TEMPLATE_CHECK = JSON.stringify({
+      version: 1,
+      ok: false,
+      files: 1,
+      templates: 1,
+      findings: [
+        {
+          code: 'SB201',
+          column: 5,
+          file: 'src/a.ts',
+          fix: 'Call it.',
+          line: 3,
+          message: '[SB201] Bare signal.',
+          rule: 'bare-signal-read',
+        },
+      ],
+    });
     const BROKEN_BOOT = JSON.stringify({
       ...(JSON.parse(CLEAN_BOOT_REPORT) as object),
       unregistered: ['x-row'],
@@ -826,10 +843,9 @@ if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
       [
         'template',
         {
-          '@statebloom/template-check/bin/statebloom-template-check.mjs':
-            "console.log('src/a.ts(3,5): error bare-signal-read: [SB201] Bare signal.'); process.exit(1);",
+          '@statebloom/template-check/bin/statebloom-template-check.mjs': `console.log(${JSON.stringify(TEMPLATE_CHECK)}); process.exit(1);`,
         },
-        { code: 'SB201', file: 'src/a.ts', line: 3, rule: 'bare-signal-read' },
+        { code: 'SB201', file: 'src/a.ts', fix: 'Call it.', line: 3, rule: 'bare-signal-read' },
       ],
       [
         'lint',

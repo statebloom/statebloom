@@ -2,33 +2,18 @@
 // and formats the ladder's result. No I/O, so every rung's reading of its tool is unit-tested
 // against captured output (report.test.ts); cli.ts owns the processes and files.
 
+import type { Finding as SharedFinding } from './finding.js';
+
 /** The rungs, in the order the ladder climbs them. */
 export type RungName = 'typecheck' | 'template' | 'lint' | 'boot' | 'a11y' | 'browser';
 
 /** `not-run`: an earlier rung failed. `skipped`: the rung's tool is not installed or not asked for. */
 export type RungStatus = 'fail' | 'not-run' | 'pass' | 'skipped';
 
-/** One problem a rung found, with the change that removes it. The optional fields are there when the rung
- * knows them; `toVerifyDocument` passes them on, and nothing reads them back out of `message`. */
-export interface Finding {
-  /** The code of a StateBloom diagnostic (`SB201`) or of a TypeScript error (`TS2322`). */
-  readonly code?: string;
-  /** From 1, like `line`. */
-  readonly column?: number;
-  /** Relative to the app's root. */
-  readonly file?: string;
-  readonly fix: string;
-  readonly line?: number;
+/** A finding of a rung, with the place that the text report prints. */
+export interface Finding extends SharedFinding {
   /** `file:line`, a module, or a CSS selector; absent when the problem has no single place. */
   readonly location?: string;
-  readonly message: string;
-  /** The rule of the template check, of oxlint, of ast-grep or of axe that reported it. */
-  readonly rule?: string;
-  /** What it is about in the page, as a CSS selector. */
-  readonly selector?: string;
-  /** The tool did not give a result: it crashed, ran out of time or could not start. The problem may lie in the
-   * tool or its setup and not in the app. */
-  readonly toolFailed?: true;
 }
 
 export interface RungResult {
@@ -101,48 +86,20 @@ export function parseTscOutput(output: string): Finding[] {
 
 // --- template: statebloom-template-check -------------------------------------------------------
 
-const TEMPLATE_HINTS: Readonly<Record<string, string>> = {
-  'bare-signal-read': 'Write ${count()} instead of ${count}: call the signal to read its value.',
-  'missing-import':
-    'Import the module that registers this element in the file whose template renders it.',
-  unchecked: 'Annotate the template function with the TemplateResult type of @statebloom/view.',
-  'unknown-attribute':
-    'Use an attribute the element declares, or bind a property instead with .name=${value}.',
-  'unknown-event':
-    'Listen for an event the element declares (check the spelling), or add an event of your own to ' +
-    'HTMLElementEventMap.',
-  'unknown-property':
-    'Use a property the element declares, or declare it in its props or properties.',
-  'unknown-tag':
-    'Correct the tag name, or register the element with defineView({ tag }) at the top level of a ' +
-    'module. Declare the tag of any other element on HTMLElementTagNameMap.',
-  'wrong-type': 'Bind a value of the type the attribute, property or event accepts.',
-};
-
-/** Each `file(line,column): error rule: message` of `statebloom-template-check`, with the lines after it. */
-export function parseTemplateOutput(output: string): Finding[] {
-  const findings: Array<Finding & { message: string }> = [];
-  for (const line of output.split(/\r?\n/)) {
-    const found = /^(.+?)\((\d+),(\d+)\): error ([a-z-]+): (.*)$/.exec(line);
-    if (found !== null) {
-      const [, file = '', row = '', column = '', rule = '', message = ''] = found;
-      const code = SB_CODE.exec(message)?.[1];
-      findings.push({
-        ...(code === undefined ? {} : { code }),
-        column: Number(column),
-        file,
-        line: Number(row),
-        rule,
-        location: `${file}:${row}`,
-        message: `${rule}: ${message}`,
-        fix: TEMPLATE_HINTS[rule] ?? 'Correct the template binding at this line.',
-      });
-    } else if (/^\s+\S/.test(line)) {
-      const last = findings.at(-1);
-      if (last !== undefined) last.message += `\n${line}`;
-    }
+/** The findings of `statebloom-template-check --json`, each with the fix it names. Returns `undefined` when the
+ * output is not its document (the check itself failed). */
+export function parseTemplateJson(stdout: string): Finding[] | undefined {
+  let document: { findings?: readonly SharedFinding[] };
+  try {
+    document = JSON.parse(stdout) as { findings?: readonly SharedFinding[] };
+  } catch {
+    return undefined;
   }
-  return findings;
+  return document.findings?.map((finding) => ({
+    ...finding,
+    location: `${finding.file}:${finding.line}`,
+    message: `${finding.rule}: ${finding.message}`,
+  }));
 }
 
 // --- lint: oxlint ------------------------------------------------------------------------------
@@ -451,7 +408,7 @@ export function formatReport(results: readonly RungResult[]): string[] {
 
 /** One rung in a {@link VerifyDocument}. */
 export interface VerifyStep {
-  readonly findings: ReadonlyArray<Omit<Finding, 'location'>>;
+  readonly findings: readonly SharedFinding[];
   readonly name: RungName;
   readonly notes: readonly string[];
   readonly notExercised: readonly string[];
