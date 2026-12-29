@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/notes-page.ts",
+    "find": "          if (keep) void write(entityId, mine);\n",
+    "replace": "",
+    "fails": "keeps-mine"
+  },
+  {
+    "file": "src/notes-page.ts",
+    "find": "<div role=\"status\">",
+    "replace": "<div>",
+    "fails": "announces-the-conflict"
+  }
+]

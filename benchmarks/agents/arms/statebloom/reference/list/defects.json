@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/queue-page.ts",
+    "find": "        ({ id }) => id,\n",
+    "replace": "        (_, index) => index,\n",
+    "fails": "keeps-the-row-of-a-song"
+  },
+  {
+    "file": "src/queue-page.ts",
+    "find": "      (target ?? host.querySelector('h1'))?.focus();\n",
+    "replace": "      target?.blur();\n",
+    "fails": "keeps-focus-when-a-song-goes"
+  }
+]

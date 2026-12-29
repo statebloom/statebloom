@@ -6,6 +6,9 @@ StateBloom to committed baselines so that it does not get slower unnoticed. It a
 that measure real components from an input to the painted result (see "Interactions"). No measured run
 of either kind has been made yet, so there are no results here.
 
+How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
+[the agent eval](agents/README.md).
+
 ## What runs
 
 | Library    | Implementation          | Version       |

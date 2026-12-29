@@ -54,6 +54,8 @@
     "bench:interactions": "node benchmarks/interactions/run.mjs",
     "bench:gate": "node benchmarks/gate/timing.mjs",
     "bench:baseline": "node benchmarks/update-baseline.mjs",
+    "eval:agents": "node benchmarks/agents/run.mjs",
+    "eval:agents:summary": "node benchmarks/agents/summary.mjs",
     "check:benchmark-counts": "node benchmarks/gate/counts.mjs",
     "check:benchmark-baselines": "node scripts/statebloom-guards/benchmark-baselines.mjs",
     "check:benchmark-published": "node scripts/statebloom-guards/benchmark-published.mjs",

@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/app-root.ts",
+    "find": "    if (Object.keys(errors).length > 0) return;\n",
+    "replace": "",
+    "fails": "blocks-an-invalid-form"
+  },
+  {
+    "file": "src/app-root.ts",
+    "find": "        aria-describedby=${error ? `${id}-error` : nothing}\n",
+    "replace": "",
+    "fails": "ties-a-message-to-its-field"
+  }
+]
