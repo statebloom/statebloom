@@ -1,8 +1,8 @@
 ---
-'@statebloom/store': patch
+'@statebloom/store': minor
 ---
 
-Three defects found in the review of the store (#692):
+Defects found in the review of the store (#692):
 
 - A subscription could get rows of a revoked project or workspace after `evictProject` or `evict` had
   resolved, from a query that was under way during the eviction.
@@ -10,3 +10,14 @@ Three defects found in the review of the store (#692):
   memory and was still sent.
 - A conflict whose server row held U+0000 or half a surrogate pair could not be stored. The write was sent
   again at every `flush`, and no write behind it was sent.
+- The eviction of a project left the writes to the project's own row once the feed had taken that row away.
+- The rows of a link table that takes writes stayed in the coordinator's memory after an eviction, as did the
+  writes to them.
+- A create made again after it could not be stored dropped a stored edit of the same row that wrote other keys.
+  The edit now stays and is sent after the create.
+- With two stores in one page, the browser no longer asked before the page unloads once one of them had its
+  answers. It also stopped asking when the worker did not answer in time and still had the write.
+
+**Breaking**, for a store core of your own: a `pivot-endpoints` entry of `ProjectScopedResolution`
+(`@statebloom/store/internal`) must set `idColumn`. Migration: name the id column of a link table that takes
+writes, and `null` for any other.

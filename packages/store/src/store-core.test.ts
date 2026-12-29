@@ -975,7 +975,12 @@ describe('the table map of a store core', () => {
       ],
       projectTables: {
         comments: { column: 'task_key', idColumn: null, kind: 'via-pivot', pivot },
-        links: { columns: ['from_key', 'to_key'], kind: 'pivot-endpoints', pivot },
+        links: {
+          columns: ['from_key', 'to_key'],
+          idColumn: null,
+          kind: 'pivot-endpoints',
+          pivot,
+        },
         projects: { idColumn: 'id', kind: 'self' },
         tasks: { column: 'project_id', idColumn: 'key', kind: 'direct' },
       },

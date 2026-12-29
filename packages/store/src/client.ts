@@ -426,6 +426,9 @@ export function createStore<Table extends string = never>(
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
   >();
+  // The writes the worker has not told the outcome of, for the unload guard: a watchdog miss ends the wait of
+  // an `emit()`, and the write is still in the worker's queue.
+  const unheard = new Set<string>();
   // `evict()` and `evictProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
   // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
@@ -624,7 +627,7 @@ export function createStore<Table extends string = never>(
   /** The browser asks before the page unloads while the worker or the server has yet to answer a write. */
   function updateUnloadGuard(): void {
     if (!warnsBeforeUnload) return;
-    const unanswered = pendingEmits.size + (latestSyncState?.pending ?? 0);
+    const unanswered = unheard.size + (latestSyncState?.pending ?? 0);
     guardUnload(!destroyed && unanswered > 0);
   }
 
@@ -665,10 +668,11 @@ export function createStore<Table extends string = never>(
     intentId: string, // parse-once-exempt: postMessage wire boundary
     error: Error | undefined
   ): void {
+    if (!(error instanceof EmitError && error.failure === 'unresponsive')) unheard.delete(intentId);
+    updateUnloadGuard();
     const waiter = pendingEmits.get(intentId);
     if (!waiter) return;
     pendingEmits.delete(intentId);
-    updateUnloadGuard();
     if (error === undefined) waiter.resolve();
     else waiter.reject(error);
   }
@@ -1007,6 +1011,7 @@ export function createStore<Table extends string = never>(
         if (waiting) return waiting.promise;
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingEmits.set(spec.id, { promise, reject, resolve });
+        unheard.add(spec.id);
         try {
           // From the first write on. Listening twice is listening once.
           if (warnsBeforeUnload) subscribeSyncState(updateUnloadGuard);

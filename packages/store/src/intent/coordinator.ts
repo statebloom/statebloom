@@ -1004,11 +1004,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // True iff an earlier write to `it`'s entity is still queued: one a flush skipped (waiting out a
   // `retry` delay, surfaced as unanswered, still persisting) or one whose submit failed. It goes
-  // first, so a later write to an entity never overtakes an earlier one.
+  // first, so a later write to an entity never overtakes an earlier one. An insert overtakes the updates that
+  // need its row (`awaitsInsert`).
   function awaitsEarlierWrite(own: IntentLog<V>, it: Intent<Partial<V>>): boolean {
     for (const prior of own.intents) {
       if (prior.id === it.id) return false;
-      if (prior.status === 'queued') return true;
+      if (prior.status === 'queued' && !(isUnackedInsert(own, it) && prior.op !== 'create')) {
+        return true;
+      }
     }
     return false;
   }
