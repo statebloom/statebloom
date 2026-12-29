@@ -26,6 +26,8 @@ const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', 
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
+const snapshotCall = `const { devSnapshot } = await import('/@id/@statebloom/view/dev');
+await devSnapshot({ signal: 'count' });`;
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
 const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   suffix: '#using-statebloom-with-a-coding-agent',
@@ -191,6 +193,39 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   <p>The corrected line, as the counter has it:</p>
   <CodeBlock lang="html" code={exchange.corrected} />
   <p><a href="/diagnostics/">Diagnostics</a> lists every code with its rewrite and a fix section.</p>
+
+  <h2 id="snapshot">Read what a running page did</h2>
+
+  <p>
+    The <a href="/tools/#devtools">devtools</a> show a person which signal caused a render. An agent with a
+    browser tool reads the same facts with one call. In a page of the Vite dev server that calls
+    <code>installStatebloomDevtools()</code>, evaluate:
+  </p>
+  <CodeBlock lang="ts" code={snapshotCall} />
+  <p>
+    <code>devSnapshot()</code> is in <code>@statebloom/view/dev</code>. It returns a plain object that
+    <code>JSON.stringify</code> keeps whole:
+  </p>
+  <ul>
+    <li><code>version</code>: <code>1</code>. It changes when a field is removed or changes its meaning.</li>
+    <li>
+      <code>renders</code>: for each component, how often it rendered, how long that took, and in
+      <code>lastCauses</code> which signal, input, context or <code>requestUpdate()</code> caused the last render.
+    </li>
+    <li>
+      <code>signals</code>: signals, computed values and effects with the ids of what they read
+      (<code>sources</code>) and what reads them (<code>dependents</code>). With the <code>signal</code> option, all that
+      the node of that name depends on and all that depends on it. Without it, the named nodes and their direct
+      neighbours. A signal without a name has <code>createdAt</code>, the place in the code where it was made.
+    </li>
+    <li>
+      <code>stores</code>: the intents and conflicts of each store that the devtools were given.
+    </li>
+  </ul>
+  <p>
+    No value of a signal is in it, and the ids, labels and values of an intent are tags, as in the inspector. A
+    production build has no signal graph and measures no renders.
+  </p>
 
   <h2 id="prompts">Pointing an agent at StateBloom</h2>
 

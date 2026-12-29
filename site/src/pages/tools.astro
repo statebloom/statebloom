@@ -91,6 +91,12 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
   </ul>
 
   <p>
+    A coding agent or a script reads the renders, the signal graph and the intent log from the page with
+    <code>devSnapshot()</code> of <code>@statebloom/view/dev</code>:
+    <a href="/agents/#snapshot">Read what a running page did</a>.
+  </p>
+
+  <p>
     If a production build calls <code>installStatebloomDevtools</code> anyway, it warns once and
     installs nothing, unless you pass <code>allowInProduction: true</code>. Lit's DevTools browser
     extension does not find StateBloom elements, which are plain <code>HTMLElement</code> subclasses

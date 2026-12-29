@@ -23,6 +23,7 @@
 import { defineElement, tag } from '@statebloom/view';
 import { installRuntimeProfiler } from '@statebloom/view/dev';
 import { isProductionEnvironment } from './environment.js';
+import { addSnapshotSources } from './snapshot-source.js';
 import type { StoreSource } from './store-source.js';
 import type { IntentLogSource } from './intent-log-source.js';
 import { InspectorElement } from './InspectorElement.js';
@@ -72,7 +73,8 @@ export interface InstallStatebloomDevtoolsOptions {
  * gate (`import.meta.env.DEV`) to keep it out of production builds. Safe to call more than once
  * (including with different `target`s) — each call owns its own store/intent-log wiring and host
  * elements, independently of any other installation. Also turns on the runtime render/inspection
- * profilers (`installRuntimeProfiler()`), which only instrument views constructed after this call.
+ * profilers (`installRuntimeProfiler()`), which only instrument views constructed after this call, and
+ * puts the intent logs of its stores into `devSnapshot()` of `@statebloom/view/dev`.
  */
 export function installStatebloomDevtools(
   options: InstallStatebloomDevtoolsOptions = {}
@@ -150,7 +152,9 @@ export function installStatebloomDevtools(
     );
   }
 
+  const removeSources = addSnapshotSources(options);
   return () => {
+    removeSources();
     for (const host of hosts) host.remove();
     hosts.length = 0;
   };
