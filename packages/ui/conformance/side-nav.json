@@ -34,7 +34,7 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the list is read with its links, its groups and the current page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -53,7 +53,7 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the list is read with its links, its groups and the current page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -72,7 +72,7 @@
       "date": "2026-12-29",
       "result": "pass",
       "notes": "Heard as expected: the list is read with its links, its groups and the current page.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -144,8 +144,8 @@
       "platform": "Windows",
       "date": "2026-12-29",
       "result": "pass",
-      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group; coming back to the open group says that it is expanded. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter, Shift+Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -163,8 +163,8 @@
       "platform": "Windows",
       "date": "2026-12-29",
       "result": "pass",
-      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group; coming back to the open group says that it is expanded. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter, Shift+Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -181,11 +181,10 @@
       },
       "platform": "macOS",
       "date": "2026-12-29",
-      "result": "fail",
-      "notes": "Enter opens a group: expected expanded, heard (silence). Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
-      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6",
-      "issue": 1037
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each link and group with its state; Enter opens a group; coming back to the open group says that it is expanded. VoiceOver does not say that Enter opened a group, and does not for a plain <details> either; it says so on coming back to the group. Keys: Tab, Enter, Shift+Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
+      "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
       "os": "Windows",
@@ -257,7 +256,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -276,7 +275,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -295,7 +294,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -368,7 +367,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -387,7 +386,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
@@ -406,7 +405,7 @@
       "date": "2026-12-29",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52456523027",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/52481937177",
       "sourceHash": "sha256-0856a03f04ff5c20b244fc70eabf3874a4fc5ffed320e7c558f3d57bdfb1f1b6"
     },
     {
