@@ -7,7 +7,7 @@
 // deliberate load: ask before you start it on a shared machine.
 import fc from 'fast-check';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CORPUS, KNOWN_GAPS } from './test/store-invariants.corpus.js';
+import { CORPUS } from './test/store-invariants.corpus.js';
 import { CI, INVARIANTS, REACHED, RELEASE, SEED, type Invariant } from './test/store-invariants.js';
 import {
   closeSharedEngine,
@@ -170,6 +170,24 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
       .map(([fault, it]): Action[] => [fault, it, it]),
     weight: 1,
   },
+  // A revocation while the tasks of the other project are in the half of a snapshot still to come, and what
+  // the feed of the comments sends after it.
+  {
+    arbitrary: fc
+      .tuple(
+        write(fc.boolean(), fc.constantFrom('update', 'create')),
+        sync(fc.constant('none')),
+        fc.constantFrom(1 as const, 2 as const),
+        sync(fc.constantFrom('edit', 'delete'))
+      )
+      .map(([it, snapshot, scope, next]): Action[] => [
+        { ...it, table: 'comments' },
+        { ...snapshot, isSplit: true, table: 'tasks', what: 'snapshot' },
+        { kind: 'revoke', scope },
+        { ...next, isSplit: false, table: 'comments', what: 'changes' },
+      ]),
+    weight: 1,
+  },
   // A write that replaces an unsent one, or that the answer to the one before it rebases.
   {
     arbitrary: fc
@@ -256,11 +274,6 @@ describe('the invariants of the store', () => {
         throw new Error(`the sequence of #${issue} fails again`, { cause: error });
       });
     }
-  });
-
-  it.each(KNOWN_GAPS)('do not hold yet for $gap', async ({ gap: _gap, ...it }) => {
-    await playSequence(it);
-    await expect(playSequence(it, { isStrict: true })).rejects.toThrow('"revoked means gone"');
   });
 
   it(

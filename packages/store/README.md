@@ -515,7 +515,8 @@ snapshot: when the rows after a `reset` are more than one chunk, they go to a ta
 `statebloom_staged_rows`, and the last transaction puts them in place of the old ones. This happens at
 the `snapshot-end`, or at the end of a batch without one. When a transaction fails before that, the
 table keeps the old rows, complete. A batch without a `reset` shows chunk by chunk, and one that fails
-halfway keeps the chunks it has stored. In both cases, deliver the batch again.
+halfway keeps the chunks it has stored. In both cases, deliver the batch again. After the eviction of a
+project a table can need a snapshot instead (see "Start the feed again").
 
 What a page can notice: a query made right after an `applyChanges` that was not awaited can run before
 the batch. Await `applyChanges` to read its rows. A `subscribe` whose `unsubscribe` arrives before it has
@@ -774,6 +775,8 @@ A revocation happens when your application asks for it, so it reaches a device t
   `destroy()`. It is `'closed'` when the store closed first.
 - **Other tabs** have stores of their own. Ask in each.
 - **Stop the feed first.** A sync batch applied after the eviction writes its rows again.
+- **Start it again after a project's eviction**, from a snapshot. The eviction also deletes comments whose task
+  the store does not know, and these can be another project's.
 
 "Evicting a project" below says which writes and conflicts count as the project's.
 
@@ -1243,8 +1246,16 @@ reject (`evict.test.ts`, "evictProject and the intent log").
 - **A synced row whose pivot has no row here**, such as a comment that arrived before its task, goes when
   a create of the pivot in the log puts it in the project (`evict.test.ts`, "evictProject and rows on a
   task with no synced row").
-- **What it cannot see.** An edit of an entity with no row, and no create left in the log, names no
-  project and stays, and so does a synced row whose pivot is such an entity. A create emitted while the
+- **A row of unknown project.** A comment whose task has neither a row nor a create here may be the
+  project's, so it goes, whichever project it is of. So does every write to it, sent or not, refused ones
+  included, and every write to a comment that has neither a row nor a create itself. The same goes for each
+  `kind: 'via-pivot'` table. A conflict whose row names another project keeps the entity. A comment that names
+  no task stays. The feed brings back the rows of other projects: see "Start the feed again" below. It
+  cannot bring back a write the server never accepted, so an unsent or refused write to such a comment of
+  another project is lost.
+- **What it cannot see.** An edit of a `kind: 'direct'` entity, a task for example, with no row and no
+  create left in the log, names no project and stays. So does a row of a `kind: 'pivot-endpoints'` table whose
+  two ends are not known to be in the project. A create emitted while the
   eviction runs stays too: the next flush sends it and the server refuses it.
 - **`idColumn`.** Each `kind: 'direct'` and `kind: 'via-pivot'` entry names the column of its rows'
   entities, or `null` for a table whose rows are not entities the intent log writes to (a link table with
@@ -1270,6 +1281,14 @@ after it, one already queued behind it included, writes the rows again. Stop the
 batches it has sent, and then ask for the eviction. `runStoreCore` runs an eviction after a batch that is
 being applied. When a core runs one between two chunks of a batch, the rest of the batch is not stored:
 the staged rows are deleted, and `applyChanges` rejects, for every table given to `createSyncBackSinks`.
+
+**Start the feed again.** After the eviction of a project, start the feed of what the user may still read, from
+a snapshot of each table: a `reset`, every row, and a `snapshot-end`. It brings back a comment of another
+project that went because its task had not arrived. When an eviction deleted such rows, the store refuses
+changes to their table until a batch with a `reset`: `applyChanges` rejects, and a feed that connects again
+after a rejection, as the one of `examples/reference-consumer` does, then sends the snapshot. A feed that
+delivers the same changes again instead is refused each time (`evict-project.test.ts`, "refuses changes to a
+table that may lack rows of another project, until a snapshot").
 
 ### Showing it to the user
 

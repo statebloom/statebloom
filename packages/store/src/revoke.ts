@@ -37,7 +37,9 @@ export interface EvictProjectOptions<V extends object> {
  * A rejection leaves everything as it was, in the store and in memory, and asking again is safe. It
  * rejects when `scopedTables` names a table or a column the store does not have.
  *
- * The host stops the project's sync feed first: a batch applied after this writes its rows again.
+ * The host stops the project's sync feed first: a batch applied after this writes its rows again. Then it
+ * starts the feed of the rest again, from a snapshot: a dependent row whose pivot is not here goes too, and it
+ * can be another project's. A table that lost such rows refuses every batch until one with a `reset`.
  */
 export async function evictProject<V extends object>(
   options: EvictProjectOptions<V>

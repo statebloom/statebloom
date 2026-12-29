@@ -378,6 +378,8 @@ export interface SyncedBatch<V> {
   readonly entries: ReadonlyArray<SyncBaseEntry<V>>;
   /** The table whose rows held in `base` all go before `entries` apply: the batch held a `reset`. */
   readonly reset?: string;
+  /** The table of a batch of the feed, which is refused while the table waits for a snapshot. */
+  readonly table?: string;
 }
 
 /** What the rest of the package needs of a coordinator and an application does not. */
@@ -413,6 +415,9 @@ interface CoordinatorInternals<V> {
    * conflicts and rejects, retry bookkeeping and `base` rows, and the single `intents` it names. If it
    * rejects the log is as it was. A write of one of those entities emitted meanwhile is not stored, and
    * goes with the rest.
+   *
+   * A table it left `incomplete` takes no synced batch from then on until one with a `reset`: only a snapshot
+   * has the rows of other projects that went. The feed is told by the rejection of its batch.
    */
   evict(purge: () => Promise<EvictedWrites>): Promise<void>;
   /**
@@ -424,11 +429,16 @@ interface CoordinatorInternals<V> {
   revocations(): number;
   /**
    * Runs `store`, which writes synced rows that no write is made to, behind every step already
-   * under way: rows of `table`, or without one, rows a later chunk of the batch puts in place. Rejects
+   * under way: rows of `into.table`, after a `reset` or not, or without `into`, rows a later chunk of the
+   * batch puts in place. Rejects
    * and stores nothing when `revocations()` is no longer `since`, what it was when the batch arrived:
    * the rest of the batch may hold what was revoked.
    */
-  storeRows(store: () => Promise<void>, since: number, table?: string): Promise<void>;
+  storeRows(
+    store: () => Promise<void>,
+    since: number,
+    into?: { readonly isReset: boolean; readonly table: string }
+  ): Promise<void>;
   readonly workspaceId: WorkspaceId;
 }
 const internals = new WeakMap<object, CoordinatorInternals<never>>();
@@ -679,13 +689,25 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     }
   }
 
+  // The tables an eviction took rows from that may be another project's; see `evict`.
+  const incomplete = new Set<string>();
+  function refuseIncomplete(table: string): void {
+    if (incomplete.has(table)) {
+      throw new Error(
+        `[sync] a revocation removed rows of "${table}" that may be of another project: start the feed ` +
+          'again, so that it sends a snapshot (a `reset` and every row)'
+      );
+    }
+  }
+
   const applySynced: CoordinatorInternals<V>['applySynced'] = async (
-    { entries, reset },
+    { entries, reset, table },
     store = (removeIntents) => removeIntents(),
     since = revocations
   ) => {
     await commit('sync', () => {
       refuseRevoked(since);
+      if (reset === undefined && table !== undefined) refuseIncomplete(table);
       const held = (key: string): SyncBaseRow<V> | undefined => {
         const row = state.base.get(key);
         return row?.entityTable === reset ? undefined : row;
@@ -705,6 +727,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         apply() {
           const base = writableBase();
           if (reset !== undefined) {
+            incomplete.delete(reset);
             for (const [key, row] of base) if (row.entityTable === reset) base.delete(key);
           }
           writeOutcome(base, outcome);
@@ -762,6 +785,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     heldWrites.clear();
     evictedSinceSent.clear();
     deletedWhileUnanswered.clear();
+    incomplete.clear();
     // Invalidate every flush currently parked mid-submit; see `evictionGeneration`.
     evictionGeneration += 1;
   }
@@ -928,7 +952,12 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   // Drops from memory what an eviction has deleted from the store.
-  function dropEvicted({ entities, intents, namesProject }: EvictedWrites): void {
+  function dropEvicted({
+    entities,
+    incomplete: tables,
+    intents,
+    namesProject,
+  }: EvictedWrites): void {
     const entityKeys = new Set(entities.map(({ id, table }) => rowKey(table, id)));
     const intentKeys = new Set(intents.map(idKey));
     const base = writableBase();
@@ -948,6 +977,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       .map((it) => it.id);
     dropIntents(dropped);
     judgeAnswers(namesProject);
+    for (const table of tables) incomplete.add(table);
   }
 
   // Deletes the row of a listed write, then drops it from memory. A second call for the id joins the
@@ -1469,13 +1499,16 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       commitListener = listener;
     },
     revocations: () => revocations,
-    storeRows: (store, since, table) =>
-      commit(table === undefined ? 'stage' : 'sync', () => {
+    storeRows: (store, since, into) =>
+      commit(into === undefined ? 'stage' : 'sync', () => {
         refuseRevoked(since);
+        if (into?.isReset === false) refuseIncomplete(into.table);
         return {
           store,
-          apply() {},
-          changed: { entities: [], tables: table === undefined ? [] : [table] },
+          apply() {
+            if (into?.isReset === true) incomplete.delete(into.table);
+          },
+          changed: { entities: [], tables: into === undefined ? [] : [into.table] },
         };
       }),
     workspaceId,
