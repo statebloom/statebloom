@@ -27,6 +27,16 @@ export const de: MessageCatalog = {
     more: (count) => `${count} weitere Befehle`,
     results: (count) => (count === 1 ? '1 Befehl' : `${count} Befehle`),
   },
+  conflictNotice: {
+    announce: (count) => `Konflikt mit einer neueren Fassung: ${changes(count)}.`,
+    conflict: 'Dies wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    empty: 'leer',
+    keepMine: 'Meine behalten',
+    label: 'Änderungen mit Konflikt',
+    mine: 'Ihre Fassung:',
+    theirs: 'Auf dem Server:',
+    useTheirs: 'Andere übernehmen',
+  },
   datePicker: {
     chooseDate: 'Datum wählen',
     clear: 'Löschen',

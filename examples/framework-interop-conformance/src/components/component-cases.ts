@@ -34,6 +34,7 @@ import {
   defineCard,
   defineCheckbox,
   defineCheckboxGroup,
+  defineConflictNotice,
   defineDataList,
   defineDatePicker,
   defineEmptyState,
@@ -684,6 +685,26 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Plan' }, properties: { value: '' }, shows: '' },
     ],
     triggers: valueTriggers(click('[data-item="c"]'), click('[data-item="a"]')),
+  },
+  'sb-conflict-notice': {
+    callback: (element) =>
+      [...element.querySelectorAll('button')]
+        .find((button) => /keep mine/i.test(button.textContent))!
+        .click(),
+    define: defineConflictNotice,
+    focus: 'button',
+    read: (element) => String(element.querySelectorAll('[data-conflict-id]').length),
+    states: (report) => {
+      const store = { resolveConflict: noop };
+      const conflict = (intentId: string) => ({ fields: [], intentId });
+      return [
+        { properties: { conflicts: [conflict('a')], keepMine: report, store }, shows: '1' },
+        {
+          properties: { conflicts: [conflict('a'), conflict('b')], keepMine: report, store },
+          shows: '2',
+        },
+      ];
+    },
   },
   'sb-reject-notice': {
     callback: (element) =>

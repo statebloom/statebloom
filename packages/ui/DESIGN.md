@@ -335,8 +335,8 @@ template renders.
 
 `errorState()` and `breadcrumb()` report through one callback each, and their elements through one
 event, so the callback of a factory and the event of its element carry the same detail.
-`rejectNotice()`'s `reapply` and `store` are awaited and `describe` returns text; an event cannot
-replace either, so they are properties.
+`rejectNotice()`'s `reapply` and `store`, and `conflictNotice()`'s `keepMine` and `store`, are awaited and
+`describe` returns text; an event cannot replace either, so they are properties.
 
 The tabs and avatar elements hold state, so `tabs()` and `avatar()` return the tag.
 

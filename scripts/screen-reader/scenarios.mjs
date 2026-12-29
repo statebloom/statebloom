@@ -458,6 +458,39 @@ export const SCENARIOS = {
       page: '/fixture.html?case=context-menu',
     }),
   ],
+  'conflict-notice': [
+    reading('each value is read with whose it is', [read()], {
+      lines: [
+        ['Order steel', 'was changed on the server'],
+        ['Yours', 'Order the steel'],
+        ['On the server', 'Order steel and bolts'],
+        ['Yours', 'March 2, 2026'],
+      ],
+    }),
+    operation('Tab reads each button with the change it belongs to', [tour()], {
+      stops: [
+        ['Keep mine', say.button, 'Order steel'],
+        ['Use theirs', say.button, 'Order steel'],
+      ],
+    }),
+    announcement(
+      'a new conflict is announced',
+      [focus('button|Add a conflict'), press('Enter', LIVE)],
+      { hear: ['conflicts with a newer version'] }
+    ),
+    operation(
+      'settling a conflict moves focus to a neighbour',
+      [focus('button|Use theirs'), press('Enter')],
+      {
+        dom: `document.activeElement !== document.body`,
+      }
+    ),
+    operation(
+      'settling the one in the element keeps focus on the page',
+      [focus('sb-conflict-notice button|Use theirs'), press('Enter')],
+      { dom: `document.activeElement !== document.body` }
+    ),
+  ],
   'data-list': [
     reading('each term is read with its values', [read()], {
       lines: [

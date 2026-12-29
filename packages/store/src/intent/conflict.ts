@@ -20,6 +20,8 @@ export interface FieldConflict<V> {
 
 /** A presentable view of a single conflict: diverging fields + the revision gap. */
 export interface ConflictResolution<V> {
+  /** The intent's whole change: write it again at `serverRevision` to keep it over the server's row. */
+  readonly change: Partial<V>;
   readonly entityId: EntityId;
   /** The matching taxonomy member, for traces/inspector and exhaustive handling. */
   readonly error: ConflictError;
@@ -49,6 +51,7 @@ export function resolveConflict<V extends object>(
     if (!sameJson(attempted, current)) fields.push({ field, attempted, current });
   }
   return {
+    change: conflict.change,
     intentId: conflict.intentId,
     entityId: conflict.entityId,
     expectedRevision: conflict.expectedRevision,

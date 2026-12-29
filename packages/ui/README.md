@@ -98,48 +98,49 @@ A module with two kinds has the same component in both forms; use the element wh
 lit templates.
 Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/ui/<module>`.
 
-| Module / subpath    | Kind              | Entry point(s)                                                                                                                                                    | Default tag         |
-| ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `avatar`            | element           | `defineAvatar`, `avatar`                                                                                                                                          | `sb-avatar`         |
-| `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
-| `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
-| `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`     |
-| `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
-| `otp-input`         | element           | `defineOtpInput`, `otpInput`                                                                                                                                      | `sb-otp-input`      |
-| `number-input`      | element           | `defineNumberInput`, `numberInput`                                                                                                                                | `sb-number-input`   |
-| `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
-| `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
-| `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`           |
-| `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
-| `app-shell`         | element           | `defineAppShell`, `appShell`                                                                                                                                      | `sb-app-shell`      |
-| `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
-| `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
-| `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`         |
-| `callout`           | element           | `defineCallout`, `callout`, `calloutClass`                                                                                                                        | `sb-callout`        |
-| `card`              | template, element | `card`, `cardClass`, `defineCard`                                                                                                                                 | `sb-card`           |
-| `data-list`         | template, element | `dataList`, `dataListClass`, `defineDataList`                                                                                                                     | `sb-data-list`      |
-| `emptyState`        | template, element | `emptyState`, `emptyStateClass`, `defineEmptyState`                                                                                                               | `sb-empty-state`    |
-| `errorState`        | template, element | `errorState`, `errorStateClass`, `defineErrorState`                                                                                                               | `sb-error-state`    |
-| `item`              | template, element | `item`, `itemClass`, `defineItem`                                                                                                                                 | `sb-item`           |
-| `pagination`        | template, element | `pagination`, `paginationRange`, `definePagination`                                                                                                               | `sb-pagination`     |
-| `progress`          | template, element | `progress`, `progressClass`, `defineProgress`                                                                                                                     | `sb-progress`       |
-| `reject-notice`     | template, element | `rejectNotice`, `rejectNoticeClass`, `rejectNoticeItemClass`, `defineRejectNotice`                                                                                | `sb-reject-notice`  |
-| `side-nav`          | element           | `defineSideNav`, `sideNav`                                                                                                                                        | `sb-side-nav`       |
-| `skeleton`          | template, element | `skeleton`, `skeletonClass`, `defineSkeleton`                                                                                                                     | `sb-skeleton`       |
-| `sparkline`         | template, element | `sparkline`, `SparklineOptions`, `defineSparkline`                                                                                                                | `sb-sparkline`      |
-| `spinner`           | template, element | `spinner`, `spinnerClass`, `defineSpinner`                                                                                                                        | `sb-spinner`        |
-| `sync-status`       | template, element | `syncStatus`, `syncStatusClass`, `syncStatusPhase`, `syncStatusState`, `defineSyncStatus`                                                                         | `sb-sync-status`    |
-| `accordion`         | class             | `accordionClass`, `accordionItemClass`, `accordionHeadingClass`, `accordionTriggerClass`, `accordionPanelClass`                                                   | n/a                 |
-| `menu`              | class             | `menuTriggerClass`, `contextMenuTriggerClass`, `menubarClass`, `menubarTriggerClass`, `menuContentClass`, `menuItemClass`, `menuSeparatorClass`, `menuLabelClass` | n/a                 |
-| `popover`           | class             | `popoverTriggerClass`, `popoverContentClass`                                                                                                                      | n/a                 |
-| `radio-card`        | class             | `radioCardClass`, `radioGroupCardClass`                                                                                                                           | n/a                 |
-| `resizable`         | class             | `resizableClass`, `resizablePaneClass`, `resizableGutterClass`, `resizableHandleClass`, `resizableStepClass`                                                      | n/a                 |
-| `segmented-control` | class             | `segmentedControlClass`, `segmentedItemClass`                                                                                                                     | n/a                 |
-| `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                 |
-| `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                 |
-| `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group` |
-| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                 |
-| `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                 |
+| Module / subpath    | Kind              | Entry point(s)                                                                                                                                                    | Default tag          |
+| ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `avatar`            | element           | `defineAvatar`, `avatar`                                                                                                                                          | `sb-avatar`          |
+| `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`        |
+| `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`     |
+| `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`      |
+| `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`           |
+| `otp-input`         | element           | `defineOtpInput`, `otpInput`                                                                                                                                      | `sb-otp-input`       |
+| `number-input`      | element           | `defineNumberInput`, `numberInput`                                                                                                                                | `sb-number-input`    |
+| `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`          |
+| `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`          |
+| `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`            |
+| `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`        |
+| `app-shell`         | element           | `defineAppShell`, `appShell`                                                                                                                                      | `sb-app-shell`       |
+| `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`           |
+| `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`      |
+| `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`          |
+| `callout`           | element           | `defineCallout`, `callout`, `calloutClass`                                                                                                                        | `sb-callout`         |
+| `card`              | template, element | `card`, `cardClass`, `defineCard`                                                                                                                                 | `sb-card`            |
+| `conflict-notice`   | template, element | `conflictNotice`, `conflictNoticeClass`, `conflictNoticeItemClass`, `defineConflictNotice`                                                                        | `sb-conflict-notice` |
+| `data-list`         | template, element | `dataList`, `dataListClass`, `defineDataList`                                                                                                                     | `sb-data-list`       |
+| `emptyState`        | template, element | `emptyState`, `emptyStateClass`, `defineEmptyState`                                                                                                               | `sb-empty-state`     |
+| `errorState`        | template, element | `errorState`, `errorStateClass`, `defineErrorState`                                                                                                               | `sb-error-state`     |
+| `item`              | template, element | `item`, `itemClass`, `defineItem`                                                                                                                                 | `sb-item`            |
+| `pagination`        | template, element | `pagination`, `paginationRange`, `definePagination`                                                                                                               | `sb-pagination`      |
+| `progress`          | template, element | `progress`, `progressClass`, `defineProgress`                                                                                                                     | `sb-progress`        |
+| `reject-notice`     | template, element | `rejectNotice`, `rejectNoticeClass`, `rejectNoticeItemClass`, `defineRejectNotice`                                                                                | `sb-reject-notice`   |
+| `side-nav`          | element           | `defineSideNav`, `sideNav`                                                                                                                                        | `sb-side-nav`        |
+| `skeleton`          | template, element | `skeleton`, `skeletonClass`, `defineSkeleton`                                                                                                                     | `sb-skeleton`        |
+| `sparkline`         | template, element | `sparkline`, `SparklineOptions`, `defineSparkline`                                                                                                                | `sb-sparkline`       |
+| `spinner`           | template, element | `spinner`, `spinnerClass`, `defineSpinner`                                                                                                                        | `sb-spinner`         |
+| `sync-status`       | template, element | `syncStatus`, `syncStatusClass`, `syncStatusPhase`, `syncStatusState`, `defineSyncStatus`                                                                         | `sb-sync-status`     |
+| `accordion`         | class             | `accordionClass`, `accordionItemClass`, `accordionHeadingClass`, `accordionTriggerClass`, `accordionPanelClass`                                                   | n/a                  |
+| `menu`              | class             | `menuTriggerClass`, `contextMenuTriggerClass`, `menubarClass`, `menubarTriggerClass`, `menuContentClass`, `menuItemClass`, `menuSeparatorClass`, `menuLabelClass` | n/a                  |
+| `popover`           | class             | `popoverTriggerClass`, `popoverContentClass`                                                                                                                      | n/a                  |
+| `radio-card`        | class             | `radioCardClass`, `radioGroupCardClass`                                                                                                                           | n/a                  |
+| `resizable`         | class             | `resizableClass`, `resizablePaneClass`, `resizableGutterClass`, `resizableHandleClass`, `resizableStepClass`                                                      | n/a                  |
+| `segmented-control` | class             | `segmentedControlClass`, `segmentedItemClass`                                                                                                                     | n/a                  |
+| `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                  |
+| `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                  |
+| `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group`  |
+| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                  |
+| `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                  |
 
 `cn` (the class merge) and `composeDescribedBy` are exported from the root as well. The element
 primitives also have their `<NAME>_DEFAULT_TAG` constant (e.g. `TABS_DEFAULT_TAG`).
@@ -229,6 +230,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                                       | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-conflict-notice`  | none                                                 | `data-conflict-id` `data-sb-conflict-notice` `data-conflict-field`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | none           |
 | `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
 | `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-placement` `data-dp-input-start` `data-dp-input-end` `data-invalid` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
 | `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-radius-sm` `--sb-border` `--sb-surface-muted`                                                                               | none           |
@@ -810,7 +812,8 @@ JavaScript, such as a `<link>` in the page.
   write `hidden` on each closed panel. It hides nothing else. If the element is still not defined after
   ten seconds, the content shows again.
 - It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
-  `sb-command`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`, `sb-sparkline`, `sb-table`,
+  `sb-command`, `sb-conflict-notice`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`,
+  `sb-sparkline`, `sb-table`,
   `sb-tabs` and `sb-virtual-list`, and on other elements the `action`, `actions`, `media`, `icon`, `marks`,
   input addons and file list that a script sets. Where you know the size, reserve it in your own
   stylesheet:
@@ -2020,33 +2023,35 @@ the page the user chose, sets its `page` and then fires `page-change`. A `page` 
 applies, so write the previous one to stay there. The element updates its nodes in place, so focus
 stays where it was. A property assigned before the tag is defined is applied when it is.
 
-| Element            | Attributes                                                                                                      | Properties only                                                      | Events                                                             |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `sb-app-shell`     |                                                                                                                 |                                                                      |                                                                    |
-| `sb-avatar`        | `alt`, `src`, `initials`, `size`                                                                                |                                                                      |                                                                    |
-| `sb-badge`         | `tone`, `label`                                                                                                 |                                                                      |                                                                    |
-| `sb-breadcrumb`    | `label`                                                                                                         | **`items`**                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
-| `sb-card`          | `size`, `tone`                                                                                                  |                                                                      |                                                                    |
-| `sb-callout`       | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                | `action`, `returnFocus`; rich `heading` and `description`            | `dismiss`; cancel to keep it open                                  |
-| `sb-data-list`     |                                                                                                                 | **`items`**                                                          |                                                                    |
-| `sb-empty-state`   | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                   |                                                                    |
-| `sb-error-state`   | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
-| `sb-item`          | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                 |                                                                    |
-| `sb-pagination`    | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                      | `page-change`, detail `{ page }`                                   |
-| `sb-progress`      | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                      |                                                                    |
-| `sb-reject-notice` |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus` |                                                                    |
-| `sb-side-nav`      |                                                                                                                 |                                                                      |                                                                    |
-| `sb-skeleton`      | `shape`                                                                                                         |                                                                      |                                                                    |
-| `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
-| `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
-| `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
-| `sb-tabs`          | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                           | `input`, `change`                                                  |
+| Element              | Attributes                                                                                                      | Properties only                                                                                      | Events                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `sb-app-shell`       |                                                                                                                 |                                                                                                      |                                                                    |
+| `sb-avatar`          | `alt`, `src`, `initials`, `size`                                                                                |                                                                                                      |                                                                    |
+| `sb-badge`           | `tone`, `label`                                                                                                 |                                                                                                      |                                                                    |
+| `sb-breadcrumb`      | `label`                                                                                                         | **`items`**                                                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
+| `sb-card`            | `size`, `tone`                                                                                                  |                                                                                                      |                                                                    |
+| `sb-callout`         | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                | `action`, `returnFocus`; rich `heading` and `description`                                            | `dismiss`; cancel to keep it open                                  |
+| `sb-conflict-notice` |                                                                                                                 | **`conflicts`**, **`store`**, **`keepMine`**, `describe`, `fieldLabel`, `formatValue`, `returnFocus` |                                                                    |
+| `sb-data-list`       |                                                                                                                 | **`items`**                                                                                          |                                                                    |
+| `sb-empty-state`     | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                                                   |                                                                    |
+| `sb-error-state`     | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
+| `sb-item`            | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                                                 |                                                                    |
+| `sb-pagination`      | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                                                      | `page-change`, detail `{ page }`                                   |
+| `sb-progress`        | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                                                      |                                                                    |
+| `sb-reject-notice`   |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                 |                                                                    |
+| `sb-side-nav`        |                                                                                                                 |                                                                                                      |                                                                    |
+| `sb-skeleton`        | `shape`                                                                                                         |                                                                                                      |                                                                    |
+| `sb-sparkline`       | `label`, **`color`**                                                                                            | **`data`**                                                                                           |                                                                    |
+| `sb-spinner`         | `label`, `size`                                                                                                 |                                                                                                      |                                                                    |
+| `sb-sync-status`     | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                                                      |                                                                    |
+| `sb-tabs`            | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                                                           | `input`, `change`                                                  |
 
 A bold option is required: the element renders nothing until it has it. Each element also takes
 `test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
 you built, or a lit template. An element you pass stays yours to update; in React, `createPortal`
-into it. Pass one instance in one place only, since a node has one parent. `sb-reject-notice` has no
-events: `reapply` and the `store` calls do the work and are awaited, so they are always functions.
+into it. Pass one instance in one place only, since a node has one parent. `sb-reject-notice` and
+`sb-conflict-notice` have no events: `reapply`, `keepMine` and the `store` calls do the work and are
+awaited, so they are always functions.
 
 In a lit template the functions take the same options, `root-class` spelled `class`, with a callback
 for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => show(page) })`.
@@ -2066,7 +2071,7 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 - `hidden` on the tag hides the component.
 - The role and the name are on the component's own node, inside the tag for a rendering element, so an
   `aria-label` on the tag names nothing.
-- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
+- `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, `<sb-conflict-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
   `announce`, speak as their template functions do. Moving one in the page does not repeat what it said.
   Taking `hidden` off a spinner, an empty state or a callout does, since it appears again.
 
@@ -2156,11 +2161,11 @@ across renders. Set `hidden = false` to show it again, and with `announce` it is
 `returnFocus()` returns, else to the next Tab stop after the callout, else to the one before, else to
 `<main>`. Focus that is elsewhere does not move. `callout()` returns the `<sb-callout>` tag.
 
-## `rejectNotice` and `syncStatus`: telling the user where their changes are
+## `rejectNotice`, `conflictNotice` and `syncStatus`: telling the user where their changes are
 
-Both take plain data and callbacks, so they work with `@statebloom/store` without importing
+All three take plain data and callbacks, so they work with `@statebloom/store` without importing
 it: its write-path coordinator, the worker store handle of `createStore` and a `createLocalStore`
-fit the `store` option as they are. Render both on every render, also when there is nothing to show:
+fit the `store` option as they are. Render them on every render, also when there is nothing to show:
 each renders an empty element then, which holds what the previous render listed (so only a change
 is announced) and keeps the page from moving when it fills.
 
@@ -2190,6 +2195,24 @@ then to `returnFocus()` once the list is empty, else to the notice's own contain
 continues from where the notice was. Pass the control the change came from as `returnFocus`.
 Focus the user moved elsewhere while the action ran stays where it is.
 
+`conflictNotice({ conflicts, store, keepMine, describe?, fieldLabel?, formatValue?, messages?,
+returnFocus? })` lists every write that lost against a newer version on the server. Each shows the fields
+that differ, with the user's value and the server's, and two buttons:
+
+- **Keep mine** calls `keepMine(conflict)`, which writes the change again with the server's revision as
+  `expectedRevision`. It waits for a promise that returns, then clears the conflict and calls
+  `store.flush()` when the store has one. When `keepMine` throws or its promise rejects, the conflict
+  stays listed. When the new write loses too, it is listed as a conflict of its own.
+- **Use theirs** writes nothing. A local store takes the server's row (`adoptConflict`); the synced store
+  clears the conflict (`resolveConflict`) and gets the row from its feed.
+
+`conflicts` takes what `resolveConflict()` of `@statebloom/store` returns for a conflict: `intentId`, and
+`fields` with the values that differ. Data of your own fits with those two. `describe(conflict)` says
+what the conflict is about and `fieldLabel(field, conflict)` names a field. Text, numbers and booleans are
+shown as they are. For a date, a list or an id that stands for something, give
+`formatValue(value, field, conflict)`, which returns text or a template. Announcements and focus are
+those of `rejectNotice`.
+
 `syncStatus({ offline?, pending?, retrying?, unanswered?, messages? })` is one line of text:
 empty when everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying
 again.", "2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.".
@@ -2199,7 +2222,7 @@ politely, as is the recovery from them; the routine saving and saved of each wri
 `syncStatusState({ online, intents, retrying?, rejects? })` derives the numbers from an intent log:
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's
 `log.intents`. In place of `intents` it takes `pending`, the count of writes not confirmed yet, so a
-sync state (`{ pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
+sync state (`{ conflicts, pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
 store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
 `offline`.
 `@statebloom/store` does not detect connectivity; `online` is the application's, for example
@@ -2228,8 +2251,8 @@ render(
 
 On the worker tier (`createStore`), the page has the store handle and no coordinator. The handle
 delivers the sync state through `subscribeSyncState(listener)`, once the store core answers and
-after each change, so both render from the handle alone; the handle is also the `store` of
-`rejectNotice`:
+after each change, so all three render from the handle alone; the handle is also the `store` of
+`rejectNotice` and `conflictNotice`:
 
 ```ts
 const stop = store.subscribeSyncState<Task>((state) =>
@@ -2241,6 +2264,14 @@ const stop = store.subscribeSyncState<Task>((state) =>
       reapply: (r) => store.emit(editOf(r.entityId, r.change)),
       describe: (r) => t('task.notSaved', { task: titleOf(r.entityId) }),
       returnFocus: () => taskList,
+    })}
+    ${conflictNotice({
+      conflicts: state.conflicts.map(resolveConflict),
+      store,
+      keepMine: (c) => store.emit(editOf(c.entityId, c.change, c.serverRevision)),
+      describe: (c) => t('task.conflict', { task: titleOf(c.entityId) }),
+      fieldLabel: (field) => t(`task.${field}`),
+      returnFocus: () => taskList,
     })}`,
     host
   )
@@ -2251,7 +2282,8 @@ Call `stop()` when the view goes away. The store core answers the subscription w
 `createSyncStateFeed` from `@statebloom/store/internal`; the `@statebloom/store` README,
 "Showing it to the user", has the wiring.
 
-`examples/react-kernel-demo` uses both over a `createLocalStore`.
+`examples/react-kernel-demo` uses `rejectNotice` and `syncStatus` over a `createLocalStore`, and
+`examples/reference-consumer` uses `conflictNotice` over the synced store.
 
 ## `accordion` and `resizable`: the markup the class functions expect
 

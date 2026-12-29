@@ -7,6 +7,7 @@ import type { IntentOp, ProjectionDelta } from '@statebloom/boundaries';
 import type { BootTiming } from './boot.js';
 import type { InspectionSnapshot } from './inspect.js';
 import type { IntentRetrying, SurfacedReject } from './intent/coordinator.js';
+import type { IntentConflict } from './intent/machine.js';
 import type { RowChange } from './sync/sync-source.js';
 
 /**
@@ -164,6 +165,7 @@ export type StoreEvent = Message &
     | {
         kind: 'syncState';
         state: {
+          conflicts: ReadonlyArray<IntentConflict<unknown>>;
           pending: number;
           rejects: ReadonlyArray<SurfacedReject<unknown>>;
           retrying: ReadonlyArray<IntentRetrying<unknown>>;

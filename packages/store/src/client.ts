@@ -221,8 +221,8 @@ export interface WritePath<Table extends string = never> {
   retryUnanswered(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /**
    * Where the writes stand, as the store core's coordinator reports it (`syncState`): the number
-   * not confirmed yet, the writes that did not go through (`listRejects`) and the ones being
-   * retried (`listRetrying`). `listener` receives the current state once the store core answers,
+   * not confirmed yet, the writes that lost against a newer row (`listConflicts`), the ones that did not
+   * go through (`listRejects`) and the ones being retried (`listRetrying`). `listener` receives the current state once the store core answers,
    * then the new state after each change; a listener added while another is subscribed receives
    * the latest state at once. Delivery stops when the returned function is called, and when the
    * store closes (`destroy`). `V` is the coordinator's row type; it is

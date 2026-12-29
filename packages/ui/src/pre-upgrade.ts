@@ -245,6 +245,8 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
       style: block('calc(1.25rem + var(--sb-unit) * 6 + 2px)'),
     },
   ],
+  // It shows the conflicts a script gives it.
+  'conflict-notice': [],
   'data-list': [],
   'date-picker': [
     ...field(text(1.25, 2), controlOf),

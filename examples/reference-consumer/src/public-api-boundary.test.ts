@@ -34,8 +34,16 @@ describe('the reference consumer builds on the supported entries only', () => {
       '@statebloom/store',
       '@statebloom/store/worker',
     ]);
-    expect(packagesOf(rowsSource, serverSource, inProcessSource, pageSource, schemaSource)).toEqual(
-      ['@statebloom/core', '@statebloom/store', '@statebloom/store/worker']
-    );
+    expect(packagesOf(rowsSource, serverSource, inProcessSource, schemaSource)).toEqual([
+      '@statebloom/core',
+      '@statebloom/store',
+      '@statebloom/store/worker',
+    ]);
+    expect(packagesOf(pageSource)).toEqual([
+      '@statebloom/core',
+      '@statebloom/store',
+      '@statebloom/ui/conflict-notice',
+      '@statebloom/view',
+    ]);
   });
 });

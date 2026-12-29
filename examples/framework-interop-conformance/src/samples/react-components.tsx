@@ -40,6 +40,9 @@ const parse = (draft: unknown) => ({ data: draft, success: true as const });
 const rejects: never[] = [];
 const store = { acknowledgeReject: () => {} };
 const reapply = () => {};
+const conflicts: never[] = [];
+const conflictStore = { resolveConflict: () => {} };
+const keepMine = () => {};
 const series = [3, 5, 4, 8, 9];
 const columns = [{ cell: (row: typeof task) => row.title, header: 'Task', key: 'title' }];
 const tasks = [task];
@@ -290,6 +293,12 @@ export const Progress = () => (
   // docgen-example:start progress
   <sb-progress label="Uploading" value={percent} />
   // docgen-example:end progress
+);
+
+export const ConflictNotice = () => (
+  // docgen-example:start conflict-notice
+  <sb-conflict-notice conflicts={conflicts} keepMine={keepMine} store={conflictStore} />
+  // docgen-example:end conflict-notice
 );
 
 export const RejectNotice = () => (

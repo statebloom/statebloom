@@ -97,9 +97,12 @@ export interface SurfacedReject<V> extends IntentReject<V> {
 
 /**
  * Where the writes made on this device stand, as {@link WritePathCoordinator.syncState} returns it:
- * enough for a notice of the writes that did not go through and a one-line sync status.
+ * enough for a notice of the writes that did not go through, one of the conflicts, and a one-line sync
+ * status.
  */
 export interface SyncState<V> {
+  /** {@link WritePathCoordinator.listConflicts}: the writes that lost against a newer row of the server. */
+  readonly conflicts: ReadonlyArray<IntentConflict<V>>;
   /** The writes the server has not confirmed yet: `queued` or `pending` intents, unanswered ones included. */
   readonly pending: number;
   /** {@link WritePathCoordinator.listRejects}. */
@@ -264,7 +267,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * that stops it.
    */
   subscribeSyncState(listener: (state: SyncState<V>) => void): () => void;
-  /** The writes not confirmed yet, {@link listRejects} and {@link listRetrying}, read together. */
+  /** The writes not confirmed yet, {@link listConflicts}, {@link listRejects} and {@link listRetrying}, read together. */
   syncState(): SyncState<V>;
 }
 
@@ -1284,6 +1287,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     syncState() {
       const { pending, queued } = state.unanswered();
       return {
+        conflicts: coordinator.listConflicts(),
         pending: pending + queued,
         rejects: coordinator.listRejects(),
         retrying: coordinator.listRetrying(),
@@ -1535,6 +1539,9 @@ function withoutIntents<T extends { readonly intentId: IntentId }>(
 function sameSyncState<V>(a: SyncState<V>, b: SyncState<V>): boolean {
   return (
     a.pending === b.pending &&
+    (a.conflicts === b.conflicts ||
+      (a.conflicts.length === b.conflicts.length &&
+        a.conflicts.every((it, i) => it.intentId === b.conflicts[i]?.intentId))) &&
     (a.rejects === b.rejects ||
       (a.rejects.length === b.rejects.length &&
         a.rejects.every(

@@ -148,8 +148,18 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   }
   const poll = <T>(page: Page, read: () => T) =>
     expect.poll(() => page.evaluate(read), { timeout: scaled(15_000) });
-  const titles = () => app.shown().bookmarks.map((it) => `${it.title}${it.optimistic ? '*' : ''}`);
-  const conflicts = () => app.shown().conflicts.map((it) => it.serverTitle);
+  const titles = () => app.shown().map((it) => `${it.title}${it.optimistic ? '*' : ''}`);
+  const listedConflicts = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-conflict-id]')].map(
+      (it) => it.dataset['conflictId']
+    );
+  /** What the conflict notice shows, one text for each conflict. */
+  const conflicts = () =>
+    [...document.querySelectorAll('[data-conflict-id]')].map((it) =>
+      [...it.querySelectorAll('dt, dd')]
+        .map((line) => line.textContent.replaceAll(/\s+/g, ' ').trim())
+        .join(', ')
+    );
 
   it(
     `have a store each, and a write in one reaches the other through the server, in ${type.name()}`,
@@ -172,9 +182,11 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       // it gets the conflict without asking.
       bookmarks.rename(B1, 'Kernel guide');
       await b.evaluate((id) => app.rename(id, 'My docs', 1), B1);
-      await poll(b, conflicts).toEqual(['Kernel guide']);
+      await poll(b, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel guide']);
       await poll(b, titles).toEqual(['Kernel docs']);
       expect(await a.evaluate(conflicts)).toEqual([]);
+      await b.getByRole('button', { name: 'Use theirs' }).click();
+      await poll(b, conflicts).toEqual([]);
 
       // One tab closes with a write the server never took. The write is gone, and the other tab goes on.
       await a.evaluate(() => app.sync());
@@ -195,6 +207,39 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   );
 
   it(
+    `settle a conflict by writing it again at the server's revision, once, in ${type.name()}`,
+    async () => {
+      const page = await tab('token');
+      await page.evaluate((id) => app.create(id, 'Kernel docs'), B1);
+      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(1);
+      await page.evaluate(() => app.sync());
+      bookmarks.rename(B1, 'Kernel guide');
+      await page.evaluate((id) => app.rename(id, 'My docs', 1), B1);
+      await poll(page, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel guide']);
+
+      // Somebody is faster once more: the change written again is a conflict of its own.
+      const first = await page.evaluate(listedConflicts);
+      bookmarks.rename(B1, 'Kernel manual');
+      let received = bookmarks.received().length;
+      await page.getByRole('button', { name: 'Keep mine' }).press('Enter');
+      await poll(page, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel manual']);
+      expect(bookmarks.received()).toHaveLength(received + 1);
+      const second = await page.evaluate(listedConflicts);
+      expect(second).toHaveLength(1);
+      expect(second).not.toEqual(first);
+
+      received += 1;
+      await page.getByRole('button', { name: 'Keep mine' }).press('Enter');
+      await poll(page, conflicts).toEqual([]);
+      await expect.poll(() => bookmarks.head(B1)?.record.title).toBe('My docs');
+      expect(bookmarks.head(B1)?.rev).toBe(4); // written on top of the server's 3
+      expect(bookmarks.received()).toHaveLength(received + 1);
+      expect(await page.evaluate(() => app.errors())).toEqual([]);
+    },
+    scaled(90_000)
+  );
+
+  it(
     `paint a write in the frame it is made in while the worker is blocked, in ${type.name()}`,
     async () => {
       const page = await tab('token');
@@ -211,15 +256,15 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
             requestAnimationFrame(() => {
               // Asked for before the write, so it runs ahead of whatever the write asks of the next frame:
               // it reads what this frame has painted.
-              requestAnimationFrame(() => resolve(document.body.textContent));
+              requestAnimationFrame(() =>
+                resolve(document.querySelector('output')?.textContent ?? null)
+              );
               void app.rename(id, 'My docs', 1);
             });
           }),
         B1
       );
-      expect(JSON.parse(painted ?? '')).toMatchObject({
-        bookmarks: [{ optimistic: true, title: 'My docs' }],
-      });
+      expect(JSON.parse(painted ?? '')).toMatchObject([{ optimistic: true, title: 'My docs' }]);
       expect(release.writableEnded).toBe(false); // the worker is still waiting
 
       release.end();

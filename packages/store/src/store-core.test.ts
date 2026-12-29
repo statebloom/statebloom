@@ -299,6 +299,14 @@ describe('createStoreCore', () => {
         return told;
       })
     ).rejects.toThrow(/handle:\n- a `delta` names in `writes` the write its window contains[^-]*$/);
+    // One whose page cannot list the conflicts.
+    await expect(
+      checked((event) =>
+        event.kind === 'syncState'
+          ? { ...event, state: { ...event.state, conflicts: undefined as never } }
+          : event
+      )
+    ).rejects.toThrow(/handle:\n- a `syncState` lists the `conflicts`[^-]*$/);
     // One that never answers a flush, and one that takes the credentials of anybody.
     await expect(
       checked((event, asked) =>

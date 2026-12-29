@@ -409,8 +409,9 @@ for the window asked for last.
 the next animation frame, once, with the latest window asked for (`client.source.test.ts`, suite "setWindow
 is posted once per frame"), and one that waits in the worker is replaced by a later one. So a scroll
 leaves no queue of windows nobody will see. A projection of `kind`
-`'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the conflicts, which are in no
-table of yours.
+`'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the writes to one row that
+wait for an answer, which are in no table of yours. The conflicts are in the sync state already: see
+"Showing it to the user".
 
 ### Show a write in the same frame
 
@@ -892,7 +893,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   `intent/coordinator.test.ts` ("surfaces a conflict from the API and rolls the projection back to
   base").
 - `resolveConflict` (`intent/conflict.ts`) lists the fields whose attempted value differs from the
-  server's and the revision gap. What happens next is the application's choice: the coordinator keeps
+  server's, the whole change and the revision gap. What happens next is the application's choice: the coordinator keeps
   the conflict until `resolveConflict(intentId)` clears it, and an overwrite is a new intent emitted
   at the server's revision (`intent/coordinator.test.ts`, "exposes surfaced conflicts and resolves
   them").
@@ -1186,14 +1187,14 @@ the staged rows are deleted, and `applyChanges` rejects, for every table given t
 
 ### Showing it to the user
 
-This section is about `@statebloom/ui`, which ships two primitives for the states above. They take
+This section is about `@statebloom/ui`, which ships three primitives for the states above. They take
 plain data and callbacks and do not import `@statebloom/store`; the write-path coordinator,
 the worker store handle and `createLocalStore` fit their `store` option as they are. The
-`@statebloom/ui` README, "`rejectNotice` and `syncStatus`", has the details.
+`@statebloom/ui` README, "`rejectNotice`, `conflictNotice` and `syncStatus`", has the details.
 
-Both render from one read, the coordinator's `syncState()`: `pending`, the number of writes the
-server has not confirmed (queued or sent, unanswered ones included), `rejects` (`listRejects()`)
-and `retrying` (`listRetrying()`). The coordinator's `subscribeSyncState(listener)` calls the
+They render from one read, the coordinator's `syncState()`: `pending`, the number of writes the
+server has not confirmed (queued or sent, unanswered ones included), `conflicts` (`listConflicts()`),
+`rejects` (`listRejects()`) and `retrying` (`listRetrying()`). The coordinator's `subscribeSyncState(listener)` calls the
 listener with the new state after each change, once per turn of the event loop, and not again for
 an equal state. Each state holds the whole `retrying` list. So while more than 16 writes are on it, a
 flush that gets them accepted reports after every 16th part of those left, and when it ends
@@ -1226,13 +1227,20 @@ feed.close();
   again; Discard calls `acknowledgeReject`. For an unanswered write they call `retryUnanswered` and
   `discardUnanswered`. New rejects are announced politely, and focus moves to the next notice when
   one is resolved (`packages/ui/src/reject-notice.a11y.test.ts`, `reject-notice.browser.test.ts`).
+- `conflictNotice` lists every write the server answered with a conflict: `state.conflicts`, or a local
+  store's `log.conflicts`, each through `resolveConflict`. It shows the fields that differ with both
+  values. "Keep mine" calls the application's `keepMine`, which emits `conflict.change` again at
+  `conflict.serverRevision`, and clears the conflict once that is stored. "Use theirs" clears it, and the
+  server's row comes with the feed; a local store takes the row with `adoptConflict`
+  (`packages/ui/src/conflict-notice.element.test.ts`, and the browser test of
+  `examples/reference-consumer`).
 - `syncStatus` is one line: empty when every write is saved, otherwise the number of writes being
   saved, offline with the writes waiting, a retry in progress, or the writes not sent after the
   retry cap. `syncStatusState` counts them from an intent log, `listRetrying` and `listRejects`, or
   from a sync state (`syncStatusState({ online, ...state })`). A change into or out of offline,
   retrying or not sent is announced politely (`packages/ui/src/sync-status.a11y.test.ts`). The
   application supplies `online`, since the package does not detect connectivity.
-- `examples/react-kernel-demo` uses both over `createLocalStore`: a forced reject is listed as
+- `examples/react-kernel-demo` uses `rejectNotice` and `syncStatus` over `createLocalStore`: a forced reject is listed as
   "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.
 
 ### When the user leaves with unsaved writes
@@ -1250,7 +1258,7 @@ turns it off.
   it crashes or discards a tab in the background, and a mobile browser often closes a page without asking.
 - It covers writes given to `emit`. Text the user is still typing is the application's to guard. So is a
   write the server refused or answered with a conflict: the server has answered it, and `rejectNotice` or
-  your conflict view shows it.
+  `conflictNotice` shows it.
 - A navigation inside the page, by a router, unloads nothing and asks nothing. The store goes on sending.
 - It costs one subscription to the sync state from the first write on, the one `subscribeSyncState`
   listeners share: a message from the worker each time the number of unanswered writes, the rejects or the

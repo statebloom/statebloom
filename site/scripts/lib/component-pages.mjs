@@ -149,6 +149,22 @@ export const COMPONENT_MAP = {
     height: 480,
     related: ['menu', 'menubar'],
   },
+  'conflict-notice': {
+    elements: ['sb-conflict-notice'],
+    exports: {
+      '@statebloom/ui/conflict-notice': [
+        'conflictNotice',
+        'conflictNoticeClass',
+        'conflictNoticeItemClass',
+        'defineConflictNotice',
+        'ConflictNoticeConflict',
+        'ConflictNoticeField',
+        'ConflictNoticeStore',
+        'ConflictNoticeOptions',
+      ],
+    },
+    related: ['reject-notice'],
+  },
   'data-list': {
     elements: ['sb-data-list'],
     exports: {
@@ -340,7 +356,7 @@ export const COMPONENT_MAP = {
         'RejectNoticeOptions',
       ],
     },
-    related: ['sync-status'],
+    related: ['conflict-notice', 'sync-status'],
   },
   resizable: {
     elements: ['sb-resizable'],

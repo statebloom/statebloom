@@ -10,12 +10,10 @@
 
 import { optimisticEntity } from '@statebloom/store';
 import type {
-  CoordinatorProjectionDefinition,
   MutationSender,
   ProjectionDefinition,
   ProjectionResult,
   ProjectionWindow,
-  WritePathCoordinator,
 } from '@statebloom/store';
 import {
   createQueryBuilder,
@@ -30,7 +28,6 @@ import {
   createBookmarkSubmitPort,
   type BookmarkRow,
   type BookmarkValue,
-  type ConflictRow,
 } from './bookmark-app';
 import { bookmarkRows } from './bookmark-rows';
 import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
@@ -111,26 +108,6 @@ const bookmarksProjection: ProjectionDefinition<BookmarksParams, BookmarkRow> = 
     a.optimistic === b.optimistic,
 };
 
-/** The conflicts waiting for the user, read from the coordinator: they are in no table of the app. */
-const conflictsProjection: CoordinatorProjectionDefinition<
-  WritePathCoordinator<BookmarkValue>,
-  ConflictRow
-> = {
-  kind: 'coordinator',
-  name: 'conflicts',
-  tables: ['bookmarks'],
-  project(coordinator) {
-    const rows = coordinator.listConflicts().map((it) => ({
-      bookmarkId: it.entityId,
-      intentId: it.intentId,
-      serverRevision: it.serverRevision,
-      serverTitle: it.serverValue.title,
-    }));
-    return { count: rows.length, rows, start: 0 };
-  },
-  rowEq: (a, b) => a.intentId === b.intentId,
-};
-
 /**
  * All the core has to know of the app's tables. What the sync feed writes, what a revoked workspace
  * deletes and what the overlay reads come from this one entry.
@@ -150,7 +127,7 @@ const TABLES = {
  */
 export function createBookmarkCore(send: (session: StoreSession) => MutationSender) {
   return createStoreCore<BookmarkValue, ReferenceTable>({
-    projections: [bookmarksProjection, conflictsProjection],
+    projections: [bookmarksProjection],
     schema: REFERENCE_SCHEMA,
     submit: (session) => createBookmarkSubmitPort(send(session), session.workspaceId),
     tables: TABLES,

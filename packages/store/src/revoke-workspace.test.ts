@@ -253,7 +253,12 @@ describe('revokeWorkspace', () => {
 
     expect(submit).toHaveBeenCalledTimes(1); // the second write is never sent
     expect(await contents(engine)).toEqual(REVOKED);
-    expect(coordinator.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+    expect(coordinator.syncState()).toEqual({
+      conflicts: [],
+      pending: 0,
+      rejects: [],
+      retrying: [],
+    });
     expect(coordinator.listConflicts()).toEqual([]);
     await engine.close();
   });

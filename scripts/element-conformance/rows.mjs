@@ -66,6 +66,12 @@ export const ROWS = [
       ['menuitem', 'Rename', hidden],
     ],
   }),
+  row('sb-conflict-notice', {
+    roles: [
+      ['list', 'Changes in conflict'],
+      ['button', 'Keep mine'],
+    ],
+  }),
   row('sb-data-list', { roles: [['term'], ['definition']], text: 'Ada' }),
   row('sb-date-picker', {
     roles: [['button', 'Due date Mar 14, 2026']],

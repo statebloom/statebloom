@@ -52,7 +52,7 @@ describe('a listener that throws', () => {
     store.subscribeSyncState(told);
     const asked = posted.find((req) => req.kind === 'subscribeSyncState');
     if (asked === undefined) throw new Error('no subscription was posted');
-    const state = { pending: 1, rejects: [], retrying: [] };
+    const state = { conflicts: [], pending: 1, rejects: [], retrying: [] };
     emit({ kind: 'syncState', state, subscriptionId: asked.subscriptionId });
     expect(told.mock.calls).toEqual([[state]]);
     expectReported();
