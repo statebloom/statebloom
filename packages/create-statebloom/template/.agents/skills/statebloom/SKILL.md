@@ -1,6 +1,6 @@
 ---
 name: statebloom
-description: Build user interfaces with StateBloom (@statebloom/view, @statebloom/ui, @statebloom/router, @statebloom/store): standard custom elements rendered with lit-html templates and kept up to date by signals. Use when writing, reviewing or debugging StateBloom components, templates, signals, forms, routing or the data store, or when a StateBloom diagnostic (SBnnn) appears.
+description: Build user interfaces with StateBloom (@statebloom/view, @statebloom/ui, @statebloom/router, @statebloom/store): standard custom elements rendered with lit-html templates and kept up to date by signals. Use when writing, reviewing or debugging StateBloom components, templates, signals, forms, routing or the data store, when using StateBloom elements (sb-* tags) from React, Vue, Svelte, Solid, Angular or Preact, or when a StateBloom diagnostic (SBnnn) appears.
 ---
 
 # StateBloom
@@ -69,6 +69,222 @@ and `checked` drive the control. A page rendered on a server writes `defer-hydra
 that part has hydrated. Solid lowercases property names (`prop:defaultValue`), and so does a Svelte
 spread on `<svelte:element>`.
 
+## Using elements inside another framework
+
+An element is a tag in any framework. Add it to an existing application in four steps.
+
+1. **Register** each element once, in code that runs in the browser: `defineInput()` and
+   `definePagination()` from `@statebloom/ui`.
+2. **Load the stylesheet** once: `import '@statebloom/ui/styles.css'`. An application that uses
+   Tailwind CSS v4 adds `@import '@statebloom/ui/variants.css'` and an `@source` line for the `dist`
+   of `@statebloom/ui` and of `@statebloom/view` to its entry stylesheet instead.
+3. **Type the tags** in JSX with `import type {} from '@statebloom/ui/jsx/react'`; `jsx/preact` and
+   `jsx/solid` are the other two, and `@statebloom/view` has the same three.
+4. **On a server-rendered page** (Next, Nuxt, Astro and the like), write `defer-hydration` on the tag
+   until that part of the page has hydrated, and give a field a control of your own inside the tag.
+   Nothing renders on the server. See
+   [Pages rendered on a server](https://docs.statebloom.dev/coming-from-react/#server-rendering).
+
+Pass lists, objects and functions as properties, and listen for the element's DOM events: elements
+have no `on…` properties. Each form below starts a field from `defaultValue`, drives another from
+`value` and hears `change`, `input` and `page-change`.
+
+<!-- generated:host-examples -->
+
+### React
+
+```tsx
+export function ProfileForm({ user, save }: Props) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  return (
+    <form>
+      <sb-input
+        defaultValue={user.name}
+        label="Name"
+        name="name"
+        onchange={(event) => save(event.currentTarget.value)}
+      />
+      <sb-input
+        label="Search"
+        oninput={(event) => setQuery(event.currentTarget.value)}
+        value={query}
+      />
+      <button onClick={() => setQuery('')} type="button">
+        Clear
+      </button>
+      <sb-pagination
+        onpage-change={(event) => setPage(event.detail.page)}
+        page={page}
+        page-count={8}
+      />
+      <output>Page {page}</output>
+    </form>
+  );
+}
+```
+
+### Vue
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+
+defineProps<{ save: (name: string) => void; user: { name: string } }>();
+const query = ref('');
+const page = ref(1);
+</script>
+
+<template>
+  <form>
+    <sb-input
+      label="Name"
+      name="name"
+      .defaultValue="user.name"
+      @change="save($event.target.value)"
+    ></sb-input>
+    <sb-input label="Search" .value="query" @input="query = $event.target.value"></sb-input>
+    <button type="button" @click="query = ''">Clear</button>
+    <sb-pagination
+      :page="page"
+      :page-count="8"
+      @page-change="page = $event.detail.page"
+    ></sb-pagination>
+    <output>Page {{ page }}</output>
+  </form>
+</template>
+```
+
+### Svelte
+
+```svelte
+<script lang="ts">
+  let { user, save }: { user: { name: string }; save: (name: string) => void } = $props();
+  let query = $state('');
+  let page = $state(1);
+</script>
+
+<form>
+  <sb-input
+    label="Name"
+    name="name"
+    defaultValue={user.name}
+    onchange={(event) => save(event.currentTarget.value)}
+  ></sb-input>
+  <sb-input label="Search" value={query} oninput={(event) => (query = event.currentTarget.value)}
+  ></sb-input>
+  <button type="button" onclick={() => (query = '')}>Clear</button>
+  <sb-pagination {page} page-count={8} onpage-change={(event) => (page = event.detail.page)}
+  ></sb-pagination>
+  <output>Page {page}</output>
+</form>
+```
+
+### Solid
+
+```tsx
+export function ProfileForm(props: Props) {
+  const [query, setQuery] = createSignal('');
+  const [page, setPage] = createSignal(1);
+  return (
+    <form>
+      <sb-input
+        label="Name"
+        name="name"
+        on:change={(event) => props.save(event.currentTarget.value)}
+        prop:defaultValue={props.user.name}
+      />
+      <sb-input
+        label="Search"
+        on:input={(event) => setQuery(event.currentTarget.value)}
+        value={query()}
+      />
+      <button onClick={() => setQuery('')} type="button">
+        Clear
+      </button>
+      <sb-pagination
+        on:page-change={(event) => setPage(event.detail.page)}
+        page={page()}
+        page-count={8}
+      />
+      <output>Page {page()}</output>
+    </form>
+  );
+}
+```
+
+### Angular
+
+```ts
+@Component({
+  selector: 'app-profile',
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  template: `
+    <form>
+      <sb-input
+        label="Name"
+        name="name"
+        [defaultValue]="user.name"
+        (change)="save($event.target.value)"
+      ></sb-input>
+      <sb-input
+        label="Search"
+        [value]="query()"
+        (input)="query.set($event.target.value)"
+      ></sb-input>
+      <button type="button" (click)="query.set('')">Clear</button>
+      <sb-pagination
+        [page]="page()"
+        [pageCount]="8"
+        (page-change)="page.set($event.detail.page)"
+      ></sb-pagination>
+      <output>Page {{ page() }}</output>
+    </form>
+  `,
+})
+export class ProfileForm {
+  @Input() user = { name: '' };
+  @Input() save: (name: string) => void = () => {};
+  readonly query = signal('');
+  readonly page = signal(1);
+}
+```
+
+### Preact
+
+```tsx
+export function ProfileForm({ user, save }: Props) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  return (
+    <form>
+      <sb-input
+        defaultValue={user.name}
+        label="Name"
+        name="name"
+        onchange={(event) => save(event.currentTarget.value)}
+      />
+      <sb-input
+        label="Search"
+        oninput={(event) => setQuery(event.currentTarget.value)}
+        value={query}
+      />
+      <button onClick={() => setQuery('')} type="button">
+        Clear
+      </button>
+      <sb-pagination
+        onpage-change={(event) => setPage(event.detail.page)}
+        page={page}
+        page-count={8}
+      />
+      <output>Page {page}</output>
+    </form>
+  );
+}
+```
+
+<!-- /generated:host-examples -->
+
 ## Plan first
 
 Before writing code, write a short plan and check it against the table below:
@@ -85,30 +301,35 @@ Each row is a need StateBloom already covers: read the guide, copy the shape of 
 
 <!-- generated:how-do-i -->
 
-| Need                                                                 | Guide                                                                              | Example                                                                                                                                           | Export                                                                              |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Local reactive state                                                 | [Signals](https://docs.statebloom.dev/signals/#signals)                            | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `signal` from `@statebloom/view`                                                    |
-| Values derived from other state                                      | [Computed values](https://docs.statebloom.dev/signals/#computed)                   | [todo-store.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.ts)                         | `computed` from `@statebloom/view`                                                  |
-| Side effects and their cleanup                                       | [Effects and cleanup](https://docs.statebloom.dev/signals/#effects)                | [member-picker-stage3.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage3.ts)                  | `effect` from `@statebloom/view`                                                    |
-| A component with typed attributes, properties and events             | [Defining components](https://docs.statebloom.dev/defining-components/#inputs)     | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `defineView` from `@statebloom/view`                                                |
-| Children that a framework adds and removes, or named slots           | [Shadow root and slots](https://docs.statebloom.dev/shadow-root/)                  | [shadow-view.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/docs/shadow-view.ts)                               | `shadowRoot` from `@statebloom/view/shadow`                                         |
-| A list that keeps each row's identity                                | [Lists: .map() and keyedRepeat](https://docs.statebloom.dev/templates/#lists)      | [In the guide](https://docs.statebloom.dev/templates/#lists)                                                                                      | `keyedRepeat` from `@statebloom/view`                                               |
-| Conditional classes                                                  | [Classes with cx](https://docs.statebloom.dev/templates/#classes)                  | [In the guide](https://docs.statebloom.dev/templates/#classes)                                                                                    | `cx` from `@statebloom/view`                                                        |
-| A value shared with descendants                                      | [Context](https://docs.statebloom.dev/composition/#context)                        | [In the guide](https://docs.statebloom.dev/composition/#context)                                                                                  | `createContext` from `@statebloom/view/context`                                     |
-| Reusable behavior tied to an element lifecycle                       | [Lifecycle and controllers](https://docs.statebloom.dev/controllers/)              | [member-picker-stage2.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage2.ts)                  | `ReactiveController` from `@statebloom/view/controllers`                            |
-| Form fields with labels, validation and errors                       | [Forms](https://docs.statebloom.dev/forms/)                                        | [In the guide](https://docs.statebloom.dev/forms/)                                                                                                | `field` from `@statebloom/view/forms`                                               |
-| Routing, and focus, title and announcement on navigation             | [Routing](https://docs.statebloom.dev/routing/)                                    | [router-demo](https://github.com/statebloom/statebloom/tree/main/examples/router-demo)                                                            | `matchRoutes`, `currentMatch`, `createRouteTransition` from `@statebloom/router`    |
-| Fetching data with cancellation                                      | [Async resources](https://docs.statebloom.dev/async-resources/#fetch)              | [In the guide](https://docs.statebloom.dev/async-resources/#fetch)                                                                                | `createAsyncResource` from `@statebloom/view/async`                                 |
-| Loading a component on demand                                        | [Loading a component on demand](https://docs.statebloom.dev/async-resources/#lazy) | [lazy-loading-demo](https://github.com/statebloom/statebloom/tree/main/examples/lazy-loading-demo)                                                | `createLazyComponent` from `@statebloom/view/async`                                 |
-| Announcing a transient message to screen readers                     | [Announcements](https://docs.statebloom.dev/accessibility/#live-regions)           | [rename-title.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/rename-title.ts)                     | `announce` from `@statebloom/view`                                                  |
-| Keyboard shortcuts, and their text for each platform                 | [Keyboard shortcuts](https://docs.statebloom.dev/shortcuts/)                       | [shortcuts.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/docs/shortcuts.ts)                                   | `bindShortcuts`, `shortcutText`, `shortcutAria` from `@statebloom/view/shortcuts`   |
-| Arrow-key focus in a listbox, or in a toolbar or list (set its role) | [Keyboard interaction](https://docs.statebloom.dev/accessibility/#keyboard)        | [member-picker-stage2.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage2.ts)                  | `RovingTabindexController` from `@statebloom/view/controllers`                      |
-| Keyboard and focus behavior, proven by a test                        | [Focus entry and return](https://docs.statebloom.dev/accessibility/#focus)         | [rename-title.a11y.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/rename-title.a11y.test.ts) | `mount` from `@statebloom/testing`                                                  |
-| Component tests                                                      | [Testing components](https://docs.statebloom.dev/testing/)                         | [hello-counter.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.test.ts)         | `mount`, `settle`, `cleanup` from `@statebloom/testing`                             |
-| Tests of an application's store, with a scripted server              | [Test a store](https://docs.statebloom.dev/testing/#store)                         | [todo-store.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.test.ts)               | `scriptedSubmitPort`, `pushedSyncSource`, `storeSettled` from `@statebloom/testing` |
-| A data store with optimistic writes and surfaced conflicts           | [Data store](https://docs.statebloom.dev/data-store/)                              | [todo-store.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.ts)                         | `createLocalStore` from `@statebloom/store`                                         |
-| Escaping untrusted text in templates                                 | [What is escaped](https://docs.statebloom.dev/security/#escaped)                   | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `html` from `@statebloom/view`                                                      |
-| Inspecting signals, renders and store history                        | [Devtools](https://docs.statebloom.dev/tools/#devtools)                            | [Setup (one call)](https://github.com/statebloom/statebloom/blob/main/packages/devtools/README.md#setup-one-call)                                 | `installStatebloomDevtools` from `@statebloom/devtools`                             |
+| Need                                                                      | Guide                                                                                         | Example                                                                                                                                           | Export                                                                              |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Local reactive state                                                      | [Signals](https://docs.statebloom.dev/signals/#signals)                                       | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `signal` from `@statebloom/view`                                                    |
+| Values derived from other state                                           | [Computed values](https://docs.statebloom.dev/signals/#computed)                              | [todo-store.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.ts)                         | `computed` from `@statebloom/view`                                                  |
+| Side effects and their cleanup                                            | [Effects and cleanup](https://docs.statebloom.dev/signals/#effects)                           | [member-picker-stage3.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage3.ts)                  | `effect` from `@statebloom/view`                                                    |
+| A component with typed attributes, properties and events                  | [Defining components](https://docs.statebloom.dev/defining-components/#inputs)                | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `defineView` from `@statebloom/view`                                                |
+| Children that a framework adds and removes, or named slots                | [Shadow root and slots](https://docs.statebloom.dev/shadow-root/)                             | [shadow-view.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/docs/shadow-view.ts)                               | `shadowRoot` from `@statebloom/view/shadow`                                         |
+| A list that keeps each row's identity                                     | [Lists: .map() and keyedRepeat](https://docs.statebloom.dev/templates/#lists)                 | [In the guide](https://docs.statebloom.dev/templates/#lists)                                                                                      | `keyedRepeat` from `@statebloom/view`                                               |
+| Conditional classes                                                       | [Classes with cx](https://docs.statebloom.dev/templates/#classes)                             | [In the guide](https://docs.statebloom.dev/templates/#classes)                                                                                    | `cx` from `@statebloom/view`                                                        |
+| A value shared with descendants                                           | [Context](https://docs.statebloom.dev/composition/#context)                                   | [In the guide](https://docs.statebloom.dev/composition/#context)                                                                                  | `createContext` from `@statebloom/view/context`                                     |
+| Reusable behavior tied to an element lifecycle                            | [Lifecycle and controllers](https://docs.statebloom.dev/controllers/)                         | [member-picker-stage2.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage2.ts)                  | `ReactiveController` from `@statebloom/view/controllers`                            |
+| Form fields with labels, validation and errors                            | [Forms](https://docs.statebloom.dev/forms/)                                                   | [In the guide](https://docs.statebloom.dev/forms/)                                                                                                | `field` from `@statebloom/view/forms`                                               |
+| Routing, and focus, title and announcement on navigation                  | [Routing](https://docs.statebloom.dev/routing/)                                               | [router-demo](https://github.com/statebloom/statebloom/tree/main/examples/router-demo)                                                            | `matchRoutes`, `currentMatch`, `createRouteTransition` from `@statebloom/router`    |
+| Fetching data with cancellation                                           | [Async resources](https://docs.statebloom.dev/async-resources/#fetch)                         | [In the guide](https://docs.statebloom.dev/async-resources/#fetch)                                                                                | `createAsyncResource` from `@statebloom/view/async`                                 |
+| Loading a component on demand                                             | [Loading a component on demand](https://docs.statebloom.dev/async-resources/#lazy)            | [lazy-loading-demo](https://github.com/statebloom/statebloom/tree/main/examples/lazy-loading-demo)                                                | `createLazyComponent` from `@statebloom/view/async`                                 |
+| Announcing a transient message to screen readers                          | [Announcements](https://docs.statebloom.dev/accessibility/#live-regions)                      | [rename-title.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/rename-title.ts)                     | `announce` from `@statebloom/view`                                                  |
+| Keyboard shortcuts, and their text for each platform                      | [Keyboard shortcuts](https://docs.statebloom.dev/shortcuts/)                                  | [shortcuts.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/docs/shortcuts.ts)                                   | `bindShortcuts`, `shortcutText`, `shortcutAria` from `@statebloom/view/shortcuts`   |
+| Arrow-key focus in a listbox, or in a toolbar or list (set its role)      | [Keyboard interaction](https://docs.statebloom.dev/accessibility/#keyboard)                   | [member-picker-stage2.ts](https://github.com/statebloom/statebloom/blob/main/examples/devtools-demo/src/member-picker-stage2.ts)                  | `RovingTabindexController` from `@statebloom/view/controllers`                      |
+| Keyboard and focus behavior, proven by a test                             | [Focus entry and return](https://docs.statebloom.dev/accessibility/#focus)                    | [rename-title.a11y.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/rename-title.a11y.test.ts) | `mount` from `@statebloom/testing`                                                  |
+| Component tests                                                           | [Testing components](https://docs.statebloom.dev/testing/)                                    | [hello-counter.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.test.ts)         | `mount`, `settle`, `cleanup` from `@statebloom/testing`                             |
+| Tests of an application's store, with a scripted server                   | [Test a store](https://docs.statebloom.dev/testing/#store)                                    | [todo-store.test.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.test.ts)               | `scriptedSubmitPort`, `pushedSyncSource`, `storeSettled` from `@statebloom/testing` |
+| A data store with optimistic writes and surfaced conflicts                | [Data store](https://docs.statebloom.dev/data-store/)                                         | [todo-store.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/todo-store.ts)                         | `createLocalStore` from `@statebloom/store`                                         |
+| Escaping untrusted text in templates                                      | [What is escaped](https://docs.statebloom.dev/security/#escaped)                              | [hello-counter.ts](https://github.com/statebloom/statebloom/blob/main/packages/create-statebloom/template/src/hello-counter.ts)                   | `html` from `@statebloom/view`                                                      |
+| Elements inside React, Vue, Svelte, Solid, Angular or Preact              | [The components in React](https://docs.statebloom.dev/coming-from-react/#components)          | [react.tsx](https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/react.tsx)                      | `defineInput` from `@statebloom/ui`                                                 |
+| Properties, attributes and events of an element in a framework's template | [The components in Vue](https://docs.statebloom.dev/coming-from-vue/#components)              | [ProfileForm.vue](https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/ProfileForm.vue)          | `defineInput`, `definePagination` from `@statebloom/ui`                             |
+| Types for the tags in JSX                                                 | [Types for the tags](https://docs.statebloom.dev/coming-from-react/#jsx-types)                | [solid.tsx](https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/solid.tsx)                      | `ReactUiElements` from `@statebloom/ui/jsx/react`                                   |
+| The stylesheet of the elements in an existing application                 | [Getting Started](https://docs.statebloom.dev/getting-started/)                               | [ProfileForm.vue](https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/ProfileForm.vue)          | `styles.css` from `@statebloom/ui`                                                  |
+| An element in a page that a server renders (defer-hydration)              | [Pages rendered on a server](https://docs.statebloom.dev/coming-from-react/#server-rendering) | [react.tsx](https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/react.tsx)                      | `defineInput` from `@statebloom/ui`                                                 |
+| Inspecting signals, renders and store history                             | [Devtools](https://docs.statebloom.dev/tools/#devtools)                                       | [Setup (one call)](https://github.com/statebloom/statebloom/blob/main/packages/devtools/README.md#setup-one-call)                                 | `installStatebloomDevtools` from `@statebloom/devtools`                             |
 
 <!-- /generated:how-do-i -->
 

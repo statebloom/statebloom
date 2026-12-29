@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { generateHowDoI, HOW_DO_I_ARTIFACTS, HOW_DO_I_PAGES } from '../gen-statebloom-how-do-i.mjs';
 import { checkGenerated } from '../lib/statebloom-generated.mjs';
+import { HOST_EXAMPLES } from '../../site/scripts/lib/host-examples.mjs';
 import { howDoITable } from '../../site/scripts/lib/how-do-i.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -19,7 +20,8 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 let copies = 0;
 function copyRoot(): string {
   const root = join(scratch, String(++copies));
-  for (const rel of [...HOW_DO_I_ARTIFACTS, ...HOW_DO_I_PAGES]) {
+  const sources = HOST_EXAMPLES.map(({ file }) => file);
+  for (const rel of [...HOW_DO_I_ARTIFACTS, ...HOW_DO_I_PAGES, ...sources]) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     cpSync(join(ROOT, rel), join(root, rel));
   }
