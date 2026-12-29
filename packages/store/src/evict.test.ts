@@ -179,8 +179,8 @@ async function storeWrites(
 ): Promise<void> {
   for (const { change, entity, revision = 0, snapshot, table } of writes) {
     await engine.query(
-      `INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, conflict_snapshot, ts)
-       SELECT (count(*) + 1)::text, $1, $2, $3, $4::jsonb, $5, 'test', 'queued', $6::jsonb, count(*) + 1 FROM intents`,
+      `INSERT INTO intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, conflict_snapshot, ts)
+       SELECT (count(*) + 1)::text, $1, $2, $3, $7, $4::jsonb, $5, 'test', 'queued', $6::jsonb, count(*) + 1 FROM intents`,
       [
         table,
         String(entity),
@@ -188,6 +188,7 @@ async function storeWrites(
         JSON.stringify(change),
         revision,
         snapshot === undefined ? null : JSON.stringify(snapshot),
+        revision === 0 ? 'create' : 'update',
       ]
     );
   }
@@ -386,6 +387,7 @@ describe('evictProject and the intent log', () => {
     entityTable: `${auditLabel.split('.')[0]}s`,
     entityId: asEntityId(entityId),
     change,
+    op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel,
     ts: 1,
@@ -840,6 +842,7 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
         change: { label: `edit of ${entityTable} 70` },
         entityId: asEntityId('70'),
         entityTable,
+        op: 'update',
         expectedRevision: 1,
         id: asIntentId(`write ${entityTable}`),
         ts,
@@ -910,6 +913,7 @@ describe('evictProject and the conflicts of the project', () => {
     entityTable,
     entityId: asEntityId(entityId),
     change,
+    op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.title.update',
     ts: n,

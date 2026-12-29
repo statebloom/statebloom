@@ -4,7 +4,7 @@
 ---
 
 A store worker no longer needs a store core of the application's own (#589). `createStoreCore`, from
-`@statebloom/store/internal`, builds one from the schema, one map of its tables, the projections
+`@statebloom/store/worker`, builds one from the schema, one map of its tables, the projections
 and a function that makes the submit port. Pass the result to `runStoreCore`. It
 answers every request, runs the query of an open subscription again when a write, an answer of the
 server, a delayed retry, a sync or an eviction changed a table the projection lists in `tables`, and

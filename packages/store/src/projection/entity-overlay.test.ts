@@ -194,9 +194,10 @@ async function seed(engine: PgliteEngine, index: number, scenario: Scenario): Pr
   for (const [j, it] of scenario.intents.entries()) {
     const change = it.create === true ? { workspace_id: WS, ...it.change } : it.change;
     await engine.exec(
-      `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status,
+      `INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status,
          server_revision, ts, workspace_id)
-       VALUES ('${iid(entity * 100 + j)}', 'notes', '${nid(entity)}', '${JSON.stringify(change)}',
+       VALUES ('${iid(entity * 100 + j)}', 'notes', '${nid(entity)}',
+         '${it.create === true ? 'create' : 'update'}', '${JSON.stringify(change)}',
          ${it.create === true ? 0 : 1}, '${it.create === true ? 'note.create' : 'note.edit'}',
          '${it.status}', ${it.serverRevision ?? 'NULL'}, ${j + 1}, '${WS}');`
     );
@@ -223,6 +224,7 @@ function logOf(index: number, scenario: Scenario): IntentLog<Note> {
     entityTable: 'notes',
     entityId,
     change: it.change,
+    op: it.create === true ? ('create' as const) : ('update' as const),
     expectedRevision: it.create === true ? 0 : 1,
     auditLabel: it.create === true ? 'note.create' : 'note.edit',
     status: it.status,
@@ -387,8 +389,8 @@ describe('overlay of a change that is not an object', () => {
       await engine.exec(
         `INSERT INTO notes (id, workspace_id, body, color, revision)
          VALUES ('${nid(1)}', '${WS}', 'Old', 'gray', 1);
-         INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(1)}', 'notes', '${nid(1)}', '${change}', 1, 'note.edit', 'pending', 1, '${WS}');`
+         INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(1)}', 'notes', '${nid(1)}', 'update', '${change}', 1, 'note.edit', 'pending', 1, '${WS}');`
       );
       expect(await overlaidRow(engine, 1)).toMatchObject({
         body: 'Old',
@@ -396,8 +398,8 @@ describe('overlay of a change that is not an object', () => {
         optimistic: true,
       });
       await engine.exec(
-        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${iid(2)}', 'notes', '${nid(1)}', '{"color": "red"}', 1, 'note.edit', 'queued', 2, '${WS}');`
+        `INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(2)}', 'notes', '${nid(1)}', 'update', '{"color": "red"}', 1, 'note.edit', 'queued', 2, '${WS}');`
       );
       expect(await overlaidRow(engine, 1)).toMatchObject({
         body: 'Old',
@@ -428,8 +430,8 @@ describe('overlay null and non-text columns', () => {
        VALUES ('${nid(99)}', '${WS}', 'Old', 3, 1);`
     );
     await engine.exec(
-      `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-       VALUES ('${iid(99)}', 'notes', '${nid(99)}', '{"priority": 5}', 1, 'note.edit', 'pending', 1, '${WS}');`
+      `INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status, ts, workspace_id)
+       VALUES ('${iid(99)}', 'notes', '${nid(99)}', 'update', '{"priority": 5}', 1, 'note.edit', 'pending', 1, '${WS}');`
     );
     const qb = createQueryBuilder<object>();
     const compiled = qb
@@ -443,7 +445,7 @@ describe('overlay null and non-text columns', () => {
 });
 
 // The SQL overlay and the machine `project` must decide two things the same way: what counts as a
-// create (`expected_revision = 0` in both, not the audit label), and the fold order of equal-`ts`
+// create (`op` in both, not the audit label), and the fold order of equal-`ts`
 // intents. Each case builds the machine's log the way the coordinator does (`createIntent`, then
 // `submit`, so a later write to the entity layers on the first instead of superseding it) and feeds
 // the same resulting intents (ids, labels, revisions, statuses, ts) to the SQL overlay.
@@ -504,6 +506,7 @@ describe('differential: create detection and equal-ts order', () => {
         entityTable: 'notes',
         entityId,
         change: it.change,
+        op: it.expectedRevision === 0 ? 'create' : 'update',
         expectedRevision: it.expectedRevision,
         auditLabel: it.label,
         ts: it.ts,
@@ -522,8 +525,8 @@ describe('differential: create detection and equal-ts order', () => {
     }
     for (const it of log.intents) {
       await engine.exec(
-        `INSERT INTO intents (id, entity_table, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
-         VALUES ('${it.id}', 'notes', '${it.entityId}',
+        `INSERT INTO intents (id, entity_table, entity_id, op, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${it.id}', 'notes', '${it.entityId}', '${it.op}',
            '${JSON.stringify({ workspace_id: WS, ...it.change })}', ${it.expectedRevision},
            '${it.auditLabel}', '${it.status}', ${it.ts}, '${WS}');`
       );

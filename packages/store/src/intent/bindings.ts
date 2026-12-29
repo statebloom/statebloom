@@ -5,8 +5,8 @@
 //  - createHttpIntentSubmitPort: an IntentSubmitPort over an HTTP mutation API on the
 //    application's server. It sends the intent's change + expected_revision (+ intent_id for
 //    idempotency) and maps the HTTP outcome to a ServerResult: 200 is ack(new revision), a 409
-//    revision mismatch is conflict(authoritative snapshot), a transient status is retry, 401 is
-//    undelivered (thrown), and any other refusal is reject.
+//    revision mismatch is conflict(authoritative snapshot), an answer that leaves open whether the write
+//    was applied is retry, 401 is undelivered (thrown), and any other refusal is reject.
 //  - createSyncBackSink: a SyncSink wrapper that hands every authoritative batch of the overlaid
 //    table to the coordinator as well (sync handoff: reconcile base + GC confirmed intents), in the
 //    transaction in which the underlying store sink writes the batch when it has one.
@@ -55,9 +55,24 @@ export interface MutationResponse {
   status: number;
 }
 
-/** Statuses that mean "the server did not evaluate this write": a timeout, a rate limit,
- * a gateway failure, or an unavailable service. The write is replayed, never reverted. */
-const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+/**
+ * Whether `status` leaves open if the server applied the write, or says that it has not looked at it yet:
+ * a timeout, a rate limit, and every 5xx, since a server can fail after it has committed. The write is
+ * replayed under its `intent_id`, never listed as refused: writing it again after a refusal makes a new
+ * intent, which the server cannot recognise as the same write.
+ */
+function isUndecided(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/** The answer that has the coordinator send the write again under its id. */
+function retryOf(response: MutationResponse): ServerResult<never> {
+  return {
+    type: 'retry',
+    retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
+    ...(response.status === 429 && { rateLimited: true }),
+  };
+}
 
 /** The injected HTTP call: issue a mutation request and resolve its (already-parsed) response. */
 export type MutationSender = (request: {
@@ -76,16 +91,13 @@ export interface HttpSubmitPortOptions {
 }
 
 /**
- * The entity-specific shape of the mutation API the submit port speaks to: which audit label
- * means "create" (POST vs PATCH), how to build the create/update request paths from the workspace +
- * intent, and how to read the new revision / a revision-conflict snapshot out of the response body.
+ * The entity-specific shape of the mutation API the submit port speaks to: how to build the
+ * create/update request paths from the workspace + intent, and how to read the new revision / a revision-conflict snapshot out of the response body.
  * Lifting these out keeps the port's logic (idempotency, the causal base (invariant I3), and never
  * silently applying a conflict (invariant I4)) entity-agnostic. The concrete adapter is supplied by
  * the consuming app (e.g. one adapter for tasks and one for comments).
  */
 export interface EntityMutationAdapter {
-  /** The audit label that marks a create intent (POST). All other labels are field-update PATCHes. */
-  readonly createAuditLabel: string;
   /**
    * Build the create POST path from the workspace and the create `change`; `undefined` means reject (a
    * required field, e.g. the parent id, is absent from `change`).
@@ -107,7 +119,7 @@ export interface EntityMutationAdapter {
   /**
    * Read the new server revision from a 2xx body when `readAck` is absent or returns `undefined`;
    * the ack does not rebase (`rebaseSiblings: false`). `undefined` means the machine cannot
-   * advance, so reject.
+   * advance, so the write is sent again under its `intent_id`.
    */
   readRevision(body: unknown): number | undefined;
   /** Build the update PATCH path for an existing entity. */
@@ -116,19 +128,19 @@ export interface EntityMutationAdapter {
 
 /**
  * The HTTP-status to ServerResult decision table, shared by the create (POST) and
- * update (PATCH) branches of `createHttpIntentSubmitPort.submit`. Only "the server evaluated and
- * refused this write" rejects; a status meaning "not evaluated" keeps the optimistic write.
+ * update (PATCH) branches of `createHttpIntentSubmitPort.submit`. Only "the server evaluated this
+ * write and applied nothing" rejects; an answer that does not say so keeps the optimistic write.
  *
- * | Status                                  | Result                                              |
- * | --------------------------------------- | --------------------------------------------------- |
- * | 2xx with a readable revision            | `ack` (`readAck` first, then `readRevision`)        |
- * | 2xx without a readable revision         | `reject` (cannot advance on an unknown revision)    |
- * | 409 with a readable conflict snapshot   | `conflict` when `opts.allowConflict`, else `reject` |
- * | 503 `service_overloaded`        | `retry`                                             |
- * | 429                                     | `retry` with `rateLimited`                          |
- * | 408, 502, 503 without code, 504         | `retry`                                             |
- * | 401                                     | never reaches this table: `submit` throws it        |
- * | 400, 404, 410, 413, 422, 500, other 4xx | `reject`                                            |
+ * | Status                                | Result                                              |
+ * | ------------------------------------- | --------------------------------------------------- |
+ * | 2xx with a readable revision          | `ack` (`readAck` first, then `readRevision`)        |
+ * | 2xx without a readable revision       | `retry` (the write may be applied, at no known      |
+ * |                                       | revision)                                           |
+ * | 409 with a readable conflict snapshot | `conflict` when `opts.allowConflict`, else `reject` |
+ * | 429                                   | `retry` with `rateLimited`                          |
+ * | 408 and every 5xx                     | `retry`                                             |
+ * | 401                                   | never reaches this table: `submit` throws it        |
+ * | any other                             | `reject`                                            |
  *
  * A conflict snapshot whose `currentValue` is not an object is not readable.
  *
@@ -136,9 +148,9 @@ export interface EntityMutationAdapter {
  * revision is the one this write produced.
  *
  * A `retry` carries the response's parsed `Retry-After` as `retryAfterMs`, else
- * `DEFAULT_RETRY_AFTER_MS`. The retry arms run before the conflict/reject arms: the server is not
- * refusing the write, so it must never fall through to `reject` and revert a live optimistic
- * write. A 401 (expired session) is undelivered rather than retried: `submit` throws, so the
+ * `DEFAULT_RETRY_AFTER_MS`. The retry arms run before the conflict/reject arms: the server has not
+ * said that it refuses the write, so it must never fall through to `reject` and revert a live
+ * optimistic write. A 401 (expired session) is undelivered rather than retried: `submit` throws, so the
  * coordinator leaves the intent `queued` for the next flush after the session is renewed, as it
  * does for a 403 `session_user_mismatch` the transport throws. `allowConflict` is `false` for
  * creates: a create never carries `expected_revision`, so a 409 conflict cannot occur there; a
@@ -160,17 +172,11 @@ export function toServerResult<V>(
     }
     const serverRevision = mutation.readRevision(response.body);
     return serverRevision === undefined
-      ? { type: 'reject' }
+      ? retryOf(response)
       : { type: 'ack', serverRevision, rebaseSiblings: false };
   }
 
-  if (RETRYABLE_STATUSES.has(response.status)) {
-    return {
-      type: 'retry',
-      retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
-      ...(response.status === 429 && { rateLimited: true }),
-    };
-  }
+  if (isUndecided(response.status)) return retryOf(response);
 
   const conflict =
     opts.allowConflict && response.status === 409
@@ -197,10 +203,11 @@ export function toServerResult<V>(
  * `expected_revision` carries the causal base (invariant I3) and `intent_id` makes the request
  * idempotent against retries. The server's verdict becomes a ServerResult the machine applies: ack
  * advances to the returned revision, a revision mismatch surfaces the authoritative snapshot as a
- * conflict (never silently applied, invariant I4), a transient status retries (see
- * `toServerResult`), and any other refusal rejects. An `options.mutation` callback that throws, and a
- * 2xx response in which it reads no revision, reject too, and are logged with `console.error`. A
- * rejection from `send` propagates, as a transport failure the coordinator requeues; so
+ * conflict (never silently applied, invariant I4), an answer that leaves open whether the write was
+ * applied retries (see `toServerResult`), and any other refusal rejects. An `options.mutation` callback
+ * that throws is logged with `console.error`. The write is then refused, except when `readAck` or
+ * `readRevision` throws or reads no revision in a 2xx response: the server may have applied that write, so
+ * it is sent again under its `intent_id`. A rejection from `send` propagates, as a transport failure the coordinator requeues; so
  * does a 401: the server never evaluated the write, so it stays queued instead of being
  * reverted. The entity-specific routing/envelope lives in `options.mutation`; the mapping from HTTP
  * outcome to ServerResult is `toServerResult` above.
@@ -214,12 +221,11 @@ export function createHttpIntentSubmitPort<V extends object>(
       // A create intent POSTs the full entity: `entityId` is the client-assigned id so the
       // synced row reconciles to the same intent; `intent_id` keeps the replay idempotent.
       // Everything else is a field update PATCH against an existing entity.
-      const create = it.auditLabel === mutation.createAuditLabel;
+      const create = it.op === 'create';
       const change = it.change as Record<string, unknown>;
-      // Only `send` is transport. The adapter's callbacks run on this client, so one that
-      // throws (a path builder on a missing field, a reader on a 204/null body) throws the same way on
-      // every attempt: a malformed request or response, not "offline". It rejects the intent,
-      // recorded, instead of reaching the coordinator's requeue path and holding every later write.
+      // Only `send` is transport. A path builder that throws, on a missing field for example, does so
+      // before anything is sent and in the same way on every attempt. It rejects the intent, recorded,
+      // instead of reaching the coordinator's requeue path.
       let request: Parameters<MutationSender>[0] | undefined;
       try {
         if (create) {
@@ -236,7 +242,12 @@ export function createHttpIntentSubmitPort<V extends object>(
           };
         }
       } catch (error) {
-        reportAdapter(create ? 'createPath' : 'updatePath', it.auditLabel, error);
+        reportAdapter(
+          create ? 'createPath' : 'updatePath',
+          it.auditLabel,
+          'listed as refused',
+          error
+        );
         return { type: 'reject' };
       }
       if (request === undefined) return { type: 'reject' };
@@ -250,25 +261,37 @@ export function createHttpIntentSubmitPort<V extends object>(
       try {
         // Creates never carry expected_revision, so a 409 conflict cannot occur there.
         const result = toServerResult<V>(response, mutation, { allowConflict: !create });
-        if (!accepted || result.type !== 'reject') return result;
+        if (!accepted || result.type !== 'retry') return result;
         throw new Error(`no revision in a response of status ${response.status}`);
       } catch (error) {
-        reportAdapter(accepted ? 'readAck or readRevision' : 'readConflict', it.auditLabel, error);
-        return { type: 'reject' };
+        if (!accepted) {
+          reportAdapter('readConflict', it.auditLabel, 'listed as refused', error);
+          return { type: 'reject' };
+        }
+        // The server may have applied it, so it is not refused: a refused write that the user makes again
+        // has a new id, and the server would apply it twice.
+        reportAdapter('readAck or readRevision', it.auditLabel, 'sent again', error);
+        return retryOf(response);
       }
     },
   };
 }
 
 /**
- * Logs a failure of one of the application's `callbacks`: it lists as refused a write the server may
- * have accepted, and nothing else would say why. Without the write's change and the response's body.
+ * Logs a failure of one of the application's `callbacks` and what becomes of the write, since nothing else
+ * would say why. Without the write's change and the response's body.
  */
-function reportAdapter(callbacks: string, auditLabel: string, error: unknown): void {
+function reportAdapter(
+  callbacks: string,
+  auditLabel: string,
+  outcome: 'listed as refused' | 'sent again',
+  error: unknown
+): void {
   console.error(
-    '[submit] %s of the mutation adapter failed, so a %s write is listed as refused:',
+    '[submit] %s of the mutation adapter failed, so a %s write is %s:',
     callbacks,
     auditLabel,
+    outcome,
     error
   );
 }

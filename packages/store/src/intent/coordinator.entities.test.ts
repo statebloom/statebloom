@@ -15,6 +15,7 @@ const edit = (entity: string, id: string, change: Partial<Task>, ts = 1) => ({
   change,
   entityId: asEntityId(entity),
   entityTable: 'tasks' as const,
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
   ts,

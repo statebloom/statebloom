@@ -61,6 +61,7 @@ const create = (id: string, entityId: string, entityTable = 'tasks') => ({
   entityTable,
   entityId: asEntityId(entityId),
   change: { title: 'new', workspace_id: WS } as Partial<Item>,
+  op: 'create' as const,
   expectedRevision: 0,
   auditLabel: 'item.save',
   ts: 1,
@@ -230,6 +231,7 @@ describe.each([
         emitted = t.coordinator.emit({
           ...create(during, B, 'comments'),
           change: { title: 'edited' },
+          op: 'update',
           expectedRevision: 1,
           ts: 2,
         });
@@ -333,6 +335,7 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
     await t.coordinator.emit({
       ...create(INTENT_B, B, 'comments'),
       change: { title: 'edited' },
+      op: 'update',
       expectedRevision: 4,
     });
     const refused = new Error('refused');

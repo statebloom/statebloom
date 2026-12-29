@@ -12,6 +12,10 @@ import {
   PostgresQueryCompiler,
 } from 'kysely';
 
+/**
+ * A Kysely query builder for the queries of a projection. It compiles a query to SQL and parameters, for
+ * `engine.query`, and runs none itself. `DB` names the tables a query reads besides the overlay's.
+ */
 export function createQueryBuilder<DB>(): Kysely<DB> {
   return new Kysely<DB>({
     dialect: {

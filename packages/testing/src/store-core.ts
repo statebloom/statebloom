@@ -33,6 +33,7 @@ export interface StoreCoreSamples {
     readonly entityTable: string;
     readonly expectedRevision: number;
     readonly id: string;
+    readonly op: 'create' | 'update';
     readonly ts: number;
   };
   readonly projection: { readonly name: string; readonly params?: unknown };

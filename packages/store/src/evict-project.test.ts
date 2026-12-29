@@ -34,6 +34,7 @@ const edit = (id: string, entityId: string) => ({
   change: { title: 'mine' },
   entityId: asEntityId(entityId),
   entityTable: 'tasks' as const,
+  op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
   ts: 1,

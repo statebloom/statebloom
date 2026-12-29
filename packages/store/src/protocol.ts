@@ -3,7 +3,7 @@
 // control. Params and rows are type-erased (`unknown`) at the postMessage boundary; the typed seam
 // is the client's `source<Params, Row>(name)` and the registry's `get`/`register`.
 import type { ProjectId, WorkspaceId } from '@statebloom/core';
-import type { ProjectionDelta } from '@statebloom/boundaries';
+import type { IntentOp, ProjectionDelta } from '@statebloom/boundaries';
 import type { BootTiming } from './boot.js';
 import type { InspectionSnapshot } from './inspect.js';
 import type { IntentRetrying, SurfacedReject } from './intent/coordinator.js';
@@ -34,8 +34,10 @@ export interface WireNewIntent<Table extends string = string> {
   change: Record<string, unknown>;
   entityId: WireId;
   entityTable: Table;
+  /** 0 for a `create`, else the revision of the row the write was made on. */
   expectedRevision: number;
   id: string;
+  op: IntentOp;
   ts: number;
 }
 

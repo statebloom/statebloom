@@ -5,6 +5,10 @@ import * as kernel from './index.js';
 // Load the barrel's own source text (Vite `?raw`) so the guard can parse its declared type-only
 // exports: those vanish from the module object but still leak into the public `.d.ts`.
 import kernelSource from './index.ts?raw';
+import * as internalEntry from './internal.js';
+import internalSource from './internal.ts?raw';
+import * as workerEntry from './worker.js';
+import workerSource from './worker.ts?raw';
 
 // Fixtures for the structural-guard tests: a value export leaked through an intermediate re-export
 // hop, and a type-only export, neither of which the real `index.ts` imports. See
@@ -160,6 +164,37 @@ describe('@statebloom/store — generic core surface', () => {
     ];
     const present = forbiddenNames.filter((n) => n in kernel);
     expect(present).toEqual([]);
+  });
+
+  it('has a worker entry with what a store worker needs and nothing else', () => {
+    expect(Object.keys(workerEntry).sort()).toEqual([
+      'createQueryBuilder',
+      'createStoreCore',
+      'runStoreCore',
+    ]);
+    expect(collectTypeOnlyExportNames(workerSource).sort()).toEqual([
+      'PgliteEngine',
+      'ProjectRule',
+      'StoreAuth',
+      'StoreCore',
+      'StoreCoreOptions',
+      'StoreEvent',
+      'StoreRequest',
+      'StoreSession',
+      'StoreTable',
+      'StoreTables',
+    ]);
+  });
+
+  it('has every name on one entry', () => {
+    const names = [
+      ...Object.keys(kernel),
+      ...Object.keys(workerEntry),
+      ...Object.keys(internalEntry),
+      ...[kernelSource, workerSource, internalSource].flatMap(collectTypeOnlyExportNames),
+    ];
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    expect([workerSource, internalSource].flatMap(collectWildcardReexportSpecifiers)).toEqual([]);
   });
 
   // ── Structural export-surface guard ─────────────────────────────────────────────────────

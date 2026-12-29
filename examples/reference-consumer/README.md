@@ -40,21 +40,21 @@ empty and syncs again. `destroy()` closes it, at sign-out or when the user chang
 `evict(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
 writes and conflicts from the open store.
 
-## The two boundaries
+## The boundaries
 
-| File                    | Imports                                            | Role                                                                                                                                |
-| ----------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only**   | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                          |
-| `src/bookmark-rows.ts`  | `@statebloom/store` (types)                        | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.             |
-| `src/bookmark-store.ts` | `@statebloom/store` + `@statebloom/store/internal` | The store core: the projections, the table map and `createStoreCore`.                                                               |
-| `src/store.worker.ts`   | the same                                           | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                   |
-| `src/page.ts`           | `@statebloom/store`, `@statebloom/core`            | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
-| `src/in-process.ts`     | the same as the store                              | The page's handle and the worker's side in one process, for the tests that need no browser.                                         |
-| `src/fake-server.ts`    | `@statebloom/store` (types)                        | In-memory optimistic-lock + idempotent server (`MutationSender`).                                                                   |
-| `src/schema.ts`         | types only                                         | The consumer's own client DDL, its `bookmarks` table, and `entities`, the tables it writes to. The kernel creates `intents` itself. |
+| File                    | Imports                                          | Role                                                                                                                                |
+| ----------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only** | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                          |
+| `src/bookmark-rows.ts`  | `@statebloom/store` (types)                      | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.             |
+| `src/bookmark-store.ts` | `@statebloom/store` + `@statebloom/store/worker` | The store core: the projections, the table map and `createStoreCore`.                                                               |
+| `src/store.worker.ts`   | the same                                         | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                   |
+| `src/page.ts`           | `@statebloom/store`, `@statebloom/core`          | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
+| `src/in-process.ts`     | the same as the store                            | The page's handle and the worker's side in one process, for the tests that need no browser.                                         |
+| `src/fake-server.ts`    | `@statebloom/store` (types)                      | In-memory optimistic-lock + idempotent server (`MutationSender`).                                                                   |
+| `src/schema.ts`         | types only                                       | The consumer's own client DDL, its `bookmarks` table, and `entities`, the tables it writes to. The kernel creates `intents` itself. |
 
-`public-api-boundary.test.ts` checks that `bookmark-app.ts` never imports
-`@statebloom/store/internal` or any application package, so the app uses no kernel internals.
+`public-api-boundary.test.ts` checks that no module imports `@statebloom/store/internal` or any application
+package, so the app uses no kernel internals.
 
 `reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. Each has a store of its
 own, and a write in one reaches the other through the server. A second test stops the worker, renames a

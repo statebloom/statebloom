@@ -158,6 +158,7 @@ describe('a batch of 50,000 rows', () => {
         change: { title: 'mine' },
         entityId: 'old',
         entityTable: 'notes',
+        op: 'update',
         expectedRevision: 1,
         id: 'i1',
         ts: 1,
@@ -378,6 +379,7 @@ describe('every order the lanes allow', () => {
               : { title: 'mine' },
             entityId: asEntityId(op.entity),
             entityTable: 'notes',
+            op: op.isCreate ? 'create' : 'update',
             expectedRevision: op.isCreate ? 0 : 1,
             id: asIntentId(`write ${op.entity}`),
             ts: 1,
@@ -413,7 +415,7 @@ describe('every order the lanes allow', () => {
     // Without the confirmed edits of an entity that has no row. They show nothing. One is collected by
     // a delete that comes after it, and stays when the delete came first, as for a user who edits a row
     // another user has just deleted.
-    const isIdle = `status = 'confirmed' AND expected_revision > 0
+    const isIdle = `status = 'confirmed' AND op = 'update'
       AND NOT EXISTS (SELECT FROM notes WHERE notes.id = entity_id)`;
     const log = await engine.query<{ id: string; status: string }>(
       `SELECT id, status, expected_revision, server_revision FROM intents
