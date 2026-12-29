@@ -173,7 +173,11 @@ export function createScrollPosition(
     if (!isOwn() || container.scrollTop !== top) return;
     const loose = slack() > 0;
     if (loose) setSpacer(Math.min(extent, SPACER_LIMIT));
-    if (loose || Math.abs(topAt(offset) - top) >= 1) align();
+    if (!loose && Math.abs(topAt(offset) - top) < 1) return;
+    align();
+    // The rows moved with `scrollTop` and are back in place only once they are laid out. Until then Firefox
+    // looks for what is under the mouse among the moved rows, and a click that begins or ends there is lost.
+    container.getBoundingClientRect();
   };
   const waitForQuiet = (): void => {
     clearTimeout(timer);

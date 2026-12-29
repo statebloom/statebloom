@@ -1200,7 +1200,8 @@ After steps the scrollbar is not where the position maps to. `scrollTop` and `sh
 when nothing has scrolled for 120 ms and no finger is down, which moves no row. A write during a scroll
 would end the momentum of a finger. The first and last 1,000,000 px map one to one, so the wheel reaches
 both ends without a correction. A press compares the list's position and not `scrollTop`, so a correction
-does not cancel a tap.
+does not cancel a tap. The rows are laid out in the same task as the write: until they are, Firefox finds
+what is under the mouse at the new `scrollTop` among rows still drawn for the old one, and the click is lost.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.

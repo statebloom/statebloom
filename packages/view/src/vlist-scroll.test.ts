@@ -344,6 +344,19 @@ describe('a grid of 5,000,000 rows', () => {
     expectPlace(element, before);
   });
 
+  // The checkbox gets focus after the press, and the release follows within the same frame.
+  it('ticks a checkbox when its position is corrected between the press and the release', async () => {
+    const element = await table();
+    const grid = gridOf(element);
+    await drift(grid);
+    const { scrollTop } = grid;
+    const rank = COUNT / 2 + 20;
+    grid.addEventListener('focusin', () => vi.advanceTimersByTime(1000), { once: true });
+    await userEvent.click(page.elementLocator(rowOf(element, rank).querySelector('input')!));
+    expect(Math.abs(grid.scrollTop - scrollTop)).toBeGreaterThan(500);
+    expect(element.selection).toEqual([`t${rank}`]);
+  });
+
   it('goes to a row at once in a container that scrolls smoothly', async () => {
     const element = await table();
     gridOf(element).style.scrollBehavior = 'smooth';
