@@ -16,7 +16,7 @@ been made yet, so there are no results here.
 | `solid`           | Vite, Solid 2, its router                       | the skills in the `solid-js` package              |
 
 In React, Lit and Solid, `npm run verify` is the type check and the production build. The versions are pinned in
-`arms/*/starter/package.json`; the CLI of shadcn/ui, which is pinned too, fetches its components when a starter is
+`arms/*/package.json`; the CLI of shadcn/ui, which is pinned too, fetches its components when a starter is
 prepared.
 
 Each arm gets four tasks, in `tasks/`: a form with errors from the server (`form`), a list to reorder (`list`), pages

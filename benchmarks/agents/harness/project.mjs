@@ -58,6 +58,12 @@ function npmInstall(dir) {
   }
 }
 
+/** Copies a starter with its package.json, which is beside it so that it is that of the reference solutions too. */
+async function copyStarter(starter, dir) {
+  await cp(starter, dir, { recursive: true });
+  await cp(join(starter, '../package.json'), join(dir, 'package.json'));
+}
+
 async function addDependencies(dir, dependencies) {
   const path = join(dir, 'package.json');
   const manifest = JSON.parse(await readFile(path, 'utf8'));
@@ -75,7 +81,7 @@ const PREPARE = {
   },
   async 'react-app'(dir, starter) {
     await assertBuilt();
-    await cp(starter, dir, { recursive: true });
+    await copyStarter(starter, dir);
     const packs = join(STARTERS_DIR, 'packs');
     await mkdir(packs, { recursive: true });
     await pinTarballsViaOverrides(dir, await packPackages(packs));
@@ -83,7 +89,7 @@ const PREPARE = {
     await installSkill(dir, '@statebloom/view/skills');
   },
   async react(dir, starter) {
-    await cp(starter, dir, { recursive: true });
+    await copyStarter(starter, dir);
     npmInstall(dir);
     const shadcn = (...args) => runInherit('npx', ['--yes', SHADCN, ...args], dir);
     shadcn(
@@ -100,12 +106,12 @@ const PREPARE = {
     shadcn('add', '--yes', ...SHADCN_COMPONENTS);
   },
   async lit(dir, starter) {
-    await cp(starter, dir, { recursive: true });
+    await copyStarter(starter, dir);
     npmInstall(dir);
     await installSkill(dir, '@awesome.me/webawesome/dist/skills');
   },
   async solid(dir, starter) {
-    await cp(starter, dir, { recursive: true });
+    await copyStarter(starter, dir);
     npmInstall(dir);
     await installSkill(dir, 'solid-js/skills');
   },
