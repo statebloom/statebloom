@@ -33,7 +33,7 @@ import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 export type ErrorStateLayout = 'banner' | 'page';
 
 /** Detail of the `action-activate` event of `<sb-error-state>`. */
-export interface ErrorStateActionDetail {
+export interface ErrorStateActionActivateDetail {
   /** Which button was activated: `actionLabel` is `'primary'`, `secondaryActionLabel` is
    * `'secondary'`. */
   readonly action: 'primary' | 'secondary';
@@ -51,7 +51,7 @@ export const errorStateDeclaration = /* @__PURE__ */ declareElement({
   display: 'sb:contents',
   events: {
     /** The user activated a recovery button. It does not fire while that action is pending. */
-    'action-activate': eventType<ErrorStateActionDetail>(),
+    'action-activate': eventType<ErrorStateActionActivateDetail>(),
   },
   props: {
     /** What went wrong. An attribute takes text; the property also takes a template or a DOM
@@ -88,7 +88,7 @@ export interface ErrorStateOptions extends Omit<
   readonly class?: string | undefined;
   /** Called when the user activates a recovery button, with the native click. */
   readonly onActionActivate?:
-    | ((detail: ErrorStateActionDetail, event: MouseEvent) => void)
+    | ((detail: ErrorStateActionActivateDetail, event: MouseEvent) => void)
     | undefined;
 }
 
@@ -113,7 +113,7 @@ export function errorStateClass(options: Pick<ErrorStateOptions, 'class' | 'layo
 /** Render one recovery button of the given emphasis, or nothing without a label. */
 function errorStateActionButton(
   options: ErrorStateOptions,
-  action: ErrorStateActionDetail['action']
+  action: ErrorStateActionActivateDetail['action']
 ): TemplateResult | typeof nothing {
   const primary = action === 'primary';
   const label = primary ? options.actionLabel : options.secondaryActionLabel;
@@ -184,7 +184,7 @@ export class ErrorStateElement extends /* @__PURE__ */ declaredElement(errorStat
     });
   }
 
-  readonly #activate = (detail: ErrorStateActionDetail): void => {
+  readonly #activate = (detail: ErrorStateActionActivateDetail): void => {
     this.emit('action-activate', detail);
   };
 }
@@ -204,7 +204,7 @@ export function defineErrorState(tag: `${string}-${string}` = resolveTag('error-
 // The default-prefix tag (see `avatar.ts`).
 declare global {
   interface HTMLElementEventMap {
-    'action-activate': CustomEvent<ErrorStateActionDetail>;
+    'action-activate': CustomEvent<ErrorStateActionActivateDetail>;
   }
   interface HTMLElementTagNameMap {
     'sb-error-state': ErrorStateElement;

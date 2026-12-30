@@ -124,7 +124,7 @@ export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement
           // Not a copy, which would read the live `messages` once.
           Object.assign(options, {
             caption: this.caption ?? '',
-            onSort: (columnKey: string, direction: SortDirection | 'none') => {
+            onSortChange: (columnKey: string, direction: SortDirection | 'none') => {
               this.sort = direction === 'none' ? null : { columnKey, direction };
               this.emit('sort-change', { columnKey, direction });
             },

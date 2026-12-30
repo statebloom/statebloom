@@ -138,7 +138,7 @@ export const section: GallerySection = {
         ],
         container,
         multiselectable: true,
-        onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
+        onRowActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onEditCommit: ({ columnKey, rank, row, value }) => {
           const next = { ...row, [columnKey]: value } as Task;
           rows[rank] = next;

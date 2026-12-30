@@ -1,5 +1,5 @@
 // Segmented Control: class strings for `@statebloom/view`'s headless `toggle-group.ts`, whose
-// `type="single"` (one pressed toggle, deselectable) already is segmented-control behaviour.
+// A `<sb-toggle-group>` without `multiple` (one pressed toggle, deselectable) already is segmented-control behaviour.
 // `segmentedControlClass()` styles the Root track and `segmentedItemClass()` each `<sb-toggle>`; a
 // consumer applies them through `class`. Same shape as `radio-card.ts`; `toggle-group.ts` does not
 // change. Design reasoning: packages/ui/DESIGN.md, "segmented-control.ts".
@@ -46,7 +46,7 @@ export interface SegmentedItemOptions {
 }
 
 /**
- * Track/layout classes for the `<sb-toggle-group type="single">` Root when its children use
+ * Track/layout classes for the `<sb-toggle-group>` Root when its children use
  * {@link segmentedItemClass}. A muted, padded, rounded strip that wraps rather than overflows or
  * clips at narrow widths (SC 1.4.10); see this file's header on fixed height and reflow.
  */
@@ -64,7 +64,7 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  * no change and for the forced-colors/disabled/reflow decisions.
  *
  * ```ts
- * html`<sb-toggle-group class=${segmentedControlClass()} type="single" value="day">
+ * html`<sb-toggle-group class=${segmentedControlClass()} value="day">
  *   <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
  *   <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
  * </sb-toggle-group>`

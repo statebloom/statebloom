@@ -1092,7 +1092,7 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
     <code>grid-key-handler</code>, times the synchronous key handler of a
     <code>createVirtualList</code> or <code>createTable</code> grid and stops before the browser
     paints; <code>observeInputLatency()</code> measures input to paint. The gate never throws in any
-    mode: its time includes your <code>onActivate</code>, <code>onSelect</code>,
+    mode: its time includes your <code>onRowActivate</code>, <code>onCursorChange</code>,
     <code>onSelectionChange</code> and <code>onPreview</code> callbacks, so a development build
     prints the first overrun of each list as a <code>console.warn</code> instead.
   </p>

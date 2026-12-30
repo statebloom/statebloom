@@ -54,10 +54,10 @@ export interface FormErrorSummaryOptions {
    * caller unconditionally include `formErrorSummary({ errors: this.fieldErrorEntries()... })` in a
    * template without a separate presence check. */
   readonly errors: ReadonlyArray<FormErrorSummaryEntry>;
+  /** Neutral heading above the list. Default: the `title` message, "Please review the following". */
+  readonly heading?: string | undefined;
   /** The container's `id` — lets a form's submit handler `querySelector` + `.focus()` it directly. */
   readonly id?: string | undefined;
-  /** Neutral heading above the list. Default: the `title` message, "Please review the following". */
-  readonly title?: string | undefined;
 }
 
 const formErrorSummaryText: MessageSource<FormErrorSummaryMessages> = /* @__PURE__ */ messageSource(
@@ -84,7 +84,7 @@ const formErrorSummaryText: MessageSource<FormErrorSummaryMessages> = /* @__PURE
 export function formErrorSummary(
   options: FormErrorSummaryOptions
 ): TemplateResult | typeof nothing {
-  const { class: extra, errors, id, title } = options;
+  const { class: extra, errors, heading, id } = options;
   if (errors.length === 0) {
     return nothing;
   }
@@ -95,7 +95,7 @@ export function formErrorSummary(
       role="alert"
       tabindex="-1"
     >
-      <p class="sb:font-medium">${title ?? formErrorSummaryText.read().title}</p>
+      <p class="sb:font-medium">${heading ?? formErrorSummaryText.read().title}</p>
       <ul class="sb:list-disc sb:space-y-1 sb:ps-5 sb:last:my-0">
         ${errors.map(
           (entry) => html`

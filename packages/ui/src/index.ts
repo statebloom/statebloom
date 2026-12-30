@@ -69,8 +69,8 @@ export * from './checkbox-group.js';
 // has no primitive attribute).
 export * from './radio-card.js';
 // `segmentedControlClass()`/`segmentedItemClass()`: pure class-string functions that compose
-// `@statebloom/view`'s headless `toggle-group.js` (`type="single"`) into a Segmented Control visual
-// variant without any change to that primitive (its `type="single"` mode is deselectable, which is
+// `@statebloom/view`'s headless `toggle-group.js` (one pressed toggle) into a Segmented Control visual
+// variant without any change to that primitive (without `multiple` it is deselectable, which is
 // the segmented-control behavior; see `segmented-control.ts`'s file header).
 export * from './segmented-control.js';
 // `accordionClass()` and its part functions: pure class-string functions for `@statebloom/view`'s

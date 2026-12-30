@@ -56,7 +56,7 @@ it('renders a form control that asks for the label outside it', async () => {
 
 it('keeps the states of an element that has them', () => {
   const toggle = show<ToggleElement>(
-    '<sb-toggle-group type="single" value="a" aria-label="View"><sb-toggle value="a">A</sb-toggle></sb-toggle-group>',
+    '<sb-toggle-group value="a" aria-label="View"><sb-toggle value="a">A</sb-toggle></sb-toggle-group>',
     'sb-toggle'
   );
   expect(toggle.getAttribute('aria-checked') ?? toggle.getAttribute('aria-pressed')).toBe('true');

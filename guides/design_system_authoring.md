@@ -289,7 +289,7 @@ a layering check keeps app packages out), the same shape as every other primitiv
 **Error summary: the second error channel.** `FormAssociatedElement.applyValidationIssues`
 maps every Zod issue to its field, not just the first (`fieldError(field)`/`isFieldInvalid` read them
 one at a time). `fieldErrorEntries()` (protected) is the flat-array view of that same map, and
-`formErrorSummary({ errors, id?, title? })` (`form-error-summary.ts`) is what turns it into one
+`formErrorSummary({ errors, id?, heading? })` (`form-error-summary.ts`) is what turns it into one
 `role="alert"` list a keyboard/screen-reader user can act on immediately, instead of hunting field by
 field:
 
@@ -305,7 +305,7 @@ protected template() {
           message,
         })),
       })}
-      ${field({ id: 'task-form-title', label: 'Title', error: this.fieldError('title') }, ...)}
+      ${field({ id: 'task-form-title', label: 'Title', errorMessage: this.fieldError('title') }, ...)}
       ...
     </form>
   `;
@@ -357,7 +357,7 @@ fieldArray({
 ```
 
 The row's `id`/`name` must be derived from its current `index` (`checklist-item-${index}` above); that
-is what keeps each row's `field()` (its help/error ids, its `aria-describedby` chain) uniquely
+is what keeps each row's `field()` (its hint/error ids, its `aria-describedby` chain) uniquely
 addressable as rows are added and removed. Keyboard access to Add/Remove needs no extra wiring: they are
 real `<button type="button">` elements, so Tab order and activation come free from the browser. Focus
 follows the list: after Remove, focus moves to the Remove button of the row that took the removed
@@ -376,12 +376,12 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 - **`hint`**: persistent help text, always visible regardless of `invalid`. Renders as its own `<p>`
   directly below the `<input>`, above any `errorMessage` `<p>`: same relative order `field()` already
-  uses for `help`/`error`.
+  uses for `hint`/`errorMessage`.
 - **Composed `aria-describedby`**: `composeDescribedBy(...ids)` (`@statebloom/ui`'s `aria.ts`, exported
   from the package barrel) filters absent candidates and joins the rest with a space, **preserving
   caller order**, returning `undefined` (never `''`) when nothing survives. `input.ts` calls it with
   the hint id first and the error id second, the same ordering convention
-  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (help before error):
+  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (hint before error):
   the hint explains the constraint, the error reports the current violation of it. Neither source ever
   silently replaces the other, both render, and both ids are chained. Reuse this helper for any primitive
   with the same hint+error shape (textarea, input-group) rather than re-deriving it per control.

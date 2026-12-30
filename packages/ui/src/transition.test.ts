@@ -25,7 +25,7 @@ it('an upgrade of markup on the page starts no transition, and a later change do
     <sb-radio-group value="a" aria-label="Plan">
       <sb-radio class="${radioCardClass()}" value="a">A</sb-radio>
     </sb-radio-group>
-    <sb-toggle-group type="single" value="a" aria-label="Range">
+    <sb-toggle-group value="a" aria-label="Range">
       <sb-toggle class="${segmentedItemClass()}" value="a">A</sb-toggle>
     </sb-toggle-group>`;
   await frame();

@@ -3,7 +3,7 @@
 // registration side-effect (which would defeat tree-shaking): callers invoke {@link definePopover}
 // explicitly. `show()` and `close()` open and dismiss it from code.
 import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
-import { AnchorController, type Placement } from '../anchor-controller.js';
+import { AnchorController } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
@@ -49,12 +49,8 @@ const HASPOPUP_BY_ROLE: Readonly<Record<string, string>> = {
   tree: 'tree',
 };
 
-/** Map the trigger-relative `align` to a floating-ui bottom placement (D6). */
-const PLACEMENT_BY_ALIGN: Record<'center' | 'end' | 'start', Placement> = {
-  center: 'bottom',
-  end: 'bottom-end',
-  start: 'bottom-start',
-};
+/** Where `sb-popover` can put its content, below the trigger (D6). */
+const PLACEMENTS = ['bottom', 'bottom-end', 'bottom-start'] as const;
 
 /**
  * Headless non-modal popover. A behavioral custom element wrapping light-DOM children: a
@@ -73,8 +69,8 @@ const PLACEMENT_BY_ALIGN: Record<'center' | 'end' | 'start', Placement> = {
  *
  * Consumers render the children declaratively; this element wires the behavior on connect.
  *
- * The `align` attribute (`center`, `end` or `start`) says where, relative to the trigger, the content is
- * aligned. An absent or invalid value is `center`, and a change moves open content.
+ * The `placement` attribute (`bottom`, `bottom-end` or `bottom-start`) says where, relative to the
+ * trigger, the content is put. An absent or invalid value is `bottom`, and a change moves open content.
  */
 export class PopoverElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
@@ -89,40 +85,40 @@ export class PopoverElement extends HTMLElementBase {
   // close/disconnect → `stop()`).
   private readonly anchor = new AnchorController(null, {
     floating: () => this.content,
-    placement: () => PLACEMENT_BY_ALIGN[this.align],
+    placement: () => this.placement,
     reference: () => this.trigger,
   });
 
   // Behind an accessor, which Svelte needs to write a property of a custom element.
-  #align: 'center' | 'end' | 'start' = 'center';
+  #placement: (typeof PLACEMENTS)[number] = 'bottom';
 
-  /** Where, relative to the trigger, the content is aligned. `center` for no value or an invalid
-   * one. A write moves open content. Not reflected. */
-  public get align(): 'center' | 'end' | 'start' {
-    return this.#align;
+  /** Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A
+   * write moves open content. Not reflected. */
+  public get placement(): 'bottom' | 'bottom-end' | 'bottom-start' {
+    return this.#placement;
   }
 
-  public set align(next: 'center' | 'end' | 'start') {
+  public set placement(next: 'bottom' | 'bottom-end' | 'bottom-start') {
     // `''` is how a framework clears a property.
-    this.#alignTo(next || undefined);
+    this.#placeAt(next || undefined);
   }
 
   public static get observedAttributes(): readonly string[] {
-    return ['align'];
+    return ['placement'];
   }
 
-  // The field, and no accessor: before the upgrade is done, an own `align` still shadows it.
+  // The field, and no accessor: before the upgrade is done, an own `placement` still shadows it.
   public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
-    this.#alignTo(value);
+    this.#placeAt(value);
   }
 
-  #alignTo(value: unknown): void {
-    this.#align = choiceValue(this, 'align', value, ['center', 'end', 'start'], 'center');
+  #placeAt(value: unknown): void {
+    this.#placement = choiceValue(this, 'placement', value, PLACEMENTS, 'bottom');
     if (this.anchor.active) this.anchor.start();
   }
 
   public connectedCallback(): void {
-    upgradeProperties(this, ['align']);
+    upgradeProperties(this, ['placement']);
     this.trigger = this.querySelector<HTMLElement>('[data-popover-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-popover-content]');
     if (!this.trigger || !this.content) {

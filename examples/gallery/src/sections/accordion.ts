@@ -84,19 +84,17 @@ export const section: GallerySection = {
     return html`<div class="sb-grid">
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single (one item always open)</h3>
-        <sb-accordion class=${accordionClass()} type="single" value="shipping">
+        <sb-accordion class=${accordionClass()} value="shipping">
           ${items(ENTRIES, ['shipping'])}
         </sb-accordion>
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single, collapsible</h3>
-        <sb-accordion class=${accordionClass()} type="single" collapsible>
-          ${items(ENTRIES)}
-        </sb-accordion>
+        <sb-accordion class=${accordionClass()} collapsible> ${items(ENTRIES)} </sb-accordion>
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Multiple, with a disabled item</h3>
-        <sb-accordion class=${accordionClass()} type="multiple" value="shipping,returns">
+        <sb-accordion class=${accordionClass()} multiple value="shipping,returns">
           ${items([...ENTRIES, DISABLED_ENTRY], ['shipping', 'returns'])}
         </sb-accordion>
       </div>

@@ -969,7 +969,7 @@ width and need no height.
 
 ## segmented-control.ts
 
-`toggle-group.ts`'s header notes that `type="single"` behaves like a radio group except that it is
+`toggle-group.ts`'s header notes that a group without `multiple` behaves like a radio group except that it is
 deselectable: pressing the pressed toggle clears it to `null`. That is a segmented control's
 semantics, so there is no behaviour to add, and the module applies `radio-card.ts`'s reasoning to a
 different headless primitive: `ToggleGroupElement` and `ToggleElement` render nothing, the primitive

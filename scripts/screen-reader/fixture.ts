@@ -141,11 +141,7 @@ const CASES: Record<string, () => TemplateResult> = {
     defineToggleGroup();
     const item = (value: string, label: string): TemplateResult =>
       html`<sb-toggle class=${segmentedItemClass()} value=${value}>${label}</sb-toggle>`;
-    return html`<sb-toggle-group
-      aria-label="Formatting"
-      class=${segmentedControlClass()}
-      type="multiple"
-    >
+    return html`<sb-toggle-group aria-label="Formatting" class=${segmentedControlClass()} multiple>
       <div role="group" aria-label="Weight">${item('bold', 'Bold')} ${item('light', 'Light')}</div>
       <div role="group" aria-label="Slant">${item('italic', 'Italic')}</div>
     </sb-toggle-group>`;

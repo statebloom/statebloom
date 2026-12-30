@@ -110,7 +110,7 @@ export function accordionHeadingClass(options: AccordionHeadingClassOptions = {}
  * forced-colors, disabled and motion decisions.
  *
  * ```ts
- * html`<sb-accordion class=${accordionClass()} type="single" collapsible>
+ * html`<sb-accordion class=${accordionClass()} collapsible>
  *   <sb-accordion-item class=${accordionItemClass()} value="shipping">
  *     <h3 class=${accordionHeadingClass()}>
  *       <sb-accordion-trigger class=${accordionTriggerClass()}>Shipping</sb-accordion-trigger>

@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 function mount(
-  opts: { onActivate?: (row: Row | null) => void; rowId?: (row: Row) => string } = {}
+  opts: { onRowActivate?: (row: Row | null) => void; rowId?: (row: Row) => string } = {}
 ) {
   container = document.createElement('div');
   document.body.append(container);
@@ -74,7 +74,7 @@ function mount(
     viewportHeight: 100,
     overscan: 0,
     ...(opts.rowId ? { rowId: opts.rowId } : {}),
-    ...(opts.onActivate ? { onActivate: (_rank, row) => opts.onActivate?.(row) } : {}),
+    ...(opts.onRowActivate ? { onRowActivate: (_rank, row) => opts.onRowActivate?.(row) } : {}),
   });
   return currentList;
 }
@@ -189,7 +189,7 @@ describe('VirtualList — re-rank animation', () => {
   it('a click mid re-rank animation activates the row under the pointer', () => {
     stubStartViewTransition();
     const activated: string[] = [];
-    const list = mount({ rowId: byId, onActivate: (row) => activated.push(row?.id ?? 'null') });
+    const list = mount({ rowId: byId, onRowActivate: (row) => activated.push(row?.id ?? 'null') });
     list.apply(reset([A, B, C]));
 
     list.apply(reorder([C, A, B]));

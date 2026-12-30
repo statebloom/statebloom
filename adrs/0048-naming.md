@@ -141,6 +141,22 @@ spelling (`HTMLElementBase`), and a constant is in capitals throughout. The bran
 `RouteObject`, `RouteMatch`, `Location`, `To`, `matchRoutes`, `parsePath` and `createPath`.
 `@statebloom/testing` has `cleanup` from Testing Library.
 
+**An option or callback that means the same has one spelling** (#836), on every element and factory that
+has it:
+
+| What it says         | Spelling                                                              |
+| -------------------- | --------------------------------------------------------------------- |
+| One or many          | boolean `multiple`, as in HTML, Base UI and Ark UI                    |
+| Accessible name      | `label`                                                               |
+| Text under a field   | `hint`                                                                |
+| Error text           | `errorMessage`, the attribute `error-message`                         |
+| Heading text         | `heading`                                                             |
+| Where a popup sits   | `placement`, with values such as `bottom-start`                       |
+| Callback of an event | `on` and the event: `onRowActivate`, `onCursorChange`, `onSortChange` |
+
+`type` stays the control type, as in HTML. `multiselectable` on the table and the virtual list mirrors
+`aria-multiselectable`. Rejected: Radix's `type="single|multiple"`, which gives `type` a second meaning.
+
 ### 2. Elements
 
 The tag, its attributes, its events and its factory follow ADR-0041, and its hooks follow ADR-0008. This is the

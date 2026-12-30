@@ -549,10 +549,10 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
         return messages();
       },
       multiselectable,
-      onActivate: (rank, row) =>
+      onRowActivate: (rank, row) =>
         host.emit('row-activate', { rank, row } satisfies RowActivateDetail<Row>),
       onEditCommit: (commit) => host.emit('edit-commit', commit satisfies EditCommitDetail<Row>),
-      onSelect: (rank, row) =>
+      onCursorChange: (rank, row) =>
         host.emit('cursor-change', { rank, row } satisfies CursorChangeDetail<Row>),
       onSelectionChange: (ranks, rows, ids = [], all, pending) => {
         if (this.#replacesSelection) return;

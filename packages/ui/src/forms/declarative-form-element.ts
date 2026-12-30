@@ -81,6 +81,14 @@ const declarativeFormText: MessageSource<DeclarativeFormMessages & FormMessages>
 type DraftValue = boolean | string | string[];
 type DeclarativeDraft = Record<string, DraftValue>;
 
+/** Detail of the `draft-change` event of `<sb-declarative-form>`: the value of each field. */
+export type DeclarativeFormDraftChangeDetail = Readonly<DeclarativeDraft>;
+
+/** Detail of the `loading-change` event of `<sb-declarative-form>`. */
+export interface DeclarativeFormLoadingChangeDetail {
+  readonly loading: boolean;
+}
+
 function sameDraftValue(a: DraftValue | undefined, b: DraftValue | undefined): boolean {
   return Array.isArray(a) && Array.isArray(b)
     ? a.length === b.length && a.every((item, index) => item === b[index])
@@ -241,11 +249,11 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
   },
   events: {
     /** The user edited a field, or a reset or the browser replaced the values. */
-    'draft-change': eventType<Readonly<DeclarativeDraft>>(),
+    'draft-change': eventType<DeclarativeFormDraftChangeDetail>(),
     /** The user pressed Cancel. */
     'form-cancel': eventType(),
     /** The form became busy with a commit, or stopped being busy. A button outside the form reads it. */
-    'loading-change': eventType<{ readonly loading: boolean }>(),
+    'loading-change': eventType<DeclarativeFormLoadingChangeDetail>(),
   },
   required: ['submitLabel', 'fields', 'initialValues', 'parse', 'commit'],
   messages: declarativeFormText,

@@ -2489,8 +2489,8 @@ markup.
   panel on Escape, on a press outside it, when focus moves from the trigger or the panel to anything
   outside both (Tab past the panel's last control), and on a second click of the trigger, and has no
   close method: a close button inside the panel
-  clicks the trigger, then focuses it. `align="start"`, `"center"` (the default) or `"end"` lines
-  the panel up with the trigger. The trigger has `data-state="open"` or `"closed"`, which
+  clicks the trigger, then focuses it. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
+  puts the panel below the trigger. The trigger has `data-state="open"` or `"closed"`, which
   `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps
   its own look (a `button()` or `buttonClass()` button) and, when it shows only an icon, its own

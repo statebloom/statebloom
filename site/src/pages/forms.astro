@@ -1,7 +1,7 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Forms: field() for a labelled control with its help and error, formValue() for a form control
+// Forms: field() for a labelled control with its hint and error, formValue() for a form control
 // written with defineView, and FormAssociatedElement for an element that is a whole form. The rating
 // sample is a region of star-rating.ts beside the file below and runs as a row of
 // packages/ui/src/form-control.conformance.test.ts. The field sample is a docgen-example region of
@@ -20,7 +20,7 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
 ---
 <DocsLayout
   title="Forms"
-  description="Label a control and connect its help and error text with field(), and write a form control of your own with defineView and formValue()."
+  description="Label a control and connect its hint and error text with field(), and write a form control of your own with defineView and formValue()."
 >
   <h1>Forms</h1>
 
@@ -67,10 +67,10 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
   <h2 id="field">A labelled field with <code>field()</code></h2>
 
   <p>
-    <code>field(options, control)</code> renders a label, your control, a help text and an error,
-    and connects them: the label's <code>for</code> matches the control's <code>id</code>, the help
+    <code>field(options, control)</code> renders a label, your control, a hint and an error,
+    and connects them: the label's <code>for</code> matches the control's <code>id</code>, the hint
     and error ids go into <code>aria-describedby</code>, and <code>aria-invalid</code> follows the
-    error. <code>required: true</code> marks the label with a <code>*</code> and sets
+    <code>errorMessage</code>. <code>required: true</code> marks the label with a <code>*</code> and sets
     <code>ariaRequired</code>, which the control applies as <code>aria-required</code>. It keeps no state. The second argument is a function that receives the ids and ARIA values
     and returns the control, so the control cannot get out of step with the text around it. The
     error is rendered with <code>role="alert"</code> when it is set.

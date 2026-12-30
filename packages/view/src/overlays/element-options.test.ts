@@ -93,12 +93,12 @@ describe('placement and align', () => {
     el.show();
     const content = el.lastElementChild!;
     await placedAt(content, 'bottom');
-    el.setAttribute('align', 'start');
+    el.setAttribute('placement', 'bottom-start');
     await placedAt(content, 'bottom-start');
-    el.align = 'end';
+    el.placement = 'bottom-end';
     await placedAt(content, 'bottom-end');
-    el.removeAttribute('align');
-    expect(el.align).toBe('center');
+    el.removeAttribute('placement');
+    expect(el.placement).toBe('bottom');
   });
 
   it('keeps a property written before the upgrade over the attribute', () => {
@@ -146,8 +146,6 @@ describe('sb-resizable step button labels', () => {
 
 describe('a value a compound element cannot use', () => {
   it.each([
-    ['sb-accordion', 'type', 'many', 'single'],
-    ['sb-toggle-group', 'type', '', 'single'],
     ['sb-toggle-group', 'orientation', 'up', 'horizontal'],
     ['sb-resizable', 'orientation', 'up', 'vertical'],
     ['sb-resizable', 'min', '20%', 10],
@@ -156,7 +154,7 @@ describe('a value a compound element cannot use', () => {
     ['sb-menu', 'placement', 'up', 'bottom-start'],
     ['sb-context-menu', 'placement', 'up', 'bottom-start'],
     ['sb-tooltip', 'placement', 'up', 'top'],
-    ['sb-popover', 'align', 'middle', 'center'],
+    ['sb-popover', 'placement', 'middle', 'bottom'],
     ['sb-toaster', 'duration', 'never', 5000],
   ] as const)('%s reports %s="%s" once and uses the default', (tag, name, value, fallback) => {
     const { events, stop } = capture();
@@ -181,10 +179,10 @@ describe('a value a compound element cannot use', () => {
 
 describe('a property HTML does not reflect', () => {
   it.each([
-    ['sb-accordion', 'type', 'multiple'],
+    ['sb-accordion', 'multiple', true],
     ['sb-accordion', 'collapsible', true],
     ['sb-accordion-item', 'value', 'a'],
-    ['sb-toggle-group', 'type', 'multiple'],
+    ['sb-toggle-group', 'multiple', true],
     ['sb-toggle-group', 'orientation', 'vertical'],
     ['sb-toggle', 'value', 'a'],
     ['sb-resizable', 'min', 20],

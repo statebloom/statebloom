@@ -9,7 +9,7 @@ beforeAll(() => defineToggleGroup());
 afterEach(() => document.body.replaceChildren());
 
 function mount() {
-  document.body.innerHTML = `<sb-toggle-group aria-label="Range" type="single">
+  document.body.innerHTML = `<sb-toggle-group aria-label="Range">
     <sb-toggle value="day">Day</sb-toggle><sb-toggle value="week">Week</sb-toggle><sb-toggle value="month">Month</sb-toggle>
   </sb-toggle-group>`;
   return [...document.querySelectorAll<HTMLElement>('sb-toggle')];

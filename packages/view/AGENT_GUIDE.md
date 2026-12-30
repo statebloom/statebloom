@@ -36,7 +36,7 @@ form and judges no name. Check the rest yourself, keyboard and focus in a real b
   cannot wait. Do not insert your own `aria-live` element together with its text: it is often not
   read.
 - **Text alternatives.** Every `<img>` has `alt`: what it conveys, or `alt=""` for decoration. `icon()`
-  is hidden from screen readers unless you pass `ariaLabel`; an icon-only button needs a name. A
+  is hidden from screen readers unless you pass `label`; an icon-only button needs a name. A
   chart or canvas has a text equivalent, video has captions and audio a transcript.
 
 ---

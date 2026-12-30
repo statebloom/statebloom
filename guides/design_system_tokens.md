@@ -432,7 +432,7 @@ They are names for classes that exist, with no tokens of their own.
 | Role    | Classes                                              | Use                         |
 | ------- | ---------------------------------------------------- | --------------------------- |
 | `label` | `text-sm font-semibold`                              | Form field labels           |
-| `help`  | `text-xs` + `text-text-muted`                        | Field help/description text |
+| `hint`  | `text-xs` + `text-text-muted`                        | Field hint text             |
 | `error` | `text-xs font-medium` + `text-destructive-soft-text` | Field validation error text |
 | `title` | `text-base font-semibold`                            | Card title                  |
 | `body`  | `text-sm` + `text-text-muted`                        | Card body text              |

@@ -6,7 +6,8 @@
       "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
       "attributes": [
         {
-          "name": "type"
+          "name": "multiple",
+          "valueSet": "v"
         },
         {
           "name": "collapsible",
@@ -241,7 +242,7 @@
       "description": "Default tag registered by `definePopover()`. The tag is configurable — pass a different value to the factory to override it.",
       "attributes": [
         {
-          "name": "align"
+          "name": "placement"
         }
       ]
     },
@@ -440,7 +441,8 @@
       "description": "Default tag registered by `defineToggleGroup()`. The tag is configurable — pass a different value to the factory to override it.",
       "attributes": [
         {
-          "name": "type"
+          "name": "multiple",
+          "valueSet": "v"
         },
         {
           "name": "value"

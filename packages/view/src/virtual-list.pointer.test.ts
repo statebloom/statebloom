@@ -74,7 +74,7 @@ afterEach(() => {
 describe('VirtualList — a press ignores non-primary and off-row clicks', () => {
   it('a right-click (button !== 0) does not move the cursor, collapse selection, or activate', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     list.toggleSelection(1);
     list.toggleSelection(2);
@@ -90,7 +90,7 @@ describe('VirtualList — a press ignores non-primary and off-row clicks', () =>
   it('a click in the empty space below the last row does not activate the last row', () => {
     const activates: number[] = [];
     // Viewport (200) taller than the 3 rows' total content height (60), leaving empty space below.
-    const list = mount({ viewportHeight: 200, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ viewportHeight: 200, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 3), 3));
     list.toggleSelection(0);
 
@@ -103,7 +103,7 @@ describe('VirtualList — a press ignores non-primary and off-row clicks', () =>
 
   it('a click landing on the container itself (as a scrollbar click does) is ignored', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 8), 8));
     list.toggleSelection(3);
 
@@ -142,7 +142,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
 
   it('a press on the open inline editor neither activates the row nor closes the editor', () => {
     const activates: number[] = [];
-    const list = mount({ columns: editableColumns, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ columns: editableColumns, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
     list.beginEdit(); // F2 on row 0
     const editor = container.querySelector('select.cell-editor');
@@ -181,7 +181,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
 
   it('a press on a cell <input> does not select or activate the row', () => {
     const activates: number[] = [];
-    const list = mount({ columns: inputColumns, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ columns: inputColumns, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
     const input = container.querySelectorAll('input.rename')[2];
     if (!input) throw new Error('no cell input rendered');
@@ -192,7 +192,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
 
   it('a plain click on row text still selects and activates; grid keys still work', () => {
     const activates: number[] = [];
-    const list = mount({ columns: editableColumns, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ columns: editableColumns, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
     const cell = rowHost(2).querySelector('[role="gridcell"]') ?? rowHost(2);
     pressAndRelease(cell, { bubbles: true, button: 0 });
@@ -223,9 +223,9 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     );
   };
 
-  it('a touch pointerdown followed by pointercancel does not move the cursor or fire onActivate', () => {
+  it('a touch pointerdown followed by pointercancel does not move the cursor or fire onRowActivate', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(3));
@@ -240,7 +240,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a touch tap (pointerdown + pointerup without movement) activates once', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(3));
@@ -256,7 +256,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a touch drag beyond the slop does not activate', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(3));
@@ -273,7 +273,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a touch contact during which the list scrolled does not activate', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 20), 20));
 
     press('pointerdown', rowHost(3));
@@ -289,7 +289,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     const opened: Array<string | undefined> = [];
     const list = mount({
       rowId: (row) => row.id,
-      onActivate: (_rank, row) => opened.push(row?.id),
+      onRowActivate: (_rank, row) => opened.push(row?.id),
     });
     list.apply(reset(0, mkRows(0, 6), 6));
 
@@ -320,7 +320,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     'a press with pointerType "%s" activates once, on release over its row',
     (pointerType) => {
       const activates: number[] = [];
-      const list = mount({ onActivate: (rank) => activates.push(rank) });
+      const list = mount({ onRowActivate: (rank) => activates.push(rank) });
       list.apply(reset(0, mkRows(0, 6), 6));
 
       mouseAt('pointerdown', rowHost(3), { pointerType });
@@ -337,7 +337,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a mouse press released off its row does nothing', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     const header = container.querySelector('[role="row"]')!;
 
@@ -356,7 +356,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a mouse press whose release was never delivered is dropped', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     mouseAt('pointerdown', rowHost(3));
@@ -368,7 +368,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a mouse press does not open a different row that moved under the pointer', () => {
     const activates: number[] = [];
-    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ rowId: (r) => r.id, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     mouseAt('pointerdown', rowHost(3));
@@ -380,7 +380,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a mouse that stays where it went down opens its row when the page moved below it', () => {
     const activates: number[] = [];
-    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ rowId: (r) => r.id, onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     const at = over(rowHost(3));
 
@@ -399,7 +399,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it.each(['mouse', 'touch'])('a %s press does nothing once its row has no data', (pointerType) => {
     const activates: number[] = [];
-    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    const list = mount({ rowId: (r) => r.id, onRowActivate: (rank) => activates.push(rank) });
     const rows = mkRows(0, 6);
     list.apply(reset(0, rows, 6));
     const host = rowHost(3);
@@ -415,7 +415,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a mouse release is recognized inside a closed shadow root', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     const outer = document.createElement('div');
     document.body.append(outer);
     outer.attachShadow({ mode: 'closed' }).append(container);
@@ -430,7 +430,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a real drag from one row to another opens neither', async () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     await userEvent.dragAndDrop(rowHost(1), rowHost(3));
@@ -441,7 +441,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('opens the row once for a press with no pointerdown, as Safari sends after a text drag', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     // The recorded sequence: the press on selected text, then the click after the drag.
     const send = (type: string, rank: number): void => {
@@ -462,7 +462,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a pen contact behaves like touch: activates on pointerup, not after pointercancel', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(2), { pointerType: 'pen' });
@@ -480,7 +480,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     const activates: number[] = [];
     const list = mount({
       columns: [{ key: 'title', cell: (r) => html`<input class="rename" .value=${r.title} />` }],
-      onActivate: (rank) => activates.push(rank),
+      onRowActivate: (rank) => activates.push(rank),
     });
     list.apply(reset(0, mkRows(0, 4), 4));
     const input = container.querySelectorAll('input.rename')[2];
@@ -495,7 +495,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a non-primary touch neither taps nor lets the primary contact finish as a tap', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(2), { pointerId: 2, isPrimary: false });
@@ -512,7 +512,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a re-rank during the contact activates the rank the finger went down on', () => {
     const activated: Array<string | undefined> = [];
-    const list = mount({ onActivate: (_rank, row) => activated.push(row?.id) });
+    const list = mount({ onRowActivate: (_rank, row) => activated.push(row?.id) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(2));
@@ -526,7 +526,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
 
   it('a tap whose rank left the result before pointerup does nothing', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
     press('pointerdown', rowHost(4));
@@ -556,7 +556,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
       });
     try {
       const activates: number[] = [];
-      const list = mount({ onActivate: (rank) => activates.push(rank) });
+      const list = mount({ onRowActivate: (rank) => activates.push(rank) });
       list.apply(reset(0, mkRows(0, 6), 6));
 
       press('pointerdown', rowHost(3));
@@ -585,8 +585,8 @@ describe('VirtualList — a click with no press behind it (detail 0) is a tap', 
     const selected: number[] = [];
     const changes: number[][] = [];
     const list = mount({
-      onActivate: (rank) => activates.push(rank),
-      onSelect: (rank) => selected.push(rank),
+      onRowActivate: (rank) => activates.push(rank),
+      onCursorChange: (rank) => selected.push(rank),
       onSelectionChange: (ranks) => changes.push(ranks),
     });
     list.apply(reset(0, mkRows(0, 6), 6));
@@ -612,7 +612,7 @@ describe('VirtualList — a click with no press behind it (detail 0) is a tap', 
 
   it('keeps the modifiers a tap has: Ctrl/Cmd toggles, Shift selects a range', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     const click = (rank: number, init: MouseEventInit): void => {
       rowHost(rank).dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
@@ -629,7 +629,7 @@ describe('VirtualList — a click with no press behind it (detail 0) is a tap', 
 
   it('ignores the header, the container and a click with a detail', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     list.selectIndex(2);
 
@@ -643,7 +643,7 @@ describe('VirtualList — a click with no press behind it (detail 0) is a tap', 
 
   it('dispose() removes the click listener', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     const host = rowHost(3) as HTMLElement;
 

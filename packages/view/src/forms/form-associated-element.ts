@@ -797,7 +797,7 @@ export abstract class FormAssociatedElement<
     return this.validationIssuesByField.has(field);
   }
 
-  /** Per-field message to render under the control, or as a `field()` primitive's `error` option.
+  /** Per-field message to render under the control, or as a `field()` primitive's `errorMessage` option.
    * `undefined` when that field is valid. Every invalid field is reported (not just the first), and
    * a single one too, although the summary then carries the same text: every error sits next to its
    * field. */

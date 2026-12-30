@@ -5,7 +5,7 @@ import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
-type Align = 'center' | 'end' | 'start';
+type Placement = 'bottom' | 'bottom-end' | 'bottom-start';
 
 /**
  * Closes the popover that holds `event`'s target. The element has no close method, so a close
@@ -19,9 +19,9 @@ function closeFrom(event: Event): void {
   trigger?.focus();
 }
 
-function aligned(align: Align, label: string, text: string): TemplateResult {
-  const titleId = `popover-align-${align}-title`;
-  return html`<sb-popover align=${align}>
+function placed(placement: Placement, label: string, text: string): TemplateResult {
+  const titleId = `popover-${placement}-title`;
+  return html`<sb-popover placement=${placement}>
     <button type="button" data-popover-trigger data-gallery-open class=${popoverTriggerClass()}>
       ${label}
     </button>
@@ -58,7 +58,7 @@ export const section: GallerySection = {
     return html`<div class="sb-stack">
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">With controls and a close button</h3>
       <div class="sb-cluster">
-        <sb-popover align="start">
+        <sb-popover placement="bottom-start">
           <button
             type="button"
             data-popover-trigger
@@ -88,12 +88,12 @@ export const section: GallerySection = {
         ${readout('Last action', () => last())}
       </div>
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">
-        Aligned to the start, center or end of the trigger
+        Placed at the start, middle or end of the trigger
       </h3>
       <div class="sb-cluster">
-        ${aligned('start', 'Due date', 'Tasks without a due date are listed last.')}
-        ${aligned('center', 'Assignee', 'Only members of this project can be assigned.')}
-        ${aligned('end', 'Status', 'Closed tasks stay visible for 30 days.')}
+        ${placed('bottom-start', 'Due date', 'Tasks without a due date are listed last.')}
+        ${placed('bottom', 'Assignee', 'Only members of this project can be assigned.')}
+        ${placed('bottom-end', 'Status', 'Closed tasks stay visible for 30 days.')}
       </div>
     </div>`;
   },

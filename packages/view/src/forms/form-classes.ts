@@ -3,7 +3,7 @@
 
 /** Shared Tailwind class strings for form controls/buttons/errors, used by the form-associated element,
  * `field-array.ts` and `form-error-summary.ts`, so that they look alike. `field.ts` writes its own
- * label, help and error classes. */
+ * label, hint and error classes. */
 // Sizing policy for SC 1.4.12 Text Spacing (AA); the full rule is the "Text-bearing control sizing
 // (SC 1.4.12)" section of `guides/design_system_authoring.md`: every height but that of `.select` is a minimum. `.button`,
 // `.input` and `.select` are as high as a medium button of `@statebloom/ui`, `--sb-control-md`, and
@@ -31,7 +31,7 @@ export const formClasses = {
   // without touching the readability guarantee.
   error:
     'sb:rounded-control sb:border sb:border-[color:var(--sb-danger-strong)] sb:bg-[color:var(--sb-danger-soft)] sb:p-3 sb:text-sm sb:text-[color:var(--sb-danger-soft-text)]',
-  help: 'sb:text-xs sb:text-[color:var(--sb-text-muted)]',
+  hint: 'sb:text-xs sb:text-[color:var(--sb-text-muted)]', // not-ui-text: a class list
   input:
     'sb:font-[family-name:inherit] sb:flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:w-full sb:rounded-control sb:border sb:border-[color:var(--sb-border-control)] sb:bg-[color:var(--sb-surface)] sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm sb:text-[color:var(--sb-app-fg)] sb:placeholder:text-[color:var(--sb-text-soft)] sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-[color:var(--sb-focus-ring)] sb:disabled:cursor-not-allowed sb:disabled:opacity-50',
   invalid: 'sb:border-[color:var(--sb-danger-strong)]',
@@ -44,7 +44,7 @@ export const formClasses = {
   userInvalid: 'sb:user-invalid:border-[color:var(--sb-danger-strong)]',
   // The inline per-field message. Same `--sb-danger-soft-text` (ramp step 11) reasoning as `.error`
   // above: never `--sb-danger-strong`, a solid-action token with no readability guarantee as text.
-  // Sized like `.help` (its non-error counterpart under a control) rather than like `.error`, which
+  // Sized like `.hint` (its non-error counterpart under a control) rather than like `.error`, which
   // is a boxed form-level banner.
   invalidText: 'sb:text-xs sb:font-medium sb:text-[color:var(--sb-danger-soft-text)]',
   // not-ui-text: utility classes

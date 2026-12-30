@@ -7,7 +7,7 @@ import * as forms from './forms/index.js';
 import * as catalog from './index.js';
 import type { ButtonEventHandlers } from './button.js';
 import type { BreadcrumbItemActivateDetail } from './breadcrumb.js';
-import type { ErrorStateActionDetail } from './error-state.js';
+import type { ErrorStateActionActivateDetail } from './error-state.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
 import type { TabsTabChangeDetail } from './tabs.js';
 
@@ -189,7 +189,7 @@ const callbacks: {
   emptyState: {},
   errorState: {
     onActionActivate: (detail, event) => {
-      exactly<ErrorStateActionDetail>()(detail);
+      exactly<ErrorStateActionActivateDetail>()(detail);
       exactly<MouseEvent>()(event);
     },
   },

@@ -64,18 +64,6 @@
     },
     {
       "rule": "event",
-      "names": ["sb-error-state action-activate", "sb-declarative-form draft-change"],
-      "issue": 836,
-      "reason": "The types become `ErrorStateActionActivateDetail` and `DeclarativeFormDraftChangeDetail`."
-    },
-    {
-      "rule": "event",
-      "names": ["sb-declarative-form loading-change"],
-      "issue": 836,
-      "reason": "Its detail is an object type without a name. The issue lists only `draft-change` of the same element."
-    },
-    {
-      "rule": "event",
       "names": [
         "sb-table row-activate",
         "sb-table cursor-change",

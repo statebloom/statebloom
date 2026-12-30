@@ -1991,7 +1991,7 @@
               {
                 "name": "action-activate",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<ErrorStateActionDetail>"
+                "type": "CustomEvent<ErrorStateActionActivateDetail>"
               }
             ]
           }
@@ -2559,7 +2559,7 @@
               {
                 "name": "draft-change",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<Readonly<DeclarativeDraft>>"
+                "type": "CustomEvent<DeclarativeFormDraftChangeDetail>"
               },
               {
                 "name": "form-cancel",
@@ -2569,7 +2569,7 @@
               {
                 "name": "loading-change",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<{ readonly loading: boolean }>"
+                "type": "CustomEvent<DeclarativeFormLoadingChangeDetail>"
               }
             ]
           }

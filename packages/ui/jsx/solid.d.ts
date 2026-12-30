@@ -35,7 +35,8 @@ import type {} from '../dist/sync-status.js';
 import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
-import type { ErrorStateActionDetail } from '../dist/error-state.js';
+import type { ErrorStateActionActivateDetail } from '../dist/error-state.js';
+import type { DeclarativeFormDraftChangeDetail, DeclarativeFormLoadingChangeDetail } from '../dist/forms/declarative-form-element.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
 import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
@@ -891,9 +892,9 @@ export interface SolidUiElements {
       'attr:required'?: '' | undefined;
       /** Whether the form needs a value here. Setting it writes the `required` attribute. */
       'bool:required'?: boolean | undefined;
-      'on:draft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<Readonly<Record<string, boolean | string | string[]>>>> | undefined;
+      'on:draft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormDraftChangeDetail>> | undefined;
       'on:form-cancel'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent> | undefined;
-      'on:loading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<{ readonly loading: boolean }>> | undefined;
+      'on:loading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormLoadingChangeDetail>> | undefined;
     }
   >;
   'sb-empty-state': Tag<
@@ -1014,7 +1015,7 @@ export interface SolidUiElements {
       'attr:defer-hydration'?: '' | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'bool:defer-hydration'?: boolean | undefined;
-      'on:action-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionDetail>> | undefined;
+      'on:action-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionActivateDetail>> | undefined;
     }
   >;
   'sb-file-input': Tag<

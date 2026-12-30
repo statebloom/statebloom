@@ -209,7 +209,7 @@ const scenes: Record<string, Scene> = {
   accordion: (host) => {
     defineAccordion();
     render(
-      html`<sb-accordion class=${accordionClass()} type="single" value="a">
+      html`<sb-accordion class=${accordionClass()} value="a">
         ${['a', 'b'].map(
           (value) =>
             html`<sb-accordion-item class=${accordionItemClass()} value=${value}>
@@ -410,7 +410,7 @@ const scenes: Record<string, Scene> = {
   'declarative-form/parts': (host) => {
     render(
       html`${field(
-        { id: 'part', label: 'Name', help: 'A hint.', error: 'An error.' },
+        { id: 'part', label: 'Name', hint: 'A hint.', errorMessage: 'An error.' },
         () => html`Control`
       )}
       ${formErrorSummary({ errors: [{ fieldId: 'part', label: 'Name', message: 'An error.' }] })}
@@ -694,12 +694,7 @@ const scenes: Record<string, Scene> = {
   'segmented-control': (host) => {
     defineToggleGroup();
     render(
-      html`<sb-toggle-group
-        aria-label="Range"
-        class=${segmentedControlClass()}
-        type="single"
-        value="day"
-      >
+      html`<sb-toggle-group aria-label="Range" class=${segmentedControlClass()} value="day">
         <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
         <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
       </sb-toggle-group>`,

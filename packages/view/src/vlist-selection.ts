@@ -178,7 +178,7 @@ export function selectIndex<Row>(s: VListState<Row>, rank: number): void {
   }
   scrollIntoView(s, next);
   announce(s, next);
-  s.options.onSelect?.(next, rowAt(s, next));
+  s.options.onCursorChange?.(next, rowAt(s, next));
   followPreview(s);
   followViewport(s); // the cursor may have scrolled: re-slice the rows and re-request
 }
@@ -193,7 +193,7 @@ function moveCursor<Row>(s: VListState<Row>, rank: number): void {
     s.selected.set(next);
     scrollIntoView(s, next);
     announce(s, next);
-    s.options.onSelect?.(next, rowAt(s, next));
+    s.options.onCursorChange?.(next, rowAt(s, next));
     followPreview(s);
     followViewport(s);
   });

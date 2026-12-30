@@ -2871,7 +2871,7 @@
             {
               "name": "action-activate",
               "type": {
-                "text": "CustomEvent<ErrorStateActionDetail>"
+                "text": "CustomEvent<ErrorStateActionActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }
@@ -3677,7 +3677,7 @@
             {
               "name": "draft-change",
               "type": {
-                "text": "CustomEvent<Readonly<DeclarativeDraft>>"
+                "text": "CustomEvent<DeclarativeFormDraftChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -3691,7 +3691,7 @@
             {
               "name": "loading-change",
               "type": {
-                "text": "CustomEvent<{ readonly loading: boolean }>"
+                "text": "CustomEvent<DeclarativeFormLoadingChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }

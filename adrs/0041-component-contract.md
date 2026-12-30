@@ -454,6 +454,9 @@ except as the default.
 | `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                                      |
 | `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                                |
 
+The elements above are the ones that took options. Of the others, `sb-accordion` and `sb-toggle-group`
+have the boolean attribute `multiple`, and `sb-popover` has `placement` (#836, ADR-0048 §1).
+
 `row-height` is a number of pixels or a CSS length, such as `calc(1lh + 0.75rem)`. The property holds a
 number for plain digits and the text otherwise. `auto` makes each row as high as its text, once the page has
 called `enableGrowingRows()` from `@statebloom/view/growing-rows`; without that, and with more than 1,000,000

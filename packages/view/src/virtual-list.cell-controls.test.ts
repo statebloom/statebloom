@@ -170,7 +170,7 @@ describe('VirtualList cell controls: one Tab stop', () => {
 
 describe('VirtualList cell controls: entering and leaving a cell', () => {
   it('Enter goes to the first control, Tab through the cell and then out of the grid', async () => {
-    const onActivate = vi.fn();
+    const onRowActivate = vi.fn();
     mount(mkRows(10), {
       columns: [
         {
@@ -178,7 +178,7 @@ describe('VirtualList cell controls: entering and leaving a cell', () => {
           cell: () => html`<input class="one" /><input class="two" />`,
         },
       ],
-      onActivate,
+      onRowActivate,
     });
     container.focus();
     await userEvent.keyboard('{ArrowDown}{ArrowRight}{Enter}');
@@ -187,7 +187,7 @@ describe('VirtualList cell controls: entering and leaving a cell', () => {
     expect(document.activeElement).toBe(at(1, '.two'));
     await userEvent.tab();
     expect(document.activeElement).toBe(after);
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
     // The cell went back out of the Tab order.
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(container);
@@ -298,15 +298,15 @@ describe('VirtualList cell controls: entering and leaving a cell', () => {
   });
 
   it('a control the application gave tabindex="-1" is not entered: Enter opens the row', async () => {
-    const onActivate = vi.fn();
+    const onRowActivate = vi.fn();
     mount(mkRows(3), {
       columns: [{ key: 'title', cell: () => html`<button tabindex="-1">Copy</button>` }],
-      onActivate,
+      onRowActivate,
     });
     container.focus();
     await userEvent.keyboard('{ArrowRight}{Enter}');
     expect(document.activeElement).toBe(container);
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -329,44 +329,44 @@ describe('VirtualList cell controls: a mouse press belongs to the control', () =
   it.each(['button', 'button span', 'a', 'label', 'summary', '[role="button"]', 'shadow'])(
     'a click on %s neither selects nor activates the row',
     async (selector) => {
-      const onActivate = vi.fn();
-      const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+      const onRowActivate = vi.fn();
+      const grid = mount(mkRows(3), { columns: controlColumns, onRowActivate });
       const target =
         selector === 'shadow'
           ? at(2, 'x-cell-shadow-button').shadowRoot!.querySelector('button')!
           : at(2, selector);
       await userEvent.click(target);
-      expect(onActivate).not.toHaveBeenCalled();
+      expect(onRowActivate).not.toHaveBeenCalled();
       expect(grid.selectedRank).toBe(0);
     }
   );
 
   it('the control still runs, and text beside it still opens the row', async () => {
-    const onActivate = vi.fn();
-    const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const grid = mount(mkRows(3), { columns: controlColumns, onRowActivate });
     await userEvent.click(at(1, 'button'));
     expect(clicked).toHaveBeenCalledExactlyOnceWith('t1');
     await userEvent.click(at(2, '[role="img"]'));
-    expect(onActivate).toHaveBeenCalledExactlyOnceWith(2, expect.anything());
+    expect(onRowActivate).toHaveBeenCalledExactlyOnceWith(2, expect.anything());
     expect(grid.selectedRank).toBe(2);
   });
 
   it.each(['{Enter}', ' '])('the click that "%s" sends stays with the button', async (key) => {
-    const onActivate = vi.fn();
-    const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const grid = mount(mkRows(3), { columns: controlColumns, onRowActivate });
     at(2, 'button').focus();
     await userEvent.keyboard(key);
     expect(clicked).toHaveBeenCalledExactlyOnceWith('t2');
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
     expect(grid.selectedRank).toBe(0);
   });
 
   it('the clicks a label sends stay with its control', () => {
-    const onActivate = vi.fn();
-    const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const grid = mount(mkRows(3), { columns: controlColumns, onRowActivate });
     at(2, 'label').click();
     expect(at<HTMLInputElement>(2, 'input').checked).toBe(true);
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
     expect(grid.selectedRank).toBe(0);
   });
 

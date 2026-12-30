@@ -16,9 +16,9 @@
           },
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -43,11 +43,11 @@
           "members": [
             {
               "kind": "field",
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "'multiple' | 'single'"
+                "text": "boolean"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected."
+              "description": "Whether several items can be open at once, from the `multiple` boolean attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -55,7 +55,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored in `type=\"multiple\"`."
+              "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored with `multiple`."
             },
             {
               "kind": "field",
@@ -71,7 +71,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Controlled open value for `type=\"single\"` (empty string ⇒ nothing open). For `type=\"multiple\"` use `values`."
+              "description": "Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use `values`."
             },
             {
               "kind": "field",
@@ -79,7 +79,7 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled open set — the `type=\"multiple\"` analog of `value`."
+              "description": "Controlled open set — the `multiple` analog of `value`."
             }
           ],
           "events": [
@@ -1224,7 +1224,7 @@
           },
           "attributes": [
             {
-              "name": "align",
+              "name": "placement",
               "type": {
                 "text": "string"
               }
@@ -1233,11 +1233,11 @@
           "members": [
             {
               "kind": "field",
-              "name": "align",
+              "name": "placement",
               "type": {
-                "text": "'center' | 'end' | 'start'"
+                "text": "'bottom' | 'bottom-end' | 'bottom-start'"
               },
-              "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected."
+              "description": "Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A write moves open content. Not reflected."
             }
           ],
           "events": [],
@@ -2499,9 +2499,9 @@
           },
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -2534,11 +2534,11 @@
             },
             {
               "kind": "field",
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "'multiple' | 'single'"
+                "text": "boolean"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"`, from the `type` attribute or a write; not reflected."
+              "description": "Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2554,7 +2554,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Controlled pressed value for `type=\"single\"` (empty string ⇒ nothing pressed). For `type=\"multiple\"` use `values`. As the initial state, a `type=\"multiple\"` group also reads a comma-separated `value` attribute: `<sb-toggle-group type=\"multiple\" value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. A `type=\"single\"` group takes the whole attribute as one value."
+              "description": "Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. Any other group takes the whole attribute as one value."
             },
             {
               "kind": "field",
@@ -2562,7 +2562,7 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled pressed set: the `type=\"multiple\"` analog of `value`."
+              "description": "Controlled pressed set: the `multiple` analog of `value`."
             }
           ],
           "events": [
