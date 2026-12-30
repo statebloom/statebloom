@@ -1514,37 +1514,41 @@ export class DatePickerElement
       invalid: boolean,
       own: string | undefined,
       onInput: (event: Event) => void
-    ): TemplateResult => html`
-      <div class=${rangeEntryFieldBase}>
-        <label class="sb:mb-1 sb:block sb:text-xs sb:font-medium sb:text-text-muted" for=${id}
-          >${label}</label
-        >
-        <input
-          aria-describedby=${ifDefined(describedBy(own))}
-          aria-invalid=${invalid ? 'true' : 'false'}
-          aria-required=${ifDefined(this.required ? 'true' : undefined)}
-          autocomplete=${autocomplete}
-          ?autofocus=${this.autofocus && endpoint === 'start'}
-          class=${cn(rangeEntryInputBase, entryInputSizes[this.size])}
-          data-date-picker-input
-          ?data-invalid=${invalid}
-          data-testid=${ifDefined(this.testId && `${this.testId}.${endpoint}Input`)}
-          ?data-date-picker-input-end=${endpoint === 'end'}
-          ?data-date-picker-input-start=${endpoint === 'start'}
-          ?disabled=${disabled}
-          id=${id}
-          placeholder=${this.placeholder ?? this.text.placeholder}
-          spellcheck="false"
-          type="text"
-          .value=${this.#rangeEntryValue(endpoint)}
-          @blur=${this.#onEntryBlur}
-          @change=${this.#onEntryChange}
-          @focus=${this.#onEntryFocus}
-          @input=${onInput}
-          @keydown=${this.#onEntryKeydown}
-        />
-      </div>
-    `;
+    ): TemplateResult => {
+      // not-ui-text: a test id
+      const inputTestId = this.testId && `${this.testId}.${endpoint}Input`;
+      return html`
+        <div class=${rangeEntryFieldBase}>
+          <label class="sb:mb-1 sb:block sb:text-xs sb:font-medium sb:text-text-muted" for=${id}
+            >${label}</label
+          >
+          <input
+            aria-describedby=${ifDefined(describedBy(own))}
+            aria-invalid=${invalid ? 'true' : 'false'}
+            aria-required=${ifDefined(this.required ? 'true' : undefined)}
+            autocomplete=${autocomplete}
+            ?autofocus=${this.autofocus && endpoint === 'start'}
+            class=${cn(rangeEntryInputBase, entryInputSizes[this.size])}
+            data-date-picker-input
+            ?data-invalid=${invalid}
+            data-testid=${ifDefined(inputTestId)}
+            ?data-date-picker-input-end=${endpoint === 'end'}
+            ?data-date-picker-input-start=${endpoint === 'start'}
+            ?disabled=${disabled}
+            id=${id}
+            placeholder=${this.placeholder ?? this.text.placeholder}
+            spellcheck="false"
+            type="text"
+            .value=${this.#rangeEntryValue(endpoint)}
+            @blur=${this.#onEntryBlur}
+            @change=${this.#onEntryChange}
+            @focus=${this.#onEntryFocus}
+            @input=${onInput}
+            @keydown=${this.#onEntryKeydown}
+          />
+        </div>
+      `;
+    };
     const message = (id: string, field_: string, text: string): TemplateResult =>
       html`${errorDescription(id, text)}
         <p
