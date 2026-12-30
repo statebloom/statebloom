@@ -7,7 +7,7 @@
 //   node scripts/check-statebloom-generated.mjs --write   regenerate only (the remedy for drift)
 //
 // Regeneration first writes `packages/ui/tokens.css` from `packages/ui/tokens.json` and stamps the
-// token contrast table into `guides/design_system_tokens.md` (scripts/gen-ui-tokens.mjs), writes
+// token contrast table into `guides/design-system-tokens.md` (scripts/gen-ui-tokens.mjs), writes
 // `packages/{view,ui}/custom-elements.json` and `web-types.json` from the element sources and stamps
 // the styling-hooks table into `packages/ui/README.md` (scripts/gen-element-manifests.mjs), then runs
 // `gen:api` and `gen:counts` in `site/`, installing `site/`'s dependencies with `npm ci` when they

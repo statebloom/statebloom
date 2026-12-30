@@ -821,7 +821,7 @@ export class ToasterElement extends HTMLElementBase {
     // anchored), LTR 320px → `left:16 right:304`, RTL 1280px → `left:16 right:400`, RTL 320px →
     // `left:16 right:304`; every box is fully inside the viewport. No check in this repository
     // asserts these boxes: `pnpm check:gallery` opens the gallery's toasts left to right at 1280px
-    // only, for axe and target size. See design_system_authoring.md's "Focus not obscured" section for
+    // only, for axe and target size. See design-system-authoring.md's "Focus not obscured" section for
     // why the stack moves, and §5j for the RTL posture.
     //
     // The classes that move and cap the stack are `!important` to win over the inline

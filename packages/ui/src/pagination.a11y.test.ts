@@ -281,7 +281,7 @@ describe('pagination — compact current-page context at narrow container widths
   });
 
   it('the responsive swap is expressed with a container query, not a viewport media query class', () => {
-    // Design policy (guides/design_system_authoring.md §2.4): primitives respond to their
+    // Design policy (guides/design-system-authoring.md §2.4): primitives respond to their
     // own container, not the viewport, so they behave correctly wherever they're placed.
     const el = mount(pagination({ page: 3, pageCount: 10 }));
     expect(el.className).toContain('sb:@container');

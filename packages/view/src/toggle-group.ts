@@ -24,7 +24,7 @@
 // drives `pressed`/tabindex through the context's `ReadonlySignal`s and clicks/keys ask the Root to
 // act. A standalone toggle whose enclosing group starts providing later (the group's tag defined
 // after the toggle's) is answered then and switches to grouped. Parts and context follow ADR-0010
-// and design_system_authoring.md §5d.
+// and design-system-authoring.md §5d.
 //
 // Pattern: WAI-ARIA APG "Toolbar", not a radiogroup. `role="toolbar"` + `aria-orientation` on the
 // Root (the consumer supplies `aria-label`), `role="button"` + `aria-pressed` on each toggle. An
@@ -40,7 +40,7 @@
 // `orientation` (default `horizontal`) picks the axis: a horizontal group moves on Left/Right and
 // leaves Up/Down to the page, a `vertical` one moves on Up/Down and leaves Left/Right, as `sb-tabs`
 // does. Under `dir=rtl` the horizontal pair inverts; the vertical pair and Home/End never do (see
-// `text-direction.ts` and design_system_authoring.md §5j). Disabled toggles (their own `disabled` or
+// `text-direction.ts` and design-system-authoring.md §5j). Disabled toggles (their own `disabled` or
 // the group's) are skipped by arrows and reject click/Enter/Space.
 //
 // Keys reach the model only from a toggle or its decorative content (an icon, a label span). A

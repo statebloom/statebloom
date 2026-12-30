@@ -7,7 +7,7 @@
 This document is the **authoring guide** for the design system: the one target that tokens, primitives,
 floating primitives, and UI-state primitives are built to, so they share one API shape instead of drifting into
 many locally reasonable but globally inconsistent ones. The concrete token names, values, and file locations are
-in [`design_system_tokens.md`](./design_system_tokens.md).
+in [`design-system-tokens.md`](./design-system-tokens.md).
 
 ## The thesis
 
@@ -532,7 +532,7 @@ audited split with **no paradigm switch**. Floating behavior stays on-grammar: `
 `combobox` all anchor through one `AnchorController` (single `@floating-ui/dom` import site), and CSS
 Anchor Positioning can replace the engine inside that controller.
 
-**Worked example:** [`one_spectrum_tutorial.md`](./one_spectrum_tutorial.md) walks one real component
+**Worked example:** [`one-spectrum-tutorial.md`](./one-spectrum-tutorial.md) walks one real component
 (a filterable member picker, close kin to the `defineMemberPicker` sketch above) through all three stages
 (`defineView` → `defineView` + a real `RovingTabindexController` → the eject), with inter-stage diffs and an
 honest-cost table, every sample extracted from a typechecked, unit-tested example package.
@@ -1757,7 +1757,7 @@ layer only. For example, an application that treats color as attention rather th
 The generic token layer keeps standard status roles
 (`--color-success/-warning/-danger/-info/-neutral`); `attention`/`change` are **an application's
 styled-layer additions**. They leave `danger-*`/`warning-*` names available for their standard roles. The exact token set is in
-[`design_system_tokens.md`](./design_system_tokens.md).
+[`design-system-tokens.md`](./design-system-tokens.md).
 
 ---
 
@@ -1878,14 +1878,14 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 | ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-template-check`                                                                                                                                                                                                |
 | `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
-| `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
+| `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./runtime-authoring-contract.md#1-the-two-clock-model)                                                             |
 | `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
 | props                           | options object + `data-*` state                                     | an element takes attributes and properties of its own                                                                                                                                                                                                                              |
-| `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **callbacks vs. events** is a ratified decision (events on elements, callbacks in factories, with a typed-augmentation recipe) see [the authoring contract](./statebloom_runtime_authoring_contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
+| `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **callbacks vs. events** is a ratified decision (events on elements, callbacks in factories, with a typed-augmentation recipe) see [the authoring contract](./runtime-authoring-contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
 | `key` on lists                  | lit `repeat(items, keyFn, tpl)`                                     | use `repeat` for keyed lists, not `.map`, to avoid DOM churn                                                                                                                                                                                                                       |
 
 If you only read one thing before deciding whether "props → `el.options`" or "no paradigm switch"
-are real, read [`one_spectrum_tutorial.md`](./one_spectrum_tutorial.md): the same filterable member
+are real, read [`one-spectrum-tutorial.md`](./one-spectrum-tutorial.md): the same filterable member
 picker component, moved through `defineView` → `defineView` + a controller → the ejected element +
 `mount*` + options split, with every code sample extracted from a tested example package.
 

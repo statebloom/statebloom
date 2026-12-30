@@ -34,7 +34,7 @@
 // Tailwind colour keys and utility classes drop it (`--sb-surface` → `--color-surface`, `bg-surface`).
 //
 // It also stamps the WCAG 2 contrast of the pairs `button()` and `badge()` paint with, per theme,
-// into the `<!-- generated:ui-token-contrast -->` region of guides/design_system_tokens.md, so the
+// into the `<!-- generated:ui-token-contrast -->` region of guides/design-system-tokens.md, so the
 // table always reports the shipped values. A pair below its minimum fails the run.
 //
 // packages/ui/theme/ has what this script shares with `statebloom-theme`, the published command that
@@ -72,7 +72,7 @@ import { stampRegions } from './lib/statebloom-generated.mjs';
 /** Repository-relative paths this generator reads and writes. */
 export const UI_TOKENS_JSON = 'packages/ui/tokens.json';
 export const UI_TOKENS_CSS = 'packages/ui/tokens.css';
-export const UI_TOKENS_GUIDE = 'guides/design_system_tokens.md';
+export const UI_TOKENS_GUIDE = 'guides/design-system-tokens.md';
 /** The committed files this generator writes. */
 export const UI_TOKEN_ARTIFACTS = [UI_TOKENS_CSS, UI_TOKENS_GUIDE];
 
@@ -242,7 +242,7 @@ const eachTheme = (tokens) => THEME_NAMES.map((theme) => [theme, colourLookup(to
 const ratio = (fg, bg) => `${contrastRatio(fg, bg).toFixed(2)}:1`;
 
 /**
- * The per-theme WCAG 2 contrast tables stamped into guides/design_system_tokens.md: the text and
+ * The per-theme WCAG 2 contrast tables stamped into guides/design-system-tokens.md: the text and
  * fill pairs `button()` and `badge()` use, then the focus ring against each surface.
  */
 export function renderContrastTable(tokens) {

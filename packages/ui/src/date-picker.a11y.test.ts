@@ -649,7 +649,7 @@ describe('DatePickerElement range mode — neutral presets', () => {
 
   // The coercive-language check on the default preset labels (`scanForCoerciveLanguage`) lives in
   // a consuming application's tests, not here: a generic styled package should not impose a
-  // calm/non-coercive copy policy on every adopter (design_system_authoring.md). The generic a11y
+  // calm/non-coercive copy policy on every adopter (design-system-authoring.md). The generic a11y
   // assertions (roles, keyboard, ARIA, native button semantics) live here.
 
   it('renders the four default neutral preset buttons as native <button type="button">', async () => {

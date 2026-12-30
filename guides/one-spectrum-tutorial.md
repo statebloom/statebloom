@@ -522,7 +522,7 @@ lowest to highest ceremony:
 3. **Events (`CustomEvent`)** — the bubbling, composed DOM boundary a component uses to notify
    ancestors it doesn't know about, as opposed to a `properties` callback aimed at the specific caller
    that mounted it (see the callback-vs-event decision in
-   [`statebloom_runtime_authoring_contract.md`](./statebloom_runtime_authoring_contract.md)).
+   [`runtime-authoring-contract.md`](./runtime-authoring-contract.md)).
 4. **Controllers** — for cross-cutting _behavior_/lifecycle (stage 2's
    `RovingTabindexController`). Controllers never carry input values: a controller is how a component
    acquires a capability.
@@ -577,7 +577,7 @@ the cost that changes is lifecycle ceremony, while the mental model of state/ren
 
 ## Where this fits
 
-- [`design_system_authoring.md` §5](./design_system_authoring.md#5-one-reactive-authoring-path-adr-0006)
-  and [§9 "Coming from React"](./design_system_authoring.md#9-coming-from-react-the-reorientation-map)
+- [`design-system-authoring.md` §5](./design-system-authoring.md#5-one-reactive-authoring-path-adr-0006)
+  and [§9 "Coming from React"](./design-system-authoring.md#9-coming-from-react-the-reorientation-map)
   link here as the worked proof of the spectrum claim.
 - The component gallery links here from its header.

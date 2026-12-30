@@ -5,7 +5,7 @@
 - Scope: how `@statebloom/view` turns state into DOM.
 - Related: [ADR-0006](0006-reactive-controller-protocol-scoped-registry.md) (controllers),
   [ADR-0017](0017-progressive-custom-element-ownership.md) (ownership and the light DOM) and the
-  [runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §1 (the timing in detail).
+  [runtime authoring contract](../guides/runtime-authoring-contract.md) §1 (the timing in detail).
 
 > **One-line rule.** State lives in StateBloom's own signals. A template is a `lit-html` template that reads
 > them. When `set()` returns, the DOM is up to date. No build step is needed.

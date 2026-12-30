@@ -414,6 +414,6 @@ takes focus, clicks on the label, and the browser's message.
   `create-statebloom`'s scaffold and installable directly in an existing app; see that package's
   README). Dev-only and tree-shaken from production.
 - **An element is its own error boundary, and no ancestor is one.** See "Failed-update settlement" in §1.
-- [`design_system_authoring.md`](./design_system_authoring.md) §9 ("Coming from React"): maps a
+- [`design-system-authoring.md`](./design-system-authoring.md) §9 ("Coming from React"): maps a
   React developer's `useEffect`/`onClick` intuitions onto this document's scheduling and events
   sections.

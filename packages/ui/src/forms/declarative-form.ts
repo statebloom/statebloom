@@ -4,7 +4,7 @@
 // element has a base class of its own (ADR-0041 §6).
 //
 // Why this file lives in `@statebloom/ui` and not `@statebloom/view`
-// (`guides/design_system_authoring.md` §5k Rule 1): this element is a composer of
+// (`guides/design-system-authoring.md` §5k Rule 1): this element is a composer of
 // primitives, the same category as `openDialog()` composing `DialogElement` (§5d), not infrastructure.
 // `@statebloom/ui` depends on `@statebloom/view`, never the reverse, so a composer in
 // `@statebloom/view/forms` could only render raw `<input>`/`<textarea>`: `InputElement` and

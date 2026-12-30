@@ -672,7 +672,7 @@ for every other runtime utility (`@source '../node_modules/@statebloom/view/dist
 entry; Tailwind v4 does not scan `node_modules`), and `@statebloom/ui/styles.css` already carries it. `@statebloom/ui`'s
 date-picker relies on `ArrowLeft`/`ArrowRight` being registered directional. Why CSS rather than paired
 glyphs, which glyphs qualify, and the limits (`dir="auto"` and the CSS `direction` property are not
-seen) are in `guides/design_system_authoring.md` §5j, "Directional icons".
+seen) are in `guides/design-system-authoring.md` §5j, "Directional icons".
 
 ## Lazy loading and code-splitting
 
@@ -808,7 +808,7 @@ Key points:
 
 Two pieces of authoring know-how live in their own doc, because both the two-clock model and the
 events recipe are dense enough to need a page of their own:
-[`guides/statebloom_runtime_authoring_contract.md`](../../guides/statebloom_runtime_authoring_contract.md)
+[`guides/runtime-authoring-contract.md`](../../guides/runtime-authoring-contract.md)
 is the canonical, single source of truth for exact scheduling behavior; this README does not restate the specifics so
 the two cannot drift apart. It covers:
 

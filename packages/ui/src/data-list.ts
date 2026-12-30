@@ -64,7 +64,7 @@ export interface DataListOptions extends FactoryOptions<typeof dataListDeclarati
 
 // `@container` (Tailwind v4) sets `container-type: inline-size` on a wrapper `<div>`, so the
 // `@sb-sm:` variants on the `<dl>` below respond to the space the caller gives this primitive,
-// not the viewport (design_system_authoring.md §2.4); `26rem` is `pagination.ts`'s threshold. A
+// not the viewport (design-system-authoring.md §2.4); `26rem` is `pagination.ts`'s threshold. A
 // container query matches only descendants of the container, so the container must not be the `<dl>`
 // itself (as in `item.ts`).
 const wrapperClass = 'sb:@container';

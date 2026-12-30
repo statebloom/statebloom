@@ -3,7 +3,7 @@
 // It is the styled counterpart to the framework-neutral `@statebloom/view`: the runtime ships the
 // element/render/signals/forms machinery with no opinion on appearance; this package ships generic,
 // domain-free primitives that emit Tailwind-v4 utility class strings bridged to `@theme` design
-// tokens (ADR-0008; guides/design_system_authoring.md). The styling contract is the
+// tokens (ADR-0008; guides/design-system-authoring.md). The styling contract is the
 // light-DOM, `data-state`/`aria-*`-attribute, `@theme`-bridged-utility model: a consumer themes via
 // those tokens (ship `@statebloom/ui/tokens.css`, or provide equivalent `@theme` tokens) and via the
 // `class` passthrough, which wins on conflict through `cn` once `@statebloom/ui/merge` is loaded.

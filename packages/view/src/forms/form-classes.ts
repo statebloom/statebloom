@@ -5,7 +5,7 @@
  * `field-array.ts` and `form-error-summary.ts`, so that they look alike. `field.ts` writes its own
  * label, hint and error classes. */
 // Sizing policy for SC 1.4.12 Text Spacing (AA); the full rule is the "Text-bearing control sizing
-// (SC 1.4.12)" section of `guides/design_system_authoring.md`: every height but that of `.select` is a minimum. `.button`,
+// (SC 1.4.12)" section of `guides/design-system-authoring.md`: every height but that of `.select` is a minimum. `.button`,
 // `.input` and `.select` are as high as a medium button of `@statebloom/ui`, `--sb-control-md`, and
 // never under `--sb-target-min`.
 export const formClasses = {

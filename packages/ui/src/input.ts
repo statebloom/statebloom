@@ -19,7 +19,7 @@
 //
 // The nesting contract for composing this primitive inside a form composer (which layer composes,
 // who owns the draft, which side announces errors, and why an injected renderer is the wrong seam)
-// is in `guides/design_system_authoring.md` §5k. `@statebloom/view` cannot import
+// is in `guides/design-system-authoring.md` §5k. `@statebloom/view` cannot import
 // `@statebloom/ui` (the dependency runs one way only), so a composer that renders this primitive
 // lives in this package (see `forms/`).
 import {

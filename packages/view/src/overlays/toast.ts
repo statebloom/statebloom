@@ -15,7 +15,7 @@
 //     `toast.error(message, { ...options, persistent: true })`, a named entry point so persistence
 //     is a deliberate choice. Use it only when the failure also has, or should have, a durable
 //     inline/page/dialog surface; the toast supplements that surface. `toaster.ts`'s header
-// says how its speech is routed; guides/design_system_authoring.md has the policy.
+// says how its speech is routed; guides/design-system-authoring.md has the policy.
 //   - Retractions travel on a second channel, `subscribeToastRetractions`, so this module stays
 //     import-free.
 //   - With no subscriber, emissions are buffered and flushed in order to the first subscriber that

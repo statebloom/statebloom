@@ -302,7 +302,7 @@ export function mountMemberPicker(container: HTMLElement, config: MemberPickerCo
 }
 ```
 
-[The tutorial](../guides/one_spectrum_tutorial.md) walks through both versions.
+[The tutorial](../guides/one-spectrum-tutorial.md) walks through both versions.
 
 ## Consequences
 

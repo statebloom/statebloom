@@ -75,7 +75,7 @@ const dialogText: MessageSource<DialogMessages> = /* @__PURE__ */ messageSource(
 
 /** Width presets for the modal surface: the naming spine's `sm`/`md`/`lg` scale with the same
  * meaning as every other `size`, plus one larger step, `xl`, for a dialog or drawer that holds a
- * whole form or table. `guides/design_system_authoring.md` §1 allows extending the scale outward
+ * whole form or table. `guides/design-system-authoring.md` §1 allows extending the scale outward
  * this way (`icon()`'s `xs` is the other case); a step is never renamed. */
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -85,7 +85,7 @@ export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
  *
  * The three edge values compose a slide-in drawer: `'inline-start'`/`'inline-end'` are writing-
  * direction-relative (not physical left/right). They are placed with Tailwind's logical `start-0`/
- * `end-0` inset utilities, so they mirror under `dir="rtl"` for free (design_system_authoring.md §5j
+ * `end-0` inset utilities, so they mirror under `dir="rtl"` for free (design-system-authoring.md §5j
  * rule 1). `'block-end'` anchors to the physical bottom edge; the block axis never mirrors under `dir`
  * (§5j rule 4), so a physical anchor needs no logical counterpart. `@statebloom/ui`'s `openDrawer()` is the
  * only intended caller of the three edge values; see packages/ui/DESIGN.md, "drawer.ts", for why one primitive
@@ -326,7 +326,7 @@ function drawerSurfaceClass(
 }
 
 // The small-viewport height containment (see the module header) is a mandatory outer ceiling
-// (design_system_authoring.md §5f). The centred surface and the `block-end` sheet stop 2rem and the
+// (design-system-authoring.md §5f). The centred surface and the `block-end` sheet stop 2rem and the
 // safe-area insets short of the viewport height; an `inline-start`/`inline-end` drawer is full
 // height, so its ceiling is the viewport height itself (`100dvh`), which also overrides the UA's
 // `max-height` for a modal dialog. It is an inline style, which always

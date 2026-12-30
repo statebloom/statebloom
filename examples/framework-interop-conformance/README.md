@@ -149,7 +149,7 @@ an already-defined tag stays quiet, because the run-time check consults the live
 Angular host carries the schema and nothing here works around its absence.
 
 StateBloom's authoring contract names `onSearchChange`-style callback-props as _the_ component-API
-convention (`guides/statebloom_runtime_authoring_contract.md` §2), so this collision sits
+convention (`guides/runtime-authoring-contract.md` §2), so this collision sits
 on the path every adopter walks. `src/hosts/property-channel.ts` carries the measurements and the
 one shared escape hatch.
 

@@ -2,7 +2,7 @@
 
 <!-- site:omit -->
 
-> **Contributors only.** [`design_system_authoring.md`](./design_system_authoring.md) has the naming spine
+> **Contributors only.** [`design-system-authoring.md`](./design-system-authoring.md) has the naming spine
 > (§1) and the CSS substrate (§2). This file is the source of the public Tokens page, which leaves out the
 > blocks between `site:omit` markers. `packages/ui/tokens.json` is the hand-edited source and
 > `packages/ui/tokens.css` is generated from it by `scripts/gen-ui-tokens.mjs`. A token change edits

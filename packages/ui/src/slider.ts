@@ -25,7 +25,7 @@
 //   2. Pointer math measures from `rect.right` under RTL.
 //   3. Only the horizontal arrow pair inverts.
 //   4. Centring pairs `-translate-x-1/2` with an RTL `translate-x-1/2`, keyed on `dir` ancestors
-//      (design_system_authoring.md §5j rule 7), never `:dir()` or Tailwind's `rtl:`.
+//      (design-system-authoring.md §5j rule 7), never `:dir()` or Tailwind's `rtl:`.
 //
 // Rules:
 //   - Pressing the track jumps to that value and captures the pointer; in range mode the nearest

@@ -149,7 +149,7 @@ primitives also have their `<NAME>_DEFAULT_TAG` constant (e.g. `TABS_DEFAULT_TAG
 
 ### Size, variant, tone and the other axes
 
-Each option name means one thing in every primitive (`guides/design_system_authoring.md` §1):
+Each option name means one thing in every primitive (`guides/design-system-authoring.md` §1):
 `variant` is visual weight, `size` is the `sm`/`md`/`lg` scale, `tone` is semantic intent. A
 choice of markup arrangement is `layout` and a choice of outline is `shape`. The default is in bold.
 
@@ -186,7 +186,7 @@ matrix.
 ## Styling contract (ADR-0008)
 
 The factories follow the existing **light-DOM, state-attribute/`aria-*`, `@theme`-bridged-utility**
-model (`guides/design_system_authoring.md`):
+model (`guides/design-system-authoring.md`):
 
 - Factories emit **Tailwind-v4 utility class strings** bridged to `@theme` design tokens (e.g.
   `bg-success-strong`, `text-app-fg`, `data-[highlighted]:bg-accent-soft`, `border-border-control`).
@@ -947,7 +947,7 @@ tiers, in one total order:
 
 `pnpm run check:design-tokens` fails on a numeric `z-*` class in `packages/ui/src` or
 `packages/view/src`, and on a named `z-*` or `shadow-*` class there that compiles to nothing
-because no theme key backs it. `guides/design_system_tokens.md` gives the reasons for the values.
+because no theme key backs it. `guides/design-system-tokens.md` gives the reasons for the values.
 
 **Radii.** The steps are `--sb-radius-sm` (6px), `--sb-radius-md` (10px), `--sb-radius-lg` (16px)
 and `--sb-radius-xl` (24px). The `sb-` prefix keeps them out of Tailwind's own `--radius-*` keys, so
@@ -2542,7 +2542,7 @@ element registers its tag only when you call its `define*()`.
 
 The a11y suites live with their factories. A copy-policy assertion on the date-picker's default
 preset labels (for example a coercive-language scan) is not part of this package's suites, since
-baking it in would force an opinion on every adopter (`design_system_authoring.md`). Its generic
+baking it in would force an opinion on every adopter (`design-system-authoring.md`). Its generic
 a11y assertions (roles, keyboard, ARIA) are here; a copy policy belongs in the consuming
 application's own tests.
 

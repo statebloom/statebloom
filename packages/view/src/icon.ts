@@ -13,7 +13,7 @@
 //     can set and restore `NODE_ENV` around one `icon()` call. `environment.ts`'s header explains
 //     the `process.env.NODE_ENV` read.
 //
-// Right-to-left (design_system_authoring.md §5j). An entry registered as `{ fragment, directional:
+// Right-to-left (design-system-authoring.md §5j). An entry registered as `{ fragment, directional:
 // true }` gets a `data-icon-directional` hook on the `<svg>` and an inner `<g>` that mirrors
 // horizontally about the viewBox centre wherever that `<g>` is right-to-left by its `dir` ancestors:
 //   - Mirror in CSS, per element. `icon()` is a template function and never reads a direction.

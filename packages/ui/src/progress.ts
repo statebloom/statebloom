@@ -1,5 +1,5 @@
 // Progress primitive. A stateless lit-html **template function** (decision D2,
-// guides/design_system_authoring.md §3): `progress(opts) => TemplateResult`, like
+// guides/design-system-authoring.md §3): `progress(opts) => TemplateResult`, like
 // `spinner.ts`/`button.ts`. A progress bar's entire appearance is a pure function of its options (a
 // determinate fill width, or an indeterminate CSS animation); it has no interactive UI state of its
 // own, so it does not earn a custom element (contrast the stateful

@@ -6,7 +6,7 @@
 // (`<slug>.astro`, `<slug>.md` or `<slug>/index.*`), and its `#anchor` an `id="…"` in that file or a
 // heading whose id the layout derives from its text (scripts/lib/page-contents.mjs), or, for a
 // Markdown page, a heading's GitHub-style slug, which is what Astro's Markdown renderer gives it.
-// The tutorial is generated into src/pages/tutorial.md (gitignored) from guides/one_spectrum_tutorial.md,
+// The tutorial is generated into src/pages/tutorial.md (gitignored) from guides/one-spectrum-tutorial.md,
 // so it is read from that guide when the generated file is absent. Any other generated page
 // (tokens, override-contract, api/**) counts only when its file exists, so an entry cannot link one
 // from a fresh checkout. A link to the public repository (`…/blob/main/<path>`, `…/tree/main/<path>`)
@@ -29,7 +29,7 @@ import { SITE_URL } from './site-url.mjs';
 const siteRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Generated pages whose source is committed: the guide the generator copies. */
-const COMMITTED_SOURCES = { '/tutorial/': 'guides/one_spectrum_tutorial.md' };
+const COMMITTED_SOURCES = { '/tutorial/': 'guides/one-spectrum-tutorial.md' };
 
 /** The anchors of Markdown `text`: the ids of its headings and explicit `id="…"`s. */
 export function markdownAnchors(text) {

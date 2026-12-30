@@ -3,7 +3,7 @@
 //
 // Renders the site's generated doc pages: the API reference (src/pages/api/**, for each package in
 // `PACKAGES` and each entry in `SUBPATHS`) and the tutorial (src/pages/tutorial.md, from
-// guides/one_spectrum_tutorial.md). A reference page is the exports first, extracted by a real type
+// guides/one-spectrum-tutorial.md). A reference page is the exports first, extracted by a real type
 // checker (`lib/ts-extract.mjs`; see its header), under a one-line link to the package README: the
 // README prose is not copied into the page. Background: site/README.md, "How the API reference is
 // generated".
@@ -53,7 +53,7 @@ const SITE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const PACKAGES_DIR = path.join(REPO_ROOT, 'packages');
 const OUT_DIR = path.join(SITE_ROOT, 'src', 'pages', 'api');
-const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one_spectrum_tutorial.md';
+const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one-spectrum-tutorial.md';
 const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 
 // Directory names under packages/; each directory is `@statebloom/<name>`. Every package here gets an

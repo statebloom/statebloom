@@ -82,7 +82,7 @@ const OFFSCREEN = '100%';
  * module rather than two hand-written switches that can drift apart.
  *
  * `block-end` never depends on direction; only the inline axis is direction-sensitive
- * (design_system_authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
+ * (design-system-authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
  * visual edge they resolve to swaps. The per-axis `resting` value is spelled `translateY(0)` on the
  * block axis and `translateX(0)` on the inline axis (rather than one shared identity transform) because
  * a keyframe list that switches axis mid-animation is not the same declaration to the engine.
@@ -112,7 +112,7 @@ function drawerSlideTransforms(
  * `slide()` runs nothing there).
  *
  * `block-end` never depends on direction; only the inline axis is direction-sensitive
- * (design_system_authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
+ * (design-system-authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
  * visual edge they resolve to swaps.
  */
 export function drawerEnterKeyframes(

@@ -25,10 +25,10 @@ const PUBLISHED_DOCS = new Map([
   ['adrs/0011-baseline-support-floor.md', 'adrs/0011-baseline-support-floor.md'],
   ['adrs/0017-progressive-custom-element-ownership.md', 'adrs/0017-progressive-custom-element-ownership.md'],
   ['adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md', 'adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md'],
-  ['guides/one_spectrum_tutorial.md', 'guides/one_spectrum_tutorial.md'],
-  ['guides/design_system_tokens.md', 'guides/design_system_tokens.md'],
-  ['guides/design_system_authoring.md', 'guides/design_system_authoring.md'],
-  ['guides/statebloom_runtime_authoring_contract.md', 'guides/statebloom_runtime_authoring_contract.md'],
+  ['guides/one-spectrum-tutorial.md', 'guides/one-spectrum-tutorial.md'],
+  ['guides/design-system-tokens.md', 'guides/design-system-tokens.md'],
+  ['guides/design-system-authoring.md', 'guides/design-system-authoring.md'],
+  ['guides/runtime-authoring-contract.md', 'guides/runtime-authoring-contract.md'],
 ]);
 
 /**

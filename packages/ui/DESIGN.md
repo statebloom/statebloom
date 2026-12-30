@@ -135,7 +135,7 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 ## button.ts
 
-Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
+Button is a template function (D2 in `guides/design-system-authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
 between hosts without rework. `<sb-button>` renders it for hosts that do not render lit templates. It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
@@ -447,7 +447,7 @@ right-aligned `actions`) applies unchanged. The tag rule and the absence of a to
 heights and `aria-live` follow from the same reasoning as in `dialog.ts`.
 
 Placement uses logical names because a primitive uses logical properties by default
-(`design_system_authoring.md` §5j). `DialogElement` places an edge drawer with the logical
+(`design-system-authoring.md` §5j). `DialogElement` places an edge drawer with the logical
 `start-0`/`end-0` insets, which mirror under `dir="rtl"` without script. `'block-end'` is a physical
 bottom anchor on purpose: the block axis never mirrors under `dir`, so there is no logical block-end
 distinct from the bottom, and no `'block-start'` is needed.
@@ -490,7 +490,7 @@ frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
 token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`). It does not run
-through `AnimationController` as `design_system_authoring.md` §5c asks: that controller
+through `AnimationController` as `design-system-authoring.md` §5c asks: that controller
 (`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
 fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`
 (`src/module-graph.node.test.ts` holds every ui module off it). `slide()` honours reduced motion the way
@@ -688,7 +688,7 @@ and a restore: a host that shows or hides fields by the draft has no other way t
 
 A reusable row should stack in a narrow sidebar at a wide viewport and go horizontal in a full-width
 area at a narrow viewport, which a viewport media query cannot express
-(`design_system_authoring.md` §2.4). The row therefore keys off `@container`. A container query never
+(`design-system-authoring.md` §2.4). The row therefore keys off `@container`. A container query never
 applies to the container that declares it (observed in Chromium and consistent with the CSSWG model,
 where queries apply to descendants), so the root carries `itemContainerClass` and a child carries
 `itemRowClass`. `48rem` equals Tailwind's `md:` threshold (768px), measured against the row's own box;
@@ -858,7 +858,7 @@ page" or "Page 3", never urgency. Every label is overridable because this is a f
 package.
 
 At a 320px viewport a page range plus Previous and Next would overflow (SC 1.4.10). Primitives use
-container queries (`design_system_authoring.md` §2.4), so pagination
+container queries (`design-system-authoring.md` §2.4), so pagination
 behaves the same in a narrow sidebar as in a narrow viewport. The `<nav>` is `flex w-full`, so its
 width is the space the caller gives it, and `@container` makes it the query container. Both the
 numbered range and a compact "Page N of M" item are always rendered, and container-query variants
@@ -1096,7 +1096,7 @@ each thumb's `aria-label`. `valueText` takes `(value, index)`, and its string fo
 range: one fixed string would be announced on both thumbs.
 
 All parts of the geometry have to mirror together under right-to-left
-(`design_system_authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
+(`design-system-authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
 identical in both directions (`slider.rtl.test.ts` compares the rendered HTML).
 `clientX` is a physical coordinate, so the pointer math is the one place a direction read is
 unavoidable. `ArrowRight` means "toward the visual right", the minimum under RTL, so the horizontal
