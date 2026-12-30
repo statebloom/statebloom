@@ -143,9 +143,9 @@ describe('a trace across the worker boundary', () => {
     const events = buffer.trace(send.traceId);
     expect(events.map(label).sort()).toEqual(['sync/ack', 'sync/send', 'worker/sync']);
     const handled = find(events, 'worker/sync');
-    expect(handled.parentId).toBe(send.spanId);
+    expect(handled.parentSpanId).toBe(send.spanId);
     expect([send.params, handled.params]).toEqual([{ changes: 1 }, { changes: 1 }]);
-    expect(find(events, 'sync/ack').parentId).toBe(handled.spanId);
+    expect(find(events, 'sync/ack').parentSpanId).toBe(handled.spanId);
 
     const path = buffer.criticalPath(send.traceId);
     expect(path?.steps.map((step) => label(step.event))).toContain('worker/sync');
@@ -166,8 +166,8 @@ describe('a trace across the worker boundary', () => {
       'worker/subscribe',
     ]);
     const handled = find(events, 'worker/subscribe');
-    expect(handled.parentId).toBe(query.spanId);
-    expect(find(events, 'projection/frame').parentId).toBe(handled.spanId);
+    expect(handled.parentSpanId).toBe(query.spanId);
+    expect(find(events, 'projection/frame').parentSpanId).toBe(handled.spanId);
     expect(find(events, 'projection/frame').params).toEqual({ deltas: 1 });
   });
 
@@ -205,7 +205,7 @@ describe('a trace across the worker boundary', () => {
     ]);
     const engine = find(events, 'boot/engine-ready');
     const schema = find(events, 'boot/schema-loaded');
-    expect(engine.parentId).toBe(bootSpan.spanId);
+    expect(engine.parentSpanId).toBe(bootSpan.spanId);
     expect([engine.durationMs, schema.durationMs]).toEqual([50, 30]);
     expect(schema.t - engine.t).toBe(50);
     expect(schema.t + schema.durationMs - (engine.t + engine.durationMs)).toBe(30);
@@ -268,7 +268,7 @@ describe('a message without a usable trace context', () => {
     const [only, ...rest] = buffer.all();
     expect(rest).toEqual([]);
     expect(only).toMatchObject({ boundary: 'worker', op: 'flush', ok: true });
-    expect(only?.parentId).toBeUndefined();
+    expect(only?.parentSpanId).toBeUndefined();
   });
 
   it('the page settles a sync whose ack carries a malformed context', async () => {
@@ -303,7 +303,7 @@ describe('a message without a usable trace context', () => {
     expect(labels).not.toContain('sync/ack');
     expect(labels).toContain('sync/send');
     // The frame still arrives, as its own trace.
-    expect(find(buffer.all(), 'projection/frame').parentId).toBeUndefined();
+    expect(find(buffer.all(), 'projection/frame').parentSpanId).toBeUndefined();
   });
 
   it('a peer that never sends the field still works against a traced page', async () => {
@@ -556,7 +556,7 @@ describe('the write path', () => {
 
     const events = buffer.trace('tr1');
     expect(events.map(label).sort()).toEqual(['intent/persist', 'sync/submit']);
-    expect(events.every((e) => e.parentId === 'sp1')).toBe(true);
+    expect(events.every((e) => e.parentSpanId === 'sp1')).toBe(true);
   });
 
   it('reports an intent\u2019s wait in the queue as the submit\u2019s queuedMs, from emit or from its requeue (injected clock)', async () => {
@@ -762,7 +762,7 @@ describe('the write path', () => {
       'confirmed',
       'confirmed',
     ]);
-    expect(buffer.all().every((e) => e.parentId === undefined)).toBe(true);
+    expect(buffer.all().every((e) => e.parentSpanId === undefined)).toBe(true);
   });
 
   it('writes the same row for a traced intent as for an untraced one', async () => {

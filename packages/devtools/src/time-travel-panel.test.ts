@@ -9,8 +9,8 @@ import {
   StoreHandle,
 } from '@statebloom/store';
 import {
-  localStoreIntentLogSource,
-  syncedStoreIntentLogSourceFromHandle,
+  createLocalStoreIntentLogSource,
+  createSyncedStoreIntentLogSourceFromHandle,
   type IntentLogSource,
 } from './intent-log-source.js';
 import { TimeTravelPanelElement } from './time-travel-panel.js';
@@ -72,7 +72,7 @@ describe('TimeTravelPanelElement — full fidelity (createLocalStore)', () => {
   }
 
   it('reconstructs the projection at each step (true projection-at-step)', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     const projection = (): string =>
       el.querySelector('[data-testid="dev.timeTravel.projection"]')?.textContent ?? '';
 
@@ -88,7 +88,7 @@ describe('TimeTravelPanelElement — full fidelity (createLocalStore)', () => {
   });
 
   it('steps through history and reports the step indicator', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     const indicator = (): string =>
       el.querySelector('[data-testid="dev.timeTravel.step"]')?.textContent ?? '';
 
@@ -99,7 +99,7 @@ describe('TimeTravelPanelElement — full fidelity (createLocalStore)', () => {
   });
 
   it('places the slider thumb at the current step through the CSSOM', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     const thumb = (): HTMLElement => el.querySelector<HTMLElement>('.sb-time-travel__thumb')!;
 
     el.setStep(1);
@@ -110,7 +110,7 @@ describe('TimeTravelPanelElement — full fidelity (createLocalStore)', () => {
   });
 
   it('shows a per-field diff versus the previous step', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     el.setStep(1);
     const diff = el.querySelector('[data-testid="dev.timeTravel.diff"]')?.textContent ?? '';
     expect(diff).toContain('status');
@@ -131,7 +131,7 @@ describe('TimeTravelPanelElement — closed by default', () => {
     // the top-right with the max dev z-index must not be in the DOM while idle: a persistently
     // rendered panel intercepts clicks on the app beneath it. Closed, it renders `nothing`.
     const el = document.createElement(TIME_TRAVEL_TAG) as TimeTravelPanelElement;
-    el.source = localStoreIntentLogSource(store);
+    el.source = createLocalStoreIntentLogSource(store);
     document.body.append(el);
     expect(el.querySelector('[data-testid="dev.timeTravel.slider"]')).toBeNull();
     expect(el.querySelector('[data-testid="dev.timeTravel.step"]')).toBeNull();
@@ -175,7 +175,7 @@ describe('TimeTravelPanelElement — redaction boundary (synced store)', () => {
 
   it('serves step-nav over the redacted intent list, with the boundary notice and no projection', async () => {
     const { handle } = fakeHandle();
-    const el = mount(syncedStoreIntentLogSourceFromHandle(handle));
+    const el = mount(createSyncedStoreIntentLogSourceFromHandle(handle));
     await flush();
     el.setStep(1);
 
@@ -200,8 +200,8 @@ describe('TimeTravelPanelElement — per-instance isolation', () => {
   }
 
   it('gives two panels their own `source`, unaffected by each other (AC1, AC2, AC7)', () => {
-    const sourceA = localStoreIntentLogSource(threeStepStore());
-    const sourceB = localStoreIntentLogSource(threeStepStore());
+    const sourceA = createLocalStoreIntentLogSource(threeStepStore());
+    const sourceB = createLocalStoreIntentLogSource(threeStepStore());
     const elA = mount(sourceA);
     const elB = mount(sourceB);
 
@@ -211,7 +211,7 @@ describe('TimeTravelPanelElement — per-instance isolation', () => {
   });
 
   it('surfaces its `label` in the accessible name and visible title, when set (AC6)', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     el.label = 'Root A';
     el.close();
     el.open();
@@ -222,7 +222,7 @@ describe('TimeTravelPanelElement — per-instance isolation', () => {
   });
 
   it('uses the unlabelled accessible name and title when no `label` is set', () => {
-    const el = mount(localStoreIntentLogSource(threeStepStore()));
+    const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
     const section = el.querySelector('.sb-time-travel');
     expect(section).toHaveAttribute('aria-label', 'Intent-log time-travel');
     expect(textOf(el, '.sb-time-travel__title')).toBe('Time-travel');
@@ -241,7 +241,7 @@ describe('TimeTravelPanelElement — following the log tail', () => {
 
   it('a panel parked at "now" follows a new intent', () => {
     const s = store();
-    const el = mount(localStoreIntentLogSource(s));
+    const el = mount(createLocalStoreIntentLogSource(s));
     const before = el.step;
     s.update(TASK_A, { status: 'b' });
     expect(el.step).toBe(before + 1);
@@ -249,7 +249,7 @@ describe('TimeTravelPanelElement — following the log tail', () => {
 
   it('a panel parked earlier stays put when an intent arrives', () => {
     const s = store();
-    const el = mount(localStoreIntentLogSource(s));
+    const el = mount(createLocalStoreIntentLogSource(s));
     el.setStep(0);
     s.update(TASK_A, { status: 'b' });
     expect(el.step).toBe(0);
@@ -272,7 +272,7 @@ describe('TimeTravelPanelElement — a closed panel', () => {
       base: { [TASK_A]: { value: { title: 'A', status: 'todo' }, revision: 1 } },
     });
     const logAt = vi.spyOn(store, 'logAt');
-    const el = mountClosed(localStoreIntentLogSource(store));
+    const el = mountClosed(createLocalStoreIntentLogSource(store));
     store.update(TASK_A, { status: 'in-progress' });
     expect(logAt).not.toHaveBeenCalled();
     el.open();
@@ -286,7 +286,7 @@ describe('TimeTravelPanelElement — a closed panel', () => {
     vi.useFakeTimers();
     const inspect = vi.fn(async (): Promise<InspectionSnapshot> => SNAPSHOT);
     const el = mountClosed(
-      syncedStoreIntentLogSourceFromHandle({ inspect } as unknown as StoreHandle)
+      createSyncedStoreIntentLogSourceFromHandle({ inspect } as unknown as StoreHandle)
     );
     await vi.advanceTimersByTimeAsync(2000);
     expect(inspect).not.toHaveBeenCalled();

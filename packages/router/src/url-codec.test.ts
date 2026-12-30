@@ -59,7 +59,7 @@ describe('urlCodec', () => {
     const parsed = sampleCodec.parse('?cursor=abc&view=board');
     expect(parsed.canonicalSearchParams.get('cursor')).toBe('abc');
 
-    const written = sampleCodec.unparse({ q: null, view: 'list' }, 'cursor=abc&view=board');
+    const written = sampleCodec.serialize({ q: null, view: 'list' }, 'cursor=abc&view=board');
     expect(written.toString()).toBe('cursor=abc');
   });
 
@@ -73,12 +73,12 @@ describe('urlCodec', () => {
   it('never mutates the params object it was given', () => {
     const base = new URLSearchParams('view=board');
     sampleCodec.patch({ view: 'list' }, base);
-    sampleCodec.unparse({ q: 'x', view: 'list' }, base);
+    sampleCodec.serialize({ q: 'x', view: 'list' }, base);
     expect(base.toString()).toBe('view=board');
   });
 
   it('normalizes a state to its canonical fixed point', () => {
-    expect(sampleCodec.normalize({ q: '  spaced  ', view: 'board' })).toEqual({
+    expect(sampleCodec.canonicalize({ q: '  spaced  ', view: 'board' })).toEqual({
       q: 'spaced',
       view: 'board',
     });
@@ -179,11 +179,11 @@ describe('repeated query keys', () => {
     },
   });
 
-  it('?k=a&k=b round-trips through parse/unparse for a multi-value field', () => {
+  it('?k=a&k=b round-trips through parse/serialize for a multi-value field', () => {
     const parsed = multiCodec.parse('?status=open&status=closed');
     expect(parsed.state).toEqual({ status: ['open', 'closed'] });
     expect(parsed.hasCanonicalChanges).toBe(false);
-    expect(multiCodec.unparse(parsed.state).toString()).toBe('status=open&status=closed');
+    expect(multiCodec.serialize(parsed.state).toString()).toBe('status=open&status=closed');
     expect(multiCodec.parse('').state).toEqual({ status: [] });
     expect(multiCodec.parse('?status=open&status=bogus').state).toEqual({ status: [] });
   });
@@ -264,9 +264,9 @@ describe('repeated query keys', () => {
     expect(nav.getLocation().search).toBe('?status=open&x=1&page=2');
   });
 
-  it('unparse() and href() take a whole state, so they replace the repeated values of every key', () => {
+  it('serialize() and href() take a whole state, so they replace the repeated values of every key', () => {
     const { state } = single.parse(REPEATED);
-    expect(single.unparse(state, REPEATED).toString()).toBe('status=open&x=1');
+    expect(single.serialize(state, REPEATED).toString()).toBe('status=open&x=1');
     expect(single.href('/t', state, REPEATED)).toBe('/t?status=open&x=1');
   });
 });

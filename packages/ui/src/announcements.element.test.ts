@@ -1,7 +1,7 @@
 // What the elements that report a state say to a screen reader: the same as their template functions,
 // once, and nothing when they are only moved.
 import './test-setup.js';
-import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
+import { ANNOUNCE_DEDUPE_WINDOW_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './empty-state.js';
@@ -23,11 +23,11 @@ beforeAll(() => {
 });
 beforeEach(() => {
   vi.useFakeTimers();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 
@@ -35,7 +35,7 @@ afterEach(() => {
 async function spoken(): Promise<string> {
   await vi.advanceTimersByTimeAsync(ANNOUNCE_DEDUPE_WINDOW_MS);
   const text = document.querySelector('[data-sb-live-region="polite"]')?.textContent ?? '';
-  teardownAnnouncer();
+  unmountAnnouncer();
   return text;
 }
 

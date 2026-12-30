@@ -15,7 +15,7 @@
 //      first registration. The second constructor never backs the tag in either case. Pass an
 //      `onCollision` to pin either behavior (see {@link DefineElementOptions});
 //      `define-element.test.ts` exercises both defaults. The same constructor again is a no-op.
-//   2. One prefix per page. `configureTagPrefix` sets one process-wide prefix at bootstrap; there
+//   2. One prefix per page. `setTagPrefix` sets one process-wide prefix at bootstrap; there
 //      is no prefix per application instance. Instances from one bundle share this module and register the
 //      same tags. Two separately bundled versions each own a prefix and must be configured to differ
 //      out of band: the default `sb` is the same for everyone. One version loaded as two module
@@ -161,11 +161,11 @@ export function registeredTag(
   return name;
 }
 
-/** The tag prefix used by {@link tag} until {@link configureTagPrefix} is called (ADR-0006 §2). */
+/** The tag prefix used by {@link tag} until {@link setTagPrefix} is called (ADR-0006 §2). */
 export const DEFAULT_TAG_PREFIX = 'sb';
 
 // Module-level source of truth for the current prefix (ADR-0006 §2), so two versions can coexist
-// under distinct prefixes. `configureTagPrefix` is the only way to change it.
+// under distinct prefixes. `setTagPrefix` is the only way to change it.
 let currentTagPrefix: string = DEFAULT_TAG_PREFIX;
 
 /**
@@ -181,13 +181,13 @@ let currentTagPrefix: string = DEFAULT_TAG_PREFIX;
  * coordination contract this API cannot enforce. See packages/view/DESIGN.md for the multi-version
  * reasoning and why there is no per-instance prefix option.
  */
-export function configureTagPrefix(prefix: string): void {
+export function setTagPrefix(prefix: string): void {
   currentTagPrefix = prefix;
 }
 
 /**
  * Read the tag prefix {@link tag} currently resolves against: {@link DEFAULT_TAG_PREFIX} until a
- * host calls {@link configureTagPrefix}. A read-only accessor over the module-private
+ * host calls {@link setTagPrefix}. A read-only accessor over the module-private
  * `currentTagPrefix`: tooling that must reason about the tag namespace at call time (e.g. the dev
  * unregistered-element check in `define-unregistered-element-check.ts`, which needs the reconfigured
  * prefix) reads it here rather than duplicating the `'sb'` literal.
@@ -204,7 +204,7 @@ export function getTagPrefix(): string {
  * Templates should resolve tags through this function rather than bare string literals, so the prefix
  * stays a single source of truth. Every `defineX()` factory in `@statebloom/view` and
  * `@statebloom/ui` resolves its default tag (or compound prefix) through this resolver / {@link
- * getTagPrefix} at call time, so `configureTagPrefix()` before `defineX()` renames the whole
+ * getTagPrefix} at call time, so `setTagPrefix()` before `defineX()` renames the whole
  * family. The return type is the template-literal shape the factories' `tag` parameters accept.
  */
 export function tag(localName: string): `${string}-${string}` {

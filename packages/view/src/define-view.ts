@@ -56,7 +56,7 @@ import { createDefinedViewClass, reservedViewInputNames } from './define-view-el
 import { viewHmr } from './define-view-hot-steps.js';
 import { installInputPrototypeAccessors } from './define-view-inputs.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefineViewOptions,
   ViewCssStates,
   ViewEventDeclaration,
@@ -73,7 +73,7 @@ import type {
 export { DefineViewFlushLoopError, DefineViewInvalidAttributeError } from './define-view-errors.js';
 export { setDefineViewHmrHook, setDefineViewInstrumentationHook } from './define-view-hooks.js';
 export type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefinedViewElement,
   DefineViewHost,
   DefineViewHmrDecision,
@@ -163,7 +163,7 @@ export function eventType<D>(init: ViewEventInit = {}): ViewEventDeclaration<D> 
  * implements {@link ReactiveControllerHost}, so reactive controllers attach directly. Returns the class
  * for direct `new`/registration, typed from the definition: its instances carry the declared
  * `props`/`properties` as typed properties and the declared `events` as typed listeners (see
- * {@link DefinedViewConstructor}; name the instance type with `ElementOf<typeof View>`).
+ * {@link DefinedViewClass}; name the instance type with `ElementOf<typeof View>`).
  */
 export function defineView<
   S,
@@ -175,7 +175,7 @@ export function defineView<
   T = never,
 >(
   options: DefineViewOptions<S, P, R, E, C, T> & InlinePropContext<V>
-): DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T> {
+): DefinedViewClass<P & ViewPropsOf<V>, R, E, T> {
   // `V` only types the result and the inline callbacks; the definition is built from `P` alone.
   // `T` types `host.field`, which the class `formAssociated` returns has.
   const definition = resolveViewDefinition(options as unknown as DefineViewOptions<S, P, R, E, C>);
@@ -253,19 +253,19 @@ export function defineView<
     // `undefined` in a production build, which compiles this step out.
     const hotClass = viewHmr?.define(options.tag, definition, DefinedView);
     if (hotClass !== undefined)
-      return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
+      return hotClass as unknown as DefinedViewClass<P & ViewPropsOf<V>, R, E, T>;
     // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already
     // holding `options.tag` throws a descriptive error in dev/test, and warns and keeps the first
     // registration in production.
     defineElement(options.tag, DefinedView);
   }
-  return DefinedView as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
+  return DefinedView as unknown as DefinedViewClass<P & ViewPropsOf<V>, R, E, T>;
 }
 
 /** What {@link defineView} returns without a DOM. */
 function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends ViewEvents, T>(
   tag: string | undefined
-): DefinedViewConstructor<P, R, E, T> {
+): DefinedViewClass<P, R, E, T> {
   const name = tag ?? '(no tag)';
   return class InertView {
     constructor() {
@@ -275,5 +275,5 @@ function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends
           'browser, or use a DOM test environment (happy-dom, jsdom).'
       );
     }
-  } as unknown as DefinedViewConstructor<P, R, E, T>;
+  } as unknown as DefinedViewClass<P, R, E, T>;
 }

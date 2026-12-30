@@ -121,7 +121,7 @@ in files that import `MountHost` or `ReactiveController`.
 Light DOM rules out a shadow-root registry as the default (constraint 2), so StateBloom registers in
 the global registry and manages the names. The code is `packages/view/src/define-element.ts`.
 
-- **`configureTagPrefix(prefix)`** sets the prefix, which is `sb` by default. An application calls it
+- **`setTagPrefix(prefix)`** sets the prefix, which is `sb` by default. An application calls it
   once at startup, before anything registers.
 - **`tag(localName)`** resolves a name under the current prefix: `tag('toaster')` returns `sb-toaster`.
   It only builds the name. Library code resolves its tags through it, so the prefix has one source of

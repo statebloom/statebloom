@@ -29,7 +29,7 @@
 // never registered warns.
 //
 // Multi-root dedup. The "already warned" and "already observing" state is module-level, not
-// per application root, matching `configureTagPrefix`, which is itself process-/module-wide. Two
+// per application root, matching `setTagPrefix`, which is itself process-/module-wide. Two
 // application roots on one page both call the installer; the second install over an
 // already-observed root is an idempotent no-op (one `MutationObserver` on `document` covers the
 // whole page, both roots included), and the module-level `warnedTags` Set guarantees exactly one
@@ -83,7 +83,7 @@ export interface UnregisteredElementCheckOptions {
    * deterministic. */
   readonly defer?: Defer;
   /** The tag prefix to match. Default: {@link getTagPrefix}() read at call time, so a consumer that
-   * called `configureTagPrefix` is honored, never a hardcoded literal. */
+   * called `setTagPrefix` is honored, never a hardcoded literal. */
   readonly prefix?: string;
   /** The DOM subtree to scan + observe. Default: `document`. */
   readonly root?: Document | Element;

@@ -266,10 +266,10 @@ export const ColorField = defineView({
     declare their default <code>sb-*</code> tags themselves:
   </p>
 
-  <CodeBlock lang="ts" code={`import { configureTagPrefix } from '@statebloom/view';
+  <CodeBlock lang="ts" code={`import { setTagPrefix } from '@statebloom/view';
 import { defineCombobox, type ComboboxElement } from '@statebloom/view/overlays';
 
-configureTagPrefix('acme');
+setTagPrefix('acme');
 defineCombobox();
 
 declare global {

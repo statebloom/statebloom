@@ -99,6 +99,13 @@ local store and the pure function over the log all say `clearConflict`, `emit`, 
 `dispose` is also the word of TC39's explicit resource management (`Symbol.dispose`). A handle has no
 `destroy()`.
 
+**Partners and siblings share their words.** `mountAnnouncer()` is ended by `unmountAnnouncer()`. The setting that
+`getTagPrefix()` reads is written by `setTagPrefix()`. A constructor type is `…Class` (`DefinedViewClass`), and what a
+call gives back is `…Result` (`RouteTransitionResult`). `<x>Parser()` returns a parser and `parse<X>()` returns what
+was parsed: `zodParser(schema)`, `parseEnv(schema, env)`. The two directions of a codec are `parse` and `serialize`,
+and `canonicalize` is both in turn, on the codec and on the state bound to a navigator. A span names the one above it
+`parentSpanId`, as OpenTelemetry does beside `traceId` and `spanId`.
+
 **The other ways to end something keep their own verbs.** `cancel()` stops pending work on a handle that stays
 usable (`AnimationHandle`, `DebouncedCallback`). `disconnect()` and `stop()` end an observer, `unmount()` a
 test fixture, and `close()` something that has `open`.
@@ -139,7 +146,8 @@ spelling (`HTMLElementBase`), and a constant is in capitals throughout. The bran
 
 **The router and the test helpers keep the names their users know.** `@statebloom/router` has react-router's
 `RouteObject`, `RouteMatch`, `Location`, `To`, `matchRoutes`, `parsePath` and `createPath`.
-`@statebloom/testing` has `cleanup` from Testing Library.
+`@statebloom/testing` has `cleanup` from Testing Library. `matchPath(pattern, pathname)` takes what react-router's
+takes: a path or `{ path, end }`.
 
 ### 2. Elements
 

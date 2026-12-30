@@ -530,4 +530,4 @@ export class InspectorElement extends HTMLElementBase {
 
 // Registered by `installStatebloomDevtools()` under `tag('inspector')` at call time, never at
 // import: an import-time registration would pin the prefix at import and leave a later
-// `configureTagPrefix()` mounting an unregistered tag.
+// `setTagPrefix()` mounting an unregistered tag.

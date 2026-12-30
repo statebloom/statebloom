@@ -110,7 +110,7 @@ export function zodParser<T extends z.ZodTypeAny>(schema: T): ZodParser<T> {
 }
 
 /** Parse an environment-variable bag (`process.env` or equivalent) against a Zod `schema`. */
-export function envParser<T extends z.ZodTypeAny>(
+export function parseEnv<T extends z.ZodTypeAny>(
   schema: T,
   env: Record<string, string | undefined>
 ): ParseResult<z.infer<T>> {

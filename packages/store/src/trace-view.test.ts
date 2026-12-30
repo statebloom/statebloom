@@ -110,10 +110,10 @@ describe('a trace from the store into the view', () => {
     const frame = find(events, 'projection/frame');
     const flush = find(events, 'view/flush');
     const commit = find(events, 'view/commit');
-    expect(handled.parentId).toBe(subscribe.spanId);
-    expect(frame.parentId).toBe(handled.spanId);
-    expect(flush.parentId).toBe(frame.spanId);
-    expect(commit.parentId).toBe(flush.spanId);
+    expect(handled.parentSpanId).toBe(subscribe.spanId);
+    expect(frame.parentSpanId).toBe(handled.spanId);
+    expect(flush.parentSpanId).toBe(frame.spanId);
+    expect(commit.parentSpanId).toBe(flush.spanId);
     expect(flush.queuedMs).toBeGreaterThan(0);
 
     const path = buffer.criticalPath(subscribe.traceId);

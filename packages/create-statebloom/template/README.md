@@ -498,10 +498,10 @@ you register under another prefix or tag. Declare the tag with the element's cla
 
 ```ts
 // src/acme-elements.ts
-import { configureTagPrefix, html } from '@statebloom/view';
+import { setTagPrefix, html } from '@statebloom/view';
 import { defineCombobox, type ComboboxElement } from '@statebloom/view/overlays';
 
-configureTagPrefix('acme');
+setTagPrefix('acme');
 defineCombobox();
 
 declare global {

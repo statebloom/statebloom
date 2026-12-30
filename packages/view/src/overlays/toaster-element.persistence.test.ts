@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToasterElement } from './toaster-element.js';
 import { subscribeToastRetractions, toast } from './toast.js';
-import { announce, ANNOUNCE_REPEAT_DELAY_MS, teardownAnnouncer } from '../announcer.js';
+import { announce, ANNOUNCE_REPEAT_DELAY_MS, unmountAnnouncer } from '../announcer.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-toaster')) {
@@ -27,7 +27,7 @@ const assertiveRegion = (): HTMLElement | null =>
 
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 describe('ToasterElement — persistence / severity policy', () => {

@@ -446,7 +446,7 @@ only that package, are optional stylesheets for this state. They follow these ru
   page whose module never arrives shows the content again instead of losing it.
 - There is no inline style, so the sheet works under `style-src 'self'`.
 
-The shipped sheet names the `sb-` tags. An application that calls `configureTagPrefix()` writes its
+The shipped sheet names the `sb-` tags. An application that calls `setTagPrefix()` writes its
 own file at build time with `preUpgradeCss(prefix)` from `@statebloom/ui/pre-upgrade` or
 `@statebloom/view/pre-upgrade`; a stylesheet cannot match a tag prefix it was not given. An element
 registered under a tag of its own gets no rule.

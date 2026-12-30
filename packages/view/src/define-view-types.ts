@@ -454,7 +454,7 @@ export type DefinedViewElement<
 /** What `defineView` returns: the element class, constructing a {@link DefinedViewElement}.
  * Assignable to `CustomElementConstructor`, so an existing annotation with that type still accepts
  * it. */
-export interface DefinedViewConstructor<
+export interface DefinedViewClass<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,

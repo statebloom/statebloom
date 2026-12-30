@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import type { InspectionSnapshot } from '@statebloom/store';
 import { StoreHandle } from '@statebloom/store';
-// Store wiring goes through the package's own store seam: storeSourceFromHandle assigned directly
+// Store wiring goes through the package's own store seam: createStoreSource assigned directly
 // onto the element's public, per-instance `storeSource` property.
-import { storeSourceFromHandle } from './store-source.js';
+import { createStoreSource } from './store-source.js';
 import { InspectorElement } from './inspector.js';
 
 // The element is registered by `installStatebloomDevtools()` at call time; these tests mount it
@@ -80,7 +80,7 @@ function textOf(el: Element, selector: string): string | undefined {
  *  inspection poll resolve. */
 async function mountOpen(store: StoreHandle): Promise<InspectorElement> {
   const el = document.createElement(tag('inspector')) as InspectorElement;
-  el.storeSource = storeSourceFromHandle(store);
+  el.storeSource = createStoreSource(store);
   document.body.append(el);
   el.open();
   // createInspectionStore polls immediately on first subscribe; flush the async inspect().

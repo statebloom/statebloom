@@ -26,7 +26,7 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 /** Options for `segmentedControl()`. */
-export interface SegmentedControlOptions {
+export interface SegmentedControlClassOptions {
   /**
    * Escape-hatch extra classes on the group's track wrapper: the override contract (§2/§9). Merged
    * last through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
@@ -36,7 +36,7 @@ export interface SegmentedControlOptions {
 }
 
 /** Options for one `segmentedItem()`. */
-export interface SegmentedItemOptions {
+export interface SegmentedItemClassOptions {
   /**
    * Escape-hatch extra classes on each segment: the override contract (§2/§9). Merged last through
    * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
@@ -50,7 +50,7 @@ export interface SegmentedItemOptions {
  * {@link segmentedItemClass}. A muted, padded, rounded strip that wraps rather than overflows or
  * clips at narrow widths (SC 1.4.10); see this file's header on fixed height and reflow.
  */
-export function segmentedControlClass(options: SegmentedControlOptions = {}): string {
+export function segmentedControlClass(options: SegmentedControlClassOptions = {}): string {
   return cn(
     'sb:inline-flex sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface-muted sb:p-1',
     options.class
@@ -70,7 +70,7 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  * </sb-toggle-group>`
  * ```
  */
-export function segmentedItemClass(options: SegmentedItemOptions = {}): string {
+export function segmentedItemClass(options: SegmentedItemClassOptions = {}): string {
   return cn(
     `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     options.class

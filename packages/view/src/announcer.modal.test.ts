@@ -7,7 +7,7 @@ import {
   ANNOUNCE_DEDUPE_WINDOW_MS,
   ANNOUNCE_REPEAT_DELAY_MS,
   announce,
-  teardownAnnouncer,
+  unmountAnnouncer,
 } from './announcer.js';
 import { DialogElement } from './overlays/dialog.js';
 import { nativeClose } from './native-close.test.support.js';
@@ -25,14 +25,14 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 afterEach(() => {
   for (const overlay of document.querySelectorAll('sb-dialog')) overlay.remove();
   document.body.replaceChildren();
   document.documentElement.style.overflow = '';
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 

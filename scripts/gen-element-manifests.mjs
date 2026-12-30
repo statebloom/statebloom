@@ -98,7 +98,7 @@ export const ELEMENT_MANIFEST_ARTIFACTS = [
   ...README_TABLES.map(({ path }) => path),
 ];
 
-/** The tag prefix `resolveTag()` yields before `configureTagPrefix()` runs. */
+/** The tag prefix `resolveTag()` yields before `setTagPrefix()` runs. */
 const DEFAULT_PREFIX = 'sb';
 const SUFFIX_NOTE =
   'The tag is configurable — pass a different value to the factory to override it.';

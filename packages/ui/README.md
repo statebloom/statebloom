@@ -270,7 +270,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
   package's `custom-elements.json`.
 - There is no `::part()` and no `part` attribute: the elements render into the light DOM, so a
   descendant selector reaches everything.
-- `configureTagPrefix()` renames the tags. A selector that names one (`sb-input[data-invalid]`) stops
+- `setTagPrefix()` renames the tags. A selector that names one (`sb-input[data-invalid]`) stops
   matching under another prefix, so select on the attribute or state alone (`[data-invalid]`,
   `:state(open)`) or use the Tailwind variant (`data-[invalid]:`).
 
@@ -853,7 +853,7 @@ The reserved sizes are those of `styles.css`. Any rule of yours that sets the sa
 `@statebloom/view/pre-upgrade.css` holds the rules for the `@statebloom/view` elements alone; this
 package's sheet includes them.
 
-With another tag prefix (`configureTagPrefix('acme')`), write your own copy at build time and link
+With another tag prefix (`setTagPrefix('acme')`), write your own copy at build time and link
 that file in place of the shipped one:
 
 ```js

@@ -4,7 +4,7 @@
 //
 // Rules:
 //   - The registry is module-level, not per application instance: an icon catalog is page-wide
-//     boot-time configuration, like `configureTagPrefix` (see `define-element.ts`'s
+//     boot-time configuration, like `setTagPrefix` (see `define-element.ts`'s
 //     "Multi-instance / multi-version").
 // - Unregistered name: fail loud in dev/test, fail soft in production. Dev/test
 //     throws, naming the icon. Production warns once per name and renders a blank `<svg>` with the

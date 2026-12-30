@@ -141,23 +141,6 @@
     },
     {
       "rule": "create",
-      "names": [
-        "localStoreIntentLogSource",
-        "staticIntentLogSource",
-        "storeSourceFromHandle",
-        "syncedStoreIntentLogSource"
-      ],
-      "issue": 840,
-      "reason": "Become `createLocalStoreIntentLogSource`, `createStaticIntentLogSource`, `createStoreSource` and `createSyncedStoreIntentLogSource`."
-    },
-    {
-      "rule": "create",
-      "names": ["syncedStoreIntentLogSourceFromHandle"],
-      "issue": 840,
-      "reason": "Same family as `syncedStoreIntentLogSource`. The issue does not list it."
-    },
-    {
-      "rule": "create",
       "names": ["scrollPositionOf"],
       "reason": "It looks up the position a list already keeps, and that list releases it. Nothing is made."
     },

@@ -40,7 +40,7 @@ const CORE = {
     'ref',
   ],
   values: ['cx', 'styleProperties', 'safeUrl', 'trustedHtml', 'trustedUrl', 'resolveTextDirection'],
-  registration: ['defineElement', 'configureTagPrefix', 'tag'],
+  registration: ['defineElement', 'setTagPrefix', 'tag'],
   looks: ['icon', 'registerIcons', 'visuallyHiddenClass'],
   page: ['announce', 'skipLink', 'installUnregisteredElementCheck', 'onRenderError'],
 };

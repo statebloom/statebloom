@@ -43,7 +43,7 @@
 // announcement, or none.
 //
 // No document, no throw: under `typeof document === 'undefined'`, `announce()`, `mountAnnouncer()`
-// and `teardownAnnouncer()` are no-ops (the same guard as `define-unregistered-element-check.ts`).
+// and `unmountAnnouncer()` are no-ops (the same guard as `define-unregistered-element-check.ts`).
 //
 // Rationale and trade-offs: packages/view/DESIGN.md, `announcer.ts`.
 
@@ -117,7 +117,7 @@ import { subscribeOpenModals, topmostOpenModal } from './open-modals.js';
 import { applyVisuallyHidden, visuallyHiddenClass } from './visually-hidden.js';
 
 // Module-level singleton, created once per document. `undefined` until the first `announce()`
-// call lazily creates it; cleared by `teardownAnnouncer()`.
+// call lazily creates it; cleared by `unmountAnnouncer()`.
 let regions: Regions | undefined;
 
 function findMountedRegion(politeness: AnnouncePoliteness): HTMLElement | null {
@@ -292,7 +292,7 @@ export function announce(message: string, options?: AnnounceOptions): void {
  * pending repeat-write timer, and resets the module-level singleton so the next `announce()` call
  * mounts a fresh pair. Safe to call repeatedly, before any `announce()` call, or with no `document`.
  */
-export function teardownAnnouncer(): void {
+export function unmountAnnouncer(): void {
   if (typeof document === 'undefined') {
     regions = undefined;
     return;

@@ -3,7 +3,7 @@
 // its text is often silent (#398).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html, render } from '@statebloom/view';
-import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
+import { ANNOUNCE_DEDUPE_WINDOW_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { spinner, spinnerClass } from './spinner.js';
 
 let container: HTMLDivElement;
@@ -46,10 +46,10 @@ describe('spinner — semantics', () => {
 describe('spinner — announcement', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    teardownAnnouncer();
+    unmountAnnouncer();
   });
   afterEach(() => {
-    teardownAnnouncer();
+    unmountAnnouncer();
     vi.useRealTimers();
   });
 
@@ -68,7 +68,7 @@ describe('spinner — announcement', () => {
   it('is silent on a re-render and speaks a changed label', async () => {
     mount(spinner({ label: 'Loading' }));
     await spoken();
-    teardownAnnouncer();
+    unmountAnnouncer();
     render(spinner({ label: 'Loading' }), container);
     expect(await spoken()).toBe('');
     render(spinner({ label: 'Still loading' }), container);
@@ -87,7 +87,7 @@ describe('spinner — announcement', () => {
     for (const loading of [true, false, true, true]) {
       render(html`<div ?hidden=${!loading}>${spinner({ label: 'Loading mail' })}</div>`, container);
       said.push(await spoken());
-      teardownAnnouncer();
+      unmountAnnouncer();
     }
     expect(said).toEqual(['Loading mail', '', 'Loading mail', '']);
   });

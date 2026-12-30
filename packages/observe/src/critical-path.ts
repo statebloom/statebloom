@@ -113,8 +113,9 @@ export function criticalPath(
 
   const roots: Node[] = [];
   for (const node of nodes.values()) {
-    const { parentId, spanId } = node.event;
-    const parent = parentId === undefined || parentId === spanId ? undefined : nodes.get(parentId);
+    const { parentSpanId, spanId } = node.event;
+    const parent =
+      parentSpanId === undefined || parentSpanId === spanId ? undefined : nodes.get(parentSpanId);
     (parent?.kids ?? roots).push(node);
   }
 

@@ -29,7 +29,7 @@ import {
   type ViewInstance,
 } from './define-view-instance.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   InputAccessors,
   Renderable,
   ViewCssStates,
@@ -159,7 +159,7 @@ export function createDefinedViewClass<
   R extends ViewProperties,
   E extends ViewEvents,
   C extends ViewCssStates,
->(def: ViewDefinition<S, P, R, E, C>): DefinedViewConstructor<P, R, E> {
+>(def: ViewDefinition<S, P, R, E, C>): DefinedViewClass<P, R, E> {
   class DefinedView extends HTMLElement implements ViewElement<S, P, R, E, C> {
     // Attributes the platform notifies `attributeChangedCallback` for: the kebab-cased prop names.
     static get observedAttributes(): readonly string[] {
@@ -272,7 +272,7 @@ export function createDefinedViewClass<
   // The declared inputs are installed as accessors at runtime (`define-view-inputs.ts`) and the
   // declared events dispatched by `emit`, so the class constructs exactly the element type its
   // definition declares; the class body itself cannot spell members named by the definition.
-  return DefinedView as unknown as DefinedViewConstructor<P, R, E>;
+  return DefinedView as unknown as DefinedViewClass<P, R, E>;
 }
 
 /** The rest of the constructor, after the input accessors exist. */

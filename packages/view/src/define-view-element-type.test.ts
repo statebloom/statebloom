@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, freshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
 import { defineView, eventType } from './define-view.js';
-import type { DefinedViewConstructor, ElementOf } from './index.js';
+import type { DefinedViewClass, ElementOf } from './index.js';
 
 afterEach(() => {
   cleanup();
@@ -70,7 +70,7 @@ describe('defineView — the returned class is typed from the definition', () =>
     void same;
     // An existing `CustomElementConstructor` annotation still accepts the typed class.
     const erased: CustomElementConstructor = Card;
-    const typed: DefinedViewConstructor = defineView({ state: () => ({}), template: () => html`` });
+    const typed: DefinedViewClass = defineView({ state: () => ({}), template: () => html`` });
 
     mountElement(el, { parent: document.body });
     expect([label, count, el.item]).toEqual(['x', 0, { id: 'a' }]);

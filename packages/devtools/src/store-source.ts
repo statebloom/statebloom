@@ -31,7 +31,7 @@ export interface StoreSource {
  * tests) that hold one store for the page's lifetime. `subscribe` is a no-op (nothing ever changes),
  * so it correctly never fires.
  */
-export function storeSourceFromHandle(handle: StoreHandle | null): StoreSource {
+export function createStoreSource(handle: StoreHandle | null): StoreSource {
   return {
     getStore: () => handle,
     subscribe: () => () => {},

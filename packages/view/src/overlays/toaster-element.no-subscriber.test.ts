@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
-import { teardownAnnouncer } from '../announcer.js';
+import { unmountAnnouncer } from '../announcer.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-toaster')) {
@@ -13,7 +13,7 @@ beforeAll(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 describe('toast emitted while no toaster is connected', () => {

@@ -337,8 +337,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/radio-card': [
         'radioGroupCardClass',
         'radioCardClass',
-        'RadioGroupCardOptions',
-        'RadioCardOptions',
+        'RadioGroupCardClassOptions',
+        'RadioCardClassOptions',
       ],
     },
     related: ['segmented-control'],
@@ -379,8 +379,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/segmented-control': [
         'segmentedControlClass',
         'segmentedItemClass',
-        'SegmentedControlOptions',
-        'SegmentedItemOptions',
+        'SegmentedControlClassOptions',
+        'SegmentedItemClassOptions',
       ],
     },
     related: ['radio-card'],

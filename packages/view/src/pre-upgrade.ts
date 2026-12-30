@@ -221,7 +221,7 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
 
 /**
  * `@statebloom/view/pre-upgrade.css` for the elements registered under `prefix`, the value given to
- * `configureTagPrefix`.
+ * `setTagPrefix`.
  */
 export function preUpgradeCss(prefix = 'sb'): string {
   return preUpgradeStylesheet(VIEW_PRE_UPGRADE, prefix);

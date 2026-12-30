@@ -17,7 +17,7 @@
 //     `FormAssociation` and `FormViewHost` are in `/forms`, with the `formValue()` that makes them.
 //   - Names are chosen one by one, not by module. What a hand-written element, a design system or a test
 //     needs beside the names here is on a subpath: `getTagPrefix`, `iconClass` and the `MOTION_*` tokens
-//     on `/element`, `teardownAnnouncer` on `/announcer`, `MountHostFlushLoopError` on `/controllers`.
+//     on `/element`, `unmountAnnouncer` on `/announcer`, `MountHostFlushLoopError` on `/controllers`.
 //   - `render` is this package's auto-batching wrapper, never lit-html's raw export (see
 //     `render.ts`'s header).
 //
@@ -29,7 +29,7 @@ export {
   defineView,
   enumProp,
   eventType,
-  type DefinedViewConstructor,
+  type DefinedViewClass,
   type DefinedViewElement,
   type DefineViewHost,
   type DefineViewInstrumentationTarget,
@@ -98,12 +98,7 @@ export { cx, type CxInput } from './cx.js';
 
 // Registration (ADR-0006 §2): idempotent and collision-aware, so callers need no
 // `if (!customElements.get(name))` guard, with a configurable tag prefix.
-export {
-  configureTagPrefix,
-  defineElement,
-  tag,
-  type DefineElementOptions,
-} from './define-element.js';
+export { setTagPrefix, defineElement, tag, type DefineElementOptions } from './define-element.js';
 export {
   icon,
   registerIcons,

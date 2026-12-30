@@ -6,7 +6,7 @@
 // macOS runner. So a test presses few of them, over controls that lie far apart.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
-import { teardownAnnouncer } from '../announcer.js';
+import { unmountAnnouncer } from '../announcer.js';
 import { scaledTimeout } from '../timeout-scale.test.support.js';
 import { defineDialog, type DialogElement } from './dialog.js';
 import { toast } from './toast.js';
@@ -39,7 +39,7 @@ afterEach(() => {
   document.querySelector('sb-toaster')?.remove();
   document.body.replaceChildren();
   document.body.removeAttribute('style');
-  teardownAnnouncer();
+  unmountAnnouncer();
   scrollTo(0, 0);
 });
 

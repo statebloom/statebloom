@@ -1195,7 +1195,7 @@ export const SELECT_DEFAULT_TAG = 'sb-select';
  * `<prefix>-select-content`, `<prefix>-select-item` (default prefix `sb`). The compound analog of
  * `defineCombobox`: a compound primitive registers a family of tags, so it takes a prefix rather than
  * a single tag string. Prefix-neutral by construction; equivalent to registering each `tag('select…')`
- * when the global prefix (`configureTagPrefix`) matches. Guarded + idempotent via `defineElement`.
+ * when the global prefix (`setTagPrefix`) matches. Guarded + idempotent via `defineElement`.
  */
 export function defineSelect(prefix: string = getTagPrefix()): void {
   defineElement(`${prefix}-select`, SelectElement);

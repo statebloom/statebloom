@@ -3,7 +3,7 @@
 // (icon+heading+body vs one compact line).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html, render } from '@statebloom/view';
-import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
+import { ANNOUNCE_DEDUPE_WINDOW_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { emptyState, emptyStateClass } from './empty-state.js';
 
 let container: HTMLDivElement;
@@ -115,10 +115,10 @@ describe('emptyState — semantics', () => {
 describe('emptyState — announcement', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    teardownAnnouncer();
+    unmountAnnouncer();
   });
   afterEach(() => {
-    teardownAnnouncer();
+    unmountAnnouncer();
     vi.useRealTimers();
   });
 
@@ -146,7 +146,7 @@ describe('emptyState — announcement', () => {
   it('is silent on a re-render and speaks a changed text', async () => {
     mount(noMatch('No matches.'));
     await spoken();
-    teardownAnnouncer();
+    unmountAnnouncer();
     render(noMatch('No matches.'), container);
     expect(await spoken()).toBe('');
     render(noMatch('No matches for “ann”.'), container);

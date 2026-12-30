@@ -9,15 +9,15 @@
 export { installStatebloomDevtools, type InstallStatebloomDevtoolsOptions } from './install.js';
 
 // ── Store-coupling inversion seam ────────────────────────────────────────────
-export { storeSourceFromHandle, type StoreSource } from './store-source.js';
+export { createStoreSource, type StoreSource } from './store-source.js';
 
 // ── Time-travel data seam + adapters ─────────────────────────────────────────
 export {
   entitiesInLog,
-  localStoreIntentLogSource,
-  staticIntentLogSource,
-  syncedStoreIntentLogSource,
-  syncedStoreIntentLogSourceFromHandle,
+  createLocalStoreIntentLogSource,
+  createStaticIntentLogSource,
+  createSyncedStoreIntentLogSource,
+  createSyncedStoreIntentLogSourceFromHandle,
   type FullIntentLogSource,
   type IntentLogSource,
   type LogEntity,

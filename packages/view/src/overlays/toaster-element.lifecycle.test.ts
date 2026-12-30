@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
-import { announce, teardownAnnouncer } from '../announcer.js';
+import { announce, unmountAnnouncer } from '../announcer.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-toaster')) {
@@ -17,7 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 

@@ -319,7 +319,7 @@ There is exactly one process-wide prefix, with no prefix per application instanc
 - Multiple versions on one page are the real gap, and a per-instance prefix option would not
   close it. Two versions are almost always bundled separately, so each ships its own copy of this
   module with its own `currentTagPrefix`, and version B can already get a distinct prefix by calling
-  `configureTagPrefix` at its own bootstrap. The collision goes away only when the two prefixes
+  `setTagPrefix` at its own bootstrap. The collision goes away only when the two prefixes
   differ, which needs coordination between separately authored bundles that cannot read each other's
   config. No local API can provide that; it is a deployment contract.
 - The same version loaded as two module copies has two distinct constructor references for the same
@@ -968,7 +968,7 @@ The included names and their reasons:
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
   imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
   this entry exports.
-- `defineElement`, `tag` and `configureTagPrefix` register an element without `defineView` and set the
+- `defineElement`, `tag` and `setTagPrefix` register an element without `defineView` and set the
   prefix. `icon` and `registerIcons` need each other: a catalog that cannot be filled draws nothing.
   `visuallyHiddenClass` and `resolveTextDirection` are for a template. `text-direction.ts` and
   `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and `icon.ts` imports
@@ -988,7 +988,7 @@ The excluded names and their reasons:
 - The `MOTION_*` timing tokens are on `/element` too. They live in the dependency-free `motion-tokens.ts`,
   so a native `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times
   itself by them without loading `motion`. On `/animation`, a page without a bundler would load it.
-- `teardownAnnouncer` resets the live regions between tests. It is on `/announcer`.
+- `unmountAnnouncer` resets the live regions between tests. It is on `/announcer`.
 - `MountHost`, `ReactiveController` and `ReactiveControllerHost` belong to the separate behavior-enhancement
   path (`/controllers`), with `MountHostFlushLoopError`, which only `MountHost` throws. `DefineViewHost`
   extends `ReactiveControllerHost`, so its members stay callable from a `state()` factory, and code that

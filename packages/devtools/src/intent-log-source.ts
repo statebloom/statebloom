@@ -84,7 +84,7 @@ export function entitiesInLog<V extends object>(log: IntentLog<V>): ReadonlyArra
  * `log` lets go of settled intents, so the history is what the scrubber steps through) and
  * `subscribe` fires on every `update`/`emit`, so the scrubber tracks new intents as they land.
  */
-export function localStoreIntentLogSource<V extends object>(
+export function createLocalStoreIntentLogSource<V extends object>(
   store: LocalStore<V>
 ): FullIntentLogSource<V> {
   return {
@@ -99,7 +99,9 @@ export function localStoreIntentLogSource<V extends object>(
  * Full-fidelity source over a fixed, unchanging `IntentLog<V>` — for a seed/demo log that never
  * grows. `subscribe` is a no-op (nothing ever changes).
  */
-export function staticIntentLogSource<V extends object>(log: IntentLog<V>): FullIntentLogSource<V> {
+export function createStaticIntentLogSource<V extends object>(
+  log: IntentLog<V>
+): FullIntentLogSource<V> {
   return {
     fidelity: 'full',
     getLog: () => log,
@@ -114,7 +116,7 @@ export function staticIntentLogSource<V extends object>(log: IntentLog<V>): Full
  * {@link createInspectionStore}) and republishes the redacted intent list; it re-binds when the
  * active store changes. Serves step-nav, never projection — the worker sends metadata only.
  */
-export function syncedStoreIntentLogSource(source: StoreSource): RedactedIntentLogSource {
+export function createSyncedStoreIntentLogSource(source: StoreSource): RedactedIntentLogSource {
   let intents: ReadonlyArray<InspectedIntent> = [];
   const listeners = new Set<() => void>();
   let pollUnsub: (() => void) | null = null;
@@ -163,10 +165,10 @@ export function syncedStoreIntentLogSource(source: StoreSource): RedactedIntentL
 }
 
 /** Convenience: a {@link RedactedIntentLogSource} over one fixed {@link StoreHandle}. */
-export function syncedStoreIntentLogSourceFromHandle(
+export function createSyncedStoreIntentLogSourceFromHandle(
   handle: StoreHandle | null
 ): RedactedIntentLogSource {
-  return syncedStoreIntentLogSource({
+  return createSyncedStoreIntentLogSource({
     getStore: () => handle,
     subscribe: () => () => {},
   });

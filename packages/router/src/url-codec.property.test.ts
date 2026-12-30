@@ -1,5 +1,5 @@
 // Round-trip properties for `urlCodec`. The point of declaring both directions at one
-// call site is that "parse and unparse are inverses" becomes a statement a machine can check —
+// call site is that "parse and serialize are inverses" becomes a statement a machine can check —
 // these are that check, on a codec built the way a consumer builds one (an enum with a default,
 // a nullable free-text field, and a numeric field with a clamp).
 import { describe, expect, it } from 'vitest';
@@ -60,15 +60,15 @@ const searchArb: fc.Arbitrary<string> = fc
   });
 
 describe('urlCodec round-trip properties', () => {
-  it('parse(unparse(state)) === state for every valid state', () => {
+  it('parse(serialize(state)) === state for every valid state', () => {
     fc.assert(
       fc.property(validStateArb, (state) => {
-        expect(sampleCodec.parse(sampleCodec.unparse(state)).state).toEqual(state);
+        expect(sampleCodec.parse(sampleCodec.serialize(state)).state).toEqual(state);
       })
     );
   });
 
-  it('parse(unparse(state)) === normalize(state) for any state at all', () => {
+  it('parse(serialize(state)) === canonicalize(state) for any state at all', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -77,8 +77,8 @@ describe('urlCodec round-trip properties', () => {
           view: fc.constantFrom('board' as const, 'list' as const),
         }),
         (state) => {
-          expect(sampleCodec.parse(sampleCodec.unparse(state)).state).toEqual(
-            sampleCodec.normalize(state)
+          expect(sampleCodec.parse(sampleCodec.serialize(state)).state).toEqual(
+            sampleCodec.canonicalize(state)
           );
         }
       )
@@ -112,7 +112,7 @@ describe('urlCodec round-trip properties', () => {
         const base = new URLSearchParams();
         base.set('cursor', cursor);
 
-        expect(sampleCodec.unparse(state, base).get('cursor')).toBe(cursor);
+        expect(sampleCodec.serialize(state, base).get('cursor')).toBe(cursor);
         expect(sampleCodec.parse(base).canonicalSearchParams.get('cursor')).toBe(cursor);
       })
     );
@@ -125,7 +125,7 @@ describe('urlCodec round-trip properties', () => {
         fc.constantFrom('board' as const, 'list' as const),
         (state, view) => {
           const patched = sampleCodec.parse(
-            sampleCodec.patch({ view }, sampleCodec.unparse(state))
+            sampleCodec.patch({ view }, sampleCodec.serialize(state))
           ).state;
 
           expect(patched).toEqual({ ...state, view });
@@ -136,7 +136,7 @@ describe('urlCodec round-trip properties', () => {
 
   it('enumerate() yields states that are already canonical', () => {
     for (const state of sampleCodec.enumerate()) {
-      expect(sampleCodec.parse(sampleCodec.unparse(state)).state).toEqual(state);
+      expect(sampleCodec.parse(sampleCodec.serialize(state)).state).toEqual(state);
     }
   });
 });

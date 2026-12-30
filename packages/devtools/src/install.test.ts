@@ -10,8 +10,8 @@ import { resetRenderStats } from '@statebloom/view/dev';
 import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/store';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
-import { storeSourceFromHandle } from './store-source.js';
-import { localStoreIntentLogSource } from './intent-log-source.js';
+import { createStoreSource } from './store-source.js';
+import { createLocalStoreIntentLogSource } from './intent-log-source.js';
 import type { InspectorElement } from './inspector.js';
 import type { RenderHudElement } from './render-hud.js';
 import type { TimeTravelPanelElement } from './time-travel-panel.js';
@@ -103,8 +103,8 @@ describe('installStatebloomDevtools — multi-root isolation', () => {
     const rootB = document.createElement('div');
     document.body.append(rootA, rootB);
 
-    const storeA = storeSourceFromHandle(fakeHandle());
-    const storeB = storeSourceFromHandle(fakeHandle());
+    const storeA = createStoreSource(fakeHandle());
+    const storeB = createStoreSource(fakeHandle());
     installStatebloomDevtools({ target: rootA, store: storeA });
     installStatebloomDevtools({ target: rootB, store: storeB });
 
@@ -121,10 +121,10 @@ describe('installStatebloomDevtools — multi-root isolation', () => {
     const rootB = document.createElement('div');
     document.body.append(rootA, rootB);
 
-    const logA = localStoreIntentLogSource(
+    const logA = createLocalStoreIntentLogSource(
       createLocalStore({ base: {}, signalFactory: plainSignalFactory })
     );
-    const logB = localStoreIntentLogSource(
+    const logB = createLocalStoreIntentLogSource(
       createLocalStore({ base: {}, signalFactory: plainSignalFactory })
     );
     installStatebloomDevtools({ target: rootA, timeTravel: logA });
@@ -158,8 +158,8 @@ describe('installStatebloomDevtools — multi-root isolation', () => {
     const rootB = document.createElement('div');
     document.body.append(rootA, rootB);
 
-    const storeA = storeSourceFromHandle(fakeHandle());
-    const storeB = storeSourceFromHandle(fakeHandle());
+    const storeA = createStoreSource(fakeHandle());
+    const storeB = createStoreSource(fakeHandle());
     const teardownA = installStatebloomDevtools({ target: rootA, store: storeA });
     installStatebloomDevtools({ target: rootB, store: storeB });
 
@@ -191,8 +191,8 @@ describe('installStatebloomDevtools — multi-root isolation', () => {
     const root = document.createElement('div');
     document.body.append(root);
 
-    const storeA = storeSourceFromHandle(fakeHandle());
-    const storeB = storeSourceFromHandle(fakeHandle());
+    const storeA = createStoreSource(fakeHandle());
+    const storeB = createStoreSource(fakeHandle());
     const teardown1 = installStatebloomDevtools({ target: root, store: storeA });
     const teardown2 = installStatebloomDevtools({ target: root, store: storeB });
 
@@ -217,14 +217,14 @@ describe('installStatebloomDevtools — multi-root isolation', () => {
     installStatebloomDevtools({
       target: rootA,
       label: 'Root A',
-      timeTravel: localStoreIntentLogSource(
+      timeTravel: createLocalStoreIntentLogSource(
         createLocalStore({ base: {}, signalFactory: plainSignalFactory })
       ),
     });
     installStatebloomDevtools({
       target: rootB,
       label: 'Root B',
-      timeTravel: localStoreIntentLogSource(
+      timeTravel: createLocalStoreIntentLogSource(
         createLocalStore({ base: {}, signalFactory: plainSignalFactory })
       ),
     });

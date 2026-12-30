@@ -16,7 +16,7 @@ import {
   type ViewInstance,
 } from './define-view-instance.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefineViewOptions,
   HmrInstanceControls,
   ViewCssStates,
@@ -201,8 +201,8 @@ function registerHotDefinition<
 >(
   tag: string,
   def: ViewDefinition<S, P, R, E, C>,
-  stableClass: DefinedViewConstructor<P, R, E>
-): DefinedViewConstructor<P, R, E> | undefined {
+  stableClass: DefinedViewClass<P, R, E>
+): DefinedViewClass<P, R, E> | undefined {
   if (hmrHook === null) return undefined;
   const decision = hmrHook(
     {
@@ -242,7 +242,7 @@ function registerHotDefinition<
   // has just confirmed unchanged. `reload`: the page is about to reload, discarding this module.
   // `register`: the first definition of this tag, which `defineView` registers.
   if (decision.kind === 'register') return undefined;
-  return decision.stableClass as DefinedViewConstructor<P, R, E>;
+  return decision.stableClass as DefinedViewClass<P, R, E>;
 }
 
 /** The HMR steps `defineView` and the lifecycle functions take, each a no-op until the HMR hook is

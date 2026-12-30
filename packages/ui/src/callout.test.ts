@@ -2,7 +2,7 @@
 // after it is closed. The looks are in `callout.browser.test.ts`.
 import './test-setup.js';
 import { render } from '@statebloom/view';
-import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
+import { ANNOUNCE_DEDUPE_WINDOW_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { callout, type CalloutElement, defineCallout } from './callout.js';
@@ -13,10 +13,10 @@ beforeAll(async () => {
   await loadStyles();
   defineCallout();
 });
-beforeEach(() => teardownAnnouncer());
+beforeEach(() => unmountAnnouncer());
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 
@@ -40,7 +40,7 @@ async function pressClose(): Promise<void> {
 async function spoken(): Promise<string> {
   await vi.advanceTimersByTimeAsync(ANNOUNCE_DEDUPE_WINDOW_MS);
   const text = document.querySelector('[data-sb-live-region="polite"]')?.textContent ?? '';
-  teardownAnnouncer();
+  unmountAnnouncer();
   return text;
 }
 

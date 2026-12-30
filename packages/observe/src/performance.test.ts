@@ -35,7 +35,7 @@ function span(
   spanId: string,
   t: number,
   durationMs: number,
-  parentId?: string
+  parentSpanId?: string
 ): TraceEvent {
   return {
     boundary: 'store',
@@ -46,7 +46,7 @@ function span(
     ok: true,
     traceId,
     spanId,
-    ...(parentId === undefined ? {} : { parentId }),
+    ...(parentSpanId === undefined ? {} : { parentSpanId }),
   };
 }
 
@@ -87,13 +87,23 @@ describe('withPerformanceMeasures', () => {
         name: 'store:emit queued',
         start: 104,
         duration: 6,
-        detail: { traceId: root?.traceId, spanId: child?.spanId, parentId: root?.spanId, ok: true },
+        detail: {
+          traceId: root?.traceId,
+          spanId: child?.spanId,
+          parentSpanId: root?.spanId,
+          ok: true,
+        },
       },
       {
         name: 'store:emit',
         start: 110,
         duration: 20,
-        detail: { traceId: root?.traceId, spanId: child?.spanId, parentId: root?.spanId, ok: true },
+        detail: {
+          traceId: root?.traceId,
+          spanId: child?.spanId,
+          parentSpanId: root?.spanId,
+          ok: true,
+        },
       },
       {
         name: 'command:act',
@@ -177,7 +187,7 @@ describe('observeMainThread', () => {
     expect(blocked[0]).toMatchObject({
       boundary: MAIN_THREAD_BOUNDARY,
       traceId: 'A',
-      parentId: 'child',
+      parentSpanId: 'child',
       t: 150,
       queuedMs: 50,
       durationMs: 0,
@@ -197,7 +207,7 @@ describe('observeMainThread', () => {
     main.sink(span('A', 'parent', 900, 700)); // same trace: attributed once
     const blocked = events.filter((e) => e.op === 'blocked:longtask');
     expect(blocked).toHaveLength(1);
-    expect(blocked[0]).toMatchObject({ traceId: 'A', parentId: 'long', queuedMs: 60 });
+    expect(blocked[0]).toMatchObject({ traceId: 'A', parentSpanId: 'long', queuedMs: 60 });
   });
 
   it('passes over a zero-duration span inside the task for one that overlapped it', () => {
@@ -209,7 +219,7 @@ describe('observeMainThread', () => {
     emit(longtask(1000, 80));
     const blocked = events.filter((e) => e.op === 'blocked:longtask');
     expect(blocked).toHaveLength(1);
-    expect(blocked[0]).toMatchObject({ traceId: 'A', parentId: 'root', queuedMs: 80 });
+    expect(blocked[0]).toMatchObject({ traceId: 'A', parentSpanId: 'root', queuedMs: 80 });
   });
 
   it('emits each longtask once as main-thread run time in its own trace', () => {

@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
-import { ANNOUNCE_REPEAT_DELAY_MS, teardownAnnouncer } from '../announcer.js';
+import { ANNOUNCE_REPEAT_DELAY_MS, unmountAnnouncer } from '../announcer.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-toaster')) {
@@ -35,7 +35,7 @@ describe('ToasterElement — capped visible stack, FIFO queue', () => {
 
   afterEach(() => {
     document.body.replaceChildren();
-    teardownAnnouncer();
+    unmountAnnouncer();
     vi.useRealTimers();
   });
 
