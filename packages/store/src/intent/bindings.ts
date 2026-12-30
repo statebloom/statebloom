@@ -29,6 +29,7 @@ import {
   type SyncSink,
   type TransactionalSyncSink,
 } from '../sync/sync-source.js';
+import { arrivalOf } from '../sync/batch-arrival.js';
 import { createLog, type SeedRows, type ServerResult, type SyncBaseEntry } from './machine.js';
 import {
   createWritePathCoordinator,
@@ -443,7 +444,7 @@ export function createSyncBackSink<V extends object>(
   /** The entities a snapshot in `changes` may collect: see {@link SnapshotTracking.eligible}. */
   function eligibleIn(changes: ReadonlyArray<RowChange>): SnapshotTracking['eligible'] {
     return changes.some((change) => change.op === 'reset')
-      ? (own?.confirmedWithoutRow(entityTable) ?? new Map())
+      ? (own?.confirmedWithoutRow(entityTable, arrivalOf(changes)) ?? new Map())
       : new Map();
   }
 

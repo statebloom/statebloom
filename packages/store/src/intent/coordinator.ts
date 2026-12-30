@@ -47,6 +47,7 @@ import {
   type SyncBaseRow,
 } from './machine.js';
 import type { EntityTables } from '../schema-loader.js';
+import { nextMoment } from '../sync/batch-arrival.js';
 import { jsonChange } from './json-change.js';
 import { createLogIndex } from './log-index.js';
 import { createRetries, type FailedAttempt, type FailedRound } from './retries.js';
@@ -401,10 +402,10 @@ interface CoordinatorInternals<V> {
     since?: number
   ): Promise<void>;
   /**
-   * The entities of `entityTable` with a `confirmed` create or delete, by their `idKey`. No row of theirs
-   * may ever arrive to let the write go.
+   * The entities of `entityTable` with a create or delete `confirmed` before `moment` (`batch-arrival.ts`),
+   * by their `idKey`. No row of theirs may ever arrive to let the write go.
    */
-  confirmedWithoutRow(entityTable: string): ReadonlyMap<string, EntityId>;
+  confirmedWithoutRow(entityTable: string, moment: number): ReadonlyMap<string, EntityId>;
   /**
    * Runs `purge`, which deletes the log's rows, behind every step already under way, then
    * drops everything the coordinator holds in memory but the synced rows of the tables `kept`. Until `purge` resolves nothing is dropped, so if
@@ -659,6 +660,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // For each write the server had not answered when a project was revoked, the test of each such
   // revocation: its answer may hold a row of the project (see `settle`).
   const revokedSinceSent = new Map<IntentId, Array<RevokedWrites['namesProject']>>();
+  // When the server's ack of each confirmed write in the log was stored; see `batch-arrival.ts`. A write
+  // confirmed in the log the coordinator started from has no entry.
+  const confirmedAt = new Map<IntentId, number>();
   // Queued writes a flush skipped because a write to their entity, or the create of their parent, was
   // still unsettled, by the `rowKey` of the entity that write is of (see `heldBehind`). Whichever flush
   // settles that write sends them, so a write held by an overlapping flush is not stranded until some
@@ -780,6 +784,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       retries.forget(id);
       intentTraces.delete(id);
       revokedSinceSent.delete(id);
+      confirmedAt.delete(id);
     }
     transitioned();
   }
@@ -797,6 +802,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     pausedUntil = 0;
     heldWrites.clear();
     revokedSinceSent.clear();
+    confirmedAt.clear();
     deletedWhileUnanswered.clear();
     for (const table of incomplete) if (!kept.has(table)) incomplete.delete(table);
     // Invalidate every flush currently parked mid-submit; see `revocationGeneration`.
@@ -855,11 +861,15 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     else forgetAnsweredDeletes();
   }
 
-  function confirmedWithoutRow(entityTable: string): ReadonlyMap<string, EntityId> {
+  function confirmedWithoutRow(entityTable: string, moment: number): ReadonlyMap<string, EntityId> {
     return new Map(
       state.log.intents
         .filter(
-          (it) => it.status === 'confirmed' && it.op !== 'update' && it.entityTable === entityTable
+          (it) =>
+            it.status === 'confirmed' &&
+            it.op !== 'update' &&
+            it.entityTable === entityTable &&
+            (confirmedAt.get(it.id) ?? 0) < moment
         )
         .map((it) => [idKey(it.entityId), it.entityId])
     );
@@ -948,8 +958,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           }
           retries.forget(id);
           revokedSinceSent.delete(id);
-          if (result.kind === 'ack') acknowledged();
-          else transitioned();
+          if (result.kind === 'ack') {
+            confirmedAt.set(id, nextMoment());
+            acknowledged();
+          } else transitioned();
         },
         changed: { entities: entitiesOf([id, ...refused]), tables: [] },
       };
