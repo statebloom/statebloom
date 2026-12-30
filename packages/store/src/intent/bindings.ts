@@ -29,6 +29,7 @@ import {
   type SyncSink,
   type TransactionalSyncSink,
 } from '../sync/sync-source.js';
+import { arrivalOf } from '../sync/batch-arrival.js';
 import { createLog, type SeedRows, type ServerResult, type SyncBaseEntry } from './machine.js';
 import {
   createWritePathCoordinator,
@@ -379,9 +380,9 @@ interface SnapshotTracking {
  * I5). The batch goes unchanged to the underlying sink, so the base store table
  * reconciles as it would without the wrapper. A hard delete of an overlaid row is handed on in
  * batch order too: it drops the coordinator's base row for it, so that map does not keep every row
- * ever synced, and an entity the batch leaves deleted loses its confirmed intents (an acked delete, and a
- * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
- * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
+ * ever synced, and an entity the batch leaves deleted loses its confirmed intents, once none of its writes
+ * is unanswered (an acked delete, and a confirmed create whose row the feed never delivers would otherwise
+ * overlay a row the server does not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
  * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
  * continue in later batches, so an entity missing from this one may still arrive. The sink records
  * which of the entities with a create or a delete confirmed before the `reset` arrived the snapshot
@@ -443,7 +444,7 @@ export function createSyncBackSink<V extends object>(
   /** The entities a snapshot in `changes` may collect: see {@link SnapshotTracking.eligible}. */
   function eligibleIn(changes: ReadonlyArray<RowChange>): SnapshotTracking['eligible'] {
     return changes.some((change) => change.op === 'reset')
-      ? (own?.confirmedWithoutRow(entityTable) ?? new Map())
+      ? (own?.confirmedWithoutRow(entityTable, arrivalOf(changes)) ?? new Map())
       : new Map();
   }
 

@@ -15,6 +15,7 @@ import { answering, requestFailedEvent } from './answer.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import { createLanes, laneOf, type Step } from './lanes.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
+import { noteArrival } from './sync/batch-arrival.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
 /** A request in its lane. */
@@ -102,6 +103,7 @@ export function runStoreCore(
       emit({ kind: 'pong' });
       return;
     }
+    if (req.kind === 'sync') noteArrival(req.changes);
     if (req.kind === 'setWindow') {
       const waiting = queuedWindows.get(req.subscriptionId);
       if (waiting !== undefined) {

@@ -19,7 +19,8 @@ import type { PgliteTransaction } from '../engine.js';
  * With `snapshot-end`, `createSyncBackSink` collects a `confirmed` create (and the entity's other
  * `confirmed` intents) when the completed snapshot did not deliver its entity and the create was
  * confirmed before the `reset` arrived; a create confirmed while the snapshot arrives is kept, since
- * its row may come after the snapshot. The same goes for a `confirmed` delete, which shows nothing. A feed
+ * its row may come after the snapshot. While the entity has writes the server has not answered, they are all
+ * kept until it has. The same goes for a `confirmed` delete, which shows nothing. A feed
  * that never sends `snapshot-end` gets no such collection: the overlay keeps showing a confirmed create the
  * snapshot omitted until a `delete` for it arrives. A `snapshot-end` with no `reset` before it since the
  * sink was created collects nothing, and a second `reset` before the `snapshot-end` starts the snapshot

@@ -1014,19 +1014,22 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   on the id column.
 - A hard `delete` of a row in the sync feed, through `createSyncBackSink`, also removes the
   entity's `confirmed` intents from the log and from `statebloom_intents`, so an acknowledged create whose
-  row was deleted or left the synced scope before it was delivered stops showing. Writes the
-  server has not answered (`queued`, `pending`) stay and are decided by its answer
+  row was deleted or left the synced scope before it was delivered stops showing
   (`intent/bindings.test.ts`, "collects a confirmed create whose row never synced, in memory and
-  in the store"). A `delete` that arrives while the entity still has writes the server has not
-  answered is remembered in memory until a row for the entity arrives or none of those writes is
-  left: a write the server then confirms is collected at the end of that flush
-  (`intent/bindings.test.ts`, suite "a delete that arrives while the create is unanswered").
+  in the store"). While the entity has writes the server has not answered (`queued`, `pending`), these and
+  its `confirmed` intents stay, so a created row the user has edited shows until the edit is decided, and a
+  revocation can tell which project the edit is of. The `delete` is remembered in memory until a row for the
+  entity arrives or none of those writes is left. The `confirmed` intents are then collected, at the end of
+  the flush that got the last answer or with the write the user discards
+  (`intent/bindings.unanswered-edit.test.ts`; `intent/bindings.test.ts`, suite "a delete that arrives while
+  the create is unanswered").
 - A `reset` starts a snapshot of the table that may span several batches, and the feed ends it
   with a `snapshot-end` change after the snapshot's last row (`RowChange` in
   `sync/sync-source.ts`). `createSyncBackSink` records the entities the snapshot delivers. At
   `snapshot-end` it collects, from the log and from `statebloom_intents`, the `confirmed` intents of every
   entity whose create was confirmed before the `reset` arrived and that the snapshot did not
-  deliver. A create confirmed while the snapshot arrives is kept, since its row may come after the
+  deliver, with the same delay as a `delete` while the entity has unanswered writes. A create confirmed
+  while the snapshot arrives is kept, since its row may come after the
   snapshot; a batch before the marker collects nothing. A second `reset` before the marker restarts
   the record, and a marker with no `reset` since the sink was created collects nothing. A feed that never
   sends `snapshot-end` gets no collection at a `reset` (`intent/bindings.test.ts`, suite
@@ -1404,7 +1407,8 @@ turns it off.
   `snapshot-end` and the snapshot started after the sink was created. Without the marker, it keeps
   showing until a `delete` for it arrives, its workspace is revoked or the store closes. A create the
   server confirmed just before the `reset` arrived but wrote after the snapshot was taken is collected at
-  the marker and shows again when its row arrives. A row that was created and deleted while its create had no
+  the marker, or once the server has answered the writes made to the row since, and shows again when its row
+  arrives. A row that was created and deleted while its create had no
   answer here, and that no `delete` was sent for since a snapshot came in between, shows from that answer
   until the next snapshot: the store cannot tell it from a row that is still to come.
 
