@@ -35,6 +35,7 @@ import { openEngine, type PgliteEngine } from './engine.js';
 import { buildInspectionSnapshot, createIdTags } from './inspect.js';
 import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import {
+  attemptLimits,
   internalsOf,
   type Committed,
   type CoordinatorOptions,
@@ -179,10 +180,13 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
  * in `tables`; a projection that declares none is re-run after every change. `flush` does not hold up the
  * requests behind it, and neither does a large `sync`: its rows are
  * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
+ *
+ * Throws a `RangeError` for a `retryAttemptCap` or `submitTimeoutMs` it cannot use.
  */
 export function createStoreCore<V extends object, Table extends string>(
   options: StoreCoreOptions<V, Table>
 ): (emit: (event: StoreEvent) => void) => StoreCore {
+  attemptLimits(options); // here, since the coordinator is not made before the boot
   const tracing = traceSetup(options.trace);
   if (tracing === null) return (emit) => buildCore(options, tracing, emit, (req) => req);
   return withTracing((emit, begin) => buildCore(options, tracing, emit, begin), tracing.settings);

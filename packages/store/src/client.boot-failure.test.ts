@@ -2,7 +2,12 @@
 // `createSyncedStore` terminates the worker.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { createSyncedStore, type StoreOptions, type WorkerLike } from './client.js';
+import {
+  createSyncedStore,
+  type StoreOptions,
+  type WatchdogOptions,
+  type WorkerLike,
+} from './client.js';
 import { createOptimisticStore } from './optimistic-store.js';
 import type { StoreEvent } from './protocol.js';
 
@@ -72,6 +77,42 @@ describe('a boot that rejects', () => {
     emit({ context: { failure: 'request', request: 'flush' }, kind: 'error', message: 'failed' });
     expect(told).toHaveBeenCalledOnce();
     expect(terminate).not.toHaveBeenCalled();
+  });
+});
+
+describe('a number the store cannot use', () => {
+  const TIMERS = [Number.POSITIVE_INFINITY, Number.NaN, 0, -1, 2 ** 31];
+  const watching = (watchdog: WatchdogOptions) => ({ watchdog: { startTimer, ...watchdog } });
+
+  it.each<readonly [string, number, Partial<StoreOptions>]>([
+    ...TIMERS.map((ms) => ['bootTimeoutMs', ms, { bootTimeoutMs: ms }] as const),
+    ...TIMERS.map((ms) => ['watchdog.intervalMs', ms, watching({ intervalMs: ms })] as const),
+    ...[Number.NaN, 0, -1, 1.5].map(
+      (misses) => ['watchdog.missThreshold', misses, watching({ missThreshold: misses })] as const
+    ),
+  ])('is refused by its name, and ends the worker: %s %d', async (name, value, option) => {
+    const { emit, terminate, worker } = silentWorker();
+    const booting = createSyncedStore({ ...OPTIONS, ...option, worker });
+    emit(READY);
+    const error: unknown = await booting.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RangeError);
+    expect(error).toHaveProperty('message', expect.stringContaining(`${name} cannot be ${value}`));
+    expect(terminate).toHaveBeenCalledOnce();
+    expect(startTimer).not.toHaveBeenCalled();
+  });
+
+  it('is neither the longest timer nor a missThreshold of Infinity, which never reports', async () => {
+    const longest = 2 ** 31 - 1;
+    const { emit, worker } = silentWorker();
+    const booting = createSyncedStore({
+      ...OPTIONS,
+      ...watching({ intervalMs: longest, missThreshold: Number.POSITIVE_INFINITY }),
+      bootTimeoutMs: longest,
+      worker,
+    });
+    emit(READY);
+    await expect(booting).resolves.toHaveProperty('emit');
+    expect(startTimer).toHaveBeenCalledWith(expect.any(Function), longest);
   });
 });
 

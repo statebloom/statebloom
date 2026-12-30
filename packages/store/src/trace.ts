@@ -82,10 +82,7 @@ export function spanOptions<T = unknown>(
   enqueuedAt?: number
 ): TracedOptions<T> {
   return {
-    ...(settings.enabled === undefined ? {} : { enabled: settings.enabled }),
-    ...(settings.clock === undefined ? {} : { clock: settings.clock }),
-    ...(settings.newId === undefined ? {} : { newId: settings.newId }),
-    ...(settings.now === undefined ? {} : { now: settings.now }),
+    ...settings,
     ...(parent === undefined ? {} : { parent }),
     ...(enqueuedAt === undefined ? {} : { enqueuedAt }),
   };
@@ -110,7 +107,7 @@ export function spanSync(
   fn: (ctx: TraceContext) => void,
   options: { enqueuedAt?: number | undefined; parent?: TraceContext | undefined } = {}
 ): void {
-  const outcome: { error?: unknown; failed: boolean } = { failed: false };
+  const failures: unknown[] = [];
   void traced(
     boundary,
     op,
@@ -120,8 +117,7 @@ export function spanSync(
       try {
         fn(ctx);
       } catch (error) {
-        outcome.failed = true;
-        outcome.error = error;
+        failures.push(error);
         throw error;
       }
     },
@@ -129,7 +125,7 @@ export function spanSync(
   ).catch(() => {
     // Recorded by `traced()` and rethrown below, to the caller.
   });
-  if (outcome.failed) throw outcome.error;
+  if (failures.length > 0) throw failures[0];
 }
 
 type CoreFactory = (emit: (event: StoreEvent) => void) => StoreCore;

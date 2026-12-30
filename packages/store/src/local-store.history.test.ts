@@ -182,6 +182,19 @@ describe('an edit queued behind a create', () => {
   });
 });
 
+describe('historyLimit', () => {
+  it.each([Number.NaN, -1, 2.5])('refuses %d, which is no number of steps', (limit) => {
+    expect(() => store(limit)).toThrow(RangeError);
+    expect(() => store(limit)).toThrow(`historyLimit cannot be ${limit}`);
+  });
+
+  it('of Infinity keeps every step, as leaving it out does', () => {
+    const s = store(Number.POSITIVE_INFINITY);
+    for (let i = 1; i <= 5; i += 1) s.applyServerResult(s.update(DOC, { title: `${i}` }), ack(i));
+    expect(s.stepCount()).toBe(5);
+  });
+});
+
 describe('the newest step', () => {
   type Action =
     | { readonly doc: 0 | 1; readonly field: keyof Doc; readonly kind: 'update' }

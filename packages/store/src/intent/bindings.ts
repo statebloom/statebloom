@@ -50,7 +50,8 @@ export interface MutationResponse {
   /**
    * The response's `Retry-After` header, pre-parsed to milliseconds by the transport adapter
    * and kept out of `toServerResult`'s pure table so it stays Headers-API-agnostic.
-   * `undefined` when the header was absent; `toServerResult` then retries after its default delay.
+   * `undefined` when the header was absent; the write is then sent again after the default delay of 2 s,
+   * as it is for a delay below 1, above 2^31 - 1 or `NaN`.
    */
   retryAfterMs?: number;
   status: number;

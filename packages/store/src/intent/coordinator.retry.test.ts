@@ -139,13 +139,65 @@ describe('the timer of the writes that wait', () => {
   });
 });
 
-describe('a delay that is no time', () => {
-  it.each([0, -5000, Number.NaN])('of %d ms still sends the write again', async (delayMs) => {
-    const { c, edit } = setup(['a'], (_id, attempt) => (attempt === 1 ? shed(delayMs) : ACK));
+describe('a delay no timer can wait out', () => {
+  const DELAYS = [0, 0.5, -5000, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31];
+
+  it.each(DELAYS)('of %d ms sends the write again after the default one', async (delayMs) => {
+    const { c, edit, sent } = setup(['a'], (_id, attempt) => (attempt < 3 ? shed(delayMs) : ACK));
     await edit('a');
     await c.flush();
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sent.map((it) => it.at)).toEqual([0, 2000, 4000]);
     expect(statuses(c)).toEqual(['confirmed']);
+  });
+
+  it.each(DELAYS)('of %d ms holds a rate limit for the default one', async (delayMs) => {
+    const limited: Answer = { kind: 'retry', retryAfterMs: delayMs, rateLimited: true };
+    const { c, edit, sent } = setup(['a', 'b'], (id, attempt) =>
+      id === 'a' && attempt < 3 ? limited : ACK
+    );
+    await edit('a', 'b');
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sent.map((it) => [it.id, it.at])).toEqual([
+      ['a', 0],
+      ['a', 2000],
+      ['a', 4000],
+      ['b', 4000],
+    ]);
+  });
+
+  it('is not the longest a timer can: that one is waited out', async () => {
+    const scheduleRetry = vi.fn();
+    const { c, edit } = setup(['a'], () => shed(2 ** 31 - 1), { scheduleRetry });
+    await edit('a');
+    await c.flush();
+    expect(scheduleRetry).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 2 ** 31 - 1);
+  });
+});
+
+describe('a number the coordinator cannot use', () => {
+  it.each<readonly [keyof CoordinatorOptions<Task>, number]>([
+    ...[Number.POSITIVE_INFINITY, Number.NaN, 0, -1, 2 ** 31].map(
+      (ms) => ['submitTimeoutMs', ms] as const
+    ),
+    ...[Number.NaN, 0, -1, 1.5].map((cap) => ['retryAttemptCap', cap] as const),
+  ])('is refused by its name: %s %d', (name, value) => {
+    const make = () => setup([], () => ACK, { [name]: value });
+    expect(make).toThrow(RangeError);
+    expect(make).toThrow(`${name} cannot be ${value}`);
+  });
+
+  it('is neither the longest timer nor a retryAttemptCap of Infinity, which gives no write up', async () => {
+    const { c, edit } = setup(['a', 'b'], (id) => (id === 'a' ? shed(1000) : ACK), {
+      retryAttemptCap: Number.POSITIVE_INFINITY,
+      submitTimeoutMs: 2 ** 31 - 1,
+    });
+    await edit('a', 'b');
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(c.listRejects()).toEqual([]);
+    expect(c.listRetrying()).toHaveLength(1);
   });
 });
 

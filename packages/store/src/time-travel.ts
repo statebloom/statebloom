@@ -27,12 +27,7 @@ export function stepCount<V extends object>(log: IntentLog<V>): number {
  */
 export function logAtStep<V extends object>(log: IntentLog<V>, step: number): IntentLog<V> {
   const clamped = Math.min(Math.max(step, 0), log.intents.length);
-  return {
-    base: log.base,
-    intents: log.intents.slice(0, clamped),
-    conflicts: log.conflicts,
-    rejects: log.rejects,
-  };
+  return { ...log, intents: log.intents.slice(0, clamped) };
 }
 
 /** Convenience: `project(logAtStep(log, step), entityTable, entityId)` in one call, for call sites that

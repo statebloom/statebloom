@@ -37,6 +37,7 @@ import {
 } from './trace.js';
 import type { BootTiming } from './boot.js';
 import { ClientSchemaError } from './client-schema-error.js';
+import { checkCount, checkTimer } from './number-checks.js';
 import { createUnloadGuard } from './unload-guard.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
@@ -123,9 +124,15 @@ export class RevokeError extends Error {
  * the detector is unit-testable without real timers.
  */
 export interface WatchdogOptions {
-  /** ms between liveness pings. Default {@link WATCHDOG_INTERVAL_MS}. */
+  /**
+   * ms between liveness pings, above 0 and at most 2^31 - 1, the longest a timer can wait. Default
+   * {@link WATCHDOG_INTERVAL_MS}.
+   */
   intervalMs?: number;
-  /** Consecutive unanswered pings before `onWatchdogMiss` fires. Default {@link WATCHDOG_MISS_THRESHOLD}. */
+  /**
+   * Consecutive unanswered pings before `onWatchdogMiss` fires: a whole number from 1, or `Infinity` to
+   * never fire it. Default {@link WATCHDOG_MISS_THRESHOLD}.
+   */
   missThreshold?: number;
   /** Injectable periodic timer (tests). Invokes `tick` every `intervalMs`; returns a stop fn.
    *  Defaults to a `setInterval`-based (self-unref'd) timer. */
@@ -134,8 +141,8 @@ export interface WatchdogOptions {
 
 export interface StoreOptions {
   /**
-   * How long the boot may wait for the worker's `ready` before `createSyncedStore` rejects, in ms.
-   * Default 60 000.
+   * How long the boot may wait for the worker's `ready` before `createSyncedStore` rejects, in ms:
+   * above 0 and at most 2^31 - 1, the longest a timer can wait. Default 60 000.
    */
   bootTimeoutMs?: number;
   /**
@@ -391,11 +398,26 @@ export function nextFrame(flush: () => void): void {
  * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
  * `entities` of the schema the worker boots with, which the page takes as a type only:
  * `createSyncedStore<keyof typeof schema.entities>(…)`. Without it `emit` accepts no table.
+ *
+ * Rejects with a `RangeError` for a number in `options` that it cannot use.
  */
 export function createSyncedStore<Table extends string = never>(
   options: StoreOptions
 ): Promise<StoreHandle<Table>> {
-  const { worker } = options;
+  const { bootTimeoutMs = BOOT_TIMEOUT_MS, worker } = options;
+  const {
+    intervalMs = WATCHDOG_INTERVAL_MS,
+    missThreshold = WATCHDOG_MISS_THRESHOLD,
+    startTimer = defaultStartTimer,
+  } = options.watchdog ?? {};
+  try {
+    checkTimer('bootTimeoutMs', bootTimeoutMs);
+    checkTimer('watchdog.intervalMs', intervalMs);
+    checkCount('watchdog.missThreshold', missThreshold, 1);
+  } catch (error) {
+    worker.terminate(); // as every boot that rejects does
+    return Promise.reject(error as RangeError);
+  }
   const schedule = options.schedule ?? nextFrame;
   const channels = new Map<string, Channel>();
   const setup = traceSetup(options.trace);
@@ -463,9 +485,6 @@ export function createSyncedStore<Table extends string = never>(
   const workerErrorListeners = new Set<
     (message: string, context?: Record<string, unknown>) => void
   >();
-  const watchdogIntervalMs = options.watchdog?.intervalMs ?? WATCHDOG_INTERVAL_MS;
-  const watchdogMissThreshold = options.watchdog?.missThreshold ?? WATCHDOG_MISS_THRESHOLD;
-  const startWatchdogTimer = options.watchdog?.startTimer ?? defaultStartTimer;
   let stopWatchdogTimer: (() => void) | null = null;
   let awaitingPong = false;
   let consecutiveMisses = 0;
@@ -475,7 +494,7 @@ export function createSyncedStore<Table extends string = never>(
       // The ping from the previous tick was never ponged: count it, and only report once the
       // silence is sustained (missThreshold consecutive misses), never on a single late pong.
       consecutiveMisses += 1;
-      if (consecutiveMisses >= watchdogMissThreshold) {
+      if (consecutiveMisses >= missThreshold) {
         consecutiveMisses = 0; // re-arm so a still-hung worker re-reports rather than latching once
         rejectPendingEmits('unresponsive');
         tell(watchdogMissListeners);
@@ -493,19 +512,6 @@ export function createSyncedStore<Table extends string = never>(
   function send(boundary: string, req: StoreRequest): void {
     if (tracing === null) post(req);
     else spanSync(tracing, boundary, req.kind, {}, (ctx) => post({ ...req, ...traceField(ctx) }));
-  }
-
-  /** Handle a worker reply, as a span that is a child of the worker span it names (none: untraced). */
-  function reply(event: StoreEvent, boundary: string, op: string, handle: () => void): void {
-    const parent = tracing === null ? undefined : traceParent(event);
-    if (tracing === null || parent === undefined) handle();
-    else spanSync(tracing, boundary, op, {}, handle, { parent });
-  }
-
-  function withClientTraces(snapshot: InspectionSnapshot): InspectionSnapshot {
-    const own = setup?.buffer.all();
-    if (own === undefined || own.length === 0) return snapshot;
-    return { ...snapshot, traces: [...snapshot.traces, ...own].sort((a, b) => a.t - b.t) };
   }
 
   function flush(id: string): void {
@@ -719,10 +725,6 @@ export function createSyncedStore<Table extends string = never>(
     } else waiter.reject(failure);
   }
 
-  function rejectPendingAnswers(): void {
-    for (const requestId of pendingAnswers.keys()) settleAnswer(requestId, 'closed');
-  }
-
   // The `inspect()` an event answers: the oldest one waiting when it names none, since a worker that
   // does not name requests answers them in order.
   function takeInspection(id: string | undefined) {
@@ -763,9 +765,14 @@ export function createSyncedStore<Table extends string = never>(
     }
   }
 
-  function rejectPendingSyncs(reason: string): void {
-    for (const waiter of pendingSyncs.values()) waiter.reject(new Error(reason));
-    pendingSyncs.clear();
+  /** Settle the call `event` answers, when it answers one. */
+  function settle(event: StoreEvent): void {
+    if (event.kind === 'synced') settleSync(event.requestId, event.error);
+    else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);
+    else if (event.kind === 'answered') settleAnswer(event.requestId, undefined);
+    else if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
+      settleRejectedRequest(event.requestId, event.context);
+    }
   }
 
   // With tracing on, the boot span runs from the post to `ready`, and the worker's boot phases
@@ -787,19 +794,20 @@ export function createSyncedStore<Table extends string = never>(
     };
     const bootTimer = setTimeout(
       () => failBoot(new Error('[store] the worker did not report ready in time')),
-      options.bootTimeoutMs ?? BOOT_TIMEOUT_MS
+      bootTimeoutMs
     );
     (bootTimer as unknown as { unref?: () => void }).unref?.();
     worker.onerror = (event) =>
       failBoot(new Error('[store] the worker failed to start', { cause: event }));
     worker.onmessage = (e) => {
       const event = e.data;
+      const parent = tracing === null ? undefined : traceParent(event);
       if (event.kind === 'ready') {
         isBooting = false;
         clearTimeout(bootTimer);
         worker.onerror = null;
         booted?.resolve(event.timing);
-        stopWatchdogTimer ??= startWatchdogTimer(watchdogTick, watchdogIntervalMs);
+        stopWatchdogTimer ??= startTimer(watchdogTick, intervalMs);
         resolve(makeHandle());
       } else if (event.kind === 'pong') {
         // Liveness ack: the worker's message loop is alive, so reset the miss counter.
@@ -808,29 +816,22 @@ export function createSyncedStore<Table extends string = never>(
       } else if (event.kind === 'delta') {
         // Without rows it names writes its window already shows.
         if (event.delta === undefined) return;
-        enqueue(
-          event.subscriptionId,
-          event.delta,
-          tracing === null ? undefined : traceParent(event)
-        );
+        enqueue(event.subscriptionId, event.delta, parent);
       } else if (event.kind === 'inspection') {
         takeInspection(event.requestId)?.resolve(event.snapshot);
       } else if (event.kind === 'syncState') {
         deliverSyncState(event.subscriptionId, event.state);
-      } else if (event.kind === 'synced') {
-        reply(event, 'sync', 'ack', () => settleSync(event.requestId, event.error));
-      } else if (event.kind === 'emitted') {
-        settleEmit(event.intentId, undefined);
-      } else if (event.kind === 'answered') {
-        settleAnswer(event.requestId, undefined);
-      } else if (event.kind === 'error') {
+      } else if (event.kind === 'synced' && tracing !== null && parent !== undefined) {
+        // As a child of the worker span it names.
+        spanSync(tracing, 'sync', 'ack', {}, () => settle(event), { parent });
+      } else if (event.kind !== 'error') {
+        settle(event);
+      } else {
         // An error while the boot is pending fails it. Every one is logged, to keep
         // worker-side failures (such as a sync-apply failure that leaves the store empty) visible.
         // Subscription-level routing stays out of the read seam.
         console.error('[store] worker error:', event.message);
-        if (event.context?.['failure'] === REQUEST_FAILURE) {
-          settleRejectedRequest(event.requestId, event.context);
-        }
+        settle(event);
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
         tell(workerErrorListeners, event.message, event.context);
@@ -1036,7 +1037,12 @@ export function createSyncedStore<Table extends string = never>(
         const requestId = newRequestId();
         return new Promise<InspectionSnapshot>((res, rej) => {
           pendingInspections.set(requestId, {
-            resolve: (snapshot) => res(withClientTraces(snapshot)),
+            // With the spans of the page.
+            resolve: (snapshot) => {
+              const own = setup?.buffer.all() ?? [];
+              const traces = [...snapshot.traces, ...own].sort((a, b) => a.t - b.t);
+              res({ ...snapshot, traces });
+            },
             reject: rej,
           });
           try {
@@ -1077,7 +1083,7 @@ export function createSyncedStore<Table extends string = never>(
         const subscriptionId = `sub-${nextId++}`;
         pendingSyncStateReads.set(subscriptionId, {
           reject,
-          resolve: (state) => resolve(state as SyncState<V>),
+          resolve: resolve as (state: SyncState<unknown>) => void,
         });
         try {
           send('store', { kind: 'subscribeSyncState', subscriptionId });
@@ -1115,20 +1121,18 @@ export function createSyncedStore<Table extends string = never>(
       const event = e.data;
       // A sync, an emit or a revocation queued ahead of the request is still handled, and answered,
       // before `closed`.
-      if (event.kind === 'synced') settleSync(event.requestId, event.error);
-      else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);
-      else if (event.kind === 'answered') settleAnswer(event.requestId, undefined);
-      else if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-        settleRejectedRequest(event.requestId, event.context);
-      } else if (event.kind === 'closed') resolve();
+      if (event.kind === 'closed') resolve();
+      else settle(event);
     };
     post({ kind: 'dispose' });
     await acked;
     clearTimeout(timer);
     // A batch or a write not answered by now never will be: the worker is terminated next.
-    rejectPendingSyncs('[store] disposed before the batch was applied');
+    for (const requestId of pendingSyncs.keys()) {
+      settleSync(requestId, '[store] disposed before the batch was applied');
+    }
     rejectPendingEmits('closed');
-    rejectPendingAnswers();
+    for (const requestId of pendingAnswers.keys()) settleAnswer(requestId, 'closed');
     worker.terminate();
   }
 }

@@ -46,6 +46,7 @@ import {
   type SyncBaseEntry,
   type SyncBaseRow,
 } from './machine.js';
+import { checkCount, checkTimer, MAX_TIMER_MS } from '../number-checks.js';
 import type { EntityTables } from '../schema-loader.js';
 import { nextMoment } from '../sync/batch-arrival.js';
 import { jsonChange } from './json-change.js';
@@ -121,7 +122,8 @@ export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
 
 /**
  * How long a failed attempt waits when the server named no delay: a retryable response without a parsed
- * `Retry-After`, and a submit that threw while the server decided other writes.
+ * `Retry-After`, or with one that no timer can wait out, and a submit that threw while the server decided
+ * other writes.
  */
 export const DEFAULT_RETRY_AFTER_MS = 2000;
 
@@ -307,7 +309,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * flush. One answered `retry` without `rateLimited` also counts when the server decided any write since
    * the attempt before. When it decided none, the device is offline or the server is down, which says
    * nothing about the write: it is sent again when the connection or the server returns. So while no other
-   * write is decided, a write is retried without end. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
+   * write is decided, a write is retried without end. A whole number from 1, or `Infinity` to never give
+   * a write up; any other throws a `RangeError`. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
    */
   retryAttemptCap?: number;
   /**
@@ -321,7 +324,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * How long a submit may take, in ms. After that it counts as one that threw: the coordinator aborts
    * the signal it gave the port, reports a `TimeoutError` to `onSubmitError`, queues the write again and
    * goes on with the next one. An answer that still arrives is ignored; the replay of the write by its
-   * id brings it again. Default {@link DEFAULT_SUBMIT_TIMEOUT_MS}.
+   * id brings it again. Above 0 and at most 2^31 - 1, the longest a timer can wait; any other throws a
+   * `RangeError`. Default {@link DEFAULT_SUBMIT_TIMEOUT_MS}.
    */
   submitTimeoutMs?: number;
   /**
@@ -447,13 +451,21 @@ interface CoordinatorInternals<V> {
   readonly workspaceId: WorkspaceId;
 }
 const internals = new WeakMap<object, CoordinatorInternals<never>>();
+/** The numbers of `options`, or their defaults. Throws for one the coordinator cannot use. */
+export function attemptLimits({
+  retryAttemptCap = DEFAULT_RETRY_ATTEMPT_CAP,
+  submitTimeoutMs = DEFAULT_SUBMIT_TIMEOUT_MS,
+}: Pick<CoordinatorOptions<never>, 'retryAttemptCap' | 'submitTimeoutMs'>) {
+  checkCount('retryAttemptCap', retryAttemptCap, 1);
+  checkTimer('submitTimeoutMs', submitTimeoutMs);
+  return { retryAttemptCap, submitTimeoutMs };
+}
 
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
 ): WritePathCoordinator<V, Table> {
   const { entities, persistence, submit: submitPort, workspaceId } = options;
-  const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
-  const submitTimeoutMs = options.submitTimeoutMs ?? DEFAULT_SUBMIT_TIMEOUT_MS;
+  const { retryAttemptCap, submitTimeoutMs } = attemptLimits(options);
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
   // `state.log` is the log. A step that touches one entity uses `get`, `of` and `update`, whose work
@@ -1650,11 +1662,12 @@ export function internalsOf<V extends object>(
 }
 
 /**
- * A server's delay as the coordinator waits it out. At least 1 ms, also for a `Retry-After` in the past
- * or one the adapter could not read (`NaN`): a write is due only after the flush that schedules it.
+ * A server's delay as the coordinator waits it out. One that no timer can wait is the default instead: below
+ * 1 ms, for a `Retry-After` in the past, it would send without a pause; and one above
+ * {@link MAX_TIMER_MS}, or that the adapter could not read (`NaN`), says nothing of when to send again.
  */
 function timerDelay(retryAfterMs: number): number {
-  return retryAfterMs > 1 ? retryAfterMs : 1;
+  return retryAfterMs >= 1 && retryAfterMs <= MAX_TIMER_MS ? retryAfterMs : DEFAULT_RETRY_AFTER_MS;
 }
 
 /** What one flush learned from the server. */

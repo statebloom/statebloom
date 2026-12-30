@@ -39,7 +39,7 @@ export interface ScriptedSubmitPort<V> {
  *
  * ```ts
  * const server = scriptedSubmitPort<Todo>(
- *   { kind: 'retry', retryAfterMs: 0 },
+ *   { kind: 'retry', retryAfterMs: 10 },
  *   { kind: 'ack', serverRevision: 2, rebaseSiblings: true, delayMs: 10 }
  * );
  * ```

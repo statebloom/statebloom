@@ -24,7 +24,8 @@ export interface BaseRow<V> {
  * `reject`: the server has not said whether it applied the write (it is shedding load, or failed while
  * it handled it), so the intent must not revert, only requeue for a later replay under its id. `rateLimited` says that the server
  * would answer any other write the same way until `retryAfterMs` is over, so the coordinator sends
- * nothing until then; without it, only this write waits.
+ * nothing until then; without it, only this write waits. A `retryAfterMs` below 1, above 2^31 - 1 or
+ * `NaN` is waited as `DEFAULT_RETRY_AFTER_MS`, 2 s.
  *
  * An `ack`'s `serverRevision` is the revision the intent confirms at. `rebaseSiblings` says whether
  * it is proven to be the revision this intent's own write produced, which on a replay is not the
@@ -341,12 +342,7 @@ export function appendIntent<V extends object>(
     status: 'queued',
     createdAt: Math.max(spec.createdAt, newestAt + 1),
   });
-  return {
-    base: log.base,
-    intents: [...intents, created],
-    conflicts: log.conflicts,
-    rejects: log.rejects,
-  };
+  return { ...log, intents: [...intents, created] };
 }
 
 /**
@@ -509,7 +505,7 @@ export function applyServerResult<V extends object>(
 
   if (result.kind === 'retry') {
     const intents = log.intents.map((it) => (it.id === intentId ? sentCopy(it) : it));
-    return { base: log.base, intents, conflicts: log.conflicts, rejects: log.rejects };
+    return { ...log, intents };
   }
 
   const conflicts =
@@ -570,7 +566,7 @@ export function clearConflict<V extends object>(
   const conflicts = log.conflicts.filter((c) => c.intentId !== intentId);
   if (conflicts.length === log.conflicts.length) return log;
   const intents = log.intents.filter((it) => it.id !== intentId);
-  return { base: log.base, intents, conflicts, rejects: log.rejects };
+  return { ...log, intents, conflicts };
 }
 
 /**
@@ -587,7 +583,7 @@ export function acknowledgeReject<V extends object>(
   const rejects = log.rejects.filter((r) => r.intentId !== intentId);
   if (rejects.length === log.rejects.length) return log;
   const intents = log.intents.filter((it) => it.id !== intentId);
-  return { base: log.base, intents, conflicts: log.conflicts, rejects };
+  return { ...log, intents, rejects };
 }
 
 /**
@@ -659,7 +655,7 @@ export function syncBaseBatch<V extends object>(
     const key = entityKey(it);
     return !gone.has(key) && !handedOff(it, rows.get(key)?.revision);
   });
-  return { base, intents, conflicts: log.conflicts, rejects: log.rejects };
+  return { ...log, base, intents };
 }
 
 /** What a batch makes of the entities it names, by `rowKey`. */
@@ -967,7 +963,7 @@ export function rollbackEmit<V extends object>(
       rejects.push(rejectOf(it));
       return Object.freeze({ ...it, status: 'rejected' as const });
     });
-  return { base: log.base, intents, conflicts: log.conflicts, rejects };
+  return { ...log, intents, rejects };
 }
 
 /**
@@ -1026,9 +1022,7 @@ function transition<V extends object>(
     if (next !== it) changed = true;
     return next;
   });
-  return changed
-    ? { base: log.base, intents, conflicts: log.conflicts, rejects: log.rejects }
-    : log;
+  return changed ? { ...log, intents } : log;
 }
 
 /**

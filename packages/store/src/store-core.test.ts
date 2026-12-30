@@ -1076,3 +1076,13 @@ describe('the table map of a store core', () => {
     expect(engines).toEqual([]);
   });
 });
+
+describe('a number the store core cannot use', () => {
+  it.each([
+    { retryAttemptCap: Number.NaN },
+    { submitTimeoutMs: Number.POSITIVE_INFINITY },
+    { submitTimeoutMs: Number.NaN },
+  ])('is refused before any boot: %o', (option) => {
+    expect(() => setup(option)).toThrow(RangeError);
+  });
+});

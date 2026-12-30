@@ -91,7 +91,7 @@ re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing
 `http://localhost`. On any other host pass an id of your own as `meta.id`.
 
 Other options: `base` seeds authoritative rows, `historyLimit` caps the time-travel history
-(`stepCount()`, `logAt()`, `projectionAt()`), and `entityTable` is the table the store's intents
+(`stepCount()`, `logAt()`, `projectionAt()`) at a whole number of steps, and `entityTable` is the table the store's intents
 name (default `'local'`). Set it to a table of your schema when the intents move on to the synced
 store, which refuses any other.
 
@@ -349,6 +349,11 @@ as the error's `cause`. A `createSyncedStore` that rejects, for that, for an `er
 `bootTimeoutMs` (60 s by default), terminates its worker. To try again, call it with a new worker
 (`client.boot-failure.test.ts`).
 
+It also rejects, with a `RangeError`, for a number it cannot use. `bootTimeoutMs` and `watchdog.intervalMs`
+are above 0 and at most 2,147,483,647 ms (about 24.8 days), the longest a timer can wait. So `Infinity` is
+refused: for no limit in practice, give that number. `watchdog.missThreshold` is a whole number from 1, or
+`Infinity` to never report a worker that stopped answering.
+
 ### The table map
 
 `tables` has an entry for every table of the schema. What the sync feed writes, what the coordinator
@@ -486,7 +491,9 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
   your own beside the core.
 - `onSubmitError`, `retryAttemptCap`, `scheduleRetry` and `submitTimeoutMs` are passed to
-  `bootCoordinator`.
+  `bootCoordinator`. `createStoreCore` throws a `RangeError` for a `submitTimeoutMs` that is not above 0 and
+  at most 2,147,483,647 ms, and for a `retryAttemptCap` that is neither a whole number from 1 nor
+  `Infinity`, which never gives a write up.
 
 ### Submit ports by table
 
@@ -940,7 +947,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   other entities' writes (`intent/bindings.test.ts`, "408/429 and every 5xx -> retry";
   `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
   overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
-  it again, even when another flush runs first").
+  it again, even when another flush runs first"). A delay (`retryAfterMs`) that is below 1 ms, above
+  2,147,483,647 ms or not a number is replaced by the default one of 2 s, so a bad `Retry-After` neither
+  floods the server nor stops the queue (`intent/coordinator.retry.test.ts`, suite "a delay no timer can
+  wait out").
 - A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, and a
   `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
   queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
