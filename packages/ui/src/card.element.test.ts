@@ -32,13 +32,13 @@ describe('<sb-card>', () => {
     const element = document.createElement('sb-card');
     element.className = 'p-6 mine';
     document.body.append(element);
-    expect(element).toHaveClass('block', 'p-4', 'bg-surface', 'p-6', 'mine');
+    expect(element).toHaveClass('sb:block', 'sb:p-4', 'sb:bg-surface', 'p-6', 'mine');
     element.setAttribute('size', 'sm');
     element.setAttribute('tone', 'info');
     await element.updateComplete;
-    expect(element).toHaveClass('block', 'p-3', 'bg-info-soft', 'p-6', 'mine');
-    expect(element).not.toHaveClass('p-4');
-    expect(element).not.toHaveClass('bg-surface');
+    expect(element).toHaveClass('sb:block', 'sb:p-3', 'sb:bg-info-soft', 'p-6', 'mine');
+    expect(element).not.toHaveClass('sb:p-4');
+    expect(element).not.toHaveClass('sb:bg-surface');
   });
 });
 

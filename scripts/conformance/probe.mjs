@@ -19,12 +19,11 @@
 //   letters     whether single letters typed with nothing focused change the page (2.1.4)
 //   overlays    for each `data-gallery-open` trigger, the tree of what it opens
 import { chromium } from '@playwright/test';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { installContrast, markContrasts } from '../lib/gallery-contrast.mjs';
+import { startStaticServer, stopStaticServer } from '../lib/static-server.mjs';
 import { pressedControls } from './pressed.mjs';
 import { sectionIds } from './records.mjs';
 
@@ -40,7 +39,6 @@ const THEMES = [
   'macchiato',
   'mocha',
 ];
-const TYPES = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript' };
 const USAGE = 'Usage: node scripts/conformance/probe.mjs [--section <id>[,<id>...]]';
 
 /* oxlint-disable no-undef -- these functions run inside the page */
@@ -70,8 +68,8 @@ const inPage = {
     return {
       covered: !(at && (el.contains(at) || at.contains(el) || at.closest('label')?.control === el)),
       name: probe.name(el),
-      role: el.getAttribute('role') ?? el.type ?? el.localName,
-      text: probe.clean(el.innerText),
+      role: el.getAttribute('role') ?? /** @type {any} */ (el).type ?? el.localName,
+      text: probe.clean(/** @type {any} */ (el).innerText),
       x: Math.round(box.x),
       y: Math.round(box.y + scrollY),
     };
@@ -85,8 +83,9 @@ const inPage = {
       invalid: el.getAttribute('aria-invalid'),
       name: probe.name(el),
       placeholder: el.getAttribute('placeholder'),
-      required: el.required === true || el.getAttribute('aria-required') === 'true',
-      type: el.type ?? el.localName,
+      required:
+        /** @type {any} */ (el).required === true || el.getAttribute('aria-required') === 'true',
+      type: /** @type {any} */ (el).type ?? el.localName,
     })),
   focused: () => probe.name(document.activeElement).slice(0, 80),
   nameOf: (el) => probe.name(el),
@@ -98,10 +97,10 @@ const inPage = {
     })),
   animations: () =>
     document.getAnimations().map((animation) => ({
-      duration: animation.effect.getTiming().duration,
-      iterations: String(animation.effect.getTiming().iterations),
+      duration: animation.effect?.getTiming().duration,
+      iterations: String(animation.effect?.getTiming().iterations),
       name: animation.animationName ?? animation.transitionProperty ?? 'script',
-      target: animation.effect.target?.className.toString().slice(0, 60),
+      target: animation.effect?.target?.className.toString().slice(0, 60),
     })),
   /** The strongest contrast between a control's visible parts and the colour behind it. */
   contrast: () => {
@@ -111,7 +110,9 @@ const inPage = {
     return [...document.querySelectorAll(`.gallery-demo :is(${CONTROLS})`)]
       .filter(
         (el) =>
-          el.checkVisibility() && !el.disabled && !el.closest('[aria-disabled=true], [disabled]')
+          el.checkVisibility() &&
+          !(/** @type {any} */ (el).disabled) &&
+          !el.closest('[aria-disabled=true], [disabled]')
       )
       .map((el) => {
         const style = getComputedStyle(el);
@@ -123,35 +124,16 @@ const inPage = {
         return {
           name: probe.name(el).slice(0, 40),
           ratio: Math.round(Math.max(...parts) * 100) / 100,
-          role: el.getAttribute('role') ?? el.type ?? el.localName,
-          text: probe.clean(el.innerText) !== '',
+          role: el.getAttribute('role') ?? /** @type {any} */ (el).type ?? el.localName,
+          text: probe.clean(/** @type {any} */ (el).innerText) !== '',
         };
       });
   },
-  html: () => document.querySelector('.gallery-demo').innerHTML + document.body.children.length,
+  html: () =>
+    /** @type {Element} */ (document.querySelector('.gallery-demo')).innerHTML +
+    document.body.children.length,
 };
 /* oxlint-enable no-undef */
-
-async function serve() {
-  const server = createServer(async (request, response) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    const file = normalize(join(DIST, pathname));
-    try {
-      if (!file.startsWith(DIST + sep)) throw new Error('outside');
-      const body = await readFile(file);
-      response.writeHead(200, {
-        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      });
-      response.end(body);
-    } catch {
-      response.writeHead(404).end();
-    }
-  });
-  await new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  return server;
-}
 
 /** Operates the trigger of an overlay from the keyboard, as its `data-gallery-open` value says. */
 async function openFrom(page, trigger) {
@@ -256,15 +238,14 @@ if (unknown.length > 0) {
   console.error(`Unknown section ${unknown.join(', ')}.\n${USAGE}`);
   process.exit(2);
 }
-const server = await serve();
+const server = await startStaticServer(DIST);
 const browser = await chromium.launch();
 try {
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   const sections = [];
   for (const id of wanted) sections.push(await probeSection(browser, base, id));
   console.log(JSON.stringify({ browser: browser.version(), sections }, null, 1));
 } finally {
   await browser.close();
-  server.closeAllConnections();
-  server.close();
+  await stopStaticServer(server);
 }

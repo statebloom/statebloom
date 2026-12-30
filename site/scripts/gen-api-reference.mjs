@@ -57,12 +57,12 @@ const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one_spectrum_tutorial.md';
 const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 
 // Directory names under packages/; each directory is `@statebloom/<name>`. Every package here gets an
-// API page. `create-statebloom` (a scaffolder with no importable API) and `statebloom-lint-preset`
-// (an ESLint configuration) are not listed: they export no runtime or type surface to document, and
+// API page. `create-statebloom` (a scaffolder with no importable API), `template-check` and `mcp` (commands) and
+// `statebloom-lint-preset` (an ESLint configuration) are not listed: they export no runtime or type surface to document, and
 // the API index says so.
 const PACKAGES = [
   'view',
-  'local-first',
+  'store',
   'boundaries',
   'core',
   'observe',
@@ -75,7 +75,7 @@ const PACKAGES = [
 
 // The packages whose tarball carries API.md (their `package.json` `files` lists it, and
 // `scripts/lib/statebloom-generated.mjs` and `scripts/statebloom-pack-check.mjs` check it).
-const TARBALL_API_MD = new Set(['view', 'local-first', 'boundaries', 'core', 'observe']);
+const TARBALL_API_MD = new Set(['view', 'store', 'boundaries', 'core', 'observe']);
 
 /** The published npm name of a package directory under packages/. */
 const npmNameOf = (pkg) => `@statebloom/${pkg}`;
@@ -83,7 +83,7 @@ const npmNameOf = (pkg) => `@statebloom/${pkg}`;
 // Adopter-facing subpath entry points beyond a package's root, from that package's `package.json`
 // `exports` map (not README prose, which only names them). `@statebloom/view/bundle` is excluded: its
 // README calls it "discouraged... not for production", so this reference does not present it as a
-// first-class entry point. `@statebloom/ui/*` (any built module) and `@statebloom/testing/setup` (a
+// first-class entry point. `@statebloom/store/internal` is excluded too: it promises no stability (ADR-0044 §4). `@statebloom/ui/*` (any built module) and `@statebloom/testing/setup` (a
 // module with side effects and no exports of its own to list) have no page of their own.
 const SUBPATHS = {
   view: [
@@ -93,7 +93,7 @@ const SUBPATHS = {
     { entryRelative: 'src/animation-controller.ts', slug: 'animation', summary: 'Springs, tweens and gestures: `AnimationController`, `springTransition` and their types. Loads `motion`.' },
     { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.' },
     { entryRelative: 'src/pre-upgrade.ts', slug: 'pre-upgrade', summary: '`preUpgradeCss`, which writes the stylesheet for the time before the elements are defined, under a tag prefix of your own.' },
-    { entryRelative: 'src/signals-entry.ts', slug: 'signals', summary: 'The whole reactivity core without the renderer: `signal`/`computed`/`effect`/`batch`/`untrack`/`on`, the inspection functions, `keyedMap` and `reducerSignal`.' },
+    { entryRelative: 'src/signals-entry.ts', slug: 'signals', summary: 'The whole reactivity core without the renderer: `signal`/`computed`/`effect`/`batch`/`untrack`, the inspection functions and `keyedMap`.' },
     { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement`, `declaredOptions` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry. For an element written by hand, `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `iconClass` and the `MOTION_*` timing tokens.' },
     { entryRelative: 'src/messages.ts', slug: 'messages', summary: 'The message catalog: every text the elements show or announce as the typed `MessageCatalog`, `provideMessages` and `messageLocale` to translate it, and `messageSource` for an element of your own.' },
     { entryRelative: 'src/content-security-policy.ts', slug: 'content-security-policy', summary: 'The Content-Security-Policy StateBloom is tested under, for a page and for a store worker. It imports nothing, so a build or server config can load it.' },
@@ -103,10 +103,14 @@ const SUBPATHS = {
     { entryRelative: 'src/table-entry.ts', slug: 'table', summary: 'The headless `createTable`, the `<sb-table>` element over it and the opt-in `applyTableQuery` row model.' },
     { entryRelative: 'src/growing-rows.ts', slug: 'growing-rows', summary: '`enableGrowingRows`, for lists and tables whose rows are as high as their text (`rowHeight: \'auto\'`).' },
     { entryRelative: 'src/shadow.ts', slug: 'shadow', summary: '`shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.' },
+    { entryRelative: 'src/shortcuts.ts', slug: 'shortcuts', summary: 'Keyboard shortcuts of an application: `bindShortcuts`, and `shortcutText` and `shortcutAria` for the text to show.' },
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
     { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
     { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },
     { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
+  ],
+  store: [
+    { entryRelative: 'src/worker.ts', slug: 'worker', summary: 'What the module of a store worker imports beside the root: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.' },
   ],
   ui: [
     { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `declarativeForm`, `DeclarativeFormElement` and `defineDeclarativeForm`. Separate from the root so a form that renders the input primitives sits above them.' },

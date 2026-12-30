@@ -3,10 +3,10 @@
 // one panel only. The `code` and `key` pairs are those of the named layouts.
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
-import { InspectorElement } from './InspectorElement.js';
-import { RenderHudElement } from './RenderHudElement.js';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
+import { InspectorElement } from './inspector.js';
+import { RenderHudElement } from './render-hud.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
 
 const PANELS = {
   inspector: InspectorElement,

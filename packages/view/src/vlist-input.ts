@@ -512,11 +512,13 @@ function releasedRank<Row>(s: VListState<Row>, e: PointerEvent): number | null {
   return rank === undefined ? null : Number(rank);
 }
 
-/** Whether `rank` still holds what was pressed: by id with `rowId`, else by its place. */
+/** Whether `rank` still holds what was pressed: by id with `rowId`, else by its place. Without data at
+ * `rank` there is no row on the screen to act on. */
 function isPressedRow<Row>(s: VListState<Row>, press: PendingPress<Row>, rank: number): boolean {
   const { rowId } = s.options;
   const row = rowAt(s, rank);
-  return rowId && press.row && row ? rowId(row) === rowId(press.row) : rank === press.rank;
+  if (row === null) return false;
+  return rowId && press.row !== null ? rowId(row) === rowId(press.row) : rank === press.rank;
 }
 
 /**
@@ -524,8 +526,8 @@ function isPressedRow<Row>(s: VListState<Row>, press: PendingPress<Row>, rank: n
  * so it can still be abandoned (WCAG 2.5.2). A mouse press (or one with no `pointerType`) must be
  * released over the row it went down on. A touch or pen contact must end as a tap: until its
  * `pointerup` the browser may still claim it as a pan, which ends in `pointercancel`, and a scroll is
- * not a tap. The `pointermove`/`pointerup`/`pointercancel` listeners exist only while a press is
- * pending.
+ * not a tap. Either way the row must still be there ({@link isPressedRow}). The
+ * `pointermove`/`pointerup`/`pointercancel` listeners exist only while a press is pending.
  */
 export function createPointerInput<Row>(s: VListState<Row>, container: HTMLElement): PointerInput {
   const doc = container.ownerDocument;
@@ -553,17 +555,19 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     if (pending === null || e.pointerId !== pending.pointerId) return;
     const press = pending;
     cancel();
-    if (!press.touch) {
-      const rank = releasedRank(s, e);
-      if (rank !== null && isPressedRow(s, press, rank)) pressRow(s, rank, press);
-      return;
-    }
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
-    // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
-    if (s.scroll.now() !== press.offset) return;
-    // Live data moved another row under the finger.
-    if (!isPressedRow(s, press, press.rank)) return;
-    tapRow(press);
+    const { touch, x, y } = press;
+    const moved = Math.hypot(e.clientX - x, e.clientY - y);
+    // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap. A mouse that
+    // stayed where it was, over a list that did not scroll, is still on its row, whatever is drawn there: the
+    // late correction of a long list moves its rows by a fraction of a pixel in Firefox, which puts a mouse
+    // at the edge of a row over the next one (#1018).
+    const stayed =
+      s.scroll.now() === press.offset && (touch ? moved <= TAP_SLOP_PX : !moved && (x || y));
+    const rank = stayed ? press.rank : touch ? null : releasedRank(s, e);
+    // Live data can have moved another row there.
+    if (rank === null || !isPressedRow(s, press, rank)) return;
+    if (touch) tapRow(press);
+    else pressRow(s, rank, press);
   };
 
   // A tap on an editable cell makes it the active cell; a tap on the active cell of the cursor row

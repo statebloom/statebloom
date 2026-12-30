@@ -39,6 +39,7 @@ const exportsText = `${exportsIndex.length} documented exports (${breakdown})`;
 const budgetBytes = readJson('packages/view/size-budget.json').entries['.'];
 const budgetText = budgetBytes.toLocaleString('en-US');
 
+/** @type {[string, Record<string, string>][]} */
 const targets = [
   ['site/public/llms.txt', { exports: exportsText }],
   ['packages/view/skills/statebloom/SKILL.md', { exports: exportsText }],

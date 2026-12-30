@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
 #
-# SB501: `as any` (or an `: any` annotation) on data read from a `@statebloom/local-first` store. The
+# SB501: `as any` (or an `: any` annotation) on data read from a `@statebloom/store` store. The
 # store is generic over its value type (`createLocalStore<Todo>(...)`), so `store.project(id)` is
 # already typed; `any` there switches off every check downstream of the read, which is where a
 # renamed or dropped field should have been caught.

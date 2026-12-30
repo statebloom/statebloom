@@ -142,9 +142,9 @@ const TOP_LAYER_RESET: readonly (readonly [property: string, value: string])[] =
 // success) vs `dashed` (success) survives forced-colors without touching `background-color`/`color`.
 const TYPE_CLASS: Record<ToastMessage['type'], string> = {
   error:
-    'border-destructive-soft-border bg-destructive-soft text-destructive-soft-text forced-colors:border-dotted',
+    'sb:border-destructive-soft-border sb:bg-destructive-soft sb:text-destructive-soft-text sb:forced-colors:border-dotted',
   success:
-    'border-success-soft-border bg-success-soft text-success-soft-text forced-colors:border-dashed',
+    'sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text sb:forced-colors:border-dashed',
 };
 
 /**
@@ -828,9 +828,9 @@ export class ToasterElement extends HTMLElementBase {
     // `TOP_LAYER_RESET` of a hosted stack.
     return html`
       <div
-        class="pointer-events-none fixed end-4 top-4 z-toast flex print:hidden w-[calc(100%-2rem)] max-w-sm flex-col gap-2 ${
-          this.atBottom ? 'top-auto! bottom-4!' : ''
-        } ${this.capped ? 'max-h-[calc(50%-1rem)] overflow-y-auto!' : ''}"
+        class="sb:pointer-events-none sb:fixed sb:end-4 sb:top-4 sb:z-toast sb:flex sb:print:hidden sb:w-[calc(100%-2rem)] sb:max-w-sm sb:flex-col sb:gap-2 ${
+          this.atBottom ? 'sb:top-auto! sb:bottom-4!' : ''
+        } ${this.capped ? 'sb:max-h-[calc(50%-1rem)] sb:overflow-y-auto!' : ''}"
         role="region"
         aria-keyshortcuts="F6"
         aria-label=${this.instanceMessages.text.region}
@@ -855,9 +855,9 @@ export class ToasterElement extends HTMLElementBase {
   private toastTemplate(toast: ToastMessage) {
     return html`
       <div
-        class="pointer-events-auto flex items-start justify-between gap-3 rounded-control border ${
+        class="sb:pointer-events-auto sb:flex sb:items-start sb:justify-between sb:gap-3 sb:rounded-control sb:border ${
           TYPE_CLASS[toast.type]
-        } px-4 py-3 text-sm shadow-toast"
+        } sb:px-4 sb:py-3 sb:text-sm sb:shadow-toast"
         data-testid="toast"
         data-toast-id=${toast.id}
         ?data-toast-persistent=${toast.persistent}
@@ -872,12 +872,12 @@ export class ToasterElement extends HTMLElementBase {
         @focusin=${(event: FocusEvent) => this.handleFocusIn(toast.id, event)}
         @focusout=${(event: FocusEvent) => this.handleFocusOut(toast, event)}
       >
-        <span class="min-w-0 break-words">${toast.message}</span>
-        <span class="flex shrink-0 items-center gap-2">
+        <span class="sb:min-w-0 sb:break-words">${toast.message}</span>
+        <span class="sb:flex sb:shrink-0 sb:items-center sb:gap-2">
           ${
             toast.action
               ? html`<button
-                  class="inline-flex min-h-[var(--sb-target-min,24px)] items-center rounded-control border-0 bg-transparent px-2 py-1 font-[inherit] text-sm font-medium underline underline-offset-2 hover:no-underline"
+                  class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:items-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[inherit] sb:text-sm sb:font-medium sb:underline sb:underline-offset-2 sb:hover:no-underline"
                   type="button"
                   @click=${() => this.runAction(toast)}
                 >
@@ -887,7 +887,7 @@ export class ToasterElement extends HTMLElementBase {
           }
           <button
             aria-label=${this.instanceMessages.text.dismiss}
-            class="inline-flex min-h-[var(--sb-target-min,24px)] min-w-[var(--sb-target-min,24px)] items-center justify-center rounded-control border-0 bg-transparent p-1 font-[inherit] text-sm text-current"
+            class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:min-w-[var(--sb-target-min,24px)] sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-1 sb:font-[inherit] sb:text-sm sb:text-current"
             type="button"
             @click=${() => this.dismiss(toast.id)}
           >

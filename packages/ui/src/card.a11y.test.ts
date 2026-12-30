@@ -43,16 +43,16 @@ describe('card — semantics', () => {
 describe('cardClass — tone mapping (bridged @theme utilities only)', () => {
   it('defaults to the neutral surface card', () => {
     const cls = cardClass({});
-    expect(cls).toContain('bg-surface');
-    expect(cls).toContain('border-border');
-    expect(cls).toContain('rounded-surface');
+    expect(cls).toContain('sb:bg-surface');
+    expect(cls).toContain('sb:border-border');
+    expect(cls).toContain('sb:rounded-surface');
   });
 
   it('maps each tone to its token family', () => {
-    expect(cardClass({ tone: 'info' })).toContain('bg-info-soft');
-    expect(cardClass({ tone: 'success' })).toContain('bg-success-soft');
-    expect(cardClass({ tone: 'warning' })).toContain('bg-warning-soft');
-    expect(cardClass({ tone: 'destructive' })).toContain('bg-destructive-soft');
+    expect(cardClass({ tone: 'info' })).toContain('sb:bg-info-soft');
+    expect(cardClass({ tone: 'success' })).toContain('sb:bg-success-soft');
+    expect(cardClass({ tone: 'warning' })).toContain('sb:bg-warning-soft');
+    expect(cardClass({ tone: 'destructive' })).toContain('sb:bg-destructive-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -69,19 +69,19 @@ describe('cardClass — tone mapping (bridged @theme utilities only)', () => {
 
 describe('cardClass — size mapping', () => {
   it('defaults to md padding (p-4, 16px)', () => {
-    expect(cardClass({})).toContain('p-4');
+    expect(cardClass({})).toContain('sb:p-4');
   });
 
   it('maps each size to its own padding step, all on the 4px rhythm', () => {
-    expect(cardClass({ size: 'sm' })).toContain('p-3');
-    expect(cardClass({ size: 'md' })).toContain('p-4');
-    expect(cardClass({ size: 'lg' })).toContain('p-6');
+    expect(cardClass({ size: 'sm' })).toContain('sb:p-3');
+    expect(cardClass({ size: 'md' })).toContain('sb:p-4');
+    expect(cardClass({ size: 'lg' })).toContain('sb:p-6');
   });
 
   it('lets a conflicting consumer padding override win over the size default', () => {
     const cls = cardClass({ size: 'lg', class: 'p-0' });
     expect(cls.split(' ')).toContain('p-0');
-    expect(cls.split(' ')).not.toContain('p-6');
+    expect(cls.split(' ')).not.toContain('sb:p-6');
   });
 });
 
@@ -122,10 +122,10 @@ describe('cardClass — print tone distinguishability', () => {
 
 describe('card — print', () => {
   it('never splits across printed pages', () => {
-    expect(cardClass()).toContain('print:break-inside-avoid');
+    expect(cardClass()).toContain('sb:print:break-inside-avoid');
     // the override contract still lets a consumer replace it
     expect(cardClass({ class: 'print:break-inside-auto' })).not.toContain(
-      'print:break-inside-avoid'
+      'sb:print:break-inside-avoid'
     );
   });
 });

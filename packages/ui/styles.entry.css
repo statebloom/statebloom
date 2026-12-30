@@ -20,7 +20,7 @@
  * `--font-mono`) across their whole page, in both import orders, on the combination this package's
  * README recommends.
  *
- * Measured in real Chromium (`scripts/check-ui-styles-cascade.mjs`), adopter value vs island value:
+ * Measured in real Chromium (tokens.browser.test.ts keeps the first and the last row), adopter value vs island value:
  *
  *   island theme block                              | adopter @layer theme | adopter plain :root
  *   ------------------------------------------------|----------------------|--------------------
@@ -75,8 +75,8 @@
 @import 'tailwindcss/utilities.css' layer(statebloom.components) source(none); /* Layer: see the header
    above. `source(none)` turns off Tailwind's automatic source detection, which otherwise scans the
    package directory (README.md, DESIGN.md, test files) and compiles every class-like word in that
-   prose into the shipped sheet. Only the `@source` lines at the end of this file feed the scan. */
-@import './variants.css'; /* :state() variants (ADR-0008) */
+   prose into the shipped sheet. The end of this file says what feeds the scan. */
+@import './variants.css'; /* The `sb:` variant and the :state() variants (ADR-0008) */
 @import './tokens.css' layer(theme); /* StateBloom's own colour tokens. Layered for the same reason
    as the Tailwind scale above: an adopter overriding `--sb-accent-strong` in their own `:root` must
    win. This qualifies only how the island bundle inlines it; `tokens.css` itself is untouched, so
@@ -101,37 +101,21 @@
   --text-xl--line-height: calc(1.7 / 1.25);
 }
 
-/* Every factory's utility class string (e.g. inputBase's `w-full border ... px-3 py-2`) assumes the
-   standard Tailwind box model, where `box-sizing: border-box` makes `w-full` compute as "100% of
-   the parent, padding and border included". Preflight normally supplies that globally, but this
-   entry excludes preflight (see the file-header comment), so without this rule the browser's UA
-   default (`content-box` for form controls in Chrome/WebKit) adds padding and border on top of the
-   full-width computation, visibly overflowing the element's container. This is the one preflight
-   rule reinstated here: unlike preflight's margin/heading/list-style/native-form-control resets (the
-   ones the file-header comment names as the reason to stay reset-free), a box-sizing change alone
-   has no visible effect on content that does not set both an explicit width and padding/border, so
-   it does not zero out anything the adopter's own page already has. Layered in `statebloom.base`
-   like the utilities (see the file header), so an adopter's own `box-sizing` rule wins. */
+/* Every factory's utility class string (e.g. inputBase's `w-full border … px-3 py-2`) assumes
+   `box-sizing: border-box`, under which `w-full` is 100% of the parent with padding and border
+   included. Preflight sets that on every element of the page; this sheet sets it only on the elements that
+   carry a class of ours, so an element of the host page keeps its own box (#1028). The selectors read the
+   attribute because every such element has at least one of the names. Layered in `statebloom.base`, so an
+   adopter's own `box-sizing` rule wins. */
 @layer statebloom.base {
-  *,
-  ::before,
-  ::after {
+  :where([class*='sb:'], [class^='sb-'], [class*=' sb-']),
+  :where([class*='sb:'], [class^='sb-'], [class*=' sb-'])::before,
+  :where([class*='sb:'], [class^='sb-'], [class*=' sb-'])::after {
     box-sizing: border-box;
   }
 }
 
-/* Content sources: Tailwind v4 declares these in CSS, not via a CLI flag (v3's --content has no
-   v4 equivalent). These are the only sources: `source(none)` on the utilities import above
-   disables the automatic scan. Test files are excluded: `@source not` matches any suffix ending `.test.ts`,
-   which also covers `*.a11y.test.ts` (both end in `.test.ts`). */
-@source './src/**/*.ts';
-@source not './src/**/*.test.ts';
-@source not './tokens.css';
-@source not './tokens.json';
-
-/* packages/view's own styled form primitives (field()/formErrorSummary()/fieldArray()) emit
-   utility strings the same way @statebloom/ui's factories do (without this source,
-   formErrorSummary's `ps-5` compiles to nothing). The consuming app @sources this directory for the
-   same reason. */
-@source '../view/src/**/*.ts';
-@source not '../view/src/**/*.test.ts';
+/* No content source is named here. `scripts/gen-ui-styles.mjs` adds one: a list of the `sb:` classes in the
+   code of packages/ui/src and packages/view/src. Tailwind's own scan of those files would also compile
+   each bare word that happens to be a utility (`container` in a comment, `collapse` in a comparison), and
+   a page that uses the word as its own class would be restyled (#1028). */

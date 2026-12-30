@@ -80,7 +80,7 @@ export async function bootCheck(projectDir, script, whileRunning) {
             throw new Error(`curl ${url} returned HTTP ${httpCode}, expected 200`);
           }
           await whileRunning(url);
-          resolvePromise();
+          resolvePromise(undefined);
         } catch (error) {
           reject(error);
         } finally {

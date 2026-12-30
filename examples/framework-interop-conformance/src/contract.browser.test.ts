@@ -60,7 +60,9 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-const head = '<!doctype html><meta charset="utf-8"><title>contract</title>';
+// The page needs no styles. Without the property, SB415 reports the missing stylesheet once a test lasts long enough.
+const head =
+  '<!doctype html><meta charset="utf-8"><title>contract</title><style>:root { --sb-styles: own }</style>';
 const hydrationPage =
   head +
   ROOTS.map(
@@ -160,7 +162,7 @@ describe.each(engines)('the component contract in %s', (_name, type) => {
       const node = await button.elementHandle();
       const classes = (): Promise<string[]> => button.evaluate((el) => [...el.classList]);
       const own = (await classes()).filter((name) => name !== 'mine');
-      expect(own).toContain('bg-info-strong');
+      expect(own).toContain('sb:bg-info-strong');
 
       await update({ text: 'Publish' });
       expect(await page.locator('sb-button').textContent()).toBe('Publish');
@@ -168,8 +170,8 @@ describe.each(engines)('the component contract in %s', (_name, type) => {
       expect((await classes()).sort()).toEqual([...own, 'wide', 'yours'].sort());
       await update({ icon: true, note: true, tone: 'warning' });
       expect(await page.locator('sb-button').textContent()).toBe('*SaveNew');
-      expect(await classes()).toContain('bg-warning-strong');
-      expect(await classes()).not.toContain('bg-info-strong');
+      expect(await classes()).toContain('sb:bg-warning-strong');
+      expect(await classes()).not.toContain('sb:bg-info-strong');
       await update({ icon: false });
       expect(await page.locator('sb-button').textContent()).toBe('Save');
       expect(await button.evaluate((el, first) => el === first, node)).toBe(true);
@@ -205,7 +207,7 @@ describe.each(engines)('the component contract in %s', (_name, type) => {
           document.querySelector(`#${id}-authored input`)!.className,
           document.querySelector(`#${id}-authored small`)?.textContent,
           document.querySelector(`#${id}-rendered input`) !== null,
-          document.querySelector(`#${id}-button button`)!.classList.contains('bg-info-strong'),
+          document.querySelector(`#${id}-button button`)!.classList.contains('sb:bg-info-strong'),
         ],
         name
       );

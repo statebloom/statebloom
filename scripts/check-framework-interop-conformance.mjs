@@ -37,12 +37,11 @@
 // browsers this script starts are the exact handles it stops (never a `pkill -f` pattern match;
 // see `create-statebloom-smoke.mjs`'s `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { dirname, extname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInherit } from './lib/run.mjs';
+import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -94,50 +93,6 @@ const ENGINES = [
 const USAGE = `usage: node scripts/check-framework-interop-conformance.mjs [--browser ${ENGINES.map(
   ({ name }) => name
 ).join(',')}]`;
-
-const CONTENT_TYPES = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-};
-
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-function startStaticServer(serverRoot) {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((req, res) => {
-      (async () => {
-        try {
-          const url = new URL(req.url ?? '/', 'http://localhost');
-          const requestPath = url.pathname === '/' ? '/browser.html' : url.pathname;
-          const body = await readFile(join(serverRoot, decodeURIComponent(requestPath)));
-          const contentType = CONTENT_TYPES[extname(requestPath)] ?? 'application/octet-stream';
-          res.writeHead(200, { 'Content-Type': contentType });
-          res.end(body);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('not found');
-        }
-      })();
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => (error ? reject(error) : resolvePromise()));
-  });
-}
 
 /**
  * Renders what the page reported as a block for a failure message. Empty lists print as `none`, so
@@ -251,7 +206,9 @@ async function main() {
     process.exit(2);
   }
   const engines = ENGINES.filter(({ name }) => wanted.includes(name));
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const engineResults = [];
   try {

@@ -7,14 +7,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import { resetRenderStats } from '@statebloom/view/dev';
-import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/local-first';
+import { createLocalStore, plainSignalFactory, type StoreHandle } from '@statebloom/store';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
 import { storeSourceFromHandle } from './store-source.js';
 import { localStoreIntentLogSource } from './intent-log-source.js';
-import type { InspectorElement } from './InspectorElement.js';
-import type { RenderHudElement } from './RenderHudElement.js';
-import type { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
+import type { InspectorElement } from './inspector.js';
+import type { RenderHudElement } from './render-hud.js';
+import type { TimeTravelPanelElement } from './time-travel-panel.js';
 
 const INSPECTOR_TAG = tag('inspector');
 const RENDER_HUD_TAG = tag('render-hud');

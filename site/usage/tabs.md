@@ -14,7 +14,7 @@ sections.tabs = [
   { content: 'Files', value: 'files' },
   { content: 'Mail', value: 'mail' },
 ];
-sections.addEventListener('change', () => show(sections.value));
+sections.addEventListener('tab-change', () => show(sections.value));
 ```
 
 ## Framework

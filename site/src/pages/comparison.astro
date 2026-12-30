@@ -1,10 +1,11 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
-// "Compared with Lit, Solid and Preact Signals": the three libraries closest to StateBloom, and the
-// question an evaluator asks first. Unlike the coming-from-* pages this is not a translation table;
-// it says where StateBloom differs, where it deliberately matches, and when to pick the other one.
-// The concept-by-concept mappings stay on /concepts/ and /coming-from-solid/.
+// "Compared with other libraries": the three runtimes closest to StateBloom, then component
+// libraries, sync engines and Remix, which an evaluator also weighs. Unlike the coming-from-* pages
+// this is not a translation table; it says where StateBloom differs, where it deliberately matches,
+// and when to pick the other one. The concept-by-concept mappings stay on /concepts/ and
+// /coming-from-solid/.
 //
 // Sources for the peer claims (checked 2026-12-04):
 //   Lit 3: https://lit.dev/docs/components/shadow-dom/ (shadow root by default, createRenderRoot),
@@ -17,20 +18,54 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 //   Preact Signals: https://github.com/preactjs/signals (core exports signal, computed, effect, batch,
 //     untracked, action, createModel, asyncComputed; Preact and React adapters; a signal passed into
 //     Preact JSX binds to the Text node).
+// Component libraries (checked 2026-12-29):
+//   Web Awesome 3.16.0: https://webawesome.com/docs/ (version, custom elements),
+//     https://webawesome.com/docs/frameworks/react (React 19 needs no wrappers),
+//     https://webawesome.com/docs/customizing (shadow DOM, CSS parts, custom properties, states),
+//     https://webawesome.com/docs/ssr (server rendering is experimental),
+//     https://webawesome.com/license (Core is MIT; Pro has its own license).
+//   shadcn/ui: https://ui.shadcn.com/docs (a way to build your own component library from code you
+//     copy), https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default (Base UI is the default,
+//     Radix still supported).
+//   Base UI 1.10.0: https://base-ui.com/react/overview/about (unstyled React components),
+//     https://base-ui.com/react/overview/releases.
+//   Ark UI: https://ark-ui.com/docs/overview/about (headless; React, Solid, Vue and Svelte; built on
+//     Zag.js state machines).
+// Sync engines (checked 2026-12-29):
+//   TanStack DB 1.0 RC: https://tanstack.com/db/latest/docs/overview (collections, live queries,
+//     optimistic mutations), https://tanstack.com/db/latest/docs/guides/offline-transactions (a
+//     durable outbox that restores pending writes after a restart).
+//   Zero: https://zero.rocicorp.dev/docs/status (generally available since March 2026),
+//     https://zero.rocicorp.dev/docs/connection (IndexedDB; no offline writes),
+//     https://zero.rocicorp.dev/docs/when-to-use (PostgreSQL, query-driven sync).
+//   ElectricSQL: https://electric.ax/docs/sync (read-path sync from Postgres over HTTP),
+//     https://electric.ax/docs/sync/guides/writes (no built-in write path).
+//   PowerSync: https://docs.powersync.com/intro/powersync-overview (in-app SQLite, offline, source
+//     databases), https://docs.powersync.com/architecture/consistency (persisted upload queue),
+//     https://docs.powersync.com/handling-writes/handling-update-conflicts (last write wins per
+//     field in the simplest backend).
+//   LiveStore 0.5.1: https://docs.livestore.dev/overview/introduction/,
+//     https://docs.livestore.dev/overview/when-livestore/ (event sourcing over SQLite, offline
+//     support, not for a client-server application whose primary data is on a remote server).
+// Remix 3.5.0 (checked 2026-12-29):
+//   https://docs.remix.run/ (web APIs, setup runs once, handle.update(), mixins, client entries,
+//     no application build step, the agent skill, routing, data, auth, unstyled UI primitives),
+//   https://docs.remix.run/rendering-ui/ (JSX, server rendering),
+//   https://docs.remix.run/interactivity/ (hydration of client entries).
 // StateBloom claims: packages/view/src/signals.ts (push-pull, unwatched-computed release, TC39
 // get/set/equals shape), guides/statebloom_runtime_authoring_contract.md "Clock A"
 // (synchronous flush), packages/view/src/define-view.ts header (light DOM, synchronous render by
 // default, Lit's controller order), packages/view/src/context.ts (WCCG context-request),
 // packages/view/src/template-directives.ts (keyedRepeat delegates to lit-html's repeat),
-// packages/view/src/strict-read-check.ts, packages/local-first/src/intent/bindings.ts (409 conflict
-// surfaced, never silently applied), packages/local-first/README.md (PGlite optional peer, consumer
+// packages/view/src/strict-read-check.ts, packages/store/src/intent/bindings.ts (409 conflict
+// surfaced, never silently applied), packages/store/README.md (PGlite optional peer, consumer
 // supplies schema and server).
 ---
 <DocsLayout
-  title="Compared with Lit, Solid and Preact Signals"
-  description="Where StateBloom differs from Lit, Solid and Preact Signals, where it deliberately matches them, when to pick each, and what StateBloom is not."
+  title="Compared with other frameworks, component libraries and sync engines"
+  description="Where StateBloom differs from Lit, Solid, Preact Signals, Remix, component libraries and sync engines, when to pick each, and what StateBloom is not."
 >
-  <h1>Compared with Lit, Solid and Preact Signals</h1>
+  <h1>Compared with other libraries</h1>
 
   <p>
     StateBloom is closest to three projects. It renders with <code>lit-html</code>, Lit's template
@@ -39,6 +74,12 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     each, what it does differently, and when one of the others is the better choice. For a
     concept-by-concept translation, see <a href="/concepts/">StateBloom Concepts</a> and
     <a href="/coming-from-solid/">Coming from Solid</a>.
+  </p>
+
+  <p>
+    Further down, <code>@statebloom/ui</code> stands beside
+    <a href="#component-libraries">component libraries</a>, <code>@statebloom/store</code> beside
+    <a href="#sync-engines">sync engines</a>, and the whole set beside <a href="#remix">Remix</a>.
   </p>
 
   <p>
@@ -105,7 +146,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
       </tr>
       <tr>
         <td>Ships a local data store</td>
-        <td>Yes (<code>@statebloom/local-first</code>; its worker store is experimental, <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>)</td>
+        <td>Yes (<code>@statebloom/store</code>; see its <a href={publicSourceUrl('packages/store/README.md', { suffix: '#maturity' })}>maturity</a>)</td>
         <td>No</td>
         <td>No</td>
         <td>No</td>
@@ -196,7 +237,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>
       <strong>More in the box.</strong> Lit's core ships the element base and the template engine;
       components, routing and data come from elsewhere. StateBloom also ships a styled component
-      catalog, a router, a local-first store, a test kit and dev tools.
+      catalog, a router, a data store, a test kit and dev tools.
     </li>
   </ul>
 
@@ -235,9 +276,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>
       <strong>Async is explicit.</strong> In Solid 2.0 a memo can return a Promise, and
       <code>&lt;Loading&gt;</code> and <code>isPending</code> handle the pending state. StateBloom has
-      no async memo and no loading or error boundary: <code>createAsyncResource</code> exposes
+      no async memo and no loading boundary: <code>createAsyncResource</code> exposes
       <code>data</code>, <code>loading</code> and <code>error</code> signals and the template branches
-      on them.
+      on them. An element contains an error of its own template, where Solid has a boundary around a subtree.
     </li>
   </ul>
 
@@ -266,7 +307,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>
       <strong>Different helpers on top.</strong> Preact's core adds <code>action</code>,
       <code>createModel</code> and <code>asyncComputed</code>. StateBloom adds
-      <code>reducerSignal</code>, <code>createAsyncResource</code> and <code>keyedMap</code>.
+      <code>createAsyncResource</code> and <code>keyedMap</code>.
     </li>
     <li>
       <strong>A renderer comes with it.</strong> Preact Signals updates a Preact or React component,
@@ -282,11 +323,162 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     mean adopting a component model you do not need.
   </p>
 
+  <p>
+    The table above compares runtimes. The libraries below answer other questions, so each has a
+    section of its own and no column.
+  </p>
+
+  <h2 id="component-libraries">Compared with component libraries</h2>
+
+  <p>
+    <code>@statebloom/ui</code> is a catalog of styled components. Its elements render in plain DOM
+    and in seven frameworks, which the
+    <a href={publicSourceUrl('examples/framework-interop-conformance', { tree: true })}>interop suite</a>
+    checks for every element the packages ship. Three elements are also checked
+    in pages that Next and Astro render on a server
+    (<a href={publicSourceUrl('examples/framework-interop-ssr', { tree: true })}><code>framework-interop-ssr</code></a>):
+    hydration reports nothing and text typed before it stays. Not every component is an element: some are template
+    functions for StateBloom templates, and <a href="/components/">the component pages</a> say which.
+  </p>
+
+  <ul>
+    <li>
+      <strong><a href="https://webawesome.com/docs/">Web Awesome</a></strong> (3.16.0) is also a set
+      of custom elements that work in any framework, with an MIT-licensed core and a paid tier. Its
+      elements render into a shadow root and are styled through CSS parts, custom properties and
+      custom states. StateBloom's render into light DOM by default, and a <code>class</code> you pass
+      wins over the default classes, as the <a href="/override-contract/">override contract</a> says
+      and <a href={publicSourceUrl('packages/ui/src/override-contract.node.test.ts')}><code>override-contract.node.test.ts</code></a>
+      checks. Web Awesome has server rendering, which its docs call experimental; StateBloom has none.
+    </li>
+    <li>
+      <strong><a href="https://ui.shadcn.com/docs">shadcn/ui</a> on
+      <a href="https://base-ui.com/react/overview/about">Base UI</a></strong> copies component source
+      into your project, over unstyled React primitives. You own that code from the start.
+      StateBloom ships packages, and you take over one component at a time when you need to
+      (<a href="/tutorial/">the tutorial</a> ejects one). Its variants are split differently;
+      <a href="/overrides/">Translating from shadcn/cva</a> maps them. The components are for React,
+      where StateBloom's elements are tags in any framework.
+    </li>
+    <li>
+      <strong><a href="https://ark-ui.com/docs/overview/about">Ark UI</a></strong> is headless: it
+      supplies behavior through state machines and leaves the styles to you, with a package for each
+      of React, Solid, Vue and Svelte. StateBloom ships the styles, and one element serves every
+      host, Angular and plain HTML included.
+    </li>
+  </ul>
+
+  <p>
+    What was checked in each component, and by whom, is on
+    <a href="/conformance/">the conformance pages</a>, gaps included.
+  </p>
+
+  <p>
+    <strong>Choose Web Awesome</strong> if you want a released set of custom elements with shadow DOM
+    encapsulation. <strong>Choose shadcn/ui</strong> if you build in React and want the component
+    source in your repository from the first day. <strong>Choose Ark UI</strong> if you have your own
+    design system and want behavior with framework-native components and no styles.
+  </p>
+
+  <h2 id="sync-engines">Compared with sync engines</h2>
+
+  <p>
+    The synced store of <code>@statebloom/store</code> is online-first. It shows a write at once,
+    keeps unsent writes while the page is open, and reports a conflict that the server answers
+    (<a href={publicSourceUrl('packages/store/src/intent/machine.test.ts')}><code>machine.test.ts</code></a>).
+    <strong>It does not keep edits across a reload.</strong> The database is in memory, and while a
+    write is unanswered the browser asks before the page closes
+    (<a href={publicSourceUrl('packages/store/src/client.unload-guard.test.ts')}><code>client.unload-guard.test.ts</code></a>,
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#what-the-store-keeps-and-how-long' })}>what the store keeps</a>).
+    If your application has to keep edits made offline across a reload, use an engine that does that:
+    PowerSync, LiveStore, or TanStack DB with its offline transactions.
+  </p>
+
+  <ul>
+    <li>
+      <strong><a href="https://tanstack.com/db/latest/docs/overview">TanStack DB</a></strong> (1.0
+      release candidate) is a client store with collections, live queries and optimistic mutations
+      over your API or a sync engine. Its offline transactions package stores pending writes and
+      retries them after a restart. StateBloom's store queries a Postgres database in the browser with
+      SQL and has one write path with conflict handling
+      (<a href="/data-store/">Data store</a>).
+    </li>
+    <li>
+      <strong><a href="https://zero.rocicorp.dev/docs/when-to-use">Zero</a></strong> (generally
+      available) syncs what your queries ask for from PostgreSQL through its own cache server, and
+      keeps it in IndexedDB. It rejects writes while disconnected. StateBloom has no server of its own:
+      your server accepts the writes and feeds changes back (<a href="/data-store/">Data store</a>).
+    </li>
+    <li>
+      <strong><a href="https://electric.ax/docs/sync">ElectricSQL</a></strong> syncs data out of
+      Postgres over HTTP and leaves writes to your application. StateBloom covers the write side:
+      optimistic overlays, the queue and conflicts.
+    </li>
+    <li>
+      <strong><a href="https://docs.powersync.com/intro/powersync-overview">PowerSync</a></strong>
+      keeps SQLite in the app in step with Postgres, MongoDB and other source databases, with a stored
+      upload queue that works offline. In its simplest backend the last write to a field wins.
+      StateBloom reports a stale write as a conflict and never merges it.
+    </li>
+    <li>
+      <strong><a href="https://docs.livestore.dev/overview/when-livestore/">LiveStore</a></strong>
+      (0.5.1) records events and materializes them into a local SQLite database, with offline support.
+      StateBloom sends writes to a server that holds the authority, the traditional client-server
+      shape that LiveStore's docs say it is not for.
+    </li>
+  </ul>
+
+  <p>
+    <strong>Choose TanStack DB</strong> if your app already uses TanStack Query.
+    <strong>Choose Zero</strong> if you want sync driven by queries over PostgreSQL and a released
+    version. <strong>Choose ElectricSQL</strong> if you need the read side alone.
+    <strong>Choose PowerSync</strong> if people work offline, or your database is not Postgres.
+    <strong>Choose LiveStore</strong> if your application's data lives on the device and an event log
+    suits it.
+  </p>
+
+  <h2 id="remix">Compared with Remix 3</h2>
+
+  <p>
+    <a href="https://docs.remix.run/">Remix 3</a> shares much of the pitch: web APIs, a component
+    setup that runs once, behavior attached to elements, UI primitives that handle focus and keys, no application build
+    step and guidance for coding agents. It does not use React.
+  </p>
+
+  <ul>
+    <li>
+      <strong>Updates.</strong> A Remix component keeps state in variables and calls
+      <code>handle.update()</code> to render. A StateBloom template reads <a href="/signals/">signals</a>
+      and renders when one changes
+      (<a href={publicSourceUrl('packages/view/src/signals.ts')}><code>signals.ts</code></a> and its tests).
+    </li>
+    <li>
+      <strong>Components.</strong> Remix components are JSX functions for Remix. StateBloom components
+      are custom elements that other frameworks can render
+      (<a href={publicSourceUrl('examples/framework-interop-conformance', { tree: true })}>interop suite</a>).
+    </li>
+    <li>
+      <strong>Scope.</strong> Remix is a full stack: server rendering with hydration, routing with
+      data, a database layer and auth. StateBloom is packages for the browser, with a
+      <a href="/routing/">router</a> that loads no data and no server side.
+    </li>
+    <li>
+      <strong>Styling.</strong> Remix UI's primitives are unstyled. <code>@statebloom/ui</code> ships
+      styled components (<a href="/components/">component pages</a>).
+    </li>
+  </ul>
+
+  <p>
+    <strong>Choose Remix</strong> if you are building a new full-stack application, need server
+    rendering or want routing, data and auth from one framework. StateBloom is for applications that
+    run in the browser behind a login, often inside a framework that is there already.
+  </p>
+
   <h2 id="not">What StateBloom is not</h2>
 
   <h3 id="not-crdt">Not a CRDT library</h3>
   <p>
-    <code>@statebloom/local-first</code> keeps a local copy of your data and applies your writes to it
+    <code>@statebloom/store</code> keeps a local copy of your data and applies your writes to it
     at once, before the server confirms them. The server stays the authority. A write carries the
     revision it was based on; if the server's copy has moved on, the server answers with a conflict
     and the current value, and the store surfaces that conflict for your app to resolve. It never
@@ -302,8 +494,6 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     overlays, the <a href="/glossary/#intent">intent</a> queue, conflict handling and the sync seam. You supply the schema, the
     <a href="/glossary/#projection">projections</a>, the server that accepts writes and the transport that delivers changes back. The
     server and its database are yours; StateBloom has no server side.
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
 
   <h3 id="not-framework">Not a full framework</h3>

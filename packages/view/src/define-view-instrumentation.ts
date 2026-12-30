@@ -100,7 +100,7 @@ export class DefineViewInstrumentationController implements ReactiveController {
   }
 
   hostUpdated(): void {
-    recordRender(this.#target.name, this.#now() - this.#start);
+    recordRender(this.#target.name, this.#now() - this.#start, this.#target.renderCauses());
   }
 
   hostConnected(): void {

@@ -22,27 +22,29 @@ import {
   REVIEW_CRITERIA,
   TECHNOLOGIES,
 } from './criteria.mjs';
+import { CHECKS as GALLERY_CHECKS, DARK_THEMES, REFLOW_VIEWPORT } from '../lib/gallery/config.mjs';
 import { isBy, isScreenReaderCheck, technologyOf } from './records.mjs';
 
 const GALLERY_SCRIPT = 'scripts/check-gallery.mjs';
+const THEME_CHECK = 'scripts/lib/gallery/theme.mjs';
 const GALLERY_EXCEPTIONS = 'scripts/gallery-check-exceptions.json';
 const AXE_EXCEPTIONS = 'scripts/gallery-axe-exceptions.json';
 /** Where shipped markup lives; a media element here makes captions a question. */
 const SHIPPED = ['packages/ui/src', 'packages/view/src', 'examples/gallery/src/sections'];
 const MEDIA = /<(?:audio|video)[\s>/]|\bnew Audio\(|createElement\(['"](?:audio|video)['"]\)/;
 
-/** What shows that the gallery check still runs the check of this name. */
-const listed = (name) => new RegExp(`const CHECKS = \\[[^\\]]*'${name}'`);
+/** Whether the gallery check still runs the check of this name. */
+const listed = (name) => (gallery) => gallery.checks.includes(name);
 const GALLERY_PROOFS = {
-  axe: /from '@axe-core\/playwright'/,
-  'dark-themes': /const DARK_THEMES = new Set\(\[[^\]]*'dark'/,
+  axe: ({ themeCheck }) => themeCheck.includes("from '@axe-core/playwright'"),
+  'dark-themes': ({ darkThemes }) => darkThemes.has('dark'),
   'forced-colors-focus': listed('forced-colors-focus'),
   'forced-colors-shape': listed('forced-colors-shape'),
   'forced-colors-state': listed('forced-colors-state'),
   keyboard: listed('keyboard'),
-  'mark-contrast': /from '\.\/lib\/gallery-contrast\.mjs'/,
+  'mark-contrast': ({ themeCheck }) => themeCheck.includes("from '../gallery-contrast.mjs'"),
   'reduced-motion': listed('reduced-motion'),
-  reflow: /const REFLOW_VIEWPORT = \{ width: 320,/,
+  reflow: ({ reflowWidth }) => reflowWidth === 320,
   rtl: listed('rtl'),
   'target-size': listed('target-size'),
   'text-size': listed('text-size'),
@@ -51,7 +53,8 @@ const GALLERY_PROOFS = {
 
 const screenReader = (tool, platform, browser) => ({ browser, platform, tool });
 
-const technologyNamed = (name) => TECHNOLOGIES.find((item) => item.name === name);
+const technologyNamed = (name) =>
+  /** @type {(typeof TECHNOLOGIES)[number]} */ (TECHNOLOGIES.find((item) => item.name === name));
 
 /** A row for a technology that is not required: "not tested" until a record of it exists. */
 const unscripted = (name, more) => ({
@@ -175,7 +178,7 @@ const readJson = (root, file) => JSON.parse(readFileSync(join(root, file), 'utf8
 /** The files under `dir` that ship markup: its sources, without tests. */
 const sourcesUnder = (root, dir) =>
   existsSync(join(root, dir))
-    ? readdirSync(join(root, dir), { recursive: true })
+    ? readdirSync(join(root, dir), { encoding: 'utf8', recursive: true })
         .filter((name) => /(?<!\.test)\.ts$/.test(name))
         .map((name) => `${dir}/${name}`)
     : [];
@@ -185,7 +188,12 @@ export function readFeatureSources(root) {
   return {
     axeExceptions: readJson(root, AXE_EXCEPTIONS),
     checkExceptions: readJson(root, GALLERY_EXCEPTIONS),
-    gallery: readFileSync(join(root, GALLERY_SCRIPT), 'utf8'),
+    gallery: {
+      checks: GALLERY_CHECKS,
+      darkThemes: DARK_THEMES,
+      reflowWidth: REFLOW_VIEWPORT.width,
+      themeCheck: readFileSync(join(root, THEME_CHECK), 'utf8'),
+    },
     media: SHIPPED.flatMap((dir) => sourcesUnder(root, dir)).filter((file) =>
       MEDIA.test(readFileSync(join(root, file), 'utf8'))
     ),
@@ -213,7 +221,7 @@ function assertChecksExist(row, sources) {
     gone(`criteria.mjs no longer lists ${row.technology}`);
   }
   for (const name of row.gallery ?? []) {
-    if (!GALLERY_PROOFS[name]?.test(sources.gallery)) {
+    if (!GALLERY_PROOFS[name]?.(sources.gallery)) {
       gone(`${GALLERY_SCRIPT} no longer runs "${name}"`);
     }
   }

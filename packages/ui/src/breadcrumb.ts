@@ -66,7 +66,7 @@ const breadcrumbText: MessageSource<BreadcrumbMessages> = /* @__PURE__ */ messag
 /** What `<sb-breadcrumb>` takes: its attribute, its property, its event and the shared options of
  * `breadcrumb()`. */
 export const breadcrumbDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user followed a crumb. Cancel it to stop the link. */
     'item-activate': eventType<BreadcrumbItemActivateDetail>({ cancelable: true }),
@@ -105,18 +105,19 @@ export interface BreadcrumbOptions extends Omit<
     | undefined;
 }
 
-const navBase = 'w-full';
-const listBase = 'm-0 flex flex-wrap items-center gap-x-1 gap-y-1 p-0 text-sm';
-const crumbItemClass = 'flex items-center gap-1';
+const navBase = 'sb:w-full';
+const listBase =
+  'sb:m-0 sb:flex sb:flex-wrap sb:items-center sb:gap-x-1 sb:gap-y-1 sb:p-0 sb:text-sm';
+const crumbItemClass = 'sb:flex sb:items-center sb:gap-1';
 // Rounded so the focus ring below does not render as a square around inline text; matches
 // `button.ts`'s own `focus-visible:ring-*` recipe verbatim so the ring reads identically everywhere
 // in the system.
-const crumbLinkClass = `inline-flex ${TARGET_SIZE_FIXED_BLOCK_CLASS} items-center rounded-control text-text-muted transition-colors hover:text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface`;
-const crumbCurrentClass = 'font-medium text-app-fg';
+const crumbLinkClass = `sb:inline-flex ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:items-center sb:rounded-control sb:text-text-muted sb:transition-colors sb:hover:text-app-fg sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface`;
+const crumbCurrentClass = 'sb:font-medium sb:text-app-fg';
 // The link's resting colour, without its hover and focus styles.
-const crumbRefusedClass = 'text-text-muted';
+const crumbRefusedClass = 'sb:text-text-muted';
 // `select-none`: a decorative glyph should not be selectable/copyable as if it were trail content.
-const separatorClass = 'text-text-soft select-none';
+const separatorClass = 'sb:text-text-soft sb:select-none';
 
 /** Compose the resolved class string for the breadcrumb `<nav>` (exported for callers and tests). */
 export function breadcrumbClass(options: Pick<BreadcrumbOptions, 'class'>): string {

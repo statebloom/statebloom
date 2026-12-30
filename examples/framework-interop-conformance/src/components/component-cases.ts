@@ -34,6 +34,7 @@ import {
   defineCard,
   defineCheckbox,
   defineCheckboxGroup,
+  defineConflictNotice,
   defineDataList,
   defineDatePicker,
   defineEmptyState,
@@ -225,7 +226,7 @@ const PREACT_VALUE: ComponentCase['overwrites'] = {
   preact:
     'Preact compares a `value` prop with the DOM property on every render and writes it when they ' +
     "differ, as for an input. Pass the `value` attribute for an initial value, or keep the user's " +
-    'choice in state from `change`.',
+    'choice in state from the event that reports it.',
 };
 
 interface Task {
@@ -373,7 +374,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { collapsible: true, type: 'single' }, properties: { value: 'a' }, shows: 'a' },
       { attributes: { collapsible: true, type: 'single' }, properties: { value: '' }, shows: '' },
     ],
-    triggers: valueTriggers(click('[data-item="c"] sb-accordion-trigger')),
+    triggers: { 'open-change': click('[data-item="c"] sb-accordion-trigger') },
   },
   'sb-app-shell': shown(
     defineAppShell,
@@ -425,7 +426,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     define: defineButton,
     focus: 'button',
     read: (element) =>
-      find(element, 'button').classList.contains('bg-info-strong') ? 'info' : 'warning',
+      find(element, 'button').classList.contains('sb:bg-info-strong') ? 'info' : 'warning',
     states: () => [
       { properties: { tone: 'info' }, shows: 'info' },
       { properties: { tone: 'warning' }, shows: 'warning' },
@@ -685,6 +686,26 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ],
     triggers: valueTriggers(click('[data-item="c"]'), click('[data-item="a"]')),
   },
+  'sb-conflict-notice': {
+    callback: (element) =>
+      [...element.querySelectorAll('button')]
+        .find((button) => /keep mine/i.test(button.textContent))!
+        .click(),
+    define: defineConflictNotice,
+    focus: 'button',
+    read: (element) => String(element.querySelectorAll('[data-conflict-id]').length),
+    states: (report) => {
+      const store = { resolveConflict: noop };
+      const conflict = (intentId: string) => ({ fields: [], intentId });
+      return [
+        { properties: { conflicts: [conflict('a')], keepMine: report, store }, shows: '1' },
+        {
+          properties: { conflicts: [conflict('a'), conflict('b')], keepMine: report, store },
+          shows: '2',
+        },
+      ];
+    },
+  },
   'sb-reject-notice': {
     callback: (element) =>
       [...element.querySelectorAll('button')]
@@ -725,7 +746,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Folders', max: '70' }, shows: '70' },
       { attributes: { 'aria-label': 'Folders', max: '80' }, shows: '80' },
     ],
-    triggers: valueTriggers(press('ArrowRight', '[data-resizable-handle]')),
+    triggers: { 'size-change': press('ArrowRight', '[data-resizable-handle]') },
   },
   'sb-select': {
     children: [
@@ -813,7 +834,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         },
         shows: content,
       })) as unknown as readonly [ComponentState, ComponentState],
-    triggers: valueTriggers(click('[data-tab-value="a"]'), click('[data-tab-value="b"]')),
+    triggers: { 'tab-change': click('[data-tab-value="b"]') },
   },
   'sb-textarea': field(defineTextarea, 'textarea', valueTriggers(type('More'), commit('Less')), {
     change: type('Notes'),

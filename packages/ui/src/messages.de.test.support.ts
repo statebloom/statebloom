@@ -27,6 +27,18 @@ export const de: MessageCatalog = {
     more: (count) => `${count} weitere Befehle`,
     results: (count) => (count === 1 ? '1 Befehl' : `${count} Befehle`),
   },
+  conflictNotice: {
+    announce: (count) => `Konflikt mit einer neueren Fassung: ${changes(count)}.`,
+    conflict: 'Dies wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    deleteConflict:
+      'Sie haben dies gelöscht, aber es wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    empty: 'leer',
+    keepMine: 'Meine behalten',
+    label: 'Änderungen mit Konflikt',
+    mine: 'Ihre Fassung:',
+    theirs: 'Auf dem Server:',
+    useTheirs: 'Andere übernehmen',
+  },
   datePicker: {
     chooseDate: 'Datum wählen',
     clear: 'Löschen',
@@ -119,6 +131,7 @@ export const de: MessageCatalog = {
     unanswered: 'Eine Änderung ist noch nicht gespeichert. Der Server hat nicht geantwortet.',
   },
   resizable: { decrease: 'Verkleinern', increase: 'Vergrößern' },
+  shortcut: { keyName: (name) => (name === 'Control' ? 'Strg' : name) },
   slider: { lower: 'Minimum (von)', upper: 'Maximum (bis)' },
   spinner: { label: 'Wird geladen' },
   syncStatus: {

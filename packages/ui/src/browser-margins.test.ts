@@ -54,8 +54,8 @@ import { datePicker, defineDatePicker } from './date-picker.js';
 import { alertDialog, dialog } from './dialog.js';
 import { drawer } from './drawer.js';
 import { callout, defineCallout } from './callout.js';
-import { defineEmptyState, emptyState } from './emptyState.js';
-import { defineErrorState, errorState } from './errorState.js';
+import { defineEmptyState, emptyState } from './empty-state.js';
+import { defineErrorState, errorState } from './error-state.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
 import { defineFileInput, fileInput } from './file-input.js';
 import { defineNumberInput, numberInput } from './number-input.js';
@@ -76,6 +76,7 @@ import { definePagination, pagination } from './pagination.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
 import { defineProgress, progress } from './progress.js';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
+import { conflictNotice, defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, rejectNotice } from './reject-notice.js';
 import {
   resizableClass,
@@ -626,6 +627,15 @@ const scenes: Record<string, Scene> = {
       </sb-radio-group>`,
       host
     );
+  },
+  'conflict-notice': (host) => {
+    defineConflictNotice();
+    const conflicts = (intentId: string) => [
+      { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'title' }], intentId },
+    ];
+    const options = { keepMine: () => undefined, store: { resolveConflict: () => undefined } };
+    render(conflictNotice({ ...options, conflicts: conflicts('one') }), host);
+    host.append(element('sb-conflict-notice', { ...options, conflicts: conflicts('two') }));
   },
   'reject-notice': (host) => {
     defineRejectNotice();

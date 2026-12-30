@@ -107,6 +107,9 @@ the generic layer is portable and the styled layer is overridable without specif
    **token name is the utility name**: `--color-success-soft` → `bg-success-soft`/`text-success-soft`,
    `--spacing` → `p-2`, `--text-lg` → `text-lg`. This is the concrete mechanism that makes the naming spine real in CSS. The arbitrary
    form `bg-[color:var(--sb-accent-strong)]` resolves to the same property and remains valid.
+   **In a primitive, write every utility with `sb:` in front** (`sb:bg-success-soft`, `sb:hover:underline`;
+   ADR-0046 §7). This guide leaves the prefix out where it speaks of a utility. `styles.css` has no rule
+   for a class without it, and `check:design-tokens` fails on one.
 2. **OKLCH color tokens.** Tokens are authored in OKLCH (Tailwind v4's default color space) for perceptual
    uniformity and clean dark-mode / theme derivation.
 3. **Explicit cascade layers.** One ordered `@layer` declaration governs precedence so consumer overrides always
@@ -238,16 +241,15 @@ append:
 
 - The passthrough is merged **last, through `tailwind-merge`** (via `cn`, exported from `@statebloom/ui`; your app loads `@statebloom/ui/merge` once at boot; without it `cn` is a plain join and no `tailwind-merge` bytes ship), so a conflicting
   consumer utility **deterministically beats** the primitive's own default: `button({ class: 'px-8' })`
-  drops the built-in `px-4`, rather than emitting both and leaving the winner to fragile generated-CSS
-  source order. Non-conflicting extras are simply appended.
+  drops the built-in `sb:px-4`, rather than emitting both. Non-conflicting extras are simply appended.
 - That class-string merge is the whole guarantee for an adopter running their own Tailwind build, and it
-  holds under three conditions. The merge entry is loaded (without it both classes stay and CSS source
-  order picks the winner). The consumer class compiles to a rule: a Tailwind build scanning the adopter's
+  holds under two conditions. Without the merge entry both classes stay and the consumer's still wins,
+  because the rule of an `sb:` class has no specificity. The consumer class compiles to a rule: a Tailwind build scanning the adopter's
   sources generates it, but the island stylesheet (`styles.css`) is a closed set of the classes the
-  primitives use, so there a `class: 'px-10'` adds nothing. And the default it replaces is not keyed to a
-  state: `tailwind-merge` replaces `bg-surface` with a consumer `bg-accent-soft`, but a
-  `data-[state=checked]:bg-…` default (specificity 0-2-0) still beats a plain consumer class (0-1-0)
-  while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). An
+  primitives use, so there a `class: 'px-10'` adds nothing. The default it replaces is not keyed to a
+  state: `tailwind-merge` replaces `sb:bg-surface` with a consumer `bg-accent-soft`, but a
+  `sb:data-[state=checked]:bg-…` default is as specific as a plain consumer class and comes later, so it wins
+  while the state holds; override it with the same variant (`data-[state=checked]:bg-…`). An
   application may also declare its own order, such as `@layer tokens, base, primitives, app, overrides`
   (`overrides` last); a scaffolded project declares no layers of its own.
 - The island stylesheet's override path is plain CSS. Its utilities sit in `@layer
@@ -1220,7 +1222,7 @@ before the overrides is not reported and one that the overrides cause is. Nothin
 
 ## 5i. ErrorState recovery actions, and when to use which failure surface
 
-`errorState()` (`packages/ui/src/errorState.ts`) takes an optional typed `action`/`secondaryAction`
+`errorState()` (`packages/ui/src/error-state.ts`) takes an optional typed `action`/`secondaryAction`
 pair so a recoverable failure is not automatically a dead end. This section answers the two
 questions that recur every time a failure path is added: does this belong in `errorState()` at all,
 and if so, does it need an action.
@@ -1234,7 +1236,7 @@ and if so, does it need an action.
   condition is true; there is no auto-dismiss, and it is the right home for a **recovery action**:
   the failure and the fix live in the same place, so "retry" or "go back" reads as an obvious next
   step rather than a disconnected control somewhere else on the page.
-- **A field error** (`input`/`select`/`form-associated-element.ts`'s `formClasses.error` +
+- **A field error** (`input`/`select`/`form-classes.ts`'s `formClasses.error` +
   `field()`): a failure **scoped to one input's value**, e.g. "Enter a valid email." It is
   validation feedback on a piece of user-entered data and never a load/operation failure; it has no
   independent recovery action of its own beyond the user correcting the field: `errorState()` would
@@ -1261,7 +1263,7 @@ primary (rendered `button({ variant: 'primary', tone: 'neutral' })`, e.g. Retry)
 navigation); two NAMED fields, never an array, so the maximum count (one of each) and the visual/
 keyboard hierarchy (primary before secondary) are enforced by the type at every call site.
 This deliberately diverges from `emptyState`'s `action`
-(`./emptyState.ts`), which stays an arbitrary `TemplateResult` slot: an empty state's single CTA has
+(`./empty-state.ts`), which stays an arbitrary `TemplateResult` slot: an empty state's single CTA has
 no pending/duplicate-activation contract to enforce, so a raw slot costs nothing there. `errorState`'s
 actions do carry that contract (below), which is exactly the case a typed object earns its keep.
 
@@ -1277,7 +1279,7 @@ spinner overlay is `aria-hidden` and the original label text stays in the DOM (o
 so a `pending` transition never blanks the error message and never re-announces the container's
 `role="alert"` live region (ARIA's `aria-relevant` default of `"additions text"` excludes attribute
 changes, and the spinner addition is itself `aria-hidden` and therefore ARIA-irrelevant): see
-packages/ui/DESIGN.md, "errorState.ts", for the full walkthrough. This is also why an action's `label` must stay
+packages/ui/DESIGN.md, "error-state.ts", for the full walkthrough. This is also why an action's `label` must stay
 constant across the `pending` transition rather than switching to "Retrying…" text: a genuine text
 change inside `role="alert"` **is** relevant by default and would re-speak the whole region.
 
@@ -1295,7 +1297,7 @@ intended configuration model.
 
 ### Why this is a positioning decision, not just a CSS one
 
-StateBloom is published as a general-purpose OSS runtime for desktop-class local-first web apps. "No stated
+StateBloom is published as a general-purpose OSS runtime for desktop-class web apps. "No stated
 position" is the worst of the three available answers: an adopter cannot tell whether RTL works, is
 intended to work, or is unsupported, and the count of physical directional utilities grows silently.
 Choosing **supported** is a small, bounded cost and gives a durable invariant that new primitives are
@@ -1873,7 +1875,7 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 
 | React                           | StateBloom                                                          | Note                                                                                                                                                                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-templates`                                                                                                                                                                                                     |
+| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-template-check`                                                                                                                                                                                                |
 | `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
 | `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
 | `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
@@ -1889,7 +1891,7 @@ picker component, moved through `defineView` → `defineView` + a controller →
 ### The honest limits: and what addresses each
 
 - **TS safety inside markup** is weaker than TSX. _Mitigation:_ most authoring is **typed factory calls** (safe
-  as written) + **`statebloom-templates`** (`statebloom-lint-preset`), which checks raw templates with
+  as written) + **`statebloom-template-check`** (`@statebloom/template-check`), which checks raw templates with
   `tsc` (`pnpm check:templates` in this repository).
 - **Motion** is not Framer Motion's API. _Mitigation:_ **Motion One** (framework-agnostic springs/gestures) +
   WAAPI behind an `AnimationController`, with an `AnimatePresence`-equivalent for enter/exit; the honest
@@ -1912,10 +1914,10 @@ picker component, moved through `defineView` → `defineView` + a controller →
   story in the `@statebloom/devtools` README.
 - **Data layer** ("where's my Redux/Zustand store, and its DevTools time-travel?"): StateBloom's data layer
   offers **three tiers** you can adopt as needed: (1) local `signal` state (`defineView`),
-  (2) an in-memory **intent-log store** (`createLocalStore({ signalFactory: signal })` from `@statebloom/local-first`) that gives you
+  (2) an in-memory **intent-log store** (`createLocalStore({ signalFactory: signal })` from `@statebloom/store`) that gives you
   `project()` reconciliation + time-travel with **zero infrastructure**, (3) the full **synced projection**
   (kernel + the sync layer). Each step up is **additive**; the same intents ride from tier 2 into tier 3, you add
-  transport rather than rewriting. Start at whichever rung the screen needs. The `@statebloom/local-first`
+  transport rather than rewriting. Start at whichever rung the screen needs. The `@statebloom/store`
   README describes each tier.
 - **Design handoff:** Figma/AI codegen emit React/JSX, which needs conversion to lit-html. Both use
   **Tailwind**, so the _styling transfers 1:1_; paste the classes, rewrap the tags.

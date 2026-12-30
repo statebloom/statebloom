@@ -14,15 +14,15 @@ business policy, domain helpers) belongs in the application.
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | `@statebloom/core` | Every generic domain primitive: `Result`/`Ok`/`Err`, `DomainError` and its constructors, `Brand`, `UUID`/`isUuid`, the `EntityId`/`IntentId`/`WorkspaceId`/`ProjectId` brands and their `as*` constructors, `ParseResult`/`Parser`/`ZodParser`/`safeParse`/`parseRows`, and `AsyncState`. | Stable, curated public API. |
 
-There is no `/internal` seam here — unlike `@statebloom/local-first`, this package has no composition root
+There is no `/internal` seam here — unlike `@statebloom/store`, this package has no composition root
 to hide; everything `src/index.ts` re-exports (from `async.ts`, `errors.ts`, `ids.ts`, `parse.ts`,
 `result.ts`) is meant to be read and used directly by an external consumer.
 
 ## Role in the five-unit publish closure
 
 The v0.1 StateBloom publish closure is five
-npm-resolvable units: `@statebloom/view`, `@statebloom/local-first`, `@statebloom/boundaries`,
-`@statebloom/core` and `@statebloom/observe`. `@statebloom/local-first` imports branded-id
+npm-resolvable units: `@statebloom/view`, `@statebloom/store`, `@statebloom/boundaries`,
+`@statebloom/core` and `@statebloom/observe`. `@statebloom/store` imports branded-id
 constructors (`asEntityId`, `asIntentId`) and `conflictError` from this package at runtime, and
 `@statebloom/boundaries`'s published `.d.ts` type-imports `EntityId`/`IntentId` from it. So
 `@statebloom/core` is an independently installable package that neither dependent inlines;
@@ -51,7 +51,7 @@ the closure builds on.
 - **No I/O, network, or persistence.** Every export is pure, synchronous domain logic — `async.ts`'s
   `AsyncState` models the _state_ of an async operation (`idle`/`loading`/`success`/`failure`), it
   does not perform one.
-- **No dependency on any sibling StateBloom package.** `@statebloom/local-first`, `@statebloom/boundaries`,
+- **No dependency on any sibling StateBloom package.** `@statebloom/store`, `@statebloom/boundaries`,
   `@statebloom/view`, and `@statebloom/observe` all depend on (or type-depend on) this package —
   dependencies flow one direction only; this package imports none of them.
 

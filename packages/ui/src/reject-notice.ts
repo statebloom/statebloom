@@ -1,8 +1,8 @@
 // RejectNotice primitive: a stateless lit-html template function, `rejectNotice(opts) =>
-// TemplateResult`, listing every write of a local-first store that did not go through, each with a
+// TemplateResult`, listing every write of a data store that did not go through, each with a
 // Retry and a Discard button. The data and the actions come from the application, so it fits the
 // coordinator's `listRejects()`, the worker store handle and a `createLocalStore` log alike, with no
-// dependency on `@statebloom/local-first`.
+// dependency on `@statebloom/store`.
 //
 // Rules:
 //   - Every reject is listed, in the order given, keyed by `intentId`.
@@ -22,11 +22,7 @@
 //   - Render it unconditionally: with nothing to list it renders an empty container, which keeps
 //     the state above and a place for focus to land.
 //
-// State without a component: the announcement and the focus move need the previous render's list.
-// It is kept per rendered container in a `WeakMap`, read through a `ref` callback; lit calls a new
-// callback on every render (as `button()`'s `attrs` relies on), and calls the previous one with
-// `undefined` when the container leaves the document.
-import { announce } from '@statebloom/view/announcer';
+// The announcement and the focus move are `notice-list.ts`, which `conflictNotice()` shares.
 import { declaredElement, declareElement } from '@statebloom/view/element';
 import {
   defineElement,
@@ -41,17 +37,18 @@ import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { button } from './button.js';
 import { cn } from './cn.js';
 import type { RejectNoticeMessages } from './messages.js';
+import { resolveNotice, trackNotices } from './notice-list.js';
 
 /** Why a write is listed: the server refused it, or it never answered within the retry cap. */
 export type RejectNoticeReason = 'refused' | 'unanswered';
 
 /**
- * One write that did not go through. `@statebloom/local-first`'s `SurfacedReject` (from
+ * One write that did not go through. `@statebloom/store`'s `SurfacedReject` (from
  * `listRejects()`) and the `IntentReject` entries of a local store's `log.rejects` both fit; an entry
  * without `reason` is a refused write.
  */
 export interface RejectNoticeReject {
-  readonly intentId: string; // parse-once-exempt: structural input; ui does not depend on local-first's IntentId brand
+  readonly intentId: string; // parse-once-exempt: structural input; ui does not depend on store's IntentId brand
   readonly reason?: RejectNoticeReason;
 }
 
@@ -113,7 +110,7 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
 
 /** What `<sb-reject-notice>` takes: its properties and the shared options of `rejectNotice()`. */
 export const rejectNoticeDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   messages: rejectNoticeText,
   properties: {
     /** Every write to list, in order. */
@@ -135,20 +132,20 @@ export const rejectNoticeDeclaration = /* @__PURE__ */ declareElement({
 });
 
 const itemBase =
-  'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border p-3 text-sm focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'sb:flex sb:flex-wrap sb:items-center sb:gap-x-3 sb:gap-y-2 sb:rounded-control sb:border sb:p-3 sb:text-sm sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface';
 
 // A dotted or a dashed border under forced colors: the two backgrounds collapse to one system color
 // there, and the border style is not color-adjusted, so the two reasons stay apart.
 const itemReasons: Record<RejectNoticeReason, string> = {
   refused:
-    'border-danger-soft-border bg-danger-soft text-danger-soft-text forced-colors:border-dotted',
+    'sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text sb:forced-colors:border-dotted',
   unanswered:
-    'border-warning-soft-border bg-warning-soft text-warning-soft-text forced-colors:border-dashed',
+    'sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text sb:forced-colors:border-dashed',
 };
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
 export function rejectNoticeClass(options: { readonly class?: string | undefined } = {}): string {
-  return cn('flex flex-col focus:outline-hidden', options.class);
+  return cn('sb:flex sb:flex-col sb:focus:outline-hidden', options.class);
 }
 
 /** Compose the resolved class string for one listed write (exported for callers and tests). */
@@ -156,69 +153,8 @@ export function rejectNoticeItemClass(reason: RejectNoticeReason = 'refused'): s
   return cn(itemBase, itemReasons[reason]);
 }
 
-interface NoticeState {
-  /** The intent ids of the last render, in order. */
-  ids: readonly string[];
-  /** The notice the user resolved, until a render no longer lists it. */
-  resolving: { readonly id: string; readonly next: string | undefined } | undefined;
-}
-
-const noticeStates = new WeakMap<Element, NoticeState>();
-// Intent ids whose action is running, so a second activation does not run it twice.
-const inFlight = new Set<string>();
-
-function focusAfterResolve(
-  root: HTMLElement,
-  next: string | undefined,
-  returnFocus: (() => HTMLElement | null | undefined) | undefined
-): void {
-  const active = root.ownerDocument.activeElement;
-  // The user moved focus to something still on the page while the action ran: leave it there.
-  if (active !== null && active !== root.ownerDocument.body && active.isConnected) return;
-  // A container the application removed still holds its last notices, which cannot take focus.
-  const items = root.isConnected ? [...root.querySelectorAll<HTMLElement>('[data-reject-id]')] : [];
-  const target =
-    items.find((item) => item.dataset.rejectId === next) ?? items[0] ?? returnFocus?.() ?? root;
-  if (target.isConnected) target.focus();
-}
-
-function track(
-  ids: readonly string[],
-  messages: RejectNoticeMessages,
-  returnFocus: RejectNoticeOptions<RejectNoticeReject>['returnFocus']
-): (element?: Element) => void {
-  let tracked: HTMLElement | undefined;
-  return (node) => {
-    if (node === undefined) {
-      // lit calls the previous render's callback with `undefined` before calling this render's;
-      // the container left the document only if it is still out of it once the render is done.
-      const left = tracked;
-      if (left === undefined) return;
-      queueMicrotask(() => {
-        const state = noticeStates.get(left);
-        if (left.isConnected || state?.resolving === undefined) return;
-        state.resolving = undefined;
-        focusAfterResolve(left, undefined, returnFocus);
-      });
-      return;
-    }
-    // The ref sits on the template's own <div>.
-    const element = node as HTMLElement;
-    tracked = element;
-    const state: NoticeState = noticeStates.get(element) ?? { ids: [], resolving: undefined };
-    noticeStates.set(element, state);
-    const before = new Set(state.ids);
-    const added = ids.filter((id) => !before.has(id)).length;
-    state.ids = ids;
-    if (added > 0) announce(messages.announce(added));
-    const { resolving } = state;
-    if (resolving !== undefined && !ids.includes(resolving.id)) {
-      state.resolving = undefined;
-      // The ref runs before the list below it is committed; focus once the render is done.
-      queueMicrotask(() => focusAfterResolve(element, resolving.next, returnFocus));
-    }
-  };
-}
+/** What `notice-list.ts` finds the container and its items by. */
+const PARTS = { item: 'data-reject-id', root: 'data-sb-reject-notice' } as const;
 
 type NoticeAction<R> = (reject: R) => Promise<void>;
 
@@ -256,30 +192,6 @@ function noticeActions<R extends RejectNoticeReject>(
   };
 }
 
-async function resolveNotice<R extends RejectNoticeReject>(
-  event: Event,
-  reject: R,
-  action: NoticeAction<R>
-): Promise<void> {
-  const { intentId } = reject;
-  if (inFlight.has(intentId)) return;
-  const root = (event.currentTarget as Element | null)?.closest('[data-sb-reject-notice]');
-  const state = root ? noticeStates.get(root) : undefined;
-  if (state !== undefined) {
-    const at = state.ids.indexOf(intentId);
-    state.resolving = { id: intentId, next: state.ids[at + 1] ?? state.ids[at - 1] };
-  }
-  inFlight.add(intentId);
-  try {
-    await action(reject);
-  } catch (error) {
-    if (state?.resolving?.id === intentId) state.resolving = undefined;
-    throw error;
-  } finally {
-    inFlight.delete(intentId);
-  }
-}
-
 function noticeItem<R extends RejectNoticeReject>(
   reject: R,
   options: RejectNoticeOptions<R>,
@@ -294,14 +206,15 @@ function noticeItem<R extends RejectNoticeReject>(
     data-reject-id=${reject.intentId}
     data-reason=${reason}
   >
-    <p id=${textId} class="m-0 min-w-0 grow basis-64">
+    <p id=${textId} class="sb:m-0 sb:min-w-0 sb:grow sb:basis-64">
       ${options.describe?.(reject) ?? messages[reason]}
     </p>
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="sb:flex sb:flex-wrap sb:items-center sb:gap-2">
       ${button(
         {
           attrs: { 'aria-describedby': textId },
-          onClick: (event) => void resolveNotice(event, reject, retry),
+          onClick: (event) =>
+            void resolveNotice(PARTS, event, reject.intentId, () => retry(reject)),
           size: 'sm',
           tone: 'neutral',
           variant: 'primary',
@@ -311,7 +224,8 @@ function noticeItem<R extends RejectNoticeReject>(
       ${button(
         {
           attrs: { 'aria-describedby': textId },
-          onClick: (event) => void resolveNotice(event, reject, discard),
+          onClick: (event) =>
+            void resolveNotice(PARTS, event, reject.intentId, () => discard(reject)),
           size: 'sm',
           tone: 'neutral',
           variant: 'outline',
@@ -351,13 +265,13 @@ export function rejectNotice<R extends RejectNoticeReject>(
     tabindex="-1"
     data-sb-reject-notice
     data-testid=${testId ?? nothing}
-    ${ref(track(ids, messages, options.returnFocus))}
+    ${ref(trackNotices(PARTS, ids, messages.announce, options.returnFocus))}
   >
     ${
       rejects.length === 0
         ? nothing
         : // No stylesheet reset ships with the package, so the list clears its own margin and indent.
-          html`<ul class="m-0 flex flex-col gap-2 p-0" aria-label=${messages.label}>
+          html`<ul class="sb:m-0 sb:flex sb:flex-col sb:gap-2 sb:p-0" aria-label=${messages.label}>
             ${keyedRepeat(
               rejects,
               (reject) => reject.intentId,

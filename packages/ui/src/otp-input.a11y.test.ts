@@ -224,11 +224,11 @@ describe('OtpInputElement a11y', () => {
       const spans = boxSpansOf(el);
       expect(spans.length).toBeGreaterThan(0);
       for (const span of spans) {
-        expect(span.className).toContain('forced-colors:border-dashed');
+        expect(span.className).toContain('sb:forced-colors:border-dashed');
       }
       const validEl = mount({ invalid: false });
       for (const span of boxSpansOf(validEl)) {
-        expect(span.className).not.toContain('forced-colors:border-dashed');
+        expect(span.className).not.toContain('sb:forced-colors:border-dashed');
       }
     });
   });
@@ -265,7 +265,7 @@ describe('OtpInputElement a11y', () => {
     const el = mount({ rootClass: 'gap-4' });
     const cls = boxesOf(el).getAttribute('class') ?? '';
     expect(cls).toContain('gap-4');
-    expect(cls).not.toContain('gap-2');
+    expect(cls).not.toContain('sb:gap-2');
   });
 
   // SC 1.4.10 reflow: the boxes wrapper must be able to wrap onto multiple lines rather than force
@@ -273,14 +273,14 @@ describe('OtpInputElement a11y', () => {
   it('lets the boxes wrap onto multiple lines instead of forcing horizontal overflow (SC 1.4.10)', () => {
     const el = mount();
     const cls = boxesOf(el).getAttribute('class') ?? '';
-    expect(cls).toContain('flex-wrap');
+    expect(cls).toContain('sb:flex-wrap');
   });
 
   // SC 1.4.12: no fixed height on the text-bearing box nodes.
   it('never sizes a digit box with a fixed h-* class', () => {
     const el = mount({ value: '123456' });
     for (const span of boxSpansOf(el)) {
-      expect(span.className).not.toMatch(/(?:^|\s)h-\d/);
+      expect(span.className).not.toMatch(/(?:^|\s)(?:sb:)?h-\d/);
     }
   });
 });

@@ -2,7 +2,6 @@
 // and the app's server behind HTTP between them. No test reaches past the page.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
 import {
   chromium,
   firefox,
@@ -11,8 +10,8 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
-import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { buildApp, contentTypeOf } from './build-app';
 import { createFakeBookmarkServer, type FakeBookmarkServer } from './fake-server';
 import type { App } from './page';
 
@@ -26,8 +25,6 @@ declare module 'vitest' {
 declare const app: App; // in the page: the functions given to `evaluate` run there
 
 const scaled = (ms: number): number => ms * inject('timeoutScale');
-const source = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
-const TYPES: Record<string, string> = { js: 'text/javascript', wasm: 'application/wasm' };
 const B1 = '33333333-3333-4333-8333-333333333333';
 const USER = 'user-a';
 
@@ -59,27 +56,7 @@ async function bodyOf(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 beforeAll(async () => {
-  const built = await build({
-    build: {
-      minify: false,
-      rollupOptions: {
-        input: { page: source('page.ts'), worker: source('store.worker.ts') },
-        output: { entryFileNames: '[name].js' },
-      },
-      target: 'esnext',
-      write: false,
-    },
-    configFile: false,
-    envFile: false,
-    logLevel: 'silent',
-    root: source('.'),
-  });
-  const files = new Map<string, string | Uint8Array>();
-  for (const result of [built].flat()) {
-    for (const file of 'output' in result ? result.output : []) {
-      files.set(`/${file.fileName}`, file.type === 'chunk' ? file.code : file.source);
-    }
-  }
+  const files = await buildApp();
   files.set('/app-worker.js', files.get('/worker.js') ?? '');
   files.set('/prologue.js', PROLOGUE);
   files.set('/worker.js', "import './prologue.js';\nimport './app-worker.js';\n");
@@ -87,13 +64,8 @@ beforeAll(async () => {
     void (async () => {
       const path = new URL(req.url ?? '/', 'http://localhost').pathname;
       const file = files.get(path);
-      if (path === '/') {
-        res.setHeader('content-type', 'text/html');
-        res.end(
-          '<!doctype html><title>Marks</title><script type="module" src="/page.js"></script>'
-        );
-      } else if (file !== undefined) {
-        res.setHeader('content-type', TYPES[path.split('.').at(-1) ?? ''] ?? 'application/wasm');
+      if (file !== undefined) {
+        res.setHeader('content-type', contentTypeOf(path));
         res.end(file);
       } else if (path === '/blocked') {
         workerBlocked.resolve(res);
@@ -148,8 +120,18 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   }
   const poll = <T>(page: Page, read: () => T) =>
     expect.poll(() => page.evaluate(read), { timeout: scaled(15_000) });
-  const titles = () => app.shown().bookmarks.map((it) => `${it.title}${it.optimistic ? '*' : ''}`);
-  const conflicts = () => app.shown().conflicts.map((it) => it.serverTitle);
+  const titles = () => app.shown().map((it) => `${it.title}${it.optimistic ? '*' : ''}`);
+  const listedConflicts = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-conflict-id]')].map(
+      (it) => it.dataset['conflictId']
+    );
+  /** What the conflict notice shows, one text for each conflict. */
+  const conflicts = () =>
+    [...document.querySelectorAll('[data-conflict-id]')].map((it) =>
+      [...it.querySelectorAll('dt, dd')]
+        .map((line) => line.textContent.replaceAll(/\s+/g, ' ').trim())
+        .join(', ')
+    );
 
   it(
     `have a store each, and a write in one reaches the other through the server, in ${type.name()}`,
@@ -172,9 +154,11 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       // it gets the conflict without asking.
       bookmarks.rename(B1, 'Kernel guide');
       await b.evaluate((id) => app.rename(id, 'My docs', 1), B1);
-      await poll(b, conflicts).toEqual(['Kernel guide']);
+      await poll(b, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel guide']);
       await poll(b, titles).toEqual(['Kernel docs']);
       expect(await a.evaluate(conflicts)).toEqual([]);
+      await b.getByRole('button', { name: 'Use theirs' }).click();
+      await poll(b, conflicts).toEqual([]);
 
       // One tab closes with a write the server never took. The write is gone, and the other tab goes on.
       await a.evaluate(() => app.sync());
@@ -195,6 +179,39 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   );
 
   it(
+    `settle a conflict by writing it again at the server's revision, once, in ${type.name()}`,
+    async () => {
+      const page = await tab('token');
+      await page.evaluate((id) => app.create(id, 'Kernel docs'), B1);
+      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(1);
+      await page.evaluate(() => app.sync());
+      bookmarks.rename(B1, 'Kernel guide');
+      await page.evaluate((id) => app.rename(id, 'My docs', 1), B1);
+      await poll(page, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel guide']);
+
+      // Somebody is faster once more: the change written again is a conflict of its own.
+      const first = await page.evaluate(listedConflicts);
+      bookmarks.rename(B1, 'Kernel manual');
+      let received = bookmarks.received().length;
+      await page.getByRole('button', { name: 'Keep mine' }).press('Enter');
+      await poll(page, conflicts).toEqual(['title, Yours: My docs, On the server: Kernel manual']);
+      expect(bookmarks.received()).toHaveLength(received + 1);
+      const second = await page.evaluate(listedConflicts);
+      expect(second).toHaveLength(1);
+      expect(second).not.toEqual(first);
+
+      received += 1;
+      await page.getByRole('button', { name: 'Keep mine' }).press('Enter');
+      await poll(page, conflicts).toEqual([]);
+      await expect.poll(() => bookmarks.head(B1)?.record.title).toBe('My docs');
+      expect(bookmarks.head(B1)?.rev).toBe(4); // written on top of the server's 3
+      expect(bookmarks.received()).toHaveLength(received + 1);
+      expect(await page.evaluate(() => app.errors())).toEqual([]);
+    },
+    scaled(90_000)
+  );
+
+  it(
     `paint a write in the frame it is made in while the worker is blocked, in ${type.name()}`,
     async () => {
       const page = await tab('token');
@@ -211,15 +228,15 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
             requestAnimationFrame(() => {
               // Asked for before the write, so it runs ahead of whatever the write asks of the next frame:
               // it reads what this frame has painted.
-              requestAnimationFrame(() => resolve(document.body.textContent));
+              requestAnimationFrame(() =>
+                resolve(document.querySelector('output')?.textContent ?? null)
+              );
               void app.rename(id, 'My docs', 1);
             });
           }),
         B1
       );
-      expect(JSON.parse(painted ?? '')).toMatchObject({
-        bookmarks: [{ optimistic: true, title: 'My docs' }],
-      });
+      expect(JSON.parse(painted ?? '')).toMatchObject([{ optimistic: true, title: 'My docs' }]);
       expect(release.writableEnded).toBe(false); // the worker is still waiting
 
       release.end();

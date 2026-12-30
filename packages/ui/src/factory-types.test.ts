@@ -7,8 +7,9 @@ import * as forms from './forms/index.js';
 import * as catalog from './index.js';
 import type { ButtonEventHandlers } from './button.js';
 import type { BreadcrumbItemActivateDetail } from './breadcrumb.js';
-import type { ErrorStateActionDetail } from './errorState.js';
+import type { ErrorStateActionDetail } from './error-state.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
+import type { TabsTabChangeDetail } from './tabs.js';
 
 const {
   appShell,
@@ -20,6 +21,7 @@ const {
   callout,
   checkbox,
   checkboxGroup,
+  conflictNotice,
   dataList,
   datePicker,
   emptyState,
@@ -221,6 +223,7 @@ const callbacks: {
     },
   },
   progress: {},
+  conflictNotice: {},
   rejectNotice: {},
   sideNav: {},
   skeleton: {},
@@ -242,11 +245,10 @@ const callbacks: {
   },
   syncStatus: {},
   tabs: {
-    onChange: (value, event) => {
-      exactly<string>()(value);
-      exactly<Event>()(event);
+    onTabChange: (detail, event) => {
+      exactly<TabsTabChangeDetail>()(detail);
+      exactly<CustomEvent<TabsTabChangeDetail>>()(event);
     },
-    onInput: (value) => exactly<string>()(value),
   },
   textarea: {
     onChange: (value) => exactly<string>()(value),
@@ -255,6 +257,11 @@ const callbacks: {
 };
 
 const trail = { items: [] };
+const conflicts = {
+  conflicts: [],
+  keepMine: () => {},
+  store: { resolveConflict: () => {} },
+};
 const rejects = {
   reapply: () => {},
   rejects: [],
@@ -420,6 +427,16 @@ const rejected: { [F in Factory]: () => void } = {
     progress({ label: 'Disk', value: 'half' });
     // @ts-expect-error -- `label` is required
     progress({});
+  },
+  conflictNotice: () => {
+    // @ts-expect-error -- no such option
+    conflictNotice({ ...conflicts, nope: 1 });
+    // @ts-expect-error -- not a function
+    conflictNotice({ ...conflicts, keepMine: 1 });
+    // @ts-expect-error -- a local store needs both of its methods
+    conflictNotice({ ...conflicts, store: { clearConflict: () => {} } });
+    // @ts-expect-error -- `store` is required
+    conflictNotice({ conflicts: [], keepMine: conflicts.keepMine });
   },
   rejectNotice: () => {
     // @ts-expect-error -- no such option

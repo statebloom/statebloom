@@ -16,12 +16,13 @@ import {
   type Additions,
   type FactoryOptions,
 } from '@statebloom/view/element';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 import { defineElement, tag as resolveTag, type TemplateResult } from '@statebloom/view';
 
 /** What `<sb-side-nav>` takes: the shared options of every element. The rest is its children. */
 export const sideNavDeclaration = /* @__PURE__ */ declareElement({
   children: 'content',
-  display: 'block',
+  display: 'sb:block',
 });
 
 /** Options for `sideNav()`. */
@@ -30,14 +31,14 @@ export type SideNavOptions = FactoryOptions<typeof sideNavDeclaration>;
 // `list-none` on a list in a `<nav>`: WebKit keeps its list semantics there. A `<summary>` keeps its
 // `display`, which draws the triangle.
 const sideNavClass = [
-  'text-sm text-app-fg [overflow-wrap:anywhere]',
-  '[&_ul]:m-0 [&_ul]:list-none [&_ul]:p-0 [&_li+li]:mt-1 [&_details>ul]:mt-1 [&_details>ul]:ps-4',
-  '[&_:is(a,summary)]:min-h-[var(--sb-target-min,24px)] [&_:is(a,summary)]:rounded-control [&_:is(a,summary)]:px-3 [&_:is(a,summary)]:py-2 any-pointer-coarse:[&_:is(a,summary)]:py-3',
-  '[&_:is(a,summary):hover]:bg-surface-muted',
-  '[&_:is(a,summary):focus-visible]:outline-hidden [&_:is(a,summary):focus-visible]:ring-focus [&_:is(a,summary):focus-visible]:ring-inset [&_:is(a,summary):focus-visible]:ring-focus-ring',
-  '[&_a]:flex [&_a]:items-center [&_a]:gap-2 [&_a]:text-app-fg [&_a]:no-underline',
-  '[&_summary]:cursor-pointer [&_summary]:font-medium',
-  '[&_a[data-current]]:border-s-4 [&_a[data-current]]:border-current [&_a[data-current]]:bg-accent-soft [&_a[data-current]]:ps-2 [&_a[data-current]]:font-semibold [&_a[data-current]]:text-accent-soft-text',
+  'sb:text-sm sb:text-app-fg sb:[overflow-wrap:anywhere]',
+  'sb:[&_ul]:m-0 sb:[&_ul]:list-none sb:[&_ul]:p-0 sb:[&_li+li]:mt-1 sb:[&_details>ul]:mt-1 sb:[&_details>ul]:ps-4',
+  'sb:[&_:is(a,summary)]:min-h-[var(--sb-target-min,24px)] sb:[&_:is(a,summary)]:rounded-control sb:[&_:is(a,summary)]:px-3 sb:[&_:is(a,summary)]:py-2 sb:any-pointer-coarse:[&_:is(a,summary)]:py-3',
+  'sb:[&_:is(a,summary):hover]:bg-surface-muted',
+  'sb:[&_:is(a,summary):focus-visible]:outline-hidden sb:[&_:is(a,summary):focus-visible]:ring-focus sb:[&_:is(a,summary):focus-visible]:ring-inset sb:[&_:is(a,summary):focus-visible]:ring-focus-ring',
+  'sb:[&_a]:box-border sb:[&_a]:flex sb:[&_a]:items-center sb:[&_a]:gap-2 sb:[&_a]:text-app-fg sb:[&_a]:no-underline',
+  'sb:[&_summary]:box-border sb:[&_summary]:cursor-pointer sb:[&_summary]:font-medium',
+  'sb:[&_a[data-current]]:border-s-4 sb:[&_a[data-current]]:border-current sb:[&_a[data-current]]:bg-accent-soft sb:[&_a[data-current]]:ps-2 sb:[&_a[data-current]]:font-semibold sb:[&_a[data-current]]:text-accent-soft-text',
 ].join(' ');
 
 /**
@@ -65,6 +66,7 @@ export class SideNavElement extends /* @__PURE__ */ declaredElement(sideNavDecla
   readonly #links = new MutationObserver(() => this.#mark());
 
   protected override decorateTag(): Additions {
+    stylesheetCheck?.();
     return { attributes: { 'data-testid': this.testId }, class: sideNavClass };
   }
 

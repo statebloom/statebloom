@@ -10,6 +10,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // (scripts/lib/moved-anchors.mjs). #no-ssr is linked from the glossary ("island") and ADR-0017.
 import sampleSource from '../../../examples/framework-interop-conformance/src/samples/react.tsx?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'form');
 const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'hydration');
@@ -38,6 +39,12 @@ declare module 'react' {
     to the concept page that teaches it, with the worked example there. The rows that need the most
     care are lists, where <code>key</code> does nothing, and effects, which run as soon as a value
     changes rather than after a render.
+  </p>
+
+  <p>
+    To use StateBloom elements in a React application you have, start with
+    <a href="/getting-started/#existing"><code>create-statebloom --add</code></a>, which sets up a
+    Vite project, and read <a href="#components">The components in React</a>.
   </p>
 
   <h2 id="mapping">The mapping</h2>
@@ -205,6 +212,16 @@ declare module 'react' {
     a server-rendered field your own control.
   </p>
 
+  <p>
+    A check in this repository builds a page with Next (App Router), and one with an Astro React island, and load it in Chromium, Firefox and WebKit
+    (<a href={publicSourceUrl('examples/framework-interop-ssr', { tree: true })}><code>framework-interop-ssr</code></a>). The server writes an
+    <code>sb-input</code> around an authored input, an <code>sb-button</code> around an authored
+    button and an <code>sb-pagination</code>, each with <code>defer-hydration</code>. The check types
+    before any script runs, then verifies that hydration reports nothing, that the text and the
+    server's attributes stay, and that events reach the framework. Importing the element modules on
+    the server works.
+  </p>
+
   <h2 id="limits">What doesn't map</h2>
 
   <ul>
@@ -216,8 +233,9 @@ declare module 'react' {
       until the server answers.
     </li>
     <li>
-      <strong>Error boundaries.</strong> No component catches a subtree's render error. An error
-      surfaces where it happens. In the data layer, a write the server rejects shows a notice and
+      <strong>Error boundaries.</strong> No component catches a subtree's render error. Each element
+      contains its own and shows its <code>fallback</code>
+      (<a href="/defining-components/#errors">When a component cannot render</a>). In the data layer, a write the server rejects shows a notice and
       is never reverted silently.
     </li>
     <li>
@@ -259,7 +277,7 @@ declare module 'react' {
     force a reject of the stubbed server's answer. A reject reverts the change and shows a notice, and
     the slider steps back through the store's log. None of that comes from React. The store is
     <code>createLocalStore</code>, and the same intents work with the synced store
-    (<a href="/local-first-data/">Local-first data</a>).
+    (<a href="/data-store/">Data store</a>).
   </p>
 
   <h2 id="interop">Verified interoperability</h2>

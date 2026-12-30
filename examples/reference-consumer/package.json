@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "Reference consumer proving @statebloom/local-first genericity end-to-end for a non-task entity.",
+  "description": "Reference consumer proving @statebloom/store genericity end-to-end for a non-task entity.",
   "main": "./dist/bookmark-app.js",
   "types": "./dist/bookmark-app.d.ts",
   "scripts": {
@@ -14,9 +14,12 @@
   },
   "dependencies": {
     "@statebloom/core": "workspace:*",
-    "@statebloom/local-first": "workspace:*"
+    "@statebloom/store": "workspace:*",
+    "@statebloom/ui": "workspace:*",
+    "@statebloom/view": "workspace:*"
   },
   "devDependencies": {
+    "@statebloom/testing": "workspace:*",
     "typescript": "^7.1.2"
   }
 }

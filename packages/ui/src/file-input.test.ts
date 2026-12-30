@@ -116,8 +116,8 @@ describe('the name of an input the author wrote', () => {
       <sb-file-input><label for="apart">Logo</label><input type="file" id="apart"></sb-file-input>`;
     await taskEnd();
     const [around, apart] = document.querySelectorAll('input');
-    expect(around!.classList).toContain('file:w-full');
-    expect(apart!.classList).not.toContain('file:w-full');
+    expect(around!.classList).toContain('sb:file:w-full');
+    expect(apart!.classList).not.toContain('sb:file:w-full');
     expect(apart!.hasAttribute('aria-labelledby')).toBe(false);
   });
 
@@ -478,9 +478,10 @@ describe('the label of an authored input', () => {
   it('looks the same beside the input as around it, and yields to a class of the author', () => {
     const host = document.createElement('div');
     host.innerHTML = `
+      <style>.author { font-weight: 400 }</style>
       <sb-file-input><label>Around <input type="file"></label></sb-file-input>
       <sb-file-input><label for="beside">Beside</label><input type="file" id="beside"></sb-file-input>
-      <sb-file-input><label class="font-normal" for="own">Own</label><input type="file" id="own"></sb-file-input>`;
+      <sb-file-input><label class="author" for="own">Own</label><input type="file" id="own"></sb-file-input>`;
     document.body.append(host);
     const [around, beside, own] = [...host.querySelectorAll('label')].map((label) => {
       const { color, fontSize, fontWeight } = getComputedStyle(label);

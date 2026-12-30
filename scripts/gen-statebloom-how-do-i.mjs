@@ -3,6 +3,9 @@
 // StateBloom skill copies identical to the rows the "How do I…?" page renders
 // (site/scripts/lib/how-do-i.mjs says where they live).
 //
+// It also stamps the `host-examples` region of both copies, one example per host framework, from the
+// samples site/scripts/lib/host-examples.mjs names.
+//
 // It stamps the `<!-- generated:how-do-i -->…<!-- /generated:how-do-i -->` region of
 // packages/view/skills/statebloom/SKILL.md and of the scaffold template's copy under
 // packages/create-statebloom/template/.agents/skills/statebloom/. The page itself
@@ -14,6 +17,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hostExamples } from '../site/scripts/lib/host-examples.mjs';
 import { howDoITable } from '../site/scripts/lib/how-do-i.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
@@ -53,11 +57,11 @@ export function checkHowDoIPages({ root }) {
 /** Stamp every `HOW_DO_I_ARTIFACTS` file under `root`, after checking `HOW_DO_I_PAGES`. */
 export function generateHowDoI({ root }) {
   checkHowDoIPages({ root });
-  const table = block(howDoITable());
+  const regions = { 'how-do-i': block(howDoITable()), 'host-examples': block(hostExamples(root)) };
   for (const rel of HOW_DO_I_ARTIFACTS) {
     const file = join(root, rel);
     const before = readFileSync(file, 'utf8');
-    const after = stampRegions(before, { 'how-do-i': table }, rel);
+    const after = stampRegions(before, regions, rel);
     if (after !== before) writeFileSync(file, after, 'utf8');
   }
 }

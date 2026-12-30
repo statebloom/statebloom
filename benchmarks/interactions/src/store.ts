@@ -5,7 +5,7 @@ import {
   type ProjectionDelta,
   type RowChange,
   type StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import { button } from '@statebloom/ui/button';
 import { html, signal } from '@statebloom/view';
 import { defineTable, type TableColumn } from '@statebloom/view/table';
@@ -116,6 +116,7 @@ export function writeDuringSync(main: HTMLElement): Scenario {
       change: { title: `Renamed ${play}` },
       entityId: noteId(play),
       entityTable: 'notes',
+      op: 'update',
       expectedRevision: 1,
       id: crypto.randomUUID(),
       ts: play,

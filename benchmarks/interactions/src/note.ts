@@ -1,5 +1,5 @@
 // What the page and the store worker of the two store scenarios share.
-import type { ClientSchema } from '@statebloom/local-first';
+import type { ClientSchema } from '@statebloom/store';
 
 export const schema = {
   entities: { notes: 'id' },

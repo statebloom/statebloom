@@ -11,11 +11,11 @@
 // defined these constructors under `sb-` in the same worker would fail it.
 import { configureTagPrefix } from '@statebloom/view';
 import { afterEach, describe, expect, it } from 'vitest';
-import { InspectorElement } from './InspectorElement.js';
+import { InspectorElement } from './inspector.js';
 import { installStatebloomDevtools } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
-import { RenderHudElement } from './RenderHudElement.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
+import { RenderHudElement } from './render-hud.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
 
 afterEach(() => {
   configureTagPrefix('sb');

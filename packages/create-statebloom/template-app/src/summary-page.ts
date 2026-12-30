@@ -28,9 +28,3 @@ export const SummaryPage = defineView({
     </div>
   `,
 });
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-summary-page': HTMLElement;
-  }
-}

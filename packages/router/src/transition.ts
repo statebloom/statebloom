@@ -19,7 +19,7 @@
 //   - SSR / no-document safety, as in `announcer.ts`: with no `document`, `apply()` still tracks its
 //     baseline and returns a no-op outcome rather than throwing.
 import { announce } from '@statebloom/view';
-import { focusTransiently } from './transientFocus.js';
+import { focusTransiently } from './transient-focus.js';
 
 /**
  * The URL identity a transition dedupes on. Structurally a subset of {@link Location}, so a

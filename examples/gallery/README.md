@@ -152,7 +152,7 @@ export const section: GallerySection = {
   summary: 'A short status label in five tones.',
   render: () =>
     html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Tones</h3>
       <div class="sb-cluster">${badge({ tone: 'success' }, 'Active')} …</div>
     </div>`,
 };
@@ -199,7 +199,7 @@ Why there:
 
 - The primitive's real options: each variant, size and tone it has, and each state it supports
   (disabled, invalid, loading, checked, selected, empty, error…). Group them under small headings
-  (`<h3 class="sb-heading text-sm text-text-muted">Sizes</h3>`). Use `<h3>` only: the section heading
+  (`<h3 class="sb-heading sb:text-sm sb:text-text-muted">Sizes</h3>`). Use `<h3>` only: the section heading
   is the `<h2>`.
 - Realistic, neutral content: "Save", "Full name", "Research", "ada@example.com". No lorem ipsum, no
   product or brand names.
@@ -252,12 +252,12 @@ check takes, so a slow machine cannot lose it first: the toasts the check opens 
 `src/sections/toast.ts` stay 20 seconds. A demo of the default duration goes on a control without
 `data-gallery-open`, beside a checked control that opens the same overlay.
 
-### Styling: only classes the package emits
+### Styling: only the package's classes
 
-This app does not run Tailwind. The only utility classes that exist on the page are the ones in
-`@statebloom/ui/styles.css`, which holds exactly the classes the package's factories and class
-functions emit. A Tailwind class written in a demo (`mt-4`, `grid-cols-3`, `text-red-500`) has no
-rule and silently does nothing. Do not add `style` attributes either: the page works under a
+This app does not run Tailwind. The only utility classes that exist on the page are the `sb:` ones in
+`@statebloom/ui/styles.css`, which holds exactly the classes the components use. A Tailwind class written
+in a demo (`mt-4`, `grid-cols-3`, `text-red-500`) has no rule and silently does nothing, and so does an
+`sb:` class that no component has. Do not add `style` attributes either: the page works under a
 `style-src 'self'` policy, as the package does.
 
 - To style a primitive, use its options (`variant`, `size`, `tone`…). A `class` option is for
@@ -267,17 +267,17 @@ rule and silently does nothing. Do not add `style` attributes either: the page w
 - To arrange a demo, use the package's layout classes (`@statebloom/ui` README, "Layout and text")
   and these:
 
-| Class                                | Use                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `sb-stack`                           | The groups of a demo, or a group label above its row.                                                                    |
-| `sb-cluster`                         | A wrapping row of controls.                                                                                              |
-| `sb-grid`                            | Equal cells, as many per line as fit.                                                                                    |
-| `w-full max-w-sm`                    | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
-| `sb-heading text-sm text-text-muted` | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
-| `gallery-vlist`                      | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
-| `gallery-menu-check`                 | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
+| Class                                      | Use                                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `sb-stack`                                 | The groups of a demo, or a group label above its row.                                                                    |
+| `sb-cluster`                               | A wrapping row of controls.                                                                                              |
+| `sb-grid`                                  | Equal cells, as many per line as fit.                                                                                    |
+| `sb:w-full sb:max-w-sm`                    | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
+| `sb-heading sb:text-sm sb:text-text-muted` | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
+| `gallery-vlist`                            | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
+| `gallery-menu-check`                       | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
 
-They combine: `<div class="sb-stack w-full max-w-sm">`. If a demo needs a layout these do not
+They combine: `<div class="sb-stack sb:w-full sb:max-w-sm">`. If a demo needs a layout these do not
 cover, add a `gallery-*` class to `src/gallery.css` and to this table; colour it only from the
 tokens (`var(--sb-app-fg)`, `var(--sb-border)`, `var(--sb-surface)`…) so it follows every theme.
 

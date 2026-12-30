@@ -1,4 +1,4 @@
-// Test-only helper for the `*.browser.test.ts` files of `view`, `ui` and `local-first`: serves a page
+// Test-only helper for the `*.browser.test.ts` files of `view`, `ui` and `store`: serves a page
 // from a loopback origin under the policy of `content-security-policy.ts`, and fails the file when a
 // browser reports a violation. WebKit sends no report from a worker. The other packages import the compiled file from this package's
 // `dist`. The `.test.` in the name keeps it out of the published package, and the name does not match

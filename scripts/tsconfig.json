@@ -1,0 +1,33 @@
+{
+  // `pnpm run check:types:scripts`: the scripts, the benchmark harness and their tests. JSDoc types are
+  // checked too, since a `.ts` file that imports a script reads them. The command builds @statebloom/view
+  // first: two scripts import from its `dist/`.
+  "extends": "./statebloom-guards/templates/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "checkJs": true,
+    "incremental": false,
+    "noEmit": true,
+    // To be turned on one after the other. Off, a parameter needs no type;
+    // an argument, a property or an import that does not fit is an error.
+    "exactOptionalPropertyTypes": false,
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "useUnknownInCatchVariables": false
+  },
+  "include": [
+    "**/*.mjs",
+    "**/*.ts",
+    "../benchmarks/**/*.mjs",
+    "../benchmarks/**/*.ts",
+    "../packages/testing/lib/*.mjs"
+  ],
+  "exclude": [
+    "../**/node_modules",
+    // The application under test, which benchmarks/tsconfig.json covers and the browser runs.
+    "../benchmarks/statebloom",
+    "../benchmarks/interactions/src",
+    // Projects of their own, which `eval:agents --check` type-checks with their stack.
+    "../benchmarks/agents/arms"
+  ]
+}

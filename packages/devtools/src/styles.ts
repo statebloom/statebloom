@@ -134,7 +134,7 @@ const RENDER_HUD_CSS = `
   left: 1rem;
   bottom: 1rem;
   z-index: var(--z-index-dev, 2147483000);
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(36rem, calc(100vw - 2rem));
   max-height: min(24rem, calc(100dvh - 2rem));
   overflow: auto;
   padding: 8px 10px;
@@ -189,7 +189,8 @@ const RENDER_HUD_CSS = `
   font-size: 10px;
   padding: 2px 6px;
 }
-.sb-render-hud__table th:first-child {
+.sb-render-hud__table th:first-child,
+.sb-render-hud__table th:last-child {
   text-align: left;
 }
 .sb-render-hud__table td {

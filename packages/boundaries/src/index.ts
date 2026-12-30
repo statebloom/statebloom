@@ -1,5 +1,5 @@
 // @statebloom/boundaries: the boundary contracts between a StateBloom store, its projections
-// and its commands. Types only. Nothing here imports an engine (PGlite, SQL, lit-html,
+// and its writes. Types only. Nothing here imports an engine (PGlite, SQL, lit-html,
 // the sync layer): these interfaces are the seams that keep every engine swappable and prevent
 // internals from leaking upward.
 
@@ -74,49 +74,27 @@ export type IntentStatus =
   | 'superseded' // replaced by a newer intent before submit
   | 'abandoned'; // user cancelled
 
+/**
+ * What an {@link Intent} does to the row of its entity: `create` makes it, `update` changes the fields its
+ * `change` holds, `delete` removes it.
+ */
+export type IntentOp = 'create' | 'delete' | 'update';
+
 /** An optimistic, auditable write — the unit that crosses the Projection ↔ Sync boundary. */
 export interface Intent<Change> {
   /** Semantic label, e.g. 'task.status.blocked'. */
   auditLabel: string;
-  /** The optimistic delta. */
+  /** The optimistic delta. Empty for a `delete`. */
   change: Change;
   entityId: EntityId;
   /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */
   entityTable: string;
-  /** Base revision it was computed against (causal). */
+  /** Base revision it was computed against (causal). 0 for a `create`: there is no row yet. */
   expectedRevision: number;
   id: IntentId;
+  op: IntentOp;
   /** Set on confirm; overlay until base.revision ≥ this. */
   serverRevision?: number;
   status: IntentStatus;
   ts: number;
-}
-
-// ── CommandDefinition (Input ↔ Action) ─────────────────
-// Commands read projection state for preconditions and emit intents. They never touch
-// the DOM, so keyboard, touch, palette, and buttons all drive the same definitions.
-// These contexts are intentionally minimal.
-
-/** Read-only context a precondition sees. Reads projections, never the DOM. */
-export interface ProjectionContext {
-  readonly now: number;
-}
-
-/** Context for executing a command against a target entity; yields an Intent. */
-export interface CommandContext<Params = void> extends ProjectionContext {
-  /** The command's invocation parameters (`void` for parameter-less commands). */
-  readonly params: Params;
-  readonly target: { readonly id: EntityId; readonly revision: number };
-}
-
-/** A keyboard/pointer/palette-agnostic command: a precondition gate plus an intent-emitting action. */
-export interface CommandDefinition<Params = void> {
-  auditLabel: string;
-  execute(ctx: CommandContext<Params>): Intent<unknown> | void;
-  group?: string;
-  id: string;
-  /** i18n key. */
-  label: string;
-  precondition(ctx: ProjectionContext): boolean;
-  shortcut?: string;
 }

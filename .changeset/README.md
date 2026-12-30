@@ -1,5 +1,9 @@
 # Changesets
 
+Until 0.1.0 is published, a change needs no changeset, and the ones still here are deleted as the last step
+before that release (CONTRIBUTING.md, "Before the first publish"). `pnpm release` refuses to publish while
+one is pending. The rules below hold from then on.
+
 Every change to a published package carries a changeset: a Markdown file in this directory naming
 each package it changes, the bump level, and the changelog entry. Create one with `pnpm changeset`
 and commit it with the change. `pnpm run version-packages` turns the pending changesets into version
@@ -18,9 +22,9 @@ A change to `view`, to a package the `create-statebloom` templates name, or to w
 depends on also names `create-statebloom` here or in another pending changeset
 (`pnpm run check:starter-release`).
 
-`view`, `ui`, `router`, `devtools` and `vite-hmr` are a `linked` group: a `minor` of `view` gives the
-other four a minor as well, because their peer range on `view` moves. When their versions differ, since
-one of the four had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
+`view`, `ui`, `router`, `devtools`, `vite-hmr` and `template-check` are a `linked` group: a `minor` of
+`view` gives the other five a minor as well, because their peer range on `view` moves. When their
+versions differ, since one of the five had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
 
 A change is breaking when code or a stylesheet written against the previous version can stop
 working: a removed or renamed export, element tag, attribute, property, event, `:state()` hook or
@@ -33,6 +37,11 @@ Write for the person upgrading. Say what changed in terms of public names, not h
 
 - A breaking change starts with `**Breaking:**`, names every affected identifier in backticks, and
   ends with a `Migration:` sentence saying what to change at the call site.
+- When a breaking change takes an export away or renames it, its entry says so in one of two forms:
+  ``Removed export: `oldName` from `@statebloom/view`.`` or
+  ``Renamed export: `oldName` from `@statebloom/view` to `newName` from `@statebloom/view`.`` The same change adds a
+  row for each to `packages/view/removed-exports.json`, with the version it ships in and the `Migration:` sentence of
+  the entry. `statebloom-help <oldName>` answers from that table (`pnpm run check:removed-exports`).
 - A deprecation starts with `**Deprecated:**` and names the replacement.
 - Cite the issue or pull request when there is one.
 

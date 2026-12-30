@@ -50,6 +50,7 @@
 //     content.
 import { AnchorController } from '../anchor-controller.js';
 import { reflectAttribute } from '../reflect-attribute.js';
+import { inDocumentOrder } from '../compound-items.js';
 import { CompoundHostElement } from '../compound-host-element.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from '../context.js';
 import { defineElement, getTagPrefix } from '../define-element.js';
@@ -499,14 +500,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     return id;
   }
 
-  /** Registered items in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered items in DOM order. */
   #orderedItems(): readonly SelectItemHandle[] {
-    return (this.#ordered ??= [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    ));
+    return (this.#ordered ??= inDocumentOrder(this.#items));
   }
 
   #registerItem(handle: SelectItemHandle): () => void {

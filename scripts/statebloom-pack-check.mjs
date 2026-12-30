@@ -35,12 +35,12 @@
 //     `pnpm-workspace.yaml`) through `npm install --before` (`readPackCheckInstall`): a registry
 //     version younger than the cooldown is never installed, and the install fails when a range has
 //     nothing older.
-import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit, runRead } from './lib/run.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import { GENERATE_DOCS_COMMAND, generateDocs } from './lib/statebloom-generated.mjs';
 import {
@@ -59,7 +59,7 @@ const repoRoot = join(__dirname, '..');
 // (`site/scripts/gen-api-reference.mjs`'s `PACKAGES` list).
 const DOCS_BUNDLE_PACKAGES = [
   '@statebloom/view',
-  '@statebloom/local-first',
+  '@statebloom/store',
   '@statebloom/boundaries',
   '@statebloom/core',
   '@statebloom/observe',
@@ -77,7 +77,12 @@ const DOCS_BUNDLE_FILES = ['README.md', 'API.md'];
 // `statebloom-help` command reads offline. Not part of the global
 // `DOCS_BUNDLE_FILES`, because no other package ships one.
 const PACKAGE_EXTRA_DOCS = {
-  '@statebloom/view': ['AGENT_GUIDE.md', 'skills/statebloom/SKILL.md', 'help-exports.json'],
+  '@statebloom/view': [
+    'AGENT_GUIDE.md',
+    'skills/statebloom/SKILL.md',
+    'help-exports.json',
+    'removed-exports.json',
+  ],
 };
 
 // The two packages that register custom elements each ship a Custom Elements
@@ -291,42 +296,6 @@ function verifyWebTypesBundled(tarballPaths) {
         `${attributeCount} attribute(s), coherent with ${CEM_BUNDLE_FILE})`
     );
   }
-}
-
-/** Run a command, streaming its output live; throw on non-zero exit. */
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/**
- * Run a command and return its stdout without printing it; throw on non-zero exit. For reading a
- * tarball entry: printing a packed README or API.md would put documentation text in the log, and a
- * line of it shaped like a compiler error trips the runner's TypeScript problem matcher.
- */
-function runRead(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
-
-/** Run a command, capturing stdout (still printing it); throw on non-zero exit. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
 }
 
 /**
@@ -580,7 +549,7 @@ async function closureImportSmoke(scratchRoot, tarballPaths) {
   );
 
   const smokeSource = `import { signal } from '@statebloom/view';
-import { stepCount } from '@statebloom/local-first';
+import { stepCount } from '@statebloom/store';
 // Proves a packed subpath, a SEPARATE package.json exports entry from the root import above, resolves
 // both its ESM output and its TypeScript declarations from the real npm-installed tarball, not just
 // from the workspace. Both entries hand out one signal implementation.
@@ -601,7 +570,7 @@ if (runtimeValue !== 41) {
   throw new Error(\`@statebloom/view signal produced \${runtimeValue}, expected 41\`);
 }
 if (typeof stepCount !== 'function') {
-  throw new Error(\`@statebloom/local-first stepCount is \${typeof stepCount}, expected function\`);
+  throw new Error(\`@statebloom/store stepCount is \${typeof stepCount}, expected function\`);
 }
 if (typeof keyedMap !== 'function' || subpathSignal !== signal) {
   throw new Error(
@@ -640,7 +609,7 @@ if (lintPreset?.rules?.['typescript/no-explicit-any'] !== 'warn') {
   throw new Error(\`statebloom-lint-preset's preset is \${JSON.stringify(lintPreset)}\`);
 }
 console.log(\`[smoke] @statebloom/view signal -> \${runtimeValue}\`);
-console.log(\`[smoke] @statebloom/local-first stepCount -> \${typeof stepCount}\`);
+console.log(\`[smoke] @statebloom/store stepCount -> \${typeof stepCount}\`);
 console.log(
   \`[smoke] @statebloom/view/signals keyedMap/signal -> \${typeof keyedMap}/\${typeof subpathSignal}\`
 );
@@ -755,6 +724,7 @@ async function main() {
   const tarballDir = join(scratchRoot, 'tarballs');
   await mkdir(tarballDir, { recursive: true });
 
+  /** @type {string | null} */
   let failedStep = null;
   try {
     failedStep = 'generate-docs';

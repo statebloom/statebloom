@@ -4,7 +4,7 @@
 
 /** Minimum block size per `size`: 32, 40 and 48px, or 25.6, 32 and 38.4px at compact density. */
 export const CONTROL_MIN_BLOCK_CLASS = {
-  sm: 'min-h-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]',
-  md: 'min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]',
-  lg: 'min-h-[max(var(--sb-control-lg,3rem),var(--sb-target-min,24px))]',
+  sm: 'sb:min-h-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]',
+  md: 'sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]',
+  lg: 'sb:min-h-[max(var(--sb-control-lg,3rem),var(--sb-target-min,24px))]',
 } as const;

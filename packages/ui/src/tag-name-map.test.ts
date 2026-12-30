@@ -10,10 +10,11 @@ import type { BreadcrumbElement } from './breadcrumb.js';
 import type { ButtonElement } from './button.js';
 import type { CardElement } from './card.js';
 import type { CheckboxGroupElement } from './checkbox-group.js';
+import type { ConflictNoticeElement } from './conflict-notice.js';
 import type { DataListElement } from './data-list.js';
 import type { CalloutElement } from './callout.js';
-import type { EmptyStateElement } from './emptyState.js';
-import type { ErrorStateElement } from './errorState.js';
+import type { EmptyStateElement } from './empty-state.js';
+import type { ErrorStateElement } from './error-state.js';
 import type { ItemElement } from './item.js';
 import type { PaginationElement } from './pagination.js';
 import type { ProgressElement } from './progress.js';
@@ -49,6 +50,7 @@ describe('HTMLElementTagNameMap', () => {
       true satisfies Equals<HTMLElementTagNameMap['sb-button'], ButtonElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-card'], CardElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-checkbox-group'], CheckboxGroupElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-conflict-notice'], ConflictNoticeElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-data-list'], DataListElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-callout'], CalloutElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-empty-state'], EmptyStateElement>,

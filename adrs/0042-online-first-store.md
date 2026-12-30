@@ -2,10 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-12-28
-- Scope: what the synced store of `@statebloom/local-first` promises about writes, reloads and tabs.
+- Scope: what the synced store of `@statebloom/store` promises about writes, reloads and tabs.
   `createLocalStore` is in memory already and does not change.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (nothing is published,
   so the removal needs no deprecation).
+- Amended: 2026-12-29. Points 7 and 8 are new: the store sends deletes (#1024), and what counts as a failed
+  attempt at a write (#715, #1025). Point 5 says what a revocation does with a comment of an unknown task (#691).
 - Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
   tag `last-disk-store` names the last commit that has it.
 
@@ -44,9 +46,30 @@ a format on disk.
    listener exists only during that time. It is on without any code of the application's, and
    `warnBeforeUnload: false` turns it off.
 5. **Conflicts and revocation stay.** A stale write is reported and never overwrites a newer one. Losing
-   access to a workspace or a project removes its data from the open store.
-6. **PGlite stays the engine.** One file imports it (`packages/local-first/src/engine.ts`), and the
+   access to a workspace or a project removes its data from the open store. A comment whose task the store does
+   not know may be of the revoked project, so it goes with every write to it, whichever project it is of (owner,
+   2026-12-29, #691). The feed brings back the rows of other projects, from a snapshot. The writes that the
+   server had not accepted are lost.
+6. **PGlite stays the engine.** One file imports it (`packages/store/src/engine.ts`), and the
    projections are SQL.
+7. **A write creates, updates or deletes its row, and says which in `op`.** A delete hides the row at once. It
+   can be answered with a conflict, refused, sent again and revoked like any other write, and the row returns
+   when the server does not accept it. The rules that are particular to it:
+   - It is the last write to its row: while it hides the row, the store refuses another one. The user cannot
+     see the row, and the server could only refuse a write queued behind the delete.
+   - Unsent edits made before it are sent before it and not dropped, so a refused delete loses none.
+   - The server says that it applied a delete with a 204, or with a revision like any other write. Any other
+     2xx may come from a proxy, so the delete is sent again.
+   - A 404 is a refusal. It can also mean a wrong path or missing access, which the store cannot tell from a
+     row that is gone, so the server accepts the delete of a row that is gone.
+8. **A write stops being sent only while the server decides others.** After a number of failed attempts the
+   store lists a write as unanswered and leaves it to the user. An attempt counts when the server decided
+   another write in the same flush. One that the server answered without deciding it, a 5xx for example, also
+   counts when the server decided any write since the attempt before. Without that, a write that always gets a
+   500 is sent for ever in flushes of its own while the rest of the user's work is saved. An outage decides
+   nothing, so it uses up no attempts. A failed connection and a 429 say nothing about the write, so they
+   count only within a flush. The accepted cost: a write is retried without end while the user makes no
+   other one.
 
 ### What leaves the package
 
@@ -85,6 +108,9 @@ with `fetch` and `keepalive`, would cover part of the rest: #1008.
 
 ## Rejected alternatives
 
+- **Leave deletes to the application** (#1024). A delete sent beside the store does not hide the row until the
+  feed removes it, and a soft delete made as an update shows the row until the server answers. Adding the kind
+  after the first release would change `emit`, every submit port, the intents table and every server.
 - **Keep both jobs.** The code exists and most of it is tested. Nobody was found who needs it, and it is
   where the risk and the remaining work of the first release are.
 - **Keep the disk as an option, off by default.** Every step of a write would still have to be right in both

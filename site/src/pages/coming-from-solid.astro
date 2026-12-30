@@ -262,8 +262,9 @@ declare module 'solid-js' {
       <strong><code>&lt;Loading&gt;</code></strong> <em>(Solid 2.0; the migration guide's own
       instruction is "Replace <code>Suspense</code> with <code>Loading</code>")</em>
       <strong>/ <code>&lt;ErrorBoundary&gt;</code>.</strong> Solid's resource system integrates with
-      subtree-level suspense (now <code>Loading</code>) and error boundaries; StateBloom has neither: pending/error state is an explicit signal, and a thrown error surfaces at the point it
-      happened rather than being caught by an ancestor.
+      subtree-level suspense (now <code>Loading</code>) and error boundaries; StateBloom has neither:
+      pending/error state is an explicit signal, and an element contains the error of its own template and
+      shows its <a href="/defining-components/#errors"><code>fallback</code></a>. No ancestor catches it.
     </li>
   </ul>
 

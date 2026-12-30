@@ -9,7 +9,7 @@ export const HEAD_NOUNS = new Map([
   ['list', 'A list of entries (`sb-data-list`).'],
   ['menu', 'A menu of actions (`sb-context-menu`).'],
   ['nav', 'A set of navigation links, as in HTML `<nav>` (`sb-side-nav`).'],
-  ['notice', 'A message about something that happened (`sb-reject-notice`).'],
+  ['notice', 'A message about something that happened (`sb-reject-notice`, `sb-conflict-notice`).'],
   ['picker', 'A control that chooses a value from a view of choices (`sb-date-picker`).'],
   ['shell', 'The frame a page is laid out in (`sb-app-shell`).'],
   ['state', 'What a region shows in place of its content (`sb-empty-state`).'],

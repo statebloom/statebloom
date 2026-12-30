@@ -33,7 +33,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 import { type FormErrorSummaryMessages, messageSource, type MessageSource } from '../messages.js';
 import { focusFragment } from '../transient-focus.js';
-import { formClasses } from './form-associated-element.js';
+import { formClasses } from './form-classes.js';
 
 /** One invalid field's entry in a {@link formErrorSummary} list: its target `id`, label, and message. */
 export interface FormErrorSummaryEntry {
@@ -90,18 +90,18 @@ export function formErrorSummary(
   }
   return html`
     <div
-      class=${cx(formClasses.error, 'space-y-2', extra)}
+      class=${cx(formClasses.error, 'sb:space-y-2', extra)}
       id=${ifDefined(id)}
       role="alert"
       tabindex="-1"
     >
-      <p class="font-medium">${title ?? formErrorSummaryText.read().title}</p>
-      <ul class="list-disc space-y-1 ps-5 last:my-0">
+      <p class="sb:font-medium">${title ?? formErrorSummaryText.read().title}</p>
+      <ul class="sb:list-disc sb:space-y-1 sb:ps-5 sb:last:my-0">
         ${errors.map(
           (entry) => html`
             <li>
               <a
-                class="underline underline-offset-2 hover:no-underline"
+                class="sb:underline sb:underline-offset-2 sb:hover:no-underline"
                 href=${`#${entry.fieldId}`}
                 @click=${(event: Event) => {
                   event.preventDefault();

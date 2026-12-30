@@ -59,9 +59,8 @@ import { isPointerAction } from './pointer-highlight.js';
 
 /**
  * One row. Carries no domain concept: a display label and optional already-formatted trailing metadata.
- * What it does is the host's answer to `item-activate`. A host that needs platform-specific shortcut
- * glyphs (`⌘K` vs `Ctrl+K`) formats them before building this: the primitive never parses a shortcut
- * spec.
+ * What it does is the host's answer to `item-activate`. The primitive never parses a shortcut:
+ * `shortcutText()` of `@statebloom/view/shortcuts` writes the text for the platform.
  */
 export interface CommandItem {
   /** When `true` the row is announced via `aria-disabled` and is never activated. */
@@ -196,7 +195,7 @@ let commandSeq = 0;
 
 // The bordered box around the results grid, and around the empty message that replaces it.
 const resultsBoxClass =
-  'max-h-64 overflow-y-auto rounded-control border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)]';
+  'sb:max-h-64 sb:overflow-y-auto sb:rounded-control sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface-muted)]';
 
 /** What a {@link CommandView} needs from whoever shows it. */
 interface CommandViewHost {
@@ -394,7 +393,7 @@ class CommandView {
     const activeId =
       this.#navigated && rows.length > 0 ? this.#cellId(this.#activeIndex) : undefined;
     return html`
-      <div class="space-y-3">
+      <div class="sb:space-y-3">
         <div aria-live="polite" class=${visuallyHiddenClass()} role="status">
           ${text.results(this.#announced)}
         </div>
@@ -405,7 +404,7 @@ class CommandView {
           aria-haspopup="grid"
           aria-label=${label}
           autocomplete="off"
-          class="min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control font-[family-name:inherit] border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)]"
+          class="sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:w-full sb:rounded-control sb:font-[family-name:inherit] sb:border sb:border-[color:var(--sb-border-control)] sb:bg-[color:var(--sb-surface)] sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm sb:text-[color:var(--sb-app-fg)] sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-[color:var(--sb-focus-ring)]"
           data-testid=${testId ?? nothing}
           placeholder=${ifDefined(placeholder)}
           role="combobox"
@@ -433,7 +432,7 @@ class CommandView {
           // `role="grid"` may own only rows. The live region and `aria-rowcount` carry the full count.
           rows.length < filtered.length
             ? html`<div
-                class="px-4 py-2 text-xs text-[color:var(--sb-text-soft)]"
+                class="sb:px-4 sb:py-2 sb:text-xs sb:text-[color:var(--sb-text-soft)]"
                 data-command-more
               >
                 ${text.more(filtered.length - rows.length)}
@@ -445,7 +444,7 @@ class CommandView {
           // rows, and the live region above already announces the zero count.
           filtered.length === 0
             ? html`<div
-                class="${resultsBoxClass} px-4 py-6 text-sm text-[color:var(--sb-text-muted)]"
+                class="${resultsBoxClass} sb:px-4 sb:py-6 sb:text-sm sb:text-[color:var(--sb-text-muted)]"
               >
                 ${emptyLabel ?? text.empty}
               </div>`
@@ -467,25 +466,25 @@ class CommandView {
     // the background and text colour, and the outline is a 2px `Highlight` one. The look hangs on the
     // `data-highlighted` hook (ADR-0008); the rest colours are only on the other rows, so they cannot
     // compete with it.
-    const stateClass = `data-[highlighted]:bg-[color:var(--sb-accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--sb-focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
-      isActive ? '' : 'bg-transparent hover:bg-[color:var(--sb-surface)]'
+    const stateClass = `sb:data-[highlighted]:bg-[color:var(--sb-accent-soft)] sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-[color:var(--sb-focus-ring)] sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] ${
+      isActive ? '' : 'sb:bg-transparent sb:hover:bg-[color:var(--sb-surface)]'
     }`;
     // Muted text, never opacity, is close to enabled text in most themes, so a line through it too (1.4.1).
     const textClass = disabled
-      ? 'cursor-not-allowed text-[color:var(--sb-text-muted)] line-through forced-colors:text-[GrayText]'
+      ? 'sb:cursor-not-allowed sb:text-[color:var(--sb-text-muted)] sb:line-through sb:forced-colors:text-[GrayText]'
       : isActive
-        ? 'text-[color:var(--sb-accent-soft-text)]'
-        : 'text-[color:var(--sb-app-fg)]';
+        ? 'sb:text-[color:var(--sb-accent-soft-text)]'
+        : 'sb:text-[color:var(--sb-app-fg)]';
     return html`
       <div
         aria-rowindex=${index + 1}
-        class="border-b border-[color:var(--sb-border)] last:border-0"
+        class="sb:border-b sb:border-[color:var(--sb-border)] sb:last:border-0"
         role="row"
       >
         <button
           aria-disabled=${disabled}
           aria-selected=${isActive}
-          class="flex min-h-[var(--sb-target-min,24px)] w-full items-center justify-between gap-3 border-none px-4 py-2.5 text-left font-[family-name:inherit] text-sm transition-colors ${stateClass} ${textClass}"
+          class="sb:flex sb:min-h-[var(--sb-target-min,24px)] sb:w-full sb:items-center sb:justify-between sb:gap-3 sb:border-none sb:px-4 sb:py-2.5 sb:text-left sb:font-[family-name:inherit] sb:text-sm sb:transition-colors ${stateClass} ${textClass}"
           ?data-disabled=${disabled}
           ?data-highlighted=${isActive}
           data-index=${index}
@@ -496,12 +495,12 @@ class CommandView {
         >
           <span>${item.label}</span>
           <span
-            class="flex items-center gap-2 text-xs ${disabled ? '' : 'text-[color:var(--sb-text-soft)]'}"
+            class="sb:flex sb:items-center sb:gap-2 sb:text-xs ${disabled ? '' : 'sb:text-[color:var(--sb-text-soft)]'}"
           >
             ${
               item.shortcut
                 ? html`<kbd
-                    class="rounded-[var(--sb-radius-sm)] border border-[color:var(--sb-border)] px-1.5 py-0.5 font-mono"
+                    class="sb:rounded-[var(--sb-radius-sm)] sb:border sb:border-[color:var(--sb-border)] sb:px-1.5 sb:py-0.5 sb:font-mono"
                   >
                     ${item.shortcut}
                   </kbd>`

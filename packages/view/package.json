@@ -8,6 +8,7 @@
     "pre-upgrade.css",
     "API.md",
     "help-exports.json",
+    "removed-exports.json",
     "README.md",
     "AGENT_GUIDE.md",
     "skills",
@@ -15,6 +16,7 @@
     "NOTICE",
     "CHANGELOG.md",
     "custom-elements.json",
+    "vscode.html-data.json",
     "web-types.json",
     "!dist/**/*.test.*",
     "!dist/**/*.d.ts.map",
@@ -100,6 +102,10 @@
     "./shadow": {
       "types": "./dist/shadow.d.ts",
       "default": "./dist/shadow.js"
+    },
+    "./shortcuts": {
+      "types": "./dist/shortcuts.d.ts",
+      "default": "./dist/shortcuts.js"
     },
     "./context": {
       "types": "./dist/context.d.ts",

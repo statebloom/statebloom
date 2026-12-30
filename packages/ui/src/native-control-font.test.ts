@@ -211,7 +211,7 @@ describe('with the merge entry loaded', () => {
   it('keeps font-medium beside the inherited family', () => {
     for (const classes of [buttonClass(), menuTriggerClass(), popoverTriggerClass()]) {
       expect(classes.split(' ')).toEqual(
-        expect.arrayContaining(['font-medium', 'font-[family-name:inherit]'])
+        expect.arrayContaining(['sb:font-medium', 'sb:font-[family-name:inherit]'])
       );
     }
     const host = mount(button({}, 'Save'));

@@ -118,7 +118,7 @@ interface EventListenerObjectLike {
  *     and so is not a singleton that outlives the app. A plain `Map` would retain every host that ever
  *     rendered a handler, plus the wrapper's own closure over that host, for as long as the handler
  *     function lives, i.e. forever for a stable module-level/prototype handler. In a long-session
- *     local-first app, creating and destroying such an element type N times would leak N detached
+ *     long-lived app, creating and destroying such an element type N times would leak N detached
  *     hosts. A `WeakMap` lets a host (and its cached wrappers) be collected as soon as nothing else
  *     references it, independent of any handler's lifetime.
  *   - `noHostWrappers` serves a render with no `host`: there is no per-instance key to tell renders

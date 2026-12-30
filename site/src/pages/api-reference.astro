@@ -1,6 +1,5 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
-import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 // One line per package, linking to that package's generated reference (src/pages/api/<slug>.md,
 // from scripts/gen-api-reference.mjs). A package's page lists its other entry points and, when its
@@ -20,8 +19,8 @@ const packages = [
     role: 'The component primitives built on `@statebloom/view`, their design tokens and the schema-driven form composer.',
   },
   {
-    slug: 'local-first',
-    name: '@statebloom/local-first',
+    slug: 'store',
+    name: '@statebloom/store',
     role: 'The data-layer core: store handle, projection registry, optimism-as-join intent machine, sync.',
   },
   {
@@ -47,7 +46,7 @@ const packages = [
   {
     slug: 'boundaries',
     name: '@statebloom/boundaries',
-    role: 'The boundary-contract types (`ProjectionSource`, `Intent`, `CommandDefinition` and others). Types only, no runtime code.',
+    role: 'The boundary-contract types (`ProjectionSource`, `Intent` and others). Types only, no runtime code.',
   },
   {
     slug: 'core',
@@ -83,12 +82,11 @@ const packages = [
     }
   </ul>
   <p>
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
-  </p>
-  <p>
-    <code>create-statebloom</code> and <code>statebloom-lint-preset</code> have no page: the first is
-    a command-line scaffolder with no importable API, and the second exports one oxlint
+    <code>create-statebloom</code>, <code>@statebloom/template-check</code>, <code>@statebloom/mcp</code> and
+    <code>statebloom-lint-preset</code> have no page. The first three are commands with no importable
+    API: the scaffolder, the check of <code>html</code> templates that
+    <a href="/editor-support/">Editor support</a> describes, and the
+    <a href="/agent-tools/#mcp">MCP server</a>. The fourth exports one oxlint
     configuration, described in its README.
   </p>
   <p>

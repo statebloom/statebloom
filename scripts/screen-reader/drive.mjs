@@ -141,6 +141,7 @@ async function attemptSection(section, context) {
   for (const step of SCENARIOS[section]) {
     if (step.only !== undefined && step.only !== reader.id) continue;
     const url = step.page ?? `/index.html?theme=light&section=${section}`;
+    /** @type {any} */
     const record = { check: step.check, title: step.title, actions: [] };
     if (url === lost && !step.fresh) {
       record.error = 'not driven: the page stopped answering in an earlier step';

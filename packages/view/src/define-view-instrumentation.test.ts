@@ -241,6 +241,7 @@ describe('defineView instrumentation module', () => {
       name: 'direct-target',
       peekInput: () => ({ kind: 'unavailable' }),
       peekState: () => ({ kind: 'unavailable' }),
+      renderCauses: () => [],
     };
     let clock = 0;
     const controller = new DefineViewInstrumentationController(target, { now: () => clock });

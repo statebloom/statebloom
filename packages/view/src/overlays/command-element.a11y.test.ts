@@ -370,7 +370,7 @@ describe('command primitive — announcements and rendered state', () => {
     const status = el.querySelector<HTMLElement>('[role="status"]');
     expect(status).not.toBeNull();
     expect(status!.getAttribute('aria-live')).toBe('polite');
-    expect(status!.className).toContain('sr-only');
+    expect(status!.className).toContain('sb:sr-only');
     expect(status!.textContent).toContain('Results: 3');
 
     // Written under the first letter, the count is cut off by the echo of the next ones (#459).
@@ -415,8 +415,8 @@ describe('command primitive — announcements and rendered state', () => {
   it('never pins a text-bearing row to a fixed height', () => {
     const { el } = mount();
     for (const node of [...rows(el), ...cells(el)]) {
-      expect(node.className).not.toMatch(/(^|\s)h-\d/);
-      expect(node.className).not.toMatch(/(^|\s)h-\[/);
+      expect(node.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+      expect(node.className).not.toMatch(/(^|\s)(?:sb:)?h-\[/);
     }
   });
 

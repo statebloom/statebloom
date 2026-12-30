@@ -14,7 +14,7 @@
 // `@statebloom/vite-hmr` makes the module its own hot-reload boundary. To add a component, create a
 // module like hello-counter.ts and import it here; nothing else needs editing.
 //
-// src/app.test.ts checks that `<sb-todo-view>` renders the store. The docs site's Local-first data
+// src/app.test.ts checks that `<sb-todo-view>` renders the store. The docs site's Data store
 // guide prints the code between the docgen-example markers.
 import { defineView, html, installUnregisteredElementCheck, skipLink } from '@statebloom/view';
 import './hello-counter';
@@ -37,14 +37,6 @@ export const TodoView = defineView({
   `,
 });
 // docgen-example:end todo-view
-
-// `<sb-todo-view>` for TypeScript and the template diagnostics — the same declaration
-// hello-counter.ts carries for its element, and for the same reason (see the comment there).
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-todo-view': HTMLElement;
-  }
-}
 
 // The app has mounted, so the message index.html keeps for a failed start goes. It stays when an
 // element threw on the way here and public/load-failure.js is already showing it.

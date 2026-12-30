@@ -15,7 +15,9 @@
     "test-results/",
     "coverage/",
     "benchmarks/results/",
+    "benchmarks/agents/results/",
     "site/",
+    "packages/ui/conformance/report/",
     "packages/*/pre-upgrade.css",
     "packages/*/jsx/"
   ]

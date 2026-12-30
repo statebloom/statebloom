@@ -7,7 +7,11 @@
 //      nothing to check. Then the conformance gate (`releaseFindings` in
 //      scripts/conformance/evidence.mjs): every gallery section has a complete conformance record
 //      whose review and screen reader entries were made against the sources being released, and no
-//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval;
+//      entry says `fail`, or leaves a question `not-tested`, without the owner's approval. Once that
+//      holds, the accessibility conformance report has to be the one of these records and versions
+//      (`reportFindings` in scripts/conformance/report.mjs). Then the changeset gate
+//      (`pendingChangesetFindings`): no changeset is pending, since a publish with one ships its change
+//      under a version whose changelog does not have it;
 //   1. `pnpm run pack:check` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still
@@ -19,9 +23,9 @@
 //      and with lifecycle scripts off (`pnpm_config_ignore_scripts`), so it publishes the output
 //      step 1 built and checked. `changeset publish` publishes the packages of one dependency
 //      level in parallel, and it orders levels by run-time dependencies only: `@statebloom/view`
-//      and `@statebloom/local-first` share a level although local-first's build type-checks
+//      and `@statebloom/store` share a level although store's build type-checks
 //      against view's `dist/`, so running each `prepack` there would race view's `clean-dist`
-//      against local-first's build. Step 1 builds in `PUBLIC_PACKAGES` order, one at a time.
+//      against store's build. Step 1 builds in `PUBLIC_PACKAGES` order, one at a time.
 //
 // Under pnpm, `changeset publish` publishes each package with `pnpm publish`. Inside GitHub Actions
 // with `id-token: write`, `pnpm publish` exchanges the job's OIDC token for a short-lived npm token
@@ -45,7 +49,8 @@
 //
 // `pnpm release --dry-run` publishes nothing. Step 0 does not stop it. Step 2 fails on closure and
 // unlisted-package findings and lists, without failing, what blocks a real publish: each package
-// still `"private": true`, and a repository, ref or conformance record step 0 would refuse. Step 3
+// still `"private": true`, and a repository, ref, conformance record or pending changeset step 0
+// would refuse. Step 3
 // becomes `pnpm publish --dry-run` for each package in `PUBLIC_PACKAGES`, in that order, from its
 // directory, with lifecycle scripts off: it packs the output step 1 built exactly as the publish
 // would (`workspace:` specifiers rewritten, which `npm publish` would not do) and prints each
@@ -60,15 +65,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readEvidence, releaseFindings as conformanceFindings } from './conformance/evidence.mjs';
+import { reportFindings } from './conformance/report.mjs';
 import {
   packedReleases,
+  pendingChangesetFindings,
   PUBLIC_PACKAGES,
   publishSourceFindings,
   readWorkspaceManifests,
   releaseArguments,
   releaseCheck,
 } from './lib/statebloom-publish.mjs';
-import { starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
+import { readChangesets, starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -135,13 +142,31 @@ function main() {
     return 1;
   }
 
-  const staleEvidence = conformanceFindings(readEvidence(repoRoot));
+  const evidence = readEvidence(repoRoot);
+  const staleEvidence = conformanceFindings(evidence);
   if (staleEvidence.length > 0 && !dryRun) {
     console.error('\n[release] FAILED at step "conformance"; nothing was built or published:');
     for (const finding of staleEvidence) console.error(`  - ${finding}`);
     console.error(
       'Repeat the checks of these sections: CONTRIBUTING.md, "Screen reader pass before a release".'
     );
+    return 1;
+  }
+
+  // Without current evidence there is no report to ask for, and the findings above say what is missing.
+  const staleReport = staleEvidence.length > 0 ? [] : reportFindings(repoRoot, evidence);
+  if (staleReport.length > 0 && !dryRun) {
+    console.error(
+      '\n[release] FAILED at step "conformance-report"; nothing was built or published:'
+    );
+    for (const finding of staleReport) console.error(`  - ${finding}`);
+    return 1;
+  }
+
+  const pending = pendingChangesetFindings(readChangesets(repoRoot).map(({ file }) => file));
+  if (pending.length > 0 && !dryRun) {
+    console.error('\n[release] FAILED at step "changesets"; nothing was built or published:');
+    for (const finding of pending) console.error(`  - ${finding}`);
     return 1;
   }
 
@@ -183,7 +208,7 @@ function main() {
   // Step 2 passed, so every name in PUBLIC_PACKAGES has a workspace package.
   const failed = [];
   for (const name of PUBLIC_PACKAGES) {
-    const dir = workspace.get(name).dir;
+    const dir = workspace.get(name)?.dir;
     if (!run('pnpm', PUBLISH_DRY_RUN_ARGS, publishEnv, dir)) failed.push(name);
   }
   if (failed.length > 0) {
@@ -192,7 +217,13 @@ function main() {
   }
   const count = PUBLIC_PACKAGES.length;
   console.log(`\n[release] dry run passed for ${count} packages; nothing was published.`);
-  const blockers = [...blocksPublish, ...sourceFindings, ...staleEvidence];
+  const blockers = [
+    ...blocksPublish,
+    ...sourceFindings,
+    ...staleEvidence,
+    ...staleReport,
+    ...pending,
+  ];
   if (blockers.length > 0) {
     console.log('[release] each of these blocks a real publish:');
     for (const blocker of blockers) console.log(`  - ${blocker}`);

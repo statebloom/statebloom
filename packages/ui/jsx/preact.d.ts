@@ -11,10 +11,11 @@ import type {} from '../dist/callout.js';
 import type {} from '../dist/card.js';
 import type {} from '../dist/checkbox-group.js';
 import type {} from '../dist/checkbox.js';
+import type {} from '../dist/conflict-notice.js';
 import type {} from '../dist/data-list.js';
 import type {} from '../dist/date-picker.js';
-import type {} from '../dist/emptyState.js';
-import type {} from '../dist/errorState.js';
+import type {} from '../dist/empty-state.js';
+import type {} from '../dist/error-state.js';
 import type {} from '../dist/file-input.js';
 import type {} from '../dist/forms/declarative-form-element.js';
 import type {} from '../dist/input.js';
@@ -34,8 +35,9 @@ import type {} from '../dist/sync-status.js';
 import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
-import type { ErrorStateActionDetail } from '../dist/errorState.js';
+import type { ErrorStateActionDetail } from '../dist/error-state.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
+import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
 type Tag<K extends keyof HTMLElementTagNameMap, Own> = Own &
@@ -288,6 +290,37 @@ export interface PreactUiElements {
       'defer-hydration'?: boolean | undefined;
       'oninput'?: Listener<HTMLElementTagNameMap['sb-checkbox-group'], InputEvent> | undefined;
       'onchange'?: Listener<HTMLElementTagNameMap['sb-checkbox-group'], Event> | undefined;
+    }
+  >;
+  'sb-conflict-notice': Tag<
+    'sb-conflict-notice',
+    {
+      /** Every conflict to list, in order. */
+      'conflicts'?: HTMLElementTagNameMap['sb-conflict-notice']['conflicts'] | undefined;
+      /** The store calls behind the buttons. */
+      'store'?: HTMLElementTagNameMap['sb-conflict-notice']['store'] | undefined;
+      /** Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared. */
+      'keepMine'?: HTMLElementTagNameMap['sb-conflict-notice']['keepMine'] | undefined;
+      /** What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete. */
+      'describe'?: HTMLElementTagNameMap['sb-conflict-notice']['describe'] | undefined;
+      /** The name of a field, in the user's terms. Default: the name in the data. */
+      'fieldLabel'?: HTMLElementTagNameMap['sb-conflict-notice']['fieldLabel'] | undefined;
+      /** Shows a value that is no text, for example a date or a list. */
+      'formatValue'?: HTMLElementTagNameMap['sb-conflict-notice']['formatValue'] | undefined;
+      /** Where focus goes when the last conflict is settled: usually the control the change came from. */
+      'returnFocus'?: HTMLElementTagNameMap['sb-conflict-notice']['returnFocus'] | undefined;
+      /** Overrides the built-in text for this element. */
+      'messages'?: HTMLElementTagNameMap['sb-conflict-notice']['messages'] | undefined;
+      /** Classes for the root the element renders. */
+      'rootClass'?: HTMLElementTagNameMap['sb-conflict-notice']['rootClass'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'testId'?: HTMLElementTagNameMap['sb-conflict-notice']['testId'] | undefined;
+      /** Classes for the root the element renders. */
+      'root-class'?: string | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'test-id'?: string | undefined;
+      /** Keeps the element inactive until the attribute is removed. */
+      'defer-hydration'?: boolean | undefined;
     }
   >;
   'sb-data-list': Tag<
@@ -1094,8 +1127,7 @@ export interface PreactUiElements {
       'test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'defer-hydration'?: boolean | undefined;
-      'oninput'?: Listener<HTMLElementTagNameMap['sb-tabs'], InputEvent> | undefined;
-      'onchange'?: Listener<HTMLElementTagNameMap['sb-tabs'], Event> | undefined;
+      'ontab-change'?: Listener<HTMLElementTagNameMap['sb-tabs'], CustomEvent<TabsTabChangeDetail>> | undefined;
     }
   >;
   'sb-textarea': Tag<

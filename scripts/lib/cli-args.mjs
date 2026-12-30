@@ -41,7 +41,7 @@ export class UsageError extends Error {
  *   errorClass?: new (message: string) => Error,
  * }} [config] `argv` defaults to `process.argv.slice(2)`, read at call time. `maxPositionals`
  *   (default: unbounded) caps how many positionals `allowPositionals` accepts.
- * @returns {{ values: Readonly<Record<string, unknown>>, positionals: readonly string[] }}
+ * @returns {{ values: Readonly<Record<string, any>>, positionals: readonly string[] }}
  */
 export function parseCliArgs(options, config = {}) {
   const {
@@ -52,9 +52,18 @@ export function parseCliArgs(options, config = {}) {
   } = config;
   let parsed;
   try {
-    parsed = parseArgs({ args: [...argv], options, strict: true, allowPositionals });
+    parsed = parseArgs({
+      args: [...argv],
+      options: /** @type {import('node:util').ParseArgsOptionsConfig} */ (options),
+      strict: true,
+      allowPositionals,
+    });
   } catch (error) {
-    if (error instanceof Error && String(error.code ?? '').startsWith('ERR_PARSE_ARGS_')) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      String(error.code).startsWith('ERR_PARSE_ARGS_')
+    ) {
       throw new errorClass(error.message.split('\n')[0] ?? error.message);
     }
     throw error;

@@ -11,31 +11,31 @@ describe('radioGroupCardClass', () => {
     const cls = radioGroupCardClass();
     expect(cls).toContain('grid');
     expect(cls).toContain(
-      'grid-cols-[repeat(auto-fit,minmax(max(12rem,calc((100%-0.75rem)/2)),1fr))]'
+      'sb:grid-cols-[repeat(auto-fit,minmax(max(12rem,calc((100%-0.75rem)/2)),1fr))]'
     );
-    expect(cls).not.toContain('@container');
+    expect(cls).not.toContain('sb:@container');
     expect(cls).not.toContain('@sb-sm');
   });
 
   it('carries no fixed height utility', () => {
-    expect(radioGroupCardClass()).not.toMatch(/(^|\s)h-\d/);
+    expect(radioGroupCardClass()).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
   });
 
   it('merges a caller class last (override contract)', () => {
     const cls = radioGroupCardClass({ class: 'gap-6' });
     // tailwind-merge resolves the gap-3/gap-6 conflict, keeping only the caller's.
     expect(cls).toContain('gap-6');
-    expect(cls).not.toContain('gap-3');
+    expect(cls).not.toContain('sb:gap-3');
   });
 });
 
 describe('radioCardClass', () => {
   it('is a full-width, min-w-0 card that grows with content, never a fixed height', () => {
     const cls = radioCardClass();
-    expect(cls).toContain('w-full');
-    expect(cls).toContain('min-w-0');
-    expect(cls).not.toMatch(/(^|\s)h-\d/);
-    expect(cls).not.toMatch(/(^|\s)h-\[/);
+    expect(cls).toContain('sb:w-full');
+    expect(cls).toContain('sb:min-w-0');
+    expect(cls).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(cls).not.toMatch(/(^|\s)(?:sb:)?h-\[/);
   });
 
   it("reacts to the PRIMITIVE'S OWN :state(checked)/:state(disabled) custom states — no invented attribute", () => {
@@ -50,13 +50,13 @@ describe('radioCardClass', () => {
 
   it('the selected-state forced-colors channel is a width+SystemColor pair, not a color-only signal', () => {
     const cls = radioCardClass();
-    expect(cls).toContain('forced-colors:state-checked:border-2');
-    expect(cls).toContain('forced-colors:state-checked:[border-color:Highlight]');
+    expect(cls).toContain('sb:forced-colors:state-checked:border-2');
+    expect(cls).toContain('sb:forced-colors:state-checked:[border-color:Highlight]');
   });
 
   it('disabled text uses a muted TOKEN, never opacity', () => {
     const cls = radioCardClass();
-    expect(cls).toContain('state-disabled:text-text-muted');
+    expect(cls).toContain('sb:state-disabled:text-text-muted');
     expect(cls).not.toContain('opacity-');
   });
 
@@ -67,6 +67,6 @@ describe('radioCardClass', () => {
   it('merges a caller class last (override contract)', () => {
     const cls = radioCardClass({ class: 'p-6' });
     expect(cls).toContain('p-6');
-    expect(cls).not.toContain('p-3');
+    expect(cls).not.toContain('sb:p-3');
   });
 });

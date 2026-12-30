@@ -81,6 +81,7 @@ describe('a release of @statebloom/view', () => {
     expect(dependents.toSorted()).toEqual([
       '@statebloom/devtools',
       '@statebloom/router',
+      '@statebloom/template-check',
       '@statebloom/ui',
       '@statebloom/vite-hmr',
     ]);

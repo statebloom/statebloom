@@ -46,6 +46,7 @@ function codeSpans(path, text) {
   if (!path.endsWith('.astro')) {
     // Fenced blocks, line by line; their content is recorded and blanked so inline matching cannot
     // pair a backtick inside one with a backtick outside.
+    /** @type {string | null} */
     let fence = null;
     const lines = text.split('\n');
     rest = lines
@@ -164,9 +165,12 @@ const isGeneratedPath = (root, ref) =>
 /**
  * The references in `text` that nothing in `root` satisfies: `[{ kind, ref, line }]`.
  *
+ * @param {string} path
+ * @param {string} text
  * @param {{ root: string, names: Set<string>, recipes: Set<string> }} context
  */
-export function missingReferences(path, text, { root, names, recipes }) {
+export function missingReferences(path, text, context) {
+  const { root, names, recipes } = context;
   return extractReferences(path, text).filter(({ kind, ref }) => {
     if (kind === 'just') return !recipes.has(ref);
     if (kind === 'name') return !names.has(ref);

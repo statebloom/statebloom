@@ -28,7 +28,7 @@
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
-//     `@statebloom/local-first` and `@statebloom/observe` to installable pinned versions.
+//     `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
 //   - Lint runs against `statebloom-lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
 //     strip types under a `node_modules` path, so a raw `.ts` preset works only inside this monorepo.
 //   - Strict install: pnpm's isolated layout, the scaffold's package.json exactly as shipped, and the
@@ -47,7 +47,7 @@
 //     application that is scripts/lib/scaffold-app.mjs, which also runs, in a short form, against the
 //     dev server in boot.
 //   - verify runs the scaffold's `npm run verify` (statebloom-verify) green, with and without
-//     --browser, then plants one mistake per rung and requires that rung to fail with its fix.
+//     --browser, and `npm run contract` (statebloom-contract), then plants one mistake per rung and requires that rung to fail with its fix.
 //     --browser finds Playwright, Vite and axe-core only in `node_modules` directories from the app's
 //     directory up (never through NODE_PATH or global folders). The scaffold ships no Playwright by
 //     design, so the step first requires `--browser` to report it missing, even with this
@@ -61,13 +61,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bootCheck } from './lib/boot-server.mjs';
-import {
-  createLocalProject,
-  installInApp,
-  PACKAGES,
-  repoRoot,
-  runInherit,
-} from './lib/create-local.mjs';
+import { createLocalProject, installInApp, PACKAGES, repoRoot } from './lib/create-local.mjs';
+import { runCapture, runInherit } from './lib/run.mjs';
 import { checkBrandedApp, checkScaffoldApp } from './lib/scaffold-app.mjs';
 import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
@@ -277,6 +272,7 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
     '__statebloomInstallHmr',
     'acceptDefineViewHotReload',
     'installDefineViewHotReload',
+    'statebloom:dev-snapshot',
   ];
   const offenders = [];
 
@@ -306,14 +302,16 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
 
 /** Run the scaffold's own template check as its `pnpm run lint` does. Exit 2 means it did not run. */
 function runTemplateCheck(projectDir) {
-  const result = spawnSync('pnpm', ['exec', 'statebloom-templates'], {
+  const result = spawnSync('pnpm', ['exec', 'statebloom-template-check'], {
     cwd: projectDir,
     encoding: 'utf8',
   });
   if (result.error) throw result.error;
   process.stdout.write(`${result.stdout}${result.stderr}`);
   if (result.status !== 0 && result.status !== 1) {
-    throw new Error(`statebloom-templates exited ${result.status}: it could not check the project`);
+    throw new Error(
+      `statebloom-template-check exited ${result.status}: it could not check the project`
+    );
   }
   return { status: result.status, findings: parseTemplateFindings(result.stdout) };
 }
@@ -327,7 +325,7 @@ function assertExactFindings(actual, expected) {
   const describe = (findings) =>
     findings.map((f) => `  ${f.file}:${f.line} ${f.rule}`).join('\n') || '  (none)';
   throw new Error(
-    'statebloom-templates did not report exactly the planted findings.\n' +
+    'statebloom-template-check did not report exactly the planted findings.\n' +
       `missing (planted, not reported):\n${describe(missing)}\n` +
       `unexpected (reported, not planted):\n${describe(unexpected)}`
   );
@@ -355,14 +353,14 @@ async function templateDiagnosticsCheck(projectDir) {
     runInherit('pnpm', ['run', 'typecheck'], projectDir);
     const clean = runTemplateCheck(projectDir);
     if (clean.status !== 0) {
-      throw new Error("statebloom-templates reported the README's own code");
+      throw new Error("statebloom-template-check reported the README's own code");
     }
 
     const { source, expected } = buildFindingsFixture();
     await plant(FIXTURE_FINDINGS_PATH, source);
     console.log('\n[template-diagnostics] planted mistakes');
     const { findings, status } = runTemplateCheck(projectDir);
-    if (status === 0) throw new Error('statebloom-templates passed planted template errors');
+    if (status === 0) throw new Error('statebloom-template-check passed planted template errors');
     assertExactFindings(findings, expected);
   } finally {
     for (const path of planted) await rm(join(projectDir, path), { force: true });
@@ -373,7 +371,7 @@ const LINT_SEED_PATH = 'src/lint-seed.ts';
 const LINT_SEED_HTML = "import { html } from '@statebloom/view';\n";
 
 // One mistake per security rule of statebloom-lint-preset, and the code `npm run lint` must report.
-// Each passes oxlint and statebloom-templates, so ast-grep, the last step, is what fails.
+// Each passes oxlint and statebloom-template-check, so ast-grep, the last step, is what fails.
 const LINT_SEEDS = [
   {
     code: 'SB210',
@@ -433,9 +431,10 @@ const VERIFY_SEEDS = [
     expect: ['unknown-tag', 'register the element with defineView({ tag })'],
   },
   {
+    // Not a signal that is not called (SB201): the template rung reports that one first.
     rung: 'lint',
-    seed: "import { html, signal } from '@statebloom/view';\nconst count = signal(0);\nexport const view = html`<p>${count}</p>`;\n",
-    expect: ['[SB201]', 'Fix: Write ${count()} instead of ${count}'],
+    seed: LINT_SEEDS[0].seed,
+    expect: ['[SB210]', 'Fix: Replace onclick=${handler} with @click=${handler}'],
   },
   {
     rung: 'boot',
@@ -512,6 +511,11 @@ async function verifyCheck(projectDir, seeds) {
     throw new Error('the scaffold does not pass statebloom-verify as shipped');
   if (shipped.output.includes('was not loaded')) {
     throw new Error('statebloom-verify did not load every script of the scaffold as shipped');
+  }
+  console.log('\n[verify] pnpm run contract');
+  const contract = runCapture('pnpm', ['run', 'contract'], projectDir);
+  if (!/^sb-[a-z-]+ {2}src\//m.test(contract) || contract.includes('Not read')) {
+    throw new Error(`statebloom-contract does not list the elements of the scaffold:\n${contract}`);
   }
   console.log('\n[verify] statebloom-verify --browser before Playwright is installed in the app');
   const missing = runVerify(projectDir, ['--browser'], {
@@ -735,6 +739,7 @@ async function main() {
 
   const tarballDir = join(scratchRoot, 'tarballs');
 
+  /** @type {string | null} */
   let failedStep = null;
   try {
     failedStep = 'build';

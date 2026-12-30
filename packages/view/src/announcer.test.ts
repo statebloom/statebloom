@@ -46,8 +46,8 @@ describe('announce() — region lifecycle (AC1, AC2)', () => {
     expect(polite?.getAttribute('role')).toBe('status');
     // Visually hidden via the repo's existing sr-only convention — never `hidden`/`display:none`,
     // which would remove the node from the accessibility tree entirely.
-    expect(polite?.classList.contains('sr-only')).toBe(true);
-    expect(assertive?.classList.contains('sr-only')).toBe(true);
+    expect(polite?.classList.contains('sb:sr-only')).toBe(true);
+    expect(assertive?.classList.contains('sb:sr-only')).toBe(true);
     expect(polite?.hasAttribute('hidden')).toBe(false);
     expect(assertive?.hasAttribute('hidden')).toBe(false);
   });

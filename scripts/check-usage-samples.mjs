@@ -48,6 +48,18 @@ const APPLICATION_NAMES = {
   'checkbox-group.md': { save: 'const save = () => {};' },
   'combobox.md': { save: 'const save = () => {};' },
   'command.md': { run: 'const run = () => {};' },
+  'conflict-notice.md': {
+    store: `const store = {
+      log: {
+        conflicts: [
+          { change: { title: 'Mine' }, entityId: '1', intentId: '1', serverRevision: 2, serverValue: {} },
+        ],
+      },
+      adoptConflict: () => {},
+      clearConflict: () => {},
+      update: () => {},
+    };`,
+  },
   'date-picker.md': { save: 'const save = () => {};' },
   'declarative-form.md': {
     save: 'const save = () => {};',
@@ -214,7 +226,7 @@ async function mount(browser, url) {
     const undefinedTags = await page.evaluate(async () => {
       // oxlint-disable-next-line no-undef -- runs in the browser page
       const elements = [...document.querySelectorAll('*')].filter((e) => e.localName.includes('-'));
-      await Promise.all(elements.map((element) => element.updateComplete));
+      await Promise.all(elements.map((element) => /** @type {any} */ (element).updateComplete));
       for (let task = 0; task < 4; task += 1) await new Promise((done) => setTimeout(done, 20));
       return elements.filter((e) => !e.matches(':defined')).map((e) => e.localName);
     });
@@ -238,7 +250,16 @@ async function main(argv) {
   if (!skipBuild) {
     const built = spawnSync(
       'pnpm',
-      ['--filter', '@statebloom/ui...', '--filter', '@statebloom/router...', 'run', 'build'],
+      [
+        '--filter',
+        '@statebloom/ui...',
+        '--filter',
+        '@statebloom/router...',
+        '--filter',
+        '@statebloom/store...',
+        'run',
+        'build',
+      ],
       { cwd: REPO_ROOT, stdio: 'inherit' }
     );
     if (built.status !== 0) throw new Error('the build failed');

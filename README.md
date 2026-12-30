@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.
 
 <!-- /generated:definition -->
 
@@ -61,13 +61,14 @@ export const HelloCounter = defineView({
 - **Adopt one element at a time.** A StateBloom element is a custom element an existing app renders
   like any other tag,
   [tested inside eight hosts](examples/framework-interop-conformance): plain DOM, React, Vue, Svelte,
-  Solid, Angular, Lit and Preact.
+  Solid, Angular, Lit and Preact. Three elements are also
+  [tested in pages that Next and Astro render on a server](examples/framework-interop-ssr).
 - **Leave one component at a time.** The [tutorial](https://docs.statebloom.dev/tutorial/) ejects a
   component into a hand-written `HTMLElement` subclass that you own.
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
   your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
 - **Small, and runs without a build.** The root entry, `@statebloom/view`, has a budget of
-  <!-- generated:view-entry-budget -->20,150<!-- /generated:view-entry-budget --> bytes minified and
+  <!-- generated:view-entry-budget -->20,650<!-- /generated:view-entry-budget --> bytes minified and
   gzipped, which `pnpm check:size-budget` enforces in CI, and
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
@@ -76,6 +77,8 @@ export const HelloCounter = defineView({
 
 Use StateBloom when:
 
+- your application runs in the browser behind a login: a dashboard, an admin console or an internal
+  tool;
 - you want components that any page or framework renders as standard elements;
 - you want UI components, a local store and a router from one project;
 - coding agents write your code and people review it;
@@ -92,25 +95,28 @@ Pick something else when:
 [Compared with Lit, Solid and Preact Signals](https://docs.statebloom.dev/comparison/) gives the
 reasons for each.
 
+StateBloom has no server rendering because the applications it is made for sit behind a login and
+already run in the browser
+([client-rendered islands](https://docs.statebloom.dev/coming-from-react/#no-ssr)).
+
 ## Packages
 
-| Package                   | Purpose                                                                 |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `@statebloom/core`        | `Result`, branded identifiers and parse helpers every package builds on |
-| `@statebloom/boundaries`  | Types-only contracts between a store, its projections and its commands  |
-| `@statebloom/observe`     | Redacted tracing and observability primitives for boundary layers       |
-| `@statebloom/view`        | Signals and the custom-element renderer that draws StateBloom views     |
-| `@statebloom/local-first` | Local store with optimistic writes that sync to a server                |
-| `@statebloom/router`      | Framework-neutral Navigation API router                                 |
-| `@statebloom/ui`          | Styled component catalog on top of `@statebloom/view`                   |
-| `@statebloom/devtools`    | Dev-only inspector, render HUD and time-travel panel                    |
-| `@statebloom/testing`     | Component testing kit for custom elements                               |
-| `@statebloom/vite-hmr`    | Vite plugin for state-preserving `defineView` hot reload                |
-| `create-statebloom`       | Project scaffolder (`npm create statebloom`)                            |
-| `statebloom-lint-preset`  | oxlint config and ast-grep rules for StateBloom authoring patterns      |
-
-The worker store of `@statebloom/local-first` is experimental:
-[what may change](packages/local-first/README.md#the-worker-store-is-experimental).
+| Package                      | Purpose                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `@statebloom/core`           | `Result`, branded identifiers and parse helpers every package builds on            |
+| `@statebloom/boundaries`     | Types-only contracts between a store, its projections and its commands             |
+| `@statebloom/observe`        | Redacted tracing and observability primitives for boundary layers                  |
+| `@statebloom/view`           | Signals and the custom-element renderer that draws StateBloom views                |
+| `@statebloom/store`          | Local store with optimistic writes that sync to a server                           |
+| `@statebloom/router`         | Framework-neutral Navigation API router                                            |
+| `@statebloom/ui`             | Styled component catalog on top of `@statebloom/view`                              |
+| `@statebloom/devtools`       | Dev-only inspector, render HUD and time-travel panel                               |
+| `@statebloom/testing`        | Component testing kit for custom elements                                          |
+| `@statebloom/vite-hmr`       | Vite plugin for state-preserving `defineView` hot reload                           |
+| `create-statebloom`          | Project scaffolder (`npm create statebloom`)                                       |
+| `@statebloom/template-check` | Checks `` html`...` `` templates with `tsc`, on the command line and in the editor |
+| `@statebloom/mcp`            | MCP server with the lookups of `statebloom-help`, for agents without a terminal    |
+| `statebloom-lint-preset`     | oxlint config and ast-grep rules for StateBloom authoring patterns                 |
 
 ## Accessibility features
 
@@ -120,8 +126,8 @@ This table describes what is tested in the components. An app built with them mu
 
 | Feature                         | Status                                  | Checked by                               |
 | ------------------------------- | --------------------------------------- | ---------------------------------------- |
-| VoiceOver with Safari           | tested                                  | Script driving VoiceOver                 |
-| NVDA with Firefox and Chrome    | tested                                  | Script driving NVDA                      |
+| VoiceOver with Safari           | partly tested: some results are missing | Script driving VoiceOver                 |
+| NVDA with Firefox and Chrome    | partly tested: some results are missing | Script driving NVDA                      |
 | VoiceOver on iOS                | not tested                              | -                                        |
 | TalkBack                        | not tested                              | -                                        |
 | JAWS                            | not tested                              | -                                        |
@@ -218,10 +224,10 @@ pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-int
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 
-Before a release: `pnpm pack:check` and `pnpm pack:check:testing` pack the packages and install the
+Before a release: `pnpm pack:check` packs the packages and installs the
 tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm smoke:create-statebloom` scaffolds and runs a new app.
 
-Publishing: `pnpm release` runs `pnpm pack:check`, stops while a package meant to publish is still
+Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm pack:check`, stops while a package meant to publish is still
 private or depends on a workspace package that will not publish, and only then runs
 `pnpm changeset publish`. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
 

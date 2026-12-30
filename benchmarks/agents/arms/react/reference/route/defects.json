@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "    document.title = `${heading} · Directory`;\n",
+    "replace": "",
+    "fails": "sets-the-title"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "    if (!isFirstPage) title.current?.focus();\n",
+    "replace": "",
+    "fails": "moves-focus-to-the-new-page"
+  }
+]

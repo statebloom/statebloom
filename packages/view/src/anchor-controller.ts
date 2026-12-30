@@ -312,7 +312,7 @@ export class AnchorController implements ReactiveController {
     // combobox listboxes) are hidden in print through the Tailwind `print:` variant rather than a
     // new public name. `classList.add` is idempotent, and like the inline coordinates above it is
     // never removed.
-    floating.classList.add('print:hidden');
+    floating.classList.add('sb:print:hidden');
     // Expose the resolved side so consumers can style directional affordances (e.g. a tooltip arrow)
     // off `[data-placement^='top']`: the ADR-0008 styling hook, with appearance owned by the
     // consumer.

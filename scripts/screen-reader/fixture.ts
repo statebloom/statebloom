@@ -4,7 +4,7 @@ import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
 import { callout } from '@statebloom/ui/callout';
 import { dialog } from '@statebloom/ui/dialog';
-import { emptyState } from '@statebloom/ui/emptyState';
+import { emptyState } from '@statebloom/ui/empty-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
@@ -32,7 +32,7 @@ const CASES: Record<string, () => TemplateResult> = {
           ? emptyState({
               announce: true,
               description: 'No members match the filter.',
-              title: 'No matches',
+              heading: 'No matches',
             })
           : html`<p>Three members (${count})</p>`,
         host
@@ -92,7 +92,7 @@ const CASES: Record<string, () => TemplateResult> = {
         actions: [
           {
             label: 'Apply',
-            onSelect: () => toast.error('Could not apply the change.', { duration: 60_000 }),
+            onSelect: () => void toast.error('Could not apply the change.', { duration: 60_000 }),
           },
         ],
         onClose: () => handle.destroy(),

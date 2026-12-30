@@ -811,7 +811,6 @@ describe.each(rows)('$name', (row) => {
 /** A value control that takes no part in a form. */
 interface Other {
   readonly act: (el: FormControl) => Promise<void>;
-  readonly configure?: (el: FormControl) => void;
   readonly html: string;
   readonly member: 'pressed' | 'value';
   readonly next: unknown;
@@ -819,23 +818,6 @@ interface Other {
 }
 
 const others: readonly Other[] = [
-  {
-    act: click('[data-tab-value="b"]'),
-    configure: (el) => {
-      Object.assign(el, {
-        label: LABEL,
-        value: 'a',
-        tabs: [
-          { content: 'A', value: 'a' },
-          { content: 'B', value: 'b' },
-        ],
-      });
-    },
-    html: '',
-    member: 'value',
-    next: 'b',
-    tag: 'sb-tabs',
-  },
   {
     act: (el) => userEvent.click(el),
     html: 'Bold',
@@ -850,25 +832,6 @@ const others: readonly Other[] = [
     next: 'b',
     tag: 'sb-toggle-group',
   },
-  {
-    act: click('sb-accordion-trigger'),
-    html: `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
-      <sb-accordion-panel>Text</sb-accordion-panel></sb-accordion-item>`,
-    member: 'value',
-    next: 'a',
-    tag: 'sb-accordion',
-  },
-  {
-    act: click('[data-resizable-step="increase"]'),
-    configure: (el) => {
-      el.setAttribute('aria-label', LABEL);
-      el.setAttribute('step', '5');
-    },
-    html: '<div data-resizable-pane>One</div><div data-resizable-handle></div><div data-resizable-pane>Two</div>',
-    member: 'value',
-    next: 55,
-    tag: 'sb-resizable',
-  },
 ];
 
 describe.each(others)('$tag', (row) => {
@@ -878,7 +841,6 @@ describe.each(others)('$tag', (row) => {
     el.innerHTML = row.html;
     form.append(el);
     document.body.append(form);
-    row.configure?.(el);
     const heard: unknown[] = [];
     for (const type of ['input', 'change']) {
       form.addEventListener(type, (event) => {

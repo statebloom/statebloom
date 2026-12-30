@@ -399,7 +399,7 @@ controller, for example `new AnchorController(host, {...})`, and the whole primi
 controller that needs to react to a render uses `hostUpdated` instead.
 
 The two dev-only seams, HMR and the instrumentation target, are reached through bindings
-(`viewHotReload`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
+(`viewHotReload` in `define-view-hot-steps.ts`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
 `process.env.NODE_ENV !== 'production'` branch. A `hook !== null` check alone is insufficient: a hook
 slot is a `let` binding its setter writes, and a bundler cannot prove a `let` stays `null`, so a
 null check keeps everything behind it in the bundle. Folding the branch is what removes the seam's
@@ -538,7 +538,7 @@ not from a `peek()` or `get()` called synchronously from inside another effect m
 
 `keyed-map.test.ts` exercises the mapper form: a value change on one key re-runs only that key's
 effect and leaves every other row's untouched. Why the export has no caller in this repository is in
-the README's "Core by design: `reducerSignal` and `keyedMap`".
+the README's "Why `keyedMap` is here".
 
 ## lazy-component.ts
 
@@ -634,60 +634,6 @@ or clicking into the field neither selects the radio nor moves focus. Editable m
 `textarea` or `select`, a `contenteditable` region, or a form-associated custom element
 (`editable-control.ts`). A native `<label>` follows the same rule: clicking interactive content
 inside a label does not activate the labelled control. `toggle-group.ts` shares the rule.
-
-## reducer-signal.ts
-
-It needs nothing module-private from `signals.ts`, which is why it lives outside the core.
-
-`signal.set` takes no functional updater (see `Signal.set`'s doc comment). The read and the write in
-`s.set(f(s.peek()))` are two separate moments, and the write clobbers any update committed between
-them with a value derived from a model that no longer exists. An action names intent instead.
-`reducer-signal.test.ts` opens with that contrast as an A/B.
-
-Dispatch from inside `apply` throws because `apply` is contractually a pure fold. The alternatives,
-silently enqueueing or recursing, either hide the impurity or make the fold order undefined. The
-draining state is the ordering guarantee: an action dispatched by an effect the drain's own commit
-woke is retained and folded against the model as of that step. The drain's starting model would
-already be stale.
-
-Committing per action rather than folding every queued action and setting once makes each
-intermediate model observable. A fold whose result is unchanged under `equals` is discarded by
-`signal.set` rather than stored, and the retained model is what the next action folds against.
-
-`.set` defers notification to the batch depth, so a dispatch inside `batch` coalesces exactly like a
-`set`, while `state.peek()` already reflects the fold.
-
-Running `apply` under `untrack()` gives a fold a fresh read of any upstream signal with no stale
-closure capture, and the read cannot leak into the reaction the dispatch came from as a spurious
-dependency. An injected-dependencies parameter or a `deps` list would answer a question `untrack()`
-already answers.
-
-The read-and-dispatch cycle raises `ReactiveCycleError` ("effect wrote to a signal it reads, during its
-own run") because suppressing it would make `reducerSignal` a way to hide a genuine self-write cycle.
-The case that works is dispatch from an effect woken by a drain already in flight.
-
-A throwing `apply` clears the queue so one bad fold can neither wedge the reducer nor silently apply a
-leftover backlog later. An error raised while notifying effects of a committed action does not touch
-the queue, because other dispatchers were told their actions were accepted.
-
-`signals.ts`'s `flush()` counts flush waves and throws once a graph is still unsettled after
-`MAX_FLUSH_WAVES`, because a wave is a unit it already tracks. The drain has no such unit and adds no
-counter of its own, so an unbounded drain is left as the caller's bug.
-
-`packages/local-first/src/intent/machine.ts` is the most reducer-shaped code in the repository.
-`createLog`, `submit`, `requeue`, `cancel`, `applyServerResult`, `clearConflict`, `acknowledgeReject`
-and `syncBase` each take a log and return a new log, so the refactor looks correct. That module holds
-no signals, imports only types from `@statebloom/core` and `@statebloom/boundaries`, and nothing in
-`@statebloom/local-first` imports `@statebloom/view`. Purity is what makes the intent log auditable
-and testable in isolation; converting it would inject reactivity into a pure domain module.
-
-`state` is a `readonly()` view, and `signals.ts` registers only the underlying accessor in its
-module-private `nodeHandles` WeakMap, so `getNodeName(state)` cannot see `options.name`. The name
-still reaches the reducer's own `ReactiveCycleError` message and the underlying signal. Fixing the
-devtools seam would need new API surface in `signals.ts`, which a dev-only accessor does not justify.
-
-Why the export has no caller in this repository is in the README's "Core by design: `reducerSignal`
-and `keyedMap`".
 
 ## resizable.ts
 
@@ -1031,6 +977,9 @@ The included names and their reasons:
   around its components: a screen-reader message, the link past the navigation and the warning for a
   component nobody registered. Each is a leaf with small helpers behind it. Together they add 1.9 kB to the
   gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not call them has none of it.
+- `onRenderError` is where an application hears of a render error that an element contained (ADR-0045 §6).
+  Its handlers are in a set under a `Symbol.for` key on `globalThis`, so that `mount()` of
+  `@statebloom/testing`, which has no dependency on this package, can fail a test on such an error.
 
 The excluded names and their reasons:
 
@@ -1205,10 +1154,38 @@ the wait is still 120 ms, because `scrollTop` could run out there before the row
 1,000,000 px map one to one, so the wheel reaches both ends without a correction. A press compares the list's
 position and not `scrollTop`, so a correction does not cancel a tap. The rows are laid out in the same task as
 the write: until they are, Firefox finds what is under the mouse at the new `scrollTop` among rows still drawn
-for the old one, and the click is lost.
+for the old one, and the click is lost. Firefox may also draw the rows a fraction of a pixel off after the
+write, which puts a mouse at the edge of a row over the next one. So a mouse that did not move, over a list that
+did not scroll, is released on the row it pressed, and only another release is hit-tested (#1018).
+
+A press acts on the row that was pressed or on none. Rows that arrive before the release change nothing while
+that row stays at its rank. When they move it, or leave its rank without data, the press is dropped: another
+row, or none, is under the mouse then, and a click must not open what the user did not aim at.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
+
+## shortcuts.ts, shortcut-keys.ts
+
+Keyboard shortcuts of an application (#1015). The application says what a shortcut does and when it is
+allowed; this entry has the cases that are easy to get wrong.
+
+- **The list is a function that an effect runs.** WCAG 2.1.4 asks that a shortcut of one character can be
+  switched off or changed. With a function, a signal does both, and there is no second way to update a list.
+- **One listener on `window`, in the bubble phase.** A widget handles its keys first and calls
+  `preventDefault()`, which leaves the shortcut out. Several calls share the listener, so one press runs one
+  shortcut: the innermost scope wins, then the first in the list.
+- **A shortcut of the page stops at a modal dialog**, one of `OverlayElement` (`open-modals.ts`) or one the
+  page opened with `showModal()`. For a scope, the dialog has to be outside the scope element and open: Firefox
+  and Safari leave the focus on an element of a dialog that closed.
+- **A character is matched by `event.key` and ignores Shift, AltGr and Option**, since they are how some layouts
+  write it. A digit is matched by `event.code`: on a French layout it needs Shift. A letter is matched by
+  `event.key`, and by `event.code` when the key wrote another script. The last letter typed tells whether a
+  key that wrote punctuation belongs to such a layout, because Q and W write some on a Hebrew one.
+- **`shift` before a character is refused.** `shift+?` would match on some layouts only.
+- **A sequence whose start is a shortcut is reported (SB414)**, and does not make the shorter one wait.
+- **`shortcutAria()` returns `undefined` for a sequence.** A space in `aria-keyshortcuts` separates two
+  shortcuts.
 
 ## growing-rows.ts, vlist-growing-model.ts
 

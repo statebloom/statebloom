@@ -1,36 +1,33 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The reference consumer's store: what a second app gives the default store core. An app has one such
 // module, which its store worker loads (store.worker.ts). It builds on
-// `@statebloom/local-first/internal`, the documented seam with the store core and the query builder;
-// feature code and the write path use the stable `@statebloom/local-first` barrel (see bookmark-app.ts).
+// `@statebloom/store/worker`, the entry with the store core and the query builder;
+// feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
 // reaches its server. Booting, sync, eviction and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { optimisticEntity } from '@statebloom/local-first';
+import { optimisticEntity } from '@statebloom/store';
 import type {
-  CoordinatorProjectionDefinition,
   MutationSender,
   ProjectionDefinition,
   ProjectionResult,
   ProjectionWindow,
-  WritePathCoordinator,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createQueryBuilder,
   createStoreCore,
   type PgliteEngine,
   type StoreSession,
   type StoreTables,
-} from '@statebloom/local-first/internal';
+} from '@statebloom/store/worker';
 import {
   bookmarkOverlay,
   BOOKMARK_OVERLAY_COLUMNS,
   createBookmarkSubmitPort,
   type BookmarkRow,
   type BookmarkValue,
-  type ConflictRow,
 } from './bookmark-app';
 import { bookmarkRows } from './bookmark-rows';
 import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
@@ -111,26 +108,6 @@ const bookmarksProjection: ProjectionDefinition<BookmarksParams, BookmarkRow> = 
     a.optimistic === b.optimistic,
 };
 
-/** The conflicts waiting for the user, read from the coordinator: they are in no table of the app. */
-const conflictsProjection: CoordinatorProjectionDefinition<
-  WritePathCoordinator<BookmarkValue>,
-  ConflictRow
-> = {
-  kind: 'coordinator',
-  name: 'conflicts',
-  tables: ['bookmarks'],
-  project(coordinator) {
-    const rows = coordinator.listConflicts().map((it) => ({
-      bookmarkId: it.entityId,
-      intentId: it.intentId,
-      serverRevision: it.serverRevision,
-      serverTitle: it.serverValue.title,
-    }));
-    return { count: rows.length, rows, start: 0 };
-  },
-  rowEq: (a, b) => a.intentId === b.intentId,
-};
-
 /**
  * All the core has to know of the app's tables. What the sync feed writes, what a revoked workspace
  * deletes and what the overlay reads come from this one entry.
@@ -150,7 +127,7 @@ const TABLES = {
  */
 export function createBookmarkCore(send: (session: StoreSession) => MutationSender) {
   return createStoreCore<BookmarkValue, ReferenceTable>({
-    projections: [bookmarksProjection, conflictsProjection],
+    projections: [bookmarksProjection],
     schema: REFERENCE_SCHEMA,
     submit: (session) => createBookmarkSubmitPort(send(session), session.workspaceId),
     tables: TABLES,

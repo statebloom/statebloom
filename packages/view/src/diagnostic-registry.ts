@@ -14,7 +14,7 @@
 // the frozen list. Add new diagnostics at the end of their area.
 //
 // Areas: SB1xx elements and registration, SB2xx reactivity and templates, SB3xx component
-// inputs, SB4xx widgets, SB5xx local-first data, SB6xx performance gates.
+// inputs, SB4xx widgets, SB5xx the data store, SB6xx performance gates.
 //
 // Each diagnostic is its own `const` of plain literals (hence the spelled-out `url`; a template literal
 // is not provably pure to a bundler) so a production bundle drops every entry whose emitter sits in a
@@ -114,6 +114,18 @@ export const MOUNT_HOST_COMPOSE = {
   url: 'https://docs.statebloom.dev/diagnostics/#mount-host-compose',
 } as const satisfies DiagnosticEntry;
 
+/** SB107: an element whose `template()` or `state()` threw, and that shows its fallback instead. */
+export const RENDER_ERROR_CONTAINED = {
+  anchor: 'render-error-contained',
+  code: 'SB107',
+  name: 'RENDER_ERROR_CONTAINED',
+  rewrite:
+    'Fix what template() or state() threw, or handle the data it cannot show; give defineView a fallback for what the user sees meanwhile.',
+  sources: ['packages/view/src/render-errors.ts'],
+  title: 'Render error contained in its element',
+  url: 'https://docs.statebloom.dev/diagnostics/#render-error-contained',
+} as const satisfies DiagnosticEntry;
+
 /** SB201: a signal accessor interpolated into a template or string instead of called. */
 export const BARE_SIGNAL_READ = {
   anchor: 'bare-signal-read',
@@ -124,6 +136,7 @@ export const BARE_SIGNAL_READ = {
     'packages/view/src/signal-stringify-check.ts',
     'scripts/check-template-signal-read.ts',
     'packages/statebloom-lint-preset/rules/bare-signal-read.yml',
+    'packages/template-check/lib/check.mjs',
   ],
   title: 'Bare signal read in a template interpolation',
   url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',
@@ -283,6 +296,21 @@ export const RENDERS_BETWEEN_FRAMES = {
   sources: ['packages/view/src/frame-commit-check.ts'],
   title: 'Many renders between two frames',
   url: 'https://docs.statebloom.dev/diagnostics/#renders-between-frames',
+} as const satisfies DiagnosticEntry;
+
+/** SB215: an effect of `state()` that still runs after its element was removed. */
+export const EFFECT_OUTLIVES_ELEMENT = {
+  anchor: 'effect-outlives-element',
+  code: 'SB215',
+  name: 'EFFECT_OUTLIVES_ELEMENT',
+  rewrite:
+    "Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.",
+  sources: [
+    'packages/view/src/state-effects-check.ts',
+    'packages/statebloom-lint-preset/rules/effect-without-disposer.yml',
+  ],
+  title: 'Effect that outlives its element',
+  url: 'https://docs.statebloom.dev/diagnostics/#effect-outlives-element',
 } as const satisfies DiagnosticEntry;
 
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
@@ -589,7 +617,31 @@ export const PINNED_COLUMN_ORDER = {
   url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
 } as const satisfies DiagnosticEntry;
 
-/** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
+/** SB414: a keyboard shortcut that cannot be read, or that another one of its scope hides. */
+export const SHORTCUT_SETUP = {
+  anchor: 'shortcut-setup',
+  code: 'SB414',
+  name: 'SHORTCUT_SETUP',
+  rewrite:
+    'Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.',
+  sources: ['packages/view/src/shortcut-check.ts'],
+  title: 'Shortcut that cannot work',
+  url: 'https://docs.statebloom.dev/diagnostics/#shortcut-setup',
+} as const satisfies DiagnosticEntry;
+
+/** SB415: components of `@statebloom/ui` on a page without their stylesheet. */
+export const MISSING_STYLESHEET = {
+  anchor: 'missing-stylesheet',
+  code: 'SB415',
+  name: 'MISSING_STYLESHEET',
+  rewrite:
+    'Without Tailwind, load @statebloom/ui/styles.css. In a Tailwind CSS file, import @statebloom/ui/variants.css and add an @source line for the dist of @statebloom/ui and of @statebloom/view. With styles of your own, set :root { --sb-styles: own }.',
+  sources: ['packages/ui/src/stylesheet-check.ts'],
+  title: 'Stylesheet of the components is missing',
+  url: 'https://docs.statebloom.dev/diagnostics/#missing-stylesheet',
+} as const satisfies DiagnosticEntry;
+
+/** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
   code: 'SB501',
@@ -624,6 +676,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   MOUNT_HOST_FLUSH_LOOP,
   DEFINE_VIEW_FLUSH_LOOP,
   MOUNT_HOST_COMPOSE,
+  RENDER_ERROR_CONTAINED,
   BARE_SIGNAL_READ,
   INERT_KEY_ATTRIBUTE,
   UNTRACKED_STATE_READ,
@@ -638,6 +691,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNMARKED_SCRIPT_ADDRESS,
   UNSAFE_DIRECTIVE_IMPORT,
   RENDERS_BETWEEN_FRAMES,
+  EFFECT_OUTLIVES_ELEMENT,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,
@@ -664,6 +718,8 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   ROW_GROWTH_SETUP,
   FORM_WITHOUT_NOVALIDATE,
   PINNED_COLUMN_ORDER,
+  SHORTCUT_SETUP,
+  MISSING_STYLESHEET,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

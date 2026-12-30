@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-28
+- Amended: 2026-12-29 (#1026: §4 says that an application needs no `/internal` entry, since a store worker has one
+  of its own)
 - Scope: every name a published package offers: exports and entry points, element tags, attributes,
   properties, events, `:state()` and `data-*` hooks, design tokens, commands and lint rules.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (how a name changes after
@@ -16,7 +18,7 @@ A public name has to be documented, tested, kept accessible and migrated for as 
 Writing one is now the cheap part.
 
 Between 2026-12-15 and 2026-12-28 `@statebloom/view` went from 6 entry points to 22. Most of that was a
-useful split of one large entry into named ones. In the same days `@statebloom/local-first` exported a
+useful split of one large entry into named ones. In the same days `@statebloom/store` exported a
 runtime that shares a store between tabs. #220 had looked for a use of its election outside the store and
 found none, and ADR-0042 then removed the runtime before its first release. No rule had asked who needed it.
 
@@ -71,7 +73,9 @@ so in its description, and answers the test there. A reviewer declines a name wi
 - A name is on one entry. The two exceptions, `/signals` and `/announcer`, are listed in that test with
   their reasons in `packages/view/DESIGN.md`.
 - An `/internal` entry is for the packages of this repository and for the author of a store core. It
-  carries no promise of stability and its documentation says so.
+  carries no promise of stability and its documentation says so. An application needs nothing from it: a name
+  one does need moves to a supported entry. The module of a store worker imports from `@statebloom/store`
+  and `@statebloom/store/worker` (#1026).
 
 ### 5. A name without a user is marked
 
@@ -86,17 +90,18 @@ and have no known user are read again, and each is kept for a stated reason or r
 
 ## Applied to the current API
 
-| Name                                                                                     | Test                                                                                                         | Result                  |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| `on`                                                                                     | No use outside its own tests. `effect` and `untrack` do the same in one line.                                | Removed (#1012)         |
-| `reducerSignal`                                                                          | No use outside its own tests, and no peer ships one.                                                         | Removed (#1012)         |
-| `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.    | Stays, marked unproven  |
-| `createDebouncedCallback`                                                                | An application uses it.                                                                                      | Stays on `/async`       |
-| `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622. | Stays in the root entry |
-| `CommandDefinition` and its context types                                                | No use outside their own test. An application that began from them ended with another shape.                 | Removed (#1014)         |
-| Keyboard shortcuts                                                                       | An application needed them, and had to build them.                                                           | Added (#1015)           |
-| `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                    | Removed (#1007)         |
-| The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                         | Stay                    |
+| Name                                                                                     | Test                                                                                                                                  | Result                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `on`                                                                                     | No use outside its own tests. `effect` and `untrack` do the same in one line.                                                         | Removed (#1012)         |
+| `reducerSignal`                                                                          | No use outside its own tests, and no peer ships one.                                                                                  | Removed (#1012)         |
+| `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.                             | Stays, marked unproven  |
+| `createDebouncedCallback`                                                                | An application uses it.                                                                                                               | Stays on `/async`       |
+| `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622.                          | Stays in the root entry |
+| The command types of `@statebloom/boundaries`                                            | No use outside their own test. An application that began from them ended with another shape.                                          | Removed (#1014)         |
+| Keyboard shortcuts                                                                       | An application needed them, and had to build them.                                                                                    | Added (#1015)           |
+| The entry `@statebloom/store/worker`                                                     | A published contract needs it (§2.3): without it no application can run `createStore`, except on `/internal`, which promises nothing. | Added (#1026)           |
+| `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                                             | Removed (#1007)         |
+| The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                                                  | Stay                    |
 
 ## Consequences
 

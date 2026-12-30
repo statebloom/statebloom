@@ -5,7 +5,7 @@ import {
   plainSignalFactory,
   type InspectionSnapshot,
   StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   entitiesInLog,
   localStoreIntentLogSource,
@@ -88,6 +88,7 @@ describe('entitiesInLog', () => {
       change: { status: 'new' },
       entityId: TASK_A,
       entityTable: 'notes',
+      op: 'create',
       expectedRevision: 0,
       id: asIntentId('note-a'),
       ts: 1,

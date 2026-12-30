@@ -1,7 +1,6 @@
 ---
 import MovedSections from '../components/MovedSections.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // Concepts: the model in two paragraphs and the Concepts pages in reading order. Each topic has a
 // page of its own (listed in src/nav.mjs under "Concepts"); the "Coming from <Framework>" pages link
 // those pages. The anchors this page used to have (#signals, #lifecycle, …) are kept at its foot by
@@ -54,11 +53,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
   </ol>
 
   <p>
-    The guides apply the model to one job each: <a href="/local-first-data/">Local-first data</a>,
+    The guides apply the model to one job each: <a href="/data-store/">Data store</a>,
     <a href="/routing/">Routing</a>, <a href="/testing/">Testing components</a> and
     <a href="/accessibility/">Accessible Components</a>.
-    The worker store of <code>@statebloom/local-first</code> is experimental:
-    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
 
   <p id="translations">

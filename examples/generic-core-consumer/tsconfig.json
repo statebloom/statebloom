@@ -15,7 +15,7 @@
     { "path": "../../packages/core" },
     { "path": "../../packages/boundaries" },
     { "path": "../../packages/view" },
-    { "path": "../../packages/local-first" }
+    { "path": "../../packages/store" }
   ],
   "include": ["src/**/*"]
 }

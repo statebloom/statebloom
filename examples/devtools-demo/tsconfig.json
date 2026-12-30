@@ -14,7 +14,7 @@
   "references": [
     { "path": "../../packages/core" },
     { "path": "../../packages/devtools" },
-    { "path": "../../packages/local-first" },
+    { "path": "../../packages/store" },
     { "path": "../../packages/view" }
   ],
   "include": ["src/**/*"]

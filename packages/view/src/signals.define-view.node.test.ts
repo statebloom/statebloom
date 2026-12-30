@@ -8,6 +8,7 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
 import { computed, signal } from './signals.js';
@@ -254,9 +255,12 @@ describe('defineView — computed recovering to its pre-error value', () => {
     const text = (): string | null | undefined => el.querySelector('.v')?.textContent;
     expect(text()).toBe('A|10');
 
-    expect(() => s.set(2)).toThrow('bad');
-    expect(() => label.set('B')).toThrow('bad');
-    expect(text()).toBe('A|10'); // the failed renders committed nothing
+    const errors = containedErrors(() => {
+      s.set(2);
+      label.set('B');
+    });
+    expect(errors).toMatchObject([{ message: 'bad' }, { message: 'bad' }]);
+    expect(el.textContent).toBe(''); // the element shows nothing while its template cannot render
 
     s.set(3); // c recovers to 10, equal to its pre-error cache
     expect(text()).toBe('B|10');

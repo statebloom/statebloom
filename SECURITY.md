@@ -28,7 +28,7 @@ minor version receives security fixes.
 
 In scope:
 
-- the published packages: the ten `@statebloom/*` packages, `create-statebloom` and
+- the published packages: the twelve `@statebloom/*` packages, `create-statebloom` and
   `statebloom-lint-preset`, and the code `create-statebloom` scaffolds;
 - the docs site at <https://docs.statebloom.dev> and its source in `site/`;
 - the release process: the workflows in `.github/workflows/` and the packages' provenance.

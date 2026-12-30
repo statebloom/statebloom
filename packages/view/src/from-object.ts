@@ -11,13 +11,13 @@
 //   - `produce()` (Immer-style draft mutation) or `reconcile()` (diff-and-patch an incoming object)
 // `reactivity_api_gap_analysis.md` §3 item 4 rejects a general, Solid-style `createStore` here:
 // reactive structured data that is synced, durable, or shared already has a purpose-built home in
-// `@statebloom/local-first`'s projection/intent-log/optimism-as-join layer. A second, parallel
+// `@statebloom/store`'s projection/intent-log/optimism-as-join layer. A second, parallel
 // deep-reactivity mechanism that is not wired to sync or persistence would fragment that model.
 //
 //   - Use `fromObject` for ephemeral local view state: a `defineView` `state()` factory that wants
 //     several independently-updating fields (form-draft UI flags, a filter/sort/paging trio, a
 //     wizard step plus per-step scratch values) without writing `signal(...)` once per field.
-//   - Use `@statebloom/local-first` (projections, the intent log, optimism-as-join) for anything
+//   - Use `@statebloom/store` (projections, the intent log, optimism-as-join) for anything
 //     synced, durable, or shared across tabs or clients.
 //
 // Shallow by design.
@@ -42,7 +42,7 @@ export type SignalBag<T extends object> = { [K in keyof T]: Signal<T[K]> };
  * no new reactive machinery, only the per-key bookkeeping.
  *
  * Shallow, one level only; see the module header's "Shallow by design" section. For anything
- * synced, durable, or shared, use `@statebloom/local-first` instead; this is local view state only.
+ * synced, durable, or shared, use `@statebloom/store` instead; this is local view state only.
  */
 export function fromObject<T extends object>(obj: T): SignalBag<T> {
   // The one acceptable `as`: `Object.keys` always returns `string[]`, but every key it can produce

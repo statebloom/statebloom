@@ -53,6 +53,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-checkbox-group': ui('checkboxGroup', 'CheckboxGroupElement'),
   'sb-combobox': view('/overlays', 'combobox', 'ComboboxElement'),
   'sb-command': view('/overlays', 'command', 'CommandElement'),
+  'sb-conflict-notice': ui('conflictNotice'),
   'sb-data-list': ui('dataList'),
   'sb-date-picker': ui('datePicker', 'DatePickerElement'),
   'sb-declarative-form': {

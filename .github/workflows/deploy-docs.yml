@@ -16,9 +16,9 @@
 #   - `build` has no secret. It runs the CI `docs-site` job's steps, `pnpm run build:site` then
 #     `pnpm run check:docs-site-build-output`, so a site missing its agent-readiness files is not
 #     deployed, and uploads `site/dist` as the `docs-site` artifact.
-#   - `deploy` builds nothing. It checks out the root manifests and `docs-deploy/` only, installs
-#     that one package's dependencies from the lockfile with lifecycle scripts off, downloads the
-#     artifact and uploads it with that Wrangler. The token reaches the upload step alone.
+#   - `deploy` builds nothing. It checks out the root manifests, `docs-deploy/` and the setup action
+#     only, installs that one package's dependencies from the lockfile with lifecycle scripts off,
+#     downloads the artifact and uploads it with that Wrangler. The token reaches the upload step alone.
 #
 # Set up first (CONTRIBUTING.md "Deploying the docs"): the repository secrets
 # `CLOUDFLARE_API_TOKEN` (a token with the Cloudflare Pages Edit permission on the account) and
@@ -56,11 +56,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
-      - run: pnpm install --frozen-lockfile
+          cache: false
       - run: pnpm run build:site
       - run: pnpm run check:docs-site-build-output
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -82,12 +80,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Cone mode: the files at the root (the manifests and the lockfile) and this directory.
-          sparse-checkout: docs-deploy
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          # Cone mode: the files at the root (the manifests and the lockfile) and these directories.
+          sparse-checkout: |
+            .github/actions
+            docs-deploy
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
+          install: pnpm
+          cache: false
       # `--prod` leaves out the workspace root's devDependencies, which the filter alone installs.
       - run: pnpm install --frozen-lockfile --ignore-scripts --prod --filter statebloom-docs-deploy
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

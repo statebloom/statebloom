@@ -55,6 +55,7 @@ import { hasCommandModifier } from './modifier-keys.js';
 import { defaultLargeStep, stepFrom, stepsAround } from './number-steps.js';
 import { caretInEdit, numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
 import { PressGuard } from './press-guard.js';
+import { startsPress } from './press-start.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TARGET_SIZE_MIN_INLINE_CLASS } from './target-size.js';
 import { TypedCommit } from './typed-commit.js';
@@ -80,7 +81,7 @@ const isPositive = (value: number): boolean => value > 0;
 
 /** What `<sb-number-input>` and `numberInput()` take. */
 export const numberInputDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible `<label>` of the field, and its name. */
     label: { type: 'string' },
@@ -138,11 +139,11 @@ export const numberInputDeclaration = /* @__PURE__ */ declareElement({
 // start of the page's direction. `match-parent` would say that, but Chromium does not know it. The field is
 // 8rem wide at least, and the buttons go below it where that leaves them no room: with large text.
 const inputClass =
-  'min-w-0 grow basis-32 font-normal [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:text-right';
+  'sb:min-w-0 sb:grow sb:basis-32 sb:font-normal sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:text-right';
 
 // `invisible` keeps the place, so the field does not change its width while a form is being saved.
-const stepButtonsClass = 'ms-auto flex gap-2 [[readonly]~&]:invisible';
-const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50`;
+const stepButtonsClass = 'sb:ms-auto sb:flex sb:gap-2 sb:[[readonly]~&]:invisible';
+const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50`;
 
 let numberInputSeq = 0;
 
@@ -360,7 +361,7 @@ export class NumberInputElement
     const name = this.label ?? outside?.text ?? '';
     return html`
       ${label}
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="sb:flex sb:flex-wrap sb:items-center sb:gap-2">
         <input
           aria-describedby=${composeDescribedBy(this.describedby, hintId, errorId) ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
@@ -422,6 +423,7 @@ export class NumberInputElement
       @click=${this.#onStepClick}
       @mousedown=${this.#keepFocus}
       @pointerdown=${this.#onPointerDown}
+      @pointermove=${this.#onPointerDown}
     >
       <span aria-hidden="true">${sign}</span>
     </button>`;
@@ -584,7 +586,7 @@ export class NumberInputElement
 
   /** The mouse focuses the field, as it does in a native one. A finger would open the keyboard. */
   readonly #onPointerDown = (event: PointerEvent): void => {
-    if (event.pointerType === 'mouse') this.focus();
+    if (event.pointerType === 'mouse' && startsPress(event)) this.focus();
   };
 }
 

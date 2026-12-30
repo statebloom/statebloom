@@ -3,7 +3,7 @@
 // intents are enough to show both time-travel (stepping through history) and the projection
 // inspector (multiple tracked entities at once) without a real backend.
 import { asEntityId, asIntentId } from '@statebloom/core';
-import { createIntent, createLog, submit, type IntentLog } from '@statebloom/local-first';
+import { createIntent, createLog, submit, type IntentLog } from '@statebloom/store';
 
 export interface DemoTask {
   readonly status: string;
@@ -37,6 +37,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'in-progress' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
       ts: 1,
@@ -50,6 +51,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'in-progress' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
       ts: 2,
@@ -63,6 +65,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'blocked' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
       ts: 3,
@@ -76,6 +79,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'done' },
+      op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
       ts: 4,

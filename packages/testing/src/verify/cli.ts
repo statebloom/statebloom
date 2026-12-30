@@ -2,14 +2,15 @@
 // rung, and stops at the first rung that finds a problem:
 //
 //   typecheck  tsc --noEmit
-//   template   statebloom-templates (types inside html`...` templates, which tsc does not read)
+//   template   statebloom-template-check (types inside html`...` templates, which tsc does not read)
 //   lint       oxlint ., then ast-grep scan src (statebloom-lint-preset's rules)
 //   boot       index.html's scripts loaded into happy-dom (or jsdom) under the app's Vite
 //              config: anything thrown, any coded diagnostic (`[SB203] ...`), any console.error,
 //              any custom element in the page that nothing registered
 //   a11y       axe-core over the booted page, then the app's own `*.a11y.test.*` files
 //   browser    with --browser only: the dev server loaded in Chromium through Playwright, with the
-//              same console checks and an axe scan that can judge colour contrast
+//              same console checks and an axe scan that can judge colour contrast, on every page of the
+//              app's route table, and there the Tab walk and the overlays (interaction.ts)
 //
 // Every tool is the app's own, resolved from its root, so the command adds no dependency to this
 // package. A tool's entry comes from its package's `bin` and is started directly, never through a
@@ -20,6 +21,9 @@
 //
 // A rung passes only when its tool ran to completion: a tool that is ended by a signal or outlives
 // its time limit is killed with every process it started, and is a finding of the running rung.
+//
+// With --json, stdout has one JSON document (`toVerifyDocument` in report.ts) and nothing else; what the app's own
+// Vite config prints goes to stderr. README.md, "JSON output".
 //
 // `bin/statebloom-verify.mjs` is the one caller. Exit: 0 every rung that ran passed, 1 a rung
 // failed, 2 usage error.
@@ -51,6 +55,7 @@ import {
   HARNESS_TEST,
   HARNESS_TEST_SOURCE,
 } from './harness.js';
+import { exercisePage, type InteractionPage } from './interaction.js';
 import {
   axeFindings,
   bootFindings,
@@ -58,9 +63,12 @@ import {
   formatReport,
   parseAstGrepJson,
   parseOxlintUnix,
-  parseTemplateOutput,
+  handChecksAfter,
+  parseTemplateJson,
   parseTscOutput,
+  toVerifyDocument,
 } from './report.js';
+import { measureRenders, snapshotInPage } from './snapshot.js';
 import type {
   AxeViolation,
   BootReport,
@@ -79,13 +87,15 @@ export interface VerifyIo {
 
 export interface VerifyOptions {
   readonly browser: boolean;
+  /** Print the report as one JSON document. */
+  readonly json?: boolean;
   readonly root: string;
   /** How long one tool, or the browser rung's page check, may run. Default: `TOOL_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
 }
 
 const USAGE = [
-  'Usage: statebloom-verify [--browser] [--root <dir>]',
+  'Usage: statebloom-verify [--browser] [--json] [--root <dir>]',
   '',
   'Checks a StateBloom app in order and stops at the first problem: typecheck, template',
   'diagnostics, lint, a DOM boot of index.html, accessibility, and with --browser a Chromium load',
@@ -94,6 +104,8 @@ const USAGE = [
   "left to do by hand. Tools are looked up only in the app's own node_modules, from the app's",
   'directory up to the filesystem root; NODE_PATH and global folders are not searched, and the',
   'tools it starts get no NODE_PATH.',
+  '',
+  '--json prints the report as one JSON document on stdout. The exit status is the same.',
 ];
 
 /** Long enough for a large app's slowest tool; only one that does not finish reaches it. */
@@ -108,23 +120,25 @@ const BROWSER_SETTLE_MS = 500;
 /** Parses argv; a string is a usage error. */
 export function parseVerifyArgs(argv: readonly string[], cwd: string): VerifyOptions | string {
   let browser = false;
+  let json = false;
   let root = cwd;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === '--browser') browser = true;
+    else if (arg === '--json') json = true;
     else if (arg === '--root' && argv[index + 1] !== undefined)
       root = resolve(cwd, argv[++index] ?? '');
     else if (arg?.startsWith('--root=') === true) root = resolve(cwd, arg.slice('--root='.length));
     else return `statebloom-verify: unknown argument "${arg ?? ''}"`;
   }
-  return { browser, root };
+  return { browser, ...(json ? { json } : {}), root };
 }
 
 /** The package that ships each tool the ladder runs, where it is not named after the tool. */
 const TOOL_PACKAGES: Readonly<Record<string, string>> = {
   'ast-grep': '@ast-grep/cli',
   'statebloom-help': '@statebloom/view',
-  'statebloom-templates': 'statebloom-lint-preset',
+  'statebloom-template-check': '@statebloom/template-check',
   tsc: 'typescript',
 };
 
@@ -384,12 +398,13 @@ function unfinished(tool: string, incomplete: string, output: string, rerun: str
   return {
     message: `${tool} ${incomplete}${output.trim() === '' ? '' : `:\n        ${tail(output)}`}`,
     fix: `Find what does not finish; \`${rerun}\` reproduces it.`,
+    toolFailed: true,
   };
 }
 
 /** The fallback finding when a tool failed and printed nothing the parser recognised. */
 function rawFailure(tool: string, output: string, fix: string): Finding {
-  return { message: `${tool} failed:\n        ${tail(output)}`, fix };
+  return { message: `${tool} failed:\n        ${tail(output)}`, fix, toolFailed: true };
 }
 
 function rung(
@@ -459,13 +474,13 @@ async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
     return skipped('typecheck', '', 'TypeScript is not installed (npm install -D typescript)');
   const compile = (...args: string[]) =>
     run(root, { ...tsc, args: [...tsc.args, ...args] }, timeoutMs);
-  let rerun = 'npx --no tsc --noEmit';
+  let rerun = 'npx --no -- tsc --noEmit';
   let result = await compile('--noEmit', '--pretty', 'false');
   if (result.status === 0 && result.incomplete === undefined) {
     const config = await compile('--showConfig');
     if (config.status !== 0 || config.incomplete !== undefined) result = config;
     else if (onlyReferences(config.stdout)) {
-      rerun = 'npx --no tsc -b --noEmit';
+      rerun = 'npx --no -- tsc -b --noEmit';
       // `-b` is accepted only as the first argument.
       result = await compile('-b', '--noEmit', '--pretty', 'false');
     }
@@ -483,30 +498,30 @@ async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
 }
 
 async function template(root: string, timeoutMs: number): Promise<RungResult> {
-  const rerun = 'npx --no statebloom-templates';
-  const checker = tool(root, 'statebloom-templates', []);
+  const rerun = 'npx --no statebloom-template-check';
+  const checker = tool(root, 'statebloom-template-check', ['--json']);
   if (checker === undefined) {
     return skipped(
       'template',
       '',
-      'statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)'
+      '@statebloom/template-check is not installed, so html`...` templates were not type-checked (npm install -D @statebloom/template-check @ast-grep/cli typescript)'
     );
   }
   const result = await run(root, checker, timeoutMs);
   if (result.incomplete !== undefined) {
     return rung('template', rerun, [
-      unfinished('statebloom-templates', result.incomplete, result.output, rerun),
+      unfinished('statebloom-template-check', result.incomplete, result.output, rerun),
     ]);
   }
   if (result.status === 0) return rung('template', rerun, []);
-  const findings = parseTemplateOutput(result.stdout);
+  const findings = parseTemplateJson(result.stdout) ?? [];
   return rung(
     'template',
     rerun,
     // Without a finding the check itself could not run, and says why.
     findings.length > 0
       ? findings
-      : [rawFailure('statebloom-templates', result.output, 'Read the output above.')]
+      : [rawFailure('statebloom-template-check', result.output, 'Read the output above.')]
   );
 }
 
@@ -738,15 +753,23 @@ async function a11y(
 
 // Structural types for the app's Playwright and Vite, which this package does not depend on.
 interface PlaywrightPage {
+  close(): Promise<void>;
   evaluate<T>(expression: string): Promise<T>;
   goto(url: string, options: { waitUntil: 'load' }): Promise<unknown>;
+  readonly keyboard: { press(key: string): Promise<void> };
   on(event: 'console', listener: (message: { text(): string; type(): string }) => void): void;
   on(event: 'pageerror', listener: (error: Error) => void): void;
+  route(url: string, handler: (route: PlaywrightRoute) => Promise<void>): Promise<void>;
   waitForTimeout(ms: number): Promise<void>;
+}
+interface PlaywrightRoute {
+  abort(): Promise<void>;
+  continue(): Promise<void>;
+  request(): { method(): string };
 }
 interface PlaywrightBrowser {
   close(): Promise<void>;
-  newPage(): Promise<PlaywrightPage>;
+  newPage(options?: { reducedMotion: 'reduce' }): Promise<PlaywrightPage>;
 }
 interface PlaywrightModule {
   chromium?: { launch(): Promise<PlaywrightBrowser> };
@@ -765,6 +788,21 @@ const AXE_IN_PAGE = `axe.run(document, { resultTypes: ['violations'] }).then((r)
   nodes: v.nodes.map((n) => ({ target: n.target.join(' '), failureSummary: n.failureSummary })),
 })))`;
 
+/** The route tables that `matchRoutes` of `@statebloom/router` was given in this page, as full paths. */
+const ROUTES_IN_PAGE = `(() => {
+  const paths = new Set();
+  const visit = (routes, base) => {
+    for (const { children = [], index, path = '' } of routes) {
+      const full = (path.startsWith('/') ? path : base + '/' + path).replace(/\\/+/g, '/').replace(/(.)\\/$/, '$1');
+      if (index === true || children.length === 0) paths.add(full);
+      visit(children, full);
+    }
+  };
+  const tables = globalThis[Symbol.for('statebloom.route-tables')] ?? [];
+  for (const table of tables) visit(table, '');
+  return [...paths];
+})()`;
+
 /** Settles as `work` does, or rejects when it has not settled after `timeoutMs`. */
 async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T> {
   const deadline = Promise.withResolvers<never>();
@@ -781,11 +819,11 @@ async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T> {
 
 async function browser(
   root: string,
-  requested: boolean,
+  { browser: requested, json = false }: VerifyOptions,
   lookup: HelpLookup,
   timeoutMs: number
 ): Promise<RungResult> {
-  const rerun = 'npx --no statebloom-verify --browser';
+  const rerun = 'npx --no -- statebloom-verify --browser';
   if (!requested) {
     return skipped(
       'browser',
@@ -801,6 +839,7 @@ async function browser(
       {
         message: `--browser needs ${playwrightPath === undefined ? 'Playwright' : 'Vite'}, and it is not installed.`,
         fix: 'npm install -D @playwright/test vite, then npx --no playwright install chromium.',
+        toolFailed: true,
       },
     ]);
   }
@@ -810,11 +849,17 @@ async function browser(
   const chromium = playwright.chromium ?? playwright.default?.chromium;
   if (chromium === undefined) {
     return rung('browser', rerun, [
-      { message: `${playwrightPath} exports no chromium.`, fix: 'Install @playwright/test.' },
+      {
+        message: `${playwrightPath} exports no chromium.`,
+        fix: 'Install @playwright/test.',
+        toolFailed: true,
+      },
     ]);
   }
+  const hasSnapshot = json && resolveOptional('@statebloom/view/dev') !== undefined;
   const server = await vite.createServer({
     root,
+    ...(hasSnapshot ? { plugins: [measureRenders()] } : {}),
     clearScreen: false,
     logLevel: 'error',
     server: { host: '127.0.0.1', port: 0 },
@@ -822,6 +867,8 @@ async function browser(
   const findings: Finding[] = [];
   const notes: string[] = [];
   const notExercised: string[] = [];
+  let handChecks: RungResult['handChecks'];
+  let snapshot: unknown;
   try {
     await server.listen();
     const url = server.resolvedUrls?.local[0];
@@ -834,12 +881,26 @@ async function browser(
         {
           message: `Chromium did not start: ${String(error).split('\n')[0] ?? ''}`,
           fix: 'npx --no playwright install chromium',
+          toolFailed: true,
         },
       ]);
     }
-    const checkPage = async (): Promise<void> => {
+    const axePath = resolveOptional('axe-core/axe.min.js');
+    const axe = axePath === undefined ? undefined : readFileSync(axePath, 'utf8');
+    if (axe === undefined) {
+      notExercised.push(
+        'browser: axe-core is not installed, so the page was not scanned (npm install -D axe-core)'
+      );
+    }
+    const { origin, pathname: base } = new URL(url);
+    const addressOf = (path: string): string =>
+      `${origin}${path.startsWith(base) ? path : `${base.replace(/\/$/, '')}${path}`}`;
+
+    /** Loads the page at `path`, checks what it logs and scans it. Returns the app's routes. */
+    const checkPage = async (path: string): Promise<readonly string[]> => {
       const page = await instance.newPage();
       const entries: ConsoleEntry[] = [];
+      const on = path === base ? '' : `${path}: `;
       page.on('console', (message) => {
         const type = message.type();
         if (type === 'error' || type === 'warning') {
@@ -848,33 +909,91 @@ async function browser(
       });
       page.on('pageerror', (error) => {
         findings.push({
-          message: `uncaught in the browser: ${error.message}`,
+          message: `${on}uncaught in the browser: ${error.message}`,
           fix: 'Catch or remove the cause of this error; it escaped while the page ran.',
         });
       });
-      await page.goto(url, { waitUntil: 'load' });
+      await page.goto(addressOf(path), { waitUntil: 'load' });
       await page.waitForTimeout(BROWSER_SETTLE_MS);
       const fromConsole = consoleFindings(entries, lookup);
-      findings.push(...fromConsole.findings);
-      notes.push(...fromConsole.notes);
-      const axePath = resolveOptional('axe-core/axe.min.js');
-      if (axePath === undefined) {
-        notExercised.push(
-          'browser: axe-core is not installed, so the page was not scanned (npm install -D axe-core)'
-        );
-      } else {
+      const found = [...fromConsole.findings];
+      if (axe !== undefined) {
         // Evaluated, not added as a <script>: the page's Content-Security-Policy refuses an inline one.
-        await page.evaluate(`${readFileSync(axePath, 'utf8')}\n;undefined`);
-        findings.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
+        await page.evaluate(`${axe}\n;undefined`);
+        found.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
       }
+      findings.push(
+        ...found.map((finding) => ({ ...finding, message: `${on}${finding.message}` }))
+      );
+      notes.push(...fromConsole.notes.map((note) => `${on}${note}`));
+      const routes = await page.evaluate<readonly string[]>(ROUTES_IN_PAGE);
+      if (hasSnapshot && path === base) {
+        try {
+          snapshot = await page.evaluate(snapshotInPage(base));
+        } catch (error) {
+          notes.push(`no snapshot of the page: ${String(error).split('\n')[0] ?? ''}`);
+        }
+      }
+      await page.close();
+      return routes;
+    };
+
+    /** A new page for the interaction checks. It has the storage and cookies of nobody, and what it presses
+     * can read from the server and not write to it. */
+    const openForKeys = async (path: string): Promise<InteractionPage> => {
+      const page = await instance.newPage({ reducedMotion: 'reduce' });
+      await page.route('**/*', (route) =>
+        ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+          ? route.continue()
+          : route.abort()
+      );
+      await page.goto(addressOf(path), { waitUntil: 'load' });
+      await page.waitForTimeout(BROWSER_SETTLE_MS);
+      return page;
+    };
+
+    const checkApp = async (): Promise<void> => {
+      // Leaves time to finish the check that runs then, within `timeoutMs`.
+      const deadline = Date.now() + timeoutMs * 0.7;
+      const routes = await checkPage(base);
+      const fixed = routes.filter((path) => !/[:*]/.test(path));
+      const others = fixed.filter((path) => addressOf(path) !== addressOf(base));
+      const skippedRoutes = routes.filter((path) => /[:*]/.test(path));
+      const skippedOverlays: string[] = [];
+      let walked = true;
+      for (const path of [base, ...others]) {
+        if (Date.now() > deadline) {
+          skippedRoutes.push(path);
+          continue;
+        }
+        if (path !== base) await checkPage(path);
+        const result = await exercisePage({ axe, deadline, open: () => openForKeys(path), path });
+        findings.push(...result.findings);
+        notes.push(...result.notes);
+        skippedOverlays.push(...result.skipped);
+        walked &&= result.walked;
+      }
+      walked &&= !skippedRoutes.includes(base);
+      if (skippedRoutes.length > 0) {
+        notExercised.push(
+          `browser: ${skippedRoutes.join(', ')} not visited; a path with a parameter needs a value, and the others ran out of time`
+        );
+      }
+      notExercised.push(...skippedOverlays.map((item) => `browser: ${item}`));
+      handChecks = handChecksAfter({
+        hasRoutes: routes.length > 0,
+        overlays: skippedOverlays.length === 0 && skippedRoutes.length === 0,
+        walked,
+      });
     };
     try {
-      await within(timeoutMs, checkPage());
+      await within(timeoutMs, checkApp());
     } catch (error) {
       // A page that loops forever never answers; closing the browser below ends it.
       findings.push({
         message: `the page could not be checked: ${String(error).split('\n')[0] ?? ''}`,
         fix: 'Open the dev server in a browser; the page must finish loading and stay responsive.',
+        toolFailed: true,
       });
     } finally {
       await instance.close();
@@ -882,7 +1001,11 @@ async function browser(
   } finally {
     await server.close();
   }
-  return rung('browser', rerun, findings, { notes, notExercised });
+  return {
+    ...rung('browser', rerun, findings, { notes, notExercised }),
+    ...(handChecks === undefined ? {} : { handChecks }),
+    ...(snapshot === undefined ? {} : { snapshot }),
+  };
 }
 
 /** Runs the ladder against `options.root` and prints the report. Returns the exit code. */
@@ -910,7 +1033,7 @@ export async function runVerify(options: VerifyOptions, io: VerifyIo): Promise<n
       },
     ],
     ['a11y', () => a11y(root, bootReport, timeoutMs)],
-    ['browser', () => browser(root, options.browser, lookup, timeoutMs)],
+    ['browser', () => browser(root, options, lookup, timeoutMs)],
   ];
   const results: RungResult[] = [];
   let failed = false;
@@ -931,18 +1054,20 @@ export async function runVerify(options: VerifyOptions, io: VerifyIo): Promise<n
     results.push(result);
     failed = result.status === 'fail';
   }
-  for (const line of formatReport(results)) io.out(line);
+  if (options.json === true) io.out(JSON.stringify(toVerifyDocument(results), null, 2));
+  else for (const line of formatReport(results)) io.out(line);
   return failed ? 1 : 0;
 }
 
 /** The `bin` entry point: argv without the node and script paths. */
 export async function runVerifyCli(argv: readonly string[]): Promise<number> {
+  const print = process.stdout.write.bind(process.stdout);
   const io: VerifyIo = {
     err: (line) => {
       process.stderr.write(`${line}\n`);
     },
     out: (line) => {
-      process.stdout.write(`${line}\n`);
+      print(`${line}\n`);
     },
   };
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -955,5 +1080,7 @@ export async function runVerifyCli(argv: readonly string[]): Promise<number> {
     for (const line of USAGE) io.err(line);
     return 2;
   }
+  // The browser rung loads the app's Vite config into this process, and a plugin may print.
+  if (options.json === true) process.stdout.write = process.stderr.write.bind(process.stderr);
   return runVerify(options, io);
 }

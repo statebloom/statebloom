@@ -45,6 +45,8 @@ export interface NodeRef {
 export interface NodeInspection extends NodeRef {
   /** How many changes were recorded. */
   readonly changeCount: number;
+  /** For a signal without a `name`: where it was created, as `/src/cart.ts:12`. */
+  readonly createdAt: string | undefined;
   /** What currently reads this node. A computed nothing observes has none. */
   readonly dependents: readonly NodeRef[];
   /** False for an effect, and for a computed that has not evaluated yet. */
@@ -80,21 +82,50 @@ export interface ComputedProbe<T> {
   readonly compute: () => T;
 }
 
+/** A signal that was written since an effect ran, for {@link NodeRegistry.watchRun}. */
+export interface WrittenSignal {
+  /** The signal holds the value of a consumed context: the name of its key, if that has one. */
+  readonly context: { readonly name: string | undefined } | undefined;
+  /** Where the signal was created, as `/src/cart.ts:12`; `undefined` when the engine does not say. */
+  readonly createdAt: string | undefined;
+  readonly id: number;
+  readonly name: string | undefined;
+}
+
 export interface NodeRegistry {
   /** Make `view` (a `readonly()` wrapper) resolve to the node `target` resolves to. */
   alias(view: object, target: object): void;
   computedProbe<T>(fn: () => T): ComputedProbe<T>;
+  /** The writes until now have reached every effect: forget them. */
+  flushed(): void;
   inspect(handle: object): NodeInspection | undefined;
+  /** Whether the node of `handle` was disposed. `undefined` for a handle that has none. */
+  isDisposed(handle: object): boolean | undefined;
   /** Live nodes that were given a name, in creation order. */
   named(): NodeRef[];
+  /** Ids of the signals that the node of `handle` reads, directly or through computeds. */
+  readSignals(handle: object): ReadonlySet<number>;
+  /** Say that the signal `handle` holds the value of the context `key`. */
+  setContext(handle: object, key: unknown): void;
   /** `listener` runs after a recorded change. Not per-write: only writes that changed a value. */
   subscribe(listener: () => void): () => void;
   trackEffect(handle: object, node: GraphNode): void;
   trackSignal(handle: SignalHandle, node: GraphNode): void;
+  /**
+   * Remember that `node`, an effect, runs now. Call the result before its next run, while it still has the
+   * sources of this one (in a cleanup): the signals written in between that it reads (`read`), and all of them.
+   */
+  watchRun(node: GraphNode): () => {
+    readonly all: readonly WrittenSignal[];
+    readonly read: readonly WrittenSignal[];
+  };
 }
 
 interface Entry {
   changeCount: number;
+  context: WrittenSignal['context'];
+  /** An unnamed signal only: made when it was created, for its stack. */
+  readonly created: Error | undefined;
   readonly id: number;
   readonly kind: NodeKind;
   lastChange: NodeChange | undefined;
@@ -102,6 +133,31 @@ interface Entry {
   peek: (() => unknown) | undefined;
   /** Computed only: attribute the latest evaluation to a change or discard it. */
   settle: (() => void) | undefined;
+}
+
+/** `/src/cart.ts:12` from the stack of the signal's creation: the first frame outside this package, or, when
+ * all are in one directory, as in a bundle, the caller of `signal()`. */
+export function creationSite(stack: string | undefined): string | undefined {
+  const frames = [
+    ...(stack ?? '').matchAll(/(?:^|[\s(@])((?:\w+:\/\/[^/\s]*)?\/[^\s()]*?):(\d+):\d+\)?$/gm),
+  ].map(([, url = '', line = '']) => {
+    const file = url.replace(/[?#].*$/, '');
+    return { directory: file.slice(0, file.lastIndexOf('/')), file, line };
+  });
+  // The registry and `signal()` itself are the first two.
+  const own = new Set(frames.slice(0, 2).map(({ file }) => file));
+  const frame =
+    frames.find(({ directory }) => directory !== frames[0]!.directory) ??
+    frames.find(({ file }) => !own.has(file)) ??
+    frames[2];
+  return frame && `${frame.file.replace(/^\w+:\/\/[^/]*/, '')}:${frame.line}`;
+}
+
+/** A name for the key of a context: any value may be one. */
+function contextName(key: unknown): string | undefined {
+  if (typeof key === 'string') return key;
+  if (typeof key === 'symbol') return key.description;
+  return typeof key === 'function' && key.name !== '' ? key.name : undefined;
 }
 
 export function createNodeRegistry(): NodeRegistry {
@@ -113,6 +169,26 @@ export function createNodeRegistry(): NodeRegistry {
   const collected = new FinalizationRegistry<WeakRef<Entry>>((ref) => namedEntries.delete(ref));
   const listeners = new Set<() => void>();
   let nextId = 1;
+  // The signals written since the effects last ran, each with its version from before and the number of its
+  // last write. A write that changed nothing stays in, and its version tells.
+  const written = new Map<Entry, { before: number | undefined; order: number }>();
+  let writes = 0;
+
+  const describe = (entry: Entry): WrittenSignal => ({
+    context: entry.context,
+    createdAt: creationSite(entry.created?.stack),
+    id: entry.id,
+    name: entry.node.name,
+  });
+
+  /** The signals below `node`. */
+  const signalsOf = (node: GraphNode, seen = new Set<GraphNode>()): Entry[] =>
+    Array.from(node.sources ?? []).flatMap((source) => {
+      if (seen.has(source)) return [];
+      seen.add(source);
+      const entry = byNode.get(source);
+      return entry?.kind === 'signal' ? [entry] : signalsOf(source, seen);
+    });
 
   const notify = (): void => {
     for (const listener of Array.from(listeners)) listener();
@@ -157,6 +233,7 @@ export function createNodeRegistry(): NodeRegistry {
       dependents: refsOf(entry.node.observers),
       lastChange: entry.lastChange,
       changeCount: entry.changeCount,
+      createdAt: creationSite(entry.created?.stack),
     };
   };
 
@@ -168,6 +245,8 @@ export function createNodeRegistry(): NodeRegistry {
       peek: undefined,
       lastChange: undefined,
       changeCount: 0,
+      context: undefined,
+      created: kind === 'signal' && node.name === undefined ? new Error('created') : undefined,
       settle: undefined,
     };
     byNode.set(node, entry);
@@ -187,6 +266,8 @@ export function createNodeRegistry(): NodeRegistry {
       const original = handle.set as (next: unknown) => void;
       handle.set = (next: never): void => {
         const before = node.version;
+        // Before the write, which runs the effects.
+        written.set(entry, { before: written.get(entry)?.before ?? before, order: ++writes });
         try {
           original(next);
         } finally {
@@ -234,6 +315,34 @@ export function createNodeRegistry(): NodeRegistry {
       register('effect', handle, node);
     },
 
+    flushed() {
+      written.clear();
+    },
+
+    readSignals(handle) {
+      const entry = byHandle.get(handle);
+      return new Set(entry === undefined ? [] : signalsOf(entry.node).map(({ id }) => id));
+    },
+
+    setContext(handle, key) {
+      const entry = byHandle.get(handle);
+      if (entry !== undefined) entry.context = { name: contextName(key) };
+    },
+
+    watchRun(node) {
+      const start = writes;
+      return () => {
+        const since = [...written]
+          .filter(([entry, { before, order }]) => order > start && entry.node.version !== before)
+          .map(([entry]) => entry);
+        const sources = new Set(signalsOf(node));
+        return {
+          all: since.map(describe),
+          read: since.filter((entry) => sources.has(entry)).map(describe),
+        };
+      };
+    },
+
     alias(view, target) {
       const entry = byHandle.get(target);
       if (entry !== undefined) byHandle.set(view, entry);
@@ -242,6 +351,11 @@ export function createNodeRegistry(): NodeRegistry {
     inspect(handle) {
       const entry = byHandle.get(handle);
       return entry === undefined ? undefined : snapshot(entry);
+    },
+
+    isDisposed(handle) {
+      const entry = byHandle.get(handle);
+      return entry && entry.node.disposed === true;
     },
 
     named() {

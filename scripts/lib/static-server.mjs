@@ -1,4 +1,4 @@
-// Serves a built site directory (site/dist) from 127.0.0.1 for the browser checks of the docs site.
+// Serves a directory of built files from 127.0.0.1 for the scripts that check it in a browser.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
@@ -8,6 +8,7 @@ const CONTENT_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -16,7 +17,11 @@ const CONTENT_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-/** Listens on a free port; `policy`, when given, is sent as the Content-Security-Policy. */
+/**
+ * Listens on a free port; `policy`, when given, is sent as the Content-Security-Policy.
+ *
+ * @returns {Promise<import('node:http').Server>}
+ */
 export function startStaticServer(root, policy) {
   const server = createServer(async (req, res) => {
     try {
@@ -45,8 +50,10 @@ export function startStaticServer(root, policy) {
 }
 
 export function stopStaticServer(server) {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
-    server.closeAllConnections();
-  });
+  return /** @type {Promise<void>} */ (
+    new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    })
+  );
 }

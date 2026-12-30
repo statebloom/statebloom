@@ -11,10 +11,11 @@ import type {} from '../dist/callout.js';
 import type {} from '../dist/card.js';
 import type {} from '../dist/checkbox-group.js';
 import type {} from '../dist/checkbox.js';
+import type {} from '../dist/conflict-notice.js';
 import type {} from '../dist/data-list.js';
 import type {} from '../dist/date-picker.js';
-import type {} from '../dist/emptyState.js';
-import type {} from '../dist/errorState.js';
+import type {} from '../dist/empty-state.js';
+import type {} from '../dist/error-state.js';
 import type {} from '../dist/file-input.js';
 import type {} from '../dist/forms/declarative-form-element.js';
 import type {} from '../dist/input.js';
@@ -34,8 +35,9 @@ import type {} from '../dist/sync-status.js';
 import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
-import type { ErrorStateActionDetail } from '../dist/errorState.js';
+import type { ErrorStateActionDetail } from '../dist/error-state.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
+import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
 type Listener<E, Ev extends Event> = (event: Ev & { readonly currentTarget: E }) => void;
 type Tag<K extends keyof HTMLElementTagNameMap, Own> = Own &
@@ -533,6 +535,51 @@ export interface SolidUiElements {
       'bool:defer-hydration'?: boolean | undefined;
       'on:input'?: Listener<HTMLElementTagNameMap['sb-checkbox-group'], InputEvent> | undefined;
       'on:change'?: Listener<HTMLElementTagNameMap['sb-checkbox-group'], Event> | undefined;
+    }
+  >;
+  'sb-conflict-notice': Tag<
+    'sb-conflict-notice',
+    {
+      /** Classes for the root the element renders. */
+      'root-class'?: HTMLElementTagNameMap['sb-conflict-notice']['rootClass'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'test-id'?: HTMLElementTagNameMap['sb-conflict-notice']['testId'] | undefined;
+      /** Every conflict to list, in order. */
+      'conflicts'?: HTMLElementTagNameMap['sb-conflict-notice']['conflicts'] | undefined;
+      /** The store calls behind the buttons. */
+      'store'?: HTMLElementTagNameMap['sb-conflict-notice']['store'] | undefined;
+      /** What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete. */
+      'describe'?: HTMLElementTagNameMap['sb-conflict-notice']['describe'] | undefined;
+      /** Overrides the built-in text for this element. */
+      'messages'?: HTMLElementTagNameMap['sb-conflict-notice']['messages'] | undefined;
+      /** Every conflict to list, in order. */
+      'prop:conflicts'?: HTMLElementTagNameMap['sb-conflict-notice']['conflicts'] | undefined;
+      /** The store calls behind the buttons. */
+      'prop:store'?: HTMLElementTagNameMap['sb-conflict-notice']['store'] | undefined;
+      /** Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared. */
+      'prop:keepMine'?: HTMLElementTagNameMap['sb-conflict-notice']['keepMine'] | undefined;
+      /** What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete. */
+      'prop:describe'?: HTMLElementTagNameMap['sb-conflict-notice']['describe'] | undefined;
+      /** The name of a field, in the user's terms. Default: the name in the data. */
+      'prop:fieldLabel'?: HTMLElementTagNameMap['sb-conflict-notice']['fieldLabel'] | undefined;
+      /** Shows a value that is no text, for example a date or a list. */
+      'prop:formatValue'?: HTMLElementTagNameMap['sb-conflict-notice']['formatValue'] | undefined;
+      /** Where focus goes when the last conflict is settled: usually the control the change came from. */
+      'prop:returnFocus'?: HTMLElementTagNameMap['sb-conflict-notice']['returnFocus'] | undefined;
+      /** Overrides the built-in text for this element. */
+      'prop:messages'?: HTMLElementTagNameMap['sb-conflict-notice']['messages'] | undefined;
+      /** Classes for the root the element renders. */
+      'prop:rootClass'?: HTMLElementTagNameMap['sb-conflict-notice']['rootClass'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'prop:testId'?: HTMLElementTagNameMap['sb-conflict-notice']['testId'] | undefined;
+      /** Classes for the root the element renders. */
+      'attr:root-class'?: string | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'attr:test-id'?: string | undefined;
+      /** Keeps the element inactive until the attribute is removed. */
+      'attr:defer-hydration'?: '' | undefined;
+      /** Keeps the element inactive until the attribute is removed. */
+      'bool:defer-hydration'?: boolean | undefined;
     }
   >;
   'sb-data-list': Tag<
@@ -2100,8 +2147,7 @@ export interface SolidUiElements {
       'attr:defer-hydration'?: '' | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'bool:defer-hydration'?: boolean | undefined;
-      'on:input'?: Listener<HTMLElementTagNameMap['sb-tabs'], InputEvent> | undefined;
-      'on:change'?: Listener<HTMLElementTagNameMap['sb-tabs'], Event> | undefined;
+      'on:tab-change'?: Listener<HTMLElementTagNameMap['sb-tabs'], CustomEvent<TabsTabChangeDetail>> | undefined;
     }
   >;
   'sb-textarea': Tag<

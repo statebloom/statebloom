@@ -49,6 +49,7 @@ import { CompoundHostElement } from './compound-host-element.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -315,33 +316,18 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     this.syncForm();
   }
 
-  /** Registered radios in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered radios in DOM order. */
   #orderedItems(): RadioItemHandle[] {
-    return [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#items);
   }
 
   #enabledItems(): RadioItemHandle[] {
     return this.#orderedItems().filter((item) => !item.disabled());
   }
 
-  /** The registered handle whose element is `node`, or `undefined` when `node` is not one of ours
-   * (or not an element at all — e.g. `document.activeElement` is `null` before any focus). A node
-   * inside a radio (a label span, an icon) resolves to that radio; a node in an editable control
-   * nested in a radio does not, because the control owns its keys. */
+  /** The radio that `node` is in; see {@link itemContaining}. */
   #itemAt(node: EventTarget | null): RadioItemHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const item of this.#items) {
-      if (item.element.contains(target)) {
-        return isInsideEditableControl(target, item.element) ? undefined : item;
-      }
-    }
-    return undefined;
+    return itemContaining(this.#items, node);
   }
 
   #recomputeTabStop(): void {

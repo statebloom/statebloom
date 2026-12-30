@@ -4,8 +4,8 @@
 // It reads what an adopter reads: the README files, the pages of the docs site with their titles and
 // descriptions, the guides, llms.txt, the agent guide and skills, the scaffold's own pages, the
 // one-sentence definition of StateBloom, the descriptions and keywords of the packages, the titles and
-// summaries of the gallery sections, and the doc comments that become API pages. ADRs, DESIGN.md files
-// and CONTRIBUTING.md are for contributors and are left out.
+// summaries of the gallery sections, the accessibility conformance report, and the doc comments that
+// become API pages. ADRs, DESIGN.md files and CONTRIBUTING.md are for contributors and are left out.
 //
 // scripts/conformance/claims.mjs lists the claims, the wording that may make them and what each needs.
 //
@@ -25,6 +25,7 @@ import {
 import { claimsIn } from '../conformance/claims.mjs';
 import { readEvidence } from '../conformance/evidence.mjs';
 import { featureSection, readFeatureSources } from '../conformance/features.mjs';
+import { readReport, REPORT_HTML } from '../conformance/report.mjs';
 import { contrastCorpusOf, corpusOf, proseOf } from '../lib/statebloom-prose.mjs';
 import { listFiles, parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
@@ -60,7 +61,7 @@ function conformancePagesText(root, evidence) {
     columns: 'full',
     results: `${CONFORMANCE_ROUTE}#components`,
   });
-  const index = conformanceIndex(sections, items);
+  const index = conformanceIndex(sections, items, readReport(root)?.version);
   return proseOf(
     'conformance.md',
     [index, conformanceFeaturesPage(features), ...pages].join('\n\n')
@@ -78,6 +79,8 @@ function publishedText(root, file, evidence) {
   if (file.endsWith('.mjs') || file.startsWith('examples/gallery/')) {
     return stringsOf(text).join('\n\n');
   }
+  // The report without its style sheet and head, as a page has them.
+  if (file === REPORT_HTML) return proseOf('report.astro', text.replaceAll(BLOCK_TAGS, '\n\n$&'));
   if (!file.endsWith('.astro')) return proseOf(file, text);
   // A page's title and description are attributes, which proseOf drops with the tag.
   const attributes = [...text.matchAll(/\s(?:title|description)="([^"]*)"/g)].map(
@@ -106,7 +109,7 @@ function publishedFiles(root) {
   files.push(
     ...listFiles(root, ['packages'], (file) => /^packages\/[^/]+\/package\.json$/.test(file)),
     ...listFiles(root, ['examples/gallery/src/sections'], (file) => /(?<!\.test)\.ts$/.test(file)),
-    ...[NAV, CONFORMANCE_PAGES].filter((file) => existsSync(join(root, file)))
+    ...[NAV, CONFORMANCE_PAGES, REPORT_HTML].filter((file) => existsSync(join(root, file)))
   );
   return [...new Set(files)].toSorted();
 }
@@ -146,7 +149,11 @@ await runGuard('accessibility-claims', () => {
         continue;
       }
       const reasons = claims.flatMap(({ says, unsupported }) => {
-        const missing = unsupported(evidence, undefined, text);
+        const missing = /** @type {(...of: any[]) => any[]} */ (unsupported)(
+          evidence,
+          undefined,
+          text
+        );
         return missing.length === 0 ? [] : [`may say that ${says}: ${missing[0]}`];
       });
       if (reasons.length === 0) continue;

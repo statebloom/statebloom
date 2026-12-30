@@ -2,7 +2,7 @@
 '@statebloom/ui': minor
 ---
 
-New `rejectNotice()` and `syncStatus()` template primitives for a local-first store (#60).
+New `rejectNotice()` and `syncStatus()` template primitives for a data store (#60).
 `rejectNotice({ rejects, store, reapply, describe?, messages?, returnFocus? })` lists every write
 that did not go through in the application's words, never the audit label, each with Retry (for a
 refused write: `reapply`, then `acknowledgeReject`; for an `'unanswered'` one: `retryUnanswered`)

@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@statebloom/core": "workspace:*",
-    "@statebloom/local-first": "workspace:*",
+    "@statebloom/store": "workspace:*",
     "@statebloom/ui": "workspace:*",
     "@statebloom/view": "workspace:*"
   },

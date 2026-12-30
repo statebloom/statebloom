@@ -55,19 +55,19 @@ export const section: GallerySection = {
       ${SERIES.map(
         (series) =>
           html`<div class="sb-stack">
-            <h3 class="sb-heading text-sm text-text-muted">${series.title}</h3>
+            <h3 class="sb-heading sb:text-sm sb:text-text-muted">${series.title}</h3>
             ${sparkline({ color: series.color, data: series.data, label: series.description })}
-            <p class="mt-4 mb-4">${series.description}</p>
+            <p class="sb:mt-4 sb:mb-4">${series.description}</p>
           </div>`
       )}
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-sparkline
           color="var(--sb-accent-strong)"
           label="Sign-ups rose from 3 to 12 over seven days."
           .data=${[3, 4, 4, 6, 9, 8, 12]}
         ></sb-sparkline>
-        <p class="mt-4 mb-4">Sign-ups rose from 3 to 12 over seven days.</p>
+        <p class="sb:mt-4 sb:mb-4">Sign-ups rose from 3 to 12 over seven days.</p>
       </div>
     </div>`;
   },

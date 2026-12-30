@@ -1167,6 +1167,96 @@
           }
         },
         {
+          "name": "sb-conflict-notice",
+          "description": "Default tag registered by `defineConflictNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "conflicts",
+                "description": "Every conflict to list, in order.",
+                "type": "ReadonlyArray<ConflictNoticeConflict> | undefined"
+              },
+              {
+                "name": "store",
+                "description": "The store calls behind the buttons.",
+                "type": "ConflictNoticeStore | undefined"
+              },
+              {
+                "name": "keepMine",
+                "description": "Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared.",
+                "type": "((conflict: never) => unknown) | undefined"
+              },
+              {
+                "name": "describe",
+                "description": "What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete.",
+                "type": "((conflict: never) => string) | undefined"
+              },
+              {
+                "name": "fieldLabel",
+                "description": "The name of a field, in the user's terms. Default: the name in the data.",
+                "type": "((field: string, conflict: never) => string) | undefined"
+              },
+              {
+                "name": "formatValue",
+                "description": "Shows a value that is no text, for example a date or a list.",
+                "type": "| ((value: unknown, field: string, conflict: never) => unknown) | undefined"
+              },
+              {
+                "name": "returnFocus",
+                "description": "Where focus goes when the last conflict is settled: usually the control the change came from.",
+                "type": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ConflictNoticeMessages> | undefined"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-data-list",
           "description": "Default tag registered by `defineDataList()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
@@ -4949,14 +5039,9 @@
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The native event.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The native event.",
-                "type": "Event"
+                "name": "tab-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<TabsTabChangeDetail>"
               }
             ]
           }

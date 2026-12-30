@@ -2,7 +2,7 @@
 '@statebloom/boundaries': minor
 '@statebloom/core': minor
 '@statebloom/devtools': minor
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 '@statebloom/observe': minor
 '@statebloom/router': minor
 '@statebloom/testing': minor

@@ -65,6 +65,7 @@ export default defineConfig({
               'lit/static-html.js',
               'preact',
               'preact/hooks',
+              'preact/jsx-dev-runtime',
               'preact/test-utils',
               'solid-js/h',
             ],

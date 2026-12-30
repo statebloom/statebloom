@@ -1,7 +1,6 @@
 # statebloom-lint-preset
 
-The oxlint config, the ast-grep rule pack and the template check for StateBloom's view-layer authoring
-patterns, so the framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
+The oxlint config and the ast-grep rule pack for StateBloom's view-layer authoring patterns, so the framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
 reinvent the same checks locally.
 
 ## Why oxlint + ast-grep
@@ -11,8 +10,7 @@ directly: no ESLint flat-config translation layer and no second lint engine to k
 `ast-grep` (0.44.0+) is a single static binary with no Node runtime dependency, which matters for a
 preset that other, non-Node StateBloom consumers might one day want to run standalone.
 
-Most of this package is pure YAML (ast-grep rules), plain `.mjs` (the template check) and a `.jq` script,
-with no build step. The one
+Most of this package is pure YAML (ast-grep rules) and a `.jq` script, with no build step. The one
 exception is `oxlint/preset.ts` (oxlint config, `typescript/no-explicit-any`): oxlint's own TS/JS
 config loader can execute the raw `.ts` source directly via Node's native type-stripping when
 imported by relative path (as this repo's own root `oxlint.config.ts` does) — but Node refuses
@@ -25,70 +23,6 @@ So `oxlint/preset.ts` does have a `tsc` build (`dist/oxlint/preset.js` +
 `.ts` source directly, unaffected.
 
 The repo pins `ast-grep` as the root devDependency `@ast-grep/cli` (0.51.3 or later; it honours `// ast-grep-ignore`). `pnpm run` puts `node_modules/.bin` first on `PATH`, so the repo's scripts, and the justfile recipes that call them, use that pinned binary and never a system one.
-
-## Template check
-
-`statebloom-templates` checks what `tsc` does not look into: the markup of `` html`...` `` templates.
-
-```bash
-npx --no statebloom-templates         # reads ./tsconfig.json
-npx --no statebloom-templates -p app  # reads app/tsconfig.json
-```
-
-It reports an unknown tag, attribute, property or event, a value or an attribute text of the wrong type,
-a listener for another event type, and a tag whose declaring module the file does not import. An import
-that TypeScript erases does not count: `import type`, `export type … from` and, without
-`verbatimModuleSyntax`, an import or re-export whose names all carry `type`. A finding
-has the form `file(line,column): error <rule>: <message>`. The exit status is 0 without a finding, 1 with
-one, and 2 when the check could not run. It needs `typescript` 6 or later, `@ast-grep/cli` and
-`@statebloom/view` in the project. A comment with `statebloom-templates-ignore` on the line above a
-finding, or above its template, keeps the line.
-
-**How it works.** `templates/rewrite.mjs` turns each binding into a typed call, on the same line:
-`` html`<sb-button .label=${text}>` `` gets `$.property<'sb-button', 'label'>(text)` around the value.
-`templates/check.mjs` writes the result into a temporary copy of the project, runs the project's own
-`tsc` there, and maps each error back. The types are `TemplateChecks` in `@statebloom/view/element`
-(`packages/view/src/template-checks.ts`). They read `HTMLElementTagNameMap` and the declaration of each
-element, so there is no list of elements to keep.
-
-A name comes from the type of the element:
-
-- A `defineView` element and every element of the library declare their attributes and events.
-- Any other custom element has an attribute for each property it adds, in kebab case. For an attribute
-  without a property, add the member `templateSurface` with `AttributesWithoutProperty`, both from
-  `@statebloom/view/element`.
-- An event of another library goes on `HTMLElementEventMap`.
-
-**What it does not check.** The attribute text of a native element (`<button type="buton">`), the
-attributes of SVG and MathML, a value that only exists at run time, `.tsx` files, and a template whose
-tag function is not called `html`, `svg` or `mathml`. A path alias from `imports` in `package.json` turns
-the check for a missing import off for the files that reach it.
-
-**Why it is not `lit-analyzer`.** The scaffold used `lit-analyzer` and `ts-lit-plugin` before. Measured on
-2026-12-27 with `lit-analyzer` 2.0.3:
-
-- It cannot read a type that is derived from another one. It reported every declared attribute and
-  property of the library's elements, and of a component typed with `ElementOf<typeof View>`, as
-  unknown.
-- It loads the classic compiler API, which the `typescript` 7 package does not have. It held the scaffold
-  on TypeScript 6.
-- Its last release is from January 2024.
-
-These were considered in its place:
-
-- _Generated interfaces that `lit-analyzer` can read._ They would cover the library. A component
-  of the application would still need a copy written by hand in place of `ElementOf`. The other two
-  points stay.
-- _A check over the manifests, or more ast-grep rules._ Both see names and no types, and neither sees a
-  component of the application.
-- _A TypeScript 7 content mapper._ It would show findings in the editor. TypeScript 7.1 refuses one for
-  `.ts` files.
-- _`ts7-lit-analyzer`, a rewrite on the TypeScript 7 API._ It was not published on npm and had one
-  contributor. Look at it again when it has a release: it aims at an editor extension, which this check
-  does not have.
-
-What was lost with `ts-lit-plugin` is the finding in the editor while you type. The scaffold has a VS Code
-task that puts the findings into the Problems panel instead.
 
 ## Rules
 
@@ -229,13 +163,14 @@ mistake's stable `SB` code, names the fix, and links the page section for that c
 link come from `@statebloom/view`'s diagnostic registry (`diagnostic-registry.ts`), which lists each
 rule file among the code's sources.
 
-| Rule                  | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
-| --------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `bare-signal-read`    | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
-| `inert-key-attribute` | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
-| `signal-polling`      | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
-| `hand-built-overlay`  | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
-| `store-data-any-cast` | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
+| Rule                      | Code  | Severity | Reports                                                                                                       | Fix                                                                       |
+| ------------------------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `bare-signal-read`        | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                              |
+| `inert-key-attribute`     | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
+| `signal-polling`          | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
+| `effect-without-disposer` | SB215 | warning  | an `effect(…)` in `state` of `defineView` whose result is thrown away                                         | `host.addDisposer(effect(…))`, or a controller                            |
+| `hand-built-overlay`      | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
+| `store-data-any-cast`     | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
 
 **Errors and warnings.** A rule is an error when a match is wrong every time it occurs (a bare signal
 renders the function, a `key=` reconciles nothing, the store read already has a type). It is a
@@ -244,22 +179,44 @@ an overlay the library primitives cannot express. `ast-grep scan` fails on an er
 warning without failing. To keep a flagged line, put `// ast-grep-ignore: <rule-id>` on the line
 above it (ast-grep 0.51 honors it; the scaffold pins `@ast-grep/cli` ^0.51.3).
 
+**Fixes.** `ast-grep scan --update-all` applies the `fix:` of a rule, which only a rule whose
+rewrite is the same for every match has: `bare-signal-read` turns `${count}` into `${count()}`. The
+others keep their message, since the rewrite needs a judgement:
+
+| Rule                                                 | Why it has no fix                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `inert-key-attribute`                                | `keyedRepeat` needs the list and a key function, which the attribute does not give   |
+| `signal-polling`                                     | an effect or a `computed()`, depending on what the timer does                        |
+| `effect-without-disposer`                            | `host.addDisposer()` or a controller, and `state` may have no `host` in reach        |
+| `hand-built-overlay`                                 | which primitive fits depends on the overlay                                          |
+| `store-data-any-cast`                                | the type to give the store, or a parser, is the application's                        |
+| `mount-host-compose`                                 | the function has to be written around `MountHost`                                    |
+| `no-bare-custom-element-define`, `.tsx`              | the call to use and its import depend on the file                                    |
+| `custom-element-registration`, `.tsx`                | a marker for the duplicate check, and no mistake by itself                           |
+| `click-on-non-interactive`                           | a `<button>`, a link or a role with keys, depending on what the element does         |
+| `event-handler-attribute`                            | `@click=` fits a function, and the value may be a string of code                     |
+| `unmarked-markup-binding`, `unmarked-script-address` | adding `trustedHtml()` or `trustedUrl()` says the value is safe, which only you know |
+| `unsafe-directive-import`                            | the markup has to be written as a template, or its value checked                     |
+
 **What ast-grep can and cannot see.** ast-grep has no types and does not parse the markup inside a
 template, so each rule trades some reach for precision:
 
 - `bare-signal-read` proves a name is a signal from its initializer: a variable declared from
   `signal()` or `computed()` in an enclosing scope, or a `defineView` `state` member. A signal that
-  arrives as a prop, an import or a store field is left to the runtime check
+  arrives as a prop, an import or a store field is left to `statebloom-template-check`
+  (`@statebloom/template-check`), which has the types, and to the runtime check
   (`SignalStringifiedError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
-  which pass the signal on purpose. The one false positive left, also of `signal-polling`, is a
-  shadowed name: a parameter or variable that is no signal and reuses the name of a signal declared in
-  a scope that encloses it.
+  which pass the signal on purpose. A parameter or variable that reuses the name of a signal declared
+  further out is skipped, so that the fix never rewrites it. `signal-polling` still reports such a
+  shadowed name, its one false positive of this kind.
 - `inert-key-attribute` and `hand-built-overlay` match the template's literal text pieces
   (`string_fragment`) with a regex, and only inside an open tag: `key` for the first, `role`,
   `aria-modal` and `popover` for the second. The same text inside a quoted attribute value is a false
   positive.
 - `signal-polling` inspects only a callback written inline; `setInterval(tick, 1000)` is not read.
   A callback that writes the signal it reads (a clock) is a timer and no poll, so it does not fire.
+- `effect-without-disposer` reads a `state` function written inside the `defineView()` call. It reports an effect
+  over the element's own signals too, which is harmless: it is collected with the element.
 - `store-data-any-cast` matches the store's read methods by name, so another object's `project()`
   matches too.
 

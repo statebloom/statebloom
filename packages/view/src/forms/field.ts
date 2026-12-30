@@ -11,6 +11,8 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 
+const helpClass = 'sb:text-xs sb:text-text-muted sb:last:my-0';
+
 export interface FieldOptions {
   /** Escape-hatch extra classes on the wrapper, appended after the primitive's own (§9). */
   readonly class?: string | undefined;
@@ -86,22 +88,21 @@ export function field(
   const errorId = error ? `${id}-error` : undefined;
 
   return html`
-    <div class=${cx('space-y-2', extra)}>
-      <label class="text-sm font-semibold text-app-fg" for=${id}>
+    <div class=${cx('sb:space-y-2', extra)}>
+      <label class="sb:text-sm sb:font-semibold sb:text-app-fg" for=${id}>
         ${label}${required ? html`<span aria-hidden="true"> *</span>` : nothing}
       </label>
       ${renderControl(binding)}
-      ${
-        help
-          ? html`<p class="text-xs text-text-muted last:my-0" id=${ifDefined(helpId)}>${help}</p>`
-          : nothing
-      }
+      ${help ? html`<p class=${helpClass} id=${ifDefined(helpId)}>${help}</p>` : nothing}
       ${
         error
           ? // The description is a hidden copy: VoiceOver leaves out one that is an alert (#454). It
             // comes first, so the visible message stays the last child.
             html`<span hidden id=${ifDefined(errorId)}>${error}</span>
-              <p class="text-xs font-medium text-destructive-soft-text last:my-0" role="alert">
+              <p
+                class="sb:text-xs sb:font-medium sb:text-destructive-soft-text sb:last:my-0"
+                role="alert"
+              >
                 ${error}
               </p>`
           : nothing

@@ -36,6 +36,7 @@ import { isTestFile, lineOf, listFiles, parseOptions, rootFrom, runGuard } from 
 const ROOTS = ['packages/view/src', 'packages/ui/src'];
 /** Files whose text is for the developer: checks, diagnostics and the help command. */
 const DEVELOPER_TEXT = [
+  'packages/ui/src/stylesheet-check.ts',
   'packages/view/src/declared-element-checks.ts',
   'packages/view/src/define-unregistered-element-check.ts',
   'packages/view/src/define-view-callback-collision-check.ts',
@@ -46,6 +47,7 @@ const DEVELOPER_TEXT = [
   'packages/view/src/help-cli.ts',
   'packages/view/src/name-check.ts',
   'packages/view/src/script-sinks.ts',
+  'packages/view/src/shortcut-check.ts',
   'packages/view/src/signal-stringify-check.ts',
   'packages/view/src/strict-read-check.ts',
 ];
@@ -221,7 +223,8 @@ function findText(sf) {
       return;
     }
     if (ts.isClassDeclaration(node)) {
-      const base = node.heritageClauses?.[0]?.types[0]?.expression?.getText(sf) ?? '';
+      const base =
+        /** @type {any} */ (node.heritageClauses?.[0]?.types[0])?.expression?.getText(sf) ?? '';
       if (/Error$/.test(base)) return;
     }
     if (ts.isNewExpression(node) && /Error$/.test(node.expression.getText(sf))) return;
@@ -296,7 +299,8 @@ function markersOf(sf) {
     const own = text.slice(lineStart, match.index).trim() === '';
     // A comment on a line of its own covers what follows it and any further comments.
     const after = own
-      ? match.index + /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/.exec(text.slice(match.index))[0].length
+      ? match.index +
+        /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/.exec(text.slice(match.index))?.[0].length
       : lineStart;
     return {
       end: own ? after : match.index,

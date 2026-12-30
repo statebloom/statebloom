@@ -36,13 +36,13 @@
 // `pkill -f` pattern match.
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
-import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { constants as osConstants, tmpdir } from 'node:os';
-import { dirname, extname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit } from './lib/run.mjs';
+import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -50,36 +50,6 @@ const repoRoot = join(__dirname, '..');
 
 const UI_PACKAGE_DIR = join(repoRoot, 'packages/ui');
 const ISLAND_HTML_SRC = join(repoRoot, 'examples/statebloom-island/index.html');
-
-const CONTENT_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-/** Run a command, streaming its output live; throw on non-zero exit. */
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout (still printing it); throw on non-zero exit. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
 
 /** `@statebloom/ui...` is @statebloom/ui and every workspace package it depends on, built in order. */
 function buildPackages() {
@@ -205,7 +175,7 @@ async function collectClosure(rootDir, rootManifest, reachedPackages) {
   const found = new Map();
   const queue = [{ fromDir: rootDir, manifest: rootManifest }];
   while (queue.length > 0) {
-    const { fromDir, manifest } = queue.shift();
+    const { fromDir, manifest } = /** @type {(typeof queue)[number]} */ (queue.shift());
     const optionalPeers = new Set(
       Object.entries(manifest.peerDependenciesMeta ?? {})
         .filter(([, meta]) => meta?.optional)
@@ -299,30 +269,6 @@ function addExportsMapEntries(importMapImports, specifier, manifest, urlPrefix) 
 }
 
 /**
- * Maps each `@statebloom/ui/<module>` specifier the page's own module script imports to the file
- * the manifest's `./*` pattern resolves it to. `addExportsMapEntries` skips patterns: an import map
- * cannot express one (a trailing-slash entry cannot append `.js`), and mapping every module a
- * pattern covers would list files the page never loads.
- */
-function addPagePatternEntries(importMapImports, html, specifier, manifest, urlPrefix) {
-  for (const [, imported] of html.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) {
-    if (!imported.startsWith(`${specifier}/`) || imported in importMapImports) continue;
-    const subpath = `./${imported.slice(specifier.length + 1)}`;
-    for (const [pattern, target] of Object.entries(manifest.exports ?? {})) {
-      const [prefix, suffix, ...rest] = pattern.split('*');
-      if (suffix === undefined || rest.length > 0) continue;
-      if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
-      const resolved = resolveConditionalExportTarget(target);
-      if (!resolved) continue;
-      const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-      const file = resolved.replaceAll('*', () => match).replace(/^\.\//, '');
-      importMapImports[imported] = `${urlPrefix}${file}`;
-      break;
-    }
-  }
-}
-
-/**
  * The shipped page's own import map is replaced before the page runs, so nothing else would notice
  * it going stale. Its keys must be exactly `@statebloom/ui` and the closure's package names, and
  * a difference fails naming each specifier to add or remove. The one other key it may hold is
@@ -405,13 +351,6 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
     throw new Error(`${ISLAND_HTML_SRC} has no <script type="importmap"> block to rewrite`);
   }
   assertShippedImportMapMatchesClosure(JSON.parse(importMapMatch[1]).imports, closure);
-  addPagePatternEntries(
-    importMapImports,
-    originalHtml,
-    '@statebloom/ui',
-    uiManifest,
-    '/ui-package/package/'
-  );
   const rewrittenHtml = originalHtml.replace(
     importMapMatch[0],
     `<script type="importmap">${JSON.stringify({ imports: importMapImports })}</script>`
@@ -435,36 +374,6 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
   await writeFile(join(serverRoot, 'index.html'), rewrittenHtmlWithLocalStyles, 'utf8');
 
   return { serverRoot, uiRoot };
-}
-
-/** Starts a plain static file server over `serverRoot` on an OS-assigned free port. */
-function startStaticServer(serverRoot) {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((req, res) => {
-      (async () => {
-        try {
-          const url = new URL(req.url ?? '/', 'http://localhost');
-          const requestPath = url.pathname === '/' ? '/index.html' : url.pathname;
-          const filePath = join(serverRoot, decodeURIComponent(requestPath));
-          const body = await readFile(filePath);
-          const contentType = CONTENT_TYPES[extname(filePath)] ?? 'application/octet-stream';
-          res.writeHead(200, { 'Content-Type': contentType });
-          res.end(body);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('not found');
-        }
-      })();
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => (error ? reject(error) : resolvePromise()));
-  });
 }
 
 /**
@@ -604,12 +513,16 @@ async function runBrowserCheck(baseUrl) {
 
     // 4. The plain form validates the empty required field and submits both fields once.
     await page.fill(nameSelector, '');
-    const emptyIsValid = await page.$eval('#profile', (form) => form.checkValidity());
+    const emptyIsValid = await page.$eval('#profile', (form) =>
+      /** @type {HTMLFormElement} */ (form).checkValidity()
+    );
     if (emptyIsValid) throw new Error('expected the empty required name to make the form invalid');
     await page.fill(nameSelector, INITIAL_VALUE);
     const entries = await page.$eval('#profile', (form) =>
       // oxlint-disable-next-line no-undef -- see comment above
-      new URLSearchParams(new FormData(form)).toString()
+      new URLSearchParams(
+        /** @type {any} */ (new FormData(/** @type {HTMLFormElement} */ (form)))
+      ).toString()
     );
     const expected = new URLSearchParams({
       email: 'ada@example',
@@ -656,7 +569,9 @@ async function main() {
     });
   }
 
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   try {
     failedStep = 'build';

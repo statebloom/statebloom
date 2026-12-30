@@ -12,6 +12,7 @@ import type {
   UpdateScheduler,
 } from './reactive-controller.js';
 import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
+import type { RenderCause } from './render-cause.js';
 import type { ViewShadow } from './shadow.js';
 import type { AttributeName, TemplateSurface } from './template-checks.js';
 
@@ -518,6 +519,8 @@ export interface DefineViewInstrumentationTarget {
   readonly name: string;
   peekInput(name: string): InspectionValue;
   peekState(name: string): InspectionValue;
+  /** Why the instance rendered last: read it in `hostUpdated`. */
+  renderCauses(): readonly RenderCause[];
 }
 
 /**
@@ -636,6 +639,18 @@ export interface DefineViewOptions<
    * common shape). Omit for a component with no outward event contract.
    */
   events?: E;
+  /**
+   * What the element renders while it cannot render its template: `fallback: () => html`<p>Not available</p>``.
+   * Used when `template()` or `state()` throws, or a controller during an update. The error then stays in
+   * the element, with or without this option: it is reported in the console (SB107) and to
+   * `onRenderError()`, the write that caused the update returns, and the other elements update. Without a
+   * `fallback` the element renders nothing.
+   *
+   * The next change of a signal that the template read tries the template again. After a `state()` that threw,
+   * a change of an input or a new connect runs `state()` again. The function gets the error and the inputs,
+   * and no state, which may not exist. It should not depend on the data that failed.
+   */
+  fallback?: (error: unknown, inputs: InputAccessors<P, R>) => Renderable;
   /**
    * Make the element a form control: `formAssociated: formValue({ default: '' })`, with `formValue`
    * from `@statebloom/view/forms`. The element then submits, resets and validates with its `<form>`

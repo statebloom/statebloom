@@ -57,10 +57,10 @@ missing map does not change the public API.
   exception text goes in `cause`, which the summary drops.
 - **`TraceEvent` (`TraceOk | TraceErr`), `TraceErr`, `TraceOk`** — the discriminated trace-event
   union (`ok: true | false`) `instrument`/`traced` emit to a `TraceSink`. Re-exported through
-  `@statebloom/local-first`'s own public `index.ts`
+  `@statebloom/store`'s own public `index.ts`
   (`export type { TraceErr, TraceEvent, TraceOk } from '@statebloom/observe';`,
-  `packages/local-first/src/index.ts`) — a kernel consumer can import these three types from
-  `@statebloom/local-first` directly without depending on `@statebloom/observe` itself.
+  `packages/store/src/index.ts`) — a kernel consumer can import these three types from
+  `@statebloom/store` directly without depending on `@statebloom/observe` itself.
 - **`criticalPath(events, traceId): CriticalPath | undefined`**, also `TraceBuffer.criticalPath(traceId)`
   (`CriticalPath`, `CriticalPathStep`) — the spans on the longest dependency chain of one trace, with each span's
   own `selfMs`, its `queuedMs` wait, and its `share` of `totalMs`; time with no covering span is reported as
@@ -106,7 +106,7 @@ missing map does not change the public API.
   saturation (wait time, maximum and mean ops waiting) and errors by kind per resource, where a
   resource is a set of boundary labels. `src/resource.ts` defines utilization, saturation and
   errors for a resource. Only spans recorded with `enqueuedAt` carry a wait; in
-  `@statebloom/local-first`, `withTracing` records one for the store worker's request queue and the
+  `@statebloom/store`, `withTracing` records one for the store worker's request queue and the
   write-path coordinator for the intent queue. Work still waiting has no span, so a resource's gauge
   samples add `queueLength` (its latest value at the window's end) and `maxQueueLength`.
 - **`recordGauge(boundary, op, value, sink, options?)`** — one sample of a gauge, such as a queue's
@@ -131,10 +131,10 @@ missing map does not change the public API.
 ## Role in the five-unit publish closure
 
 `@statebloom/observe` is one of the five units of the v0.1 publish closure, alongside `@statebloom/core`,
-`@statebloom/boundaries`, `@statebloom/view`, and `@statebloom/local-first`.
-`@statebloom/local-first` uses `redact` at runtime (`src/inspect.ts`) and re-exports this package's
+`@statebloom/boundaries`, `@statebloom/view`, and `@statebloom/store`.
+`@statebloom/store` uses `redact` at runtime (`src/inspect.ts`) and re-exports this package's
 trace types publicly (see above), so `@statebloom/observe` must be an independently npm-resolvable
-package — inlining it into `@statebloom/local-first` would duplicate its code for anyone who also
+package — inlining it into `@statebloom/store` would duplicate its code for anyone who also
 depends on it directly. It is deliberately small and dependency-light: no heavy
 transitive deps, so pulling it in costs an adopter almost nothing.
 
@@ -156,7 +156,7 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
 ## What this package does _not_ do
 
 - **No transport of trace events anywhere.** `TraceSink` is a plain callback the consumer supplies
-  (e.g. `@statebloom/local-first`'s dev inspector, or `createTraceBuffer`'s in-memory ring buffer),
+  (e.g. `@statebloom/store`'s dev inspector, or `createTraceBuffer`'s in-memory ring buffer),
   and `createTraceAggregator`'s `export` hands batches to a consumer callback — this package never
   logs, persists, or ships an event over the network itself.
 - **No configurable allowlist or denylist by field name.** `redact()` strips every string
@@ -177,6 +177,6 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
 Pre-publish. Version `0.1.0` and `private: true`; it is not published to any npm registry under any
 name.
 Exercised by the `src/*.test.ts` files beside each module. It is consumed by
-`@statebloom/local-first`'s `src/inspect.ts`, and the shape has not been
+`@statebloom/store`'s `src/inspect.ts`, and the shape has not been
 through a public breaking-change cycle. Treat every export as subject to change without a
 deprecation window until the package is actually published under `@statebloom/*`.

@@ -160,6 +160,9 @@ measureBudget('render-list', 50, () => renderList(rows));
 // Report overruns without throwing, for every gate or for one.
 setBudgetMode('lenient');
 measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onReport: log });`;
+const tailwindEntry = `@import '@statebloom/ui/variants.css';
+@source '../node_modules/@statebloom/ui/dist';
+@source '../node_modules/@statebloom/view/dist';`;
 ---
 <DocsLayout
   title="Diagnostics"
@@ -338,9 +341,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     A <code>defineView</code> element re-renders when its signals change and drives its reactive controllers. After each update it lets controllers run their <code>hostUpdated()</code> hook, and a
     controller that requests another update there is drained in the same turn. When that drain
-    still has not settled after the iteration cap, StateBloom throws a <code>DefineViewFlushLoopError</code> from the
-    update: there is no defined way to recover from a synchronous loop that never stops, so it fails
-    loudly instead of freezing the tab. The cause is almost always a controller that calls
+    still has not settled after the iteration cap, the update fails with a
+    <code>DefineViewFlushLoopError</code> instead of freezing the tab. The element
+    <a href="#render-error-contained">contains the error</a> and shows its fallback. The cause is almost always a controller that calls
     <code>requestUpdate()</code> unconditionally, so every update causes the next one.
   </p>
   <CodeBlock lang="ts" code={flushLoop} />
@@ -376,6 +379,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     (see <a href="/content-projection/">content projection</a>). The mount function needs a working callback.
   </p>
 
+  <h3 id="render-error-contained"><span id="SB107"></span>Render error contained in its element <code class="diag-code">{codeOf('render-error-contained')}</code></h3>
+
+  <p>
+    <code>template()</code> or <code>state()</code> of a <code>defineView</code> element threw, or a controller
+    during an update. The element shows its <code>fallback</code>, or nothing, and the write that caused the
+    update returned as usual. The message names the tag, and the error follows it with its stack. Every build
+    reports it, production included, and so does <code>onRenderError()</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> correct what threw, or handle the data the template cannot show, such as a missing
+    value. Give the component a <a href="/defining-components/#errors"><code>fallback</code></a> for what the
+    user sees until the next change of what the template read.
+  </p>
+
   <h2 id="signals-and-templates">Signals and templates</h2>
 
   <h3 id="bare-signal-read"><span id="SB201"></span>Bare signal read in a template interpolation <code class="diag-code">{codeOf('bare-signal-read')}</code></h3>
@@ -384,7 +401,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     A StateBloom signal is a callable reactive cell: <code>count()</code> reads its value (and
     subscribes when read inside an <a href="/glossary/#effect">effect</a> or <a href="/glossary/#computed">computed</a>), and <code>count.set(v)</code> writes it. If
     you are used to React, Vue or Svelte, you may write <code>{'${count}'}</code> in an
-    <code>html</code> template. That inserts the signal function without reading its value, and TypeScript does not
+    <code>html</code> template. That inserts the signal function without reading its value, and <code>tsc</code> does not
     report it, because a template interpolation accepts almost any type.
   </p>
   <CodeBlock lang="ts" code={bareSignal} />
@@ -403,7 +420,10 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     The lint rule <code>bare-signal-read</code> (error) reports the same mistake before the code runs,
     when the interpolated name is declared from <code>signal()</code> or <code>computed()</code> in an
     enclosing scope or in a <code>defineView</code> <code>state</code> object. A signal that reaches
-    the template any other way is left to the runtime check.
+    the template any other way, such as an import or a prop, is reported by
+    <code>statebloom-template-check</code>, which reads the types: see
+    <a href="/editor-support/">Editor support</a>. A project created with <code>create-statebloom</code>
+    runs both in <code>npm run lint</code>.
   </p>
 
   <h3 id="inert-key-attribute"><span id="SB202"></span>Inert <code>key=</code> attribute in an <code>html</code> template <code class="diag-code">{codeOf('inert-key-attribute')}</code></h3>
@@ -467,8 +487,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     Signals, computeds and effects form a graph that StateBloom settles in order. A
     <code>ReactiveCycleError</code> means a reaction touched itself while it was running: an
     <code>effect()</code> that writes a signal it also reads, a <code>computed()</code> that reads
-    itself (directly, or through other computeds), a <code>reducerSignal</code> whose reducer
-    dispatches from inside its own <code>apply()</code>, or two effects that keep writing each other's
+    itself (directly, or through other computeds), or two effects that keep writing each other's
     inputs so the graph is still unsettled after 10,000 rounds. The graph has no defined result for any
     of these, so it throws instead of running once silently or overflowing the stack. The error is
     thrown in every build.
@@ -615,6 +634,24 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <strong>Fix:</strong> write such data with <code>createFrameWriter()</code> from
     <code>@statebloom/view/async</code>, or put writes that are one change in <code>batch()</code>.
     <a href="/signals/#once-per-frame">Data that arrives on its own</a> compares the two.
+  </p>
+
+  <h3 id="effect-outlives-element"><span id="SB215"></span>Effect that outlives its element <code class="diag-code">{codeOf('effect-outlives-element')}</code></h3>
+
+  <p>
+    <code>state()</code> runs once for an element and owns nothing, so an <code>effect()</code> created there runs
+    until its stop function is called. When it reads a signal that lives longer than the element, such as a
+    shared store, each element that was created and removed leaves one more effect that runs on every write.
+    Development builds report it once per component, when an element is removed and an effect of its
+    <code>state()</code> still runs. The lint rule <code>effect-without-disposer</code> (warning) reports an
+    <code>effect(…)</code> in <code>state</code> whose result is thrown away.
+  </p>
+  <p>
+    <strong>Fix:</strong> register it with the element, <code>host.addDisposer(effect(…))</code>. For work that has
+    to start again when the element comes back, start it in a
+    <a href="/controllers/">controller</a>'s <code>hostConnected</code> and stop it in
+    <code>hostDisconnected</code>. An effect that should go on on purpose is created inside
+    <code>unowned()</code>, and neither check reports it.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>
@@ -982,12 +1019,47 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   </p>
   <CodeBlock lang="ts" code={pinnedColumns} />
 
+  <h3 id="shortcut-setup"><span id="SB414"></span>Shortcut that cannot work <code class="diag-code">{codeOf('shortcut-setup')}</code></h3>
+
+  <p>
+    <code>bindShortcuts()</code> got a shortcut that never runs. Its <code>keys</code> cannot be read, or another
+    shortcut of the same scope answers first. That is one with the same keys, on one platform at least, or one
+    whose keys begin a sequence: with <code>g</code> and <code>g i</code>, pressing G runs the first. Development
+    builds report each case once.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the keys as in <a href="/shortcuts/#keys"><code>mod+shift+k</code>, <code>g i</code>
+    or <code>?</code></a>, give one of the two other keys, or give one the <code>scope</code> of an element.
+  </p>
+
+  <h3 id="missing-stylesheet"><span id="SB415"></span>Stylesheet of the components is missing <code class="diag-code">{codeOf('missing-stylesheet')}</code></h3>
+
+  <p>
+    Components of <code>@statebloom/ui</code> are on the page, and their styles are not, so they show as bare
+    controls. Development builds check this once per page, after it has loaded. The message says which part is
+    missing. Only a browser can tell: <code>npm run verify -- --browser</code> fails on it, and the steps that run in
+    happy-dom say nothing.
+  </p>
+  <p>
+    <strong>Fix, without Tailwind:</strong> load <code>@statebloom/ui/styles.css</code>, with an import or a
+    <code>&lt;link&gt;</code>.
+  </p>
+  <p>
+    <strong>Fix, with Tailwind:</strong> Tailwind does not read <code>node_modules</code>, so its CSS file needs
+    these three lines. The paths start at that file:
+  </p>
+  <CodeBlock lang="css" code={tailwindEntry} />
+  <p>
+    <strong>Styles of your own:</strong> if your application styles the elements itself, switch the check off in
+    its stylesheet with <code>{':root { --sb-styles: own }'}</code>.
+  </p>
+
   <h2 id="store-data">Store data</h2>
 
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>
 
   <p>
-    A <code>@statebloom/local-first</code> store is generic over its value type, so
+    A <code>@statebloom/store</code> store is generic over its value type, so
     <code>store.project(id)</code> is already typed. Casting a read to <code>any</code>, or assigning
     it to a variable typed <code>any</code>, turns off every check after it, which is where a renamed
     or dropped field would have been caught. The lint rule <code>store-data-any-cast</code> (error)

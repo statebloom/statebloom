@@ -27,10 +27,8 @@ const path = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url
 /** A font name that would end its declaration and the rule if it could. */
 const FONT = `Brand"'; } </style>`;
 
-/** Built from pieces: Tailwind reads this file when it builds styles.css, and would add the classes. */
-const CLASSES = ['bg', 'text', 'rounded'].map(
-  (kind, i) => `${kind}-${['accent-strong', 'accent-contrast', 'control'][i]}`
-);
+/** Classes of a primary button, which both stylesheets have. */
+const CLASSES = ['sb:bg-accent-strong', 'sb:text-accent-contrast', 'sb:rounded-control'];
 
 const source = (rel: string): string => JSON.stringify(path(rel));
 
@@ -105,6 +103,7 @@ beforeAll(async () => {
       join(project, 'app.css'),
       [
         "@import 'tailwindcss' source(none);",
+        "@import '@statebloom/ui/variants.css';",
         "@import '@statebloom/ui/tokens.css';",
         "@import './theme.css';",
         "@import '@statebloom/ui/layout.css' layer(components);",

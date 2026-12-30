@@ -32,8 +32,8 @@
 // plugin's injected code assumes". The manifest range is therefore limited to the three forms a
 // pinned StateBloom peer uses (`^x.y.z`, `~x.y.z`, `x.y.z`), evaluated with semver's own caret,
 // tilde and prerelease rules. Anything else is a bug in this package's manifest and throws.
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const OWN_MANIFEST_PATH = fileURLToPath(new URL('../package.json', import.meta.url));
@@ -268,6 +268,15 @@ function findRuntimePackageJsonPath(consumerRoot: string): string | null {
     if (parent === dir) return null; // reached the filesystem root — nothing found
     dir = parent;
   }
+}
+
+/** Whether the consumer's `@statebloom/view` is a link to a directory outside `node_modules`, as in a
+ * workspace. Vite serves such a package from its files and never bundles it unless told to. */
+export function isRuntimeLinked(consumerRoot: string): boolean {
+  const packageJsonPath = findRuntimePackageJsonPath(consumerRoot);
+  return (
+    packageJsonPath !== null && !realpathSync(packageJsonPath).split(sep).includes('node_modules')
+  );
 }
 
 /** Read and validate the `version` field out of a `package.json` file, without trusting its shape

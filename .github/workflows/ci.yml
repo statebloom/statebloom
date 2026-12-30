@@ -13,7 +13,7 @@
 # as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine, two
 # for Firefox; a pull request that changes only documentation skips it. The two macOS jobs run on a
 # pull request only when it can change what they find, since hosted macOS runners are scarce, and so do
-# the tests of packages/local-first, which take most of the unit tests' time.
+# the tests of packages/store, which take most of the unit tests' time.
 name: CI
 
 on:
@@ -45,12 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run check:generated
       - name: Committed generated files are unchanged
         run: git diff --exit-code
@@ -59,7 +54,7 @@ jobs:
     # Builds and packs every publishable package, runs publint and attw on the tarballs, checks the
     # bundled docs and manifests, and installs the closure into a clean project. Then the bundle-size
     # budget (check:size-budget) bundles each entry point, or single export, budgeted in the
-    # size-budget.json of packages/view, packages/ui and packages/local-first and fails when one's
+    # size-budget.json of packages/view, packages/ui and packages/store and fails when one's
     # minified gzip size is over its budget, or its budget is more than 10% above it. `pack:check`
     # builds these packages in place (`prepack`), so their `dist/` survives for it; no Playwright
     # engine is needed. A failure names the entry over budget or what it could not measure. Remedy:
@@ -71,12 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run pack:check
       - run: pnpm run check:size-budget
 
@@ -94,9 +84,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
+          install: none
       - run: node scripts/check-statebloom-prose.mjs
 
   guards:
@@ -133,14 +123,10 @@ jobs:
             echo "::error::Commits without a Signed-off-by line (run: git rebase --signoff $BASE): $missing"
             exit 1
           fi
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run fmt:check
       - run: pnpm run lint
+      - run: pnpm run check:types:scripts
       - run: pnpm run check:baseline-expiries
       - run: pnpm run check:baseline-usage
       - run: pnpm run check:audit
@@ -157,6 +143,8 @@ jobs:
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
+      - run: pnpm run check:agent-guidance
+      - run: pnpm run check:removed-exports
       # On a pull request, the update records of its base commit must be unchanged too.
       - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
         env:
@@ -168,7 +156,7 @@ jobs:
       - run: pnpm run test:guards
 
   unit-tests-packages:
-    # `pnpm test` without packages/local-first, which has the next job: builds every package, then runs
+    # `pnpm test` without packages/store, which has the next job: builds every package, then runs
     # the test script of every other package and example. The filter names the one that is left out, so
     # a new package is tested here without a change. The test scripts include the
     # `*.browser.test.ts` files, which drive Chromium, Firefox and WebKit through Playwright (a
@@ -192,26 +180,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       # Usually 30s, but a slow Ubuntu mirror has taken 22 minutes of the job's 30, which were then up in
       # the middle of the tests, as if one hung. Past this limit too little is left for the tests, and the
       # step that fails is the slow one.
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
         timeout-minutes: 18
       - run: pnpm run build
-      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/local-first' run test
+      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/store' run test
 
-  unit-tests-local-first:
-    # The tests of packages/local-first, with the same settings as the job above. A pull request skips
+  unit-tests-store:
+    # The tests of packages/store, with the same settings as the job above. A pull request skips
     # it when the `changes` job says that no changed file can affect them.
-    name: Unit tests of local-first
+    name: Unit tests of store
     needs: changes
-    if: ${{ needs.changes.outputs.local_first == 'true' }}
+    if: ${{ needs.changes.outputs.store_tests == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -221,25 +204,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm --filter '@statebloom/local-first...' run build
-      - run: pnpm --filter @statebloom/local-first run test
+      - run: pnpm --filter '@statebloom/store...' run build
+      - run: pnpm --filter @statebloom/store run test
 
   unit-tests:
     # The one check the repository's ruleset requires for the unit tests, by this name. As in
     # `browser-conformance`, `always()` runs it after a failure too, since a skipped required check
-    # counts as passing. It passes when every job it needs passed; only the local-first job may be
+    # counts as passing. It passes when every job it needs passed; only the store job may be
     # skipped instead, and only when the `changes` job said that nothing affects it. When a job with
     # unit tests is added, add it to `needs`. scripts/statebloom-guards/unit-tests-required.test.ts
     # holds these jobs to that.
     name: Unit tests
-    needs: [changes, unit-tests-packages, unit-tests-local-first]
+    needs: [changes, unit-tests-packages, unit-tests-store]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -250,11 +228,11 @@ jobs:
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '
-            .changes.outputs.local_first as $local_first
+            .changes.outputs.store_tests as $store_tests
             | to_entries
             | all(.value.result == "success"
-                or ($local_first == "false" and .value.result == "skipped"
-                    and .key == "unit-tests-local-first"))
+                or ($store_tests == "false" and .value.result == "skipped"
+                    and .key == "unit-tests-store"))
           ' > /dev/null
 
   docs-build:
@@ -272,12 +250,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run build:site
       - run: pnpm run check:docs-site-build-output
       # The built site and gallery, for the docs-site and macos-webkit jobs.
@@ -318,12 +291,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docs-site-and-gallery
@@ -331,6 +299,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
+      - run: pnpm run check:docs-playground
       - run: pnpm run check:audit:site
 
   browser-checks:
@@ -381,17 +350,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:native-upgrade
       - run: pnpm run check:element-conformance
       - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop
+      # Next and Astro pages; check:framework-interop has built the packages they load.
+      - run: pnpm run check:ssr-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
       - run: pnpm run check:benchmark-counts
@@ -401,7 +367,7 @@ jobs:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when
     # every changed file is documentation; `webkit` and `webkit_gallery`, which the macOS jobs read,
     # are true only for component, gallery, browser-test or CI code, and `webkit` for the docs site's
-    # code too; `local_first` is false when no changed file is in packages/local-first, in a workspace
+    # code too; `store_tests` is false when no changed file is in packages/store, in a workspace
     # package it depends on, or in setup the packages share. A path nobody listed there counts. A change
     # set the script cannot read, and every other event, runs everything.
     name: What changed
@@ -411,15 +377,15 @@ jobs:
       gallery: ${{ steps.scope.outputs.gallery }}
       webkit: ${{ steps.scope.outputs.webkit }}
       webkit_gallery: ${{ steps.scope.outputs.webkit_gallery }}
-      local_first: ${{ steps.scope.outputs.local_first }}
+      store_tests: ${{ steps.scope.outputs.store_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
+          install: none
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
@@ -429,7 +395,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
           else
-            printf '%s\n' gallery=true webkit=true webkit_gallery=true local_first=true >> "$GITHUB_OUTPUT"
+            printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true >> "$GITHUB_OUTPUT"
           fi
 
   gallery:
@@ -474,12 +440,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - env:
           THEMES: ${{ matrix.themes }}
@@ -506,9 +467,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
+          install: none
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: gallery-report-*
@@ -529,12 +490,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
       - run: pnpm run smoke:create-statebloom
@@ -587,12 +543,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docs-site-and-gallery
@@ -623,12 +574,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docs-site-and-gallery
@@ -668,12 +614,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
           node-version: '22.18'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # The smoke script builds only the packages it packs, in its own order; @statebloom/view's
       # type-check needs @statebloom/testing's build output, which the other jobs get from earlier

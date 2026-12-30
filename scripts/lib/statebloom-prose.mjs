@@ -145,7 +145,7 @@ function docCommentsOf(text) {
     if (token === '`' || (token === '}' && open.at(-1) === 0)) {
       if (token === '}') open.pop();
       TEMPLATE_CHUNK.lastIndex = TS_TOKEN.lastIndex;
-      if (TEMPLATE_CHUNK.exec(text)[1] === '${') open.push(0);
+      if (TEMPLATE_CHUNK.exec(text)?.[1] === '${') open.push(0);
       TS_TOKEN.lastIndex = TEMPLATE_CHUNK.lastIndex;
     } else if (token === '{' || token === '}') {
       if (open.length > 0) open[open.length - 1] += token === '{' ? 1 : -1;
@@ -174,6 +174,7 @@ export function proseOf(path, text) {
     out = maskCodeBlocks(out);
   } else {
     // Fenced code blocks, line by line (an unclosed fence runs to the end of the file).
+    /** @type {string | null} */
     let fence = null;
     out = out
       .split('\n')

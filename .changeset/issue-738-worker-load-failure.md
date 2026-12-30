@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
 `createStore` and `createOptimisticStore` now reject at once when the worker's script fails to load or

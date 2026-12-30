@@ -5,6 +5,7 @@ import {
   batchedWrites,
   derived,
   FilterPanel,
+  followsOneSignal,
   pricesOncePerFrame,
   readAndWrite,
   ticker,
@@ -66,6 +67,19 @@ describe('the Signals page samples', () => {
     expect(set).toHaveBeenCalledTimes(1);
     expect(clear).toHaveBeenCalledWith(set.mock.results[0]?.value);
     expect(seconds()).toBe(0);
+  });
+
+  it('follows only the signal read outside untrack()', () => {
+    const seen: Array<[string, number]> = [];
+    const { limit, query, stop } = followsOneSignal((text, max) => seen.push([text, max]));
+    limit.set(50);
+    expect(seen).toEqual([['', 20]]);
+    query.set('ada');
+    expect(seen).toEqual([
+      ['', 20],
+      ['ada', 50],
+    ]);
+    stop();
   });
 
   it('keeps one signal per key of fromObject, each updating its own binding', () => {

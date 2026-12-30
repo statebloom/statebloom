@@ -57,8 +57,8 @@ export const section: GallerySection = {
 
     // The browser check opens each menu from its area with a right-click
     // (`data-gallery-open="contextmenu"`), and the second also from its button.
-    return html`<div class="sb-stack w-full max-w-sm">
-      <h3 class="sb-heading text-sm text-text-muted">
+    return html`<div class="sb-stack sb:w-full sb:max-w-sm">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Right-click the area, or focus it and press Enter or Shift+F10
       </h3>
       <sb-context-menu>
@@ -88,7 +88,7 @@ export const section: GallerySection = {
           </button>
         </div>
       </sb-context-menu>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         An area with its own controls and a menu button
       </h3>
       <sb-context-menu>
@@ -97,7 +97,7 @@ export const section: GallerySection = {
           data-gallery-open="contextmenu"
           role="group"
           aria-label="Budget.xlsx"
-          class=${contextMenuTriggerClass({ class: 'flex-wrap justify-between gap-3' })}
+          class=${contextMenuTriggerClass({ class: 'sb:flex-wrap sb:justify-between sb:gap-3' })}
         >
           <span>Budget.xlsx</span>
           <button

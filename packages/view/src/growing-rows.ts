@@ -12,7 +12,7 @@
 //   - A `ResizeObserver` on the rendered rows and the header finds what changes later: content that arrives
 //     late, an open editor, the width, the font. The kept heights are dropped when the text is laid out
 //     differently.
-import { effect, on, signal, unowned } from './signals.js';
+import { effect, signal, unowned, untrack } from './signals.js';
 import { growingRows, type GrowingRows } from './vlist-growing-model.js';
 import { carryOffset, computeScrollAdjustment } from './vlist-layout.js';
 import {
@@ -198,7 +198,11 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
   // An effect, because rows that are assigned inside a `batch()` render when it ends. It was told after
   // them, so it runs after them.
   const renders = signal(0);
-  const stop = unowned(() => effect(on(renders, settle, { defer: true })));
+  const stop = unowned(() =>
+    effect(() => {
+      if (renders() > 0) untrack(settle);
+    })
+  );
 
   const renderLater = (): void => {
     frame ||= requestAnimationFrame(() => {

@@ -10,23 +10,23 @@
 //   - `pnpm smoke:create-statebloom` (scripts/create-statebloom-smoke.mjs), which then installs,
 //     builds, lints, tests and runs the project.
 // Packing is `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
-// `@statebloom/local-first` and `@statebloom/observe` to installable pinned versions.
-import { spawnSync } from 'node:child_process';
+// `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCapture, runInherit } from './run.mjs';
 import { VENDOR_PATH } from './vendor-view.mjs';
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // The internal packages the install of either project can reach: the declared @statebloom/* and
 // statebloom-lint-preset dependencies plus their workspace-internal dependencies
-// (@statebloom/boundaries and @statebloom/observe, through @statebloom/local-first and
+// (@statebloom/boundaries and @statebloom/observe, through @statebloom/store and
 // @statebloom/view). Build order matters:
 // each package's tsconfig `references` only its own upstream deps, and `build` is plain `tsc` (not
 // `tsc -b`), so a dependency's dist/ must exist before its dependents type-check against it. This
-// list is in topological order (core -> boundaries -> observe -> view -> local-first, router, ui);
+// list is in topological order (core -> boundaries -> observe -> view -> store, router, ui);
 // statebloom-lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
 // to dist/oxlint/preset.js; see the smoke header).
 // @statebloom/devtools is not listed: the template neither declares nor reaches it.
@@ -35,7 +35,7 @@ export const PACKAGES = [
   { name: '@statebloom/boundaries', build: true },
   { name: '@statebloom/observe', build: true },
   { name: '@statebloom/view', build: true },
-  { name: '@statebloom/local-first', build: true },
+  { name: '@statebloom/store', build: true },
   // @statebloom/router and @statebloom/ui: the application declares both, and the `--minimal` project
   // neither. They are packed and pinned for both, so that `pnpm add @statebloom/router` in a minimal
   // project made from a checkout installs it. Their only internal reference is a peer on
@@ -43,6 +43,10 @@ export const PACKAGES = [
   { name: '@statebloom/router', build: true },
   { name: '@statebloom/ui', build: true },
   { name: 'statebloom-lint-preset', build: true },
+  // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
+  { name: '@statebloom/template-check', build: false },
+  // @statebloom/mcp: the lookups for a coding agent, a devDependency.
+  { name: '@statebloom/mcp', build: true },
   // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
@@ -56,27 +60,6 @@ export const PACKAGES = [
   // monorepo.
   { name: '@statebloom/testing', build: true },
 ];
-
-/** Run a command, streaming its output live (for steps whose full output must be inspectable). */
-export function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-/** Run a command, capturing stdout (for steps whose output we need to parse) while still printing it. */
-function runCapture(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-  return result.stdout ?? '';
-}
 
 const CLI_PATH = join(repoRoot, 'packages/create-statebloom/bin/create-statebloom.mjs');
 const VENDOR_FILE = join(repoRoot, 'packages/create-statebloom/template', VENDOR_PATH);
@@ -99,9 +82,9 @@ export async function assertBuilt() {
       // not a package directory
     }
   }
-  const unbuilt = PACKAGES.filter(({ name }) => {
+  const unbuilt = PACKAGES.filter(({ build, name }) => {
     const dir = dirsByName.get(name);
-    return dir === undefined || !existsSync(join(dir, 'dist'));
+    return dir === undefined || (build && !existsSync(join(dir, 'dist')));
   }).map(({ name }) => name);
   if (!existsSync(CLI_PATH) || !existsSync(VENDOR_FILE)) unbuilt.push('create-statebloom');
   if (unbuilt.length > 0) {
@@ -147,7 +130,7 @@ export function scaffoldProject(projectDir, { minimal = false } = {}) {
  * Point the internal package names at the packed tarballs without touching the scaffold's
  * package.json. None of these packages is on a registry, so the install needs a redirect;
  * a pnpm `overrides` entry is one that only applies where the graph already asks for the name (the
- * template's own declarations, or @statebloom/local-first's and @statebloom/view's dependencies on
+ * template's own declarations, or @statebloom/store's and @statebloom/view's dependencies on
  * @statebloom/boundaries/@statebloom/observe/@statebloom/core). The layout is pinned to pnpm's
  * defaults explicitly (isolated, no shameful hoisting) so a user-level pnpm config cannot loosen it.
  * The values are JSON strings, which YAML reads verbatim. The lines are appended to the scaffold's
@@ -190,6 +173,10 @@ export function installInApp(projectDir, extraArgs = []) {
  * Pack, scaffold and pin: leaves `projectDir` ready for `pnpm install`. `onStep` is told which of
  * 'pack', 'scaffold' and 'pin-tarballs' is about to run, so the smoke can name the failing step.
  * Returns the packed tarballs; pass them as `tarballs` to make another project from the same packs.
+ *
+ * @param {string} projectDir
+ * @param {string} tarballDir
+ * @param {{ minimal?: boolean, onStep?: (step: string) => void, tarballs?: Record<string, string> }} [options]
  */
 export async function createLocalProject(
   projectDir,

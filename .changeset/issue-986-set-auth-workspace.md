@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** `StoreHandle.setAuth` refuses credentials whose `workspaceId` is not the store's (#986), as

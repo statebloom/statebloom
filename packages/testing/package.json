@@ -15,8 +15,9 @@
   "engines": {
     "node": "^22.18 || ^24 || >=26"
   },
-  "description": "StateBloom's adopter-facing component testing kit: registry-safe fresh tags, fixture mount/cleanup, connect/disconnect/reconnect lifecycle helpers, Tab-order and focus-containment checks for a page in a real browser, and an opt-in DOM-shims entry (@statebloom/testing/setup) for jsdom/happy-dom environment gaps. Dependency-free — no @statebloom/* runtime dependency and no bundled test-framework/assertion libraries — so it works with any custom element, under any test runner that exposes a global afterEach. Its statebloom-verify command checks an app in one ladder (typecheck, template diagnostics, lint, a DOM boot, accessibility, optionally Chromium) with the app's own tools.",
+  "description": "StateBloom's adopter-facing component testing kit: registry-safe fresh tags, fixture mount/cleanup, connect/disconnect/reconnect lifecycle helpers, Tab-order and focus-containment checks for a page in a real browser, and an opt-in DOM-shims entry (@statebloom/testing/setup) for jsdom/happy-dom environment gaps. Dependency-free — no @statebloom/* runtime dependency and no bundled test-framework/assertion libraries — so it works with any custom element, under any test runner that exposes a global afterEach. Its statebloom-verify command checks an app in one ladder (typecheck, template diagnostics, lint, a DOM boot, accessibility, optionally Chromium) with the app's own tools, and its statebloom-contract command reports how the attributes, properties and events of an app's elements changed since a git ref.",
   "bin": {
+    "statebloom-contract": "./bin/statebloom-contract.mjs",
     "statebloom-verify": "./bin/statebloom-verify.mjs"
   },
   "main": "./dist/index.js",
@@ -38,6 +39,7 @@
   "files": [
     "bin",
     "dist",
+    "lib",
     "README.md",
     "LICENSE",
     "NOTICE",

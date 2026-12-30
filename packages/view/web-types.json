@@ -70,14 +70,9 @@
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The value changes.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The value is committed.",
-                "type": "Event"
+                "name": "open-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<AccordionOpenChangeDetail>"
               }
             ]
           }
@@ -1238,20 +1233,15 @@
               },
               {
                 "name": "value",
-                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: a write from code reports neither `input` nor `change`; those come from the user's moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
+                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
                 "type": "number"
               }
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The value changes.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The value is committed.",
-                "type": "Event"
+                "name": "size-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<ResizableSizeChangeDetail>"
               }
             ]
           }

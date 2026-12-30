@@ -221,7 +221,8 @@ component page, add the section module and one `COMPONENT_MAP` entry.
 ## Conformance pages
 
 `npm run gen:conformance` (`scripts/gen-conformance-pages.mjs`) writes `src/pages/conformance/`
-(gitignored) from the records in `packages/ui/conformance/`: the index at `/conformance/`, and
+(gitignored) from the records in `packages/ui/conformance/`: the index at `/conformance/`, the
+accessibility conformance report at `/conformance/report/` once a release has one, and
 `/conformance/<id>/` for each gallery section, which its component page links to. The text is in
 `scripts/lib/conformance-pages.mjs`. What a page says was done, by whom and when is computed from the
 entries, so a new entry, a person's included, appears without a change to the site. The

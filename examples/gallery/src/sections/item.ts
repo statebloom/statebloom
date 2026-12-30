@@ -16,11 +16,11 @@ export const section: GallerySection = {
     defineItem(); // registers <sb-item>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Heading only</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Heading only</h3>
         ${item({ heading: 'Quarterly report' })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Media, heading and description</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Media, heading and description</h3>
         ${item({
           description: 'Owns the release checklist.',
           media: avatar({ initials: 'MO', size: 'sm' }),
@@ -28,7 +28,7 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">With actions</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">With actions</h3>
         ${item({
           actions: html`${badge({ tone: 'success' }, 'Active')}
           ${button({ size: 'sm', variant: 'outline' }, 'Edit')}`,
@@ -38,20 +38,22 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">A heading element, in a narrow container</h3>
-        <div class="w-full max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+          A heading element, in a narrow container
+        </h3>
+        <div class="sb:w-full sb:max-w-sm">
           ${item({
             actions: button({ size: 'sm', variant: 'ghost' }, 'Open'),
             description: 'A title that is long enough to be cut off by the available width.',
             media: avatar({ initials: 'CS', size: 'sm' }),
-            heading: html`<h4 class="font-semibold text-app-fg truncate">
+            heading: html`<h4 class="sb:font-semibold sb:text-app-fg gallery-truncate">
               Annual calibration summary for the northern facility
             </h4>`,
           })}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-item
           heading="Research team"
           description="Last updated yesterday."

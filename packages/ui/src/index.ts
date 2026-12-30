@@ -42,15 +42,17 @@ export * from './card.js';
 // header) and a container-query two-column reflow. No `tone` axis: it is pure structure, like
 // `item.ts`.
 export * from './data-list.js';
-export * from './emptyState.js';
-export * from './errorState.js';
+export * from './empty-state.js';
+export * from './error-state.js';
 // List-row primitive.
 export * from './item.js';
 export * from './pagination.js';
 export * from './progress.js';
-// Sync feedback for a local-first store: every write that did not go through, with Retry and
-// Discard (`rejectNotice`), and the one-line offline/saving/retrying state (`syncStatus`). Both take
-// plain data and callbacks, so they need no `@statebloom/local-first` import; see their file headers.
+// Sync feedback for a data store: every write that did not go through, with Retry and
+// Discard (`rejectNotice`), every write that lost against a newer version (`conflictNotice`), and the
+// one-line offline/saving/retrying state (`syncStatus`). They take plain data and callbacks, so they need
+// no `@statebloom/store` import; see their file headers.
+export * from './conflict-notice.js';
 export * from './reject-notice.js';
 export * from './sync-status.js';
 export * from './skeleton.js';

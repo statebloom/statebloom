@@ -335,8 +335,8 @@ template renders.
 
 `errorState()` and `breadcrumb()` report through one callback each, and their elements through one
 event, so the callback of a factory and the event of its element carry the same detail.
-`rejectNotice()`'s `reapply` and `store` are awaited and `describe` returns text; an event cannot
-replace either, so they are properties.
+`rejectNotice()`'s `reapply` and `store`, and `conflictNotice()`'s `keepMine` and `store`, are awaited and
+`describe` returns text; an event cannot replace either, so they are properties.
 
 The tabs and avatar elements hold state, so `tabs()` and `avatar()` return the tag.
 
@@ -526,7 +526,7 @@ a frame, which a hidden tab does not deliver.
 `AnimatePresenceController` is not used because it removes the element it animates, which here would
 be the inner `<dialog>` rather than the host node that has to leave.
 
-## errorState.ts
+## error-state.ts
 
 The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
 Retry: it is always `role="alert"`, and a callout never is.

@@ -32,6 +32,11 @@ export interface RouteObject<TDepKey extends string = string> {
   deps?: readonly TDepKey[];
   index?: boolean;
   layout?: MountLayout; // owned layout parent; child mounts into the returned outlet
+  /**
+   * A leaf whose view is loaded on demand, typically `() => import('./settings-page.js')`, a module
+   * that exports `mount`. {@link startRouter} waits for it before it mounts. Exclusive with `mount`.
+   */
+  lazy?: () => Promise<{ mount: (container: HTMLElement) => Dispose }>;
   mount?: (container: HTMLElement) => Dispose; // owned mount; mutually exclusive with `layout`
   /**
    * Optional runtime (Zod) validation for this route's params. Validated against the
@@ -352,6 +357,16 @@ function matchBranch<TDepKey extends string>(
 // table per router, and a table is not mutated after it is first matched against.
 const branchCache = new WeakMap<readonly RouteObject<never>[], RouteBranch<never>[]>();
 
+/**
+ * In development, keeps the route tables of the page in a set under a `Symbol.for` key on `globalThis`, where
+ * `statebloom-verify --browser` reads which pages there are to visit (`packages/testing/src/verify/cli.ts`).
+ */
+function noteRouteTable(routes: readonly RouteObject<never>[]): void {
+  const key = Symbol.for('statebloom.route-tables');
+  const scope = globalThis as { [key]?: Set<readonly RouteObject<never>[]> };
+  (scope[key] ??= new Set()).add(routes);
+}
+
 function branchesFor<TDepKey extends string>(
   routes: readonly RouteObject<TDepKey>[]
 ): RouteBranch<TDepKey>[] {
@@ -364,6 +379,13 @@ function branchesFor<TDepKey extends string>(
     );
   }
   branchCache.set(routes as readonly RouteObject<never>[], branches as RouteBranch<never>[]);
+  try {
+    // The bare expression is what a bundler replaces, so a production bundle drops the note.
+    if (process.env.NODE_ENV !== 'production')
+      noteRouteTable(routes as readonly RouteObject<never>[]);
+  } catch {
+    // No `process`: an unbundled page, which has no Vite dev server to verify.
+  }
   return branches;
 }
 

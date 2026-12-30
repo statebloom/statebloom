@@ -17,8 +17,14 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseSync, transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';
+import {
+  RESOLVED_SNAPSHOT_MODULE,
+  serveDevSnapshot,
+  SNAPSHOT_MODULE,
+  SNAPSHOT_MODULE_SOURCE,
+} from './dev-snapshot-endpoint.js';
 import { definesView, exportedState } from './exported-state.js';
-import { assertRuntimeCompatibility } from './runtime-compatibility.js';
+import { assertRuntimeCompatibility, isRuntimeLinked } from './runtime-compatibility.js';
 
 // Two named runtime helpers the injected code references — imported under reserved `__statebloom*` aliases
 // so they never collide with anything the authored module already imports from `@statebloom/view`.
@@ -149,12 +155,20 @@ export function statebloomDefineViewHmr(): Plugin {
     enforce: 'post',
     // Vite looks for dependencies in the source as it is written, where this import does not show. It
     // would find it at the first request, bundle again and reload the page, and a chunk the page was
-    // still loading would be gone.
-    config: () => ({ optimizeDeps: { include: ['@statebloom/view/dev'] } }),
+    // still loading would be gone. A linked `@statebloom/view` is served from its own files: a bundle of this
+    // entry would be a second runtime beside them, and the snapshot and the hot swap would act on that one.
+    config: ({ resolve, root = '.' }) =>
+      resolve?.preserveSymlinks !== true && isRuntimeLinked(path.resolve(root))
+        ? undefined
+        : { optimizeDeps: { include: ['@statebloom/view/dev'] } },
     configResolved(config) {
       assertRuntimeCompatibility(config.root);
       projectDir = findProjectDir(config.root);
     },
+    // Returned, so that it runs after Vite's own middlewares.
+    configureServer: (server) => () => serveDevSnapshot(server),
+    resolveId: (id) => (id === SNAPSHOT_MODULE ? RESOLVED_SNAPSHOT_MODULE : undefined),
+    load: (id) => (id === RESOLVED_SNAPSHOT_MODULE ? SNAPSHOT_MODULE_SOURCE : undefined),
     transform(code, id) {
       const wrapped = wrapModule(code, id, projectDir);
       if (wrapped !== null && wrapped.state.length > 0) stateful.set(id, wrapped.state);
@@ -162,7 +176,8 @@ export function statebloomDefineViewHmr(): Plugin {
       if (wrapped === null) return null;
       // `null` keeps the source map so far, which holds because no line moved; only the columns of the
       // first line do.
-      return { code: wrapped.code, map: null };
+      const snapshot = this.environment.name === 'client' ? `import '${SNAPSHOT_MODULE}'; ` : '';
+      return { code: `${snapshot}${wrapped.code}`, map: null };
     },
     // Leaving the accept footer out is not enough: when every importer accepts its own updates, Vite
     // would re-evaluate them and never reload, and whatever they handed on keeps the old instances.

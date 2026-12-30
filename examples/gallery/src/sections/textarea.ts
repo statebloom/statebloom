@@ -67,21 +67,21 @@ export const section: GallerySection = {
       <div class="sb-grid">
         ${FIELDS.map(
           ([title, options]) =>
-            html`<div class="sb-stack w-full max-w-sm">
-              <h3 class="sb-heading text-sm text-text-muted">${title}</h3>
+            html`<div class="sb-stack sb:w-full sb:max-w-sm">
+              <h3 class="sb-heading sb:text-sm sb:text-text-muted">${title}</h3>
               ${textarea(options)}
             </div>`
         )}
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Driven by a value, with its length</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Driven by a value, with its length</h3>
         ${live(() =>
           textarea({ label: 'Reply', onInput: (value) => text.set(value), value: text() })
         )}
         ${readout('Characters', () => String(text().length))}
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Your own field</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Your own field</h3>
         <sb-textarea hint="Only the team sees this.">
           <label>Internal note <textarea name="own-note" rows="3"></textarea></label>
         </sb-textarea>

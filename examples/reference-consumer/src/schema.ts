@@ -1,4 +1,4 @@
-import type { ClientSchema } from '@statebloom/local-first';
+import type { ClientSchema } from '@statebloom/store';
 // The reference consumer's own client DDL, handed to the kernel at boot (the schema is an injected
 // parameter, so the kernel carries no app tables). It holds the app's domain tables only: here a
 // single `bookmarks` table for a hypothetical bookmark manager ("Marks"), the non-task entity whose
@@ -7,7 +7,7 @@ import type { ClientSchema } from '@statebloom/local-first';
 // one.
 //
 // Formatted as blank-line-separated per-table blocks so the kernel loader splits it into small
-// execs (see splitSchemaBlocks / partitionSchemaDdl in @statebloom/local-first's schema-loader).
+// execs (see splitSchemaBlocks / partitionSchemaDdl in @statebloom/store's schema-loader).
 const REFERENCE_SCHEMA_SQL = `-- reference-consumer client schema
 
 CREATE TABLE bookmarks (

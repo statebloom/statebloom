@@ -357,6 +357,29 @@ describe('a grid of 5,000,000 rows', () => {
     expect(element.selection).toEqual([`t${rank}`]);
   });
 
+  // Each event of a click on a row, heard before the table hears it (#1018).
+  it.each(['pointermove', 'pointerdown', 'mousedown', 'pointerup'])(
+    'toggles the row that is clicked when its position is corrected at the %s',
+    async (type) => {
+      const element = await table();
+      const grid = gridOf(element);
+      await drift(grid);
+      await element.updateComplete;
+      const { scrollTop } = grid;
+      element.selection = { except: [] };
+      await element.updateComplete;
+      const correct = (): void => void vi.advanceTimersByTime(1000);
+      window.addEventListener(type, correct, { capture: true, once: true });
+      const rank = COUNT / 2 + 20;
+      await userEvent.click(page.elementLocator(rowOf(element, rank)), {
+        modifiers: ['ControlOrMeta'],
+      });
+      window.removeEventListener(type, correct, true);
+      expect(Math.abs(grid.scrollTop - scrollTop)).toBeGreaterThan(500);
+      expect(element.selection).toEqual({ except: [`t${rank}`], pending: [] });
+    }
+  );
+
   it('goes to a row at once in a container that scrolls smoothly', async () => {
     const element = await table();
     gridOf(element).style.scrollBehavior = 'smooth';

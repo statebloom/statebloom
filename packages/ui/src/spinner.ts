@@ -34,7 +34,7 @@ const spinnerText: MessageSource<SpinnerMessages> = /* @__PURE__ */ messageSourc
 
 /** What `<sb-spinner>` takes: its attributes and the shared options of `spinner()`. */
 export const spinnerDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   messages: spinnerText,
   props: {
     /** Text announced when the spinner appears, rendered inside its `role="status"` node as visually
@@ -61,12 +61,12 @@ export interface SpinnerOptions extends FactoryOptions<typeof spinnerDeclaration
 // Forced colors paint the transparent top side like the other three, which closes the ring and hides
 // its turning, so there it takes the background colour.
 const spinnerBase =
-  'inline-block animate-spin rounded-full border-2 border-accent-strong border-t-transparent forced-colors:border-t-[Canvas]';
+  'sb:inline-block sb:animate-spin sb:rounded-full sb:border-2 sb:border-accent-strong sb:border-t-transparent sb:forced-colors:border-t-[Canvas]';
 
 const spinnerSizes: Record<SpinnerSize, string> = {
-  sm: 'h-4 w-4',
-  md: 'h-8 w-8',
-  lg: 'h-12 w-12',
+  sm: 'sb:h-4 sb:w-4',
+  md: 'sb:h-8 sb:w-8',
+  lg: 'sb:h-12 sb:w-12',
 };
 
 /** Compose the resolved class string for a spinner (exported for callers and tests). */

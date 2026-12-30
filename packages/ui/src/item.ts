@@ -36,7 +36,7 @@ import { cn } from './cn.js';
 
 /** What `<sb-item>` takes: its attributes, its properties and the shared options of `item()`. */
 export const itemDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The row's primary line: text renders as a non-heading title line. Through the property, pass
      * a heading element or template when the page outline needs one. */
@@ -71,16 +71,18 @@ export interface ItemOptions extends FactoryOptions<typeof itemDeclaration> {
 // `@container` (Tailwind v4) sets `container-type: inline-size` on item's own root. See the file
 // header's container-query note for why this must be a separate class string from the row shape
 // below rather than joined into one (the self-query limitation).
-const itemContainerClass = '@container';
+const itemContainerClass = 'sb:@container';
 // The queryable descendant: stacked by default, horizontal once the root's measured inline size
 // clears 48rem (Tailwind's `md:` width; see the file header).
-const itemRowClass = 'flex flex-col @sb-lg:flex-row @sb-lg:items-center justify-between gap-4';
-const itemLeadingClass = 'flex items-start gap-4 min-w-0';
-const itemMediaClass = 'p-2 bg-surface-muted rounded-surface shrink-0';
-const itemTextStackClass = 'min-w-0';
-const itemActionsClass = 'flex items-center justify-between @sb-lg:justify-end gap-6 shrink-0';
-const itemTitleClass = 'm-0 font-semibold text-app-fg break-words';
-const itemDescriptionClass = 'm-0 text-sm text-text-muted';
+const itemRowClass =
+  'sb:flex sb:flex-col sb:@sb-lg:flex-row sb:@sb-lg:items-center sb:justify-between sb:gap-4';
+const itemLeadingClass = 'sb:flex sb:items-start sb:gap-4 sb:min-w-0';
+const itemMediaClass = 'sb:p-2 sb:bg-surface-muted sb:rounded-surface sb:shrink-0';
+const itemTextStackClass = 'sb:min-w-0';
+const itemActionsClass =
+  'sb:flex sb:items-center sb:justify-between sb:@sb-lg:justify-end sb:gap-6 sb:shrink-0';
+const itemTitleClass = 'sb:m-0 sb:font-semibold sb:text-app-fg sb:break-words';
+const itemDescriptionClass = 'sb:m-0 sb:text-sm sb:text-text-muted';
 
 /**
  * Compose the resolved class string for item's own root box (exported for callers and tests). This

@@ -40,6 +40,7 @@ export {
   ACCORDION_DEFAULT_TAG,
   defineAccordion,
   type AccordionContext,
+  type AccordionOpenChangeDetail,
   type AccordionTriggerHandle,
 } from './accordion.js';
 // One element, not a compound: a splitter has one stateful widget, the separator. `orientation` is the
@@ -49,4 +50,5 @@ export {
   RESIZABLE_DEFAULT_TAG,
   defineResizable,
   type ResizableOrientation,
+  type ResizableSizeChangeDetail,
 } from './resizable.js';

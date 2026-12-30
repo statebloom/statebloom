@@ -491,6 +491,8 @@ consumes it. The checks of token names at the end of the list cover more. The pu
 
 - **Palette color** — raw Tailwind palette-color utilities, per rule 1 above, including `black` and
   `white` (`bg-black/40`; the modal scrim is `bg-overlay`).
+- **Class prefix** — a component class without the `sb:` prefix, or without `sb-` for a layout class
+  ([ADR-0046](../adrs/0046-design-tokens.md) §7); the generated `styles.css` has no rule for it.
 - **Focus-ring width** — a numeric `ring-*` or `outline-*` width under a focus variant
   (`focus-visible:ring-2`); focus indicators use `ring-focus` / `outline-focus`
   (`--sb-focus-ring-width`). Test files are exempt.
@@ -767,7 +769,7 @@ a state the gallery shows that can no longer be seen. Unit tests check the class
 StateBloom has two component shapes, and each carries its forced-colors rules differently:
 
 - **`@statebloom/ui` primitives that bake in their own default look** (`input.ts`, `slider.ts`,
-  `date-picker.ts`, `badge.ts`, `card.ts`, `errorState.ts`, and `@statebloom/view`'s
+  `date-picker.ts`, `badge.ts`, `card.ts`, `error-state.ts`, and `@statebloom/view`'s
   `toaster-element.ts`) carry their `forced-colors:` Tailwind classes **inline, in the same class
   string as the state they extend** — co-located with the normal-mode styling, and shipped in the
   package's own `dist/*.js` output. An adopter therefore gets forced-colors support without writing a

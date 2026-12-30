@@ -39,9 +39,3 @@ export const ThemeSwitch = defineView({
     </label>
   `,
 });
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-theme-switch': HTMLElement;
-  }
-}

@@ -87,7 +87,9 @@ export const section: GallerySection = {
 
     // An item that opens a submenu is followed by its popup.
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">Dropdown with groups and a disabled item</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+        Dropdown with groups and a disabled item
+      </h3>
       <div class="sb-cluster">
         <sb-menu>
           <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>
@@ -117,7 +119,7 @@ export const section: GallerySection = {
         </sb-menu>
         ${readout('Last action', () => last())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Checkable items: a radio group that stays open
       </h3>
       <div class="sb-cluster">

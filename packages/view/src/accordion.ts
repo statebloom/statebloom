@@ -1,7 +1,7 @@
 // Headless compound Accordion, following ADR-0010's "native compound parts" convention with the
 // same shape as `radio-group.ts`, `toggle-group.ts` and `overlays/select.ts`:
 //
-//   <sb-accordion type="single" collapsible value="a" @change=${onChange}>
+//   <sb-accordion type="single" collapsible value="a" @open-change=${onOpenChange}>
 //     <sb-accordion-item value="a">
 //       <sb-accordion-trigger>Section A</sb-accordion-trigger>
 //       <sb-accordion-panel>Content A</sb-accordion-panel>
@@ -44,9 +44,9 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining, parseValueList, toggleInList } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
-import { reportChoice } from './forms/value-events.js';
 import { choiceValue } from './invalid-value.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
@@ -57,6 +57,13 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
+
+/** Detail of the `open-change` event of `<sb-accordion>`. */
+export interface AccordionOpenChangeDetail {
+  /** The values of the open items, in the order they were opened; at most one when `type="single"`. */
+  readonly values: readonly string[];
+}
+
 /** A registered trigger, as the Root sees it — its current value (read through its enclosing item), its
  * combined own+item disabled state, and the DOM node (for DOM-order sorting during arrow navigation).
  * Supplied by `AccordionTriggerElement` on registration. */
@@ -95,10 +102,10 @@ export interface AccordionContext {
   registerTrigger(handle: AccordionTriggerHandle): () => void;
   /** Open the item of a collapsed panel that the browser is about to show for find-in-page or a
    * fragment. Unlike {@link toggle} it also acts while the accordion is disabled, because the browser
-   * shows the panel in any case, and it never closes. Emits `change` when `value` was closed. */
+   * shows the panel in any case, and it never closes. Emits `open-change` when `value` was closed. */
   reveal(value: string): void;
   /** Commit a toggle of `value` (single mode: open it, replacing any other open item, or — only when
-   * `collapsible` — close it; multiple mode: flip its own membership). Emits `change`. A no-op when
+   * `collapsible` — close it; multiple mode: flip its own membership). Emits `open-change`. A no-op when
    * `value` is already the sole open item in non-collapsible single mode. */
   toggle(value: string): void;
   /** `"single"` (default) or `"multiple"`. Plain (not a signal) — same rationale as `collapsible`. */
@@ -286,47 +293,23 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   #applyValueAttribute(raw: string): void {
-    const parsed = this.#parseValueAttribute(raw);
+    const parsed = parseValueList(raw, this.#type === 'multiple');
     this.#attributeParsed = parsed;
     this.#expandedSig.set(parsed);
   }
 
-  /** `type="multiple"` accepts a comma-separated initial value list; `type="single"` takes the whole
-   * attribute as one value (same split as `ToggleGroupElement#parseValueAttribute`). */
-  #parseValueAttribute(raw: string): readonly string[] {
-    if (this.#type !== 'multiple') return [raw];
-    return raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v !== '');
-  }
-
-  /** Registered triggers in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered triggers in DOM order. */
   #orderedTriggers(): AccordionTriggerHandle[] {
-    return [...this.#triggers].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#triggers);
   }
 
   #enabledTriggers(): AccordionTriggerHandle[] {
     return this.#orderedTriggers().filter((trigger) => !trigger.disabled());
   }
 
-  /** The registered handle whose trigger is, or contains, `node`, or `undefined` when `node` is not
-   * inside one of ours (or not a node at all, e.g. `document.activeElement` is `null` before any
-   * focus). An icon or label span inside a trigger resolves to that trigger. A node inside an
-   * editable control nested in the trigger resolves to nothing, so its caret keys stay its own. */
+  /** The trigger that `node` is in; see {@link itemContaining}. */
   #triggerAt(node: EventTarget | null): AccordionTriggerHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const trigger of this.#triggers) {
-      if (!trigger.element.contains(target)) continue;
-      return isInsideEditableControl(target, trigger.element) ? undefined : trigger;
-    }
-    return undefined;
+    return itemContaining(this.#triggers, node);
   }
 
   #registerTrigger(handle: AccordionTriggerHandle): () => void {
@@ -345,15 +328,26 @@ export class AccordionElement extends CompoundHostElement {
     }
     // A single, non-collapsible accordion cannot close its open item.
     if (this.#openLockedSig.peek()) return;
-    this.#expandedSig.set(current.filter((v) => v !== value));
-    reportChoice(this);
+    // Closes this item alone, also when a page opened several in a single accordion.
+    this.#setOpen(toggleInList(current, value, true));
   }
 
   #open(value: string): void {
     const current = this.#expandedSig.peek();
     if (current.includes(value)) return;
-    this.#expandedSig.set(this.#type === 'multiple' ? [...current, value] : [value]);
-    reportChoice(this);
+    this.#setOpen(toggleInList(current, value, this.#type === 'multiple'));
+  }
+
+  /** Every change that comes from the user. */
+  #setOpen(values: readonly string[]): void {
+    this.#expandedSig.set(values);
+    this.dispatchEvent(
+      new CustomEvent<AccordionOpenChangeDetail>('open-change', {
+        bubbles: true,
+        composed: true,
+        detail: { values },
+      })
+    );
   }
 
   /** Move DOM focus from `origin` to the next enabled trigger in `direction`, wrapping at the ends. Per
@@ -926,6 +920,9 @@ export function defineAccordion(prefix: string = getTagPrefix()): void {
 // The default-prefix tags, so `document.createElement('sb-accordion')` and
 // `querySelector` return the element type. A host registering under another prefix declares its own.
 declare global {
+  interface HTMLElementEventMap {
+    'open-change': CustomEvent<AccordionOpenChangeDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-accordion': AccordionElement;
     'sb-accordion-item': AccordionItemElement;

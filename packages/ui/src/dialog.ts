@@ -23,12 +23,12 @@
 //     bound `OverlayElement` to its own tag must pass that tag.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`: announcements go through the
 //     shared `announcer.ts`.
-import { html, keyedRepeat, nothing, type TemplateResult } from '@statebloom/view';
 import type { OverlaySize } from '@statebloom/view/overlays';
 import type { OverlayMessages } from '@statebloom/view/messages';
-import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
-import { cn } from './cn.js';
+import type { ButtonEventHandlers, ButtonOptions } from './button.js';
 import { openOverlay } from './overlay-options.js';
+
+export { dialogBody, dialogFooter } from './overlay-options.js';
 
 /**
  * One footer action. Every `button()` option except its event channels is accepted verbatim
@@ -167,70 +167,6 @@ export interface DialogHandle {
   destroy: () => void;
   /** Merge new options and show them at the end of the current task. Does nothing after `destroy()`. */
   update: (partial: Partial<DialogOptions>) => void;
-}
-
-// `space-y-6` between the message and the body. The actions wrap, since the footer does not scroll
-// sideways.
-const dialogBodyClass = 'space-y-6';
-const dialogActionsClass = 'flex flex-wrap justify-end gap-3';
-// `last:`, so that the spacing of the body stack still holds under a message that something follows.
-const dialogMessageClass = 'text-sm text-text-muted last:my-0';
-
-// The `.catch` is a safety net for a caller that does not catch its own `onSelect` rejection: without
-// it a rejecting promise would be an unhandled rejection with no signal anywhere. It only logs via
-// `console.error`, never a toast or other user-facing surface: this is the generic `@statebloom/ui`
-// layer, which cannot decide what "the action failed" should look like in an application (that is the
-// caller's job, per `DialogAction.onSelect`'s docstring).
-//
-// `onSelect()` itself is called synchronously, on the same tick as the click; only the `.catch` is
-// deferred. A caller may rely on this: a confirm action that runs `close(); return onConfirm();`
-// destroys the dialog synchronously, before `onConfirm` runs. Wrapping the call itself in a
-// `.then(onSelect)` (rather than wrapping its result in `Promise.resolve(onSelect())`) would push that
-// call into a microtask and break the synchronous-tick contract; `Promise.resolve(value)` only defers
-// how the eventual value resolves, not the synchronous evaluation of `onSelect()` that produces it.
-//
-// The outer `try`/`catch` covers the one path `Promise.resolve(onSelect())` does not: a synchronous
-// throw from a non-async `onSelect` happens while evaluating that expression's argument, before
-// `Promise.resolve` is reached, so it would otherwise propagate out of this click handler as an
-// uncaught exception rather than the same "action failed" signal an async rejection gets. Both paths
-// go to the same `console.error` call so a caller (or a test) has one shape to check.
-function dialogActionButton(action: DialogAction): TemplateResult {
-  const { label, onSelect, ...buttonOptions } = action;
-  const reportRejection = (error: unknown): void => {
-    console.error('[dialogActionButton] onSelect rejected', error);
-  };
-  return button(
-    {
-      ...buttonOptions,
-      onClick: () => {
-        try {
-          void Promise.resolve(onSelect()).catch(reportRejection);
-        } catch (error: unknown) {
-          reportRejection(error);
-        }
-      },
-    },
-    label
-  );
-}
-
-/** The message and body of a dialog, exported for a consumer that wants the same shape in the `body` of
- * an overlay it opened itself. {@link dialogFooter} gives its `footer`. */
-export function dialogBody(options: DialogOptions): TemplateResult {
-  const { body, class: extra, message } = options;
-  return html`<div class=${cn(dialogBodyClass, extra)}>
-    ${message ? html`<p class=${dialogMessageClass} data-dialog-message>${message}</p>` : nothing}
-    ${body ?? nothing}
-  </div>`;
-}
-
-/** The row of actions of a dialog, for the `footer` of an overlay, or `undefined` without actions. */
-export function dialogFooter(options: DialogOptions): TemplateResult | undefined {
-  const { actions } = options;
-  if (!actions || actions.length === 0) return undefined;
-  return html`<div class=${dialogActionsClass} data-dialog-actions>
-    ${keyedRepeat(actions, ({ id, label }) => id ?? label, dialogActionButton)}
-  </div>`;
 }
 
 function openDialog(options: DialogOptions, alert: boolean): DialogHandle {

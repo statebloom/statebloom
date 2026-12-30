@@ -2,8 +2,8 @@
 // "Marks": a hypothetical bookmark manager, the reference consumer's non-task app.
 //
 // This module shows that a second app can build its optimistic write path on the kernel's stable
-// public API alone. It imports only `@statebloom/local-first` (the curated `.` barrel) and
-// `@statebloom/core` (the shared id brands), never `@statebloom/local-first/internal` and never any
+// public API alone. It imports only `@statebloom/store` (the curated `.` barrel) and
+// `@statebloom/core` (the shared id brands), never `@statebloom/store/internal` and never any
 // other application code. The public-api-boundary.test.ts guard enforces exactly that by reading this
 // file's own source.
 //
@@ -15,9 +15,8 @@
 //   - the HTTP submit port, through which the store core sends the writes.
 //
 // The store core and the Kysely overlay query (bookmark-store.ts) use
-// `@statebloom/local-first/internal`, as an application's store worker and projection modules would;
-// that is the sanctioned composition seam, not a reach into internals. The overlay logic
-// (`optimisticEntity`) is public.
+// `@statebloom/store/worker`, the entry for an application's store worker and projection modules. The
+// overlay logic (`optimisticEntity`) is in the root entry.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
@@ -28,7 +27,7 @@ import {
   type IntentSubmitPort,
   type MutationSender,
   type NewIntent,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import type { ReferenceTable } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
@@ -55,14 +54,6 @@ export interface BookmarkRow {
   sort_order: number;
   title: string;
   url: string;
-}
-
-/** A write that lost against a newer row of the server, for the user to decide on. */
-export interface ConflictRow {
-  bookmarkId: string;
-  intentId: string;
-  serverRevision: number;
-  serverTitle: string;
 }
 
 /**
@@ -136,7 +127,6 @@ function readStaleConflict(
  * conflict-never-silently-applied (I4)) entity-agnostic.
  */
 export const bookmarkAdapter: EntityMutationAdapter = {
-  createAuditLabel: BOOKMARK_CREATE_LABEL,
   createPath(workspaceId, change) {
     const folderId = change['folder_id'];
     return typeof folderId === 'string'
@@ -173,6 +163,7 @@ export function createBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_CREATE_LABEL,
+    op: 'create' as const,
     expectedRevision: 0,
     ts: input.ts,
     change: {
@@ -203,13 +194,14 @@ export function renameBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_RENAME_LABEL,
+    op: input.expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: input.expectedRevision,
     ts: input.ts,
     change: { title: input.title },
   };
 }
 
-// ── Write-path assembly (public `@statebloom/local-first` only) ────────────────────────────────
+// ── Write-path assembly (public `@statebloom/store` only) ────────────────────────────────
 
 /**
  * The port the store core sends each write through: the generic HTTP submit port bound to this app's

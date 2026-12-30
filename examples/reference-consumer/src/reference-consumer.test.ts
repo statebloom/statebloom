@@ -1,18 +1,18 @@
 // End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (descriptor →
 // projection → optimism overlay → mutation adapter → coordinator), driven entirely through the
 // kernel's public API for a second, hypothetical app ("Marks"). This goes beyond the synthetic
-// overlay unit test (`@statebloom/local-first`'s `entity-overlay.test.ts`, raw SQL only): it exercises the write path
+// overlay unit test (`@statebloom/store`'s `entity-overlay.test.ts`, raw SQL only): it exercises the write path
 // (optimistic create + edit + conflict) against a fake server, and asserts the overlay projection
 // reflects each optimistic state, then reconciles on the confirm→sync handoff.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
-import { type RowChange, type StoreHandle } from '@statebloom/local-first';
+import { type RowChange, type StoreHandle } from '@statebloom/store';
 import {
   createBookmarkIntent,
   renameBookmarkIntent,
   type BookmarkRow,
-  type ConflictRow,
+  type BookmarkValue,
 } from './bookmark-app';
 import type { BookmarksParams } from './bookmark-store';
 import { createFakeBookmarkServer, type FakeBookmarkServer } from './fake-server';
@@ -42,8 +42,7 @@ function shown(app: Bookmarks): Promise<{ readonly rows: ReadonlyArray<BookmarkR
     .query({ folderId: FOLDER, limit: 100, start: 0, workspaceId: WS });
 }
 
-const conflictsOf = async (app: Bookmarks): Promise<ReadonlyArray<ConflictRow>> =>
-  (await app.source<object, ConflictRow>('conflicts').query({})).rows;
+const conflictsOf = async (app: Bookmarks) => (await app.syncState<BookmarkValue>()).conflicts;
 
 /** The writes in the store's log. */
 const intentsOf = async (app: Bookmarks) => (await app.inspect()).intents;
@@ -212,7 +211,10 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     const [conflict, ...others] = await conflictsOf(app);
     if (conflict === undefined) throw new Error('expected a surfaced conflict');
     expect(others).toEqual([]);
-    expect(conflict).toMatchObject({ serverRevision: 2, serverTitle: 'Renamed by peer' });
+    expect(conflict).toMatchObject({
+      serverRevision: 2,
+      serverValue: { title: 'Renamed by peer' },
+    });
 
     // The overlay shows the authoritative value, never the clobbering edit.
     const projected = await shown(app);

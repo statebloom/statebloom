@@ -45,7 +45,7 @@
       "per1000": 0,
       "patterns": 0
     },
-    "packages/local-first/README.md": {
+    "packages/store/README.md": {
       "emDashes": 4,
       "per1000": 0.54,
       "patterns": 0
@@ -190,7 +190,7 @@
       "per1000": 0,
       "patterns": 0
     },
-    "site/src/pages/local-first-sync.astro": {
+    "site/src/pages/sync-policy.astro": {
       "emDashes": 0,
       "per1000": 0,
       "patterns": 0

@@ -1,5 +1,5 @@
 // The Content-Security-Policy an application built with StateBloom runs under. The browser tests of
-// `view`, `ui` and `local-first` serve their pages with it, and a project from `create-statebloom`
+// `view`, `ui` and `store` serve their pages with it, and a project from `create-statebloom`
 // sends it. This module imports nothing, so a Vite config, a server or a deploy script can load it
 // in Node without the renderer.
 
@@ -25,7 +25,7 @@ export const PAGE_POLICY = {
 } as const satisfies ContentSecurityPolicy;
 
 /**
- * The policy of a `@statebloom/local-first` store worker, for the response of the worker's own
+ * The policy of a `@statebloom/store` store worker, for the response of the worker's own
  * script: a worker does not take the policy of its page. PGlite is WebAssembly, and it fetches its
  * files. A worker that sends writes to another origin needs that origin in `connect-src`.
  */

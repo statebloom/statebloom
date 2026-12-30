@@ -34,7 +34,11 @@ export const NAV = [
       { href: '/getting-started/', title: 'Getting Started' },
       { href: '/tutorial/', title: 'Tutorial' },
       { href: '/how-do-i/', title: 'How do I…?' },
-      { href: '/agents/', title: 'For coding agents' },
+      {
+        href: '/agents/',
+        title: 'For coding agents',
+        children: [{ href: '/agent-tools/', title: 'Tools for agents' }],
+      },
     ],
   },
   {
@@ -53,7 +57,7 @@ export const NAV = [
   {
     group: 'Guides',
     pages: [
-      { href: '/local-first-data/', title: 'Local-first data' },
+      { href: '/data-store/', title: 'Data store' },
       { href: '/routing/', title: 'Routing' },
       { href: '/testing/', title: 'Testing components' },
       {
@@ -65,6 +69,7 @@ export const NAV = [
           { href: '/announcements/', title: 'Announcements, toasts and focus' },
         ],
       },
+      { href: '/shortcuts/', title: 'Keyboard shortcuts' },
       { href: '/translation/', title: 'Translating built-in text' },
       { href: '/tools/', title: 'Hot reloading and devtools' },
       { href: '/no-build/', title: 'Without a build step' },
@@ -101,7 +106,7 @@ export const NAV = [
       { href: '/coming-from-angular/', title: 'Coming from Angular' },
       { href: '/coming-from-solid/', title: 'Coming from Solid' },
       { href: '/context/', title: "Where's context?" },
-      { href: '/comparison/', title: 'Compared with Lit, Solid, Preact' },
+      { href: '/comparison/', title: 'Comparisons' },
     ],
   },
   ...componentNavGroups(componentSections, componentGroups),
@@ -112,7 +117,7 @@ export const NAV = [
       { href: '/diagnostics/', title: 'Diagnostics' },
       { href: '/glossary/', title: 'Glossary' },
       { href: '/security/', title: 'Security model' },
-      { href: '/local-first-sync/', title: 'Sync Policy' },
+      { href: '/sync-policy/', title: 'Sync Policy' },
       { href: '/editor-support/', title: 'Editor Support' },
     ],
   },

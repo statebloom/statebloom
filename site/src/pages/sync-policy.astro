@@ -1,0 +1,197 @@
+---
+import DocsLayout from '../layouts/DocsLayout.astro';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+// Every claim names the code or test that proves it. Keep it in step with the
+// "Sync and conflict policy" section of packages/store/README.md.
+---
+<DocsLayout
+  title="Sync and conflict policy"
+  description="What @statebloom/store does when a write conflicts with the server, what it leaves to you, how long its data lasts, what a disconnect does and its open limitations."
+>
+  <h1>Sync and conflict policy of <code>@statebloom/store</code></h1>
+
+  <p>
+    This page states what the package does and does not do when a write meets a server. Each claim
+    names the code or test that proves it; paths are relative to <code>packages/store/src/</code>.
+    The same statement is in the package README. Its section
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#maturity' })}>Maturity</a> says how the
+    package is tested and who uses it.
+  </p>
+  <h2 id="in-memory">What the store keeps, and how long</h2>
+  <p>
+    The synced store is online-first. Its database is in the memory of a worker of the page, and every
+    tab has one of its own. Nothing is written to IndexedDB, the origin private file system or
+    <code>localStorage</code> (<code>online-first.browser.test.ts</code>).
+  </p>
+  <ul>
+    <li>A brief disconnect loses nothing while the page is open. Unsent writes stay in memory, keep showing and are sent again.</li>
+    <li>A reload starts empty, and the store syncs again from the server. A write the server has not answered is lost with the page.</li>
+    <li>While a write is unanswered, the browser asks the user before the page closes, reloads or leaves (<code>unload-guard.browser.test.ts</code>). It asks only once the user has interacted with the page, and never when it crashes or discards a background tab. <code>warnBeforeUnload: false</code> turns it off.</li>
+    <li>Two tabs share nothing. A write in one reaches the other through the server.</li>
+    <li>A changed schema needs no version and no migration, since every load creates the tables anew.</li>
+  </ul>
+  <h2 id="conflicts">Conflict policy: the server decides, the client never merges</h2>
+  <ul>
+    <li>A write is an <a href="/glossary/#intent">intent</a> that carries the <code>expectedRevision</code> of the row it was computed against (<code>intent/machine.ts</code>, <code>NewIntent</code>). The server compares it with the row's current revision.</li>
+    <li>A stale revision comes back as a <code>conflict</code> result with the server's current row. The intent is rejected, the optimistic overlay stops applying so the <a href="/glossary/#projection">projection</a> returns to the server value, and the conflict is recorded. The change is never applied silently. Proof: <code>intent/machine.test.ts</code> ("I4: a stale expectedRevision surfaces a conflict and never silently applies"), <code>intent/coordinator.test.ts</code> ("surfaces a conflict from the API and rolls the projection back to base").</li>
+    <li><code>resolveConflict</code> (<code>intent/conflict.ts</code>) lists the fields whose attempted value differs from the server's and the revision gap. What happens next is the application's choice: the coordinator keeps the conflict until <code>resolveConflict(intentId)</code> clears it, and an overwrite is a new intent emitted at the server's revision (<code>intent/coordinator.test.ts</code>, "exposes surfaced conflicts and resolves them").</li>
+    <li>A refusal that is not a conflict (a 4xx other than 401, 408 and 429) reverts the overlay and is recorded as a reject until <code>acknowledgeReject</code> (<code>intent/coordinator.test.ts</code>, "surfaces a plain reject"). It says that the server applied nothing, so the user can make the write again, which gives it a new <code>intent_id</code>.</li>
+    <li>An answer that leaves open whether the write was applied is never listed as a refusal. A 408, a 429 and every 5xx are retryable, a 500 included, since a server can fail after it has committed. So is a 2xx in which the adapter reads no revision, which is also logged. The write is sent again under the same <code>intent_id</code>, and a server that remembers the id applies it once (<code>intent/bindings.undecided.test.ts</code>). A retryable answer keeps the overlay and requeues the write. That write waits out the server's delay, then the coordinator flushes it again; a flush that runs sooner does not send it, and goes on with other entities' writes (<code>intent/coordinator.test.ts</code>, "waits out a retry verdict before sending it again, even when another flush runs first").</li>
+    <li>A 429 limits every write, so it also ends the flush, and nothing is sent until its delay is over. A submit port of your own asks for this with <code>rateLimited: true</code> on its <code>retry</code> result (<code>intent/coordinator.retry.test.ts</code>, suite "a rate limit").</li>
+    <li>An attempt fails when <code>submit</code> throws or the server answers with a retryable status. It counts when the server accepted or refused another write in the same flush. An attempt answered with a retryable status other than 429, a 500 for example, also counts when the server decided any write since the attempt before. When it decided none, the device is offline or the server is down, and that uses up no attempts. So a write is never listed as unanswered while the user makes no other write (<code>intent/coordinator.retry.test.ts</code>, suite "the attempts that count towards the cap").</li>
+    <li>A write with <code>DEFAULT_RETRY_ATTEMPT_CAP</code> (3) failed attempts that count is listed by <code>listRejects</code> with <code>reason</code> <code>'unanswered'</code>, beside the plain rejects (<code>reason</code> <code>'refused'</code>). It stays queued and its overlay stays, the later writes to its entity wait behind it (it was sent, so even a write over every field it wrote does not replace it), and no flush sends it until the user chooses: <code>retryUnanswered</code> sends it again with its attempts reset, <code>discardUnanswered</code> drops it and reverts its overlay. <code>acknowledgeReject</code> does not drop it (<code>intent/coordinator.test.ts</code>, suite "a write that keeps failing").</li>
+    <li>Between two queued local writes to one entity, a later write replaces an earlier one only when it writes every key the earlier one wrote and the earlier one was never sent. Otherwise both stay queued, in order, each with its own <code>expectedRevision</code> (<code>intent/machine.ts</code>, <code>supersededBy</code>).</li>
+    <li>The coordinator deletes the writes that will never be sent or shown again, from the log and from <code>intents</code>, by itself: a replaced write (<code>superseded</code>) and a cancelled one (<code>abandoned</code>) at the end of every <code>flush</code> and <code>applySyncBatch</code>. A write replaced by an emit that is still being stored stays until that emit succeeds. A queued or in-flight write, one that was sent and not answered, and a listed conflict or reject are never collected. <code>gc()</code> runs the same collection; an application does not need to call it (<code>intent/coordinator.test.ts</code>, suite "automatic garbage collection").</li>
+    <li>A write that was sent and is queued again (the transport failed, its response was lost, or the server answered with a retryable status) is never replaced, because the server may already have applied it. It is sent again with its <code>intent_id</code>, and the later write is sent after it (<code>intent/machine.test.ts</code>, "a queued intent that was sent before"; <code>examples/reference-consumer</code>, "the next edit of the field queues behind it: the server sees it replayed, then the edit at the revision it produced").</li>
+    <li>A write queued behind another write to the same entity is rebased onto the revision the earlier write produced only when both expected the same revision and the earlier write's ack proves the one it produced: an ack with <code>rebaseSiblings: true</code>, which <code>createHttpIntentSubmitPort</code> returns only when the adapter's <code>readAck</code> says so. A foreign write in between still conflicts (<code>intent/coordinator.test.ts</code>, "rebases the coexisting queued intent onto its predecessor ack" and "still conflicts when a foreign write lands between the ack and the queued intent flush").</li>
+    <li>Without that proof (an adapter with <code>readRevision</code> only, or <code>readAck</code> returning <code>rebaseSiblings: false</code>), the queued write keeps its own <code>expectedRevision</code>. Once the earlier write has advanced the row, the server answers it with a conflict that carries the row, the earlier write included; the write is rejected without a retry, and the application resolves it like any conflict (<code>intent/bindings.test.ts</code>, "without a proven ack, is sent at its own revision and surfaces a resolvable conflict, once"). Supply <code>readAck</code> when the server can report the revision a write produced, also when it answers a replayed <code>intent_id</code>.</li>
+    <li>A synced row never replaces a newer one. The coordinator's base ignores an upsert whose revision is lower than the one it holds and replaces the row at an equal or higher revision (<code>intent/machine.ts</code>, <code>syncBaseBatch</code>); an intent stops overlaying once the base reaches its revision (<code>intent/machine.test.ts</code>, "I1/I5"). The table the SQL overlay reads is written by the <code>SyncSink</code> the application passes to <code>createSyncBackSink</code>, so the same rule holds there only if that sink applies it. <code>createBaseTableSink</code> (<code>sync/base-table-sink.ts</code>) does: it writes an upsert only when its revision is not lower than the stored row's, applies <code>delete</code> and <code>reset</code>, writes a batch in transactions of at most 2,000 rows, and refuses a batch with an upsert whose revision is not a number of 1 or more (<code>sync/base-table-sink.test.ts</code>). Its table needs a primary key or unique constraint on the id column.</li>
+    <li>A hard <code>delete</code> of a row in the sync feed, through <code>createSyncBackSink</code>, also removes the entity's <code>confirmed</code> intents from the log and from <code>intents</code>, so an acknowledged create whose row was deleted or left the synced scope before it was delivered stops showing. Writes the server has not answered (<code>queued</code>, <code>pending</code>) stay and are decided by its answer (<code>intent/bindings.test.ts</code>, "collects a confirmed create whose row never synced, in memory and in the store"). A <code>delete</code> that arrives while the entity still has writes the server has not answered is remembered in memory until a row for the entity arrives or none of those writes is left: a write the server then confirms is collected at the end of that flush (<code>intent/bindings.test.ts</code>, suite "a delete that arrives while the create is unanswered").</li>
+    <li>A <code>reset</code> starts a snapshot of the table that may span several batches, and the feed ends it with a <code>snapshot-end</code> change after the snapshot's last row (<code>RowChange</code> in <code>sync/sync-source.ts</code>). <code>createSyncBackSink</code> records the entities the snapshot delivers. At <code>snapshot-end</code> it collects, from the log and from <code>intents</code>, the <code>confirmed</code> intents of every entity whose create was confirmed before the <code>reset</code> arrived and that the snapshot did not deliver. A create confirmed while the snapshot arrives is kept, since its row may come after the snapshot; a batch before the marker collects nothing. A second <code>reset</code> before the marker restarts the record, and a marker with no <code>reset</code> since the sink was created collects nothing. A feed that never sends <code>snapshot-end</code> gets no collection at a <code>reset</code> (<code>intent/bindings.test.ts</code>, suite "createSyncBackSink and the end of a snapshot"). When one coordinator serves several overlaid tables, a snapshot collects only the creates of its own table: every intent names its table in <code>entityTable</code>.</li>
+    <li>Over <code>createBaseTableSink</code>, <code>createSyncBackSink</code> writes each chunk of a batch and deletes the intents it collects in one transaction, and the coordinator adopts the chunk once that is stored. A snapshot that has several chunks replaces the old rows in its last transaction, so it is there whole or not at all. When a transaction fails, <code>applyChanges</code> rejects, the table, <code>intents</code> and the coordinator are as the chunk before left them, and the same batch delivered again does the rest (<code>intent/coordinator.atomic.test.ts</code>; <code>intent/bindings.sync-base.test.ts</code>).</li>
+    <li>A base sink of your own takes part in this with an <code>applyChangesWith</code> method (<code>TransactionalSyncSink</code>), which runs the function it is given in the transaction that writes the batch, which is then one chunk. One without it takes two steps, each stored by itself: your sink writes, then the intents the batch collects are deleted. If one of them fails, <code>applyChanges</code> rejects and the coordinator has not adopted the batch, but the table may already hold it. Deliver the batch again, which has to be safe with your sink.</li>
+  </ul>
+  <p>
+    There is no CRDT, no operational transform and no automatic field-level merge. Concurrent edits to
+  </p>
+  <p>
+    different fields of one row still conflict, because the revision is per row.
+  </p>
+  <h3 id="delete">Deleting a row</h3>
+  <ul>
+    <li>A write with <code>op</code> <code>'delete'</code> and an empty <code>change</code> hides its row at once, from every query over <code>optimisticEntity</code> and from the coordinator's <code>project</code> (<code>intent/delete.test.ts</code>). The row stays hidden while the server has not answered, and once it has accepted the delete, until the feed removes the row or sends a newer version of it.</li>
+    <li>When the server refuses the delete, or answers with a conflict, the row shows again. The entry on <code>listRejects</code> or <code>listConflicts</code> has <code>op: 'delete'</code>, so that the application can make the delete again.</li>
+    <li>Unsent edits made before the delete are sent before it, so a refused delete costs none of them. While the delete hides the row, <code>emit</code> rejects any other write to it.</li>
+  </ul>
+  <h2 id="server">The server is bring-your-own</h2>
+  <p>
+    The package ships no server, no wire format and no transport. <a href="#check-your-server">A test</a>
+    runs yours through these rules, and
+    <a href={publicSourceUrl('examples/reference-server', { tree: true })}><code>examples/reference-server</code></a>
+    is a small one that keeps them. The application supplies:
+  </p>
+  <ul>
+    <li><code>IntentSubmitPort.submit(intent, signal)</code> (<code>intent/coordinator.ts</code>), which sends one write and returns <code>ack</code>, <code>reject</code>, <code>conflict</code> or <code>retry</code>. An <code>ack</code> states with <code>rebaseSiblings</code> whether its <code>serverRevision</code> is proven to be the revision this write produced. <code>createHttpIntentSubmitPort</code> and <code>toServerResult</code> (<code>intent/bindings.ts</code>) map HTTP statuses onto those results for a REST-style server; the table is pinned by <code>intent/bindings.test.ts</code> (<code>toServerResult</code>).</li>
+    <li>A <code>SyncSource</code> (<code>sync/sync-source.ts</code>), which streams <code>upsert</code>, <code>delete</code>, <code>reset</code> and <code>snapshot-end</code> row changes into the store. Any feed that satisfies the interface works. After a <code>reset</code>, the adapter sends the snapshot's rows, then one <code>snapshot-end</code>, then the changes made since the snapshot was taken. It sends the <code>reset</code> once the server has fixed what the snapshot holds. Without <code>snapshot-end</code>, a <code>reset</code> collects no intent.</li>
+    <li>A server that keeps a per-row revision, rejects a write whose expected revision is stale, and reports the revision a write produced. </li>
+    <li>For deletes, a server that takes a <code>DELETE</code> at the adapter's <code>updatePath</code> and answers 204, or another 2xx with a revision. It accepts the delete of a row that is already gone, since a 404 is a refusal.</li>
+    <li>
+      A server that applies each <code>intent_id</code> at most once. A write whose answer was lost, or did not say whether the write was applied, is sent again with the same <code>intent_id</code> while the page is open. The answer to the repeat depends on what became of the first one:
+      <ul>
+        <li>Accepted: accepted again, and nothing is applied. The answer has the revision the write produced then. A server that did not keep it answers with the row's current revision, and the adapter's <code>readAck</code> says <code>rebaseSiblings: false</code>. Never a conflict.</li>
+        <li>Conflicting: a conflict again, with the row as it is now. Nothing was applied, so the server can judge the write anew.</li>
+        <li>Refused: nothing was applied here either. The server refuses the write again, or accepts it when the reason is gone.</li>
+      </ul>
+      Record the <code>intent_id</code> in the transaction that applies the write.
+    </li>
+  </ul>
+  <h3 id="check-your-server">Check your server</h3>
+  <p>
+    <code>expectSyncServer</code> from <code>@statebloom/testing</code> takes your submit port and your sync
+    source and runs one case for each rule, with neither a browser nor PGlite. It prints what the server did
+    in each and fails when one is broken. The package README shows the test, in
+    <a href={publicSourceUrl('packages/store/README.md', { suffix: '#check-your-server' })}>Check your server</a>.
+  </p>
+  <ul>
+    <li><code>revision-from-1</code>, <code>revision-reported</code>: the revision of a row starts at 1, and the answer to a write has the revision it produced.</li>
+    <li><code>stale-write</code>: a write whose expected revision is stale is a conflict that holds the current row, also when two arrive at once.</li>
+    <li><code>repeat-accepted</code>, <code>repeat-conflicting</code>: an <code>intent_id</code> sent again is accepted again and applied once, or is a conflict again with the row as it is now.</li>
+    <li><code>refusal-commits-nothing</code>: a refused write changed nothing.</li>
+    <li><code>delete-accepted</code>, <code>delete-stale</code>, <code>delete-of-a-gone-row</code>: a delete is accepted, again too and for a row that is already gone. A stale one is a conflict and keeps the row.</li>
+    <li><code>feed-changes</code>, <code>feed-deletes</code>: the feed delivers each change at the revision the answer had, and each delete.</li>
+    <li><code>snapshot-complete</code>, <code>snapshot-first</code>: the rows of a snapshot and one <code>snapshot-end</code> follow a <code>reset</code>, and the changes made since come after them.</li>
+  </ul>
+  <p>
+    No answer of a server shows how long it remembers an <code>intent_id</code>, whether it records it in the
+    transaction of the write, whether a refusal always means that nothing was committed, and whether the user
+    may read each row it sends. The report lists these as left to you.
+  </p>
+  <h2 id="offline">While the connection is down</h2>
+  <ul>
+    <li>Reads and writes go to the store in the worker, so they need no network. <code>emit</code> resolves once the store has the write (<code>intent/coordinator.test.ts</code>, "runs command → intent → ack → sync-back → GC, persisting each transition"). That does not mean the server has it, or that it survives a reload. When the write was not stored, <code>emit</code> rejects with <code>EmitError</code> (<code>failure</code> <code>'not-stored'</code>, fixed text); when the store closes or the worker stops answering first, <code>failure</code> is <code>'closed'</code> or <code>'unresponsive'</code> (<code>client.emit.test.ts</code>).</li>
+    <li>A flush nobody awaits, the coordinator's own after a failed attempt, reports its failure (a store that cannot write an intent's status) to <code>onFlushError</code>; the writes stay queued (<code>intent/coordinator.test.ts</code>, suite "flush failures reach the application").</li>
+    <li>If <code>submit</code> throws, the intent returns to <code>queued</code>, the error goes to <code>onSubmitError</code>, and the flush goes on with other entities' writes; later writes to the same entity wait behind it. The next <code>flush</code> replays it (<code>intent/coordinator.test.ts</code>, "requeues a pending intent when the transport fails, then replays it on the next flush"). The coordinator runs that flush itself, 2 s later, when the server accepted or refused another write in the same flush. When every submit throws, the application calls <code>flush</code> on reconnect. A submit that gets no answer within <code>submitTimeoutMs</code> (30 s by default) counts as one that threw, and the <code>signal</code> its port received is aborted (<code>intent/coordinator.retry.test.ts</code>, suite "a submit that never settles"). A throw counts toward the retry cap only in a flush in which the server accepted or refused another write, so a write is not listed as unanswered for having been made offline (<code>intent/coordinator.test.ts</code>, "does not count a throw while every submit of the flush throws: an offline write is never surfaced").</li>
+    <li>Writes to different tables do not wait for each other, unless the schema's <code>entities</code> name a parent: <code>{"comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } }"}</code>. A comment then waits while the create of its task has no answer, and is refused with that create, with its own entry on <code>listRejects</code> (<code>intent/coordinator.parent.test.ts</code>).</li>
+    <li>The package does not detect connectivity. The application calls <code>flush</code> on reconnect, and after the first <code>setAuth</code> (<code>intent/coordinator.ts</code>, retry notes on <code>IntentRetrying</code>).</li>
+  </ul>
+  <h2 id="revocation">When access is withdrawn</h2>
+  <p>
+    A revocation happens when your application asks for it, so it reaches a device that is connected. Ask in
+    each tab, since each has a store of its own.
+  </p>
+  <ul>
+    <li><code>store.evict(workspaceId)</code> deletes the workspace's rows, its writes, unsent ones included, and its conflicts from the open store, in one transaction (<code>revoke-workspace.test.ts</code>). The store stays open: call <code>destroy()</code> when there is nothing left to show.</li>
+    <li>A core of your own calls <code>revokeWorkspace</code> (<code>@statebloom/store/internal</code>) and lists every table of the schema, with the column that holds the workspace id or <code>null</code> for a table that is not scoped to the workspace. A table missing from the list, or the id of another workspace, is an error and deletes nothing.</li>
+    <li><code>store.evict(id)</code> and <code>store.evictProject(id)</code> return a promise. It resolves once the data is gone, and rejects with <code>EvictError</code> when the deletion failed or the store closed first. When it failed the data is still readable: ask again, or call <code>destroy()</code>.</li>
+    <li>Revoking one project (<code>evict-project</code>): <code>evictProject</code> deletes, in one transaction, the project's rows and the intents for its entities, unsent writes included: the entities of its rows (the project itself, a <code>kind: 'self'</code> entry such as <code>projects</code>, and the likes of its <code>tasks</code> and their <code>comments</code>), and its creates that have not synced yet, found by the project column or pivot key in their <code>change</code>. Once an entity has a synced row, the row decides: a task that moved to another project keeps its writes, even with its create still in the log. An id is compared only with the ids of the table it refers to, so with integer ids, revoking project 7 leaves alone task 7 of another project. A create emitted while the eviction runs is not evicted: the next flush sends it and the server refuses it. The coordinator drops the same writes from memory, so none of them is sent, overlays or is listed as a conflict or a reject (<code>evict.test.ts</code>, "evictProject and the intent log"). A synced row whose pivot has no row here (a comment that arrived before its task) goes when a create of the pivot in the log puts it in the project (<code>evict.test.ts</code>, "evictProject and rows on a task with no synced row"). A UUID matches in upper case, without hyphens or in braces too; any other id matches exactly. An edit in the log of an entity with no row, and no create left in the log, names no project and is not evicted, and neither is a synced row whose pivot is such an entity.</li>
+    <li>A conflict holds the server's row. Revoking a project deletes the conflicts whose row names the project or one of its entities, and those it cannot attribute to any project. A row in another project keeps its other writes. When a write was on the wire during the revocation and its answer holds a row of the project, it is stored as a plain refusal, without that row. The server still has to check access before it answers with a conflict (<code>evict.test.ts</code>, "evictProject and the conflicts of the project").</li>
+    <li>Stop the project's sync feed before you ask for its eviction. A batch applied later writes the project's rows again.</li>
+    <li>A comment whose task the store does not know may be the project's, so the eviction deletes it with every write to it, whichever project it is of. Start the feed again afterwards, from a snapshot, which brings back the comments of the other projects. Until then the store refuses changes to that table, and <code>applyChanges</code> rejects (<code>evict-project.test.ts</code>). Writes to such a comment that the server has not accepted are lost.</li>
+  </ul>
+  <h2 id="sign-out">Sign a user out</h2>
+  <p>
+    Call <code>store.destroy()</code>. It closes the engine and terminates the worker, and the data goes
+    with them, unsent writes included. Another user, or another workspace, gets a new store with a new
+    worker.
+  </p>
+  <ul>
+    <li>Send the unsent writes first if the user wants to keep them: call <code>flush()</code> and wait until <code>syncState()</code> reports no pending write.</li>
+    <li>A store in another tab stays open. If signing out has to end it there too, tell your other tabs and call <code>destroy()</code> in each.</li>
+    <li>A <code>setAuth</code> for another user or workspace than the store's is refused. <code>onWorkerError</code> reports it with <code>context.failure</code> <code>'store-owner'</code> or <code>'store-workspace'</code>, and the store keeps the credentials it had.</li>
+  </ul>
+  <h2 id="store-worker">The store worker</h2>
+  <p>
+    The synced store runs in a worker. <code>createStoreCore</code> from
+    <code>@statebloom/store/worker</code> builds the core of that worker from your schema, a map
+    of its tables, your projections and a function that makes the submit port, and <code>runStoreCore</code>
+    hands it the page's requests. The package README has a
+    complete worker, in "A store worker", and the form in which a page starts it. The worker's response
+    needs <a href="/security/#worker-policy">a policy of its own</a>.
+  </p>
+  <ul>
+    <li>The map of tables says once per table which columns the feed delivers, which overlay it has, and how a row belongs to a workspace and a project. What a sync writes and what a revocation deletes are derived from it. A map that does not fit the schema fails the boot with <code>ClientSchemaError</code>.</li>
+    <li>The query of an open subscription runs again after a write, an answer of the server, a delayed retry, a sync or an eviction that changed a table the projection lists in <code>tables</code>. A projection without <code>tables</code> runs again after every change.</li>
+    <li>A <code>flush</code> that waits for the server does not hold up the requests behind it.</li>
+    <li>A click does not wait for a sync. Writes, subscriptions and reads go ahead of <code>applyChanges</code>, and a batch is stored in transactions of at most 2,000 rows, so a write waits for one of them at most (<code>store-core.lanes.test.ts</code>). After every 32 such requests one transaction of a waiting batch runs. A revocation, a <code>setAuth</code> and a <code>destroy()</code> wait for everything before them, and nothing passes them.</li>
+    <li>A page that uses <code>createOptimisticStore</code> in place of <code>createStore</code> shows its own writes before the next paint, however busy the worker is (<code>optimistic-store.test.ts</code>); see <a href="/data-store/#same-frame">Show a write in the same frame</a>.</li>
+    <li>An application with other needs writes its own <code>StoreCore</code> and checks it with <code>expectStoreCore</code> from <code>@statebloom/testing</code>.</li>
+  </ul>
+  <h2 id="showing-it">Showing it to the user</h2>
+  <p>
+    This section is about <code>@statebloom/ui</code>, which ships three primitives for the states above.
+    They take plain data and callbacks and do not import <code>@statebloom/store</code>; the
+    write-path coordinator, the worker store handle and <code>createLocalStore</code> fit their
+    <code>store</code> option as they are. The <code>@statebloom/ui</code> README, "<code>rejectNotice</code>,
+    <code>conflictNotice</code> and <code>syncStatus</code>", has the details.
+  </p>
+  <p>
+    They render from one read, the coordinator's <code>syncState()</code>: <code>pending</code>, the
+    number of writes the server has not confirmed, <code>conflicts</code> (<code>listConflicts()</code>), <code>rejects</code> (<code>listRejects()</code>)
+    and <code>retrying</code> (<code>listRetrying()</code>). The coordinator's
+    <code>subscribeSyncState(listener)</code> calls the listener with the new state after each change.
+    While more than 16 writes are being retried, a flush that gets them accepted reports after every
+    16th part of those left, and when it ends.
+    On the worker tier the store handle delivers the same state: <code>subscribeSyncState(listener)</code>
+    once the store core answers and after each change, <code>syncState()</code> once. Delivery stops when the listener is unsubscribed and when the store closes. The store
+    core answers these reads with
+    <code>createSyncStateFeed(coordinator, emit)</code> from <code>@statebloom/store/internal</code>.
+  </p>
+  <ul>
+    <li><code>rejectNotice</code> lists every write on <code>listRejects</code> (or a local store's <code>log.rejects</code>), in the application's words from <code>describe</code>; the <code>auditLabel</code> is not shown. Each has Retry and Discard buttons. For a refused write, Retry writes <code>reject.change</code> again through the application's <code>reapply</code>, then calls <code>acknowledgeReject</code>, so the change is never dropped before it is written again; Discard calls <code>acknowledgeReject</code>. For an unanswered write they call <code>retryUnanswered</code> and <code>discardUnanswered</code>. New rejects are announced politely, and focus moves to the next notice when one is resolved (<code>packages/ui/src/reject-notice.a11y.test.ts</code>, <code>reject-notice.browser.test.ts</code>).</li>
+    <li><code>conflictNotice</code> lists every write the server answered with a conflict: the sync state's <code>conflicts</code>, or a local store's <code>log.conflicts</code>, each through <code>resolveConflict</code>. It shows the fields that differ with both values. "Keep mine" calls the application's <code>keepMine</code>, which writes the change again at the server's revision, and clears the conflict once that is stored. "Use theirs" clears it, and the server's row comes with the feed; a local store takes the row with <code>adoptConflict</code> (<code>packages/ui/src/conflict-notice.element.test.ts</code>).</li>
+    <li><code>syncStatus</code> is one line: empty when every write is saved, otherwise the number of writes being saved, offline with the writes waiting, a retry in progress, or the writes not sent after the retry cap. <code>syncStatusState</code> counts them from an intent log, <code>listRetrying</code> and <code>listRejects</code>, or from a sync state. A change into or out of offline, retrying or not sent is announced politely (<code>packages/ui/src/sync-status.a11y.test.ts</code>). The application supplies <code>online</code>, since the package does not detect connectivity.</li>
+    <li><code>examples/react-kernel-demo</code> uses <code>rejectNotice</code> and <code>syncStatus</code> over <code>createLocalStore</code>: a forced reject is listed as "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.</li>
+  </ul>
+  <h2 id="limitations">Open limitations</h2>
+  <ul>
+    <li>No automatic merge of concurrent edits; every stale write is surfaced to the application.</li>
+    <li>Conflict resolution applies to a whole row; individual fields cannot be resolved separately.</li>
+    <li>A soft delete made as an update that sets the deleted column hides the row only once the server's row says so. A write with <code>op</code> <code>'delete'</code> hides it at once.</li>
+    <li>A reload starts empty. A page that is loaded while the server cannot be reached has nothing to read until it syncs, and a write the server had not answered is gone.</li>
+    <li>Every load downloads the engine, from the browser's cache after the first, and syncs from the server. Each tab has its own database and its own sync.</li>
+    <li>The package does not detect connectivity.</li>
+    <li>Writes are not guaranteed to be idempotent by the package; that depends on the server's handling of <code>intent_id</code>.</li>
+    <li>The package has no server. <code>examples/reference-server</code> is one to read, for a single process.</li>
+    <li>A confirmed create whose row a snapshot omits is collected only when the feed sends <code>snapshot-end</code> and the snapshot started after the sink was created. Without the marker, it keeps showing until a <code>delete</code> for it arrives, its workspace is evicted or the store closes. A create the server confirmed just before the <code>reset</code> arrived but wrote after the snapshot was taken is collected at the marker and shows again when its row arrives.</li>
+  </ul>
+</DocsLayout>

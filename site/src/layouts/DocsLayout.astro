@@ -131,6 +131,8 @@ if (typeof description !== 'string' || description.trim() === '') {
 
 const GUIDE_WEIGHT = '5';
 const isConformancePage = Astro.url.pathname.startsWith('/conformance/');
+// Its rows are given by the standard, so it has no word limit.
+const isConformanceReport = Astro.url.pathname.startsWith('/conformance/report');
 const isRecordPage =
   Astro.url.pathname.startsWith('/api/') || /^\/conformance\/[^/]+/.test(Astro.url.pathname);
 const isHome = Astro.url.pathname === '/';
@@ -150,7 +152,7 @@ const editUrl = sourcePath ? publicSourceUrl(sourcePath) : null;
 const generated = sourcePath !== undefined && !sourcePath.startsWith('site/src/pages/');
 const WORD_LIMITED_GROUPS = ['Start', 'Concepts', 'Guides'];
 const wordLimit =
-  isConformancePage ||
+  (isConformancePage && !isConformanceReport) ||
   (!generated && where.current && WORD_LIMITED_GROUPS.includes(where.current.group))
     ? '1500'
     : undefined;

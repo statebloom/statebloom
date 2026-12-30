@@ -174,7 +174,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
     expect(disposed).toBe(1); // no new disposer was ever registered, so nothing new to run
   });
 
-  it('tears down disposers registered before state() throws, then still propagates the error (failed setup)', () => {
+  it('tears down disposers registered before state() throws (failed setup)', () => {
     const tag = freshTag();
     let disposed = 0;
     defineView({

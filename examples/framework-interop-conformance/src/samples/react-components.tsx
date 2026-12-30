@@ -40,6 +40,9 @@ const parse = (draft: unknown) => ({ data: draft, success: true as const });
 const rejects: never[] = [];
 const store = { acknowledgeReject: () => {} };
 const reapply = () => {};
+const conflicts: never[] = [];
+const conflictStore = { resolveConflict: () => {} };
+const keepMine = () => {};
 const series = [3, 5, 4, 8, 9];
 const columns = [{ cell: (row: typeof task) => row.title, header: 'Task', key: 'title' }];
 const tasks = [task];
@@ -292,6 +295,12 @@ export const Progress = () => (
   // docgen-example:end progress
 );
 
+export const ConflictNotice = () => (
+  // docgen-example:start conflict-notice
+  <sb-conflict-notice conflicts={conflicts} keepMine={keepMine} store={conflictStore} />
+  // docgen-example:end conflict-notice
+);
+
 export const RejectNotice = () => (
   // docgen-example:start reject-notice
   <sb-reject-notice reapply={reapply} rejects={rejects} store={store} />
@@ -379,7 +388,7 @@ export const Tabs = () => (
   // docgen-example:start tabs
   <sb-tabs
     label="Sections"
-    onchange={(event) => setSection(event.currentTarget.value)}
+    ontab-change={(event) => setSection(event.detail.value)}
     tabs={sections}
     value={section}
   />
