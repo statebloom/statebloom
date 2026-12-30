@@ -137,15 +137,15 @@ describe('context menu styling', () => {
     };
   }
 
-  it('the target area becomes a focusable button whose data-state drives the open border', () => {
+  it('the target area becomes a focusable button whose data-context-menu-state drives the open border', () => {
     const { trigger, items } = mountContext();
     expect(trigger.getAttribute('role')).toBe('button');
     expect(trigger.getAttribute('tabindex')).toBe('0');
     trigger.focus();
     key(trigger, 'Enter');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger).toHaveAttribute('data-state', 'open');
-    expect(trigger.className).toContain('sb:data-[state=open]:border-solid');
+    expect(trigger).toHaveAttribute('data-context-menu-state', 'open');
+    expect(trigger.className).toContain('sb:data-[context-menu-state=open]:border-solid');
     expect(items[0]!.hasAttribute('data-highlighted')).toBe(true);
   });
 });

@@ -2389,7 +2389,8 @@ three.
   (`data-context-menu-item` and `data-context-menu-content` in a context menu). An item that owns a
   submenu gets its chevron from `data-submenu`, which the element writes.
 - To style an open trigger, menubar item or submenu owner yourself, select `data-state="open"`; the
-  elements write `"open"` or `"closed"` on each, and on a `[data-context-menu-trigger]`.
+  elements write `"open"` or `"closed"` on each. On a `[data-context-menu-trigger]` the hook is
+  `data-context-menu-state`.
 - `<sb-menu>` names its popup after the trigger, and `<sb-menubar>` after the item that owns it. The
   trigger of `<sb-context-menu>` is an area whose text can be long, so its popup takes only the
   area's `aria-label` or `aria-labelledby`; without one, put an `aria-label` on

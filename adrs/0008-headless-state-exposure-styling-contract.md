@@ -337,6 +337,7 @@ The hooks that stand beside an ARIA attribute the library writes on a plain node
 | Node                                                          | Hook                                            | ARIA beside it         |
 | ------------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
 | Menu and popover triggers, menubar item, submenu owner        | `data-state="open"` or `"closed"`               | `aria-expanded`        |
+| Context menu trigger                                          | `data-context-menu-state="open"` or `"closed"`  | `aria-expanded`        |
 | Menu item that owns a submenu                                 | `data-submenu`                                  | `aria-haspopup="menu"` |
 | Resizable handle                                              | `data-orientation="vertical"` or `"horizontal"` | `aria-orientation`     |
 | Resizable step button at its bound                            | `data-disabled`                                 | `aria-disabled`        |

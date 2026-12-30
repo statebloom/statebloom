@@ -2101,6 +2101,15 @@
     content: var(--tw-content);
     border-color: currentcolor;
   }
+  :where(.sb\:data-\[context-menu-state\=open\]\:border-solid)[data-context-menu-state='open'] {
+    --tw-border-style: solid;
+    border-style: solid;
+  }
+  :where(
+    .sb\:data-\[context-menu-state\=open\]\:border-\[color\:var\(--sb-accent-strong\)\]
+  )[data-context-menu-state='open'] {
+    border-color: var(--sb-accent-strong);
+  }
   :where(.sb\:data-\[dialog-stacked\]\:flex-none)[data-dialog-stacked] {
     flex: none;
   }
@@ -2383,15 +2392,6 @@
   }
   :where(.sb\:data-\[state\=indeterminate\]\:bg-accent-soft)[data-state='indeterminate'] {
     background-color: var(--sb-accent-soft);
-  }
-  :where(.sb\:data-\[state\=open\]\:border-solid)[data-state='open'] {
-    --tw-border-style: solid;
-    border-style: solid;
-  }
-  :where(
-    .sb\:data-\[state\=open\]\:border-\[color\:var\(--sb-accent-strong\)\]
-  )[data-state='open'] {
-    border-color: var(--sb-accent-strong);
   }
   :where(.sb\:data-\[state\=open\]\:bg-surface-muted)[data-state='open'] {
     background-color: var(--sb-surface-muted);
@@ -2764,6 +2764,17 @@
     :where(.sb\:forced-colors\:aria-disabled\:line-through)[aria-disabled='true'] {
       text-decoration-line: line-through;
     }
+    :where(
+      .sb\:forced-colors\:data-\[context-menu-state\=open\]\:border-2
+    )[data-context-menu-state='open'] {
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    :where(
+      .sb\:forced-colors\:data-\[context-menu-state\=open\]\:\[border-color\:Highlight\]
+    )[data-context-menu-state='open'] {
+      border-color: Highlight;
+    }
     :where(.sb\:forced-colors\:data-\[current\]\:before\:border-2)[data-current]::before {
       content: var(--tw-content);
       border-style: var(--tw-border-style);
@@ -2860,15 +2871,6 @@
     :where(
       .sb\:forced-colors\:data-\[state\=indeterminate\]\:\[border-color\:Highlight\]
     )[data-state='indeterminate'] {
-      border-color: Highlight;
-    }
-    :where(.sb\:forced-colors\:data-\[state\=open\]\:border-2)[data-state='open'] {
-      border-style: var(--tw-border-style);
-      border-width: 2px;
-    }
-    :where(
-      .sb\:forced-colors\:data-\[state\=open\]\:\[border-color\:Highlight\]
-    )[data-state='open'] {
       border-color: Highlight;
     }
     :where(.sb\:forced-colors\:data-\[state\=open\]\:outline-2)[data-state='open'] {

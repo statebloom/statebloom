@@ -9,7 +9,7 @@
 | Old                                                    | New                                               |
 | ------------------------------------------------------ | ------------------------------------------------- |
 | switch `data-state="on                                 | off"`                                             | `data-state="checked                  | unchecked"` |
-| context menu trigger `data-context-menu-open`          | `data-state="open                                 | closed"`                              |
+| context menu trigger `data-context-menu-open`          | `data-context-menu-state="open                    | closed"`                              |
 | `--app-shell-top`                                      | `--sb-app-shell-top`                              |
 | `data-sb-reject-notice`                                | `data-reject-notice`                              |
 | `data-sb-sync-status`                                  | `data-sync-status`                                |

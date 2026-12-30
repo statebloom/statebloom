@@ -279,7 +279,7 @@ export interface StoreAdmin {
   /**
    * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
    * ones included, and its conflicts. The store core does it with `revokeWorkspace`. Call it for a confirmed
-   * withdrawal of access alone; to leave a workspace, {@link destroy} the store. Stop the sync feed first:
+   * withdrawal of access alone; to leave a workspace, {@link dispose} the store. Stop the sync feed first:
    * a batch applied afterwards writes its rows again.
    *
    * It resolves once nothing of the workspace is left in the store, which stays open, and the open

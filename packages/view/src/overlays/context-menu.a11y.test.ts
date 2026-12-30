@@ -344,10 +344,10 @@ describe('ContextMenuElement — trigger role supports its ARIA attributes', () 
     expect(trigger.tabIndex).toBe(0);
     el.show();
     expect(popupState(trigger)).toEqual([null, null, null]);
-    expect(trigger).toHaveAttribute('data-state', 'open');
+    expect(trigger).toHaveAttribute('data-context-menu-state', 'open');
     el.close();
     expect(popupState(trigger)).toEqual([null, null, null]);
-    expect(trigger).toHaveAttribute('data-state', 'closed');
+    expect(trigger).toHaveAttribute('data-context-menu-state', 'closed');
     expect(document.activeElement).toBe(trigger);
   });
 

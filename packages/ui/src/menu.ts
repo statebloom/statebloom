@@ -151,13 +151,13 @@ export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string 
 /**
  * Classes for a `<sb-context-menu>`'s `[data-context-menu-trigger]`: the target area a right-click,
  * Shift+F10, the ContextMenu key, Enter or Space opens the menu on. A dashed outline marks it as a
- * region; while the menu is open (`data-state="open"`) the border turns solid and
+ * region; while the menu is open (`data-context-menu-state="open"`) the border turns solid and
  * accent-coloured. The element makes the area focusable, and gives it `role="button"` when it is a plain
  * element with no controls inside.
  */
 export function contextMenuTriggerClass(options: ContextMenuTriggerClassOptions = {}): string {
   return cn(
-    'sb:flex sb:min-h-24 sb:w-full sb:min-w-0 sb:cursor-context-menu sb:items-center sb:justify-center sb:rounded-surface sb:border sb:border-dashed sb:border-border-control sb:bg-surface-muted sb:p-6 sb:text-center sb:text-sm sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:data-[state=open]:border-solid sb:data-[state=open]:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[state=open]:border-2 sb:forced-colors:data-[state=open]:[border-color:Highlight]',
+    'sb:flex sb:min-h-24 sb:w-full sb:min-w-0 sb:cursor-context-menu sb:items-center sb:justify-center sb:rounded-surface sb:border sb:border-dashed sb:border-border-control sb:bg-surface-muted sb:p-6 sb:text-center sb:text-sm sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:data-[context-menu-state=open]:border-solid sb:data-[context-menu-state=open]:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[context-menu-state=open]:border-2 sb:forced-colors:data-[context-menu-state=open]:[border-color:Highlight]',
     options.class
   );
 }
