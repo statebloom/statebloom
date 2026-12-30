@@ -1091,6 +1091,11 @@ export const SCENARIOS = {
       [focus('sb-pagination button|Page 7'), press('Enter'), ...reread],
       { dom: stateIs('aria-current', 'page'), hear: [say.currentPage] }
     ),
+    announcement(
+      'the page chosen is announced',
+      [focus('sb-pagination button|Next page'), press('Enter', LIVE)],
+      { fresh: true, hear: ['Page 7 of 12'] }
+    ),
     // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
     operation(
       'for comparison, plain aria-current',

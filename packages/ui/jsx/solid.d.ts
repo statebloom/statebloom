@@ -1563,6 +1563,8 @@ export interface SolidUiElements {
       'sibling-count'?: HTMLElementTagNameMap['sb-pagination']['siblingCount'] | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'label'?: HTMLElementTagNameMap['sb-pagination']['label'] | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'silent'?: HTMLElementTagNameMap['sb-pagination']['silent'] | undefined;
       /** Classes for the root the element renders. */
       'root-class'?: HTMLElementTagNameMap['sb-pagination']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -1577,6 +1579,8 @@ export interface SolidUiElements {
       'prop:siblingCount'?: HTMLElementTagNameMap['sb-pagination']['siblingCount'] | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'prop:label'?: HTMLElementTagNameMap['sb-pagination']['label'] | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'prop:silent'?: HTMLElementTagNameMap['sb-pagination']['silent'] | undefined;
       /** Accessible label for a page button. Default: the `page` message, "Page 3"; the current page carries `aria-current="page"` rather than restating "current" in the label text. */
       'prop:pageLabel'?: HTMLElementTagNameMap['sb-pagination']['pageLabel'] | undefined;
       /** Compact current-page context shown in place of the numbered page range at narrow container widths: plain text with no interactive control, so its wording supplies context rather than an action. Default: the `compactPage` message, "Page 3 of 12". */
@@ -1595,6 +1599,10 @@ export interface SolidUiElements {
       'attr:sibling-count'?: number | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'attr:label'?: string | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'attr:silent'?: '' | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'bool:silent'?: boolean | undefined;
       /** Classes for the root the element renders. */
       'attr:root-class'?: string | undefined;
       /** The `data-testid` of the root the element renders. */

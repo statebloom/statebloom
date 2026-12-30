@@ -5229,6 +5229,15 @@
               "fieldName": "label"
             },
             {
+              "name": "silent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false",
+              "fieldName": "silent"
+            },
+            {
               "name": "root-class",
               "type": {
                 "text": "string"
@@ -5285,6 +5294,15 @@
                 "text": "string | undefined"
               },
               "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\"."
+            },
+            {
+              "kind": "field",
+              "name": "silent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false"
             },
             {
               "kind": "field",

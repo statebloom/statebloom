@@ -9,6 +9,9 @@ import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, type RejectNoticeReject } from './reject-notice.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
+import { definePagination, pagination } from './pagination.js';
+import { render } from '@statebloom/view';
+import { de } from './messages.de.test.support.js';
 
 beforeAll(() => {
   defineEmptyState();
@@ -16,6 +19,7 @@ beforeAll(() => {
   defineRejectNotice();
   defineSpinner();
   defineSyncStatus();
+  definePagination();
 });
 beforeEach(() => {
   vi.useFakeTimers();
@@ -96,6 +100,62 @@ describe('<sb-empty-state>', () => {
       heading: 'No matches',
     });
     expect(await spoken()).toBe('No matches Clear a filter.');
+  });
+});
+
+const press = (within: Element, name: string): void =>
+  within.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+
+describe('<sb-pagination>', () => {
+  const mounted = (options: Record<string, unknown> = {}): HTMLElement =>
+    mountElement('sb-pagination', { page: 3, pageCount: 10, ...options });
+
+  it('speaks the page the user chose, not one set from code or the current one', async () => {
+    const element = mounted();
+    await update(element, { page: 2 });
+    expect(await spoken()).toBe('');
+    const next = element.querySelector<HTMLElement>('button[aria-label="Next page"]')!;
+    next.focus();
+    next.click();
+    expect(await spoken()).toBe('Page 3 of 10');
+    expect(document.activeElement).toBe(next);
+    await update(element, { label: 'Results' });
+    move(element);
+    press(element, 'Page 3');
+    expect(await spoken()).toBe('');
+  });
+
+  it('speaks German with German messages', async () => {
+    const element = mounted({ messages: de.pagination });
+    press(element, 'Weiter zur nächsten Seite');
+    expect(await spoken()).toBe('Seite 4 von 10');
+  });
+
+  it('says nothing when silent', async () => {
+    const element = mounted({ silent: true });
+    press(element, 'Next page');
+    expect(await spoken()).toBe('');
+  });
+
+  it('says nothing when the host goes back in the event', async () => {
+    const element = mounted();
+    element.addEventListener('page-change', () => Object.assign(element, { page: 3 }));
+    press(element, 'Next page');
+    expect(await spoken()).toBe('');
+  });
+});
+
+describe('pagination()', () => {
+  it('speaks the page the user chose, unless silent', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const options = { onPageChange: () => {}, page: 3, pageCount: 10 };
+    render(pagination(options), host);
+    press(host, 'Previous page');
+    expect(await spoken()).toBe('Page 2 of 10');
+    render(pagination({ ...options, silent: true }), host);
+    press(host, 'Previous page');
+    expect(await spoken()).toBe('');
   });
 });
 
