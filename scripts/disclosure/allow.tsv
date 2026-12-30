@@ -13,3 +13,5 @@
 #   2. A row whose file has no finding for its rule is stale and fails the scan: delete it.
 #   3. A malformed or repeated row is a hard error, never a skipped line.
 packages/ui/DESIGN.md	foreign-issue	Cites the MDN content issue behind a browser behaviour the design works around.
+site/src/pages/comparison.astro	electric	A public sync engine named in the comparison of #678; the owner confirmed on 2026-12-29 that this is meant to be public.
+site/public/llms.txt	electric	A public sync engine named in the comparison of #678; the owner confirmed on 2026-12-29 that this is meant to be public.
