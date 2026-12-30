@@ -318,7 +318,7 @@ describe('a write the worker has not answered', () => {
 
   it('shows no row of what was revoked before it', async () => {
     const { block, notes, store } = await opened();
-    await store.evictWorkspace(WS);
+    await store.revokeWorkspace(WS);
     expect(notes.rows()).toEqual([]);
     block();
     void store.emit(write({ title: 'mine' })).catch(() => {});

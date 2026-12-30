@@ -19,7 +19,12 @@
 | `createIntent`                                                           | `appendIntent`                                                     |
 | `LocalStore.resolve`                                                     | `applyServerResult`                                                |
 | `cancel`                                                                 | `abandonIntent`                                                    |
-| `StoreAdmin.evict`, the message `evict`                                  | `evictWorkspace`                                                   |
+| `StoreAdmin.evict`, the message `evict`                                  | `revokeWorkspace`                                                  |
+| `StoreAdmin.evictProject`, the message `evictProject`                    | `revokeProject`                                                    |
+| `EvictError`, `EvictFailure`                                             | `RevokeError`, `RevokeFailure`                                     |
+| `WritePathCoordinator.evict`                                             | `revoke`                                                           |
+| `projectEvictionOrder` of `/store/internal`                              | `projectRevocationOrder`                                           |
+| `EvictScopedTables`, `EvictProjectScopedTables` of `/internal`           | `RevokeScopedTables`, `RevokeProjectScopedTables`                  |
 | `evictProject`, `EvictProjectOptions` of `@statebloom/store/internal`    | `revokeProject`, `RevokeProjectOptions`                            |
 | `WritePathCoordinator.gc`                                                | `collectGarbage`                                                   |
 | `currentRevision`, `currentValue` of a `ServerResult` and `readConflict` | `serverRevision`, `serverValue`                                    |
@@ -30,6 +35,5 @@
 | `TraceSettings`                                                          | `TraceOptions`                                                     |
 | `EntityOverlayDescriptor`                                                | `EntityOverlayDefinition`                                          |
 
-`StoreAdmin.evictProject` keeps its name: the page evicts, and the store core revokes. The README says what each deletes.
 The `store` of `conflictNotice` in `@statebloom/ui` has `clearConflict` for every store, and may have `adoptConflict`.
 Migration: rename as in the table.

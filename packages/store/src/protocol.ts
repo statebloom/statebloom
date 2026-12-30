@@ -1,5 +1,5 @@
 // The worker<->main message protocol. ProjectionDelta comes from @statebloom/boundaries (the
-// engine-agnostic boundary); these add lifecycle, per-subscription requests, sync, and eviction
+// engine-agnostic boundary); these add lifecycle, per-subscription requests, sync, and revocation
 // control. Params and rows are type-erased (`unknown`) at the postMessage boundary; the typed seam
 // is the client's `source<Params, Row>(name)` and the registry's `get`/`register`.
 import type { ProjectId, WorkspaceId } from '@statebloom/core';
@@ -71,7 +71,7 @@ export type StoreRequest = Message &
   // `workspaceId`: the single workspace this store instance serves for its whole lifetime.
   // The host boots one store per workspace and user and tears it down when the active workspace
   // changes, so this is the store's identity, not a query parameter. The write-path coordinator
-  // stamps it on every persisted intent and matches it on eviction.
+  // stamps it on every persisted intent and matches it on revocation.
   // `userId`: the user the store belongs to. A `setAuth` of another one is refused.
   (
     | { kind: 'boot'; userId: WireId; workspaceId: WorkspaceId }
@@ -97,12 +97,12 @@ export type StoreRequest = Message &
       }
     // Access to the workspace was withdrawn. The store core runs `revokeWorkspace`, which deletes its rows
     // and its intents, unsent writes and conflicts included. The store stays open.
-    | { kind: 'evictWorkspace'; scope: { workspaceId: WorkspaceId } }
+    | { kind: 'revokeWorkspace'; scope: { workspaceId: WorkspaceId } }
     // Access to one project was withdrawn. The store core runs `revokeProject`, which deletes the project's
     // rows, the intents for its entities, unsent writes included, and the conflicts not known to be another
     // project's.
     | {
-        kind: 'evictProject';
+        kind: 'revokeProject';
         scope: { projectId: ProjectId };
       }
     // Write path: credentials for the worker-hosted coordinator's submit port (and the user its
@@ -195,8 +195,8 @@ export type StoreEvent = Message &
     // `emit()` resolves on it. A write the core did not store is answered with the `'request'`
     // `error` naming the intent instead.
     | { intentId: WireId; kind: 'emitted' }
-    // The store core handled a request that has no answer of its own: for an `evictWorkspace` or an
-    // `evictProject`, what it deletes is gone from the store. Sent by the core before its `handle` of that
+    // The store core handled a request that has no answer of its own: for a `revokeWorkspace` or an
+    // `revokeProject`, what it deletes is gone from the store. Sent by the core before its `handle` of that
     // request resolves, except for a `flush`, whose answer may come once the server has replied. A request
     // the core rejected is answered with the `'request'` `error` instead.
     | { kind: 'answered'; requestId: WireId }
@@ -229,7 +229,7 @@ export interface StoreCore {
    * request of each at a time, in the order they arrived in that lane:
    *
    * - `sync` and `flush` are in the sync's lane;
-   * - `boot`, `evictWorkspace`, `evictProject`, `setAuth` and `dispose` are handled alone, with no other
+   * - `boot`, `revokeWorkspace`, `revokeProject`, `setAuth` and `dispose` are handled alone, with no other
    *   call under way;
    * - every other request is in the user's lane, and may be handled while a `sync` or a `flush` is.
    *
@@ -257,7 +257,7 @@ export interface StoreCore {
    * - `subscribeSyncState`: a `syncState`, then one more after each change until the
    *   `unsubscribeSyncState` of its id: `createSyncStateFeed` does both from the core's coordinator.
    * - `dispose`: `closed`, once the engine is closed. Nothing is sent after it.
-   * - any other: `answered`. For an `evictWorkspace` or an `evictProject`, once `revokeWorkspace` or
+   * - any other: `answered`. For a `revokeWorkspace` or a `revokeProject`, once `revokeWorkspace` or
    *   `revokeProject` resolved. For a `flush` the call may resolve
    *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
    *
@@ -274,8 +274,8 @@ export interface StoreCore {
    * request, and tells the page with an `error` event of fixed text, never the
    * rejection's own message: `requestId` is the request's, `context.failure` is `'request'` and
    * `context.request` the request's kind, with `context.intentId` for an `emit` and
-   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the page's `emit()`, `evictWorkspace()`,
-   * `evictProject()`, `query()`, `syncState()` or `inspect()` waiting on it rejects. A
+   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the page's `emit()`, `revokeWorkspace()`,
+   * `revokeProject()`, `query()`, `syncState()` or `inspect()` waiting on it rejects. A
    * `boot` rejected with a `WasmBlockedError`, `WasmDownloadError` or `ClientSchemaError` is answered with
    * that error's message and `failure`, and any other rejected `boot` with
    * `'[store] the store core failed to boot'`. A `sync` with a `requestId` gets a

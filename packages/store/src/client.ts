@@ -89,27 +89,27 @@ export class EmitError extends Error {
   }
 }
 
-/** Why {@link StoreAdmin.evictWorkspace} or {@link StoreAdmin.evictProject} rejected; see {@link EvictError}. */
-export type EvictFailure = 'closed' | 'not-deleted';
+/** Why {@link StoreAdmin.revokeWorkspace} or {@link StoreAdmin.revokeProject} rejected; see {@link RevokeError}. */
+export type RevokeFailure = 'closed' | 'not-deleted';
 
-const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
-  closed: '[store] the store closed before the eviction was confirmed',
-  'not-deleted': '[store] the eviction failed: the data is still in the store',
+const REVOKE_FAILURE_MESSAGES: Record<RevokeFailure, string> = {
+  closed: '[store] the store closed before the revocation was confirmed',
+  'not-deleted': '[store] the revocation failed: the data is still in the store',
 };
 
 /**
- * The rejection of {@link StoreAdmin.evictWorkspace} and {@link StoreAdmin.evictProject}, with fixed text.
+ * The rejection of {@link StoreAdmin.revokeWorkspace} and {@link StoreAdmin.revokeProject}, with fixed text.
  * `failure` says what is known:
  * - `'not-deleted'`: the store core could not do it, and the data is still in the store. Ask again, or
  *   close the store with {@link StoreAdmin.dispose}, which ends all of it.
  * - `'closed'`: the store closed before the core confirmed it. Its data is gone with it.
  */
-export class EvictError extends Error {
-  readonly failure: EvictFailure;
+export class RevokeError extends Error {
+  readonly failure: RevokeFailure;
 
-  constructor(failure: EvictFailure) {
-    super(EVICT_FAILURE_MESSAGES[failure]);
-    this.name = 'EvictError';
+  constructor(failure: RevokeFailure) {
+    super(REVOKE_FAILURE_MESSAGES[failure]);
+    this.name = 'RevokeError';
     this.failure = failure;
   }
 }
@@ -236,7 +236,7 @@ export interface WritePath<Table extends string = never> {
   syncState<V = unknown>(): Promise<SyncState<V>>;
 }
 
-/** Admin/lifecycle role: worker teardown, eviction, the liveness seam, and auth. */
+/** Admin/lifecycle role: worker teardown, revocation, the liveness seam, and auth. */
 export interface StoreAdmin {
   /**
    * Close the store and terminate its worker, once the worker confirms that the engine is closed or
@@ -245,28 +245,6 @@ export interface StoreAdmin {
    * has closed the store.
    */
   dispose(): Promise<void>;
-  /**
-   * Remove one project the user lost access to: its rows and the writes for its entities (the project
-   * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. The store
-   * core does it with `revokeProject`. Stop
-   * the project's sync feed first. It resolves and rejects as {@link evictWorkspace} does.
-   *
-   * What depends on a row the store does not have, such as a comment whose task has not arrived, may be
-   * the project's and goes too, with the writes to it. Start the feed again afterwards, from a snapshot, for
-   * the rows of other projects among them. `applyChanges` rejects changes to their table until a `reset`.
-   */
-  evictProject(projectId: ProjectId): Promise<void>;
-  /**
-   * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
-   * ones included, and its conflicts. The store core does it with `revokeWorkspace`. Call it for a confirmed
-   * withdrawal of access alone; to leave a workspace, {@link destroy} the store. Stop the sync feed first:
-   * a batch applied afterwards writes its rows again.
-   *
-   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
-   * subscriptions have been read again. It rejects with
-   * {@link EvictError} when that failed or the store closed first.
-   */
-  evictWorkspace(workspaceId: WorkspaceId): Promise<void>;
   /**
    * Liveness signal: fires when the worker misses `missThreshold` consecutive `pong`s, i.e. a hung
    * or crashed worker. Generic (no telemetry/beacon vocabulary): the consuming app decides what a
@@ -280,13 +258,35 @@ export interface StoreAdmin {
    * Generic like {@link onWatchdogMiss}: the app decides the reaction.
    *
    * `context` is the emitting handler's optional self-attribution (e.g. `{ failure: 'request',
-   * request: 'evictWorkspace' }`), so a consumer can tell a security-relevant failure from ordinary worker noise
+   * request: 'revokeWorkspace' }`), so a consumer can tell a security-relevant failure from ordinary worker noise
    * without parsing the message string. Absent for handlers that do not attribute themselves; a
    * one-parameter listener stays valid.
    */
   onWorkerError(
     listener: (message: string, context?: Record<string, unknown>) => void
   ): Unsubscribe;
+  /**
+   * Remove one project the user lost access to: its rows and the writes for its entities (the project
+   * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. The store
+   * core does it with `revokeProject`. Stop
+   * the project's sync feed first. It resolves and rejects as {@link revokeWorkspace} does.
+   *
+   * What depends on a row the store does not have, such as a comment whose task has not arrived, may be
+   * the project's and goes too, with the writes to it. Start the feed again afterwards, from a snapshot, for
+   * the rows of other projects among them. `applyChanges` rejects changes to their table until a `reset`.
+   */
+  revokeProject(projectId: ProjectId): Promise<void>;
+  /**
+   * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
+   * ones included, and its conflicts. The store core does it with `revokeWorkspace`. Call it for a confirmed
+   * withdrawal of access alone; to leave a workspace, {@link destroy} the store. Stop the sync feed first:
+   * a batch applied afterwards writes its rows again.
+   *
+   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
+   * subscriptions have been read again. It rejects with
+   * {@link RevokeError} when that failed or the store closed first.
+   */
+  revokeWorkspace(workspaceId: WorkspaceId): Promise<void>;
   /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
    * server. `userId` and `workspaceId` must be those the store was booted for
@@ -431,12 +431,12 @@ export function createSyncedStore<Table extends string = never>(
   // The writes the worker has not told the outcome of, for the unload guard: a watchdog miss ends the wait of
   // an `emit()`, and the write is still in the worker's queue.
   const unheard = new Set<string>();
-  // `evictWorkspace()` and `evictProject()` calls waiting for the core's answer, by request
+  // `revokeWorkspace()` and `revokeProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
   // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
   const pendingAnswers = new Map<
     string,
-    { reject: (failure: EvictFailure) => void; resolve: () => void }
+    { reject: (failure: RevokeFailure) => void; resolve: () => void }
   >();
   // `applyChanges` waiters by request id. Each settles on the worker's `synced` ack for its
   // batch, so a resolved applyChanges means "applied", which is what readiness built on it claims.
@@ -687,13 +687,13 @@ export function createSyncedStore<Table extends string = never>(
 
   /** Post `req` and wait for its `answered`. */
   function ask(
-    req: Extract<StoreRequest, { kind: 'evictWorkspace' | 'evictProject' }>
+    req: Extract<StoreRequest, { kind: 'revokeWorkspace' | 'revokeProject' }>
   ): Promise<void> {
-    if (destroyed) return Promise.reject(new EvictError('closed'));
+    if (destroyed) return Promise.reject(new RevokeError('closed'));
     const requestId = newRequestId();
     const { promise, reject, resolve } = Promise.withResolvers<void>();
     pendingAnswers.set(requestId, {
-      reject: (failure) => reject(new EvictError(failure)),
+      reject: (failure) => reject(new RevokeError(failure)),
       resolve,
     });
     try {
@@ -707,13 +707,13 @@ export function createSyncedStore<Table extends string = never>(
 
   function settleAnswer(
     requestId: string, // parse-once-exempt: worker-protocol request id
-    failure: EvictFailure | undefined
+    failure: RevokeFailure | undefined
   ): void {
     const waiter = pendingAnswers.get(requestId);
     if (!waiter) return;
     pendingAnswers.delete(requestId);
     if (failure === undefined) {
-      // What waits for a frame was read before the eviction: no subscriber may get it after the promise.
+      // What waits for a frame was read before the revocation: no subscriber may get it after the promise.
       tell([...channels.keys()].map((id) => () => flush(id)));
       waiter.resolve();
     } else waiter.reject(failure);
@@ -733,7 +733,7 @@ export function createSyncedStore<Table extends string = never>(
     return waiter;
   }
 
-  // A request the store core rejected: settle the call that waits on it. An eviction and
+  // A request the store core rejected: settle the call that waits on it. A revocation and
   // an `inspect()` by the request id, an emit by its intent id and a read by its subscription id. A sync
   // has its own `synced`.
   function settleRejectedRequest(
@@ -741,7 +741,7 @@ export function createSyncedStore<Table extends string = never>(
     context: Record<string, unknown>
   ): void {
     const { intentId, request, subscriptionId } = context;
-    if (request === 'evictWorkspace' || request === 'evictProject') {
+    if (request === 'revokeWorkspace' || request === 'revokeProject') {
       if (requestId !== undefined) settleAnswer(requestId, 'not-deleted');
     } else if (request === 'emit' && typeof intentId === 'string') {
       settleEmit(intentId, new EmitError(intentId, 'not-stored'));
@@ -1090,8 +1090,8 @@ export function createSyncedStore<Table extends string = never>(
       setAuth(auth) {
         send('store', { kind: 'setAuth', ...auth });
       },
-      evictWorkspace: (workspaceId) => ask({ kind: 'evictWorkspace', scope: { workspaceId } }),
-      evictProject: (projectId) => ask({ kind: 'evictProject', scope: { projectId } }),
+      revokeWorkspace: (workspaceId) => ask({ kind: 'revokeWorkspace', scope: { workspaceId } }),
+      revokeProject: (projectId) => ask({ kind: 'revokeProject', scope: { projectId } }),
       dispose: () => (closing ??= shutDown()),
     };
   }
@@ -1113,7 +1113,7 @@ export function createSyncedStore<Table extends string = never>(
     const timer = setTimeout(resolve, DESTROY_ACK_TIMEOUT_MS);
     worker.onmessage = (e) => {
       const event = e.data;
-      // A sync, an emit or an eviction queued ahead of the request is still handled, and answered,
+      // A sync, an emit or a revocation queued ahead of the request is still handled, and answered,
       // before `closed`.
       if (event.kind === 'synced') settleSync(event.requestId, event.error);
       else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);

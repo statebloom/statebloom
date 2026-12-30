@@ -100,8 +100,8 @@ describe('a sync under way', () => {
   });
 
   it.each<StoreRequest>([
-    { kind: 'evictWorkspace', scope: { workspaceId: WS } },
-    { kind: 'evictProject', scope: { projectId: asProjectId('project-1') } },
+    { kind: 'revokeWorkspace', scope: { workspaceId: WS } },
+    { kind: 'revokeProject', scope: { projectId: asProjectId('project-1') } },
     { apiBaseUrl: '', kind: 'setAuth', token: null, userId: 'user-a', workspaceId: WS },
     { kind: 'dispose' },
   ])(
@@ -210,8 +210,8 @@ describe('a request the core rejects', () => {
     ['flush', { kind: 'flush', requestId: 'flush' }, {}],
     ['subscribe', subscribe('a'), { subscriptionId: 'a' }],
     [
-      'evictWorkspace',
-      { kind: 'evictWorkspace', requestId: 'evict', scope: { workspaceId: WS } },
+      'revokeWorkspace',
+      { kind: 'revokeWorkspace', requestId: 'revoke', scope: { workspaceId: WS } },
       {},
     ],
   ])('is reported without the thrown text, and the next one runs: %s', async (_, req, more) => {

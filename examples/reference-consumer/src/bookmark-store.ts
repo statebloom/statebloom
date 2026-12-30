@@ -5,7 +5,7 @@
 // feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
-// reaches its server. Booting, sync, eviction and the open subscriptions are the core's.
+// reaches its server. Booting, sync, revocation and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { optimisticEntity } from '@statebloom/store';

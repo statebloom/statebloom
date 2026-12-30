@@ -83,8 +83,7 @@ Zustand is synchronous and in memory. Prose uses the same word, "the synced stor
 | `append<X>`        | Return the log with one more                                                                                                                     | `appendIntent`               |
 | `clear<X>`         | Remove what the user has dealt with                                                                                                              | `clearConflict`              |
 | `describe<X>`      | Return what to show of a thing, and change nothing                                                                                               | `describeConflict`           |
-| `evict<X>`         | On the page: have everything of it leave the open store                                                                                          | `evictWorkspace`             |
-| `revoke<X>`        | In the store core: carry that out, for good                                                                                                      | `revokeWorkspace`            |
+| `revoke<X>`        | Have everything of it leave the store, for good: the page asks for it, and the store core carries it out                                         | `revokeWorkspace`            |
 | `install<X>`       | Hook into something global                                                                                                                       | `installStatebloomDevtools`  |
 | `register<X>`      | Add to a registry                                                                                                                                | `registerIcons`              |
 | `observe<X>`       | Measure what the platform reports, until the result is ended                                                                                     | `observeMainThread`          |
@@ -133,7 +132,7 @@ between the page and the worker. `RowChange` has `op`, because its values name a
 that somebody else defines keeps its own field, as the `type` of a speedscope profile (#845).
 
 **The value of a union has one of two shapes.** A state, a reason or a failure is kebab-case: `'validation-failed'`,
-`'not-stored'`. A message that mirrors a method has the name of the method: `'evictProject'`, `'setWindow'`. No value is
+`'not-stored'`. A message that mirrors a method has the name of the method: `'revokeProject'`, `'setWindow'`. No value is
 snake_case.
 
 **An acronym is written as a word:** `safeUrl`, `trustedHtml`, `isUuid`. Two in a row stay readable that way,

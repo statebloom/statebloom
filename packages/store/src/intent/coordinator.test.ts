@@ -37,7 +37,7 @@ interface Task {
 }
 const A = asEntityId('A');
 // A coordinator serves exactly one workspace. Every construction below shares this one;
-// only the eviction suite, which is about workspace matching, uses distinct ids.
+// only the revocation suite, which is about workspace matching, uses distinct ids.
 const TEST_WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
 const base = () => createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
 
@@ -158,7 +158,7 @@ describe('write-path coordinator loop', () => {
   });
 
   // The `pending` status is stored before the intent reaches the submit port. A write whose status could
-  // not be stored is therefore never sent, and an eviction finds every write that may be on the wire.
+  // not be stored is therefore never sent, and a revocation finds every write that may be on the wire.
   it('persists the pending transition BEFORE handing the intent to the submit port', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = recordingPort(ops, () => ({
@@ -1108,7 +1108,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
     createdAt: 2,
   });
 
-  it('also drops a surfaced conflict for an evicted intent', async () => {
+  it('also drops a surfaced conflict for a revoked intent', async () => {
     const { persistence } = fakePersistence();
     const submit: IntentSubmitPort<Scoped> = {
       submit: vi.fn(
@@ -1141,8 +1141,8 @@ describe('what a coordinator drops when its workspace is revoked', () => {
   // diff, its entity never synced (so no base row and no id snapshot to match against), and its
   // create-intent is gone from the log entirely; the state reached by creating a task, editing it,
   // and having the create rejected and acknowledged before the edit flushes. It carries the revoked
-  // workspace's field content. Eviction infers nothing, so it cannot survive.
-  it('evicts an update-intent whose target never synced and whose create-intent is gone', async () => {
+  // workspace's field content. Revocation infers nothing, so it cannot survive.
+  it('revokes an update-intent whose target never synced and whose create-intent is gone', async () => {
     const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped, string>({
       entities: { tasks: 'id' },
@@ -1170,7 +1170,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
   // `base` holds last-synced field values (title, description, every synced column) for every
   // entity the session touched. A revocation must purge it, or the revoked workspace's content stays
   // readable in memory.
-  it('purges the in-memory base map so no synced field values survive the eviction', async () => {
+  it('purges the in-memory base map so no synced field values survive the revocation', async () => {
     const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped, string>({
       entities: { tasks: 'id' },
@@ -1189,12 +1189,12 @@ describe('what a coordinator drops when its workspace is revoked', () => {
   });
 });
 
-// Eviction while a flush is parked. An intent parked inside `submitPort.submit` was claimed before
-// eviction, so the flush's re-read guard is already behind it: the flush resumes after
+// Revocation while a flush is parked. An intent parked inside `submitPort.submit` was claimed before
+// revocation, so the flush's re-read guard is already behind it: the flush resumes after
 // the revocation has emptied the log and cleared both maps, and must not then write to them from
 // the captured intent object. `it.change` carries the same class of field content `base` is purged
 // to protect, and it is observable through the public `hasRetrying()`/`listRetrying()` read model.
-describe('eviction while a flush is parked mid-submit', () => {
+describe('revocation while a flush is parked mid-submit', () => {
   const I1 = asIntentId('i1');
   const spec = {
     id: I1,
@@ -1207,7 +1207,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     createdAt: 1,
   };
 
-  it('does not repopulate retrying from an intent claimed before the eviction', async () => {
+  it('does not repopulate retrying from an intent claimed before the revocation', async () => {
     const { ops, persistence } = fakePersistence();
     const held = deferred<ServerResult<Task>>();
     const scheduled: Array<{ delayMs: number; fn: () => void }> = [];
@@ -1227,7 +1227,7 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    // The eviction lands while the write is on the wire.
+    // The revocation lands while the write is on the wire.
     await revoke(c);
     const beforeAnswer = [...ops];
     expect(c.snapshot().intents).toHaveLength(0);
@@ -1239,13 +1239,13 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     expect(c.hasRetrying()).toBe(false);
     expect(c.listRetrying()).toEqual([]);
-    // Nothing durable is written after the eviction, and the auto-replay timer is not armed for a
+    // Nothing durable is written after the revocation, and the auto-replay timer is not armed for a
     // workspace that is no longer served.
     expect(ops).toEqual(beforeAnswer);
     expect(scheduled).toHaveLength(0);
   });
 
-  it('a project eviction while a write is on the wire drops its answer and goes on with the other writes', async () => {
+  it('a project revocation while a write is on the wire drops its answer and goes on with the other writes', async () => {
     const B = asEntityId('B');
     const { ops, persistence } = fakePersistence();
     const held = deferred<ServerResult<Task>>();
@@ -1271,7 +1271,7 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    await internalsOf(c).evict(async () => {
+    await internalsOf(c).revoke(async () => {
       ops.push('purge');
       return {
         entities: [{ id: A, table: 'tasks' }],
@@ -1297,7 +1297,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     ['rejects', () => Promise.reject(new Error('offline'))],
     ['answers retry', () => Promise.resolve({ kind: 'retry' as const, retryAfterMs: 5 })],
   ])(
-    'a project eviction while a write is on the wire does not queue it again when the submit %s',
+    'a project revocation while a write is on the wire does not queue it again when the submit %s',
     async (_, settle) => {
       const { ops, persistence } = fakePersistence();
       const held = deferred<void>();
@@ -1323,7 +1323,7 @@ describe('eviction while a flush is parked mid-submit', () => {
         timeout: scaledTimeout(1000),
       });
 
-      await internalsOf(c).evict(async () => {
+      await internalsOf(c).revoke(async () => {
         ops.push('purge');
         return {
           entities: [{ id: A, table: 'tasks' }],
@@ -1335,7 +1335,7 @@ describe('eviction while a flush is parked mid-submit', () => {
       held.resolve();
       await inFlight;
 
-      // The eviction's delete is the last durable write: no `queued` row follows it.
+      // The revocation's delete is the last durable write: no `queued` row follows it.
       expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'purge']);
       expect(c.snapshot().intents).toEqual([]);
       expect(c.syncState()).toEqual({ conflicts: [], pending: 0, rejects: [], retrying: [] });
@@ -1344,7 +1344,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     }
   );
 
-  it('does not requeue a durable row when the transport fails after the eviction', async () => {
+  it('does not requeue a durable row when the transport fails after the revocation', async () => {
     const { ops, persistence } = fakePersistence();
     const held = deferred<ServerResult<Task>>();
     const submit: IntentSubmitPort<Task> = {

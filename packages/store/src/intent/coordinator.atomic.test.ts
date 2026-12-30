@@ -311,7 +311,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       name: 'an edit that replaces an unsent one',
     },
   ],
-  evict: [
+  revoke: [
     {
       act: ({ coordinator, engine }) =>
         revokeProject({

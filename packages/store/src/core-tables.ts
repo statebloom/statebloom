@@ -3,11 +3,11 @@
 // and revision columns, so they are read from one place, and a contradiction is an error of the boot.
 import { ClientSchemaError } from './client-schema-error.js';
 import type {
-  EvictProjectScopedTables,
-  EvictScopedTables,
+  RevokeProjectScopedTables,
+  RevokeScopedTables,
   ProjectPivot,
   ProjectScopedResolution,
-} from './evict.js';
+} from './revoke-delete.js';
 import type { EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
 import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
@@ -68,8 +68,8 @@ export interface CoreTables {
     readonly idColumn: string;
     readonly revisionColumn: string;
   }>;
-  readonly projectTables: EvictProjectScopedTables;
-  readonly scopedTables: EvictScopedTables;
+  readonly projectTables: RevokeProjectScopedTables;
+  readonly scopedTables: RevokeScopedTables;
   readonly sink: ReadonlyArray<BaseTableSinkEntry>;
 }
 
@@ -138,7 +138,7 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
       'id'
     );
   };
-  // One object per table: an eviction resolves the rows of each pivot once.
+  // One object per table: a revocation resolves the rows of each pivot once.
   const pivots = new Map<string, ProjectPivot>();
   const pivotOf = (table: string, through: string): ProjectPivot => {
     const known = pivots.get(through);

@@ -1,5 +1,5 @@
 // Plays a sequence of actions against a real store core and checks the invariants of store-invariants.ts
-// after each. The core, the coordinator, the sinks, the evictions and PGlite are the real ones. The server
+// after each. The core, the coordinator, the sinks, the revocations and PGlite are the real ones. The server
 // and its feed are a model that checks revisions, and the engine is `watched`, which fails the statement the
 // sequence chooses.
 //
@@ -34,7 +34,7 @@ export const TABLES = ['tasks', 'comments'] as const;
 type Table = (typeof TABLES)[number];
 type Project = 1 | 2;
 
-/** The form of the ids. Integers are equal in different tables. A UUID is unique, as evict-conflicts.ts says. */
+/** The form of the ids. Integers are equal in different tables. A UUID is unique, as revoke-conflicts.ts says. */
 export type IdScheme = 'integer' | 'uuid';
 
 /** One action. `overlaps`: the next one starts before the store has come to rest. */
@@ -335,7 +335,7 @@ class Run {
   private nextId = 0;
   /**
    * Entities of which the store holds neither a row nor a create: the feed took the row away or has not
-   * delivered it yet, the create was not stored, or the user dismissed the refused one. A project's eviction
+   * delivered it yet, the create was not stored, or the user dismissed the refused one. A project's revocation
    * cannot tell whose they are. It leaves the edits of such a task, and takes such a comment and those on such
    * a task, whichever project they are of (the README's "What it cannot see" and "A row of unknown project").
    * A row that arrives ends it.
@@ -968,9 +968,9 @@ class Run {
     this.chore(async () => {
       const isDone = await this.ask(
         scope === 'workspace'
-          ? { kind: 'evictWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
+          ? { kind: 'revokeWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
           : {
-              kind: 'evictProject',
+              kind: 'revokeProject',
               scope: { projectId: asProjectId(String(this.idOf('projects', scope))) },
             }
       );

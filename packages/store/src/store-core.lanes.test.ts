@@ -200,7 +200,7 @@ type Op =
   | { readonly changes: ReadonlyArray<RowChange>; readonly kind: 'batch' }
   | { readonly kind: 'answers' }
   | { readonly kind: 'dismiss' }
-  | { readonly kind: 'evict'; readonly project: string }
+  | { readonly kind: 'revoke'; readonly project: string }
   | { readonly entity: string; readonly isCreate: boolean; readonly kind: 'write' };
 
 const isUsers = (op: Op): boolean => op.kind === 'write' || op.kind === 'dismiss';
@@ -267,7 +267,7 @@ describe('every order the lanes allow', () => {
           {
             arbitrary: fc
               .constantFrom(...PROJECTS)
-              .map((project): Op => ({ kind: 'evict', project })),
+              .map((project): Op => ({ kind: 'revoke', project })),
             weight: 1,
           }
         ),
@@ -400,7 +400,7 @@ describe('every order the lanes allow', () => {
       if (op.kind === 'batch') {
         await sink.applyChanges('notes', op.changes, () => runUsers(step, (chunk += 1)));
       } else if (op.kind === 'answers') await coordinator.flush();
-      else if (op.kind === 'evict') {
+      else if (op.kind === 'revoke') {
         await revokeProject({
           coordinator,
           engine,
@@ -455,7 +455,7 @@ describe('every order the lanes allow', () => {
       ),
       { chunk: 0, step: others.length },
     ];
-    const isBarrier = (step: number): boolean => others[step]?.kind === 'evict';
+    const isBarrier = (step: number): boolean => others[step]?.kind === 'revoke';
     const users = program.filter(isUsers);
     const candidates = arrival(program).map(({ step: arrived }, user) => {
       // Not across a step that runs alone, in either direction, and before a flush that came later. A

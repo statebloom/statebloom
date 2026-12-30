@@ -2,8 +2,8 @@
 //
 // The property under test is confidentiality, so the assertions are per-table row counts before and
 // after, with a second project seeded in every one of the same tables that must survive untouched.
-// A test that only checked "some rows went" would pass against a partial eviction, which is the
-// failure this primitive is shaped to prevent (see `projectEvictionOrder`).
+// A test that only checked "some rows went" would pass against a partial revocation, which is the
+// failure this primitive is shaped to prevent (see `projectRevocationOrder`).
 //
 // The DDL below is a minimal stand-in for five example client-store tables, carrying only the
 // columns the resolution strategies name. The kernel is app-agnostic and must not import
@@ -29,14 +29,14 @@ import { createPgliteIntentPersistence } from './intent/store.js';
 import { CREATE_INTENTS_TABLE } from './intent/table.js';
 import {
   deleteProject,
-  projectEvictionOrder,
-  type EvictedWrites,
-  type EvictProjectScopedTables,
+  projectRevocationOrder,
+  type RevokedWrites,
+  type RevokeProjectScopedTables,
   type ProjectPivot,
-} from './evict.js';
+} from './revoke-delete.js';
 
 const WS = '22222222-2222-4222-8222-222222222222';
-const PROJECT_EVICTED = asProjectId('33333333-3333-4333-8333-333333333333');
+const PROJECT_REVOKEED = asProjectId('33333333-3333-4333-8333-333333333333');
 const PROJECT_KEPT = asProjectId('77777777-7777-4777-8777-777777777777');
 
 const T1A = '00000001-1111-4111-8111-111111111111';
@@ -95,7 +95,7 @@ const TASK_PIVOT: ProjectPivot = {
  * this map must behave identically to any other permutation; the fixture states the "by
  * construction" claim as data.
  */
-const SCOPED_TABLES: EvictProjectScopedTables = {
+const SCOPED_TABLES: RevokeProjectScopedTables = {
   tasks: { kind: 'direct', column: 'project_id', idColumn: 'id' },
   projects: { kind: 'self', idColumn: 'id' },
   comments: {
@@ -131,20 +131,20 @@ async function seed(): Promise<PgliteEngine> {
   await engine.exec(CREATE_INTENTS_TABLE);
   await engine.exec(SCHEMA);
   await engine.query(
-    `INSERT INTO projects (id, workspace_id, name) VALUES ($1, $3, 'Evicted'), ($2, $3, 'Kept')`,
-    [PROJECT_EVICTED, PROJECT_KEPT, WS]
+    `INSERT INTO projects (id, workspace_id, name) VALUES ($1, $3, 'Revoked'), ($2, $3, 'Kept')`,
+    [PROJECT_REVOKEED, PROJECT_KEPT, WS]
   );
   await engine.query(
     `INSERT INTO tasks (id, workspace_id, project_id, title) VALUES
-       ($1, $5, $6, 'evicted a'), ($2, $5, $6, 'evicted b'),
+       ($1, $5, $6, 'revoked a'), ($2, $5, $6, 'revoked b'),
        ($3, $5, $7, 'kept a'),    ($4, $5, $7, 'kept b')`,
-    [T1A, T1B, T2A, T2B, WS, PROJECT_EVICTED, PROJECT_KEPT]
+    [T1A, T1B, T2A, T2B, WS, PROJECT_REVOKEED, PROJECT_KEPT]
   );
   // One row per project in each table that resolves through a task. Without these the ordering
   // failure below cannot be observed at all.
   await engine.query(
     `INSERT INTO comments (id, workspace_id, task_id, body) VALUES
-       ('0000000a-1111-4111-8111-111111111111', $1, $2, 'on the evicted project'),
+       ('0000000a-1111-4111-8111-111111111111', $1, $2, 'on the revoked project'),
        ('0000000b-1111-4111-8111-111111111111', $1, $3, 'on the kept project')`,
     [WS, T1A, T2A]
   );
@@ -154,7 +154,7 @@ async function seed(): Promise<PgliteEngine> {
        ('0000000d-1111-4111-8111-111111111111', $1, $3, 'in_progress')`,
     [WS, T1A, T2A]
   );
-  // Three edges: one wholly inside the evicted project, one wholly inside the kept project, and one
+  // Three edges: one wholly inside the revoked project, one wholly inside the kept project, and one
   // crossing the boundary. An edge is usable only while both endpoints are visible, so the crossing
   // edge must go: a client left holding it would hold an edge naming a task it can no longer see.
   await engine.query(
@@ -199,26 +199,26 @@ async function storeWrites(
 const revokeProject = (
   engine: PgliteEngine,
   projectId: ProjectId,
-  tables: EvictProjectScopedTables
-): Promise<EvictedWrites> => engine.transaction((tx) => deleteProject(tx, projectId, tables));
+  tables: RevokeProjectScopedTables
+): Promise<RevokedWrites> => engine.transaction((tx) => deleteProject(tx, projectId, tables));
 
 /** Runs {@link revokeProject} as the coordinator does, and returns what it deleted. */
-async function evictFrom<V extends object, Table extends string>(
+async function revokeFrom<V extends object, Table extends string>(
   coordinator: WritePathCoordinator<V, Table>,
   engine: PgliteEngine,
   projectId: ProjectId,
-  tables: EvictProjectScopedTables
-): Promise<EvictedWrites> {
-  let evicted: EvictedWrites | undefined;
-  await internalsOf(coordinator).evict(
-    async () => (evicted = await revokeProject(engine, projectId, tables))
+  tables: RevokeProjectScopedTables
+): Promise<RevokedWrites> {
+  let revoked: RevokedWrites | undefined;
+  await internalsOf(coordinator).revoke(
+    async () => (revoked = await revokeProject(engine, projectId, tables))
   );
-  if (evicted === undefined) throw new Error('nothing was evicted');
-  return evicted;
+  if (revoked === undefined) throw new Error('nothing was revoked');
+  return revoked;
 }
 
-/** The ids of the evicted entities, without their tables. */
-const idsOf = ({ entities }: EvictedWrites): string[] => entities.map(({ id }) => id);
+/** The ids of the revoked entities, without their tables. */
+const idsOf = ({ entities }: RevokedWrites): string[] => entities.map(({ id }) => id);
 
 async function countRows(engine: PgliteEngine, table: string): Promise<number> {
   const res = await engine.query<{ count: string }>(
@@ -248,11 +248,11 @@ describe('revokeProject', () => {
       tasks: 4,
     });
 
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
 
-    // Per-table counts after eviction. Each number is the kept project's own rows and nothing else:
+    // Per-table counts after revocation. Each number is the kept project's own rows and nothing else:
     // two tasks, one comment, one status event, one wholly-internal edge, one project row. The
-    // crossing edge is gone with the evicted project's task.
+    // crossing edge is gone with the revoked project's task.
     expect(await counts(engine)).toEqual({
       comments: 1,
       projects: 1,
@@ -275,9 +275,9 @@ describe('revokeProject', () => {
     await engine.close();
   });
 
-  it('deletes a CROSS-BOUNDARY edge when EITHER endpoint is in the evicted project', async () => {
+  it('deletes a CROSS-BOUNDARY edge when EITHER endpoint is in the revoked project', async () => {
     const engine = await seed();
-    // Evicting the other project must remove the same crossing edge, from its other endpoint.
+    // Revoking the other project must remove the same crossing edge, from its other endpoint.
     await revokeProject(engine, PROJECT_KEPT, SCOPED_TABLES);
     const edges = await engine.query<{
       blocked_task_id: string;
@@ -289,9 +289,9 @@ describe('revokeProject', () => {
 
   it('is idempotent — a retry after a partial failure deletes nothing more', async () => {
     const engine = await seed();
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
     const after = await counts(engine);
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
     expect(await counts(engine)).toEqual(after);
     await engine.close();
   });
@@ -306,12 +306,12 @@ describe('revokeProject', () => {
 });
 
 // The project's writes go with its rows: a queued create (no row yet) and a queued edit in the
-// evicted project are neither sent nor overlaid afterwards, and no reject names them. The intent
+// revoked project are neither sent nor overlaid afterwards, and no reject names them. The intent
 // log is the only copy of an unsent write's field content, so leaving it would keep the revoked
 // project readable and send its writes on.
 describe('revokeProject with names that need quoting', () => {
   const PIVOT: ProjectPivot = { idColumn: `i"d's`, projectColumn: `owner's "p"`, table: `a"b's` };
-  const QUOTED: EvictProjectScopedTables = {
+  const QUOTED: RevokeProjectScopedTables = {
     [`a"b's`]: { column: PIVOT.projectColumn, idColumn: PIVOT.idColumn, kind: 'direct' },
     [`c"d`]: { column: `up"to's`, idColumn: `k"'`, kind: 'via-pivot', pivot: PIVOT },
     [`e"f`]: {
@@ -345,7 +345,7 @@ describe('revokeProject with names that need quoting', () => {
       { change: ofProject('kept'), entity: 't4', table: PIVOT.table },
       { change: ofPivot('t3'), entity: 'c3', table: `c"d` },
       { change: ofPivot('t4'), entity: 'c4', table: `c"d` },
-      // The owner of a conflict is looked up by the queries of `evict-conflicts.ts`.
+      // The owner of a conflict is looked up by the queries of `revoke-conflicts.ts`.
       {
         change: { body: 'mine' },
         entity: 'c2',
@@ -369,7 +369,7 @@ describe('revokeProject with names that need quoting', () => {
 });
 
 describe('revokeProject and the intent log', () => {
-  const T_NEW = '00000005-1111-4111-8111-111111111111'; // created offline in the evicted project
+  const T_NEW = '00000005-1111-4111-8111-111111111111'; // created offline in the revoked project
   const C_NEW = '0000000e-1111-4111-8111-111111111111'; // a comment on it, also unsynced
 
   interface Row {
@@ -396,7 +396,7 @@ describe('revokeProject and the intent log', () => {
     createdAt: 1,
   });
 
-  it('deletes the queued create and edit of the evicted project in the same transaction; the coordinator drops them', async () => {
+  it('deletes the queued create and edit of the revoked project in the same transaction; the coordinator drops them', async () => {
     const engine = await seed();
     const ws = asWorkspaceId(WS);
     const sent: string[] = [];
@@ -412,13 +412,13 @@ describe('revokeProject and the intent log', () => {
       },
       initial: createLog<Row>({
         tasks: {
-          [T1A]: { value: { title: 'evicted a' }, revision: 1 },
-          [T1B]: { value: { title: 'evicted b' }, revision: 1 },
+          [T1A]: { value: { title: 'revoked a' }, revision: 1 },
+          [T1B]: { value: { title: 'revoked b' }, revision: 1 },
           [T2A]: { value: { title: 'kept a' }, revision: 1 },
         },
       }),
     });
-    // Refused before the eviction, so a reject names the evicted project's task.
+    // Refused before the revocation, so a reject names the revoked project's task.
     await coordinator.emit(write('a0000000-0000-4000-8000-000000000001', T1B, { title: 'x' }, 1));
     await coordinator.flush();
     expect(coordinator.listRejects()).toHaveLength(1);
@@ -427,7 +427,7 @@ describe('revokeProject and the intent log', () => {
     const create = write(
       'a0000000-0000-4000-8000-000000000002',
       T_NEW,
-      { workspace_id: WS, project_id: PROJECT_EVICTED, title: 'secret plan' },
+      { workspace_id: WS, project_id: PROJECT_REVOKEED, title: 'secret plan' },
       0,
       'task.create'
     );
@@ -442,12 +442,12 @@ describe('revokeProject and the intent log', () => {
     const kept = write('a0000000-0000-4000-8000-000000000005', T2A, { title: 'still mine' }, 1);
     for (const spec of [create, comment, edit, kept]) await coordinator.emit(spec);
 
-    const evicted = await evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const revoked = await revokeFrom(coordinator, engine, PROJECT_REVOKEED, SCOPED_TABLES);
 
     // The project, its tasks, the comment and status event on its task, and the two unsynced creates.
-    expect(idsOf(evicted).sort()).toEqual(
+    expect(idsOf(revoked).sort()).toEqual(
       [
-        PROJECT_EVICTED,
+        PROJECT_REVOKEED,
         T1A,
         T1B,
         T_NEW,
@@ -488,14 +488,14 @@ describe('revokeProject and the intent log', () => {
       write(
         'a0000000-0000-4000-8000-000000000008',
         task,
-        { workspace_id: WS, project_id: PROJECT_EVICTED, title: 'secret plan' },
+        { workspace_id: WS, project_id: PROJECT_REVOKEED, title: 'secret plan' },
         0,
         'task.create'
       )
     );
 
-    const evicted = await evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
-    expect(idsOf(evicted)).toContain(task.toLowerCase());
+    const revoked = await revokeFrom(coordinator, engine, PROJECT_REVOKEED, SCOPED_TABLES);
+    expect(idsOf(revoked)).toContain(task.toLowerCase());
 
     expect(coordinator.project('tasks', asEntityId(task))).toBeUndefined();
     await coordinator.flush();
@@ -517,13 +517,13 @@ describe('revokeProject and the intent log', () => {
       },
     ]);
 
-    const evicted = await revokeProject(
+    const revoked = await revokeProject(
       engine,
       asProjectId('99999999-9999-4999-8999-999999999999'),
       SCOPED_TABLES
     );
 
-    expect(evicted.intents).toEqual([]);
+    expect(revoked.intents).toEqual([]);
     expect(await countRows(engine, 'statebloom_intents')).toBe(1);
     await engine.close();
   });
@@ -532,10 +532,10 @@ describe('revokeProject and the intent log', () => {
 // A task that is only a create in the log still decides whose the synced rows on
 // it are, and a payload keeps the spelling of an id that a uuid column would have normalised.
 describe('revokeProject and rows on a task with no synced row', () => {
-  const NEW_EVICTED = '00000021-1111-4111-8111-111111111111';
+  const NEW_REVOKEED = '00000021-1111-4111-8111-111111111111';
   const NEW_KEPT = '00000022-1111-4111-8111-111111111111';
   const UNKNOWN = '00000023-1111-4111-8111-111111111111';
-  const ON_EVICTED = '0000002a-1111-4111-8111-111111111111';
+  const ON_REVOKEED = '0000002a-1111-4111-8111-111111111111';
   const ON_KEPT = '0000002b-1111-4111-8111-111111111111';
   const ON_UNKNOWN = '0000002c-1111-4111-8111-111111111111';
 
@@ -553,12 +553,12 @@ describe('revokeProject and rows on a task with no synced row', () => {
     await engine.query(
       `INSERT INTO comments (id, workspace_id, task_id, body) VALUES
          ($1, $7, $4, 'secret'), ($2, $7, $5, 'mine'), ($3, $7, $6, 'whose?')`,
-      [ON_EVICTED, ON_KEPT, ON_UNKNOWN, NEW_EVICTED, NEW_KEPT, UNKNOWN, WS]
+      [ON_REVOKEED, ON_KEPT, ON_UNKNOWN, NEW_REVOKEED, NEW_KEPT, UNKNOWN, WS]
     );
     await engine.query(
       `INSERT INTO task_dependencies (workspace_id, blocker_task_id, blocked_task_id) VALUES
          ($1, $2, $3), ($1, $2, $4)`,
-      [WS, T2A, NEW_EVICTED, NEW_KEPT]
+      [WS, T2A, NEW_REVOKEED, NEW_KEPT]
     );
     await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_KEPT });
     return engine;
@@ -570,16 +570,16 @@ describe('revokeProject and rows on a task with no synced row', () => {
 
   it('deletes the synced rows on a task that is only a logged create', async () => {
     const engine = await seedDependents();
-    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
-    await logWrite(engine, 'comments', ON_EVICTED, { body: 'secret edit' }, 1);
+    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_REVOKEED });
+    await logWrite(engine, 'comments', ON_REVOKEED, { body: 'secret edit' }, 1);
 
-    const evicted = await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const revoked = await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
 
     // The comment whose task nothing ties to a project may be the revoked one's.
     expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([ON_KEPT]);
     expect(await idsLeft(engine, EDGES_OF_T2A)).toEqual([T2B, NEW_KEPT]);
-    expect(idsOf(evicted)).toEqual(expect.arrayContaining([NEW_EVICTED, ON_EVICTED, ON_UNKNOWN]));
-    expect(evicted.incomplete).toEqual(['comments']);
+    expect(idsOf(revoked)).toEqual(expect.arrayContaining([NEW_REVOKEED, ON_REVOKEED, ON_UNKNOWN]));
+    expect(revoked.incomplete).toEqual(['comments']);
     // The edit of the comment goes with it.
     expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual([
       NEW_KEPT,
@@ -592,7 +592,7 @@ describe('revokeProject and rows on a task with no synced row', () => {
     await engine.exec('ALTER TABLE comments ALTER task_id DROP NOT NULL;');
     await engine.query(
       `INSERT INTO comments (id, workspace_id, task_id, body) VALUES ($1, $2, NULL, 'on no task')`,
-      [NEW_EVICTED, WS]
+      [NEW_REVOKEED, WS]
     );
     const conflict = (table: string, entity: string, value: object): StoredWrite => ({
       change: {},
@@ -623,9 +623,9 @@ describe('revokeProject and rows on a task with no synced row', () => {
       { change: { body: 'mine' }, entity: MOVED, revision: 1, table: 'comments' },
     ]);
 
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
 
-    expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([NEW_EVICTED, ON_KEPT]);
+    expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([NEW_REVOKEED, ON_KEPT]);
     const left = await idsLeft(
       engine,
       'SELECT DISTINCT entity_id AS id FROM statebloom_intents ORDER BY id'
@@ -636,17 +636,17 @@ describe('revokeProject and rows on a task with no synced row', () => {
 
   it('returns a synced comment that has no write of its own', async () => {
     const engine = await seedDependents();
-    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
-    const evicted = await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
-    expect(idsOf(evicted)).toContain(ON_EVICTED);
+    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_REVOKEED });
+    const revoked = await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
+    expect(idsOf(revoked)).toContain(ON_REVOKEED);
     await engine.close();
   });
 
   it('keeps the rows on a task created in the project whose synced row is in another', async () => {
     const engine = await seed();
-    await logWrite(engine, 'tasks', T2A, { project_id: PROJECT_EVICTED });
+    await logWrite(engine, 'tasks', T2A, { project_id: PROJECT_REVOKEED });
     await logWrite(engine, 'comments', ON_KEPT, { task_id: T2A, body: 'mine' });
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
     expect(await countRows(engine, 'comments')).toBe(1);
     expect(await countRows(engine, 'task_status_events')).toBe(1);
     expect(
@@ -662,17 +662,20 @@ describe('revokeProject and rows on a task with no synced row', () => {
     const engine = await seed();
     // A table whose entry reads the same project column, so the task's create matches it too.
     await engine.exec('CREATE TABLE milestones (id uuid PRIMARY KEY, project_id uuid NOT NULL);');
-    await logWrite(engine, 'tasks', T2A, { project_id: PROJECT_EVICTED, title: 'before the move' });
+    await logWrite(engine, 'tasks', T2A, {
+      project_id: PROJECT_REVOKEED,
+      title: 'before the move',
+    });
     await logWrite(engine, 'tasks', T2A, { title: 'mine' }, 2);
-    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
+    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_REVOKEED });
 
-    const evicted = await revokeProject(engine, PROJECT_EVICTED, {
+    const revoked = await revokeProject(engine, PROJECT_REVOKEED, {
       ...SCOPED_TABLES,
       milestones: { kind: 'direct', column: 'project_id', idColumn: 'id' },
     });
 
-    expect(idsOf(evicted)).not.toContain(T2A);
-    expect(idsOf(evicted)).toContain(NEW_EVICTED);
+    expect(idsOf(revoked)).not.toContain(T2A);
+    expect(idsOf(revoked)).toContain(NEW_REVOKEED);
     expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual([
       T2A,
       T2A,
@@ -685,11 +688,11 @@ describe('revokeProject and rows on a task with no synced row', () => {
     ['upper case', (id: string) => id.toUpperCase()],
     ['no hyphens', compact],
     ['braces', (id: string) => `{${id}}`],
-  ])('matches a create and an eviction that spell a UUID differently: %s', async (_, spell) => {
+  ])('matches a create and a revocation that spell a UUID differently: %s', async (_, spell) => {
     const project = 'abcdef00-3333-4333-8333-333333333333';
     const task = 'abcdef01-1111-4111-8111-111111111111';
     const comment = 'abcdef02-1111-4111-8111-111111111111';
-    for (const [logged, evicted] of [
+    for (const [logged, revoked] of [
       [spell(project), project],
       [project, spell(project)],
     ] as const) {
@@ -698,7 +701,7 @@ describe('revokeProject and rows on a task with no synced row', () => {
       await logWrite(engine, 'tasks', task, { project_id: logged });
       await logWrite(engine, 'comments', comment, { task_id: spell(task) });
       await logWrite(engine, 'tasks', NEW_KEPT, { project_id: spell(PROJECT_KEPT) });
-      await revokeProject(engine, asProjectId(evicted), SCOPED_TABLES);
+      await revokeProject(engine, asProjectId(revoked), SCOPED_TABLES);
       expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual(
         [NEW_KEPT]
       );
@@ -706,7 +709,7 @@ describe('revokeProject and rows on a task with no synced row', () => {
     }
   });
 
-  it('evicts an unsynced create whose id, not a UUID, is that of a row in another table', async () => {
+  it('revokes an unsynced create whose id, not a UUID, is that of a row in another table', async () => {
     const engine = await openEngine();
     await engine.exec(CREATE_INTENTS_TABLE);
     await engine.exec(`
@@ -717,11 +720,11 @@ describe('revokeProject and rows on a task with no synced row', () => {
     await storeWrites(engine, [
       { table: 'comments', entity: 5, change: { task_id: 70, body: 'secret' } },
     ]);
-    const evicted = await revokeProject(engine, asProjectId('7'), {
+    const revoked = await revokeProject(engine, asProjectId('7'), {
       tasks: { kind: 'direct', column: 'project_id', idColumn: 'id' },
       comments: { kind: 'via-pivot', column: 'task_id', idColumn: 'id', pivot: TASK_PIVOT },
     });
-    expect(idsOf(evicted).sort()).toEqual(['5', '70']);
+    expect(idsOf(revoked).sort()).toEqual(['5', '70']);
     expect(await countRows(engine, 'statebloom_intents')).toBe(0);
     // Task 5, of the other project, stays.
     expect(await idsLeft(engine, 'SELECT id::text AS id FROM tasks')).toEqual(['5']);
@@ -730,12 +733,12 @@ describe('revokeProject and rows on a task with no synced row', () => {
 
   it('reads the project of a row that was made again from its newest create', async () => {
     const engine = await seed();
-    await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_EVICTED });
+    await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_REVOKEED });
     await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_KEPT });
     await logWrite(engine, 'comments', ON_KEPT, { task_id: NEW_KEPT });
-    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_KEPT });
-    await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
-    await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_KEPT });
+    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_REVOKEED });
+    await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
     const left = await idsLeft(
       engine,
       'SELECT DISTINCT entity_id AS id FROM statebloom_intents ORDER BY id'
@@ -749,20 +752,20 @@ describe('revokeProject and rows on a task with no synced row', () => {
     await engine.exec(CREATE_INTENTS_TABLE);
     await engine.exec(`
       CREATE TABLE tasks (id text PRIMARY KEY, project_id text NOT NULL);
-      INSERT INTO tasks VALUES ('t1', 'aB'), ('t2', 'Ab'), ('${T1A}', '${PROJECT_EVICTED}');
+      INSERT INTO tasks VALUES ('t1', 'aB'), ('t2', 'Ab'), ('${T1A}', '${PROJECT_REVOKEED}');
     `);
     await storeWrites(engine, [
       { table: 'tasks', entity: 'n1', change: { project_id: 'aB' } },
       { table: 'tasks', entity: 'n2', change: { project_id: 'Ab' } },
       { table: 'tasks', entity: T1A.toUpperCase(), change: { title: 'secret edit' }, revision: 1 },
     ]);
-    const tables: EvictProjectScopedTables = {
+    const tables: RevokeProjectScopedTables = {
       tasks: { kind: 'direct', column: 'project_id', idColumn: 'id' },
     };
-    const evicted = await revokeProject(engine, asProjectId('aB'), tables);
-    expect(idsOf(evicted).sort()).toEqual(['n1', 't1']);
+    const revoked = await revokeProject(engine, asProjectId('aB'), tables);
+    expect(idsOf(revoked).sort()).toEqual(['n1', 't1']);
     // The entity comes back as the log spells it, which is what the coordinator matches.
-    const respelt = await revokeProject(engine, asProjectId(compact(PROJECT_EVICTED)), tables);
+    const respelt = await revokeProject(engine, asProjectId(compact(PROJECT_REVOKEED)), tables);
     expect(idsOf(respelt)).toContain(T1A.toUpperCase());
     expect(await idsLeft(engine, 'SELECT id FROM tasks')).toEqual(['t2']);
     expect(await idsLeft(engine, 'SELECT entity_id AS id FROM statebloom_intents')).toEqual(['n2']);
@@ -771,7 +774,7 @@ describe('revokeProject and rows on a task with no synced row', () => {
 });
 
 describe('revokeProject with ids that are unique only per table', () => {
-  const tables: EvictProjectScopedTables = {
+  const tables: RevokeProjectScopedTables = {
     tasks: { kind: 'direct', column: 'project_id', idColumn: 'id' },
     comments: { kind: 'via-pivot', column: 'task_id', idColumn: 'id', pivot: TASK_PIVOT },
   };
@@ -834,10 +837,10 @@ describe('revokeProject with ids that are unique only per table', () => {
       conflicted('comments', 6, 'on its task', { id: 6, task_id: 70 }),
       { table: 'tasks', entity: 80, change: { label: 'kept: an edit' }, revision: 1 },
     ]);
-    const evicted = await revokeProject(engine, asProjectId('7'), tables);
-    const { intents, namesProject } = evicted;
+    const revoked = await revokeProject(engine, asProjectId('7'), tables);
+    const { intents, namesProject } = revoked;
     expect(await logged(engine)).toEqual(['kept: its row', 'kept: no row', 'kept: an edit']);
-    expect(evicted.entities).toEqual([{ id: '70', table: 'tasks' }]);
+    expect(revoked.entities).toEqual([{ id: '70', table: 'tasks' }]);
     expect(intents).toEqual(['3', '4']);
     // A row that arrives now is judged alike, although nothing here is of the project any more.
     const named = (table: string, rows: unknown[]) => rows.map((row) => namesProject(row, table));
@@ -894,7 +897,7 @@ describe('revokeProject with ids that are unique only per table', () => {
     await engine.close();
   });
 
-  it('drops from memory only the writes of the evicted table', async () => {
+  it('drops from memory only the writes of the revoked table', async () => {
     const engine = await openEngine();
     const coordinator = await bootCoordinator<Record<string, unknown>, string>({
       engine,
@@ -925,7 +928,7 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
       });
     }
 
-    await evictFrom(coordinator, engine, asProjectId('7'), tables);
+    await revokeFrom(coordinator, engine, asProjectId('7'), tables);
 
     const left = coordinator.snapshot().intents.map((it) => it.change['label']);
     expect(left).toEqual(['edit of comments 70']);
@@ -962,7 +965,7 @@ describe('revokeProject and the conflicts of the project', () => {
   type Value = Record<string, unknown>;
   const GONE = '00000031-1111-4111-8111-111111111111'; // an entity with no row here
   const UNKNOWN = '00000032-1111-4111-8111-111111111111'; // a task nothing here ties to a project
-  const COMMENT_EVICTED = '0000000a-1111-4111-8111-111111111111';
+  const COMMENT_REVOKEED = '0000000a-1111-4111-8111-111111111111';
   const COMMENT_KEPT = '0000000b-1111-4111-8111-111111111111';
   const ws = asWorkspaceId(WS);
 
@@ -983,7 +986,7 @@ describe('revokeProject and the conflicts of the project', () => {
     n: number,
     entityId: string,
     change: Value = { title: 'mine' },
-    entityTable = entityId === COMMENT_EVICTED || entityId === COMMENT_KEPT ? 'comments' : 'tasks'
+    entityTable = entityId === COMMENT_REVOKEED || entityId === COMMENT_KEPT ? 'comments' : 'tasks'
   ) => ({
     id: asIntentId(`b0000000-0000-4000-8000-00000000000${n}`),
     entityTable,
@@ -1001,16 +1004,16 @@ describe('revokeProject and the conflicts of the project', () => {
       )
     ).rows;
   const revoke = (engine: PgliteEngine, coordinator: WritePathCoordinator<Value>) =>
-    evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
+    revokeFrom(coordinator, engine, PROJECT_REVOKEED, SCOPED_TABLES);
 
   const EDGE = { blocker_task_id: T1B, blocked_task_id: T2B };
   const OF_THE_PROJECT: ReadonlyArray<readonly [string, string, Value]> = [
-    ['direct, no row', GONE, { id: GONE, project_id: PROJECT_EVICTED }],
-    ['direct, a row in it', T1A, { id: T1A, project_id: PROJECT_EVICTED }],
-    ['direct, a row in another project', T2A, { id: T2A, project_id: PROJECT_EVICTED }],
-    ['direct, another spelling', T2A, { project_id: PROJECT_EVICTED.toUpperCase() }],
+    ['direct, no row', GONE, { id: GONE, project_id: PROJECT_REVOKEED }],
+    ['direct, a row in it', T1A, { id: T1A, project_id: PROJECT_REVOKEED }],
+    ['direct, a row in another project', T2A, { id: T2A, project_id: PROJECT_REVOKEED }],
+    ['direct, another spelling', T2A, { project_id: PROJECT_REVOKEED.toUpperCase() }],
     ['via-pivot, no row', GONE, { id: GONE, task_id: T1A }],
-    ['via-pivot, a row in it', COMMENT_EVICTED, { id: COMMENT_EVICTED, task_id: T1A }],
+    ['via-pivot, a row in it', COMMENT_REVOKEED, { id: COMMENT_REVOKEED, task_id: T1A }],
     ['via-pivot, a row in another project', COMMENT_KEPT, { id: COMMENT_KEPT, task_id: T1A }],
     ['pivot-endpoints, no row', GONE, { id: GONE, ...EDGE }],
     ['pivot-endpoints, a row', GONE, { blocker_task_id: T1A, blocked_task_id: T1B }],
@@ -1038,8 +1041,8 @@ describe('revokeProject and the conflicts of the project', () => {
     }
   );
 
-  it.each(OF_THE_PROJECT.filter(([, entity]) => entity !== T1A && entity !== COMMENT_EVICTED))(
-    'stores a conflict answered after the eviction without its snapshot: %s',
+  it.each(OF_THE_PROJECT.filter(([, entity]) => entity !== T1A && entity !== COMMENT_REVOKEED))(
+    'stores a conflict answered after the revocation without its snapshot: %s',
     async (_, entity, value) => {
       const engine = await seed();
       const { promise: answered, resolve: answer } = Promise.withResolvers<ServerResult<Value>>();
@@ -1064,7 +1067,7 @@ describe('revokeProject and the conflicts of the project', () => {
   );
 
   it.each(['before', 'after'])(
-    'leaves nothing of a conflict whose answer waits %s the eviction',
+    'leaves nothing of a conflict whose answer waits %s the revocation',
     async (order) => {
       const engine = await seed();
       const { promise: answered, resolve: answer } = Promise.withResolvers<ServerResult<Value>>();
@@ -1074,7 +1077,7 @@ describe('revokeProject and the conflicts of the project', () => {
       const flushed = coordinator.flush();
       await vi.waitFor(() => expect(submit).toHaveBeenCalled());
 
-      const theirs = conflict({ id: T2A, project_id: PROJECT_EVICTED, title: 'secret' });
+      const theirs = conflict({ id: T2A, project_id: PROJECT_REVOKEED, title: 'secret' });
       if (order === 'before') {
         answer(theirs);
         await Promise.resolve();
@@ -1090,7 +1093,7 @@ describe('revokeProject and the conflicts of the project', () => {
     }
   );
 
-  it('does not store a write of the project emitted while it is evicted', async () => {
+  it('does not store a write of the project emitted while it is revoked', async () => {
     const engine = await seed();
     const coordinator = await boot(engine, silent);
     const revoked = revoke(engine, coordinator);
@@ -1104,7 +1107,7 @@ describe('revokeProject and the conflicts of the project', () => {
   it('keeps the other writes of a row in another project, and the conflicts of that project', async () => {
     const engine = await seed();
     const values: Record<string, Value> = {
-      [T2A]: { id: T2A, project_id: PROJECT_EVICTED, title: 'secret' },
+      [T2A]: { id: T2A, project_id: PROJECT_REVOKEED, title: 'secret' },
       [T2B]: { id: T2B, project_id: PROJECT_KEPT, title: 'theirs' },
       [COMMENT_KEPT]: { id: COMMENT_KEPT, body: 'names no task' },
     };
@@ -1120,12 +1123,12 @@ describe('revokeProject and the conflicts of the project', () => {
     online = false;
     await coordinator.emit(edit(4, T2A, { title: 'kept write' }));
     // The user's own move into the project holds nothing but its id and the user's words.
-    await coordinator.emit(edit(5, T2B, { title: 'move', project_id: PROJECT_EVICTED }));
+    await coordinator.emit(edit(5, T2B, { title: 'move', project_id: PROJECT_REVOKEED }));
 
-    const evicted = await revoke(engine, coordinator);
+    const revoked = await revoke(engine, coordinator);
 
-    expect(evicted.intents).toEqual([edit(1, T2A).id]);
-    expect(idsOf(evicted)).not.toContain(T2A);
+    expect(revoked.intents).toEqual([edit(1, T2A).id]);
+    expect(idsOf(revoked)).not.toContain(T2A);
     expect(coordinator.listConflicts().map((entry) => entry.change['title'])).toEqual([
       'kept conflict',
       'kept by its row',
@@ -1140,7 +1143,7 @@ describe('revokeProject and the conflicts of the project', () => {
     const engine = await seed();
     await engine.exec('ALTER TABLE tasks ALTER project_id DROP NOT NULL;');
     const coordinator = await boot(engine, async () =>
-      conflict({ id: T1A, project_id: PROJECT_EVICTED })
+      conflict({ id: T1A, project_id: PROJECT_REVOKEED })
     );
     await coordinator.emit(edit(1, T1A));
     await coordinator.flush();
@@ -1155,10 +1158,10 @@ describe('revokeProject and the conflicts of the project', () => {
     await engine.close();
   });
 
-  it('evicts every write of an entity with no row that a conflict puts in the project', async () => {
+  it('revokes every write of an entity with no row that a conflict puts in the project', async () => {
     const engine = await seed();
     const coordinator = await boot(engine, async () =>
-      conflict({ id: GONE, project_id: PROJECT_EVICTED })
+      conflict({ id: GONE, project_id: PROJECT_REVOKEED })
     );
     await coordinator.emit(edit(1, GONE));
     await coordinator.flush();
@@ -1204,9 +1207,9 @@ describe('revokeProject — the entity key is opt-in', () => {
     return engine;
   }
 
-  it('evicts a via-pivot table with no id column and no idColumn, without throwing', async () => {
+  it('revokes a via-pivot table with no id column and no idColumn, without throwing', async () => {
     const engine = await seedFollowers();
-    const tables: EvictProjectScopedTables = {
+    const tables: RevokeProjectScopedTables = {
       ...SCOPED_TABLES,
       task_followers: {
         kind: 'via-pivot',
@@ -1215,7 +1218,7 @@ describe('revokeProject — the entity key is opt-in', () => {
         pivot: TASK_PIVOT,
       },
     };
-    await expect(revokeProject(engine, PROJECT_EVICTED, tables)).resolves.toBeDefined();
+    await expect(revokeProject(engine, PROJECT_REVOKEED, tables)).resolves.toBeDefined();
     const left = await engine.query<{ task_id: string }>(`SELECT task_id FROM task_followers`);
     expect(left.rows).toEqual([{ task_id: T2A }]);
     await engine.close();
@@ -1223,10 +1226,10 @@ describe('revokeProject — the entity key is opt-in', () => {
 
   it('returns entities only from entries that name an idColumn', async () => {
     const engine = await seed();
-    const keyed = await revokeProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const keyed = await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
     expect(idsOf(keyed).sort()).toEqual(
       [
-        PROJECT_EVICTED,
+        PROJECT_REVOKEED,
         T1A,
         T1B,
         '0000000a-1111-4111-8111-111111111111',
@@ -1235,25 +1238,25 @@ describe('revokeProject — the entity key is opt-in', () => {
     );
 
     const unkeyedEngine = await seed();
-    const unkeyed = await revokeProject(unkeyedEngine, PROJECT_EVICTED, {
+    const unkeyed = await revokeProject(unkeyedEngine, PROJECT_REVOKEED, {
       tasks: { kind: 'direct', column: 'project_id', idColumn: null },
       projects: { kind: 'self', idColumn: 'id' },
       comments: { kind: 'via-pivot', column: 'task_id', idColumn: null, pivot: TASK_PIVOT },
     });
-    expect(idsOf(unkeyed)).toEqual([PROJECT_EVICTED]);
+    expect(idsOf(unkeyed)).toEqual([PROJECT_REVOKEED]);
     expect(await countRows(unkeyedEngine, 'comments')).toBe(1);
     await engine.close();
     await unkeyedEngine.close();
   });
 });
 
-describe('projectEvictionOrder — the ordering constraint, enforced by construction', () => {
+describe('projectRevocationOrder — the ordering constraint, enforced by construction', () => {
   it('deletes every table that resolves through `tasks` BEFORE `tasks` itself', () => {
     // `tasks` is declared first in SCOPED_TABLES. Taking the map's declaration order would delete
     // the rows that identify `comments`, `task_status_events` and `task_dependencies` before those
     // deletes ran, so all three would match nothing and the data would stay: a silent partial
-    // eviction that looks like success.
-    const order = projectEvictionOrder(SCOPED_TABLES);
+    // revocation that looks like success.
+    const order = projectRevocationOrder(SCOPED_TABLES);
     expect(order).toEqual([
       'comments',
       'projects',
@@ -1269,7 +1272,7 @@ describe('projectEvictionOrder — the ordering constraint, enforced by construc
   it('orders a NEW entry correctly wherever it is appended, rather than trusting its position', () => {
     // A table appended after `tasks` must still be deleted before it. Position in the object
     // literal carries no meaning.
-    const withAppendedEntry: EvictProjectScopedTables = {
+    const withAppendedEntry: RevokeProjectScopedTables = {
       ...SCOPED_TABLES,
       task_followers: {
         kind: 'via-pivot',
@@ -1278,13 +1281,13 @@ describe('projectEvictionOrder — the ordering constraint, enforced by construc
         pivot: TASK_PIVOT,
       },
     };
-    const order = projectEvictionOrder(withAppendedEntry);
+    const order = projectRevocationOrder(withAppendedEntry);
     expect(order.indexOf('task_followers')).toBeLessThan(order.indexOf('tasks'));
     expect(order.at(-1)).toBe('tasks');
   });
 
   it('throws on a resolution cycle rather than picking an order that under-deletes', () => {
-    const cyclic: EvictProjectScopedTables = {
+    const cyclic: RevokeProjectScopedTables = {
       a: {
         kind: 'via-pivot',
         column: 'b_id',
@@ -1298,6 +1301,6 @@ describe('projectEvictionOrder — the ordering constraint, enforced by construc
         pivot: { idColumn: 'id', projectColumn: 'p', table: 'a' },
       },
     };
-    expect(() => projectEvictionOrder(cyclic)).toThrow(/resolution cycle among a, b/);
+    expect(() => projectRevocationOrder(cyclic)).toThrow(/resolution cycle among a, b/);
   });
 });

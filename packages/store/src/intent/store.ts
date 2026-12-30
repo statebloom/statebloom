@@ -10,7 +10,7 @@ import { entityIdColumn, type EntityTables } from '../schema-loader.js';
 import { quoteIdent } from '../store-tables.js';
 
 /**
- * The server's row of a surfaced conflict, kept in `statebloom_intents.conflict_snapshot`: an eviction reads from it
+ * The server's row of a surfaced conflict, kept in `statebloom_intents.conflict_snapshot`: a revocation reads from it
  * which project the conflict belongs to.
  */
 export interface ConflictServerRow {
@@ -53,7 +53,7 @@ export interface IntentPersistence<V extends object> {
 
 /**
  * `row` as JSON that `jsonb` takes. It refuses U+0000 and half a surrogate pair, which a JavaScript server
- * can send, and a conflict that cannot be stored would hold up every write behind it. An eviction reads the
+ * can send, and a conflict that cannot be stored would hold up every write behind it. A revocation reads the
  * ids alone, and the page gets the row from memory.
  */
 function snapshotJson(row: ConflictServerRow): string {

@@ -1,4 +1,4 @@
-// Project revocation of the conflicts held for the user: which of them go with an evicted project, and
+// Project revocation of the conflicts held for the user: which of them go with a revoked project, and
 // which unsynced entities they tie to it. An id is compared only with the ids of the table it refers to: a
 // write names its entity's table, and the table map says what a column refers to.
 import {
@@ -9,7 +9,7 @@ import {
   type ProjectId,
 } from '@statebloom/core';
 import type { PgliteTransaction } from './engine.js';
-import type { EvictProjectScopedTables, ProjectPivot } from './evict.js';
+import type { RevokeProjectScopedTables, ProjectPivot } from './revoke-delete.js';
 import { idKey, UUID_KEY } from './id-key.js';
 import { isRecord } from './protocol.js';
 import { quoteIdent } from './store-tables.js';
@@ -23,8 +23,8 @@ export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) ent
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
-/** An entity as an eviction names it: its table, and its id as the log or its row spells it. */
-export interface EvictedEntity {
+/** An entity as a revocation names it: its table, and its id as the log or its row spells it. */
+export interface RevokedEntity {
   readonly id: EntityId;
   readonly table: string;
 }
@@ -75,7 +75,7 @@ function idOf(value: unknown): string | undefined {
  */
 type ResolveColumn = (table: string, column: string) => ColumnRef | undefined;
 
-function columnResolver(scopedTables: EvictProjectScopedTables): ResolveColumn {
+function columnResolver(scopedTables: RevokeProjectScopedTables): ResolveColumn {
   const own = new Map<string, Map<string, ColumnRef>>();
   const byName = new Map<string, ColumnRef>();
   const declare = (table: string, column: string, ref: ColumnRef): void => {
@@ -132,26 +132,26 @@ function names(
 }
 
 /**
- * The test of a server row that arrives after the eviction, when nothing here ties an id to the
+ * The test of a server row that arrives after the revocation, when nothing here ties an id to the
  * project any more: whether a top-level value of it names the project, one of its `entities` or one
  * of its `pivots`' rows (see {@link names}). `entityTable` is the table of the write it answers.
  */
 export function projectNamer(
   projectId: ProjectId,
-  entities: ReadonlyArray<EvictedEntity>,
+  entities: ReadonlyArray<RevokedEntity>,
   pivots: ReadonlyMap<ProjectPivot, ReadonlyArray<string>>,
-  scopedTables: EvictProjectScopedTables
+  scopedTables: RevokeProjectScopedTables
 ): (value: unknown, entityTable: string) => boolean {
   const columnRef = columnResolver(scopedTables);
   const project = idKey(projectId);
-  const evicted = new Set([project, ...entities.map(({ id }) => idKey(id))]);
+  const revoked = new Set([project, ...entities.map(({ id }) => idKey(id))]);
   const rowsOf = new Map<string, Set<string>>();
   for (const [pivot, ids] of pivots) {
     const ofTable = entities.filter(({ table }) => table === pivot.table).map(({ id }) => id);
     rowsOf.set(pivot.table, new Set([...ids, ...ofTable].map(idKey)));
   }
   const test = {
-    isOfProject: (id: string) => evicted.has(id),
+    isOfProject: (id: string) => revoked.has(id),
     isPivotRow: (pivot: ProjectPivot, id: string) => rowsOf.get(pivot.table)?.has(id) === true,
     isProject: (id: string) => id === project,
   };
@@ -180,7 +180,7 @@ interface OwnerRow {
  * yields the same one.
  */
 function ownerQueries(
-  scopedTables: EvictProjectScopedTables
+  scopedTables: RevokeProjectScopedTables
 ): ReadonlyMap<string, { readonly pivot?: ProjectPivot; readonly table: string }> {
   const queries = new Map<string, { pivot?: ProjectPivot; table: string }>();
   const matches = (id: string): string =>
@@ -238,7 +238,7 @@ function addOwner(by: OwnersBy, table: string, id: string, project: string): voi
 async function syncedOwners(
   tx: PgliteTransaction,
   ids: ReadonlySet<string>,
-  scopedTables: EvictProjectScopedTables
+  scopedTables: RevokeProjectScopedTables
 ): Promise<{
   dangling: ReadonlyArray<{ id: string; key: string; pivot: ProjectPivot; table: string }>;
   synced: OwnersBy;
@@ -260,15 +260,15 @@ async function syncedOwners(
   return { dangling, synced };
 }
 
-/** What {@link evictedConflicts} ties to the evicted project. */
-export interface EvictedConflicts {
+/** What {@link revokedConflicts} ties to the revoked project. */
+export interface RevokedConflicts {
   /**
    * The {@link idKey}s of the rows without a synced row that says so, and that a write puts in another
    * project alone, by table.
    */
   readonly elsewhere: ReadonlyMap<string, ReadonlyArray<string>>;
   /** Entities whose logged writes go, as the log spells them. */
-  readonly entities: ReadonlyArray<EvictedEntity>;
+  readonly entities: ReadonlyArray<RevokedEntity>;
   /** The conflicts whose intents go, whatever their entity. */
   readonly intents: ReadonlyArray<IntentId>;
   /** The {@link idKey}s of the rows without a synced row that a write puts in the project, by table. */
@@ -276,7 +276,7 @@ export interface EvictedConflicts {
 }
 
 /**
- * Name the conflicts an eviction of `projectId` must not leave readable. One stays only when it is
+ * Name the conflicts a revocation of `projectId` must not leave readable. One stays only when it is
  * attributable to another project and names nothing of this one:
  *
  * - It names this project when a top-level value of the server's row does, as {@link names} says: the
@@ -288,16 +288,16 @@ export interface EvictedConflicts {
  *
  * Everything else cannot be attributed and goes.
  *
- * Returns the entities this resolves to the evicted project without a synced row that says so: those
- * of its conflicts, and of the logged creates that depend on them. The caller evicts their logged writes.
- * Must run before the eviction deletes any row or intent, which is what attribution reads. A no-op when
+ * Returns the entities this resolves to the revoked project without a synced row that says so: those
+ * of its conflicts, and of the logged creates that depend on them. The caller revokes their logged writes.
+ * Must run before the revocation deletes any row or intent, which is what attribution reads. A no-op when
  * nothing is in conflict.
  */
-export async function evictedConflicts(
+export async function revokedConflicts(
   tx: PgliteTransaction,
   projectId: ProjectId,
-  scopedTables: EvictProjectScopedTables
-): Promise<EvictedConflicts> {
+  scopedTables: RevokeProjectScopedTables
+): Promise<RevokedConflicts> {
   const conflicts = (
     await tx.query<{ entity: string; id: string; table: string; value: unknown }>(
       `SELECT id, entity_table AS table, entity_id AS entity, conflict_snapshot->'value' AS value
@@ -412,7 +412,7 @@ export async function evictedConflicts(
       names(columnRef(write.entity.table, column), value, test)
     );
 
-  // An entity whose synced row resolves is the caller's to evict: it read those rows itself.
+  // An entity whose synced row resolves is the caller's to revoke: it read those rows itself.
   // Nor are the writes of a table the map leaves out: only its conflicts are judged.
   const isUnsyncedHere = ({ id, table }: { id: string; table: string }): boolean =>
     Object.hasOwn(scopedTables, table) &&

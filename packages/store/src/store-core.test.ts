@@ -408,8 +408,8 @@ describe('createStoreCore', () => {
       acknowledgeReject: { intentId: id },
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
-      evictWorkspace: { scope: { workspaceId: WS } },
-      evictProject: { scope: { projectId: PROJECT } },
+      revokeWorkspace: { scope: { workspaceId: WS } },
+      revokeProject: { scope: { projectId: PROJECT } },
       flush: {},
       inspect: {},
       ping: {},
@@ -688,13 +688,13 @@ describe('createStoreCore', () => {
       return [notes, labels].map((it) => it?.rows.map((found) => found.text));
     };
     await it.core.handle({
-      kind: 'evictProject',
+      kind: 'revokeProject',
       requestId: 'project',
       scope: { projectId: PROJECT },
     });
     expect(await stored()).toEqual([['kept'], ['urgent']]);
     await it.core.handle({
-      kind: 'evictWorkspace',
+      kind: 'revokeWorkspace',
       requestId: 'workspace',
       scope: { workspaceId: WS },
     });
@@ -703,7 +703,7 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
-  it('sends no row of a revoked project after its eviction was answered, from a query under way', async () => {
+  it('sends no row of a revoked project after its revocation was answered, from a query under way', async () => {
     const started = Promise.withResolvers<void>();
     const parked = Promise.withResolvers<void>();
     let isSlow = false;
@@ -726,15 +726,15 @@ describe('createStoreCore', () => {
     isSlow = true;
     await it.core.handle(sync(row(1, 'secret')));
     await started.promise;
-    const evicted = it.core.handle({
-      kind: 'evictProject',
-      requestId: 'evict',
+    const revoked = it.core.handle({
+      kind: 'revokeProject',
+      requestId: 'revoke',
       scope: { projectId: PROJECT },
     });
     parked.resolve();
-    await evicted;
+    await revoked;
     const answer = it.events.findIndex(
-      (e) => e.kind === 'answered' && e.requestId === 'evictWorkspace'
+      (e) => e.kind === 'answered' && e.requestId === 'revokeWorkspace'
     );
     const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
     // The page has the window without the row before it has the answer.

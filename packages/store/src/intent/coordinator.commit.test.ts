@@ -195,7 +195,7 @@ describe('the listener of the coordinator', () => {
       scopedTables: PROJECTS,
     });
     expect(next()).toEqual([
-      { entities: [{ id: 'c', table: 'tasks' }], tables: 'all', transition: 'evict' },
+      { entities: [{ id: 'c', table: 'tasks' }], tables: 'all', transition: 'revoke' },
     ]);
     await revokeWorkspace({
       coordinator: c,
@@ -234,11 +234,11 @@ describe('the places that write `statebloom_intents`', () => {
     const sql =
       /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?statebloom_intents\b/;
     expect(filesWith(sql)).toEqual([
-      'evict.ts', // a project's revocation, in one transaction with the rows
       'intent/store.ts', // the persistence
+      'revoke-delete.ts', // a project's revocation, in one transaction with the rows
     ]);
     // Named through a variable: the workspace revocation, and the library's own DDL.
-    expect(filesWith(/\[INTENTS_TABLE\]: 'workspace_id'/)).toEqual(['evict.ts']);
+    expect(filesWith(/\[INTENTS_TABLE\]: 'workspace_id'/)).toEqual(['revoke-delete.ts']);
     expect(filesWith(/\$\{INTENTS_TABLE\} \(/)).toEqual(['intent/table.ts']);
   });
 

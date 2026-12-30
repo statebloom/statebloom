@@ -367,7 +367,7 @@ export async function expectStoreCore(
     }
     await expectAnswer({ kind: 'inspect' }, 'inspection'); // and the next one is served
 
-    await expectAnswer({ kind: 'evictWorkspace', scope: { workspaceId } }, 'answered');
+    await expectAnswer({ kind: 'revokeWorkspace', scope: { workspaceId } }, 'answered');
     if ((await subscribe('revoked')) !== before) {
       broken.push('a revoked workspace leaves none of its rows and writes in a window');
     }

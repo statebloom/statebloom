@@ -1,10 +1,10 @@
 // `revokeProject` on an open store: after it the rows, the writes and the conflicts of the project are gone
-// from the store and from memory, and when it fails everything is as it was. `evict.test.ts` has how the
+// from the store and from memory, and when it fails everything is as it was. `revoke-delete.test.ts` has how the
 // rows and the writes of a project are found.
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from './engine.js';
-import type { EvictProjectScopedTables } from './evict.js';
+import type { RevokeProjectScopedTables } from './revoke-delete.js';
 import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
@@ -16,7 +16,7 @@ type Coordinator = WritePathCoordinator<Row, 'tasks'>;
 
 const WS = asWorkspaceId('workspace-1');
 const REVOKED = asProjectId('project-1');
-const TABLES: EvictProjectScopedTables = {
+const TABLES: RevokeProjectScopedTables = {
   tasks: { column: 'project_id', idColumn: 'id', kind: 'direct' },
 };
 const SCHEMA = {
@@ -66,10 +66,10 @@ async function seed(writes: Readonly<Record<string, string>>) {
   };
 }
 
-const evict = (
+const revoke = (
   engine: PgliteEngine,
   coordinator: Coordinator,
-  scopedTables: EvictProjectScopedTables = TABLES
+  scopedTables: RevokeProjectScopedTables = TABLES
 ) => revokeProject({ coordinator, engine, projectId: REVOKED, scopedTables });
 
 const ids = async (
@@ -99,7 +99,7 @@ describe('revokeProject on an open store', () => {
     await coordinator.emit(edit('unsent', '1'));
     expect(coordinator.listConflicts()).toHaveLength(2);
 
-    await evict(engine, coordinator);
+    await revoke(engine, coordinator);
 
     expect(await ids(engine, 'tasks')).toEqual(['2']);
     expect(await ids(engine, 'statebloom_intents')).toEqual(['other']);
@@ -213,7 +213,7 @@ CREATE TABLE links (
     await engine.exec(`INSERT INTO tasks VALUES (8, '${REVOKED}');`);
     await coordinator.emit(edit('edit of 8', '08'));
 
-    await evict(engine, coordinator);
+    await revoke(engine, coordinator);
     await coordinator.flush();
 
     expect(pending(coordinator)).toEqual([]);
@@ -226,24 +226,24 @@ CREATE TABLE links (
     await engine.exec(
       `CREATE TABLE pins (id text REFERENCES tasks); INSERT INTO pins VALUES ('1');`
     );
-    await expect(evict(engine, coordinator)).rejects.toThrow(/pins/);
+    await expect(revoke(engine, coordinator)).rejects.toThrow(/pins/);
     expect(await ids(engine, 'tasks')).toEqual(['1', '2']);
     expect(await ids(engine, 'statebloom_intents')).toEqual(['kept', 'revoked']);
     expect(pending(coordinator)).toEqual(['kept', 'revoked']);
 
     await engine.exec('DROP TABLE pins;');
-    await evict(engine, coordinator);
+    await revoke(engine, coordinator);
     expect(await ids(engine, 'statebloom_intents')).toEqual(['kept']);
     expect(pending(coordinator)).toEqual(['kept']);
     await engine.close();
   });
 
-  it.each<[string, EvictProjectScopedTables]>([
+  it.each<[string, RevokeProjectScopedTables]>([
     ['table', { projects: { idColumn: 'id', kind: 'self' } }],
     ['column', { tasks: { column: 'project', idColumn: 'id', kind: 'direct' } }],
   ])('rejects a map with a %s the store lacks, and deletes nothing', async (_, scopedTables) => {
     const { coordinator, engine } = await seed({ revoked: '1' });
-    await expect(evict(engine, coordinator, scopedTables)).rejects.toThrow(/does not exist/);
+    await expect(revoke(engine, coordinator, scopedTables)).rejects.toThrow(/does not exist/);
     expect(await ids(engine, 'tasks')).toEqual(['1', '2']);
     expect(pending(coordinator)).toEqual(['revoked']);
     await engine.close();
@@ -276,7 +276,7 @@ CREATE TABLE links (
     const { answer, coordinator, engine } = await seed({ kept: '2' });
     const flushing = coordinator.flush();
     await expect.poll(() => coordinator.snapshot().intents[0]?.status).toBe('pending');
-    await evict(engine, coordinator);
+    await revoke(engine, coordinator);
     answer('kept', conflictOver('2', REVOKED));
     await flushing;
 
@@ -318,7 +318,7 @@ CREATE TABLE comments (
       );
       const comment = (id: string, task: string) =>
         ({ op: 'upsert', row: { id, revision: 1, task_id: task } }) as const;
-      const evictAll = () =>
+      const revokeAll = () =>
         revokeProject({
           coordinator,
           engine,
@@ -339,9 +339,9 @@ CREATE TABLE comments (
         );
 
       await sink.applyChanges('comments', [comment('a', '2')]);
-      await evictAll();
+      await revokeAll();
       await sink.applyChanges('comments', [comment('b', '3')]); // its task has not arrived
-      await evictAll();
+      await revokeAll();
       expect(await left()).toEqual(['a']);
 
       await expect(sink.applyChanges('comments', [comment('c', '2')])).rejects.toThrow(/snapshot/);

@@ -948,7 +948,7 @@ export function release<V extends object>(log: IntentLog<V>, intentId: IntentId)
 /**
  * Undo an emit that could not be stored: drop the intent it appended and return the
  * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
- * evicted while the emit was persisting stays gone (`collectGarbage` keeps them while the emit persists). One in
+ * revoked while the emit was persisting stays gone (`collectGarbage` keeps them while the emit persists). One in
  * `refused` waited for a create the server has refused since: it is restored as refused, with its
  * notice. The dropped intent's own notice goes with it. Internal to the kernel, for the coordinator.
  */

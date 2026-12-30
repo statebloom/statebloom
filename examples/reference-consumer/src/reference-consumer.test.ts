@@ -411,7 +411,7 @@ describe('reference consumer: losing access to the workspace', () => {
     );
     expect((await shown(app)).rows).toHaveLength(2);
 
-    await app.evictWorkspace(asWorkspaceId(WS));
+    await app.revokeWorkspace(asWorkspaceId(WS));
 
     expect(await intentsOf(app)).toEqual([]);
     expect((await shown(app)).rows).toEqual([]);

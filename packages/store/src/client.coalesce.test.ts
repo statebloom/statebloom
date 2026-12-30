@@ -28,7 +28,7 @@ function harness() {
         });
       }
       if (req.kind === 'subscribe') subscriptionIds.push(req.subscriptionId);
-      if (req.kind === 'evictProject' && req.requestId !== undefined) {
+      if (req.kind === 'revokeProject' && req.requestId !== undefined) {
         onmessage?.({ data: { kind: 'answered', requestId: req.requestId } });
       }
       if (req.kind === 'dispose') onmessage?.({ data: { kind: 'closed' } });
@@ -92,12 +92,12 @@ describe('store handle delta coalescing', () => {
     await store.dispose();
   });
 
-  it('delivers no rows after an eviction resolved that were read before it', async () => {
+  it('delivers no rows after a revocation resolved that were read before it', async () => {
     const { deliver, received, runFrame, store } = await subscribed();
     deliver(reset(['Secret']));
 
-    await store.evictProject(asProjectId('project-1'));
-    expect(received).toEqual([reset(['Secret'])]); // while the eviction was pending
+    await store.revokeProject(asProjectId('project-1'));
+    expect(received).toEqual([reset(['Secret'])]); // while the revocation was pending
     runFrame();
     expect(received).toHaveLength(1);
     await store.dispose();

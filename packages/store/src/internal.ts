@@ -11,15 +11,15 @@ export {
   type QueryResult,
 } from './engine.js';
 
-// Windowed-delta differ + workspace/project eviction.
+// Windowed-delta differ + workspace/project revocation.
 export { diffWindows } from './delta.js';
 export {
-  projectEvictionOrder,
-  type EvictProjectScopedTables,
-  type EvictScopedTables,
+  projectRevocationOrder,
+  type RevokeProjectScopedTables,
+  type RevokeScopedTables,
   type ProjectPivot,
   type ProjectScopedResolution,
-} from './evict.js';
+} from './revoke-delete.js';
 export {
   revokeProject,
   revokeWorkspace,

@@ -37,7 +37,7 @@ and what your server has to do.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@statebloom/store`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handles, sync. | Curated public API: a name changes with a changelog entry ([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)). See [Maturity](#maturity). |
 | `@statebloom/store/worker`   | The module of a store worker, beside the root entry: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.                                                                    | The same.                                                                                                                                                                |
-| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project eviction, the sync-state feed, tracing.                                  | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4).                                                                                  |
+| `@statebloom/store/internal` | The author of a store core of their own: `openEngine`, the boot timer, the windowed-delta differ, workspace and project revocation, the sync-state feed, tracing.                                | No promise of stability ([ADR-0044](../../adrs/0044-what-enters-the-public-api.md) §4).                                                                                  |
 
 A name is on one entry. A worker that runs the default store core imports nothing from `/internal`.
 
@@ -373,7 +373,7 @@ with `ClientSchemaError`.
 ### When a query runs again
 
 The core runs the query of an open subscription again after a write, an answer of the server, a delayed
-retry, a synced batch or an eviction, whether or not a page asked for it. A projection that lists its
+retry, a synced batch or a revocation, whether or not a page asked for it. A projection that lists its
 `tables` is run only when one of them changed. List the base table of each overlay it reads, and `statebloom_intents`
 only if the query reads that table itself. A projection without `tables` is run after every change. A name the
 schema does not define fails the boot.
@@ -502,7 +502,7 @@ core share the work out:
 - **Two lanes.** One lane is for the page: writes, dismissals, subscriptions, windows and
   reads. The other is for `applyChanges` and `flush`. Each lane runs one request at a time, in the order
   they arrived. The page's lane goes first, except that a `flush` waits for the writes made before it.
-- **Alone.** `setAuth`, `evictWorkspace`, `evictProject` and `dispose()` wait for both lanes, and what
+- **Alone.** `setAuth`, `revokeWorkspace`, `revokeProject` and `dispose()` wait for both lanes, and what
   comes after them waits for them. So no write or batch moves across a revocation.
 - **Chunks.** The core stores a batch in transactions of at most 2,000 rows (`SYNC_CHUNK_ROWS`). A write
   that arrives meanwhile is stored after the current one. `applyChanges` resolves after the last.
@@ -515,7 +515,7 @@ snapshot: when the rows after a `reset` are more than one chunk, they go to a ta
 `statebloom_staged_rows`, and the last transaction puts them in place of the old ones. This happens at
 the `snapshot-end`, or at the end of a batch without one. When a transaction fails before that, the
 table keeps the old rows, complete. A batch without a `reset` shows chunk by chunk, and one that fails
-halfway keeps the chunks it has stored. In both cases, deliver the batch again. After the eviction of a
+halfway keeps the chunks it has stored. In both cases, deliver the batch again. After the revocation of a
 project a table can need a snapshot instead (see "Start the feed again").
 
 What a page can notice: a query made right after an `applyChanges` that was not awaited can run before
@@ -526,7 +526,7 @@ run is dropped.
 
 `runStoreCore` goes on with the next request after one the core rejected, and tells the page with an
 `error` event of fixed text, since the message of an error may quote user data. The page's promise
-rejects: `emit()` with `EmitError`, `evictWorkspace()` and `evictProject()` with `EvictError`, and
+rejects: `emit()` with `EmitError`, `revokeWorkspace()` and `revokeProject()` with `RevokeError`, and
 `applyChanges()`, `query()`, `syncState()` and `inspect()` too. `onWorkerError` hears of every failure,
 with a `context.failure`:
 
@@ -600,7 +600,7 @@ What the two lanes of `runStoreCore` may do to your core:
 
 - `handle` may be called for a write, a dismissal, a subscription, a window or a read while a `sync` or
   a `flush` has not resolved. It is never called for two requests of one lane at once. `boot`, `setAuth`,
-  `evictWorkspace`, `evictProject` and `dispose` come alone.
+  `revokeWorkspace`, `revokeProject` and `dispose` come alone.
 - A write may reach the core before a batch that was posted first. The write carries its own revision, so
   the server decides as it would have.
 - Every answer needs the `requestId` of its request. `expectStoreCore` asks for a write during a `sync`
@@ -765,30 +765,29 @@ without credentials does.
 
 A revocation happens when your application asks for it, so it reaches a device that is connected.
 
-- **To evict** a workspace or a project is what the page asks for, with `store.evictWorkspace(id)` or
-  `store.evictProject(id)`: everything of it leaves the open store. That is its rows, its writes, unsent ones
+- **The page asks** to revoke a workspace or a project, with `store.revokeWorkspace(id)` or
+  `store.revokeProject(id)`: everything of it leaves the open store. That is its rows, its writes, unsent ones
   included, and its conflicts.
-- **To revoke** it is what the store core does for that request, with `revokeWorkspace` or `revokeProject`: one
-  transaction deletes all of this from the database, and the coordinator then drops it from memory. The two
-  delete the same, and neither can be undone.
+- **The store core does it** for that request, with the functions of the same names: one transaction deletes all
+  of this from the database, and the coordinator then drops it from memory. It cannot be undone.
 
 What the page has to know of each:
 
-- **A workspace.** `store.evictWorkspace(workspaceId)` deletes the workspace's rows, its writes, unsent ones
+- **A workspace.** `store.revokeWorkspace(workspaceId)` deletes the workspace's rows, its writes, unsent ones
   included, and its conflicts from the open store. Every write made in the store is the workspace's, also one to
   a table with `workspace: null`, whose rows stay. The store stays open, so call `dispose()` when there is
   nothing left to show.
-- **A project.** `store.evictProject(projectId)` deletes the project's rows, the writes to its entities and
+- **A project.** `store.revokeProject(projectId)` deletes the project's rows, the writes to its entities and
   its conflicts, and leaves the rest of the workspace.
 - **The promise.** Both resolve once the data is gone and the open subscriptions have been read again, so each
   subscriber has the window without its rows by then (`store-core.test.ts`, "sends no row of a revoked project
-  after its eviction was answered"; `client.coalesce.test.ts`). One whose query fails keeps the window it had, and
-  `onWorkerError` hears of it (see "When a query runs again"). They reject with `EvictError`: `failure` is
+  after its revocation was answered"; `client.coalesce.test.ts`). One whose query fails keeps the window it had, and
+  `onWorkerError` hears of it (see "When a query runs again"). They reject with `RevokeError`: `failure` is
   `'not-deleted'` when the deletion failed, and the data is then still readable, so ask again, or call
   `dispose()`. It is `'closed'` when the store closed first.
 - **Other tabs** have stores of their own. Ask in each.
-- **Stop the feed first.** A sync batch applied after the eviction writes its rows again.
-- **Start it again after a project's eviction**, from a snapshot. The eviction also deletes comments whose task
+- **Stop the feed first.** A sync batch applied after the revocation writes its rows again.
+- **Start it again after a project's revocation**, from a snapshot. The revocation also deletes comments whose task
   the store does not know, and these can be another project's.
 
 "Revoking a workspace or a project" below says which writes and conflicts count as the project's.
@@ -896,7 +895,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 again after a failed attempt keeps the status `pending` there: it was sent.
 
 Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
-before it fills it again, and an eviction deletes table by table, all of which a foreign key can refuse.
+before it fills it again, and a revocation deletes table by table, all of which a foreign key can refuse.
 
 ## Sync and conflict policy
 
@@ -1252,7 +1251,7 @@ that has committed (`revoke-workspace.test.ts`).
 **A project.** `revokeProject({ coordinator, engine, projectId, scopedTables })` deletes, in one
 transaction, the project's rows and the intents for its entities, unsent writes included. The coordinator
 drops the same writes from memory, so none of them is sent, overlays or is listed as a conflict or a
-reject (`evict.test.ts`, "revokeProject and the intent log").
+reject (`revoke-delete.test.ts`, "revokeProject and the intent log").
 
 - **Its entities** are those of its rows (the project itself, a `kind: 'self'` entry such as `projects`,
   and the likes of its `tasks` and their `comments`), and its creates that have not synced yet, found by
@@ -1260,11 +1259,11 @@ reject (`evict.test.ts`, "revokeProject and the intent log").
   task that moved to another project keeps its writes, even with its create still in the log.
 - **Ids are compared within their table.** A write names its table (`entityTable`), and the map says what
   its columns refer to. So with integer ids, revoking project 7 leaves alone task 7 of another project,
-  and a comment with the id of one of its tasks (`evict.test.ts`, "with ids that are unique only per
+  and a comment with the id of one of its tasks (`revoke-delete.test.ts`, "with ids that are unique only per
   table"). In a column the map does not declare, a UUID or another string counts when it is an id of the
   project, and a number never does. A UUID matches in every spelling; any other id matches exactly.
 - **A synced row whose pivot has no row here**, such as a comment that arrived before its task, goes when
-  a create of the pivot in the log puts it in the project (`evict.test.ts`, "revokeProject and rows on a
+  a create of the pivot in the log puts it in the project (`revoke-delete.test.ts`, "revokeProject and rows on a
   task with no synced row").
 - **A row of unknown project.** A comment whose task has neither a row nor a create here may be the
   project's, so it goes, whichever project it is of. So does every write to it, sent or not, refused ones
@@ -1276,7 +1275,7 @@ reject (`evict.test.ts`, "revokeProject and the intent log").
 - **What it cannot see.** An edit of a `kind: 'direct'` entity, a task for example, with no row and no
   create left in the log, names no project and stays. So does a row of a `kind: 'pivot-endpoints'` table whose
   two ends are not known to be in the project, with the writes to it. A create emitted while the
-  eviction runs stays too: the next flush sends it and the server refuses it.
+  revocation runs stays too: the next flush sends it and the server refuses it.
 - **`idColumn`.** Each entry names the column of its rows' entities, or `null` for a table whose rows are
   not entities the intent log writes to (a link table with no single id column).
 - **Conflicts.** A conflict holds the server's row, and that row can be in the project when the local one
@@ -1284,7 +1283,7 @@ reject (`evict.test.ts`, "revokeProject and the intent log").
   its entities, and when it cannot be attributed to any project, such as a comment whose task is not in
   the store. A conflict of a table with `project: null` goes only when its row names the project. It stays when it is attributable to another project. An entity whose own row is in another
   project keeps its other writes, and only the conflicted one goes. An entity with no row that a conflict
-  puts in the project loses all its writes (`evict.test.ts`, "revokeProject and the conflicts of the
+  puts in the project loses all its writes (`revoke-delete.test.ts`, "revokeProject and the conflicts of the
   project").
 - **An answer that arrives later.** A write that was on the wire can still be answered with a row of the
   project. It is then stored as a plain refusal without that row: `listRejects()` lists it and
@@ -1294,18 +1293,18 @@ reject (`evict.test.ts`, "revokeProject and the intent log").
 - **The user's own words stay.** A `change` that moves an entity of another project into the revoked one
   stays, since it holds the project's id and the user's words only.
 
-**Stop the feed first.** Once an eviction is done, nothing remembers what was revoked. A sync batch applied
+**Stop the feed first.** Once a revocation is done, nothing remembers what was revoked. A sync batch applied
 after it, one already queued behind it included, writes the rows again. Stop the feed, wait for the
-batches it has sent, and then ask for the eviction. `runStoreCore` runs an eviction after a batch that is
+batches it has sent, and then ask for the revocation. `runStoreCore` runs a revocation after a batch that is
 being applied. When a core runs one between two chunks of a batch, the rest of the batch is not stored:
 the staged rows are deleted, and `applyChanges` rejects, for every table given to `createSyncBackSinks`.
 
-**Start the feed again.** After the eviction of a project, start the feed of what the user may still read, from
+**Start the feed again.** After the revocation of a project, start the feed of what the user may still read, from
 a snapshot of each table: a `reset`, every row, and a `snapshot-end`. It brings back a comment of another
-project that went because its task had not arrived. When an eviction deleted such rows, the store refuses
+project that went because its task had not arrived. When a revocation deleted such rows, the store refuses
 changes to their table until a batch with a `reset`: `applyChanges` rejects, and a feed that connects again
 after a rejection, as the one of `examples/reference-consumer` does, then sends the snapshot. A feed that
-delivers the same changes again instead is refused each time (`evict-project.test.ts`, "refuses changes to a
+delivers the same changes again instead is refused each time (`revoke-project.test.ts`, "refuses changes to a
 table that may lack rows of another project, until a snapshot").
 
 ### Showing it to the user
@@ -1403,7 +1402,7 @@ turns it off.
 - The package has no server. `examples/reference-server` is one to read, for a single process.
 - A confirmed create whose row a snapshot omits is collected only when the feed sends
   `snapshot-end` and the snapshot started after the sink was created. Without the marker, it keeps
-  showing until a `delete` for it arrives, its workspace is evicted or the store closes. A create the
+  showing until a `delete` for it arrives, its workspace is revoked or the store closes. A create the
   server confirmed just before the `reset` arrived but wrote after the snapshot was taken is collected at
   the marker and shows again when its row arrives. A row that was created and deleted while its create had no
   answer here, and that no `delete` was sent for since a snapshot came in between, shows from that answer
@@ -1415,7 +1414,7 @@ Pre-publish. Package name `@statebloom/store`, version `0.1.0`, `private: true`:
 registry.
 
 - **Tests.** `pnpm --filter @statebloom/store test` runs the suites of the package: the write path, sync,
-  eviction and the store core over a real PGlite database, the history of `createLocalStore` under random
+  revocation and the store core over a real PGlite database, the history of `createLocalStore` under random
   sequences of writes, six invariants of the store core under random sequences of writes, answers, sync
   batches, revocations and failing statements (`store-invariants.property.test.ts`), and a store in a worker of a real page in Chromium, Firefox and WebKit. The tests of
   [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three

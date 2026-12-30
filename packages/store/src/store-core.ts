@@ -155,7 +155,7 @@ function laneStoring(transition: Transition): Lane | undefined {
     case 'emit':
       return 'user';
     case 'discard':
-    case 'evict':
+    case 'revoke':
       return 'both';
     default:
       return undefined;
@@ -175,7 +175,7 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
  * ```
  *
  * It answers every request as `StoreCore.handle` says, and re-runs the query of an open subscription
- * when a write, an answer of the server, a sync or an eviction changed a table its projection declares
+ * when a write, an answer of the server, a sync or a revocation changed a table its projection declares
  * in `tables`; a projection that declares none is re-run after every change. `flush` does not hold up the
  * requests behind it, and neither does a large `sync`: its rows are
  * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
@@ -497,7 +497,7 @@ function buildCore<V extends object, Table extends string>(
             }
           );
         return;
-      case 'evictWorkspace': {
+      case 'revokeWorkspace': {
         const store = openStore();
         const { coordinator, engine, tables } = store;
         const { workspaceId } = req.scope;
@@ -507,7 +507,7 @@ function buildCore<V extends object, Table extends string>(
         await readDue(store); // the page has windows without its rows before it has the answer
         break;
       }
-      case 'evictProject': {
+      case 'revokeProject': {
         const store = openStore();
         const { coordinator, engine, tables } = store;
         const { projectTables: scopedTables } = tables;

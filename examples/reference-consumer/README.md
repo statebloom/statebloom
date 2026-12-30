@@ -37,7 +37,7 @@ a write changes a row on the page, and the worker's rows take over once they con
 
 The store is in memory and belongs to one tab, one user (`userId`) and one workspace. A reload starts
 empty and syncs again. `dispose()` closes it, at sign-out or when the user changes workspace.
-`evictWorkspace(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
+`revokeWorkspace(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
 writes and conflicts from the open store.
 
 ## The boundaries

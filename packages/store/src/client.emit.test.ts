@@ -1,7 +1,7 @@
 // `emit()` settles on the store core's answer for that write: `emitted` once it is stored, the
 // `'request'` error naming it when it was not. Every other way the answer can no longer come
 // (destroy, a worker that stopped answering) rejects it, so no caller waits
-// forever. An `evictWorkspace()` or `evictProject()` settles the same way, on `answered`, and so does a
+// forever. A `revokeWorkspace()` or `revokeProject()` settles the same way, on `answered`, and so does a
 // `query()` or `inspect()` whose request the core rejected. Fully headless: a fake `WorkerLike` holds
 // every request and the test answers it.
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import {
   createSyncedStore,
   EmitError,
-  EvictError,
+  RevokeError,
   type StoreHandle,
   type WorkerLike,
 } from './client.js';
@@ -165,33 +165,33 @@ describe('StoreHandle.emit', () => {
   });
 });
 
-describe('StoreHandle.evictWorkspace and evictProject', () => {
+describe('StoreHandle.revokeWorkspace and revokeProject', () => {
   const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
   const PROJECT = asProjectId('33333333-3333-4333-8333-333333333333');
-  const evictions = (fake: FakeWorker) =>
+  const revocations = (fake: FakeWorker) =>
     fake.requests.flatMap((r) =>
-      r.kind === 'evictWorkspace' || r.kind === 'evictProject' ? [r] : []
+      r.kind === 'revokeWorkspace' || r.kind === 'revokeProject' ? [r] : []
     );
 
   it('settle each on the answer to its own request', async () => {
     const fake = makeWorker();
     const store = await boot(fake);
-    const failing = store.evictWorkspace(WS);
-    const project = track(store.evictProject(PROJECT));
-    const again = track(store.evictWorkspace(WS));
-    const [first, second, third] = evictions(fake);
+    const failing = store.revokeWorkspace(WS);
+    const project = track(store.revokeProject(PROJECT));
+    const again = track(store.revokeWorkspace(WS));
+    const [first, second, third] = revocations(fake);
     expect([first, second, third]).toMatchObject([
-      { kind: 'evictWorkspace', scope: { workspaceId: WS } },
-      { kind: 'evictProject', scope: { projectId: PROJECT } },
-      { kind: 'evictWorkspace', scope: { workspaceId: WS } },
+      { kind: 'revokeWorkspace', scope: { workspaceId: WS } },
+      { kind: 'revokeProject', scope: { projectId: PROJECT } },
+      { kind: 'revokeWorkspace', scope: { workspaceId: WS } },
     ]);
 
-    fake.emit(rejected({ request: 'evictWorkspace' }, first?.requestId));
+    fake.emit(rejected({ request: 'revokeWorkspace' }, first?.requestId));
     const error = await failing.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(EvictError);
+    expect(error).toBeInstanceOf(RevokeError);
     expect(error).toMatchObject({
       failure: 'not-deleted',
-      message: '[store] the eviction failed: the data is still in the store',
+      message: '[store] the revocation failed: the data is still in the store',
     });
     expect(project.state).toBe('pending');
     fake.emit({ kind: 'answered', requestId: second?.requestId ?? '' });
@@ -206,9 +206,9 @@ describe('StoreHandle.evictWorkspace and evictProject', () => {
   it('reject when the store closes first', async () => {
     const fake = makeWorker();
     const store = await boot(fake);
-    const answered = track(store.evictProject(PROJECT));
-    const unanswered = track(store.evictWorkspace(WS));
-    const id = evictions(fake).at(-2)?.requestId ?? '';
+    const answered = track(store.revokeProject(PROJECT));
+    const unanswered = track(store.revokeWorkspace(WS));
+    const id = revocations(fake).at(-2)?.requestId ?? '';
     fake.worker.postMessage = (req) => {
       if (req.kind !== 'dispose') return;
       fake.emit({ kind: 'answered', requestId: id });
@@ -218,7 +218,7 @@ describe('StoreHandle.evictWorkspace and evictProject', () => {
     await flushAsync();
     expect(answered.state).toBe('resolved');
     expect(unanswered).toMatchObject({ state: 'rejected', error: { failure: 'closed' } });
-    await expect(store.evictProject(PROJECT)).rejects.toMatchObject({ failure: 'closed' });
+    await expect(store.revokeProject(PROJECT)).rejects.toMatchObject({ failure: 'closed' });
   });
 });
 

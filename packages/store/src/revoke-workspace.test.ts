@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine, type PgliteTransaction } from './engine.js';
-import type { EvictScopedTables } from './evict.js';
+import type { RevokeScopedTables } from './revoke-delete.js';
 import { bootCoordinator } from './intent/bindings.js';
 import type { IntentSubmitPort, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
@@ -36,7 +36,7 @@ CREATE TABLE settings (
 );
 `,
 };
-const SCOPED: EvictScopedTables = {
+const SCOPED: RevokeScopedTables = {
   Folders: 'workspace_id',
   notes: 'workspace_id',
   settings: null,
@@ -92,7 +92,7 @@ const REVOKED = { folders: 0, intents: 0, notes: 0, settings: 1 };
 const revoke = (
   engine: PgliteEngine,
   coordinator: WritePathCoordinator<Note>,
-  options: { scopedTables?: EvictScopedTables; workspaceId?: string } = {}
+  options: { scopedTables?: RevokeScopedTables; workspaceId?: string } = {}
 ) =>
   revokeWorkspace({
     coordinator,
