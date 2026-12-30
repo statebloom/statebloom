@@ -380,9 +380,9 @@ interface SnapshotTracking {
  * I5). The batch goes unchanged to the underlying sink, so the base store table
  * reconciles as it would without the wrapper. A hard delete of an overlaid row is handed on in
  * batch order too: it drops the coordinator's base row for it, so that map does not keep every row
- * ever synced, and an entity the batch leaves deleted loses its confirmed intents (an acked delete, and a
- * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
- * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
+ * ever synced, and an entity the batch leaves deleted loses its confirmed intents, once none of its writes
+ * is unanswered (an acked delete, and a confirmed create whose row the feed never delivers would otherwise
+ * overlay a row the server does not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
  * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
  * continue in later batches, so an entity missing from this one may still arrive. The sink records
  * which of the entities with a create or a delete confirmed before the `reset` arrived the snapshot

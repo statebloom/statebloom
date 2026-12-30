@@ -151,15 +151,16 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * `syncBaseBatch`'s doc comment in machine.ts for why that matters at volume). Prefer this over
    * looping `applySync` when reconciling more than one authoritative row from the same sync batch.
    * An entry older than the row held for its entity, in base or earlier in the batch, is ignored.
-   * A delete entry drops the entity's base row, and when the batch ends with the entity deleted,
-   * its confirmed intents are collected (see `syncBaseBatch`). The intents {@link collectGarbage} collects go in
+   * A delete entry drops the entity's base row, and when the batch ends with the entity deleted and none of
+   * its writes unanswered, its confirmed intents are collected. The intents {@link collectGarbage} collects go in
    * the same delete. The delete comes first: if it fails this rejects with the base and the
    * log as they were, and the same batch applied again collects them.
    *
    * An entity the batch leaves deleted while it still has writes the server has not answered
    * (`queued` or `pending`) is remembered, in memory only, until a row for it arrives or none of
-   * those writes is left: a write of it the server then confirms is collected by the next
-   * {@link collectGarbage}, as the delete would have collected it.
+   * those writes is left. Its confirmed intents stay as long, a create among them: without a row or a
+   * create nothing says which project the unanswered writes are of, and a revocation of any would take
+   * them. The next {@link collectGarbage} after the last answer collects them.
    */
   applySyncBatch(entries: ReadonlyArray<SyncBaseEntry<V>>): Promise<void>;
   /**
@@ -682,10 +683,22 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   // Entities, by `rowKey`, the feed deleted while they still had writes the server had not answered.
-  // A write of one that the server then confirms has no row coming to let it go, so `garbage` holds it
-  // as the delete would have collected it. An entity leaves the set when a row for it arrives, or when
-  // none of its writes is unanswered any more.
+  // Their confirmed writes have no row coming to let them go, so `garbage` collects them once the last of
+  // those is answered. An entity leaves the set when a row for it arrives, or when none of its writes is
+  // unanswered any more.
   const deletedWhileUnanswered = new Set<string>();
+  // Confirmed writes whose rows a step deleted while a write to their entity was emitted. They stay in the
+  // log, and that emit stores them again with its own.
+  const unstored = new Set<IntentId>();
+
+  // Whether the server has not answered some write to the entity `key`, leaving out the writes `without`.
+  function isUnanswered(key: string, without?: ReadonlySet<IntentId>): boolean {
+    return state
+      .of(key)
+      .intents.some(
+        (it) => (it.status === 'queued' || it.status === 'pending') && without?.has(it.id) !== true
+      );
+  }
 
   // A batch is applied in several steps, and a revocation can come between two of them.
   function refuseRevoked(since: number): void {
@@ -746,7 +759,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           };
           for (const key of gone) deletedWhileUnanswered.add(key);
           for (const key of rows.keys()) deletedWhileUnanswered.delete(key);
-          dropIntents(ids);
+          dropCollected(ids);
           forgetAnsweredDeletes();
         },
         changed: {
@@ -785,8 +798,27 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       intentTraces.delete(id);
       revokedSinceSent.delete(id);
       confirmedAt.delete(id);
+      unstored.delete(id);
     }
     transitioned();
+  }
+
+  // `dropIntents` for a step that deleted the rows of `ids`, but the confirmed writes of an entity without a
+  // row that got a new write meanwhile: see `unstored`.
+  function dropCollected(ids: ReadonlyArray<IntentId>): void {
+    const removed = new Set(ids);
+    const isNeeded = (id: IntentId): boolean => {
+      const it = state.get(id);
+      if (it?.status !== 'confirmed') return false;
+      const key = entityKey(it);
+      return !state.base.has(key) && isUnanswered(key, removed);
+    };
+    const needed = ids.filter(isNeeded);
+    for (const id of needed) {
+      unstored.add(id);
+      removed.delete(id);
+    }
+    dropIntents([...removed]);
   }
 
   // Whole-log discard, `base` included. `base` holds last-synced field values (title, description,
@@ -803,6 +835,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     heldWrites.clear();
     revokedSinceSent.clear();
     confirmedAt.clear();
+    unstored.clear();
     deletedWhileUnanswered.clear();
     for (const table of incomplete) if (!kept.has(table)) incomplete.delete(table);
     // Invalidate every flush currently parked mid-submit; see `revocationGeneration`.
@@ -811,7 +844,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // The intents to collect over the rows `base` gives: what `collectGarbage` selects, except a write
   // superseded by an emit still persisting, and the confirmed writes of the entities `isDeleted` says
-  // the feed deleted.
+  // the feed deleted, unless a write to the entity is unanswered.
   function garbage(
     base: Pick<ReadonlyMap<string, SyncBaseRow<V>>, 'get'>,
     isDeleted: (key: string) => boolean
@@ -820,7 +853,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       (id) => !supersededByUnpersisted.has(id)
     );
     for (const it of state.log.intents) {
-      if (it.status === 'confirmed' && isDeleted(entityKey(it))) ids.push(it.id);
+      if (it.status !== 'confirmed') continue;
+      const key = entityKey(it);
+      if (isDeleted(key) && !isUnanswered(key)) ids.push(it.id);
     }
     return ids;
   }
@@ -831,13 +866,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // Forgets the deletes of entities none of whose writes is unanswered any more.
   function forgetAnsweredDeletes(): void {
-    if (deletedWhileUnanswered.size === 0) return;
-    const open = new Set<string>();
-    for (const it of state.log.intents) {
-      if (it.status === 'queued' || it.status === 'pending') open.add(entityKey(it));
+    for (const key of deletedWhileUnanswered) {
+      if (!isUnanswered(key)) deletedWhileUnanswered.delete(key);
     }
-    for (const key of deletedWhileUnanswered)
-      if (!open.has(key)) deletedWhileUnanswered.delete(key);
   }
 
   // Deletes the rows of the intents `select` finds at its turn, then drops them from the log.
@@ -848,7 +879,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       return {
         store: () => removeRows(ids),
         apply() {
-          dropIntents(ids);
+          dropCollected(ids);
           forgetAnsweredDeletes();
         },
         changed: { entities: entitiesOf(ids), tables: [] },
@@ -1006,15 +1037,31 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   // Deletes the row of a listed write, then drops it from memory. A second call for the id joins the
-  // first. If the delete fails nothing was dropped, so the call can be made again.
+  // first. If the delete fails nothing was dropped, so the call can be made again. The last unanswered write
+  // of an entity the feed deleted takes the confirmed ones with it, since no flush may follow.
   function dismiss(id: IntentId): Promise<void> {
     const underWay = dismissals.get(id);
     if (underWay !== undefined) return underWay;
-    const dismissed = commit('dismiss', () => ({
-      store: () => removeRows([id]),
-      apply: () => dropIntents([id]),
-      changed: { entities: entitiesOf([id]), tables: [] },
-    })).finally(() => {
+    const dismissed = commit('dismiss', () => {
+      const ids = [id];
+      const it = state.get(id);
+      const key = it && entityKey(it);
+      if (
+        key !== undefined &&
+        deletedWhileUnanswered.has(key) &&
+        !isUnanswered(key, new Set([id]))
+      ) {
+        for (const own of state.of(key).intents) if (own.status === 'confirmed') ids.push(own.id);
+      }
+      return {
+        store: () => removeRows(ids),
+        apply() {
+          dropCollected(ids);
+          forgetAnsweredDeletes();
+        },
+        changed: { entities: entitiesOf([id]), tables: [] },
+      };
+    }).finally(() => {
       dismissals.delete(id);
     });
     dismissals.set(id, dismissed);
@@ -1472,7 +1519,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             return undefined;
           }
           const status = refusedWhileSuperseded.has(current.id) ? 'rejected' : 'queued';
+          const again = state.of(key).intents.filter((it) => unstored.has(it.id));
           const changes: IntentChange<V>[] = [
+            ...again.map((intent) => ({ op: 'insert' as const, intent })),
             {
               op: 'insert',
               intent: current.status === 'superseded' ? { ...current, status } : current,
@@ -1486,7 +1535,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             // The span opens at the write's turn, so its `queuedMs` is the wait behind the steps
             // ahead of it.
             store: () => inSpan('persist', 'intent', queued, () => persistence.write(changes)),
-            apply: settled,
+            apply() {
+              for (const it of again) unstored.delete(it.id);
+              settled();
+            },
             changed: { entities: [entityOf(created)], tables: [], write: created.id },
           };
         },
