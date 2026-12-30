@@ -64,7 +64,7 @@ export const progressDeclaration = /* @__PURE__ */ declareElement({
     /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`.
      * Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent
      * text) must carry the meaning, such as "Upload failed, 40 percent". */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'] },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'] },
   },
   rootClass: true,
 });
@@ -132,7 +132,7 @@ const toneFills: Record<ProgressTone, FillColor> = {
     stripes:
       'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
   },
-  destructive: {
+  danger: {
     solid: 'sb:bg-[color:var(--sb-danger-strong)]',
     stripes:
       'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',

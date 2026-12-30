@@ -157,6 +157,11 @@ has it:
 `type` stays the control type, as in HTML. `multiselectable` on the table and the virtual list mirrors
 `aria-multiselectable`. Rejected: Radix's `type="single|multiple"`, which gives `type` a second meaning.
 
+**One colour has one word** (#837): the red tone is `danger`, in the `tone` value, the Tailwind keys
+(`--color-danger*`, `bg-danger`), the group of `tokens.json` and the `--sb-danger-*` tokens, beside `info`,
+`success` and `warning`. It is for an action that deletes or revokes, and for validation. Rejected: keeping
+`destructive` as an alias, and renaming the tokens to it.
+
 ### 2. Elements
 
 The tag, its attributes, its events and its factory follow ADR-0041, and its hooks follow ADR-0008. This is the

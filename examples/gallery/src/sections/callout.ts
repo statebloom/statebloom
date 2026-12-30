@@ -8,7 +8,7 @@ const TONES: ReadonlyArray<[CalloutTone, string, string]> = [
   ['info', 'A new version is ready', 'Reload the page to use it.'],
   ['success', 'Invitation sent', 'They have seven days to accept.'],
   ['warning', 'Your trial ends in 3 days', 'Add a payment method to keep your projects.'],
-  ['destructive', 'This project is archived', 'Nothing in it can be changed.'],
+  ['danger', 'This project is archived', 'Nothing in it can be changed.'],
 ];
 
 export const section: GallerySection = {

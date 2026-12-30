@@ -133,8 +133,8 @@ describe('DatePickerElement a11y', () => {
   it('styles the invalid trigger off data-invalid, never aria-invalid, and keeps the forced-colors affordance', () => {
     const { trigger } = mount({ invalid: true });
     const cls = trigger.className;
-    expect(cls).toContain('sb:data-[invalid]:border-destructive');
-    // `border-destructive` vs. `border-border-control` is a colour-only distinction and both
+    expect(cls).toContain('sb:data-[invalid]:border-danger');
+    // `border-danger` vs. `border-border-control` is a colour-only distinction and both
     // collapse to the same border colour under forced colours. `border-style` is never
     // colour-adjusted, so the dashed border is what carries the invalid state there.
     expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');

@@ -46,7 +46,7 @@ async function spoken(): Promise<string> {
 
 describe('what a callout says', () => {
   it('gives each tone a glyph of its own and a hidden word before the title', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     page(tones.map((tone) => `<sb-callout tone="${tone}" heading="Title"></sb-callout>`).join(''));
     const shown = [...document.querySelectorAll('sb-callout')].map((el) => ({
       glyph: markupOf(el.querySelector('svg')!).replaceAll(/\s+/g, ''),
@@ -67,7 +67,7 @@ describe('what a callout says', () => {
 
   it('is no alert and no live region, and its title is a heading only with heading-level', () => {
     page(
-      '<sb-callout id="a" heading="Plain"></sb-callout><sb-callout id="b" heading="Ranked" heading-level="2" tone="destructive"></sb-callout>'
+      '<sb-callout id="a" heading="Plain"></sb-callout><sb-callout id="b" heading="Ranked" heading-level="2" tone="danger"></sb-callout>'
     );
     expect(document.querySelector('[role="alert"], [role="status"], [aria-live]')).toBeNull();
     expect(find('#a').querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();

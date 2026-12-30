@@ -253,7 +253,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'",
@@ -288,7 +288,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'"
@@ -496,7 +496,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
               "fieldName": "tone"
@@ -604,7 +604,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset."
             },
@@ -728,7 +728,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
               "default": "'neutral'",
@@ -805,7 +805,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
               "default": "'neutral'"
@@ -953,7 +953,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'",
@@ -989,7 +989,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'"
@@ -5438,7 +5438,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
               "fieldName": "tone"
@@ -5514,7 +5514,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\"."
             },

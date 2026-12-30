@@ -83,7 +83,7 @@ export const RULES = [
       /\b(?:bg|text|border(?:-(?:[trblxyse]|bs|be))?|ring(?:-offset)?|outline|decoration|divide|fill|stroke|from|via|to|shadow|accent|caret)-(?:(?:red|blue|green|yellow|purple|pink|indigo|gray|slate|zinc|neutral|stone|orange|amber|lime|emerald|teal|cyan|sky|violet|fuchsia|rose)-[0-9]+|black|white)\b/g,
     applies: () => true,
     detail:
-      'raw Tailwind palette-color utility; use a semantic token utility (bg-success-soft, text-destructive-soft-text, bg-overlay, ...) or the bg-[color:var(--token)] form',
+      'raw Tailwind palette-color utility; use a semantic token utility (bg-success-soft, text-danger-soft-text, bg-overlay, ...) or the bg-[color:var(--token)] form',
   },
   {
     id: 'design-token-class-const',

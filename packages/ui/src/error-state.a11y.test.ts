@@ -33,7 +33,7 @@ describe('errorState — semantics', () => {
   });
 });
 
-describe('errorStateClass — layout mapping (bridged @theme utilities only, danger not destructive)', () => {
+describe('errorStateClass — layout mapping (bridged @theme utilities only, never the button fill)', () => {
   it('defaults to the page (centered) layout', () => {
     const cls = errorStateClass({});
     expect(cls).toContain('sb:text-center');

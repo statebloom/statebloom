@@ -15,12 +15,12 @@ export const fieldSizes: Record<'lg' | 'md' | 'sm', string> = {
   lg: 'sb:px-4 sb:py-0.5 sb:text-base',
 };
 
-// `forced-colors:border-dashed`: `border-destructive` vs. `border-border-control` is a color-only
+// `forced-colors:border-dashed`: `border-danger` vs. `border-border-control` is a color-only
 // distinction, and both resolve to the same forced-colors border color once the author's palette is
 // replaced. `border-style` is not color-adjusted, so a dashed border stays the invalid signal even when
 // the color channel collapses (`aria-invalid` carries it for the accessibility tree). The border sits
 // on the `<input>` without an addon and on the wrapper with one.
 export const fieldBorderClass = (invalid: boolean): string =>
   invalid
-    ? 'sb:border-2 sb:border-destructive sb:forced-colors:border-dashed'
+    ? 'sb:border-2 sb:border-danger sb:forced-colors:border-dashed'
     : 'sb:border-border-control';

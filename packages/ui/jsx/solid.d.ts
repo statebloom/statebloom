@@ -126,7 +126,7 @@ export interface SolidUiElements {
       /** The `data-testid` of the root the element renders. */
       'prop:testId'?: HTMLElementTagNameMap['sb-badge']['testId'] | undefined;
       /** Semantic intent. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none. */
       'attr:label'?: string | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -221,7 +221,7 @@ export interface SolidUiElements {
       /** Visual weight. */
       'attr:variant'?: 'primary' | 'outline' | 'ghost' | 'subtle' | undefined;
       /** Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset. */
-      'attr:tone'?: 'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** The native `type`. */
       'attr:type'?: 'button' | 'submit' | 'reset' | undefined;
@@ -294,7 +294,7 @@ export interface SolidUiElements {
       /** The `data-testid` of the root the element renders. */
       'prop:testId'?: HTMLElementTagNameMap['sb-callout']['testId'] | undefined;
       /** Semantic intent. It gives the colours, the icon and the word a screen reader hears. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** The title. An attribute takes text; the property also takes a template or a DOM element. */
       'attr:heading'?: string | undefined;
       /** Text under the title. The property also takes a template or a DOM element. */
@@ -339,7 +339,7 @@ export interface SolidUiElements {
       /** The padding. */
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** Semantic intent. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** The `data-testid` of the root the element renders. */
       'attr:test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
@@ -1657,7 +1657,7 @@ export interface SolidUiElements {
       'bool:indeterminate'?: boolean | undefined;
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as "Upload failed, 40 percent". */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** Classes for the root the element renders. */
       'attr:root-class'?: string | undefined;
       /** The `data-testid` of the root the element renders. */

@@ -892,13 +892,10 @@
   :where(.sb\:border-current) {
     border-color: currentcolor;
   }
-  :where(.sb\:border-danger-soft-border) {
-    border-color: var(--sb-danger-soft-border);
-  }
-  :where(.sb\:border-destructive) {
+  :where(.sb\:border-danger) {
     border-color: var(--sb-danger-strong);
   }
-  :where(.sb\:border-destructive-soft-border) {
+  :where(.sb\:border-danger-soft-border) {
     border-color: var(--sb-danger-soft-border);
   }
   :where(.sb\:border-info-soft-border) {
@@ -955,13 +952,10 @@
   :where(.sb\:bg-border-control) {
     background-color: var(--sb-border-control);
   }
-  :where(.sb\:bg-danger-soft) {
-    background-color: var(--sb-danger-soft);
-  }
-  :where(.sb\:bg-destructive) {
+  :where(.sb\:bg-danger) {
     background-color: var(--sb-danger-strong);
   }
-  :where(.sb\:bg-destructive-soft) {
+  :where(.sb\:bg-danger-soft) {
     background-color: var(--sb-danger-soft);
   }
   :where(.sb\:bg-info-soft) {
@@ -1211,13 +1205,10 @@
   :where(.sb\:text-current) {
     color: currentcolor;
   }
-  :where(.sb\:text-danger-soft-text) {
-    color: var(--sb-danger-soft-text);
-  }
-  :where(.sb\:text-destructive-contrast) {
+  :where(.sb\:text-danger-contrast) {
     color: var(--sb-danger-contrast);
   }
-  :where(.sb\:text-destructive-soft-text) {
+  :where(.sb\:text-danger-soft-text) {
     color: var(--sb-danger-soft-text);
   }
   :where(.sb\:text-info-contrast) {
@@ -1437,7 +1428,7 @@
   :where(.sb\:file\:border-border-control)::file-selector-button {
     border-color: var(--sb-border-control);
   }
-  :where(.sb\:file\:border-destructive)::file-selector-button {
+  :where(.sb\:file\:border-danger)::file-selector-button {
     border-color: var(--sb-danger-strong);
   }
   :where(.sb\:file\:bg-surface)::file-selector-button {
@@ -1806,10 +1797,10 @@
     :where(.sb\:hover\:bg-accent-strong-hover):hover {
       background-color: var(--sb-accent-strong-hover);
     }
-    :where(.sb\:hover\:bg-destructive-hover):hover {
+    :where(.sb\:hover\:bg-danger-hover):hover {
       background-color: var(--sb-danger-strong-hover);
     }
-    :where(.sb\:hover\:bg-destructive-soft):hover {
+    :where(.sb\:hover\:bg-danger-soft):hover {
       background-color: var(--sb-danger-soft);
     }
     :where(.sb\:hover\:bg-info-soft):hover {
@@ -1983,10 +1974,10 @@
   :where(.sb\:active\:bg-accent-strong-hover):active {
     background-color: var(--sb-accent-strong-hover);
   }
-  :where(.sb\:active\:bg-destructive-hover):active {
+  :where(.sb\:active\:bg-danger-hover):active {
     background-color: var(--sb-danger-strong-hover);
   }
-  :where(.sb\:active\:bg-destructive-soft):active {
+  :where(.sb\:active\:bg-danger-soft):active {
     background-color: var(--sb-danger-soft);
   }
   :where(.sb\:active\:bg-info-soft):active {
@@ -2254,7 +2245,7 @@
     border-style: var(--tw-border-style);
     border-width: 2px;
   }
-  :where(.sb\:data-\[invalid\]\:border-destructive)[data-invalid] {
+  :where(.sb\:data-\[invalid\]\:border-danger)[data-invalid] {
     border-color: var(--sb-danger-strong);
   }
   :where(.sb\:data-\[orientation\=horizontal\]\:h-6)[data-orientation='horizontal'] {
@@ -2442,7 +2433,7 @@
     border-width: 2px;
   }
   :where(
-      .sb\:data-\[invalid\]\:data-\[state\=unchecked\]\:border-destructive
+      .sb\:data-\[invalid\]\:data-\[state\=unchecked\]\:border-danger
     )[data-invalid][data-state='unchecked'] {
     border-color: var(--sb-danger-strong);
   }
@@ -3230,7 +3221,7 @@
     border-width: 2px;
   }
   :where(
-      .sb\:data-\[invalid\]\:\[\&\:not\(\:checked\,\:indeterminate\)\]\:border-destructive
+      .sb\:data-\[invalid\]\:\[\&\:not\(\:checked\,\:indeterminate\)\]\:border-danger
     )[data-invalid]:not(:checked, :indeterminate) {
     border-color: var(--sb-danger-strong);
   }

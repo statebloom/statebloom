@@ -153,20 +153,20 @@ Each option name means one thing in every primitive (`guides/design_system_autho
 `variant` is visual weight, `size` is the `sm`/`md`/`lg` scale, `tone` is semantic intent. A
 choice of markup arrangement is `layout` and a choice of outline is `shape`. The default is in bold.
 
-| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                           | Other                                  |
-| ----------------------------------------- | ------------------------------------------- | -------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
-| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `destructive` |                                        |
-| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
-| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
-| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`           |                                        |
-| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                                  |                                        |
-| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                                  |                                        |
-| `checkbox`, `checkboxGroup`               |                                             |                            |                                                                  | `layout`: **`inline`**, `card`         |
-| `errorState`                              |                                             |                            |                                                                  | `layout`: **`page`**, `banner`         |
-| `skeleton`                                |                                             |                            |                                                                  | `shape`: **`text`**, `block`, `circle` |
+| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                      | Other                                  |
+| ----------------------------------------- | ------------------------------------------- | -------------------------- | ----------------------------------------------------------- | -------------------------------------- |
+| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `danger` |                                        |
+| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                             |                                        |
+| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                             |                                        |
+| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `danger`           |                                        |
+| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                             |                                        |
+| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                             |                                        |
+| `checkbox`, `checkboxGroup`               |                                             |                            |                                                             | `layout`: **`inline`**, `card`         |
+| `errorState`                              |                                             |                            |                                                             | `layout`: **`page`**, `banner`         |
+| `skeleton`                                |                                             |                            |                                                             | `shape`: **`text`**, `block`, `circle` |
 
 The form controls share their heights: `input` and `selectTriggerClass` are 32px at `sm`, 40px at
 `md` and 48px at `lg`, and `textarea` takes the same padding and type size per step.
@@ -1060,11 +1060,11 @@ default convention:
 | ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
 | `prefix: false`  | the group contributes no name segment                  | `structural` (`--sb-app-bg`)                           |
 | `bridge: false`  | emit no `@theme inline` utility                        | `sb-radius`, `focus`, `icon` (bridged by an alias)     |
-| `rootVar: false` | emit no `:root` custom property                        | `destructive`, `radius` and other bridge-only groups   |
+| `rootVar: false` | emit no `:root` custom property                        | `danger`, `radius` and other bridge-only groups        |
 | `theme: true`    | emit a literal in `@theme` and nothing on `:root`      | `typography`, `motion`, `container`, `shadow`, `layer` |
 | `follow: true`   | on one alias token: emit a `var(--<target>)` reference | `structural.focus-ring`                                |
 
-The bridge-only groups besides `destructive` and `radius` are `ring-width`, `outline-width` and
+The bridge-only groups besides `danger` and `radius` are `ring-width`, `outline-width` and
 `stroke-width`. `follow: true` is the one field set on a token rather than a group. Its custom
 property is `var()` of its alias target in every theme block, so an override of the target moves it
 too (`--sb-focus-ring: var(--sb-accent-strong)`). Any other
@@ -1077,7 +1077,7 @@ target's custom property (`radius.control` gives `--radius-control: var(--sb-rad
 `app.statebloom.themes` carries the colour token's `dark`, `high-contrast` and
 `dark-high-contrast` values (`$value` is `light`). Every literal colour token must carry all three
 (the generator fails otherwise), so a dark theme can never silently show a light colour. Aliases
-(`focus-ring`, `destructive`) carry none and
+(`focus-ring`, `danger`) carry none and
 follow their target into every theme. Only colours vary per theme; the generator rejects the
 extension on any other type.
 
@@ -2182,7 +2182,7 @@ your `<main>` right after the `<nav>`. Any other child takes a full row.
 ## `callout`: a message that stays in the page
 
 `<sb-callout>` and `callout()` show a title, an optional `description`, one or two buttons in `action` and,
-with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `destructive`. Each
+with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `danger`. Each
 has its own icon and a hidden word from the message catalog, so the tones do not differ by color alone. The
 title is plain text unless `headingLevel` makes it a heading.
 
@@ -2438,14 +2438,14 @@ you open yourself.
 When one of these opens, focus goes to the first of these that can take it:
 
 1. `initialFocus`: an element in `body`, or the `id` of an element in the dialog. Give a footer
-   action an `id` and name it here to start an alert dialog on its safe action when the destructive
+   action an `id` and name it here to start an alert dialog on its safe action when the deleting
    one comes first:
    ```ts
    const handle = openAlertDialog({
      heading: 'Discard changes?',
      description: 'Your unsaved edits will be lost.',
      actions: [
-       { label: 'Discard', tone: 'destructive', onSelect: discard },
+       { label: 'Discard', tone: 'danger', onSelect: discard },
        { id: 'keep-editing', label: 'Keep editing', variant: 'primary', onSelect: keep },
      ],
      initialFocus: 'keep-editing',

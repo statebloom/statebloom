@@ -66,7 +66,7 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
     expect(badgeClass({ tone: 'info' })).toContain('sb:bg-info-soft');
     expect(badgeClass({ tone: 'success' })).toContain('sb:bg-success-soft');
     expect(badgeClass({ tone: 'warning' })).toContain('sb:bg-warning-soft');
-    expect(badgeClass({ tone: 'destructive' })).toContain('sb:bg-destructive-soft');
+    expect(badgeClass({ tone: 'danger' })).toContain('sb:bg-danger-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -85,7 +85,7 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
 // so tone still reads once forced-colors mode replaces every `-soft*` color.
 describe('badgeClass — forced-colors tone distinguishability', () => {
   it('gives every tone a forced-colors border-style class, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const forcedColorsSignatures = tones.map((tone) => {
       const cls = badgeClass({ tone });
       const matches = cls.match(/forced-colors:\S+/g) ?? [];
@@ -99,7 +99,7 @@ describe('badgeClass — forced-colors tone distinguishability', () => {
   });
 
   it('never opts out of forced-colors via forced-color-adjust', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
       expect(badgeClass({ tone })).not.toContain('forced-color-adjust');
     }
   });
@@ -107,7 +107,7 @@ describe('badgeClass — forced-colors tone distinguishability', () => {
 
 describe('badgeClass — print tone distinguishability', () => {
   it('gives every tone print: cues, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const signatures = tones.map((tone) => {
       const matches = badgeClass({ tone }).match(/print:\S+/g) ?? [];
       expect(matches.length, `${tone} must carry at least one print: class`).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe('badgeClass — print tone distinguishability', () => {
   });
 
   it('never introduces print-color-adjust or forced-color-adjust', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
       expect(badgeClass({ tone })).not.toMatch(/print-color-adjust|forced-color-adjust/);
     }
   });

@@ -41,7 +41,7 @@ import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
 const calloutText: MessageSource<CalloutMessages> = /* @__PURE__ */ messageSource({
   callout: {
-    destructive: 'Error',
+    danger: 'Error',
     dismiss: 'Dismiss',
     info: 'Information',
     neutral: 'Note',
@@ -61,7 +61,7 @@ export const calloutDeclaration = /* @__PURE__ */ declareElement({
   messages: calloutText,
   props: {
     /** Semantic intent. It gives the colours, the icon and the word a screen reader hears. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
     /** The title. An attribute takes text; the property also takes a template or a DOM element. */
     heading: { type: 'string', rich: true },
     /** Text under the title. The property also takes a template or a DOM element. */
@@ -121,7 +121,7 @@ const calloutTones: Record<CalloutTone, string> = {
   info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
   success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
   warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `sb:border-destructive-soft-border sb:bg-destructive-soft sb:text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger}`,
 };
 
 /** Compose the resolved class string for a callout's box (exported for callers and tests). */

@@ -97,7 +97,7 @@ export interface DialogOptions {
   /**
    * The element to focus when the dialog opens: the element itself (one you put in `body`), or the
    * `id` of one in the dialog, which is how to name a footer action (give the action an `id`). Use
-   * it to start an alert dialog on its safe action when the destructive one comes first. Without it,
+   * it to start an alert dialog on its safe action when the deleting one comes first. Without it,
    * or when no element in the dialog has that id, focus goes to an element with the `autofocus`
    * attribute, else to the first Tab stop in the body if it is in view without scrolling, else to the
    * close button. Where the body has no Tab stop, the first action takes the focus if the body is in
@@ -208,7 +208,7 @@ export function openDialog(options: DialogOptions): DialogHandle {
  *   description: 'Your unsaved edits will be discarded.',
  *   actions: [
  *     { label: 'Keep editing', variant: 'outline', onSelect: close },
- *     { label: 'Discard', variant: 'primary', tone: 'destructive', onSelect: discard },
+ *     { label: 'Discard', variant: 'primary', tone: 'danger', onSelect: discard },
  *   ],
  *   onClose: close,
  * });

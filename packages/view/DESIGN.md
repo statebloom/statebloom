@@ -180,7 +180,7 @@ short enough to mean "the same event, described twice, milliseconds apart" rathe
 encountered this again".
 
 `assertive` suits only time-critical, interrupting conditions, such as a session about to expire or a
-destructive action about to auto-commit. For most errors, including the durable-error-plus-toast
+deletion about to commit by itself. For most errors, including the durable-error-plus-toast
 case, the right answer is a durable surface the user can return to and re-read, with a `polite`
 announcement, or none when the durable surface's own appearance is the announcement. Use `assertive`
 only when missing the interruption would cause real harm. Mere inconvenience does not qualify.

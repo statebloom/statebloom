@@ -28,7 +28,7 @@ vi.setConfig({ testTimeout: scaled(60_000) });
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const TONES = ['neutral', 'info', 'success', 'warning', 'destructive'];
+const TONES = ['neutral', 'info', 'success', 'warning', 'danger'];
 const THEMES = [
   'light',
   'dark',

@@ -136,7 +136,7 @@ consumer declares. Each of the other validity channels has one job:
 **Why `aria-invalid` is never styled.** `ElementInternals.ariaInvalid` changes the accessibility
 tree without writing a DOM attribute, so an `aria-[invalid=true]:` utility stops matching while the
 control still announces correctly. That includes the forced-colors treatment. Under forced colors
-the destructive border color becomes the ordinary border color, and only the dashed border style
+the danger border color becomes the ordinary border color, and only the dashed border style
 still marks the invalid control. Losing it is a correctness bug that nobody sees in a normal theme.
 
 **Where it is written.** Every `@statebloom/ui` control with an `invalid` option (`sb-input`,

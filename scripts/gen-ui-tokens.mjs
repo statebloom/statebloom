@@ -208,7 +208,7 @@ const CONTRAST_TONES = [
   ['info', 'info'],
   ['success', 'success'],
   ['warning', 'warning'],
-  ['destructive', 'danger'],
+  ['danger', 'danger'],
 ];
 
 /** The pairs the table reports, as `[heading, (family) => [foreground, background]]`. */
@@ -275,7 +275,7 @@ export function renderContrastTable(tokens) {
  * Every colour token with its CSS colour in each theme, for the swatch page:
  * `[{ name, group, values: { [theme]: 'oklch(…)' } }]` in file order, `name` being the CSS name
  * without `--` and `group` the group key without `sb-`. Values go through the same conversion as `tokens.css`, so a swatch is the colour
- * the stylesheet paints. A `rootVar: false` alias (`destructive-*`) is listed too, resolved to its
+ * the stylesheet paints. A `rootVar: false` alias (`danger-hover`) is listed too, resolved to its
  * target's value.
  */
 export function colourMatrix(tokens) {
@@ -292,13 +292,13 @@ export function colourMatrix(tokens) {
     }));
 }
 
-/** The tone families the docs show, as `[tone name, token family]`; `destructive` reads `danger-*`. */
+/** The tone families the docs show, as `[tone name, token family]`. */
 export const TONE_FAMILIES = [
   ['neutral', 'neutral'],
   ['info', 'info'],
   ['success', 'success'],
   ['warning', 'warning'],
-  ['destructive', 'danger'],
+  ['danger', 'danger'],
 ];
 
 /** The slots every tone family carries, in the order the tone matrix lists them. */

@@ -5,11 +5,11 @@
 //
 // Rules:
 //   - `role="alert"` is unconditional.
-//   - The container uses the `danger-*` tokens, never the `destructive` alias (reserved for
-//     destructive actions).
+//   - The container uses the `danger-*` tokens, never the `--color-danger` fill (reserved for
+//     actions that delete or revoke).
 //   - Recovery actions are two typed labels, never an array or a markup slot: `actionLabel` renders
 //     `variant: 'primary'`, then `secondaryActionLabel` renders `variant: 'outline'`.
-//   - Tone: both actions are `tone: 'neutral'`; a retry is neither destructive nor the error's verdict.
+//   - Tone: both actions are `tone: 'neutral'`; a retry neither deletes nor is it the error's verdict.
 //   - Disabled vs `aria-disabled`: `actionPending` is caller-owned and passed to `button()`'s
 //     `loading` (`aria-busy` + `aria-disabled`, never native `disabled`), so the button
 //     keeps focus and its tab-order place, and `button()` blocks a second click.

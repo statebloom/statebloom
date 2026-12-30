@@ -18,7 +18,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (file: string): string => JSON.stringify(resolve(here, file));
 
-const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive'] as const;
+const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'danger'] as const;
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `

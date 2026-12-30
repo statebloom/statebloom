@@ -101,7 +101,7 @@ export function field(
             // comes first, so the visible message stays the last child.
             html`<span hidden id=${ifDefined(errorId)}>${errorMessage}</span>
               <p
-                class="sb:text-xs sb:font-medium sb:text-destructive-soft-text sb:last:my-0"
+                class="sb:text-xs sb:font-medium sb:text-danger-soft-text sb:last:my-0"
                 role="alert"
               >
                 ${errorMessage}

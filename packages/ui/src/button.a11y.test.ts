@@ -180,7 +180,7 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
     expect(buttonClass({ variant: 'subtle', tone: 'warning' })).toContain(
       'sb:border-border-control'
     );
-    expect(buttonClass({ variant: 'subtle', tone: 'destructive' })).toContain(
+    expect(buttonClass({ variant: 'subtle', tone: 'danger' })).toContain(
       'sb:border-border-control'
     );
   });
@@ -222,14 +222,7 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
   });
 
   it('gives every variant and tone a hover background that differs from its rest background', () => {
-    for (const tone of [
-      'accent',
-      'neutral',
-      'info',
-      'success',
-      'warning',
-      'destructive',
-    ] as const) {
+    for (const tone of ['accent', 'neutral', 'info', 'success', 'warning', 'danger'] as const) {
       for (const variant of ['primary', 'outline', 'ghost', 'subtle'] as const) {
         const tokens = buttonClass({ tone, variant }).split(/\s+/);
         const rest = tokens.find((t) => t.startsWith('sb:bg-'));
@@ -246,11 +239,9 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
     }
   });
 
-  it('destructive tone uses the destructive token family', () => {
-    expect(buttonClass({ tone: 'destructive' })).toContain('sb:bg-destructive');
-    expect(buttonClass({ tone: 'destructive', variant: 'ghost' })).toContain(
-      'sb:text-destructive-soft-text'
-    );
+  it('danger tone uses the danger token family', () => {
+    expect(buttonClass({ tone: 'danger' })).toContain('sb:bg-danger');
+    expect(buttonClass({ tone: 'danger', variant: 'ghost' })).toContain('sb:text-danger-soft-text');
   });
 
   it('info tone uses the real info token family (not the accent-soft borrow)', () => {

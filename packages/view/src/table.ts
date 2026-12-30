@@ -275,7 +275,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   // Collected in the same header pass as `sortableCells`, because the two capabilities are
   // independent: a searchable-but-not-sortable column (the `title` case) is invisible to
   // `sortableCells`, and a second pass would have to re-walk cells the sort pass has already
-  // destructively rewritten with `replaceChildren`.
+  // rewritten from scratch with `replaceChildren`.
   const filterableCells: FilterableCell[] = [];
 
   // ADR-0008 `data-filtered` styling hook, per header cell, matching `data-sort`'s placement,
