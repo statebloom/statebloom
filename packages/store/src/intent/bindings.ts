@@ -306,7 +306,9 @@ function reportAdapter(
 /**
  * Route each intent to a submit port by the table it writes to (`entityTable`). A single coordinator
  * owns one intent log for every optimistic entity, so the only entity-specific seam at submit time is
- * which API the intent speaks to: `byTable[table]` when present, else `fallback`.
+ * which API the intent speaks to: `byTable[table]` when present, else `fallback`. The port does not know
+ * the tables of the schema, so it cannot tell a misspelt name in `byTable` from a table left to `fallback`,
+ * and the writes to the table that was meant go to `fallback`.
  */
 export function createDispatchingIntentSubmitPort<V extends object>(
   fallback: IntentSubmitPort<V>,

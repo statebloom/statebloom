@@ -196,9 +196,11 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   /**
    * Command to intent: validate the entity's table and the audit label, append (queued), and
    * persist. A table that {@link CoordinatorOptions.entities} does not name rejects before anything
-   * changes. The append is immediate; overlapping emits persist one at a time, in call order, each
-   * writing exactly the intent it appended. The writes it supersedes are given up in the same
-   * atomic write that stores it (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
+   * changes, and so does a create that would wait for itself: its parent's own create waits for it,
+   * directly or through others, so none of them could ever be sent. The append is immediate;
+   * overlapping emits persist one at a time, in call order, each writing exactly the intent it
+   * appended. The writes it supersedes are given up in the same atomic write that stores it
+   * (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
    * append is undone: the intent leaves the log (never sent) and the writes it superseded are
    * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
    * id is already in the log is ignored, and so is one that was accepted or replaced and has left it; while the first emit of that id is still persisting, a
@@ -646,7 +648,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // The `rowKey` of the row a write names as its parent, by the column the schema's `entities` declare
   // for its table. Read from the change, so a stored write needs nothing more to be held again.
-  function parentOf(it: Intent<Partial<V>>): string | undefined {
+  function parentOf(it: Pick<Intent<Partial<V>>, 'change' | 'entityTable'>): string | undefined {
     const { entityTable } = it;
     if (!Object.hasOwn(entities, entityTable)) return undefined; // a write of `initial`, unchecked
     const entity: EntityTables[string] = entities[entityTable as Table];
@@ -654,6 +656,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     const { column, table } = entity.parent;
     const id = (it.change as Record<string, unknown>)[column];
     return typeof id === 'string' || typeof id === 'number' ? rowKey(table, String(id)) : undefined;
+  }
+
+  // Whether the unacknowledged creates of `parent` and of the rows above it lead back to the row `key`,
+  // whose create would then wait for itself (`heldBehind`). A row that names itself waits for nothing.
+  function isAncestor(key: string, parent: string | undefined): boolean {
+    const seen = new Set<string>();
+    let above = parent === key ? undefined : parent;
+    while (above !== undefined && above !== key && !seen.has(above)) {
+      seen.add(above);
+      const log = state.of(above);
+      const insert = log.intents.find((it) => isUnackedInsert(log, it));
+      above = insert && parentOf(insert);
+    }
+    return above === key;
   }
 
   // Writes a flush has taken and not yet stored as `pending`. They read `queued` until then, and no
@@ -1493,6 +1509,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // its insert so the stored log matches the in-memory transition. `supersededBy` is the same
       // predicate `appendIntent` applies below, so the two cannot drift.
       const key = rowKey(spec.entityTable, spec.entityId);
+      if (
+        spec.op === 'create' &&
+        isAncestor(key, parentOf({ change, entityTable: spec.entityTable }))
+      ) {
+        throw new Error(
+          `the create of ${spec.entityId} names a parent whose own create waits for it: neither could be sent`
+        );
+      }
       const superseded = supersededBy(state.of(key), key, spec.op, change);
       // `appendIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
       const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);

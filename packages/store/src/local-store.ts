@@ -85,8 +85,8 @@ export interface LocalStoreUpdateMeta {
   /** Semantic (dotted) audit label for this write, e.g. `todo.title.update`. Defaults to `local.update`
    *  (a valid semantic label), so the same intent also passes the synced coordinator's `emit` guard. */
   readonly auditLabel?: string;
-  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
-   *  strictly greater than every prior intent's `createdAt`, so a later `update` always wins. */
+  /** Explicit timestamp. One that is not above that of the store's last write is raised above it, so a
+   *  later `update` always wins. Defaults to the next tick after the last write. */
   readonly createdAt?: number;
   /** The base revision this edit was computed against (causal base, invariant I3). Defaults to the
    *  current projection's revision, i.e. "edit the value as it reads right now"; for an entity with no
@@ -99,7 +99,8 @@ export interface LocalStoreUpdateMeta {
 }
 
 export interface LocalStoreOptions<V extends object> {
-  /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. */
+  /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. One
+   *  UUID in two spellings is one row, so a `base` that has both throws. */
   readonly base?: Readonly<Record<string, BaseRow<V>>>;
   /** The `entityTable` of the intents `update` makes. Defaults to `'local'`. Name the table of the
    *  synced store's schema here when the log's intents move on to `createWritePathCoordinator`, which
@@ -295,20 +296,13 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // One entity's log, over its own row only: the machine copies the base it changes.
   function entityLog(key: string): IntentLog<V> {
-    const held = logs.get(key);
-    if (held !== undefined) return held;
     const row = rows.get(key);
-    return { ...view(key), base: new Map(row === undefined ? [] : [[key, row]]) };
+    return logs.get(key) ?? { ...initial, base: new Map(row && [[key, row]]) };
   }
 
   // The same for `project`, which only looks its row up and so takes the rows of all entities.
   function view(key: string): IntentLog<V> {
-    return {
-      base: rows,
-      intents: logs.get(key)?.intents ?? [],
-      conflicts: [],
-      rejects: [],
-    };
+    return { ...(logs.get(key) ?? initial), base: rows };
   }
 
   // Of an entity with a conflict, the revision at which a delete was acknowledged since: its row is gone, and

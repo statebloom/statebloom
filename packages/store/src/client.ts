@@ -316,8 +316,8 @@ export interface StoreDiagnostics {
   inspect(): Promise<InspectionSnapshot>;
   /**
    * The settings this handle's spans use (the `trace` option's buffer as the sink), so code beside
-   * the store, such as a sync adapter, records into the same buffer. Present only while the store
-   * traces (see {@link StoreTraceOptions}).
+   * the store, such as a sync adapter, records into the same buffer. Absent when the store records
+   * nothing, as with `trace: {}` in production (see {@link StoreTraceOptions}).
    */
   readonly trace?: TraceOptions;
 }
@@ -1037,11 +1037,11 @@ export function createSyncedStore<Table extends string = never>(
         const requestId = newRequestId();
         return new Promise<InspectionSnapshot>((res, rej) => {
           pendingInspections.set(requestId, {
-            // With the spans of the page.
+            // With the spans of the page. A core in its realm may share the buffer, and have them already.
             resolve: (snapshot) => {
-              const own = setup?.buffer.all() ?? [];
-              const traces = [...snapshot.traces, ...own].sort((a, b) => a.t - b.t);
-              res({ ...snapshot, traces });
+              const all = [...snapshot.traces, ...(setup?.buffer.all() ?? [])];
+              const traces = new Map(all.map((it) => [JSON.stringify(it), it]));
+              res({ ...snapshot, traces: [...traces.values()].sort((a, b) => a.t - b.t) });
             },
             reject: rej,
           });

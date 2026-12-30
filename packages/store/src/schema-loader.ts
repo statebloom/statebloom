@@ -13,7 +13,8 @@ export interface EntityTable {
    * The column that holds the id of the row each row belongs to, and the table of that row, itself one
    * of `entities`: `{ column: 'task_id', table: 'tasks' }` for comments. A write whose `change` names a
    * parent is then not sent while the create of that parent waits for the server's answer. When the
-   * server refuses that create, the write is refused with it and listed by `listRejects`. Without
+   * server refuses that create, the write is refused with it and listed by `listRejects`. When two
+   * creates name each other as parent, `emit` refuses the second: each would wait for the other. Without
    * `parent`, writes to different tables do not wait for each other.
    */
   readonly parent?: { readonly column: string; readonly table: string };

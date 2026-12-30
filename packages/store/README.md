@@ -90,7 +90,8 @@ re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing
 [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts): HTTPS, or
 `http://localhost`. On any other host pass an id of your own as `meta.id`.
 
-Other options: `base` seeds authoritative rows, `historyLimit` caps the time-travel history
+Other options: `base` seeds authoritative rows (one UUID in two spellings is one row, so a `base` with
+both throws), `historyLimit` caps the time-travel history
 (`stepCount()`, `logAt()`, `projectionAt()`) at a whole number of steps, and `entityTable` is the table the store's intents
 name (default `'local'`). Set it to a table of your schema when the intents move on to the synced
 store, which refuses any other.
@@ -112,8 +113,11 @@ search the history for the step to drop.
 sync send and ack, store query, projection frame delivery (queue time is the wait for the frame), and
 the other requests it posts. Each span's context rides on the request as its optional `trace` field
 (`encodeTraceContext`); the page's spans land in `trace.buffer` (a fresh buffer by default), and
-`inspect()` merges them into the snapshot's `traces`. Omit `trace`, or pass `enabled: false`, and each
+`inspect()` merges them into the snapshot's `traces`, each span once, also when the page and a core in the
+same realm share one buffer. Omit `trace`, or pass `enabled: false`, and each
 call site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
+A `newId` of your own returns letters, digits and `_`, or a UUID: a worker's spans do not join the trace
+of any other id.
 
 A worker joins the trace with `createStoreCore`'s `trace` option, whose spans the snapshot of
 `inspect()` holds beside the page's. That snapshot shows entity ids, audit labels, intent ids and
@@ -136,8 +140,8 @@ time it changes: `worker/queued` counts the requests given to `handle` and not y
 `intent/queued` the intents in `queued` status, an offline backlog included.
 
 While the store traces, its handle carries the settings its spans use as `store.trace` (absent
-otherwise), so code beside the store records into the same buffer. `traceNetwork(store.trace)` is
-how a sync adapter records the inbound network: `request('snapshot')` per fetch, the stream's
+otherwise, so with `trace: {}` in production too), and code beside the store records into the same buffer.
+`traceNetwork(store.trace)` is how a sync adapter records the inbound network: `request('snapshot')` per fetch, the stream's
 connected time from `connected`, `alive` (a heartbeat), `dropped` and `stopped`, and each connect or
 reconnect, its wait to connect as `queuedMs`, from `connecting` and `refused`. Every span is
 `sync/<op>`, and a failure is an error of kind `sync` with a fixed message (`stream dropped`,
@@ -380,7 +384,8 @@ with `ClientSchemaError`.
 The core runs the query of an open subscription again after a write, an answer of the server, a delayed
 retry, a synced batch or a revocation, whether or not a page asked for it. A projection that lists its
 `tables` is run only when one of them changed. List the base table of each overlay it reads, and `statebloom_intents`
-only if the query reads that table itself. A projection without `tables` is run after every change. A name the
+only if the query reads that table itself. A projection without `tables` is run after every change. One with
+`tables: []` says that its rows depend on no table, so no change runs it again. A name the
 schema does not define fails the boot.
 
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
@@ -395,7 +400,8 @@ the next animation frame, once, with the latest window asked for (`client.source
 is posted once per frame"), and one that waits in the worker is replaced by a later one. So a scroll
 leaves no queue of windows nobody will see. A projection of `kind`
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the writes to one row that
-wait for an answer, which are in no table of yours. The conflicts are in the sync state already: see
+wait for an answer, which are in no table of yours. `setWindow` does nothing on it: the list is in memory
+already, so the page gets all of it. The conflicts are in the sync state already: see
 "Showing it to the user".
 
 ### Show a write in the same frame
@@ -501,7 +507,8 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 
 An application with several APIs gives each table its port with `createDispatchingIntentSubmitPort`:
 `createDispatchingIntentSubmitPort(tasks, { comments })` sends the writes to `comments` through one port and
-all others through the first.
+all others through the first. The port does not know the tables of your schema, so with a misspelt name in the
+second argument the writes to that table go through the first port as well.
 
 ### What a sync holds up
 
@@ -890,6 +897,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
   comment made offline is not refused because its task had to be sent twice. When the server refuses
   the create, the comment is refused with it, in the same atomic write, and has its own entry on
   `listRejects`. The same goes for the rows under that comment, if their table names it as parent.
+  When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
   each other. The parent table must be in `entities` too, and may be the same table
   (`intent/coordinator.parent.test.ts`).

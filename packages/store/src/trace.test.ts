@@ -22,6 +22,7 @@ import {
   traceParent,
   withTracing,
   type BeginRequest,
+  type StoreTraceOptions,
   type TraceOptions,
 } from './trace.js';
 
@@ -88,7 +89,7 @@ interface Harness {
  */
 async function boot(
   createCore: (emit: (event: StoreEvent) => void) => StoreCore,
-  trace?: { buffer: TraceBuffer; clock?: () => number; enabled?: boolean; now?: () => number }
+  trace?: StoreTraceOptions
 ): Promise<Harness> {
   let onmessage: ((e: { data: StoreEvent }) => void) | null = null;
   const received: StoreRequest[] = [];
@@ -171,6 +172,22 @@ describe('a trace across the worker boundary', () => {
     expect(find(events, 'projection/frame').params).toEqual({ deltas: 1 });
   });
 
+  it('joins the worker spans to the trace of a page whose ids are UUIDs', async () => {
+    const { buffer, page, worker } = rig();
+    const { store } = await boot(tracedCore(worker), {
+      ...page,
+      newId: () => crypto.randomUUID(),
+    });
+
+    await store.applyChanges('tasks', ROWS);
+
+    const send = find(buffer.all(), 'sync/send');
+    expect(find(buffer.all(), 'worker/sync')).toMatchObject({
+      parentSpanId: send.spanId,
+      traceId: send.traceId,
+    });
+  });
+
   it('hands the core the worker span as the request context, so its own spans nest under it', async () => {
     const { buffer, page, worker } = rig();
     const seen: Array<string | undefined> = [];
@@ -235,6 +252,22 @@ describe('a trace across the worker boundary', () => {
     const { traces } = await store.inspect();
 
     expect(new Set(traces.map((e) => e.boundary))).toEqual(new Set(['boot', 'sync', 'worker']));
+    // Both sides write to one buffer here: each span is listed once.
+    expect(new Set(traces.map((e) => e.spanId)).size).toBe(traces.length);
+  });
+
+  it.each<[string, StoreTraceOptions, boolean]>([
+    ['absent with `enabled` omitted', {}, false],
+    ['present with `enabled: true`', { enabled: true }, true],
+  ])('store.trace is %s in production', async (_name, trace, isPresent) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      const { received, store } = await boot(makeCore, trace);
+      expect('trace' in store).toBe(isPresent);
+      expect(received[0]?.trace !== undefined).toBe(isPresent);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

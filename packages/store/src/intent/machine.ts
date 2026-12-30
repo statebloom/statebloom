@@ -138,17 +138,16 @@ export interface NewIntent<V extends object, Table extends string = string> {
 /** Base rows to seed a log with: by table, then by raw entity id. */
 export type SeedRows<V> = Readonly<Record<string, Readonly<Record<string, BaseRow<V>>>>>;
 
-/** An empty log, optionally seeded with base rows. */
+/** An empty log, optionally seeded with base rows. A row given twice, its UUID spelled in two ways, throws. */
 export function createLog<V extends object>(initialBase: SeedRows<V> = {}): IntentLog<V> {
   const base = new Map<string, SyncBaseRow<V>>();
   for (const [entityTable, rows] of Object.entries(initialBase)) {
     for (const [rawId, { revision, value }] of Object.entries(rows)) {
       const entityId = rawId as EntityId;
       assertStoredRevision(entityId, revision);
-      base.set(
-        rowKey(entityTable, entityId),
-        Object.freeze({ entityId, entityTable, revision, value })
-      );
+      const key = rowKey(entityTable, entityId);
+      if (base.has(key)) throw new Error(`base row for ${entityId} has two spellings`);
+      base.set(key, Object.freeze({ entityId, entityTable, revision, value }));
     }
   }
   return { base, intents: [], conflicts: [], rejects: [] };

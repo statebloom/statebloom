@@ -80,7 +80,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       both options when <code>signalFactory</code> is missing.
     </li>
     <li>
-      <code>base</code> seeds rows the server already holds, and <code>historyLimit</code> caps the
+      <code>base</code> seeds rows the server already holds, each under one id (a UUID in two spellings
+      throws), and <code>historyLimit</code> caps the
       steps kept for <code>projectionAt</code> and <code>logAt</code> at a whole number.
     </li>
   </ul>

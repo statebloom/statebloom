@@ -39,19 +39,19 @@ export interface TraceOptions extends Pick<
  * request as its `trace` field, so the worker's spans for it join the same trace. In the worker each
  * request, each write stored and each submit is a span. Spans land in `buffer` (a fresh one by default);
  * a snapshot of `inspect()` holds those of both. With the option absent, or `enabled: false`, nothing is
- * traced and each call site costs one null check; with `enabled` omitted, the dev/production gate of
- * `traced()` applies.
+ * traced and each call site costs one null check; so it is with `enabled` omitted where the
+ * dev/production gate of `traced()` is off.
  */
 export interface StoreTraceOptions extends Omit<TraceOptions, 'sink'> {
   buffer?: TraceBuffer;
 }
 
-// The spans' settings and the buffer they land in, or null when tracing is off (no option, or
-// `enabled: false`).
+// The spans' settings and the buffer they land in, or null when nothing would be recorded: no option,
+// `enabled: false`, or `enabled` omitted where observe's own gate, asked with a span, is off.
 export function traceSetup(
   trace: StoreTraceOptions | undefined
 ): { buffer: TraceBuffer; settings: TraceOptions } | null {
-  if (trace === undefined || trace.enabled === false) return null;
+  if (!trace || !(trace.enabled ?? startSpan('', '', {}, () => {}))) return null;
   const { buffer = createTraceBuffer(), ...rest } = trace;
   return { buffer, settings: { ...rest, sink: buffer.sink } };
 }

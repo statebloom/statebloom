@@ -137,6 +137,33 @@ describe('a write that names a parent the server does not have yet', () => {
     expect(sent).toEqual(['reactions 9', 'comments 1', 'tasks 1']);
   });
 
+  it('is refused when that parent waits for it, directly or through others, and leaves the rest to be sent', async () => {
+    const { c, sent } = setup(() => CREATED);
+    await c.emit(create('tasks', '1', { parent_id: '2' }));
+    await expect(c.emit(create('tasks', '2', { parent_id: '1' }))).rejects.toThrow(
+      /neither could be sent/
+    );
+    expect(Object.keys(statuses(c))).toEqual(['tasks 1']);
+
+    await c.emit(create('tasks', '2', { parent_id: '3' }));
+    await expect(c.emit(create('tasks', '3', { parent_id: '1' }))).rejects.toThrow(
+      /neither could be sent/
+    );
+    await c.emit(create('tasks', '3', { parent_id: '3' }));
+    await c.emit(create('tasks', '4', { parent_id: '3' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 3', 'tasks 4', 'tasks 2', 'tasks 1']);
+  });
+
+  it('may name a row that names it in turn once the server has that row', async () => {
+    const { c, sent } = setup(() => CREATED);
+    await c.emit(create('tasks', '1', { parent_id: '2' }));
+    await c.flush();
+    await c.emit(create('tasks', '2', { parent_id: '1' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'tasks 2']);
+  });
+
   it('is sent as before when the schema names no parent', async () => {
     const { c, sent } = setup((id) => (id === 'tasks 1' ? REFUSED : CREATED), {
       entities: { comments: 'id', tasks: { id: 'id' } },
