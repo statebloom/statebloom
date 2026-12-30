@@ -1,6 +1,6 @@
 # ADR-0048: Each kind of thing is named by one rule
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 - Scope: the names of TypeScript exports, elements and what belongs to them, files, packages, scripts and
   stored data.
