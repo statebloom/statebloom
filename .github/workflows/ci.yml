@@ -10,10 +10,10 @@
 # oldest Node the packages' `engines` field allows.
 #
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
-# as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine, two
-# for Firefox; a pull request that changes only documentation skips it. The two macOS jobs run on a
-# pull request only when it can change what they find, since hosted macOS runners are scarce, and so do
-# the tests of packages/store, which take most of the unit tests' time.
+# as long as its slowest job. The gallery check is a matrix of two jobs per engine, and the unit tests
+# of the packages one of four; a pull request that changes only documentation skips the gallery. The
+# two macOS jobs run on a pull request only when it can change what they find, since hosted macOS
+# runners are scarce, and so do the tests of packages/store.
 name: CI
 
 on:
@@ -157,11 +157,11 @@ jobs:
       - run: pnpm run test:guards
 
   unit-tests-packages:
-    # `pnpm test` without packages/store, which has the next job: builds every package, then runs
-    # the test script of every other package and example. The filter names the one that is left out, so
-    # a new package is tested here without a change. The test scripts include the
-    # `*.browser.test.ts` files, which drive Chromium, Firefox and WebKit through Playwright (a
-    # fixture page on a loopback origin), so the engines are installed first, as in the
+    # `pnpm test` without packages/store, which has the next job: each part builds every package, then
+    # runs the test script of its packages and examples. `view` and `ui` take most of the time. The last
+    # part names the packages that it leaves out, so a new package is tested there without a change.
+    # The test scripts include the `*.browser.test.ts` files, which drive Chromium, Firefox and WebKit
+    # through Playwright (a fixture page on a loopback origin), so the engines are installed first, as in the
     # browser-checks job. `@statebloom/view`'s and `@statebloom/ui`'s `*.test.ts` files run in Vitest
     # Browser Mode, here in the engines STATEBLOOM_ENGINES names; its WebKit run is in macos-webkit-keyboard-off, since
     # only the macOS port is Safari's engine. A hosted runner is a loaded machine, so the test deadlines are
@@ -170,9 +170,21 @@ jobs:
     # tests launch headless by default, so nothing else differs from a local run. One is not headless:
     # packages/view/src/virtual-list-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
     # `xvfb-run` gives the job a display.
-    name: Unit tests of the packages
+    name: Unit tests of ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: view
+            run: pnpm -r --no-bail --filter @statebloom/view run test
+          - part: ui (1 of 2)
+            run: pnpm -r --no-bail --filter @statebloom/ui run test --shard=1/2
+          - part: ui (2 of 2)
+            run: pnpm -r --no-bail --filter @statebloom/ui run test --shard=2/2
+          - part: the other packages
+            run: pnpm -r --no-bail --filter '!@statebloom/store' --filter '!@statebloom/view' --filter '!@statebloom/ui' run test
     env:
       STATEBLOOM_ENGINES: chromium,firefox
       # The component tests of a package share one Firefox, where a real click has taken 10s here.
@@ -182,13 +194,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Usually 30s, but a slow Ubuntu mirror has taken 22 minutes of the job's 30, which were then up in
-      # the middle of the tests, as if one hung. Past this limit too little is left for the tests, and the
-      # step that fails is the slow one.
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
-        timeout-minutes: 18
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
       - run: pnpm run build
-      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/store' run test
+      - run: xvfb-run -a ${{ matrix.run }}
 
   unit-tests-store:
     # The tests of packages/store, with the same settings as the job above. A pull request skips
@@ -206,7 +216,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
       - run: pnpm --filter '@statebloom/store...' run build
       - run: pnpm --filter @statebloom/store run test
 
@@ -297,7 +309,9 @@ jobs:
         with:
           name: docs-site-and-gallery
           path: .
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
       - run: pnpm run check:docs-playground
@@ -352,7 +366,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
       - run: pnpm run check:native-upgrade-conformance
       - run: pnpm run check:element-conformance
       - run: pnpm run check:usage-samples
@@ -417,11 +433,12 @@ jobs:
     # width, the skip link, switch thumbs, the toast stack and directional
     # icons. Failures owned by another open issue, and SC 2.5.8 exceptions, are in
     # scripts/gallery-check-exceptions.json.
-    # The check is serial inside one browser, so each engine is split by theme over two runners
-    # (the checks that run once go with `light`, so its part has fewer themes), and
-    # `fail-fast` is off so one run reports every job. Each run writes a report of what it covered
-    # and what each exception matched. No one run can tell that an exception is stale, so the
-    # `gallery-exceptions` job judges the reports together, and fails when an engine missed a theme.
+    # Each engine is split by theme over two runners (the checks that run once go with `light`, so
+    # its part has fewer themes), and each runner checks three themes at once (`--jobs`), a browser
+    # process for each of its four processors but one. `fail-fast` is off so one run reports every job.
+    # Each run writes a report of what it covered and what each exception matched. No one run can tell
+    # that an exception is stale, so the `gallery-exceptions` job judges the reports together, and
+    # fails when an engine missed a theme.
     name: Gallery in ${{ matrix.engine }} (${{ matrix.part }} of 2)
     needs: changes
     if: ${{ needs.changes.outputs.gallery == 'true' }}
@@ -442,11 +459,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: ${{ matrix.engine }}
       - env:
           THEMES: ${{ matrix.themes }}
           REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json
-        run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"
+        run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --jobs 3 --report "$REPORT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gallery-report-${{ matrix.engine }}-${{ matrix.part }}
@@ -492,7 +511,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
       - run: pnpm run build
       - run: pnpm run check:create-statebloom-smoke
 
@@ -535,6 +556,7 @@ jobs:
     # The docs-build job builds the gallery as part of the site, so it is not built again here;
     # only @statebloom/testing, whose Tab-walk helpers check:gallery imports, is built. The runs
     # with keyboard navigation off are in the macos-webkit-keyboard-off job, so the two run at once.
+    # A macOS runner has three processors, so both check two themes at once.
     name: Gallery in macOS WebKit, keyboard navigation on
     needs: [changes, docs-build]
     if: ${{ needs.changes.outputs.webkit_gallery == 'true' }}
@@ -554,7 +576,7 @@ jobs:
       - name: check:gallery in WebKit, keyboard navigation on
         run: |
           defaults write -g AppleKeyboardUIMode -int 2
-          pnpm run check:gallery --skip-build --browser webkit
+          pnpm run check:gallery --skip-build --browser webkit --jobs 2
 
   macos-webkit-keyboard-off:
     # The macOS WebKit checks under Safari's default Tab, against the site and gallery the docs-build
@@ -585,7 +607,7 @@ jobs:
       - name: check:gallery in WebKit, light theme, keyboard navigation off (the macOS default)
         run: |
           defaults write -g AppleKeyboardUIMode -int 0
-          pnpm run check:gallery --skip-build --browser webkit --theme light
+          pnpm run check:gallery --skip-build --browser webkit --theme light --jobs 2
       - if: ${{ !cancelled() }}
         run: pnpm run check:docs-search
       - name: view component tests in WebKit
@@ -618,7 +640,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node-version: '22.18'
-      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium
       # The smoke script builds only the packages it packs, in its own order; @statebloom/view's
       # type-check needs @statebloom/testing's build output, which the other jobs get from earlier
       # steps. Build the whole workspace first.

@@ -1,0 +1,39 @@
+# The Playwright browsers and the Ubuntu packages they need, for the Linux jobs of ci.yml. A macOS job
+# needs no packages and runs `playwright install` itself.
+#
+# `playwright install --with-deps` downloads the packages from Ubuntu's mirror in every job, and that mirror
+# has sent 200 kB/s for up to half an hour, until the job's time was up. So the packages are kept in the
+# Actions cache, per version of the runner image, since that decides which are missing. The browsers are
+# not: Playwright's CDN takes seconds, as long as the cache would
+# (https://playwright.dev/docs/ci#caching-browsers).
+#
+# It reads the version of Playwright from node_modules, so ./.github/actions/setup runs first.
+name: Install the Playwright browsers
+description: Installs browsers of the workspace's Playwright version and the system packages they need
+
+inputs:
+  browsers:
+    description: 'The browsers, separated by spaces: chromium, firefox, webkit'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: packages
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        version=$(node -p 'require("@playwright/test/package.json").version')
+        echo "key=playwright-packages-$ImageOS-$ImageVersion-$version-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/playwright-packages
+        key: ${{ steps.packages.outputs.key }}
+    - env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        read -ra browsers <<< "$BROWSERS"
+        bash "$GITHUB_ACTION_PATH/install-packages.sh" ~/.cache/playwright-packages "${browsers[@]}"
+        pnpm exec playwright install "${browsers[@]}"
+      shell: bash

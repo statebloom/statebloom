@@ -1,5 +1,6 @@
 // Node and pnpm are set up in one place, .github/actions/setup, so that a new pin reaches every job. The two that
-// run with more rights name their own steps (action.yml says why), and have to have the same pins.
+// run with more rights name their own steps (action.yml says why), and have to have the same pins. The
+// actions of this repository pin what they use to a commit, as the workflows do.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -12,9 +13,13 @@ const SETUP = /\buses: ((?:actions\/setup-node|pnpm\/action-setup)@.*)/g;
 
 const pinsIn = (text: string): string[] => [...text.matchAll(SETUP)].map(([, pin]) => pin);
 
-it('the setup action pins what it uses to a commit', () => {
-  const uses = [...ACTION.matchAll(/\buses: (.*)/g)].map(([, action]) => action);
-  expect(uses).toHaveLength(2);
+it.each([
+  ['setup', 2],
+  ['playwright', 1],
+])('the %s action pins what it uses to a commit', (name, count) => {
+  const text = readFileSync(join(GITHUB, 'actions', name, 'action.yml'), 'utf8');
+  const uses = [...text.matchAll(/\buses: (.*)/g)].map(([, action]) => action);
+  expect(uses).toHaveLength(count);
   for (const action of uses) expect(action).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d/);
 });
 

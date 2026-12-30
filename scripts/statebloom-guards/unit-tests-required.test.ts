@@ -1,9 +1,10 @@
 // The unit tests CI must keep (.github/workflows/ci.yml). The ruleset of `main` requires the check
 // "Unit tests" by name, and a skipped required check counts as passing. So the job of that name always
 // runs, needs every job with unit tests, and fails unless each passed or the store job was skipped
-// because the `changes` job said so. The store package is the only one the other job leaves out,
-// so no test of a package, a new one included, is in neither. The rerun workflow leaves the gathering
-// job out of the jobs that ran, or one job without a runner would keep the run from its rerun.
+// because the `changes` job said so. The other job is a matrix whose last part tests every package but
+// store and the ones that the parts before it name, so no test of a package, a new one included, is in
+// none. The rerun workflow leaves the gathering job out of the jobs that ran, or one job without a
+// runner would keep the run from its rerun.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -37,9 +38,15 @@ describe('the required unit tests of CI', () => {
   it('cover every package, and only the changes job may leave one out', () => {
     const packages = job('unit-tests-packages');
     expect(packages.optional).toEqual([]);
-    expect(packages.lines).toContain(
-      "- run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/store' run test"
-    );
+    expect(packages.lines).toContain('- run: xvfb-run -a ${{ matrix.run }}');
+    expect(packages.lines).not.toContain('exclude:');
+    const run = 'run: pnpm -r --no-bail';
+    expect(packages.lines.filter((line) => line.startsWith('run: '))).toEqual([
+      `${run} --filter @statebloom/view run test`,
+      `${run} --filter @statebloom/ui run test --shard=1/2`,
+      `${run} --filter @statebloom/ui run test --shard=2/2`,
+      `${run} --filter '!@statebloom/store' --filter '!@statebloom/view' --filter '!@statebloom/ui' run test`,
+    ]);
     const store = job('unit-tests-store');
     expect(store.keys).toContain('needs: changes');
     expect(store.optional).toEqual(["if: ${{ needs.changes.outputs.store_tests == 'true' }}"]);

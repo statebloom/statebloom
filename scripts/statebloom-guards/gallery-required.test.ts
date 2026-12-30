@@ -22,7 +22,7 @@ const SCAN = [
   '- env:',
   'THEMES: ${{ matrix.themes }}',
   'REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json',
-  'run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"',
+  'run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --jobs 3 --report "$REPORT"',
 ];
 const JUDGE = /^- run: node scripts\/check-gallery-stale\.mjs --reports "[^"]+"$/;
 /** The one condition that may skip the gallery jobs. */
