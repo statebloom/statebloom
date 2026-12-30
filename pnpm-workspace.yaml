@@ -33,8 +33,8 @@ overrides:
   vitest: ^5.0.5
   # Security floor (no advisory recorded with it).
   happy-dom: ^21.0.4
-  # Security floor (no advisory recorded with it).
-  ws: ^8.20.1
+  # ws memory exhaustion through retained buffers, GHSA-rx28-c24h-x234, fixed in 8.23.2.
+  ws: ^8.23.2
   # postcss source-map path traversal, fixed in 8.5.18.
   postcss: ^8.5.18
   # GHSA-wp8c-jm64-5g84, fixed in 8.1.1; reached through babel-preset-solid, which compiles the Solid

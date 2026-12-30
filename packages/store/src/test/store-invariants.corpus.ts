@@ -151,4 +151,54 @@ export const CORPUS: ReadonlyArray<Sequence & { readonly issue: number }> = [
     ids: 'integer',
     issue: 1055,
   },
+  // The model was wrong, not the store. The delete of a comment's task was delivered twice and only the second
+  // delivery was stored, which the model took for a batch the store does not have. The revocation of the other
+  // project then rightly took the comment, whose task was not here any more, with its edit.
+  {
+    actions: [
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'update',
+        pick: 1,
+        table: 'comments',
+      },
+      {
+        foreign: 'none',
+        isRepeated: false,
+        isSplit: true,
+        kind: 'sync',
+        pick: 0,
+        table: 'tasks',
+        what: 'snapshot',
+      },
+      { kind: 'revoke', overlaps: true, scope: 1 },
+      { after: 0, at: 5, isLasting: false, kind: 'fault', overlaps: true },
+      {
+        foreign: 'delete',
+        isRepeated: true,
+        isSplit: false,
+        kind: 'sync',
+        overlaps: true,
+        pick: 0,
+        table: 'tasks',
+        what: 'changes',
+      },
+      {
+        foreign: 'none',
+        isRepeated: true,
+        isSplit: false,
+        kind: 'sync',
+        overlaps: true,
+        pick: 0,
+        table: 'tasks',
+        what: 'changes',
+      },
+      { after: 0, at: 38, isLasting: false, kind: 'fault' },
+    ],
+    ids: 'integer',
+    issue: 1069,
+  },
 ];
