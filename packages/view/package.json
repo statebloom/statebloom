@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/view",
   "version": "0.1.0",
+  "description": "StateBloom helps you build interfaces using web standards.",
   "files": [
     "bin",
     "dist",

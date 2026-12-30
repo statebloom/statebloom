@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/boundaries",
   "version": "0.1.0",
+  "description": "Types-only contracts between a store, its projections and its commands",
   "files": [
     "dist",
     "API.md",

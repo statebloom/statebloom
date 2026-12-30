@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/core",
   "version": "0.1.0",
+  "description": "Result, branded identifiers and parse helpers every package builds on",
   "files": [
     "dist",
     "API.md",

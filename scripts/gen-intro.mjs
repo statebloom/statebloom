@@ -8,6 +8,8 @@
 //   - in README.md only, which follows the home page's order: `counter-sample` (the counter from
 //     examples/devtools-demo/src/hello-counter.ts) and `view-entry-budget` (the root entry of
 //     packages/view/size-budget.json).
+// It writes `PACKAGE_DESCRIPTIONS`, sentences of the definition, into the `description` of
+// packages/view/package.json and packages/ui/package.json.
 // It also stamps the copyright notice (`COPYRIGHT_MARKDOWN`, site/scripts/lib/copyright.mjs) into the
 // `copyright` region at the end of site/public/llms.txt.
 // The home page (site/src/pages/index.astro: its opening paragraph, with `HOME_TITLE`, the first
@@ -24,6 +26,7 @@ import {
   COUNTER_SOURCE,
   counterSample,
   DEFINITION,
+  PACKAGE_DESCRIPTIONS,
   SIZE_BUDGET,
   viewEntryBudget,
 } from '../site/scripts/lib/intro.mjs';
@@ -32,8 +35,11 @@ import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { stampRegions } from './lib/generated.mjs';
 
-/** Tracked files this generator stamps, relative to the repository root. */
-export const INTRO_ARTIFACTS = ['README.md', 'site/public/llms.txt', 'packages/view/README.md'];
+/** Tracked files with marked regions this generator stamps, relative to the repository root. */
+export const INTRO_DOCUMENTS = ['README.md', 'site/public/llms.txt', 'packages/view/README.md'];
+
+/** Every tracked file this generator writes. */
+export const INTRO_ARTIFACTS = [...INTRO_DOCUMENTS, ...Object.keys(PACKAGE_DESCRIPTIONS)];
 
 /** Pages that render `DEFINITION` by importing site/scripts/lib/intro.mjs. */
 export const DEFINITION_PAGES = [
@@ -65,6 +71,13 @@ export function checkDefinitionPages({ root }) {
   }
 }
 
+/** `manifest`, a package.json's text, with `description` as its description. */
+function stampDescription(manifest, description, label) {
+  const line = /^ {2}"description": "(?:[^"\\]|\\.)*"/m;
+  if (!line.test(manifest)) throw new Error(`${label} has no \`description\` to stamp.`);
+  return manifest.replace(line, () => `  "description": ${JSON.stringify(description)}`);
+}
+
 /** Stamp every `INTRO_ARTIFACTS` file under `root`, after checking `DEFINITION_PAGES`. */
 export function generateIntro({ root }) {
   checkDefinitionPages({ root });
@@ -81,7 +94,9 @@ export function generateIntro({ root }) {
   };
   for (const rel of INTRO_ARTIFACTS) {
     const before = read(rel);
-    const after = stampRegions(before, values[rel], rel);
+    const after = Object.hasOwn(PACKAGE_DESCRIPTIONS, rel)
+      ? stampDescription(before, PACKAGE_DESCRIPTIONS[rel], rel)
+      : stampRegions(before, values[rel], rel);
     if (after !== before) writeFileSync(join(root, rel), after, 'utf8');
   }
 }

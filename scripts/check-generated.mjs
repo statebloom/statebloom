@@ -17,7 +17,8 @@
 // and `packages/view/README.md` (committed). Last, it stamps the definition of StateBloom into
 // `README.md`, `site/public/llms.txt` and `packages/view/README.md`, and the docs home page's code
 // sample, SB201 exchange and size budget into `README.md`, after checking that the pages which render
-// the definition still import it (scripts/gen-intro.mjs). Then it stamps the "How do I…?"
+// the definition still import it, and writes the `description` of the view and ui package.json from the
+// definition's sentences (scripts/gen-intro.mjs). Then it stamps the "How do I…?"
 // rows (site/scripts/lib/how-do-i.mjs) as the table of both skill copies, after checking that the page
 // renders them (scripts/gen-how-do-i.mjs). Last, it stamps the table of accessibility
 // features into `README.md` (scripts/gen-accessibility-table.mjs). The check fails when a committed file changed or a

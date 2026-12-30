@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/ui",
   "version": "0.1.0",
+  "description": "Ready-made components can be used alone or inside React, Vue, and other frameworks.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
