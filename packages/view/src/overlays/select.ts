@@ -169,7 +169,7 @@ let selectSeq = 0;
 
 /** An id this module generated. A clone of a select, or a part moved to another one, carries such an
  * id; it is replaced, and any other id is the author's and is kept. */
-const GENERATED_ID = /^sb-select-\d+-(?:content|opt-\d+|trigger)$/;
+const GENERATED_ID = /^sb-select-\d+-(?:content|option-\d+|trigger)$/;
 
 const isDisabled = (option: HTMLElement): boolean => option.hasAttribute('disabled');
 
