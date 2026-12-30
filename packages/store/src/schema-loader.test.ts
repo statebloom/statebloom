@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readTables } from './catalog.js';
+import { ClientSchemaError } from './client-schema-error.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import {
   buildTableBlocks,
@@ -103,6 +105,35 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
     await applySchema(engine, withIndexes(2));
     expect((await engine.query('SELECT id FROM t')).rows).toEqual([{ id: 'a' }]);
     expect(await indexes(engine)).toBe(2);
+    await engine.close();
+  });
+
+  it.each([
+    [
+      'a table',
+      'a',
+      'CREATE TABLE a (id text);\n\nCREATE TABLE IF NOT EXISTS "a" (id text, pinned text);',
+    ],
+    [
+      'a unique index',
+      'one_per',
+      'CREATE TABLE a (id text);\nCREATE UNIQUE INDEX one_per ON a (id);\n\nCREATE TABLE b (id text);\nCREATE UNIQUE INDEX one_per ON b (id);',
+    ],
+    ['an index named as a table', 'a', 'CREATE TABLE a (id text);\nCREATE INDEX a ON a (id);'],
+  ])('refuses %s whose name the sql has already, and creates nothing', async (_, name, sql) => {
+    const engine = await openEngine();
+    const error: unknown = await applySchema(engine, { entities: {}, sql }).catch((e) => e);
+    expect(error).toBeInstanceOf(ClientSchemaError);
+    expect(error).toMatchObject({ message: expect.stringContaining(`${name} more than once`) });
+    expect((await readTables(engine)).size).toBe(0);
+    await engine.close();
+  });
+
+  it('does not take a name in a comment for a second one', async () => {
+    const engine = await openEngine();
+    const sql = "CREATE TABLE a (id text, -- it's not CREATE TABLE a\n  n text);";
+    await applySchema(engine, { entities: {}, sql });
+    expect([...(await readTables(engine)).keys()]).toContain('a');
     await engine.close();
   });
 

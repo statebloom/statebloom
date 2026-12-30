@@ -377,7 +377,18 @@ A comment that belongs to the project of its task is
 `project: { column: 'task_id', through: 'tasks' }`, where `tasks` has `{ column: 'project_id' }`.
 `workspace` and `project` have no default: a table left out of a revocation would keep rows the user may
 no longer read. A map that leaves out a table, or contradicts the schema or an overlay, fails the boot
-with `ClientSchemaError`.
+with `ClientSchemaError`. Once the tables are created, the core compares them with the map. The boot also
+fails for:
+
+- a table in the database that the map does not list, an `UNLOGGED` one included;
+- a column that the map or an overlay names and the table does not have. An overlay without
+  `deletedColumn` names `deleted_at`;
+- an id column that is neither the primary key nor `UNIQUE` by itself;
+- a column without a default that the entry does not name, since a sync would drop the server's value.
+  `deleted_at` alone may be left out, for a feed that sends a `delete` when a row is deleted;
+- `workspace: null` on a table whose overlay has the scope column `workspace_id`, since a revocation would
+  leave its rows;
+- a foreign key.
 
 ### When a query runs again
 
@@ -855,7 +866,9 @@ export type AppTable = keyof typeof schema.entities;
 The library creates its own tables in the same database: `statebloom_intents`, the log of the writes made in
 this tab, and, while a large snapshot is applied, `statebloom_staged_rows`. Do not declare them. A schema
 that does is refused with `ClientSchemaError` (`failure` `'client-schema'`), whose message says what
-to remove, and so is a name in `entities` that the `sql` does not define (`intent/table.test.ts`).
+to remove. So is one whose `entities` name a table or a column that the `sql` does not define, the parent's
+column included (`intent/table.test.ts`, `intent/coordinator.parent.test.ts`), and one whose `sql` uses the
+name of a table or an index twice (`schema-loader.test.ts`).
 
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
@@ -915,6 +928,7 @@ again after a failed attempt keeps the status `pending` there: it was sent.
 
 Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
 before it fills it again, and a revocation deletes table by table, all of which a foreign key can refuse.
+`createStoreCore` fails the boot for one.
 
 ## Sync and conflict policy
 

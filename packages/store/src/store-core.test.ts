@@ -1075,6 +1075,94 @@ describe('the table map of a store core', () => {
     );
     expect(engines).toEqual([]);
   });
+
+  /** `SCHEMA` with `from` of its sql replaced by `to`, and `TABLES` with `entry` in that of its notes. */
+  const altered = (from: string, to: string, entry: Partial<StoreTables[string]> = {}) => ({
+    schema: { ...SCHEMA, sql: SCHEMA.sql.replace(from, to) },
+    tables: { ...TABLES, notes: { ...TABLES.notes, ...entry } },
+  });
+
+  it.each<[string, Partial<StoreCoreOptions<Note, 'notes'>>, RegExp]>([
+    [
+      'an unlogged table that the map leaves out',
+      altered(
+        'CREATE TABLE labels',
+        'CREATE UNLOGGED TABLE secrets (id text);\n\nCREATE TABLE labels'
+      ),
+      /do not list secrets/,
+    ],
+    [
+      'a second table in one block that the map leaves out',
+      altered('\n);\n\n', '\n);\nCREATE TABLE secrets (id text);\n\n'),
+      /do not list secrets/,
+    ],
+    [
+      'an id column the table does not have',
+      {
+        schema: { ...SCHEMA, entities: { notes: 'uuid' } },
+        tables: {
+          ...TABLES,
+          notes: { ...TABLES.notes, overlay: { ...notesOverlay, idColumn: 'uuid' } },
+        },
+      },
+      /the column uuid of notes/,
+    ],
+    [
+      'an id column that is unique only with another',
+      altered('id integer PRIMARY KEY', 'UNIQUE (id, title), id integer NOT NULL'),
+      /id of notes is not unique/,
+    ],
+    [
+      'an overlay whose deletedColumn the table does not have',
+      altered(',\n  deleted_at timestamptz', ''),
+      /notes does not have deleted_at/,
+    ],
+    [
+      'a listed column the table does not have',
+      altered('', '', { columns: ['titel', 'title'] }),
+      /notes does not have titel/,
+    ],
+    [
+      'a foreign key',
+      altered('id integer PRIMARY KEY', 'id integer PRIMARY KEY REFERENCES notes'),
+      /notes has a foreign key/,
+    ],
+    ['a column no sync would write', altered('', '', { columns: [] }), /not list title/],
+    [
+      'workspace: null beside an overlay with workspace_id',
+      altered('', '', { workspace: null }),
+      /notes has workspace: null/,
+    ],
+  ])('fails the boot for %s', async (_name, options, message) => {
+    const { core, ofKind } = setup(options);
+    const error: unknown = await core.handle(BOOT).catch((e) => e);
+    expect(error).toMatchObject({
+      failure: 'client-schema',
+      message: expect.stringMatching(message),
+    });
+    expect(ofKind('ready')).toEqual([]);
+  });
+
+  it('boots with columns the store fills itself, and an id made unique by an index', async () => {
+    const { core, ofKind } = setup({
+      schema: {
+        ...SCHEMA,
+        sql: SCHEMA.sql
+          .replace('id integer PRIMARY KEY', 'id integer NOT NULL')
+          .replace(
+            'title text NOT NULL,',
+            "title text NOT NULL, shape text DEFAULT 'square',\n  size integer GENERATED ALWAYS AS (length(title)) STORED,"
+          )
+          .replace('\n);\n', '\n);\nCREATE UNIQUE INDEX notes_id ON notes (id) INCLUDE (title);\n'),
+      },
+    });
+    await core.handle(BOOT);
+    await core.handle(sync(row(1, 'one')));
+    expect(ofKind('synced')).toEqual([{ kind: 'synced', requestId: 'sync' }]);
+    expect((await engines[0]?.query('SELECT shape, size FROM notes'))?.rows).toEqual([
+      { shape: 'square', size: 3 },
+    ]);
+  });
 });
 
 describe('a number the store core cannot use', () => {

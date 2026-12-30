@@ -23,7 +23,9 @@ import type { ProjectionResult } from '@statebloom/boundaries';
 import { answering, requestFailedEvent } from './answer.js';
 import { refusalOf, type StoreIdentity } from './auth-refusal.js';
 import { createBootTimer } from './boot.js';
+import { readTables } from './catalog.js';
 import {
+  checkDatabase,
   checkProjectionTables,
   compileTables,
   type CoreTables,
@@ -326,6 +328,7 @@ function buildCore<V extends object, Table extends string>(
         ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
         ...(tracing && { trace: tracing.settings }),
       });
+      checkDatabase(await readTables(engine), tables.sink);
       timer.mark('schema-loaded');
       const store: Opened<V, Table> = {
         coordinator,

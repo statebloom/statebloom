@@ -1,7 +1,8 @@
 // Loads a caller-injected client DDL into the engine. The DDL is a parameter: this loader carries no
 // app-specific schema; the consumer supplies it.
+import { readTables } from './catalog.js';
 import { ClientSchemaError } from './client-schema-error.js';
-import type { PgliteEngine } from './engine.js';
+import type { PgliteEngine, PgliteTransaction } from './engine.js';
 import { CREATE_INTENTS_TABLE } from './intent/table.js';
 import { LIBRARY_TABLES } from './store-tables.js';
 
@@ -43,8 +44,8 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  * The library creates its own tables: `statebloom_intents` (the log of the writes made on this page) and, while a
  * large snapshot is applied, `statebloom_staged_rows`. A `sql` that declares one of them is
  * refused with `ClientSchemaError`, and so is a schema-qualified `CREATE TABLE` (write the bare
- * name), a name in `entities` that `sql` does not define, and a parent table that `entities` does not
- * name.
+ * name), a table or index name that `sql` has twice, a table or column in `entities` that `sql` does not
+ * define, and a parent table that `entities` does not name.
  *
  * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
  * `Table` is then those names, and `emit` takes no other. The page needs only that type:
@@ -100,7 +101,11 @@ export function guardDdl(sql: string): string {
 const CREATE_TABLE =
   /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_$]*))/i;
 
-function tableName([, quoted, plain]: RegExpMatchArray): string | null {
+/** The same for a `CREATE INDEX` that names its index. */
+const CREATE_INDEX =
+  /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?!ON\s)(?:IF\s+NOT\s+EXISTS\s+)?(?:"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_$]*))/gi;
+
+function storedName([, quoted, plain]: RegExpMatchArray): string | null {
   if (quoted !== undefined) return quoted.replaceAll('""', '"');
   return plain?.toLowerCase() ?? null;
 }
@@ -113,7 +118,7 @@ function tableName([, quoted, plain]: RegExpMatchArray): string | null {
  */
 export function parseTableName(block: string): string | null {
   const match = CREATE_TABLE.exec(block);
-  return match === null ? null : tableName(match);
+  return match === null ? null : storedName(match);
 }
 
 /**
@@ -137,12 +142,12 @@ export function definedTables(schema: ClientSchema): string[] {
 }
 
 /**
- * Throws `ClientSchemaError` for a schema that declares a table of the library or names an entity
- * table it does not define. Every `CREATE TABLE` counts, also a second one in a block, which
+ * Throws `ClientSchemaError` for a schema that declares a table of the library, has a name twice or names an
+ * entity table it does not define. Every `CREATE TABLE` counts, also a second one in a block, which
  * `definedTables` does not see.
  */
 function checkSchema(schema: ClientSchema): void {
-  const statements = splitSchemaBlocks(schema.sql).join('\n');
+  const statements = schema.sql.split('\n').map(withoutComment).join('\n');
   const matches = [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))];
   // A match followed by a dot named the schema, not the table.
   const qualified = matches.find((match) =>
@@ -150,11 +155,20 @@ function checkSchema(schema: ClientSchema): void {
   );
   if (qualified !== undefined) {
     throw new ClientSchemaError(
-      `[store] the schema qualifies a table with "${tableName(qualified)}": write the bare table ` +
+      `[store] the schema qualifies a table with "${storedName(qualified)}": write the bare table ` +
         'name in CREATE TABLE'
     );
   }
-  const declared = matches.map(tableName);
+  const declared = matches.map(storedName);
+  // `guardDdl` would have Postgres skip the second one, with its columns or its unique constraint.
+  const names = [...declared, ...[...statements.matchAll(CREATE_INDEX)].map(storedName)];
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index);
+  if (repeated.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the schema's sql creates ${repeated.join(', ')} more than once: give each table and ` +
+        'index a name of its own'
+    );
+  }
   const reserved = LIBRARY_TABLES.filter((table) => declared.includes(table));
   if (reserved.length > 0) {
     throw new ClientSchemaError(
@@ -175,6 +189,26 @@ function checkSchema(schema: ClientSchema): void {
       throw new ClientSchemaError(
         `[store] the schema's entities name ${parent}, the parent of ${table}, which is not one of ` +
           'them: add it, or correct the name'
+      );
+    }
+  }
+}
+
+/** Throws `ClientSchemaError` when `entities` name a column that its table does not have. */
+async function checkEntityColumns(
+  tx: PgliteTransaction,
+  { entities }: ClientSchema
+): Promise<void> {
+  const tables = await readTables(tx);
+  for (const [table, entity] of Object.entries(entities)) {
+    const named = typeof entity === 'object' ? [entity.id, entity.parent?.column] : [entity];
+    const missing = named.find(
+      (it) => it !== undefined && !tables.get(table)?.columns.includes(it)
+    );
+    if (missing !== undefined) {
+      throw new ClientSchemaError(
+        `[store] the schema's entities name the column ${missing} of ${table}, which the table does ` +
+          'not have: correct the name, or add the column'
       );
     }
   }
@@ -257,9 +291,13 @@ export async function createDeferredIndexes(
 
 /**
  * Load the full client schema: the boot-critical part in one transaction, then the deferred indexes.
- * A mistake in the schema throws `ClientSchemaError` before anything is created.
+ * A mistake in the schema throws `ClientSchemaError`, and nothing is created.
  */
 export async function applySchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
-  const deferred = await engine.transaction((tx) => applyBootSchema(tx, schema));
+  const deferred = await engine.transaction(async (tx) => {
+    const indexes = await applyBootSchema(tx, schema);
+    await checkEntityColumns(tx, schema);
+    return indexes;
+  });
   await createDeferredIndexes(engine, deferred);
 }

@@ -293,21 +293,23 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer, title text, revi
     await engine.close();
   });
 
-  it('must be of a table that takes writes', async () => {
+  it.each([
+    ['of a table that takes writes', { column: 'task_id', table: 'task' }, 'task, the parent of'],
+    [
+      'a column of its table',
+      { column: 'taskId', table: 'tasks' },
+      'the column taskId of comments',
+    ],
+  ])('must be %s', async (_name, parent, message) => {
     const engine = await openEngine();
-    const error: unknown = await bootCoordinator<Row, 'comments'>({
+    const error: unknown = await bootCoordinator<Row, 'comments' | 'tasks'>({
       engine,
-      schema: {
-        entities: { comments: { id: 'id', parent: { column: 'task_id', table: 'task' } } },
-        sql,
-      },
+      schema: { entities: { comments: { id: 'id', parent }, tasks: 'id' }, sql },
       submit: { submit: async () => REFUSED },
       workspaceId: WS,
     }).catch((e) => e);
     expect(error).toBeInstanceOf(ClientSchemaError);
-    expect(error).toMatchObject({
-      message: expect.stringContaining('task, the parent of comments'),
-    });
+    expect(error).toMatchObject({ message: expect.stringContaining(message) });
     await engine.close();
   });
 });
