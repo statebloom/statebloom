@@ -4,11 +4,20 @@
 //
 // A failure prints the seed, the shrunk sequence and the invariant. The same seed fails the same way.
 // `STATEBLOOM_STORE_INVARIANTS=release` plays the release size, 100 times as many sequences. That is a
-// deliberate load: ask before you start it on a shared machine.
+// deliberate load: ask before you start it on a shared machine. `STATEBLOOM_STORE_INVARIANTS_SHARD=index/of`
+// plays one part of the sequences, at its own seed; only shard 0 plays the tests of fixed cases.
 import fc from 'fast-check';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORPUS } from './test/store-invariants.corpus.js';
-import { CI, INVARIANTS, REACHED, RELEASE, SEED, type Invariant } from './test/store-invariants.js';
+import {
+  CI,
+  INVARIANTS,
+  REACHED,
+  RELEASE,
+  SEED,
+  shardOf,
+  type Invariant,
+} from './test/store-invariants.js';
 import {
   closeSharedEngine,
   emptyCoverage,
@@ -23,7 +32,10 @@ import { scaledTimeout } from './test/timeout-scale.js';
 
 const isRelease = process.env['STATEBLOOM_STORE_INVARIANTS'] === 'release';
 const SIZE = isRelease ? RELEASE : CI;
-const TIMEOUT_MS = scaledTimeout(120_000) * (SIZE.sequences / CI.sequences);
+const SHARD = shardOf(SIZE.sequences, process.env['STATEBLOOM_STORE_INVARIANTS_SHARD']);
+const TIMEOUT_MS = scaledTimeout(120_000) * (SHARD.sequences / CI.sequences);
+/** A test of fixed cases, which one shard plays for all. */
+const once = it.runIf(SHARD.index === 0);
 
 const pick = fc.nat({ max: 7 });
 const table = fc.constantFrom(...TABLES);
@@ -269,7 +281,19 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(closeSharedEngine);
 
 describe('the invariants of the store', () => {
-  it('hold for the sequences that once broke them', async () => {
+  it('are tested on every sequence of a run split over shards', () => {
+    const shards = Array.from({ length: 7 }, (_, index) =>
+      shardOf(RELEASE.sequences, `${index}/7`)
+    );
+    expect(shards.reduce((sum, it) => sum + it.sequences, 0)).toBe(RELEASE.sequences);
+    expect(new Set(shards.map((it) => it.seed)).size).toBe(7);
+    expect(shardOf(CI.sequences)).toEqual({ index: 0, seed: SEED, sequences: CI.sequences });
+    for (const value of ['', '1', '10/10', '0/0', '-1/2']) {
+      expect(() => shardOf(CI.sequences, value), value).toThrow('a shard is');
+    }
+  });
+
+  once('hold for the sequences that once broke them', async () => {
     for (const { issue, ...it } of CORPUS) {
       await playSequence(it).catch((error: unknown) => {
         throw new Error(`the sequence of #${issue} fails again`, { cause: error });
@@ -278,14 +302,14 @@ describe('the invariants of the store', () => {
   });
 
   it(
-    `hold for ${SIZE.sequences} random sequences`,
+    `hold for ${SHARD.sequences} random sequences`,
     async () => {
       const coverage = emptyCoverage();
       await fc.assert(
         fc.asyncProperty(sequence(1), (it) => playSequence(it, { coverage })),
-        { numRuns: SIZE.sequences, seed: SEED }
+        { numRuns: SHARD.sequences, seed: SHARD.seed }
       );
-      // Counted at the fixed seed, so chance decides nothing.
+      // Counted at a fixed seed, so chance decides nothing.
       const rare = Object.entries(coverage.actions).filter(([, n]) => n < REACHED.action);
       expect(rare, 'actions reached too seldom').toEqual([]);
       const seldom = [...coverage.statements]
@@ -296,7 +320,7 @@ describe('the invariants of the store', () => {
     TIMEOUT_MS
   );
 
-  it.each(Object.keys(INVARIANTS) as Invariant[])(
+  once.each(Object.keys(INVARIANTS) as Invariant[])(
     'would find a store in which "%s" does not hold, the same way each time',
     async (invariant) => {
       const property = fc.asyncProperty(sequence(0), (it) =>

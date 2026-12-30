@@ -398,14 +398,20 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 
 The unit tests play the randomized test of the store's invariants at its CI size. Before a release,
 and before a review that closes work on the store, play the release size, 100 times as many
-sequences, on that commit. The workflow "Store invariants" does it on a hosted runner:
+sequences, on that commit. The workflow "Store invariants" does it on hosted runners, split over 10
+parallel jobs:
 
 ```
 gh workflow run store-invariants.yml --ref main
 ```
 
-`-f size=ci` plays the CI size instead and prints what each test takes. A failure prints the seed,
-the shrunk sequence and the name of the invariant; the sequence goes into
+Each job plays its part at a seed of its own, 691 plus its index from 0; shard 0 also plays the corpus
+and the seeded defects. The run passes when its job "Store invariants (release size)" does.
+`-f size=ci` plays the CI size instead, in one job, and prints what each test takes.
+
+A failure prints the seed, the `path`, the shrunk sequence and the name of the invariant. To replay it,
+give that `seed` and `path` to the options of the `fc.assert` of the random sequences in
+`store-invariants.property.test.ts`, and run the file; do not commit that change. The sequence goes into
 `packages/store/src/test/store-invariants.corpus.ts` with its fix.
 
 ## Benchmarks

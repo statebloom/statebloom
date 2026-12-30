@@ -9,10 +9,29 @@
 export const CI = { maxActions: 24, sequences: 600 };
 export const RELEASE = { ...CI, sequences: CI.sequences * 100 };
 
-/** The seed of both sizes. A failure prints it with the shrunk sequence. */
+/** The seed of the CI size and of shard 0. A failure prints the seed with the shrunk sequence and its path. */
 export const SEED = 691;
 
-/** How often a run of the CI size reaches each action, and fails each statement, at the least. */
+/**
+ * The part of `sequences` one of several parallel runs plays, and its seed. `value` is `index/of`, with
+ * `index` from 0: the workflow "Store invariants" splits the release size so. Without it, one run plays all.
+ */
+export function shardOf(sequences: number, value = '0/1') {
+  const [, index, of] = /^(\d+)\/(\d+)$/.exec(value)?.map(Number) ?? [];
+  if (index === undefined || of === undefined || index >= of) {
+    throw new Error(`a shard is "index/of", with index below of, not "${value}"`);
+  }
+  return {
+    index,
+    seed: SEED + index,
+    sequences: Math.floor(sequences / of) + (index < sequences % of ? 1 : 0),
+  };
+}
+
+/**
+ * How often a run of the CI size reaches each action, and fails each statement, at the least. Each shard of the
+ * release size plays more sequences than that, and is held to the same.
+ */
 export const REACHED = { action: 50, failedStatement: 5 };
 
 /** What a sequence is made of. */
