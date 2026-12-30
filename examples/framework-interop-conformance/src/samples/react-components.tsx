@@ -217,7 +217,11 @@ export const Drawer = () => (
 
 export const EmptyState = () => (
   // docgen-example:start empty-state
-  <sb-empty-state description="Invite someone to start." heading="No members yet" />
+  <sb-empty-state
+    description="Invite someone to start."
+    heading="No members yet"
+    headingLevel={2}
+  />
   // docgen-example:end empty-state
 );
 

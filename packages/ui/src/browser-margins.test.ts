@@ -465,7 +465,7 @@ const scenes: Record<string, Scene> = {
           action: button({}, 'Add'),
         })
       )}
-      ${emptyState({ heading: 'Nothing', size: 'sm' })}`,
+      ${emptyState({ heading: 'Nothing', headingLevel: 3, size: 'sm' })}`,
       host
     );
     host.append(element('sb-empty-state', { heading: 'Element', description: 'It shows here.' }));

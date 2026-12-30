@@ -2112,8 +2112,10 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 
 ## Headings in `emptyState` and `item`
 
-`emptyState` renders its `heading` as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
-follow the page outline without skipping a level. `item` renders no heading of its own. Its `heading`
+`emptyState` renders its `heading` at the `headingLevel` you pass (`2` to `6`). The level is required,
+because only the caller knows the outline around it: under a page's `<h1>` it is `2`. On
+`<sb-empty-state>` the `heading-level` attribute defaults to `3`, so that markup without it still shows
+its message; set it wherever `3` would skip a level. `item` renders no heading of its own. Its `heading`
 and `description` take text, a template or a DOM element, as `emptyState`'s do: text renders as a
 plain title line or a muted paragraph, and a template or element carries your own heading at whatever
 level the outline needs.

@@ -33,6 +33,7 @@ const CASES: Record<string, () => TemplateResult> = {
               announce: true,
               description: 'No members match the filter.',
               heading: 'No matches',
+              headingLevel: 2,
             })
           : html`<p>Three members (${count})</p>`,
         host

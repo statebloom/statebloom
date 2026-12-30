@@ -44,7 +44,8 @@ export const emptyStateDeclaration = /* @__PURE__ */ declareElement({
     /** A sentence under the title. The property also takes a template or a DOM element. */
     description: { type: 'string', rich: true },
     /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the
-     * page's outline; an empty state is never the page title. */
+     * page's outline; an empty state is never the page title. The element defaults to `3`, so that
+     * markup without the attribute still shows its message; `emptyState()` requires it. */
     headingLevel: {
       default: 3,
       validate: (level: number) => [2, 3, 4, 5, 6].includes(level),
@@ -78,8 +79,9 @@ export interface EmptyStateOptions extends Omit<
    * conflicting utility beats the primitive's own (§9).
    */
   readonly class?: string | undefined;
-  /** Heading rank of the title, default `3`. See {@link EmptyStateHeadingLevel}. */
-  readonly headingLevel?: EmptyStateHeadingLevel | undefined;
+  /** Heading rank of the title. There is no default: only the caller knows the outline around it.
+   * See {@link EmptyStateHeadingLevel}. */
+  readonly headingLevel: EmptyStateHeadingLevel;
 }
 
 const emptyStateBase =
@@ -136,19 +138,21 @@ function emptyStateHeading(
  * emptyState({
  *   icon: icon('Users', { size: 'lg' }),
  *   heading: i18n.t('members.empty.title'),
+ *   headingLevel: 2,
  *   description: i18n.t('members.empty.body'),
  *   testId: 'member.empty',
  * });
- * emptyState({ size: 'sm', heading: i18n.t('crews.empty'), testId: 'crews.empty' });
+ * emptyState({ size: 'sm', heading: i18n.t('crews.empty'), headingLevel: 3 });
  * emptyState({
  *   announce: true, // the user filtered the list down to nothing
  *   heading: i18n.t('members.noMatch'),
+ *   headingLevel: 2,
  *   action: button({ onClick: clearFilters }, i18n.t('filters.clear')),
  * });
  * ```
  */
 export function emptyState(options: EmptyStateOptions): TemplateResult {
-  const { heading, testId, icon, description, action, size = 'lg', headingLevel = 3 } = options;
+  const { heading, testId, icon, description, action, size = 'lg', headingLevel } = options;
   return html`<div
     class=${emptyStateClass(options)}
     data-testid=${testId ?? nothing}
