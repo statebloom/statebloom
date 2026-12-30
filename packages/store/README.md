@@ -1206,8 +1206,9 @@ user may read. For an application without deletes, `deletes: false` moves their 
   cannot write an intent's status) to `onFlushError`; the writes stay queued
   (`intent/coordinator.test.ts`, suite "flush failures reach the application").
 - If `submit` throws, the intent returns to `queued`, the error goes to `onSubmitError`, and the
-  flush goes on with other entities' writes; later writes to the same entity wait behind it. The
-  next `flush` replays it (`intent/coordinator.test.ts`, "requeues a pending intent when the
+  flush goes on with other entities' writes; later writes to the same entity wait behind it. An error
+  that `onSubmitError` itself throws is logged with `console.error` and stops nothing. The
+  next `flush` replays the write (`intent/coordinator.test.ts`, "requeues a pending intent when the
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
   and holds the later write to its own entity"). The coordinator runs that flush itself, 2 s later,
   when the server accepted or refused another write in the same flush. When every submit throws, the

@@ -390,6 +390,34 @@ describe('a write that is listed as retrying', () => {
   });
 });
 
+describe('an onSubmitError that throws', () => {
+  it('does not stop the flush, and its error is logged', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('reporter down');
+    const { c, edit, sentNow } = setup(
+      ['a', 'b'],
+      (id, attempt) => {
+        if (id === 'a' && attempt === 1) throw new TypeError('Failed to fetch');
+        return ACK;
+      },
+      {
+        onSubmitError() {
+          throw failure;
+        },
+      }
+    );
+    await edit('a', 'b');
+    await c.flush();
+    expect(sentNow()).toEqual(['a', 'b']);
+    expect(statuses(c)).toEqual(['queued', 'confirmed']);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.any(String), failure);
+    logged.mockRestore();
+
+    await c.flush();
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
+  });
+});
+
 describe('a submit that never settles', () => {
   it('is given up at the deadline: its write is queued again and the next one is sent', async () => {
     const errors: Array<[string, unknown]> = [];

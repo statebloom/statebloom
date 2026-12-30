@@ -298,7 +298,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * other entities. The coordinator cannot tell offline from a port that throws for one intent on
    * every attempt; such an intent reaches the retry cap once the server answers other writes and is
    * surfaced on `listRejects`, and this hook carries each error. Called once the intent is queued
-   * again in memory; absent: the error is dropped.
+   * again in memory; absent: the error is dropped. What it throws is logged with `console.error`, and
+   * the flush goes on.
    */
   onSubmitError?: (intentId: IntentId, error: unknown) => void;
   persistence: IntentPersistence<V>;
@@ -1331,7 +1332,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // Reported, not swallowed: the coordinator cannot tell offline from a port that
         // throws for this intent every time, so it hands the adopter the error to tell apart.
         failed(round, { it, rateLimited: false, retryAfterMs: undefined });
-        options.onSubmitError?.(it.id, error);
+        try {
+          options.onSubmitError?.(it.id, error);
+        } catch (failure) {
+          console.error('[store] onSubmitError failed:', failure);
+        }
         continue;
       }
       // The verdict arrived for a workspace that was revoked while it was on the wire. Applying it
