@@ -34,7 +34,7 @@ import { checkbox, defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { openDialog } from './dialog.js';
 import { openDrawer } from './drawer.js';
-import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineDeclarativeForm } from './forms/declarative-form.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
 import { defineOtpInput } from './otp-input.js';

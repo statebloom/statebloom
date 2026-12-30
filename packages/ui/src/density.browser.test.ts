@@ -36,7 +36,7 @@ import { defineBreadcrumb, breadcrumb } from ${source('breadcrumb.ts')};
 import { button } from ${source('button.ts')};
 import { checkbox, defineCheckbox } from ${source('checkbox.ts')};
 import { datePicker, defineDatePicker } from ${source('date-picker.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { defineNumberInput, numberInput } from ${source('number-input.ts')};
 import { defineOtpInput, otpInput } from ${source('otp-input.ts')};
 import { defineInput, input } from ${source('input.ts')};

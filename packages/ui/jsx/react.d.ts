@@ -17,7 +17,7 @@ import type {} from '../dist/date-picker.js';
 import type {} from '../dist/empty-state.js';
 import type {} from '../dist/error-state.js';
 import type {} from '../dist/file-input.js';
-import type {} from '../dist/forms/declarative-form-element.js';
+import type {} from '../dist/forms/declarative-form.js';
 import type {} from '../dist/input.js';
 import type {} from '../dist/item.js';
 import type {} from '../dist/number-input.js';
@@ -36,7 +36,7 @@ import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
 import type { ErrorStateActionActivateDetail } from '../dist/error-state.js';
-import type { DeclarativeFormDraftChangeDetail, DeclarativeFormLoadingChangeDetail } from '../dist/forms/declarative-form-element.js';
+import type { DeclarativeFormDraftChangeDetail, DeclarativeFormLoadingChangeDetail } from '../dist/forms/declarative-form.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
 import type { TabsTabChangeDetail } from '../dist/tabs.js';
 

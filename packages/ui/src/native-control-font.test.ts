@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
-import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineDeclarativeForm } from './forms/declarative-form.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
 import { defineOtpInput } from './otp-input.js';

@@ -1001,8 +1001,8 @@ mounts and unmounts them. A primitive in this state can hide teardown defects th
 show (for example shared attribute ownership, or a leaked listener per instance), which a real
 consumer would surface.
 
-- `@statebloom/view/overlays::context-menu-element`
-- `@statebloom/view/overlays::menubar-element`
+- `@statebloom/view/overlays::context-menu`
+- `@statebloom/view/overlays::menubar`
 - `@statebloom/view/overlays::select`
 
 Scope note: this list covers `@statebloom/view/overlays` only. The exports of the other entries

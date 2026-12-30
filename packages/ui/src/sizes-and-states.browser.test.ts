@@ -25,7 +25,7 @@ const entry = `
 import { html, render } from ${source('../node_modules/@statebloom/view/dist/index.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};

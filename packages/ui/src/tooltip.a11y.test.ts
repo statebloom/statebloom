@@ -2,7 +2,7 @@
 // `tooltipContentClass()` applied through `class`, and checks that the composition leaves the
 // element's role, `aria-describedby` wiring and focus/Escape behaviour untouched. The module is
 // styling only (see `tooltip.ts`'s file header);
-// `packages/view/src/overlays/tooltip-element.a11y.test.ts` covers the element itself.
+// `packages/view/src/overlays/tooltip.a11y.test.ts` covers the element itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineTooltip } from '@statebloom/view/overlays';
 import { tooltipContentClass } from './tooltip.js';

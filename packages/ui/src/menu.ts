@@ -1,5 +1,5 @@
-// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu-element.ts`
-// (`<sb-menu>`), `context-menu-element.ts` (`<sb-context-menu>`) and `menubar-element.ts`
+// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu.ts`
+// (`<sb-menu>`), `context-menu.ts` (`<sb-context-menu>`) and `menubar.ts`
 // (`<sb-menubar>`). All three render nothing and share one menu behaviour (`menu-tree.ts`), so one
 // popup, item, separator and label look serves them all; only the part that opens the menu differs:
 // `menuTriggerClass()` for a dropdown button, `contextMenuTriggerClass()` for a right-click target

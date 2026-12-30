@@ -36,7 +36,7 @@ const source = (rel: string): string => JSON.stringify(path(rel));
 const entry = `
 import { html, render } from ${source('./node_modules/@statebloom/view/dist/index.js')};
 import { command, defineCommand } from ${source('./node_modules/@statebloom/view/dist/overlays/index.js')};
-import { declarativeForm } from ${source('./src/forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('./src/forms/declarative-form.ts')};
 import { sparkline } from ${source('./src/sparkline.ts')};
 defineCommand();
 render(html\`

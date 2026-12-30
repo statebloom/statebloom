@@ -113,21 +113,6 @@
       "reason": "Named `SortChangeDetail` like the types of the other events of the grid layer, though only the table sorts."
     },
     {
-      "rule": "element-module",
-      "names": [
-        "packages/ui/src/forms/declarative-form-element.ts",
-        "packages/view/src/overlays/command-element.ts",
-        "packages/view/src/overlays/context-menu-element.ts",
-        "packages/view/src/overlays/menu-element.ts",
-        "packages/view/src/overlays/menubar-element.ts",
-        "packages/view/src/overlays/popover-element.ts",
-        "packages/view/src/overlays/toaster-element.ts",
-        "packages/view/src/overlays/tooltip-element.ts"
-      ],
-      "issue": 889,
-      "reason": "Lose `-element`: none has a module of the bare name beside it."
-    },
-    {
       "rule": "create",
       "names": ["scrollPositionOf"],
       "reason": "It looks up the position a list already keeps, and that list releases it. Nothing is made."

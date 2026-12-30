@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineDialog, type DialogElement } from './dialog.js';
 import { toast } from './toast.js';
-import { defineToaster } from './toaster-element.js';
+import { defineToaster } from './toaster.js';
 
 beforeAll(() => {
   defineDialog();

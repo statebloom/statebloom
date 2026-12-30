@@ -20,7 +20,7 @@ const path = (name: string): string => JSON.stringify(resolve(here, name));
 
 const entry = `
 import { defineCombobox } from ${path('combobox.ts')};
-import { defineCommand } from ${path('command-element.ts')};
+import { defineCommand } from ${path('command.ts')};
 import { defineSelect } from ${path('select.ts')};
 defineCombobox();
 defineCommand();

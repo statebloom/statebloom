@@ -1,5 +1,5 @@
 // The RTL half of the splitter's interaction model, kept in its own file like
-// `overlays/menubar-element.rtl.test.ts` and `ui/tabs.rtl.test.ts` are kept apart from their a11y
+// `overlays/menubar.rtl.test.ts` and `ui/tabs.rtl.test.ts` are kept apart from their a11y
 // suites (design_system_authoring.md §5j): the orientation-contract assertions stay in
 // `resizable.a11y.test.ts`, and the wrong-axis cases sit next to the inversion they guard.
 //

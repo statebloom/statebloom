@@ -34,7 +34,7 @@
 // While a page loads, and for {@link PAGE_SETTLE_MS} after, messages wait and are then written together.
 //
 // Mounting. A region that enters the page moments before its text can still be missed, so an app, or a
-// component that will speak later (`toaster-element.ts`), mounts the pair ahead with
+// component that will speak later (`toaster.ts`), mounts the pair ahead with
 // `mountAnnouncer()`. Without that call the first `announce()` mounts it.
 //
 // Assertive is reserved. `politeness: 'assertive'` interrupts whatever the screen reader is reading;

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineSelect, SelectElement } from './select.js';
 import { toast } from './toast.js';
-import { ToasterElement } from './toaster-element.js';
+import { ToasterElement } from './toaster.js';
 
 beforeAll(() => {
   defineSelect('sb');

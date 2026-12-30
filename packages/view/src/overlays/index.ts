@@ -18,22 +18,18 @@ export {
 // focus somewhere (`sb-callout` of `@statebloom/ui`).
 export { tabOrder } from './tabbable.js';
 export { focusTransiently } from '../transient-focus.js';
-export { PopoverElement, POPOVER_DEFAULT_TAG, definePopover } from './popover-element.js';
-export { TooltipElement, TOOLTIP_DEFAULT_TAG, defineTooltip } from './tooltip-element.js';
-export { MenuElement, MENU_DEFAULT_TAG, defineMenu } from './menu-element.js';
+export { PopoverElement, POPOVER_DEFAULT_TAG, definePopover } from './popover.js';
+export { TooltipElement, TOOLTIP_DEFAULT_TAG, defineTooltip } from './tooltip.js';
+export { MenuElement, MENU_DEFAULT_TAG, defineMenu } from './menu.js';
 // The right-click-triggered sibling of `MenuElement` above. packages/view/DESIGN.md covers the
 // reuse-not-import rationale, the pointer anchoring (an `AnchorController` virtual reference,
 // additive per §5b), and the keyboard-access (Shift+F10 / ContextMenu key) contract.
-export {
-  ContextMenuElement,
-  CONTEXT_MENU_DEFAULT_TAG,
-  defineContextMenu,
-} from './context-menu-element.js';
+export { ContextMenuElement, CONTEXT_MENU_DEFAULT_TAG, defineContextMenu } from './context-menu.js';
 // The WAI-ARIA APG "Menubar" pattern: a horizontal roving-tabindex strip of top-level items, each
 // opening its own recursive submenu tree. Its module header covers where submenu support lives (a
-// sibling file, separate from `menu-element.ts`) and the DOM contract.
-export { MenubarElement, MENUBAR_DEFAULT_TAG, defineMenubar } from './menubar-element.js';
-export { ToasterElement, TOASTER_DEFAULT_TAG, defineToaster } from './toaster-element.js';
+// sibling file, separate from `menu.ts`) and the DOM contract.
+export { MenubarElement, MENUBAR_DEFAULT_TAG, defineMenubar } from './menubar.js';
+export { ToasterElement, TOASTER_DEFAULT_TAG, defineToaster } from './toaster.js';
 export {
   ComboboxElement,
   COMBOBOX_DEFAULT_TAG,
@@ -57,7 +53,7 @@ export {
   type CommandItemActivateDetail,
   type CommandOptions,
   type CommandQueryChangeDetail,
-} from './command-element.js';
+} from './command.js';
 export {
   SelectElement,
   SelectTriggerElement,

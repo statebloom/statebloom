@@ -3313,7 +3313,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/forms/declarative-form-element.ts",
+      "path": "src/forms/declarative-form.ts",
       "declarations": [
         {
           "kind": "class",

@@ -3,10 +3,10 @@
 // makes the events a row gets when it slides under the pointer.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineCommand, type CommandElement } from './command-element.js';
-import { defineContextMenu } from './context-menu-element.js';
-import { defineMenu } from './menu-element.js';
-import { defineMenubar } from './menubar-element.js';
+import { defineCommand, type CommandElement } from './command.js';
+import { defineContextMenu } from './context-menu.js';
+import { defineMenu } from './menu.js';
+import { defineMenubar } from './menubar.js';
 import { defineSelect } from './select.js';
 
 beforeAll(() => {
