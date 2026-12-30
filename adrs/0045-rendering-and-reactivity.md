@@ -64,6 +64,18 @@ So the dependency graph is fine-grained and the DOM update is per element. An au
 making elements smaller, or with the virtual list. A directive that binds one signal to one place in the DOM
 is proposed in #702. It waits for a measurement that shows what the difference costs.
 
+**How often `template()` runs is not promised** (owner, 2026-12-29, #1021). `template()` has no side effects:
+it reads and returns markup, and writes no signal, changes no DOM, starts no request and counts nothing. Code
+must not depend on how often it runs, so that a later version may update single bindings, by a compiler or a
+directive (#702), without breaking an application. Work that follows a change goes in an `effect()` or an
+event handler.
+
+A development diagnostic could detect a part of this. A signal write during `template()` is visible to the
+signal runtime, which would only have to know that a template is running. Today a write of a signal that the
+same template read throws `ReactiveCycleError`, and any other write is silent. Other side effects, such as a
+counter, a request or a DOM write, cannot be detected: running each template twice in development would make
+some of them visible and would report none. No diagnostic exists, and none is decided.
+
 ### 6. An error in a template stays in its element
 
 When a `template()` or `state()` throws, the element contains the error. It renders the `fallback` that its
