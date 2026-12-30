@@ -1064,7 +1064,7 @@ describe('docs-site-build-output', () => {
     'api/ui',
     'api/testing',
     'api/devtools',
-    'api/vite-hmr',
+    'api/vite-plugin',
   ];
   const CSP =
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'";

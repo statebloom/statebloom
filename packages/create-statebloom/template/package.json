@@ -33,7 +33,7 @@
     "@statebloom/mcp": "^0.1.0",
     "@statebloom/template-check": "^0.1.0",
     "@statebloom/testing": "^0.1.0",
-    "@statebloom/vite-hmr": "^0.1.0",
+    "@statebloom/vite-plugin": "^0.1.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/user-event": "^14.6.7",
     "statebloom-lint-preset": "^0.1.0",

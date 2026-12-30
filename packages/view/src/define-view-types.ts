@@ -758,7 +758,7 @@ export interface DefineViewOptions<
 
 /** Narrow, per-live-instance controls the HMR module drives to refresh one element in place. Built
  * only by the element's development-only HMR steps, which a production build compiles out. */
-export interface HotReloadInstanceControls {
+export interface HmrInstanceControls {
   /** Install a fresh render effect bound to the current template + state, and fan `hostConnected`. */
   rebuild(): void;
   /** Re-run the current `activeOptions.state(...)`, replacing `viewState` (re-attaches self controllers). */
@@ -777,13 +777,13 @@ export interface HotReloadInstanceControls {
 /** What a `defineView` call hands the HMR hook: the definition's stable class, its declared-input key
  * sets, its declared `events`/`cssStates` (all four feed the compatibility gate), a writer that
  * repoints the stable class at new options, and the live-instance set the class maintains. */
-export interface DefineViewHotReloadRegistration {
+export interface DefineViewHmrRegistration {
   applyOptions(
     next: DefineViewOptions<unknown, ViewProps, ViewProperties, ViewEvents, ViewCssStates>
   ): void;
   readonly cssStates: ViewCssStates;
   readonly events: ViewEvents;
-  readonly instances: ReadonlySet<HotReloadInstanceControls>;
+  readonly instances: ReadonlySet<HmrInstanceControls>;
   readonly propertyKeys: readonly string[];
   readonly propKeys: readonly string[];
   readonly stableClass: CustomElementConstructor;
@@ -793,7 +793,7 @@ export interface DefineViewHotReloadRegistration {
 /** The hook's decision: `register` a first-seen tag (caller proceeds to `defineElement`), report a
  * `swapped` in-place update, or `reload` (incompatible edit → the caller returns the stable class and
  * the Vite glue triggers a full page reload). */
-export type DefineViewHotReloadDecision =
+export type DefineViewHmrDecision =
   | { readonly kind: 'register' }
   | { readonly kind: 'swapped'; readonly stableClass: CustomElementConstructor }
   | {
@@ -802,8 +802,8 @@ export type DefineViewHotReloadDecision =
       readonly stableClass: CustomElementConstructor;
     };
 
-/** The dev-only HMR hook. `null` in production and until `installDefineViewHotReload` sets it. */
-export type DefineViewHotReloadHook = (
-  registration: DefineViewHotReloadRegistration,
+/** The dev-only HMR hook. `null` in production and until `installDefineViewHmr` sets it. */
+export type DefineViewHmrHook = (
+  registration: DefineViewHmrRegistration,
   options: DefineViewOptions<unknown, ViewProps, ViewProperties, ViewEvents, ViewCssStates>
-) => DefineViewHotReloadDecision;
+) => DefineViewHmrDecision;

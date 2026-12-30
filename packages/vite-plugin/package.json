@@ -1,11 +1,11 @@
 {
-  "name": "@statebloom/vite-hmr",
+  "name": "@statebloom/vite-plugin",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statebloom/statebloom.git",
-    "directory": "packages/vite-hmr"
+    "directory": "packages/vite-plugin"
   },
   "publishConfig": {
     "access": "public"
@@ -16,6 +16,9 @@
     "node": "^22.18 || ^24 || >=26"
   },
   "description": "State-preserving, custom-element-aware defineView HMR as a versioned, installable Vite plugin — the supported way to add StateBloom's HMR protocol to a Vite app, scaffolded via create-statebloom or adopted directly into an existing project. Dev-only (apply: 'serve'); zero production footprint.",
+  "keywords": [
+    "vite-plugin"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "sideEffects": false,

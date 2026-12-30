@@ -9,9 +9,9 @@ import { createAsyncResource } from './async-resource.js';
 import { render } from './render.js';
 import { keyedRepeat } from './template-directives.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
@@ -317,7 +317,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
   });
 
   it('an HMR rebuild tears down the old generation of disposers exactly once and does not leak the new one (AC4)', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       let generation1Disposed = 0;
@@ -338,7 +338,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       mountElement(el, { parent: document.body });
       expect(generation1Disposed).toBe(0);
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts(2)).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts(2)).kind).toBe('swapped');
       // The old generation's disposer ran exactly once as part of the swap's teardown, before the new
       // generation registered its own: never left dangling, never double-run.
       expect(generation1Disposed).toBe(1);
@@ -349,12 +349,12 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       expect(generation1Disposed).toBe(1); // unchanged: no double-dispose across the HMR swap
       expect(generation2Disposed).toBe(1);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
   it('an HMR swap after a removal and a reconnect registers the new generation instead of running it immediately', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const disposed: string[] = [];
@@ -375,7 +375,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
 
       // A plain append: `mountElement` already tracks this fixture.
       document.body.append(el);
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       await settleTeardown();
       expect(disposed).toEqual(['gen1']); // gen2 waits while the element stays connected
 
@@ -383,7 +383,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       await settleTeardown();
       expect(disposed).toEqual(['gen1', 'gen2']); // and runs once, at the removal
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
@@ -454,7 +454,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
   });
 
   it('a throwing teardown stage still drops the instance from HMR tracking', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const makeOpts = () => ({
@@ -478,16 +478,16 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       );
 
       // The instance left HMR tracking, so the swap does not refresh a disconnected element.
-      const result = applyDefineViewHotUpdate(tag, makeOpts());
+      const result = applyDefineViewHmrUpdate(tag, makeOpts());
       expect(result.kind).toBe('swapped');
       if (result.kind === 'swapped') expect(result.instances).toBe(0);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
   it('a throwing controller during an HMR teardown still clears controllers and runs the old disposers', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const ran: string[] = [];
@@ -514,12 +514,12 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       mountElement(el, { parent: document.body });
 
       // The swap's teardown fails (recovered to a full reload by the apply seam),
-      const result = applyDefineViewHotUpdate(tag, makeOpts(2));
+      const result = applyDefineViewHmrUpdate(tag, makeOpts(2));
       expect(result.kind).toBe('reload');
       // but only after the old generation's disposer ran.
       expect(ran).toEqual(['gen1']);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
@@ -669,7 +669,7 @@ describe('defineView — addDisposer work survives a DOM move', () => {
   });
 
   it('an HMR swap after a move registers the new generation instead of running it immediately', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const disposed: string[] = [];
@@ -692,13 +692,13 @@ describe('defineView — addDisposer work survives a DOM move', () => {
       await settleTeardown();
       expect(disposed).toEqual([]);
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       expect(disposed).toEqual(['gen1']); // gen2 registered, not run at registration time
       el.remove();
       await settleTeardown();
       expect(disposed).toEqual(['gen1', 'gen2']);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 

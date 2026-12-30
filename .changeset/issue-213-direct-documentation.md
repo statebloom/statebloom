@@ -10,7 +10,7 @@
 '@statebloom/testing': patch
 '@statebloom/ui': patch
 '@statebloom/view': patch
-'@statebloom/vite-hmr': patch
+'@statebloom/vite-plugin': patch
 ---
 
 Use more direct wording in package documentation and editor hovers. The APIs and runtime behavior are unchanged. See [#213](https://github.com/statebloom/statebloom/issues/213).

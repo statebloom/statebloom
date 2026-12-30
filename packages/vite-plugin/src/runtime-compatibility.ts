@@ -2,7 +2,7 @@
 // installed `@statebloom/view`.
 //
 // `injectDefineViewHmr` (see `vite-statebloom-hmr.ts`) emits string literals referencing two named
-// `@statebloom/view/dev` exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`) into the
+// `@statebloom/view/dev` exports (`installDefineViewHmr`, `acceptDefineViewHmr`) into the
 // consumer's own module source — this package never imports `@statebloom/view` itself (see the
 // package README's "Why no `@statebloom/view` dependency" section), so a mismatched or missing
 // install cannot be caught by TypeScript at this package's own build time. Without an active check,
@@ -14,7 +14,7 @@
 // `package.json`'s `peerDependencies["@statebloom/view"]`:
 // 1. The manifest itself — the passive, versioned signal: npm/pnpm warn (but do not block) on an
 //    unsatisfied peer range at install time.
-// 2. `assertRuntimeCompatibility` below — the active signal: `statebloomDefineViewHmr()`'s
+// 2. `assertRuntimeCompatibility` below — the active signal: `statebloom()`'s
 //    `configResolved` hook resolves the consumer's actually-installed `@statebloom/view` and checks
 //    its version against the range this module reads from its own manifest at run time, throwing a
 //    named, actionable diagnostic into Vite's own error surface (dev-server startup failure, not a
@@ -84,7 +84,7 @@ function parseRange(text: string): ParsedRange | null {
 
 function unsupportedRange(range: string, where: string): Error {
   return new Error(
-    `@statebloom/vite-hmr: unsupported @statebloom/view range "${range}" in ${where}. Expected ` +
+    `@statebloom/vite-plugin: unsupported @statebloom/view range "${range}" in ${where}. Expected ` +
       `"^x.y.z", "~x.y.z" or "x.y.z" (optionally behind "${WORKSPACE_PREFIX}").`
   );
 }
@@ -171,7 +171,7 @@ export function readCompatibleRuntimeRange(manifestPath: string = OWN_MANIFEST_P
       : undefined;
   if (typeof specifier !== 'string') {
     throw new Error(
-      `@statebloom/vite-hmr: ${manifestPath} declares no peerDependencies["@statebloom/view"] ` +
+      `@statebloom/vite-plugin: ${manifestPath} declares no peerDependencies["@statebloom/view"] ` +
         `range — cannot check @statebloom/view compatibility.`
     );
   }
@@ -220,7 +220,7 @@ export function checkRuntimeCompatibility(
     return {
       compatible: false,
       message:
-        `@statebloom/vite-hmr: could not parse the installed @statebloom/view version ` +
+        `@statebloom/vite-plugin: could not parse the installed @statebloom/view version ` +
         `("${installedVersion}") as semver. The defineView HMR protocol this plugin injects assumes ` +
         `a @statebloom/view release matching ${range} — reinstall a supported version.`,
     };
@@ -234,12 +234,12 @@ export function checkRuntimeCompatibility(
   return {
     compatible: false,
     message:
-      `@statebloom/vite-hmr: installed @statebloom/view@${installedVersion} does not satisfy the ` +
+      `@statebloom/vite-plugin: installed @statebloom/view@${installedVersion} does not satisfy the ` +
       `defineView HMR protocol range ${range} this plugin was built against. ${prereleaseNote}` +
-      `The wiring this plugin injects (installDefineViewHotReload/acceptDefineViewHotReload) ` +
+      `The wiring this plugin injects (installDefineViewHmr/acceptDefineViewHmr) ` +
       `assumes that protocol; a mismatched runtime can throw at the first edit instead of hot-` +
       `swapping. Install a compatible @statebloom/view (${range}), or a ` +
-      `matching @statebloom/vite-hmr release.`,
+      `matching @statebloom/vite-plugin release.`,
   };
 }
 
@@ -290,7 +290,7 @@ function readPackageVersion(packageJsonPath: string): string {
       : undefined;
   if (typeof version !== 'string') {
     throw new Error(
-      `@statebloom/vite-hmr: ${packageJsonPath} has no string "version" field — cannot check @statebloom/` +
+      `@statebloom/vite-plugin: ${packageJsonPath} has no string "version" field — cannot check @statebloom/` +
         `view compatibility.`
     );
   }
@@ -300,7 +300,7 @@ function readPackageVersion(packageJsonPath: string): string {
 /**
  * Resolve the consumer's actually-installed `@statebloom/view` and throw a named, actionable
  * diagnostic if it is missing or version-incompatible with `range` (by default
- * {@link COMPATIBLE_RUNTIME_RANGE}). Called from `statebloomDefineViewHmr()`'s `configResolved`
+ * {@link COMPATIBLE_RUNTIME_RANGE}). Called from `statebloom()`'s `configResolved`
  * hook — real filesystem resolution, so it fails at dev-server startup (Vite's own error surface)
  * rather than inside the consumer's component module at the first hot edit.
  */
@@ -311,10 +311,10 @@ export function assertRuntimeCompatibility(
   const packageJsonPath = findRuntimePackageJsonPath(consumerRoot);
   if (packageJsonPath === null) {
     throw new Error(
-      `@statebloom/vite-hmr: could not resolve "@statebloom/view" from ${consumerRoot}. This plugin's ` +
-        `injected HMR wiring calls installDefineViewHotReload/acceptDefineViewHotReload from ` +
+      `@statebloom/vite-plugin: could not resolve "@statebloom/view" from ${consumerRoot}. This plugin's ` +
+        `injected HMR wiring calls installDefineViewHmr/acceptDefineViewHmr from ` +
         `@statebloom/view — install a compatible version (${range}) before using ` +
-        `@statebloom/vite-hmr, e.g. \`npm install @statebloom/view\`.`
+        `@statebloom/vite-plugin, e.g. \`npm install @statebloom/view\`.`
     );
   }
   const installedVersion = readPackageVersion(packageJsonPath);
@@ -323,7 +323,8 @@ export function assertRuntimeCompatibility(
     // `checkRuntimeCompatibility` only omits `message` when `compatible` is `true`, so this branch
     // always has one — the `??` guards against that invariant being loosened.
     throw new Error(
-      result.message ?? `@statebloom/vite-hmr: incompatible @statebloom/view@${installedVersion}.`
+      result.message ??
+        `@statebloom/vite-plugin: incompatible @statebloom/view@${installedVersion}.`
     );
   }
 }

@@ -3,10 +3,7 @@
 // writes. A bundle that never calls a setter drops the setter, but a bundler cannot prove that a
 // `let` binding stays `null`, so a `hook !== null` branch is not dead code by itself; what keeps a
 // slot's machinery out of a production bundle is said at each slot below.
-import type {
-  DefineViewHotReloadHook,
-  DefineViewInstrumentationTarget,
-} from './define-view-types.js';
+import type { DefineViewHmrHook, DefineViewInstrumentationTarget } from './define-view-types.js';
 
 /** Dev-only construction hook. `null` in production and until a caller opts in via
  * `installDefineViewProfiler` (define-view-instrumentation.ts). Counterpart of
@@ -35,19 +32,19 @@ export function setDefineViewInstrumentationHook(hook: DefineViewInstrumentation
 // instead.
 //
 // Only the HMR steps in `define-view-hot-steps.ts` read this slot, and `defineView` and the element
-// reach those steps only through `viewHotReload`, which is assigned in a bare
+// reach those steps only through `viewHmr`, which is assigned in a bare
 // `process.env.NODE_ENV !== 'production'` branch. A production build folds that branch, so the
 // steps, the `activeOptions` writer, the live-instance sets and this slot lose every reference and
 // are dropped (`define-view-hmr.prod-bundle.node.test.ts`); the registry, the swap algorithm and the
 // Vite glue (`define-view-hmr.ts`, which this module imports nothing from) are in a bundle only
 // when it installs the hook. Production keeps the captured-constant behavior unchanged.
 
-export let hotReloadHook: DefineViewHotReloadHook | null = null;
+export let hmrHook: DefineViewHmrHook | null = null;
 
 /** Install/clear the dev HMR hook. Internal seam: app code installs via the public
- * `installDefineViewHotReload` (define-view-hmr.ts). Not surfaced on the package barrel, so a
+ * `installDefineViewHmr` (define-view-hmr.ts). Not surfaced on the package barrel, so a
  * bundle that never installs HMR tree-shakes both this and its only importer. Counterpart of
  * `setDefineViewInstrumentationHook`. */
-export function setDefineViewHotReloadHook(hook: DefineViewHotReloadHook | null): void {
-  hotReloadHook = hook;
+export function setDefineViewHmrHook(hook: DefineViewHmrHook | null): void {
+  hmrHook = hook;
 }

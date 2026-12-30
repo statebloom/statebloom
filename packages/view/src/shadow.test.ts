@@ -6,9 +6,9 @@ import { cleanup, freshTag, renderSnapshot } from '@statebloom/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import {
   getInspectableComponents,
@@ -23,7 +23,7 @@ import { shadowRoot } from './shadow.js';
 
 afterEach(() => {
   cleanup();
-  uninstallDefineViewHotReload();
+  uninstallDefineViewHmr();
   vi.restoreAllMocks();
   document.adoptedStyleSheets = [];
   document.body.replaceChildren();
@@ -189,7 +189,7 @@ describe('rendering', () => {
   });
 
   it('renders again with new styles after a hot update, and reloads when the root would change', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     const tag = freshTag('hot-shadow');
     const options = (styles: string, delegatesFocus = false) => ({
       tag,
@@ -200,14 +200,14 @@ describe('rendering', () => {
     const el = place(defineView(options('p { color: rgb(1, 2, 3) }')), '<b id="a"></b>');
     expect(color(inside(el, 'p'))).toBe('rgb(1, 2, 3)');
     const next = options('p { color: rgb(4, 5, 6) }');
-    expect(applyDefineViewHotUpdate(tag, next).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, next).kind).toBe('swapped');
     expect(color(inside(el, 'p'))).toBe('rgb(4, 5, 6)');
     expect(inside(el, 'p').textContent).toContain('rgb(4, 5, 6)');
     expect(el.children).toHaveLength(1);
 
-    expect(applyDefineViewHotUpdate(tag, options('', true)).kind).toBe('reload');
+    expect(applyDefineViewHmrUpdate(tag, options('', true)).kind).toBe('reload');
     const { shadow: _, ...light } = next;
-    expect(applyDefineViewHotUpdate(tag, light).kind).toBe('reload');
+    expect(applyDefineViewHmrUpdate(tag, light).kind).toBe('reload');
   });
 });
 

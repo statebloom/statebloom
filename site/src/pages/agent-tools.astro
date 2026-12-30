@@ -82,7 +82,7 @@ const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
   <p>
     The <a href="/tools/#devtools">devtools</a> show a person which signal caused a render. An agent with a
     browser tool reads the same facts with one call. In a page that calls <code>installStatebloomDevtools()</code>, on a
-    Vite dev server with the plugin of <code>@statebloom/vite-hmr</code>, evaluate:
+    Vite dev server with the plugin of <code>@statebloom/vite-plugin</code>, evaluate:
   </p>
   <CodeBlock lang="ts" code={snapshotCall} />
   <p>
@@ -116,7 +116,7 @@ const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       The <code>dev_snapshot</code> tool of <code>statebloom-mcp</code> takes it from a page that is open in a browser on
-      your dev server. It asks through the Vite plugin of <code>@statebloom/vite-hmr</code>, which the scaffold has, and
+      your dev server. It asks through the Vite plugin of <code>@statebloom/vite-plugin</code>, which the scaffold has, and
       returns the path of the page beside it. Its <code>signal</code> argument is the option of
       <code>devSnapshot()</code>, and <code>url</code> is the address of the dev server
       (default <code>http://localhost:5173</code>).

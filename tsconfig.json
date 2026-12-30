@@ -5,7 +5,7 @@
     { "path": "packages/devtools" },
     { "path": "packages/testing" },
     { "path": "packages/statebloom-lint-preset" },
-    { "path": "packages/vite-hmr" },
+    { "path": "packages/vite-plugin" },
     { "path": "packages/create-statebloom" },
     { "path": "packages/boundaries" },
     { "path": "packages/observe" },

@@ -112,7 +112,7 @@ already run in the browser
 | `@statebloom/ui`             | Styled component catalog on top of `@statebloom/view`                              |
 | `@statebloom/devtools`       | Dev-only inspector, render HUD and time-travel panel                               |
 | `@statebloom/testing`        | Component testing kit for custom elements                                          |
-| `@statebloom/vite-hmr`       | Vite plugin for state-preserving `defineView` hot reload                           |
+| `@statebloom/vite-plugin`    | Vite plugin for state-preserving `defineView` hot reload                           |
 | `create-statebloom`          | Project scaffolder (`npm create statebloom`)                                       |
 | `@statebloom/template-check` | Checks `` html`...` `` templates with `tsc`, on the command line and in the editor |
 | `@statebloom/mcp`            | MCP server with the lookups of `statebloom-help`, for agents without a terminal    |

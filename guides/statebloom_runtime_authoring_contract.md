@@ -407,10 +407,10 @@ takes focus, clicks on the label, and the browser's message.
 - [ADR-0006](../adrs/0006-reactive-controller-protocol-scoped-registry.md): the Reactive Controller
   protocol this document's scheduling section builds on. Its §2 records the dev-only
   state-preserving HMR path for `defineView`.
-- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-hmr` package: the exact "what
+- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-plugin` package: the exact "what
   is / isn't state-preserving" contract is in a scaffolded app's `README.md` ("Hot reloading (dev)"),
   and the implementation is split across `packages/view/src/define-view-hmr.ts` (the swap/registry)
-  and `packages/vite-hmr/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
+  and `packages/vite-plugin/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
   `create-statebloom`'s scaffold and installable directly in an existing app; see that package's
   README). Dev-only and tree-shaken from production.
 - **An element is its own error boundary, and no ancestor is one.** See "Failed-update settlement" in §1.

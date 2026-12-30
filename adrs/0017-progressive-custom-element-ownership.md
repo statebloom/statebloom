@@ -102,7 +102,7 @@ export const HelloCounter = defineView({
 - **Hot reload (development only).** A compatible edit disposes the old render effect, runs the old
   disposers once, and installs the new state and template
   (`define-view-cleanup.test.ts`, "an HMR rebuild tears down the old generation of disposers exactly
-  once and does not leak the new one"). The hook that drives this, `hotReloadHook` in
+  once and does not leak the new one"). The hook that drives this, `hmrHook` in
   `define-view-hooks.ts`, is `null` until a development tool installs it, and a production build
   compiles the hot-reload steps out (`define-view-hmr.prod-bundle.node.test.ts`).
 

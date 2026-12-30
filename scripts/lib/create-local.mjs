@@ -47,11 +47,11 @@ export const PACKAGES = [
   { name: '@statebloom/template-check', build: false },
   // @statebloom/mcp: the lookups for a coding agent, a devDependency.
   { name: '@statebloom/mcp', build: true },
-  // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
+  // @statebloom/vite-plugin: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
   // build order relative to it does not matter.
-  { name: '@statebloom/vite-hmr', build: true },
+  { name: '@statebloom/vite-plugin', build: true },
   // @statebloom/testing: the adopter-facing component testing kit (registry-safe fresh tags,
   // fixture mount/cleanup, connect/disconnect/reconnect, an opt-in DOM-shims setup entry). A
   // devDependency, never in a production build, with no @statebloom/* dependency of its own. The

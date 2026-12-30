@@ -1,5 +1,5 @@
 ---
-'@statebloom/vite-hmr': patch
+'@statebloom/vite-plugin': patch
 ---
 
 A component module keeps its line numbers in the dev server. Stack traces and breakpoints were two

@@ -79,7 +79,7 @@ imports `./hello-counter`, then `<sb-hello-counter></sb-hello-counter>` in `inde
 any other HTML element. A top-level call also keeps the class's type: `HelloCounter` is the real
 generated class, so `ElementOf<typeof HelloCounter>` carries the props and events you declare (see
 "Declaring your elements" below), which a function typed as returning `CustomElementConstructor`
-would lose. And it is what lets `@statebloom/vite-hmr` hot-reload the module on its own (see "Hot
+would lose. And it is what lets `@statebloom/vite-plugin` hot-reload the module on its own (see "Hot
 reloading" below). See `src/hello-counter.ts` for the full file and `src/hello-counter.test.ts` for
 the behavior it's tested against.
 
@@ -229,8 +229,8 @@ with the diagnostics off.
 ## Hot reloading (dev) — what is and isn't state-preserving
 
 `npm run dev` enables **state-preserving hot module replacement** for `defineView` components by
-default (the `statebloomDefineViewHmr()` plugin, wired into `vite.config.ts` from the versioned
-`@statebloom/vite-hmr` package — see that package's own README for the implementation and the install
+default (the `statebloom()` plugin, wired into `vite.config.ts` from the versioned
+`@statebloom/vite-plugin` package — see that package's own README for the implementation and the install
 path for adding it to an existing, non-scaffolded Vite app). Edit a component and save, and it
 updates **in place** — the counter keeps its count, no full page reload, no lost app state. This is
 dev-only: `npm run build` (production) includes none of the HMR machinery.
@@ -246,7 +246,7 @@ the StateBloom repository): with the dev server running in headless Chromium, th
 to 2, `src/hello-counter.ts`'s template text is edited on disk, and the test requires a Vite `update`
 (no `full-reload`, no page load), the edited text on screen with the count still 2, and the next click
 counting on from it. The other bullets below (state derivation, props, the full-reload fallbacks)
-are covered by `@statebloom/view`'s and `@statebloom/vite-hmr`'s own tests; that browser check does
+are covered by `@statebloom/view`'s and `@statebloom/vite-plugin`'s own tests; that browser check does
 not cover them.
 
 Because a defined custom-element constructor can't be replaced, HMR swaps the _implementation behind

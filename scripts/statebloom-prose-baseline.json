@@ -100,7 +100,7 @@
       "per1000": 0.83,
       "patterns": 0
     },
-    "packages/vite-hmr/README.md": {
+    "packages/vite-plugin/README.md": {
       "emDashes": 12,
       "per1000": 14.62,
       "patterns": 0

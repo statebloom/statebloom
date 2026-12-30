@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { statebloomDefineViewHmr } from './vite-statebloom-hmr.js';
+import { statebloom } from './vite-statebloom-hmr.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const templateSrc = path.resolve(here, '../../create-statebloom/template/src');
@@ -71,7 +71,7 @@ function makeApp(parents = ''): string {
   // What the plugin imports into a component module.
   writeFileSync(
     path.join(app, 'node_modules/@statebloom/view/dev.js'),
-    'export const installDefineViewHotReload=()=>{};export const acceptDefineViewHotReload=()=>{};'
+    'export const installDefineViewHmr=()=>{};export const acceptDefineViewHmr=()=>{};'
   );
   return app;
 }
@@ -102,7 +102,7 @@ async function editAndCollect(
       hmr: { port: 24_811 + Math.floor(Math.random() * 500) },
     },
     optimizeDeps: { noDiscovery: true },
-    plugins: [statebloomDefineViewHmr()],
+    plugins: [statebloom()],
   });
   const sent: string[] = [];
   const hot = server.environments.client.hot;
@@ -124,7 +124,7 @@ async function editAndCollect(
   return sent;
 }
 
-describe('statebloomDefineViewHmr() against the scaffold, real Vite HMR', () => {
+describe('statebloom() against the scaffold, real Vite HMR', () => {
   it('editing the scaffold hello-counter.ts sends a hot update, not a full-reload', async () => {
     const sent = await editAndCollect('hello-counter.ts');
     expect(sent).toContain('update');
@@ -218,7 +218,7 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
       configFile: false,
       logLevel: 'silent',
       server: { middlewareMode: true, hmr: false },
-      plugins: [statebloomDefineViewHmr()],
+      plugins: [statebloom()],
     });
     try {
       await expect
@@ -237,7 +237,7 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
       logLevel: 'silent',
       server: { middlewareMode: true, hmr: false },
       optimizeDeps: { noDiscovery: true },
-      plugins: [statebloomDefineViewHmr()],
+      plugins: [statebloom()],
     });
     try {
       const accepting: Record<string, boolean | undefined> = {};
@@ -271,7 +271,7 @@ export const X = defineView({ tag: 'x-c', state: () => ({}), template: () => htm
         logLevel: 'silent',
         server: { middlewareMode: true, hmr: false, fs: { allow: [app] } },
         optimizeDeps: { noDiscovery: true },
-        plugins: [statebloomDefineViewHmr()],
+        plugins: [statebloom()],
       });
       try {
         const wrapped: boolean[] = [];
@@ -296,7 +296,7 @@ export const X = defineView({ tag: 'x-c', state: () => ({}), template: () => htm
       logLevel: 'silent',
       server: { middlewareMode: true, hmr: false },
       optimizeDeps: { noDiscovery: true },
-      plugins: [statebloomDefineViewHmr()],
+      plugins: [statebloom()],
     });
     try {
       writeFileSync(

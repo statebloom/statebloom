@@ -53,7 +53,7 @@ import { resolveViewDefinition } from './define-view-definition.js';
 // Dev-only, like the check above.
 import { assertFormAssociation } from './define-view-form-check.js';
 import { createDefinedViewClass, reservedViewInputNames } from './define-view-element.js';
-import { viewHotReload } from './define-view-hot-steps.js';
+import { viewHmr } from './define-view-hot-steps.js';
 import { installInputPrototypeAccessors } from './define-view-inputs.js';
 import type {
   DefinedViewConstructor,
@@ -71,21 +71,18 @@ import type {
 } from './define-view-types.js';
 
 export { DefineViewFlushLoopError, DefineViewInvalidAttributeError } from './define-view-errors.js';
-export {
-  setDefineViewHotReloadHook,
-  setDefineViewInstrumentationHook,
-} from './define-view-hooks.js';
+export { setDefineViewHmrHook, setDefineViewInstrumentationHook } from './define-view-hooks.js';
 export type {
   DefinedViewConstructor,
   DefinedViewElement,
   DefineViewHost,
-  DefineViewHotReloadDecision,
-  DefineViewHotReloadHook,
-  DefineViewHotReloadRegistration,
+  DefineViewHmrDecision,
+  DefineViewHmrHook,
+  DefineViewHmrRegistration,
   DefineViewInstrumentationTarget,
   DefineViewOptions,
   ElementOf,
-  HotReloadInstanceControls,
+  HmrInstanceControls,
   InputAccessors,
   InlinePropContext,
   InputDescriptor,
@@ -252,9 +249,9 @@ export function defineView<
     // hot update, not a registration collision: the hook swaps the live implementation behind the
     // stable class (which the platform forbids re-registering), and that stable class is returned
     // instead of registering this one (`registerHotDefinition` in `define-view-hot-steps.ts`). A
-    // first-seen tag falls through to the normal `defineElement` path below. `viewHotReload` is
+    // first-seen tag falls through to the normal `defineElement` path below. `viewHmr` is
     // `undefined` in a production build, which compiles this step out.
-    const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);
+    const hotClass = viewHmr?.define(options.tag, definition, DefinedView);
     if (hotClass !== undefined)
       return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
     // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already

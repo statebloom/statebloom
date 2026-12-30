@@ -3,7 +3,7 @@
 // `mount*` controller, no options setter.
 //
 // The `defineView` call sits at the top level of the module, so importing this file registers
-// `<sb-hello-counter>`, and `@statebloom/vite-hmr` makes the module its own HMR boundary: an edit
+// `<sb-hello-counter>`, and `@statebloom/vite-plugin` makes the module its own HMR boundary: an edit
 // re-runs the call, which hot-swaps the template in place. Keep `defineView` at top level in your own
 // components for the same reason; a call inside a function gets no automatic hot reload.
 import { defineView, html, signal } from '@statebloom/view';

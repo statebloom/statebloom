@@ -186,10 +186,16 @@ short form.
   that tests share is `*.test.support.ts`. CONTRIBUTING.md says which aspects choose the environment.
 - **A library** is `@statebloom/<name>`: `@statebloom/router`. Only `create-statebloom` has no scope, because
   `npm create statebloom` looks for that name.
+- **The Vite plugin** is `@statebloom/vite-plugin`, since Vite asks for `vite-plugin-` in the name of a Vite-only
+  plugin. Its one factory has the name of the framework, `statebloom()`, so later Vite work joins it without a
+  second package. A plugin it returns is named `statebloom:<what>`: `statebloom:define-view-hmr` (#842). The
+  exports of `@statebloom/view/dev` that the plugin writes into modules say `Hmr` as it does
+  (`installDefineViewHmr`), and prose may say "hot reloading".
 - **A command** is `statebloom-<topic>`: `statebloom-help`. All commands of a project share one directory, so
   each has the brand.
 - **A subpath that is a module** has no file extension: `@statebloom/view/overlays`. The extension would
-  promise a file, and `exports` promises a module. A stylesheet or a JSON file keeps its extension
+  promise a file, and `exports` promises a module. The oxlint config is
+  `@statebloom/lint-preset/oxlint` (#843). A stylesheet or a JSON file keeps its extension
   (`@statebloom/ui/tokens.css`), because the bundler and the reader both go by it.
 - **A script of the repository** is `check:*`, `gen:*`, `test:*` or `bench:*`: `check:component-names`. A flag is
   kebab-case, as npm's and pnpm's are, and `--write` writes what the script otherwise compares.

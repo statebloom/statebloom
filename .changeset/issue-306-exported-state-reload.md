@@ -1,5 +1,5 @@
 ---
-'@statebloom/vite-hmr': minor
+'@statebloom/vite-plugin': minor
 'create-statebloom': patch
 ---
 

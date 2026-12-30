@@ -178,7 +178,7 @@ both defaults and the override.
 Without a plugin, nothing accepts a hot update for a module that registers an element, so Vite reloads
 the page. The new page starts with an empty registry, and no collision occurs.
 
-State-preserving hot reload is an opt-in for `defineView`. `@statebloom/vite-hmr` provides it, and the
+State-preserving hot reload is an opt-in for `defineView`. `@statebloom/vite-plugin` provides it, and the
 `create-statebloom` template enables it. It has to avoid the collision path, because a registered
 class cannot be replaced and re-running the module creates a new one:
 
@@ -187,7 +187,7 @@ class cannot be replaced and re-running the module creates a new one:
   and re-renders the live instances in place, keeping compatible state. `defineElement` is not called.
   A changed `schedule` or `devtools.redact` takes effect with the swap, and a changed `properties`
   default for elements created after it: live ones keep their value.
-- **Opt-in.** The swap happens only after `installDefineViewHotReload()` runs, which the plugin injects
+- **Opt-in.** The swap happens only after `installDefineViewHmr()` runs, which the plugin injects
   in the dev server. Without it, a repeated `defineView` with one tag throws as described above. With
   it, a repeated tag is read as an edit of the same component, including when two components have
   picked the same tag by mistake. That is the tradeoff of turning it on.

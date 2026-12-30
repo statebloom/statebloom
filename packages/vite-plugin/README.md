@@ -1,6 +1,6 @@
-# @statebloom/vite-hmr
+# @statebloom/vite-plugin
 
-`@statebloom/vite-hmr` is the Vite plugin that hot-reloads StateBloom views without losing state.
+`@statebloom/vite-plugin` is the Vite plugin that hot-reloads StateBloom views without losing state.
 
 The Vite plugin behind state-preserving, custom-element-aware HMR for `defineView` components,
 shipped as a versioned, installable package.
@@ -19,7 +19,7 @@ app" section below is for adding it to a Vite project that wasn't scaffolded wit
 This package's own code never imports `@statebloom/view`. `import.meta.hot.accept` is per-module and
 must live in the **consumer's** module (the one calling `defineView`), never inside
 `@statebloom/view` itself — so the plugin's `transform` hook injects two lines of code that
-**reference** `@statebloom/view/dev`'s exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`)
+**reference** `@statebloom/view/dev`'s exports (`installDefineViewHmr`, `acceptDefineViewHmr`)
 as string literals into the consumer's own module source, rather than importing them here. That
 string-literal indirection is exactly why version drift between this plugin and the installed
 `@statebloom/view` needs an active compatibility check — see "Protocol compatibility" below.
@@ -27,16 +27,16 @@ string-literal indirection is exactly why version drift between this plugin and 
 ## Installing in an existing Vite app
 
 ```bash
-npm install --save-dev @statebloom/vite-hmr
+npm install --save-dev @statebloom/vite-plugin
 ```
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
-import { statebloomDefineViewHmr } from '@statebloom/vite-hmr';
+import { statebloom } from '@statebloom/vite-plugin';
 
 export default defineConfig({
-  plugins: [statebloomDefineViewHmr()],
+  plugins: [statebloom()],
 });
 ```
 
@@ -111,14 +111,14 @@ the intent log is redacted as in the inspector. A production build has neither t
 
 ## Protocol compatibility
 
-`installDefineViewHotReload`/`acceptDefineViewHotReload` are a `@statebloom/view/dev` implementation
+`installDefineViewHmr`/`acceptDefineViewHmr` are a `@statebloom/view/dev` implementation
 detail this plugin's injected code assumes exists with a specific shape. Two independent signals
 guard against a version mismatch:
 
 1. **`package.json`'s `peerDependencies["@statebloom/view"]`** — the passive, versioned signal most
    package managers surface as an install-time warning on a mismatch. It is the one place the
    compatible range is written down.
-2. **An active runtime check.** `statebloomDefineViewHmr()`'s `configResolved` hook resolves the
+2. **An active runtime check.** `statebloom()`'s `configResolved` hook resolves the
    consuming project's actually-installed `@statebloom/view` (walking `node_modules` from the Vite
    project root, the same way Node's own module resolution would) and checks its version against that
    same range, read from this package's own `package.json` at run time. The range may be `^x.y.z`,
@@ -136,7 +136,7 @@ general plugin/runtime negotiation protocol.
 `apply: 'serve'` means Vite only invokes this plugin's `transform` hook in the dev server — a
 production `vite build` never calls it, so the built output contains no `import.meta.hot` and no
 install-hook call. This is asserted directly
-(`statebloomDefineViewHmr()`'s returned `Plugin` object has `apply === 'serve'`, tested in
+(`statebloom()`'s returned `Plugin` object has `apply === 'serve'`, tested in
 `src/vite-statebloom-hmr.test.ts`) and proven end-to-end by `scripts/create-statebloom-smoke.mjs`, which
 greps a real scaffolded project's production build output for the plugin's injection marker and
 asserts zero matches.
@@ -150,7 +150,7 @@ this for esbuild and Vite production builds.
 ## What this package does not own
 
 The actual compatible-swap / incompatible-fallback / syntax-recovery **semantics** — what happens
-when a hot update reaches `@statebloom/view` — are `applyDefineViewHotUpdate`'s contract in
+when a hot update reaches `@statebloom/view` — are `applyDefineViewHmrUpdate`'s contract in
 `packages/view/src/define-view-hmr.ts`, fully covered by that package's own
 `define-view-hmr.test.ts`. This package's own tests cover only what is its own: the
 string-transform correctness (which modules get wrapped, injection ordering, idempotency, multiple
@@ -163,7 +163,7 @@ Vite `update` (no `full-reload`), the edited markup, and the count kept from bef
 ## Testing this package
 
 ```bash
-cd packages/vite-hmr
+cd packages/vite-plugin
 pnpm run build   # tsc — also type-checks the test files (this package's own build is plain tsc, not tsc -b)
 pnpm run test    # vitest
 ```

@@ -399,7 +399,7 @@ controller, for example `new AnchorController(host, {...})`, and the whole primi
 controller that needs to react to a render uses `hostUpdated` instead.
 
 The two dev-only seams, HMR and the instrumentation target, are reached through bindings
-(`viewHotReload` in `define-view-hot-steps.ts`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
+(`viewHmr` in `define-view-hot-steps.ts`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
 `process.env.NODE_ENV !== 'production'` branch. A `hook !== null` check alone is insufficient: a hook
 slot is a `let` binding its setter writes, and a bundler cannot prove a `let` stays `null`, so a
 null check keeps everything behind it in the bundle. Folding the branch is what removes the seam's

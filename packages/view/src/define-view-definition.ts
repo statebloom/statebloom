@@ -46,7 +46,7 @@ export interface ViewDefinition<
    * The mutable indirection the HMR seam swaps. In production this is only ever `options`: its one
    * writer is the HMR registration's `applyOptions` (`registerHotDefinition` in
    * `define-view-element.ts`), which a production build compiles out with the rest of the HMR steps
-   * (see `viewHotReload`), so `activeOptions.state`/`.template` reads are equivalent to reading
+   * (see `viewHmr`), so `activeOptions.state`/`.template` reads are equivalent to reading
    * `options` directly.
    */
   activeOptions: DefineViewOptions<S, P, R, E, C>;

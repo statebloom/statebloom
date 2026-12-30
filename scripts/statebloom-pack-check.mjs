@@ -560,7 +560,7 @@ import { defineInput, INPUT_DEFAULT_TAG } from '@statebloom/ui';
 import { parsePath } from '@statebloom/router';
 import { installStatebloomDevtools, InspectorElement } from '@statebloom/devtools';
 import { freshTag, settle } from '@statebloom/testing';
-import { injectDefineViewHmr, statebloomDefineViewHmr } from '@statebloom/vite-hmr';
+import { injectDefineViewHmr, statebloom } from '@statebloom/vite-plugin';
 import lintPreset from 'statebloom-lint-preset/oxlint/preset.js';
 
 const s = signal(1);
@@ -599,9 +599,9 @@ if (typeof freshTag !== 'function' || typeof settle !== 'function') {
     \`@statebloom/testing exported {freshTag: \${typeof freshTag}, settle: \${typeof settle}}, expected functions\`
   );
 }
-if (typeof statebloomDefineViewHmr !== 'function' || typeof injectDefineViewHmr !== 'function') {
+if (typeof statebloom !== 'function' || typeof injectDefineViewHmr !== 'function') {
   throw new Error(
-    \`@statebloom/vite-hmr exported {statebloomDefineViewHmr: \${typeof statebloomDefineViewHmr}, \` +
+    \`@statebloom/vite-plugin exported {statebloom: \${typeof statebloom}, \` +
       \`injectDefineViewHmr: \${typeof injectDefineViewHmr}}, expected both to be functions\`
   );
 }
@@ -617,7 +617,7 @@ console.log(
   \`[smoke] @statebloom/ui defineInput/INPUT_DEFAULT_TAG -> \${typeof defineInput}/\${INPUT_DEFAULT_TAG}\`
 );
 console.log(\`[smoke] @statebloom/router parsePath -> \${parsed.pathname}\`);
-console.log('[smoke] @statebloom/devtools, @statebloom/testing, @statebloom/vite-hmr -> functions');
+console.log('[smoke] @statebloom/devtools, @statebloom/testing, @statebloom/vite-plugin -> functions');
 console.log('[smoke] statebloom-lint-preset/oxlint/preset.js -> rules');
 `;
   await writeFile(join(projectDir, 'smoke.mjs'), smokeSource, 'utf8');

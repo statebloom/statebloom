@@ -304,7 +304,7 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
   </p>
   <p>
     <code>@statebloom/ui</code>, <code>@statebloom/router</code>, <code>@statebloom/devtools</code> and
-    <code>@statebloom/vite-hmr</code> declare <code>@statebloom/view</code> as a peer dependency, so
+    <code>@statebloom/vite-plugin</code> declare <code>@statebloom/view</code> as a peer dependency, so
     your app installs it once and the package manager reports a version outside the peer range at
     install time. In development builds, when a second copy loads on the same page, StateBloom logs one
     warning naming both versions. The warning is absent from production bundles.

@@ -9,7 +9,7 @@
       "@statebloom/ui",
       "@statebloom/router",
       "@statebloom/devtools",
-      "@statebloom/vite-hmr",
+      "@statebloom/vite-plugin",
       "@statebloom/template-check"
     ]
   ],

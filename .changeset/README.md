@@ -22,7 +22,7 @@ A change to `view`, to a package the `create-statebloom` templates name, or to w
 depends on also names `create-statebloom` here or in another pending changeset
 (`pnpm run check:starter-release`).
 
-`view`, `ui`, `router`, `devtools`, `vite-hmr` and `template-check` are a `linked` group: a `minor` of
+`view`, `ui`, `router`, `devtools`, `vite-plugin` and `template-check` are a `linked` group: a `minor` of
 `view` gives the other five a minor as well, because their peer range on `view` moves. When their
 versions differ, since one of the five had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
 

@@ -5,7 +5,7 @@
 //
 // This is a versioned, `tsc`-built package, part of this package's own typecheck/build, and is
 // consumed by both `create-statebloom`'s scaffold (`vite.config.ts` imports
-// `statebloomDefineViewHmr` from `@statebloom/vite-hmr`) and any existing Vite app that installs it
+// `statebloom` from `@statebloom/vite-plugin`) and any existing Vite app that installs it
 // directly (see the package README's "Installing in an existing Vite app" section).
 //
 // `apply: 'serve'` means the plugin runs only in the dev server. A production `vite build` never
@@ -32,8 +32,8 @@ const INSTALL_MARKER = '__statebloomInstallHmr';
 // It is one line without a newline, so every line of the module keeps its number in stack traces and
 // breakpoints.
 const HEADER =
-  `import { installDefineViewHotReload as ${INSTALL_MARKER}, ` +
-  `acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev'; ` +
+  `import { installDefineViewHmr as ${INSTALL_MARKER}, ` +
+  `acceptDefineViewHmr as __statebloomAcceptHmr } from '@statebloom/view/dev'; ` +
   // Runs before the module body's `defineView(...)` calls (ESM imports hoist above it), so the runtime
   // hook is installed in time for the first definition to register and its instances to track.
   `${INSTALL_MARKER}(); `;
@@ -126,7 +126,7 @@ export function injectDefineViewHmr(code: string, id: string, projectDir?: strin
  * `@statebloom/view` and throws an actionable diagnostic if it is missing or version-incompatible
  * before any module transform runs, so detection does not wait for the first hot edit.
  */
-export function statebloomDefineViewHmr(): Plugin {
+export function statebloom(): Plugin {
   /** Component modules that export module-scope state, by module id, with the exported names. */
   const stateful = new Map<string, readonly string[]>();
   let projectDir: string | undefined;
@@ -150,7 +150,7 @@ export function statebloomDefineViewHmr(): Plugin {
   };
 
   return {
-    name: 'statebloom-defineview-hmr',
+    name: 'statebloom:define-view-hmr',
     apply: 'serve',
     enforce: 'post',
     // Vite looks for dependencies in the source as it is written, where this import does not show. It

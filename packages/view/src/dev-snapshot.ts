@@ -119,7 +119,7 @@ function graph(name: string | undefined): DevSnapshotNode[] {
  * production build has no signal graph and measures no renders.
  *
  * The renders are measured from `installStatebloomDevtools()` or {@link installRuntimeProfiler} on. In a page of a
- * Vite dev server with the plugin of `@statebloom/vite-hmr`, a tool that evaluates code calls it like this:
+ * Vite dev server with the plugin of `@statebloom/vite-plugin`, a tool that evaluates code calls it like this:
  *
  * ```ts
  * const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');

@@ -1,14 +1,14 @@
 // Real Vite HMR does not run here (see vite-hmr-boundary.test.ts for that), so this tests the
 // plugin's pure transform (`injectDefineViewHmr`) — which module sources get the
 // `import.meta.hot.accept` + install wiring injected, and which are left untouched — and the
-// `statebloomDefineViewHmr()` plugin object's shape (dev-only, no production escape hatch).
+// `statebloom()` plugin object's shape (dev-only, no production escape hatch).
 //
 // What this suite does not prove: the actual compatible-swap / incompatible-fallback /
-// syntax-recovery semantics — those are `applyDefineViewHotUpdate`'s contract, covered by
+// syntax-recovery semantics — those are `applyDefineViewHmrUpdate`'s contract, covered by
 // `packages/view/src/define-view-hmr.test.ts`. Duplicating that here would test the same logic
 // twice through two different seams for no added confidence.
 import { describe, expect, it } from 'vitest';
-import { statebloomDefineViewHmr, injectDefineViewHmr } from './vite-statebloom-hmr.js';
+import { statebloom, injectDefineViewHmr } from './vite-statebloom-hmr.js';
 
 const DEFINEVIEW_MODULE = `import { defineView, html, signal } from '@statebloom/view';
 defineView({ tag: 'my-widget', state: () => ({ n: signal(0) }), template: ({ n }) => html\`\${n()}\` });`;
@@ -19,7 +19,7 @@ describe('injectDefineViewHmr', () => {
     expect(out).not.toBeNull();
     // Install runs before the module body (the runtime hook must be set before the defineView call).
     expect(out).toContain(
-      "import { installDefineViewHotReload as __statebloomInstallHmr, acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev';"
+      "import { installDefineViewHmr as __statebloomInstallHmr, acceptDefineViewHmr as __statebloomAcceptHmr } from '@statebloom/view/dev';"
     );
     expect(out).toContain('__statebloomInstallHmr();');
     // Accept handler is appended, and it must be below the original defineView call.
@@ -113,15 +113,15 @@ defineView({ tag: 'widget-b', state: () => ({}), template: () => html\`b\` });`;
   });
 });
 
-describe('statebloomDefineViewHmr', () => {
+describe('statebloom', () => {
   it('returns a dev-only plugin with no production apply and a stable name', () => {
-    const plugin = statebloomDefineViewHmr();
+    const plugin = statebloom();
     // `apply: 'serve'` is the whole production-safety argument — a `vite build` never invokes
     // this plugin's transform, so no HMR/mutable-registration code reaches a production bundle. See
     // scripts/create-statebloom-smoke.mjs for the complementary end-to-end proof (grepping real built
     // output for the injected marker string).
     expect(plugin.apply).toBe('serve');
-    expect(plugin.name).toBe('statebloom-defineview-hmr');
+    expect(plugin.name).toBe('statebloom:define-view-hmr');
     expect(plugin.enforce).toBe('post');
     expect(typeof plugin.transform).toBe('function');
     expect(typeof plugin.configResolved).toBe('function');

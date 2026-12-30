@@ -70,7 +70,7 @@ const PACKAGES = [
   'ui',
   'testing',
   'devtools',
-  'vite-hmr',
+  'vite-plugin',
 ];
 
 // The packages whose tarball carries API.md (their `package.json` `files` lists it, and
@@ -91,7 +91,7 @@ const SUBPATHS = {
     { entryRelative: 'src/async.ts', slug: 'async', summary: 'Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.' },
     { entryRelative: 'src/controllers.ts', slug: 'controllers', summary: 'The Reactive Controller protocol: `ReactiveController`, `ReactiveControllerHost`, `MountHost`, its `MountHostFlushLoopError` and `RovingTabindexController`.' },
     { entryRelative: 'src/animation-controller.ts', slug: 'animation', summary: 'Springs, tweens and gestures: `AnimationController`, `springTransition` and their types. Loads `motion`.' },
-    { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.' },
+    { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-plugin` use it.' },
     { entryRelative: 'src/pre-upgrade.ts', slug: 'pre-upgrade', summary: '`preUpgradeCss`, which writes the stylesheet for the time before the elements are defined, under a tag prefix of your own.' },
     { entryRelative: 'src/signals-entry.ts', slug: 'signals', summary: 'The whole reactivity core without the renderer: `signal`/`computed`/`effect`/`batch`/`untrack`, the inspection functions and `keyedMap`.' },
     { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement`, `declaredOptions` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry. For an element written by hand, `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `iconClass` and the `MOTION_*` timing tokens.' },

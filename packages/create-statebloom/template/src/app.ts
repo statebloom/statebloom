@@ -11,7 +11,7 @@
 //
 // Each component is a top-level `const X = defineView({ tag: ... })`, so importing its module
 // registers it (the two imports below), `ElementOf<typeof X>` gives its element type, and
-// `@statebloom/vite-hmr` makes the module its own hot-reload boundary. To add a component, create a
+// `@statebloom/vite-plugin` makes the module its own hot-reload boundary. To add a component, create a
 // module like hello-counter.ts and import it here; nothing else needs editing.
 //
 // src/app.test.ts checks that `<sb-todo-view>` renders the store. The docs site's Data store

@@ -1477,7 +1477,7 @@ A schema-driven form is a _composer of primitives_, the same category as `openDi
 - **Do NOT resolve this with an injected renderer.** Every `configure*`/`set*` seam in
   `@statebloom/view` injects application **policy** (`provideMessages`, `configureTagPrefix`) or
   **observability** (`setMountHostProfilerHook`, `setDefineViewInstrumentationHook`,
-  `setDefineViewHotReloadHook`, `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
+  `setDefineViewHmrHook`, `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
   category that routes a `@statebloom/ui` element into `@statebloom/view` at runtime; the dependency
   edge the layering rule forbids, merely deferred to call time, and invisible to the module graph that
   is supposed to enforce it.

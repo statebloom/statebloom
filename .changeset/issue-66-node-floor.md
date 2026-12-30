@@ -8,7 +8,7 @@
 '@statebloom/testing': minor
 '@statebloom/ui': minor
 '@statebloom/view': minor
-'@statebloom/vite-hmr': minor
+'@statebloom/vite-plugin': minor
 'create-statebloom': minor
 'statebloom-lint-preset': minor
 ---

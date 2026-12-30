@@ -5,14 +5,14 @@ import { cleanup, freshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
 import { defineView } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 
 afterEach(() => {
   cleanup();
-  uninstallDefineViewHotReload();
+  uninstallDefineViewHmr();
 });
 
 const template = (_state: object, { caption }: { caption: () => string }) =>
@@ -20,10 +20,10 @@ const template = (_state: object, { caption }: { caption: () => string }) =>
 
 describe('HMR after editing a prop declaration without renaming the prop', () => {
   it('a changed default forces a reload', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     const tag = freshTag('sb-zz-hmr-default');
     defineView({ tag, props: { caption: 'Draft' }, state: () => ({}), template });
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       props: { caption: 'Published' },
       state: () => ({}),
@@ -33,7 +33,7 @@ describe('HMR after editing a prop declaration without renaming the prop', () =>
   });
 
   it('a changed attribute name forces a reload', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     const tag = freshTag('sb-zz-hmr-attr');
     defineView({
       tag,
@@ -41,7 +41,7 @@ describe('HMR after editing a prop declaration without renaming the prop', () =>
       state: () => ({}),
       template,
     });
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       props: { caption: { default: '', attribute: 'new-caption' } },
       state: () => ({}),
@@ -51,12 +51,12 @@ describe('HMR after editing a prop declaration without renaming the prop', () =>
   });
 
   it('re-spelling a bare default as a declaration still swaps', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     const tag = freshTag('sb-zz-hmr-same');
     defineView({ tag, props: { caption: 'Draft' }, state: () => ({}), template });
     const el = document.createElement(tag);
     mountElement(el, { parent: document.body });
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       props: { caption: { default: 'Draft' } },
       state: () => ({}),

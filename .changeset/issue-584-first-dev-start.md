@@ -1,5 +1,5 @@
 ---
-'@statebloom/vite-hmr': patch
+'@statebloom/vite-plugin': patch
 ---
 
 Fixed: the first start of the dev server reloaded the page once and could log "Failed to fetch dynamically

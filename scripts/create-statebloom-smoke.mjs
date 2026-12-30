@@ -261,17 +261,17 @@ async function hmrBrowserCheck(projectDir, url) {
 
 /**
  * Grep the scaffolded project's production build output for the HMR plugin's injection markers.
- * `apply: 'serve'` is the mechanism @statebloom/vite-hmr relies on to keep HMR out of production
+ * `apply: 'serve'` is the mechanism @statebloom/vite-plugin relies on to keep HMR out of production
  * (the plugin's `transform` hook never runs during `vite build`); this is the end-to-end proof of
- * that against the built artifact, complementing @statebloom/vite-hmr's own unit assertion on the
- * returned `Plugin` object's `apply` field (`packages/vite-hmr/src/vite-statebloom-hmr.test.ts`).
+ * that against the built artifact, complementing @statebloom/vite-plugin's own unit assertion on the
+ * returned `Plugin` object's `apply` field (`packages/vite-plugin/src/vite-statebloom-hmr.test.ts`).
  */
 async function verifyProductionBuildHasNoHmr(projectDir) {
   const distDir = join(projectDir, 'dist');
   const markers = [
     '__statebloomInstallHmr',
-    'acceptDefineViewHotReload',
-    'installDefineViewHotReload',
+    'acceptDefineViewHmr',
+    'installDefineViewHmr',
     'statebloom:dev-snapshot',
   ];
   const offenders = [];

@@ -1,7 +1,7 @@
 ---
 '@statebloom/view': patch
 '@statebloom/devtools': patch
-'@statebloom/vite-hmr': patch
+'@statebloom/vite-plugin': patch
 ---
 
 The READMEs and doc comments name the renamed `@statebloom/view` test files. The package's component

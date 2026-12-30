@@ -696,7 +696,7 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
-  packages/vite-hmr:
+  packages/vite-plugin:
     dependencies:
       '@statebloom/view':
         specifier: workspace:^0.1.0

@@ -47,7 +47,7 @@ async function makeManifest(peerRange: string | null): Promise<string> {
   await writeFile(
     manifestPath,
     JSON.stringify({
-      name: '@statebloom/vite-hmr',
+      name: '@statebloom/vite-plugin',
       peerDependencies: peerRange === null ? { vite: '^8.3.7' } : { '@statebloom/view': peerRange },
     }),
     'utf8'

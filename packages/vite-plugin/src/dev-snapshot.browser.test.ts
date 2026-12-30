@@ -15,7 +15,7 @@ import path from 'node:path';
 import { chromium, type Browser } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { statebloomDefineViewHmr } from './vite-statebloom-hmr.js';
+import { statebloom } from './vite-statebloom-hmr.js';
 
 const VIEW = path.resolve(import.meta.dirname, '../../view');
 const COUNTER = `import { defineView, html, signal } from '@statebloom/view';
@@ -82,7 +82,7 @@ describe.each(['installed', 'linked'])('with an %s @statebloom/view', (kind) => 
       base: '/base/',
       configFile: false,
       logLevel: 'silent',
-      plugins: [statebloomDefineViewHmr()],
+      plugins: [statebloom()],
       root: app,
       server: { fs: { allow: [app, path.resolve(VIEW, '../..')] }, host: '127.0.0.1', port: 0 },
     });
