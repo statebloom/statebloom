@@ -18,10 +18,10 @@ export interface SubmittedWrite<Change = unknown> {
 
 /** What a server says to a write: the `ServerResult` of `@statebloom/store`. */
 export type SubmitAnswer<V = unknown> =
-  | { readonly rebaseSiblings: boolean; readonly serverRevision: number; readonly type: 'ack' }
-  | { readonly type: 'reject' }
-  | { readonly serverRevision: number; readonly serverValue: V; readonly type: 'conflict' }
-  | { readonly rateLimited?: true; readonly retryAfterMs: number; readonly type: 'retry' };
+  | { readonly kind: 'ack'; readonly rebaseSiblings: boolean; readonly serverRevision: number }
+  | { readonly kind: 'reject' }
+  | { readonly kind: 'conflict'; readonly serverRevision: number; readonly serverValue: V }
+  | { readonly kind: 'retry'; readonly rateLimited?: true; readonly retryAfterMs: number };
 
 /** One change of a sync batch: the `RowChange` of `@statebloom/store`. */
 export type SyncedChange =

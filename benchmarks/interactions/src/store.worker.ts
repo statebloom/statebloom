@@ -50,7 +50,7 @@ const createCore = createStoreCore<{ title: string }, 'notes'>({
   schema,
   submit: () => ({
     submit: async (intent) => ({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: intent.expectedRevision + 1,
       rebaseSiblings: true,
     }),

@@ -20,7 +20,7 @@ const rowsOf = (...ids: string[]): Row[] => ids.map((id) => ({ id, title: `Task 
 const FIVE = rowsOf('a', 'b', 'c', 'd', 'e');
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -198,7 +198,7 @@ describe('VirtualList keymap: preview key', () => {
   it('keeps its row while the window scrolls away, and reports a row delivered later', () => {
     const { calls, list } = mountPreview();
     const page = (start: number, rows: Row[]): ProjectionDelta<Row> => ({
-      type: 'reset',
+      kind: 'reset',
       result: { rows, start, count: 100 },
     });
     list.apply(page(0, FIVE));

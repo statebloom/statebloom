@@ -32,9 +32,9 @@ const W1 = 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91';
 const W2 = 'd1b9123f-8a4e-4c32-8f66-1e7a3b5c9d02';
 const W3 = 'e2c0234a-9b5f-4d43-9a77-2f8b4c6d0e13';
 const W4 = 'f3d1345b-0c6a-4e54-8b88-3a9c5d7e1f24';
-const ACK: ServerResult<Note> = { type: 'ack', serverRevision: 2, rebaseSiblings: false };
-const REFUSE: ServerResult<Note> = { type: 'reject' };
-const RETRY: ServerResult<Note> = { type: 'retry', retryAfterMs: 1000 };
+const ACK: ServerResult<Note> = { kind: 'ack', serverRevision: 2, rebaseSiblings: false };
+const REFUSE: ServerResult<Note> = { kind: 'reject' };
+const RETRY: ServerResult<Note> = { kind: 'retry', retryAfterMs: 1000 };
 
 const note = (id: string) => ({
   id,
@@ -261,7 +261,7 @@ describe('StoreHandle sync state', () => {
     const conflict = (title: string, serverRevision: number): ServerResult<Note> => ({
       serverRevision,
       serverValue: { title },
-      type: 'conflict',
+      kind: 'conflict',
     });
     await store.emit(note(W1));
     verdicts.push(conflict('theirs', 5));

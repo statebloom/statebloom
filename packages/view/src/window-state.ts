@@ -18,7 +18,7 @@ export function applyDeltaToWindow<Row>(
   state: WindowState<Row>,
   delta: ProjectionDelta<Row>
 ): WindowState<Row> {
-  switch (delta.type) {
+  switch (delta.kind) {
     case 'reset':
       return {
         count: delta.result.count,

@@ -17,7 +17,7 @@ const OTHER = asEntityId('doc-2');
 const LIMITS = [undefined, 0, 1, 3];
 
 const ack = (serverRevision: number): ServerResult<Doc> => ({
-  type: 'ack',
+  kind: 'ack',
   serverRevision,
   rebaseSiblings: true,
 });
@@ -86,7 +86,7 @@ describe('an acknowledged step', () => {
     s.applyServerResult(s.update(DOC, { title: 'mine' }), ack(1));
     const refused = s.update(DOC, { status: 'open' });
     s.applyServerResult(refused, {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 1,
       serverValue: { title: 'theirs', status: 'done' },
     });
@@ -102,7 +102,7 @@ describe('an acknowledged step', () => {
     const s = store(undefined, true);
     const refused = s.update(DOC, { title: 'mine' });
     s.applyServerResult(refused, {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { title: 'theirs', status: 'done' },
     });
@@ -120,7 +120,7 @@ describe('a delete', () => {
     expect(s.project(DOC)).toBeUndefined();
     expect(newest(s)).toBeUndefined();
     expect(() => s.update(DOC, { title: 'x' })).toThrow('a row that is being deleted');
-    s.applyServerResult(refused, { type: 'reject' });
+    s.applyServerResult(refused, { kind: 'reject' });
     expect(s.log.rejects).toMatchObject([{ intentId: refused, op: 'delete' }]);
     expect(s.project(DOC)?.value.title).toBe('Draft');
     expect(newest(s)?.title).toBe('Draft');
@@ -168,7 +168,7 @@ describe('an edit queued behind a create', () => {
 
   it('goes with a refused create, and the limit holds again', () => {
     const { create, s } = createAndEdit(1);
-    s.applyServerResult(create, { type: 'reject' });
+    s.applyServerResult(create, { kind: 'reject' });
     expect(s.project(DOC)).toBeUndefined();
     expect(newest(s)).toBeUndefined();
     expect(s.stepCount()).toBeLessThanOrEqual(1);
@@ -281,11 +281,11 @@ describe('the newest step', () => {
     i: number
   ): void {
     if (act.kind === 'ack') s.applyServerResult(id, ack(Math.max(held + act.offset, 1)));
-    else if (act.kind === 'reject') s.applyServerResult(id, { type: 'reject' });
-    else if (act.kind === 'retry') s.applyServerResult(id, { type: 'retry', retryAfterMs: 0 });
+    else if (act.kind === 'reject') s.applyServerResult(id, { kind: 'reject' });
+    else if (act.kind === 'retry') s.applyServerResult(id, { kind: 'retry', retryAfterMs: 0 });
     else {
       s.applyServerResult(id, {
-        type: 'conflict',
+        kind: 'conflict',
         serverRevision: Math.max(held + act.offset, 1),
         serverValue: { title: `s${i}`, status: `s${i}` },
       });

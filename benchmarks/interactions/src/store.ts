@@ -38,9 +38,9 @@ interface NoteWindow {
 }
 
 function applied(shown: NoteWindow, delta: ProjectionDelta<Note>): NoteWindow {
-  if (delta.type === 'reset') return { count: delta.result.count, rows: delta.result.rows };
-  if (delta.type === 'window') return { ...shown, rows: delta.rows };
-  if (delta.type === 'count') return { ...shown, count: delta.count };
+  if (delta.kind === 'reset') return { count: delta.result.count, rows: delta.result.rows };
+  if (delta.kind === 'window') return { ...shown, rows: delta.rows };
+  if (delta.kind === 'count') return { ...shown, count: delta.count };
   const rows = [...shown.rows];
   for (const { pos, row } of delta.changes) if (row !== null) rows[pos] = row;
   return { count: delta.count, rows };

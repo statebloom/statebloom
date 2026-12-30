@@ -8,7 +8,7 @@ export function diffWindows<Row>(
   rowEq: (a: Row, b: Row) => boolean
 ): ProjectionDelta<Row> | null {
   if (!prev || prev.start !== next.start || prev.rows.length !== next.rows.length) {
-    return { type: 'reset', result: next };
+    return { kind: 'reset', result: next };
   }
   const changes: Array<{ pos: number; row: Row }> = [];
   for (let i = 0; i < next.rows.length; i++) {
@@ -19,5 +19,5 @@ export function diffWindows<Row>(
     }
   }
   if (changes.length === 0 && prev.count === next.count) return null;
-  return { type: 'patch', changes, count: next.count };
+  return { kind: 'patch', changes, count: next.count };
 }

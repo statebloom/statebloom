@@ -107,10 +107,10 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
 }
 
 function sendAnswer(res: ServerResponse, op: Write['op'], answer: Answer): void {
-  if (answer.type === 'accepted') {
+  if (answer.kind === 'accepted') {
     if (answer.revision === undefined) send(res, 204);
     else send(res, op === 'create' ? 201 : 200, { bookmark: { rev: answer.revision }, ok: true });
-  } else if (answer.type === 'conflict') {
+  } else if (answer.kind === 'conflict') {
     const head = { record: answer.current, rev: answer.revision };
     send(res, 409, { head, ok: false, reason: 'stale_revision' });
   } else {

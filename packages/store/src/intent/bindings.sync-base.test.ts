@@ -49,7 +49,7 @@ const taskOverlay: EntityOverlayDefinition<never> = {
 };
 
 const acks: IntentSubmitPort<Item> = {
-  submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+  submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
 };
 
 const upsert = (id: string, revision: number, title = 'synced'): RowChange => ({
@@ -284,7 +284,7 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
       schema: { entities: ENTITIES, sql: DDL },
       base: SEED,
       engine,
-      submit: { submit: async () => ({ type: 'retry', retryAfterMs: 60_000 }) },
+      submit: { submit: async () => ({ kind: 'retry', retryAfterMs: 60_000 }) },
       scheduleRetry: () => {},
       workspaceId: WS,
     });

@@ -47,7 +47,7 @@ function mount(options: Partial<Parameters<typeof createVirtualList<Task>>[0]> =
   show(TASKS);
 }
 const show = (rows: readonly Task[]): void =>
-  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, type: 'reset' });
+  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, kind: 'reset' });
 const rowOf = (rank: number): HTMLElement =>
   container.querySelector<HTMLElement>(`[data-rowindex="${rank}"]`)!;
 const frames = async (): Promise<void> => {
@@ -141,7 +141,7 @@ describe('under the same rows, after a scroll by less than a row, the list still
     await scrollTo(6);
     show(TASKS.map((row, i) => (i === 3 ? { ...row, title: 'Edited' } : row)));
     expect(rowOf(3).textContent).toContain('Edited');
-    list.apply({ changes: [{ pos: 4, row: task(4, 'Patched') }], count: 200, type: 'patch' });
+    list.apply({ changes: [{ pos: 4, row: task(4, 'Patched') }], count: 200, kind: 'patch' });
     expect(rowOf(4).textContent).toContain('Patched');
     expect(await scrollTo(12)).toEqual([]);
     expect(rowOf(4).textContent).toContain('Patched');
@@ -157,10 +157,10 @@ describe('under the same rows, after a scroll by less than a row, the list still
     const editor = container.querySelector('select')!;
     expect(document.activeElement).toBe(editor);
     expect(await scrollTo(12)).toEqual([]);
-    list.apply({ changes: [{ pos: 3, row: task(3, 'Edited') }], count: 200, type: 'patch' });
+    list.apply({ changes: [{ pos: 3, row: task(3, 'Edited') }], count: 200, kind: 'patch' });
     expect(rowOf(3).textContent).toContain('Edited');
     expect(document.activeElement).toBe(editor);
-    list.apply({ changes: [{ pos: 3, row: null }], count: 200, type: 'patch' });
+    list.apply({ changes: [{ pos: 3, row: null }], count: 200, kind: 'patch' });
     expect(list.editing).toBeNull();
     expect(document.activeElement).toBe(container);
     expect(onEditCommit).not.toHaveBeenCalled();

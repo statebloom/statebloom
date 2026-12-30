@@ -52,14 +52,14 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
 const patch = (
   changes: Array<{ pos: number; row: Row | null }>,
   count: number
-): ProjectionDelta<Row> => ({ type: 'patch', changes, count });
+): ProjectionDelta<Row> => ({ kind: 'patch', changes, count });
 
 const ariaSelected = (rank: number): string | null =>
   container.querySelector(`[data-rowindex="${rank}"]`)?.getAttribute('aria-selected') ?? null;
@@ -187,9 +187,9 @@ describe('VirtualList — multi-selection set (a11y)', () => {
     expect(ariaSelected(2)).toBe('true');
 
     // Window scrolls far away (row 2 leaves the DOM), then back: aria-selected must persist.
-    list.apply({ type: 'window', start: 500, rows: mkRows(500, 5) });
+    list.apply({ kind: 'window', start: 500, rows: mkRows(500, 5) });
     expect(container.querySelector('[data-rowindex="2"]')).toBeNull();
-    list.apply({ type: 'window', start: 0, rows: mkRows(0, 5) });
+    list.apply({ kind: 'window', start: 0, rows: mkRows(0, 5) });
 
     expect(list.selectedRanks).toEqual([2]);
     expect(ariaSelected(2)).toBe('true');
@@ -291,7 +291,7 @@ describe('VirtualList — data-* state-exposure contract (ADR-0008)', () => {
     expect(hasSelected(2)).toBe(true);
 
     // Window far away: the pooled host that showed rank 2 now shows an unselected far row.
-    list.apply({ type: 'window', start: 500, rows: mkRows(500, 5) });
+    list.apply({ kind: 'window', start: 500, rows: mkRows(500, 5) });
     expect(hasSelected(500)).toBe(false);
     expect(hasCursor(500)).toBe(false);
   });
@@ -488,7 +488,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     // The rest of the result streams in (e.g. the user scrolls): the selection did not change, so
     // the seam does not re-fire, and every rank is still selected.
     const before = calls.length;
-    list.apply({ type: 'window', start: 3, rows: mkRows(3, 3) });
+    list.apply({ kind: 'window', start: 3, rows: mkRows(3, 3) });
     expect(calls.length).toBe(before);
     expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4, 5]);
   });
@@ -515,7 +515,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
       },
     ]);
     // Rows 2 and 3 leave the window: they stay in `ids` and `ranks`, and `rows` has no gap for them.
-    list.apply({ type: 'window', start: 4, rows: mkRows(4, 2) });
+    list.apply({ kind: 'window', start: 4, rows: mkRows(4, 2) });
     expect(calls.splice(0)).toEqual([
       {
         ids: ['t2', 't3', 't4', 't5'],
@@ -555,7 +555,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
         rows: ['t2', 't4'],
       },
     ]);
-    list.apply({ type: 'window', start: 5, rows: mkRows(5, 3) });
+    list.apply({ kind: 'window', start: 5, rows: mkRows(5, 3) });
     expect(calls).toEqual([]); // loading rows is no change of a selection by rank
     list.toggleSelection(6);
     expect(calls.splice(0)).toEqual([
@@ -795,7 +795,7 @@ describe('VirtualList — the cursor and the range anchor after the result shrin
   });
 
   it.each<[string, VirtualListOptions<Row>['rowId'], ProjectionDelta<Row>, ProjectionDelta<Row>]>([
-    ['a count delta', rowId, reset(0, mkRows(0, 100), 100), { type: 'count', count: 10 }],
+    ['a count delta', rowId, reset(0, mkRows(0, 100), 100), { kind: 'count', count: 10 }],
     ['no rowId', undefined, reset(0, mkRows(0, 100), 100), reset(0, mkRows(0, 10), 10)],
     ['an unloaded cursor row', rowId, reset(0, mkRows(0, 20), 100), reset(0, mkRows(0, 10), 10)],
   ])('stay within the result with %s', async (_, id, before, after) => {

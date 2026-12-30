@@ -41,7 +41,7 @@ function conflictFrom(
   });
   log = submit(log, asIntentId('i1'));
   log = applyServerResult(log, asIntentId('i1'), {
-    type: 'conflict',
+    kind: 'conflict',
     serverRevision,
     serverValue,
   });
@@ -145,7 +145,7 @@ describe('listConflicts / hasConflict', () => {
     });
     log = submit(log, asIntentId('i1'));
     log = applyServerResult(log, asIntentId('i1'), {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 2,
       serverValue: { status: 'active', title: 'A' },
     });

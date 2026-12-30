@@ -50,7 +50,7 @@ const write = (
   createdAt: (createdAt += 1),
   ...more,
 });
-const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
+const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, kind: 'ack' };
 
 /** A store whose statements and transactions are counted, and whose answers the test gives. */
 async function setup() {
@@ -145,7 +145,7 @@ describe('the cost of a step', () => {
       sink.applyChanges('tasks', [row('a', 2)])
     );
     await send();
-    costs['a refusal'] = await cost(() => settle({ type: 'reject' }));
+    costs['a refusal'] = await cost(() => settle({ kind: 'reject' }));
     costs['a dismissal'] = await cost(() => c.acknowledgeReject(asIntentId('i3')));
 
     expect(costs).toEqual({
@@ -179,7 +179,7 @@ describe('the listener of the coordinator', () => {
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'emit', write: 'i1' }]);
     await send();
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'claim' }]);
-    await settle({ type: 'reject' });
+    await settle({ kind: 'reject' });
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'answer' }]);
     await c.acknowledgeReject(asIntentId('i1'));
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'dismiss' }]);

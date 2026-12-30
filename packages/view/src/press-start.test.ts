@@ -158,7 +158,7 @@ describe('the first press after a drag of selected text', () => {
       viewportHeight: 120,
     });
     const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-    table.apply({ result: { count: 3, rows, start: 0 }, type: 'reset' });
+    table.apply({ result: { count: 3, rows, start: 0 }, kind: 'reset' });
     await dragText($('#text'), $('#away'));
     const grid = $('[role="grid"]');
     const active = (): string | null | undefined =>

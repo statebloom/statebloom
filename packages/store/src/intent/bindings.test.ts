@@ -86,7 +86,7 @@ describe('toServerResult', () => {
   it('2xx with a readable revision -> ack that does not rebase', () => {
     const response: MutationResponse = { status: 200, body: { revision: 5 } };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 5,
       rebaseSiblings: false,
     });
@@ -95,7 +95,7 @@ describe('toServerResult', () => {
   it('2xx without a readable revision -> retry: the write may be applied', () => {
     const response: MutationResponse = { status: 201, body: {} };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: false })).toEqual({
-      type: 'retry',
+      kind: 'retry',
       retryAfterMs: 2000,
     });
   });
@@ -106,7 +106,7 @@ describe('toServerResult', () => {
       body: { conflict: { serverRevision: 3, serverValue: { status: 'active' } } },
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 3,
       serverValue: { status: 'active' },
     });
@@ -118,14 +118,14 @@ describe('toServerResult', () => {
       body: { conflict: { serverRevision: 3, serverValue: { status: 'active' } } },
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: false })).toEqual({
-      type: 'reject',
+      kind: 'reject',
     });
   });
 
   it('409 + allowConflict + an unreadable conflict -> reject', () => {
     const response: MutationResponse = { status: 409, body: {} };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
-      type: 'reject',
+      kind: 'reject',
     });
   });
 
@@ -138,7 +138,7 @@ describe('toServerResult', () => {
         fakeAdapter(),
         { allowConflict: true }
       );
-      expect(result).toEqual({ type: 'reject' });
+      expect(result).toEqual({ kind: 'reject' });
     }
   });
 
@@ -146,7 +146,7 @@ describe('toServerResult', () => {
     for (const status of [400, 403, 404, 410, 413, 418, 422]) {
       const response: MutationResponse = { status, body: {} };
       expect(toServerResult(response, fakeAdapter(), { allowConflict: true }), `${status}`).toEqual(
-        { type: 'reject' }
+        { kind: 'reject' }
       );
     }
   });
@@ -158,7 +158,7 @@ describe('toServerResult', () => {
       retryAfterMs: 3000,
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
-      type: 'retry',
+      kind: 'retry',
       retryAfterMs: 3000,
     });
   });
@@ -169,7 +169,7 @@ describe('toServerResult', () => {
       body: { error: { code: 'service_overloaded', message: 'busy' } },
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
-      type: 'retry',
+      kind: 'retry',
       retryAfterMs: 2000,
     });
   });
@@ -192,14 +192,14 @@ describe('toServerResult', () => {
       expect(
         toServerResult(response, fakeAdapter(), { allowConflict: true }),
         `${status}`
-      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
+      ).toMatchObject({ kind: 'retry', retryAfterMs: 2000 });
     }
   });
 
   it('only a 429 stops the other writes too', () => {
     const limited = [408, 429, 502, 503, 504].filter((status) => {
       const result = toServerResult({ status, body: {} }, fakeAdapter(), { allowConflict: true });
-      return result.type === 'retry' && result.rateLimited === true;
+      return result.kind === 'retry' && result.rateLimited === true;
     });
     expect(limited).toEqual([429]);
   });
@@ -210,12 +210,12 @@ describe('toServerResult', () => {
       expect(
         toServerResult(parsed, fakeAdapter(), { allowConflict: true }),
         `${status}`
-      ).toMatchObject({ type: 'retry', retryAfterMs: 7000 });
+      ).toMatchObject({ kind: 'retry', retryAfterMs: 7000 });
       const absent: MutationResponse = { status, body: {} };
       expect(
         toServerResult(absent, fakeAdapter(), { allowConflict: true }),
         `${status}`
-      ).toMatchObject({ type: 'retry', retryAfterMs: 2000 });
+      ).toMatchObject({ kind: 'retry', retryAfterMs: 2000 });
     }
   });
 
@@ -273,14 +273,14 @@ describe('toServerResult', () => {
     const response: MutationResponse = { status: 200, body: { revision: 3 } };
     const acking = fakeAdapter({ readAck: () => ({ rebaseSiblings: true, serverRevision: 2 }) });
     expect(toServerResult(response, acking, { allowConflict: true })).toEqual({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 2,
       rebaseSiblings: true,
     });
 
     const noRebase = fakeAdapter({ readAck: () => ({ rebaseSiblings: false, serverRevision: 3 }) });
     expect(toServerResult(response, noRebase, { allowConflict: true })).toEqual({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 3,
       rebaseSiblings: false,
     });
@@ -288,7 +288,7 @@ describe('toServerResult', () => {
     // `undefined` from readAck defers to readRevision, exactly as an adapter without the method.
     const deferring = fakeAdapter({ readAck: () => undefined });
     expect(toServerResult(response, deferring, { allowConflict: true })).toEqual({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 3,
       rebaseSiblings: false,
     });
@@ -467,7 +467,7 @@ describe('bootCoordinator', () => {
       schema: SCHEMA,
       engine,
       scheduleRetry,
-      submit: { submit: async () => ({ type: 'retry', retryAfterMs: 7 }) },
+      submit: { submit: async () => ({ kind: 'retry', retryAfterMs: 7 }) },
       workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
     });
     await coordinator.emit({
@@ -557,7 +557,7 @@ describe('bootCoordinator', () => {
       submit: {
         submit: async (intent) => {
           if (intent.id === poison) throw unsendable;
-          return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+          return { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
         },
       },
       workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
@@ -600,7 +600,7 @@ describe('bootCoordinator', () => {
       onFlushError: (error) => flushErrors.push(error),
       schema: SCHEMA,
       scheduleRetry: (run) => due.push(run),
-      submit: { submit: async () => ({ type: 'retry', retryAfterMs: 1 }) },
+      submit: { submit: async () => ({ kind: 'retry', retryAfterMs: 1 }) },
       workspaceId: WS,
     });
     await coordinator.emit({
@@ -670,7 +670,7 @@ describe('replacing an unsent write', () => {
     const sent: Array<Partial<Task>> = [];
     const coordinator = await boot(engine, async (intent) => {
       sent.push(intent.change);
-      return { type: 'ack', serverRevision: intent.expectedRevision + 1, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: intent.expectedRevision + 1, rebaseSiblings: true };
     });
     await coordinator.emit(write(FIRST, { title: 'saved' }, 1));
     await coordinator.emit(write(SECOND, { status: 'saved' }, 2));
@@ -726,14 +726,14 @@ describe('a stale edit beside an own acked write', () => {
         }
         if (intent.expectedRevision !== server.revision) {
           return {
-            type: 'conflict',
+            kind: 'conflict',
             serverRevision: server.revision,
             serverValue: server.value,
           };
         }
         server.revision += 1;
         server.value = { ...server.value, ...intent.change };
-        return { type: 'ack', serverRevision: server.revision, rebaseSiblings: true };
+        return { kind: 'ack', serverRevision: server.revision, rebaseSiblings: true };
       };
       const edit = (
         id: IntentId,
@@ -857,7 +857,7 @@ describe('an answer that is not stored', () => {
   it.each([
     {
       name: 'ack',
-      verdict: { type: 'ack', serverRevision: 2, rebaseSiblings: true } as Verdict,
+      verdict: { kind: 'ack', serverRevision: 2, rebaseSiblings: true } as Verdict,
       settled: [
         [EDIT_1, 'confirmed', 1],
         [EDIT_2, 'queued', 2],
@@ -865,7 +865,7 @@ describe('an answer that is not stored', () => {
     },
     {
       name: 'refusal',
-      verdict: { type: 'reject' } as Verdict,
+      verdict: { kind: 'reject' } as Verdict,
       settled: [
         [EDIT_1, 'rejected', 1],
         [EDIT_2, 'queued', 1],
@@ -874,7 +874,7 @@ describe('an answer that is not stored', () => {
     {
       name: 'conflict',
       verdict: {
-        type: 'conflict',
+        kind: 'conflict',
         serverRevision: 4,
         serverValue: { status: 'open', title: 'theirs' },
       } as Verdict,
@@ -927,8 +927,8 @@ describe('an answer that is not stored', () => {
           revision,
         ])
       );
-      expect(coordinator.listConflicts()).toHaveLength(verdict.type === 'conflict' ? 1 : 0);
-      expect(coordinator.listRejects()).toHaveLength(verdict.type === 'reject' ? 1 : 0);
+      expect(coordinator.listConflicts()).toHaveLength(verdict.kind === 'conflict' ? 1 : 0);
+      expect(coordinator.listRejects()).toHaveLength(verdict.kind === 'reject' ? 1 : 0);
 
       await engine.close();
     }
@@ -939,8 +939,8 @@ describe('an answer that is not stored', () => {
     const title = 'a\u0000b \ud83d \\u0000 \u{1f600}';
     const coordinator = await boot(engine, async ({ id }) =>
       id === EDIT_1
-        ? { serverRevision: 2, serverValue: { status: 'open', title }, type: 'conflict' }
-        : { rebaseSiblings: false, serverRevision: 2, type: 'ack' }
+        ? { serverRevision: 2, serverValue: { status: 'open', title }, kind: 'conflict' }
+        : { rebaseSiblings: false, serverRevision: 2, kind: 'ack' }
     );
     await coordinator.emit(write(EDIT_1, TASK, { title: 'mine' }, 1, 1));
     await coordinator.emit(write(LATE, OTHER, { title: 'mine' }, 1, 2));
@@ -972,7 +972,7 @@ describe('an answer that is not stored', () => {
     const sent: string[] = [];
     const coordinator = await boot(slow, async (intent) => {
       sent.push(intent.id);
-      return { type: 'reject' };
+      return { kind: 'reject' };
     });
     await coordinator.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
     await coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 2));
@@ -1009,7 +1009,7 @@ describe('an answer that is not stored', () => {
     await engine.exec(
       `ALTER TABLE statebloom_intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`
     );
-    answer.resolve({ type: 'reject' });
+    answer.resolve({ kind: 'reject' });
     await Promise.resolve(); // the settle is on its way when the replacement is made
     const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 3));
     await expect(late).rejects.toThrow('refuse_late');
@@ -1049,7 +1049,7 @@ describe('an answer that is not stored', () => {
       `ALTER TABLE statebloom_intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`
     );
     const beside = coordinator.emit(write(BESIDE, OTHER, { title: 'other' }, 1, 2));
-    answer.resolve({ type: 'reject' });
+    answer.resolve({ kind: 'reject' });
     await new Promise((resolve) => setTimeout(resolve, 0)); // the refusal waits behind that step
     const edit = coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 3));
     const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 4));
@@ -1119,8 +1119,8 @@ describe('a dismissal the store does not take', () => {
     const submit: IntentSubmitPort<Task>['submit'] = async (intent) => {
       sent.push(intent.id);
       return intent.id === BESIDE
-        ? { type: 'ack', serverRevision: 2, rebaseSiblings: true }
-        : { type: 'retry', retryAfterMs: 0 };
+        ? { kind: 'ack', serverRevision: 2, rebaseSiblings: true }
+        : { kind: 'retry', retryAfterMs: 0 };
     };
     const coordinator = await bootCoordinator<Task, string>({
       schema: SCHEMA,
@@ -1187,9 +1187,9 @@ describe('a dismissal the store does not take', () => {
         submit: {
           submit: async () =>
             kind === 'reject'
-              ? { type: 'reject' }
+              ? { kind: 'reject' }
               : {
-                  type: 'conflict',
+                  kind: 'conflict',
                   serverRevision: 4,
                   serverValue: { status: 'open', title: 'theirs' },
                 },
@@ -1376,7 +1376,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       persistence,
       submit: submit ?? {
-        submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+        submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       },
     });
     const sink = createSyncBackSink<Task>(noopBase, coordinator, { baseTable: 'tasks' });
@@ -1489,7 +1489,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
 
   it('collects a confirmed create whose row never synced, in memory and in the store', async () => {
     const { coordinator, engine, sink } = await setup({
-      submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
     });
     await coordinator.emit(create(CREATE_ID));
     await coordinator.flush();
@@ -1504,7 +1504,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
 
   it('keeps a confirmed create when the batch re-creates the row after the delete', async () => {
     const { coordinator, engine, sink } = await setup({
-      submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
     });
     await coordinator.emit(create(CREATE_ID));
     await coordinator.flush();
@@ -1532,7 +1532,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
     await deleteRow();
     expect(statuses()).toEqual(['pending']);
 
-    held.resolve({ type: 'reject' });
+    held.resolve({ kind: 'reject' });
     await flushing;
     expect(coordinator.listRejects().map((r) => r.intentId)).toEqual([CREATE_ID]);
     expect(await storedIds(engine)).toEqual([CREATE_ID]);
@@ -1557,7 +1557,7 @@ describe('createSyncBackSink and the end of a snapshot', () => {
   });
   const row = (id: string, revision: number) => ({ id, revision, status: 'open', title: id });
   const ackAt = (serverRevision: number): IntentSubmitPort<Task> => ({
-    submit: async () => ({ type: 'ack', serverRevision, rebaseSiblings: true }),
+    submit: async () => ({ kind: 'ack', serverRevision, rebaseSiblings: true }),
   });
   const noopBase: SyncSink = { applyChanges: async () => {} };
   const storedIds = async (engine: PgliteEngine) =>
@@ -1722,7 +1722,7 @@ describe('createSyncBackSink and the spelling of an id', () => {
       entities: ENTITIES,
       workspaceId: WS,
       persistence: { write: async () => {} },
-      submit: { submit: async () => ({ type: 'ack', serverRevision, rebaseSiblings: true }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision, rebaseSiblings: true }) },
     });
     await coordinator.emit({
       id: CREATE_ID,
@@ -1800,7 +1800,7 @@ describe('a delete that arrives while the create is unanswered', () => {
       expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['pending'])
     );
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }, ...after]);
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await flushing;
     const stored = await engine.query<{ id: string }>('SELECT id FROM statebloom_intents');
     await engine.close();
@@ -1836,7 +1836,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       entities: { notes: 'note_id' },
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       persistence,
-      submit: { submit: async () => ({ type: 'ack', serverRevision: 6, rebaseSiblings: true }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision: 6, rebaseSiblings: true }) },
     });
   }
   const options = { baseTable: 'notes', idColumn: 'note_id', revisionColumn: 'version' };

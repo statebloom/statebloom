@@ -173,7 +173,7 @@ describe('the table of a write', () => {
       bootCoordinator({
         engine: {} as PgliteEngine,
         schema: SCHEMA,
-        submit: { submit: async (_: unknown) => ({ type: 'reject' as const }) },
+        submit: { submit: async (_: unknown) => ({ kind: 'reject' as const }) },
         workspaceId: WS,
       });
     type Booted = Awaited<ReturnType<typeof booted>>;

@@ -360,7 +360,7 @@ describe('pinned columns with the other options of a grid', () => {
       rowHeight: 24,
       rowId: (row) => row.id,
     });
-    list.apply({ result: { count: 100, rows: [...ROWS], start: 0 }, type: 'reset' });
+    list.apply({ result: { count: 100, rows: [...ROWS], start: 0 }, kind: 'reset' });
     expect(container.style.scrollPaddingInlineStart).toBe('120px');
     list.destroy();
     expect(container.style.scrollPaddingInlineStart).toBe('7px');

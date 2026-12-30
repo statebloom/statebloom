@@ -30,7 +30,7 @@ async function setup() {
         for (const it of changes) if (it.op === 'remove') removed.push(...it.ids);
       },
     },
-    submit: { submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }) },
+    submit: { submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }) },
   });
   // The first batch leaves the coordinator owning its base map.
   await c.applySyncBatch([

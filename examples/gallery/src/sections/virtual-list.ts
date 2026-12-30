@@ -143,7 +143,7 @@ export const section: GallerySection = {
           const next = { ...row, [columnKey]: value } as Task;
           rows[rank] = next;
           edited.set(`${next.title} is now ${value}`);
-          list.apply({ changes: [{ pos: rank, row: next }], count: rows.length, type: 'patch' });
+          list.apply({ changes: [{ pos: rank, row: next }], count: rows.length, kind: 'patch' });
         },
         onSelectionChange: (...report) => selected.set(selectionText(...report)),
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
@@ -151,7 +151,7 @@ export const section: GallerySection = {
         rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
       });
-      list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+      list.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
     });
     return html`<div class="sb-stack">
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">

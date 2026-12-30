@@ -24,7 +24,7 @@ export interface RevokeProjectOptions<V extends object> {
 
 /**
  * Delete a project the user lost access to, leaving the rest of the workspace in place: what a store
- * core runs for an `evict-project` request, which `StoreAdmin.evictProject` of the page sends. The narrow
+ * core runs for an `evictProject` request, which `StoreAdmin.evictProject` of the page sends. The narrow
  * sibling of {@link revokeWorkspace}.
  *
  * One transaction deletes the project's rows, every intent for its entities, queued and unsent writes

@@ -95,7 +95,7 @@ async function subscribed({ secondDelta = false } = {}) {
   })(function post(event, again = secondDelta) {
     toPage.push(
       event.kind === 'delta'
-        ? `delta: ${event.delta?.type ?? 'no change'}, ${event.writes?.length ?? 0} write(s)`
+        ? `delta: ${event.delta?.kind ?? 'no change'}, ${event.writes?.length ?? 0} write(s)`
         : event.kind
     );
     onmessage?.({ data: structuredClone(event) as never });
@@ -140,8 +140,8 @@ async function subscribed({ secondDelta = false } = {}) {
   const titles: string[][] = [];
   const source = handle.source<object, Row>('notes');
   source.subscribe({}, (delta) => {
-    if (delta.type === 'reset') titles.push(delta.result.rows.map((row) => row.title));
-    else if (delta.type === 'patch') titles.push(delta.changes.map(({ row }) => row!.title));
+    if (delta.kind === 'reset') titles.push(delta.result.rows.map((row) => row.title));
+    else if (delta.kind === 'patch') titles.push(delta.changes.map(({ row }) => row!.title));
   });
   source.setWindow!(0, 2);
   await settled();

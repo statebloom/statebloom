@@ -37,7 +37,7 @@ function buildLog(): IntentLog<Task> {
   // Each write settles before the next is made: a write to an entity with another in flight is
   // held, and a later queued write to the same fields supersedes it, so each step is acked.
   log = applyServerResult(log, asIntentId('i1'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 2,
     rebaseSiblings: true,
   });
@@ -54,7 +54,7 @@ function buildLog(): IntentLog<Task> {
   });
   log = submit(log, asIntentId('i2'));
   log = applyServerResult(log, asIntentId('i2'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 3,
     rebaseSiblings: true,
   });
@@ -71,7 +71,7 @@ function buildLog(): IntentLog<Task> {
   });
   log = submit(log, asIntentId('i3'));
   log = applyServerResult(log, asIntentId('i3'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 4,
     rebaseSiblings: true,
   });

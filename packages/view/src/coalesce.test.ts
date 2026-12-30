@@ -10,16 +10,16 @@ interface Row {
 type D = ProjectionDelta<Row>;
 
 const reset = (start: number, rows: Row[], count: number): D => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 const patch = (changes: Array<{ pos: number; row: Row | null }>, count: number): D => ({
-  type: 'patch',
+  kind: 'patch',
   changes,
   count,
 });
-const count = (n: number): D => ({ type: 'count', count: n });
-const windowD = (start: number, rows: Row[]): D => ({ type: 'window', start, rows });
+const count = (n: number): D => ({ kind: 'count', count: n });
+const windowD = (start: number, rows: Row[]): D => ({ kind: 'window', start, rows });
 
 describe('coalesce (per-frame delta backpressure)', () => {
   it('returns null for an empty batch (noop)', () => {
@@ -89,7 +89,7 @@ describe('coalesce (per-frame delta backpressure)', () => {
       windowD(0, [{ id: 'fresh' }]), // arrived second — newer, should win at pos 0
     ]);
     expect(merged).toEqual({
-      type: 'reset',
+      kind: 'reset',
       result: { rows: [{ id: 'fresh' }], start: 0, count: 5 },
     });
   });
@@ -100,7 +100,7 @@ describe('coalesce (per-frame delta backpressure)', () => {
       patch([{ pos: 0, row: { id: 'new' } }], 9), // arrived second, only touches pos 0
     ]);
     expect(merged).toEqual({
-      type: 'reset',
+      kind: 'reset',
       result: { rows: [{ id: 'new' }, { id: 'keep' }], start: 0, count: 9 },
     });
   });
@@ -110,7 +110,7 @@ describe('coalesce (per-frame delta backpressure)', () => {
       reset(0, [{ id: 'a' }], 1),
       patch([{ pos: 0, row: null }], 0), // row evicted right after the reset
     ]);
-    expect(merged).toEqual({ type: 'reset', result: { rows: [null], start: 0, count: 0 } });
+    expect(merged).toEqual({ kind: 'reset', result: { rows: [null], start: 0, count: 0 } });
   });
 
   it('folds a window+patch burst into a reset so the moved window start is not discarded', () => {
@@ -120,7 +120,7 @@ describe('coalesce (per-frame delta backpressure)', () => {
     // The window moves start 0 → 5; the patch overwrites pos 5 (window idx 0). Flattening this to a
     // patch would drop the start move (positions land out-of-window on the renderer's old start).
     const merged = coalesce([windowD(5, [x, y]), patch([{ pos: 5, row: z }], 10)]);
-    expect(merged).toEqual({ type: 'reset', result: { rows: [z, y], start: 5, count: 10 } });
+    expect(merged).toEqual({ kind: 'reset', result: { rows: [z, y], start: 5, count: 10 } });
   });
 
   it.each([
@@ -148,7 +148,7 @@ describe('coalesce ⇔ applyDeltaToWindow equivalence', () => {
   const rowArb: fc.Arbitrary<Row> = fc.record({ id: fc.string({ minLength: 1, maxLength: 4 }) });
 
   const resetArb: fc.Arbitrary<D> = fc.record({
-    type: fc.constant('reset' as const),
+    kind: fc.constant('reset' as const),
     result: fc.record({
       start: fc.integer({ min: 0, max: 4 }),
       rows: fc.array(rowArb, { maxLength: 6 }),
@@ -156,12 +156,12 @@ describe('coalesce ⇔ applyDeltaToWindow equivalence', () => {
     }),
   });
   const windowArb: fc.Arbitrary<D> = fc.record({
-    type: fc.constant('window' as const),
+    kind: fc.constant('window' as const),
     start: fc.integer({ min: 0, max: 4 }),
     rows: fc.array(rowArb, { maxLength: 6 }),
   });
   const patchArb: fc.Arbitrary<D> = fc.record({
-    type: fc.constant('patch' as const),
+    kind: fc.constant('patch' as const),
     changes: fc.array(
       fc.record({
         pos: fc.integer({ min: -2, max: 8 }),
@@ -172,7 +172,7 @@ describe('coalesce ⇔ applyDeltaToWindow equivalence', () => {
     count: fc.integer({ min: 0, max: 20 }),
   });
   const countArb: fc.Arbitrary<D> = fc.record({
-    type: fc.constant('count' as const),
+    kind: fc.constant('count' as const),
     count: fc.integer({ min: 0, max: 20 }),
   });
   const anyDeltaArb: fc.Arbitrary<D> = fc.oneof(resetArb, windowArb, patchArb, countArb);
@@ -196,7 +196,7 @@ describe('coalesce ⇔ applyDeltaToWindow equivalence', () => {
         const folded = burst.reduce(applyDeltaToWindow, initial);
         const merged = coalesce(burst);
         expect(merged).toEqual({
-          type: 'reset',
+          kind: 'reset',
           result: { rows: folded.rows, start: folded.start, count: folded.count },
         });
       })

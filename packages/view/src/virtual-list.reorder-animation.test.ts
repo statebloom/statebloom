@@ -82,12 +82,12 @@ function mount(
 const byId = (r: Row) => r.id;
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
 const reorder = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'patch',
+  kind: 'patch',
   count: rows.length,
   changes: rows.map((row, pos) => ({ pos, row })),
 });
@@ -222,7 +222,7 @@ describe('VirtualList — re-rank animation', () => {
     const list = mount({ rowId: byId });
     list.apply(reset([A, B]));
 
-    list.apply({ type: 'patch', count: 2, changes: [{ pos: 0, row: { id: 'a', title: 'A!' } }] });
+    list.apply({ kind: 'patch', count: 2, changes: [{ pos: 0, row: { id: 'a', title: 'A!' } }] });
 
     expect(visibleTitles()).toEqual(['A!', 'B']);
     expect(animateCalls).toHaveLength(0);
@@ -257,15 +257,15 @@ describe('VirtualList — re-rank animation', () => {
     list.apply(reorder([C, A, B]));
     const slides = animateCalls.map((call) => call.animation);
 
-    list.apply({ type: 'patch', count: 3, changes: [{ pos: 1, row: { id: 'a', title: 'A!' } }] });
+    list.apply({ kind: 'patch', count: 3, changes: [{ pos: 1, row: { id: 'a', title: 'A!' } }] });
     for (const animation of slides) expect(animation.finish).not.toHaveBeenCalled();
 
-    list.apply({ type: 'window', start: 1, rows: [A, B] });
+    list.apply({ kind: 'window', start: 1, rows: [A, B] });
     for (const animation of slides) expect(animation.finish).toHaveBeenCalledTimes(1);
 
     // The window now holds ranks 1..2 (a, b); re-rank them in place.
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       count: 3,
       changes: [
         { pos: 1, row: B },

@@ -247,8 +247,8 @@ async function watch<Row extends TitleRow>(
   const seen: unknown[] = [];
   const source = store.source<object, Row>(name);
   source.subscribe({}, (delta: ProjectionDelta<Row>) => {
-    if (delta.type === 'reset') rows = [...delta.result.rows];
-    else if (delta.type === 'patch') for (const { pos, row } of delta.changes) rows[pos] = row;
+    if (delta.kind === 'reset') rows = [...delta.result.rows];
+    else if (delta.kind === 'patch') for (const { pos, row } of delta.changes) rows[pos] = row;
     const shown = rows.find((row) => row?.id === 1);
     const value = shown ? valueOf(shown) : undefined;
     if (seen.length === 0 || !isEqual(seen.at(-1), value)) seen.push(value);
@@ -308,7 +308,7 @@ describe('a write the worker has not answered', () => {
     await notes.agrees();
     expect(notes.seen).toEqual(['one', 'mine']);
 
-    verdicts.push({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    verdicts.push({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     store.flush();
     await vi.waitFor(async () => expect((await store.syncState()).pending).toBe(0));
     await store.applyChanges('notes', [note(1, 'later', 3)]);
@@ -422,7 +422,7 @@ describe('a write the worker has not answered', () => {
     await page.agrees();
     expect(page.seen).toEqual(['one', undefined]);
 
-    verdicts.push({ type: 'reject' });
+    verdicts.push({ kind: 'reject' });
     await store.flush();
     await vi.waitFor(() => expect(page.seen).toEqual(['one', undefined, 'one']));
     await page.agrees();
@@ -459,7 +459,7 @@ describe('a write the worker has not answered', () => {
     const { notes, store, verdicts } = await opened();
     await store.emit(write({ title: 'mine' }));
     await notes.agrees();
-    verdicts.push({ type: 'reject' });
+    verdicts.push({ kind: 'reject' });
     store.flush();
     await vi.waitFor(() => expect(notes.seen.at(-1)).toBe('one'));
     await notes.agrees();
@@ -468,7 +468,7 @@ describe('a write the worker has not answered', () => {
 
   it('is dropped when the worker names it without a change of the window', async () => {
     const { notes, store, verdicts } = await opened('titles');
-    verdicts.push({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    verdicts.push({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await store.emit(write({ title: 'one' }));
     await notes.agrees();
     store.flush();
@@ -486,8 +486,8 @@ describe('a write the worker has not answered', () => {
     let rows: Array<TitleRow | null> = [];
     const source = store.source<object, TitleRow>('titles');
     source.subscribe({}, (delta: ProjectionDelta<TitleRow>) => {
-      if (delta.type === 'reset') rows = [...delta.result.rows];
-      else if (delta.type === 'patch') for (const { pos, row } of delta.changes) rows[pos] = row;
+      if (delta.kind === 'reset') rows = [...delta.result.rows];
+      else if (delta.kind === 'patch') for (const { pos, row } of delta.changes) rows[pos] = row;
     });
     unblock();
     await first;
@@ -533,7 +533,7 @@ describe('a write the worker has not stored', () => {
     };
   }
   const whole = (title: string) =>
-    ({ result: { count: 1, rows: [{ id: 1, title }], start: 0 }, type: 'reset' }) as const;
+    ({ result: { count: 1, rows: [{ id: 1, title }], start: 0 }, kind: 'reset' }) as const;
 
   /** A page that shows "one" and has written "mine". */
   async function written(): Promise<Scripted> {
@@ -560,8 +560,8 @@ describe('a write the worker has not stored', () => {
     const open = () => {
       const seen: string[] = [];
       store.source<object, TitleRow>('titles').subscribe({}, (delta) => {
-        if (delta.type === 'reset') seen.push(...delta.result.rows.map((row) => row.title));
-        if (delta.type === 'patch') seen.push(...delta.changes.map(({ row }) => row?.title ?? ''));
+        if (delta.kind === 'reset') seen.push(...delta.result.rows.map((row) => row.title));
+        if (delta.kind === 'patch') seen.push(...delta.changes.map(({ row }) => row?.title ?? ''));
       });
       const subscribe = posted.findLast((message) => message.kind === 'subscribe');
       if (subscribe?.kind !== 'subscribe') throw new Error('nothing was subscribed to');

@@ -49,7 +49,7 @@ function mount(css = '@media (max-width: 500px) { .a, .c, .d, .f { display: none
     rowId: (r) => r.id,
   });
   const rows = Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, value: 'a' }));
-  table.apply({ type: 'reset', result: { rows, start: 0, count: rows.length } });
+  table.apply({ kind: 'reset', result: { rows, start: 0, count: rows.length } });
   container.focus();
 }
 

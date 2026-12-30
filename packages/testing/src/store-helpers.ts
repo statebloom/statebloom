@@ -39,8 +39,8 @@ export interface ScriptedSubmitPort<V> {
  *
  * ```ts
  * const server = scriptedSubmitPort<Todo>(
- *   { type: 'retry', retryAfterMs: 0 },
- *   { type: 'ack', serverRevision: 2, rebaseSiblings: true, delayMs: 10 }
+ *   { kind: 'retry', retryAfterMs: 0 },
+ *   { kind: 'ack', serverRevision: 2, rebaseSiblings: true, delayMs: 10 }
  * );
  * ```
  */
@@ -82,7 +82,7 @@ export function scriptedSubmitPort<V extends object>(
           const answer = await port.submit(write);
           if (!isServing) return;
           store.applyServerResult(write.id, answer);
-          if (answer.type !== 'retry') return;
+          if (answer.kind !== 'retry') return;
           await pause(answer.retryAfterMs);
         }
       }

@@ -101,7 +101,7 @@ describe('a sync under way', () => {
 
   it.each<StoreRequest>([
     { kind: 'evictWorkspace', scope: { workspaceId: WS } },
-    { kind: 'evict-project', scope: { projectId: asProjectId('project-1') } },
+    { kind: 'evictProject', scope: { projectId: asProjectId('project-1') } },
     { apiBaseUrl: '', kind: 'setAuth', token: null, userId: 'user-a', workspaceId: WS },
     { kind: 'dispose' },
   ])(

@@ -102,7 +102,7 @@ export type StoreRequest = Message &
     // rows, the intents for its entities, unsent writes included, and the conflicts not known to be another
     // project's.
     | {
-        kind: 'evict-project';
+        kind: 'evictProject';
         scope: { projectId: ProjectId };
       }
     // Write path: credentials for the worker-hosted coordinator's submit port (and the user its
@@ -196,7 +196,7 @@ export type StoreEvent = Message &
     // `error` naming the intent instead.
     | { intentId: WireId; kind: 'emitted' }
     // The store core handled a request that has no answer of its own: for an `evictWorkspace` or an
-    // `evict-project`, what it deletes is gone from the store. Sent by the core before its `handle` of that
+    // `evictProject`, what it deletes is gone from the store. Sent by the core before its `handle` of that
     // request resolves, except for a `flush`, whose answer may come once the server has replied. A request
     // the core rejected is answered with the `'request'` `error` instead.
     | { kind: 'answered'; requestId: WireId }
@@ -229,7 +229,7 @@ export interface StoreCore {
    * request of each at a time, in the order they arrived in that lane:
    *
    * - `sync` and `flush` are in the sync's lane;
-   * - `boot`, `evictWorkspace`, `evict-project`, `setAuth` and `dispose` are handled alone, with no other
+   * - `boot`, `evictWorkspace`, `evictProject`, `setAuth` and `dispose` are handled alone, with no other
    *   call under way;
    * - every other request is in the user's lane, and may be handled while a `sync` or a `flush` is.
    *
@@ -257,7 +257,7 @@ export interface StoreCore {
    * - `subscribeSyncState`: a `syncState`, then one more after each change until the
    *   `unsubscribeSyncState` of its id: `createSyncStateFeed` does both from the core's coordinator.
    * - `dispose`: `closed`, once the engine is closed. Nothing is sent after it.
-   * - any other: `answered`. For an `evictWorkspace` or an `evict-project`, once `revokeWorkspace` or
+   * - any other: `answered`. For an `evictWorkspace` or an `evictProject`, once `revokeWorkspace` or
    *   `revokeProject` resolved. For a `flush` the call may resolve
    *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
    *

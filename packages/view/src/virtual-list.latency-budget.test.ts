@@ -50,7 +50,7 @@ function mkRows(n: number): Row[] {
 }
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 

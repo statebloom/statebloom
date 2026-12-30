@@ -75,7 +75,7 @@ function mount(
     label: 'Tasks',
     onWindowChange: (start, end) => {
       asked = { end, start };
-      made.apply({ rows: windowOf(start, Math.min(end, size)), start, type: 'window' });
+      made.apply({ rows: windowOf(start, Math.min(end, size)), start, kind: 'window' });
     },
     rowHeight: ROW,
     rowId: (row) => `t${row.rank}`,
@@ -84,7 +84,7 @@ function mount(
   list = made;
   made.apply({
     result: { count, rows: windowOf(0, Math.min(40, count)), start: 0 },
-    type: 'reset',
+    kind: 'reset',
   });
   return {
     container,
@@ -95,7 +95,7 @@ function mount(
       const from = Math.min(start, next);
       made.apply({
         result: { count: next, rows: windowOf(from, Math.min(end, next)), start: from },
-        type: 'reset',
+        kind: 'reset',
       });
     },
   };

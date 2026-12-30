@@ -18,7 +18,7 @@ interface Task {
 const WS = asWorkspaceId('workspace-1');
 const ENTITIES = { tasks: 'id' };
 const TASK = asEntityId('t1');
-const ACK: ServerResult<Task> = { type: 'ack', serverRevision: 6, rebaseSiblings: true };
+const ACK: ServerResult<Task> = { kind: 'ack', serverRevision: 6, rebaseSiblings: true };
 
 const edit = (id: string, change: Partial<Task>) => ({
   auditLabel: 'task.edit',
@@ -60,7 +60,7 @@ async function ackBehindAReplacement(storeC: () => Promise<void>) {
     submit: {
       async submit({ expectedRevision, id }) {
         sent.push([id, expectedRevision]);
-        if (id !== 'a') return { type: 'retry', retryAfterMs: 1 };
+        if (id !== 'a') return { kind: 'retry', retryAfterMs: 1 };
         received.resolve();
         const result = await answer.promise;
         answered.resolve();

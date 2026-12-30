@@ -42,7 +42,7 @@ function mount(
 }
 
 function grow(list: VirtualList<Row>, rows: number): void {
-  list.apply({ type: 'reset', result: { rows: rowsOf(rows), start: 0, count: rows } });
+  list.apply({ kind: 'reset', result: { rows: rowsOf(rows), start: 0, count: rows } });
 }
 
 beforeEach(() => {

@@ -46,7 +46,7 @@ function makeCore(
         emit({
           kind: 'delta',
           subscriptionId: req.subscriptionId,
-          delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+          delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
       if (req.kind === 'sync' && req.requestId !== undefined) {
@@ -287,7 +287,7 @@ describe('a message without a usable trace context', () => {
             emit({
               kind: 'delta',
               subscriptionId: req.subscriptionId,
-              delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+              delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
               trace: '???',
             });
           }
@@ -519,7 +519,7 @@ describe('the write path', () => {
   function coordinatorOver(trace: TraceOptions) {
     const inserted: Array<Intent<Partial<{ title: string }>>> = [];
     const submit: IntentSubmitPort<{ title: string }> = {
-      submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
     };
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
@@ -573,7 +573,7 @@ describe('the write path', () => {
         submit: async () => {
           now += 5;
           if (offline) throw new Error('offline');
-          return { type: 'ack', serverRevision: 1, rebaseSiblings: true };
+          return { kind: 'ack', serverRevision: 1, rebaseSiblings: true };
         },
       },
       trace: settings,
@@ -707,7 +707,7 @@ describe('the write path', () => {
           if (inserts === 1) await firstInsert.promise;
         },
       },
-      submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       trace: { sink: buffer.sink, clock: () => now, now: () => now },
       workspaceId: WS,
     });

@@ -68,7 +68,7 @@ function isUndecided(status: number): boolean {
 /** The answer that has the coordinator send the write again under its id. */
 function retryOf(response: MutationResponse): ServerResult<never> {
   return {
-    type: 'retry',
+    kind: 'retry',
     retryAfterMs: response.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
     ...(response.status === 429 && { rateLimited: true }),
   };
@@ -166,7 +166,7 @@ export function toServerResult<V>(
     const ack = mutation.readAck?.(response.body);
     if (ack !== undefined) {
       return {
-        type: 'ack',
+        kind: 'ack',
         serverRevision: ack.serverRevision,
         rebaseSiblings: ack.rebaseSiblings,
       };
@@ -174,7 +174,7 @@ export function toServerResult<V>(
     const serverRevision = mutation.readRevision(response.body);
     return serverRevision === undefined
       ? retryOf(response)
-      : { type: 'ack', serverRevision, rebaseSiblings: false };
+      : { kind: 'ack', serverRevision, rebaseSiblings: false };
   }
 
   if (isUndecided(response.status)) return retryOf(response);
@@ -187,16 +187,16 @@ export function toServerResult<V>(
     // A snapshot that is not a row cannot be shown or resolved: an unrecognised conflict.
     const { serverValue } = conflict;
     if (typeof serverValue !== 'object' || serverValue === null || Array.isArray(serverValue)) {
-      return { type: 'reject' };
+      return { kind: 'reject' };
     }
     return {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: conflict.serverRevision,
       serverValue: serverValue as V,
     };
   }
 
-  return { type: 'reject' };
+  return { kind: 'reject' };
 }
 
 /**
@@ -250,9 +250,9 @@ export function createHttpIntentSubmitPort<V extends object>(
           'listed as refused',
           error
         );
-        return { type: 'reject' };
+        return { kind: 'reject' };
       }
-      if (request === undefined) return { type: 'reject' };
+      if (request === undefined) return { kind: 'reject' };
       const response = await send(signal === undefined ? request : { ...request, signal });
       // An expired session is not a refusal of this write. Thrown outside the try below so
       // it reaches the coordinator's requeue path instead of becoming a reject.
@@ -260,18 +260,18 @@ export function createHttpIntentSubmitPort<V extends object>(
         throw new Error('mutation not delivered: 401 Unauthorized (session expired)');
       }
       if (it.op === 'delete' && response.status === 204) {
-        return { type: 'ack', serverRevision: it.expectedRevision + 1, rebaseSiblings: false };
+        return { kind: 'ack', serverRevision: it.expectedRevision + 1, rebaseSiblings: false };
       }
       const accepted = response.status >= 200 && response.status < 300;
       try {
         // Creates never carry expected_revision, so a 409 conflict cannot occur there.
         const result = toServerResult<V>(response, mutation, { allowConflict: !create });
-        if (!accepted || result.type !== 'retry') return result;
+        if (!accepted || result.kind !== 'retry') return result;
         throw new Error(`no revision in a response of status ${response.status}`);
       } catch (error) {
         if (!accepted) {
           reportAdapter('readConflict', it.auditLabel, 'listed as refused', error);
-          return { type: 'reject' };
+          return { kind: 'reject' };
         }
         // The server may have applied it, so it is not refused: a refused write that the user makes again
         // has a new id, and the server would apply it twice.

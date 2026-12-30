@@ -551,10 +551,10 @@ export function createSyncedStore<Table extends string = never>(
     // the backlog is bounded by the window, not by the number of deltas received while no frame ran:
     // a hidden tab does not run `requestAnimationFrame` but keeps receiving sync deltas.
     const last = channel.pending.at(-1);
-    if (delta.type === 'reset') {
+    if (delta.kind === 'reset') {
       channel.pending = [delta];
       channel.fold = null;
-    } else if (delta.type === 'patch' && last?.type === 'patch') {
+    } else if (delta.kind === 'patch' && last?.kind === 'patch') {
       let fold = channel.fold;
       if (fold === null) {
         // First merge into this patch: take a private copy of its changes (the original belongs to the
@@ -574,7 +574,7 @@ export function createSyncedStore<Table extends string = never>(
         }
       }
       channel.pending[channel.pending.length - 1] = {
-        type: 'patch',
+        kind: 'patch',
         changes: fold.changes,
         count: delta.count,
       };
@@ -687,7 +687,7 @@ export function createSyncedStore<Table extends string = never>(
 
   /** Post `req` and wait for its `answered`. */
   function ask(
-    req: Extract<StoreRequest, { kind: 'evictWorkspace' | 'evict-project' }>
+    req: Extract<StoreRequest, { kind: 'evictWorkspace' | 'evictProject' }>
   ): Promise<void> {
     if (destroyed) return Promise.reject(new EvictError('closed'));
     const requestId = newRequestId();
@@ -741,7 +741,7 @@ export function createSyncedStore<Table extends string = never>(
     context: Record<string, unknown>
   ): void {
     const { intentId, request, subscriptionId } = context;
-    if (request === 'evictWorkspace' || request === 'evict-project') {
+    if (request === 'evictWorkspace' || request === 'evictProject') {
       if (requestId !== undefined) settleAnswer(requestId, 'not-deleted');
     } else if (request === 'emit' && typeof intentId === 'string') {
       settleEmit(intentId, new EmitError(intentId, 'not-stored'));
@@ -942,7 +942,7 @@ export function createSyncedStore<Table extends string = never>(
                     id,
                     params,
                     (deltas) => {
-                      const reset = deltas.find((delta) => delta.type === 'reset');
+                      const reset = deltas.find((delta) => delta.kind === 'reset');
                       if (reset === undefined) return;
                       pendingQueries.delete(id);
                       // Closed by id: a worker may answer inside the post, before `open` returns.
@@ -1091,7 +1091,7 @@ export function createSyncedStore<Table extends string = never>(
         send('store', { kind: 'setAuth', ...auth });
       },
       evictWorkspace: (workspaceId) => ask({ kind: 'evictWorkspace', scope: { workspaceId } }),
-      evictProject: (projectId) => ask({ kind: 'evict-project', scope: { projectId } }),
+      evictProject: (projectId) => ask({ kind: 'evictProject', scope: { projectId } }),
       destroy: () => (closing ??= shutDown()),
     };
   }

@@ -36,10 +36,10 @@ export interface BaseRow<V> {
  * after this write advanced the row comes back as a conflict.
  */
 export type ServerResult<V> =
-  | { readonly rebaseSiblings: boolean; readonly serverRevision: number; readonly type: 'ack' }
-  | { readonly type: 'reject' }
-  | { readonly serverRevision: number; readonly serverValue: V; readonly type: 'conflict' }
-  | { readonly rateLimited?: true; readonly retryAfterMs: number; readonly type: 'retry' };
+  | { readonly kind: 'ack'; readonly rebaseSiblings: boolean; readonly serverRevision: number }
+  | { readonly kind: 'reject' }
+  | { readonly kind: 'conflict'; readonly serverRevision: number; readonly serverValue: V }
+  | { readonly kind: 'retry'; readonly rateLimited?: true; readonly retryAfterMs: number };
 
 /**
  * A surfaced conflict (invariant I4): a pending intent's `expectedRevision` no longer matched the
@@ -507,13 +507,13 @@ export function applyServerResult<V extends object>(
   const target = log.intents.find((it) => it.id === intentId);
   if (!target || target.status !== 'pending') return log;
 
-  if (result.type === 'retry') {
+  if (result.kind === 'retry') {
     const intents = log.intents.map((it) => (it.id === intentId ? sentCopy(it) : it));
     return { base: log.base, intents, conflicts: log.conflicts, rejects: log.rejects };
   }
 
   const conflicts =
-    result.type === 'conflict'
+    result.kind === 'conflict'
       ? [
           ...log.conflicts,
           Object.freeze({
@@ -531,16 +531,16 @@ export function applyServerResult<V extends object>(
 
   // Held writes behind an insert that will now never exist (see `awaitsInsert`).
   const stranded = new Set(
-    result.type === 'ack' ? [] : dependentsOf(log, target).filter((it) => it.status === 'queued')
+    result.kind === 'ack' ? [] : dependentsOf(log, target).filter((it) => it.status === 'queued')
   );
 
-  const refused = [...(result.type === 'reject' ? [target] : []), ...stranded];
+  const refused = [...(result.kind === 'reject' ? [target] : []), ...stranded];
   const rejects = refused.length > 0 ? [...log.rejects, ...refused.map(rejectOf)] : log.rejects;
 
   const intents = log.intents.map((it) => {
     if (stranded.has(it)) return Object.freeze({ ...it, status: 'rejected' as const });
     if (it.id !== intentId) return isWaiting(it) ? rebaseOnAck(it, target, result) : it;
-    if (result.type !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
+    if (result.kind !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
     const confirmed = Object.freeze({
       ...it,
       status: 'confirmed' as const,
@@ -884,7 +884,7 @@ function rebaseOnAck<V extends object>(
   target: Intent<Partial<V>>,
   result: ServerResult<V>
 ): Intent<Partial<V>> {
-  if (result.type !== 'ack' || !result.rebaseSiblings) return it;
+  if (result.kind !== 'ack' || !result.rebaseSiblings) return it;
   if (entityKey(it) !== entityKey(target)) return it;
   const expectedRevision = acrossOwnWrite(
     it.expectedRevision,

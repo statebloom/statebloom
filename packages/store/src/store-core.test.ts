@@ -409,7 +409,7 @@ describe('createStoreCore', () => {
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
       evictWorkspace: { scope: { workspaceId: WS } },
-      'evict-project': { scope: { projectId: PROJECT } },
+      evictProject: { scope: { projectId: PROJECT } },
       flush: {},
       inspect: {},
       ping: {},
@@ -424,7 +424,7 @@ describe('createStoreCore', () => {
       unsubscribeSyncState: { subscriptionId: 'state' },
       dispose: {}, // last: the store is closed after it
     };
-    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, type: 'ack' });
+    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, kind: 'ack' });
     for (const [kind, fields] of Object.entries(requests)) {
       await it.core.handle({ ...fields, kind, requestId: kind } as StoreRequest);
       await vi.waitFor(() =>
@@ -508,8 +508,8 @@ describe('createStoreCore', () => {
     it.events.length = 0;
 
     it.verdicts.push(
-      { serverRevision: 5, serverValue: { title: 'theirs' }, type: 'conflict' },
-      { retryAfterMs: 10, type: 'retry' }
+      { serverRevision: 5, serverValue: { title: 'theirs' }, kind: 'conflict' },
+      { retryAfterMs: 10, kind: 'retry' }
     );
     await it.core.handle({ kind: 'flush', requestId: 'flush' });
     await vi.waitFor(() => expect(it.ofKind('answered')).toHaveLength(1));
@@ -518,7 +518,7 @@ describe('createStoreCore', () => {
       it.ofKind('delta').flatMap((e) => (e.subscriptionId === id && e.delta ? [e.delta] : []));
     // The write the server refused stops showing; the retried one still does.
     expect(windows('notes')).toEqual([
-      { changes: [{ pos: 0, row: { id: 1, text: 'one' } }], count: 2, type: 'patch' },
+      { changes: [{ pos: 0, row: { id: 1, text: 'one' } }], count: 2, kind: 'patch' },
     ]);
     expect(windows('conflicts').at(-1)).toMatchObject({
       result: {
@@ -530,11 +530,11 @@ describe('createStoreCore', () => {
     });
 
     it.events.length = 0;
-    it.verdicts.push({ type: 'reject' });
+    it.verdicts.push({ kind: 'reject' });
     it.due.shift()?.(); // the coordinator's own timer
     await vi.waitFor(() =>
       expect(windows('notes')).toEqual([
-        { changes: [{ pos: 1, row: { id: 2, text: 'two' } }], count: 2, type: 'patch' },
+        { changes: [{ pos: 1, row: { id: 2, text: 'two' } }], count: 2, kind: 'patch' },
       ])
     );
     await settled(it);
@@ -555,7 +555,7 @@ describe('createStoreCore', () => {
     await settled(it);
     expect(it.ofKind('delta')).toEqual([
       {
-        delta: { changes: [{ pos: 0, row: { id: 1, text: 'edited' } }], count: 1, type: 'patch' },
+        delta: { changes: [{ pos: 0, row: { id: 1, text: 'edited' } }], count: 1, kind: 'patch' },
         kind: 'delta',
         subscriptionId: 'notes',
         writes: ['i1'],
@@ -609,7 +609,7 @@ describe('createStoreCore', () => {
             ],
             start: 1,
           },
-          type: 'reset',
+          kind: 'reset',
         },
         kind: 'delta',
         requestId: 'w1',
@@ -633,7 +633,7 @@ describe('createStoreCore', () => {
     await it.core.handle({ ...window, requestId: 'w3' });
     expect(it.events).toMatchObject([
       {
-        delta: { result: { rows: [{ text: 'two' }, { text: 'three' }], start: 1 }, type: 'reset' },
+        delta: { result: { rows: [{ text: 'two' }, { text: 'three' }], start: 1 }, kind: 'reset' },
         kind: 'delta',
         requestId: 'w2',
       },
@@ -654,7 +654,7 @@ describe('createStoreCore', () => {
     await it.core.handle(sync(row(2, 'edited', 2)));
     await settled(it);
     expect(it.ofKind('delta')).toMatchObject([
-      { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, type: 'reset' } },
+      { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, kind: 'reset' } },
     ]);
     await it.core.dispose();
   });
@@ -663,7 +663,7 @@ describe('createStoreCore', () => {
     const it = await booted();
     await it.core.handle(subscribe('notes'));
     await it.core.handle(write('i1', '7', 'created', 0));
-    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, type: 'ack' });
+    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, kind: 'ack' });
     await it.core.handle({ kind: 'flush', requestId: 'flush' });
     await vi.waitFor(() => expect(it.ofKind('answered')).toHaveLength(1));
     await it.core.handle(sync(row(7, 'created')));
@@ -688,7 +688,7 @@ describe('createStoreCore', () => {
       return [notes, labels].map((it) => it?.rows.map((found) => found.text));
     };
     await it.core.handle({
-      kind: 'evict-project',
+      kind: 'evictProject',
       requestId: 'project',
       scope: { projectId: PROJECT },
     });
@@ -727,7 +727,7 @@ describe('createStoreCore', () => {
     await it.core.handle(sync(row(1, 'secret')));
     await started.promise;
     const evicted = it.core.handle({
-      kind: 'evict-project',
+      kind: 'evictProject',
       requestId: 'evict',
       scope: { projectId: PROJECT },
     });
@@ -739,7 +739,7 @@ describe('createStoreCore', () => {
     const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
     // The page has the window without the row before it has the answer.
     expect(before.findLast((e) => e.kind === 'delta')).toMatchObject({
-      delta: { result: { rows: [] }, type: 'reset' },
+      delta: { result: { rows: [] }, kind: 'reset' },
     });
     await settled(it);
     expect(JSON.stringify([after, it.events.slice(answer)])).not.toContain('secret');
@@ -875,7 +875,7 @@ describe('an address used as an id', () => {
   async function inspected(more: { showRawIds?: true }) {
     const events: StoreEvent[] = [];
     const answers = [
-      () => ({ type: 'conflict', serverRevision: 2, serverValue: { title: EMAIL } }) as const,
+      () => ({ kind: 'conflict', serverRevision: 2, serverValue: { title: EMAIL } }) as const,
       () => {
         const error = Object.assign(new Error(EMAIL), { code: EMAIL, kind: EMAIL, name: EMAIL });
         throw error;

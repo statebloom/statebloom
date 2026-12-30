@@ -190,14 +190,14 @@ export const section: GallerySection = {
         onSort: (key, direction) => {
           order.set(direction === 'none' ? 'unsorted' : `${key} ${direction}`);
           const rows = sorted(original, key as keyof Task, direction);
-          table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+          table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
         },
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
         rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
       });
-      table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: original.length, rows: original, start: 0 }, kind: 'reset' });
     });
     return html`<div class="sb-stack">
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">

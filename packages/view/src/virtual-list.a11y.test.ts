@@ -47,7 +47,7 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
@@ -167,7 +167,7 @@ describe('VirtualList — aria-activedescendant never names a missing row', () =
     list.selectIndex(50);
     expect(reference()).toBeNull();
 
-    list.apply({ type: 'window', start: 45, rows: mkRows(45, 12) });
+    list.apply({ kind: 'window', start: 45, rows: mkRows(45, 12) });
     expect(reference()).toBe(rowIdAt(50));
   });
 
@@ -354,7 +354,7 @@ describe('VirtualList — pool hosts shed identity when hidden by a window shrin
     // 0-2 are reused for the new visible positions 5-7; pool hosts 3-7, which carried the ids for
     // ranks 3-7 while visible, are hidden. A hidden host must shed its `id`/`data-rowindex`, or
     // hosts 5-7 would keep the ids for ranks 5-7 and duplicate the ids just assigned to hosts 0-2.
-    list.apply({ type: 'window', start: 5, rows: mkRows(5, 3) });
+    list.apply({ kind: 'window', start: 5, rows: mkRows(5, 3) });
 
     // Selects on `data-rowindex`, not on an id prefix: the id scheme is internal, and a prefix
     // selector that matched nothing would pass vacuously.
@@ -387,7 +387,7 @@ describe('VirtualList — aria-rowcount counts the header row', () => {
     expect(Math.max(...indexes)).toBeLessThanOrEqual(rowcount);
     expect(Math.max(...indexes)).toBe(rowcount);
 
-    list.apply({ type: 'count', count: 7 });
+    list.apply({ kind: 'count', count: 7 });
     //
     expect(container.getAttribute('aria-rowcount')).toBe('8');
   });

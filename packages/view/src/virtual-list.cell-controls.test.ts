@@ -55,7 +55,7 @@ const mkRows = (n: number, from = 0): Row[] =>
   Array.from({ length: n }, (_, i) => ({ id: `t${from + i}`, title: `Task ${from + i}` }));
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -431,7 +431,7 @@ describe('VirtualList cell controls: a focused control stays with its row', () =
     container.scrollTop = ROW_H / 2;
     container.dispatchEvent(new Event('scroll'));
     const changes = [{ pos: 0, row: { ...rows[0]! } }];
-    grid.apply({ type: 'patch', changes, count: rows.length });
+    grid.apply({ kind: 'patch', changes, count: rows.length });
     expect(document.activeElement).toBe(input);
     expect(input.closest('[data-rowindex="0"]')).not.toBeNull();
     expect(input.value).toBe(typed);
@@ -454,7 +454,7 @@ describe('VirtualList cell controls: a focused control stays with its row', () =
     await userEvent.keyboard('{ArrowRight}{Enter}');
     expect(document.activeElement).toBe(at(0, '.done'));
     const changes = [{ pos: 0, row: { ...rows[0]!, title: 'next' } }];
-    grid.apply({ type: 'patch', changes, count: rows.length });
+    grid.apply({ kind: 'patch', changes, count: rows.length });
     await settle();
     expect(document.activeElement).toBe(container);
     expect(activeDescendant()).toBe(at(0, '.cell.title'));
@@ -465,7 +465,7 @@ describe('VirtualList cell controls: a focused control stays with its row', () =
     const grid = mount(rows);
     await enterTitleCell();
     at(0, '.name').addEventListener('blur', () => {
-      grid.apply({ type: 'patch', changes: [{ pos: 0, row: null }], count: rows.length });
+      grid.apply({ kind: 'patch', changes: [{ pos: 0, row: null }], count: rows.length });
     });
     await userEvent.click(after);
     await settle();

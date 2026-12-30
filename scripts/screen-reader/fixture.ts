@@ -175,7 +175,7 @@ const CASES: Record<string, () => TemplateResult> = {
         rowId: (row) => row.id,
         viewportHeight: 216,
       });
-      table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
     });
     return html`${container}`;
   },

@@ -78,13 +78,13 @@ const row = (id: string, revision: number, title: string): RowChange => ({
   op: 'upsert',
   row: { id, project_id: PROJECT, revision, title, workspace_id: WS },
 });
-const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
-const CREATED: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 1, type: 'ack' };
-const REFUSED: ServerResult<Row> = { type: 'reject' };
+const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, kind: 'ack' };
+const CREATED: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 1, kind: 'ack' };
+const REFUSED: ServerResult<Row> = { kind: 'reject' };
 const CONFLICT: ServerResult<Row> = {
   serverRevision: 5,
   serverValue: { project_id: PROJECT, title: 'theirs', workspace_id: WS },
-  type: 'conflict',
+  kind: 'conflict',
 };
 
 /** A write the server refuses at once: an attempt at another one counts only beside such an answer. */
@@ -296,7 +296,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       act: (store) => store.coordinator.discardUnanswered(asIntentId('i1')),
       async arrange(store) {
         await store.coordinator.emit(edit(BESIDE, 'refused', { entityId: asEntityId('8') }));
-        await settle(store, edit('i1', 'mine'), { retryAfterMs: 1, type: 'retry' });
+        await settle(store, edit('i1', 'mine'), { retryAfterMs: 1, kind: 'retry' });
         await store.coordinator.acknowledgeReject(BESIDE);
       },
       name: 'an unanswered write is discarded',
@@ -603,7 +603,7 @@ describe('a batch of several chunks', () => {
 describe('an attempt without an answer', () => {
   it.each([
     { fails: () => Promise.reject(new Error('offline')), name: 'a submit that throws' },
-    { fails: async () => ({ retryAfterMs: 1, type: 'retry' }) as const, name: 'a retry verdict' },
+    { fails: async () => ({ retryAfterMs: 1, kind: 'retry' }) as const, name: 'a retry verdict' },
   ])('$name stores nothing: the row still says the write was sent', async ({ fails }) => {
     const engine = await openEngine();
     engines.push(engine);

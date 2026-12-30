@@ -49,8 +49,8 @@ function opened(): StoreHandle<ReferenceTable> {
 
 /** The rows of a window after `delta`. */
 function applied<Row>(rows: ReadonlyArray<Row>, delta: ProjectionDelta<Row>): ReadonlyArray<Row> {
-  if (delta.type === 'reset') return delta.result.rows;
-  if (delta.type !== 'patch') return rows;
+  if (delta.kind === 'reset') return delta.result.rows;
+  if (delta.kind !== 'patch') return rows;
   const next = [...rows];
   for (const { pos, row } of delta.changes) if (row !== null) next[pos] = row;
   return next;

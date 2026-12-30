@@ -507,7 +507,7 @@ function buildCore<V extends object, Table extends string>(
         await readDue(store); // the page has windows without its rows before it has the answer
         break;
       }
-      case 'evict-project': {
+      case 'evictProject': {
         const store = openStore();
         const { coordinator, engine, tables } = store;
         const { projectTables: scopedTables } = tables;

@@ -96,7 +96,7 @@ name (default `'local'`). Set it to a table of your schema when the intents move
 store, which refuses any other.
 
 **A store without a server should call `applyServerResult`** for each write, with an `ack`:
-`store.applyServerResult(id, { type: 'ack', serverRevision, rebaseSiblings: true })`, where `serverRevision`
+`store.applyServerResult(id, { kind: 'ack', serverRevision, rebaseSiblings: true })`, where `serverRevision`
 counts up for each entity. The write is then folded into the entity's row and leaves `log`. A write
 that nothing answers stays in the log and in memory.
 
@@ -600,7 +600,7 @@ What the two lanes of `runStoreCore` may do to your core:
 
 - `handle` may be called for a write, a dismissal, a subscription, a window or a read while a `sync` or
   a `flush` has not resolved. It is never called for two requests of one lane at once. `boot`, `setAuth`,
-  `evictWorkspace`, `evict-project` and `dispose` come alone.
+  `evictWorkspace`, `evictProject` and `dispose` come alone.
 - A write may reach the core before a batch that was posted first. The write carries its own revision, so
   the server decides as it would have.
 - Every answer needs the `requestId` of its request. `expectStoreCore` asks for a write during a `sync`

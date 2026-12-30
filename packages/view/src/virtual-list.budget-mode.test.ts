@@ -38,7 +38,7 @@ const mount = (onActivate: () => void): VirtualList<Row> => {
     onActivate,
   });
   const rows = [{ id: 'a' }, { id: 'b' }];
-  const reset: ProjectionDelta<Row> = { type: 'reset', result: { rows, start: 0, count: 2 } };
+  const reset: ProjectionDelta<Row> = { kind: 'reset', result: { rows, start: 0, count: 2 } };
   list.apply(reset);
   return list;
 };

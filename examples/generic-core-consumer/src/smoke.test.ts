@@ -22,7 +22,7 @@ describe('generic-core packaging smoke test', () => {
 
     let delivered = 0;
     const unsub = source.subscribe(undefined, (delta) => {
-      if (delta.type === 'reset') delivered = delta.result.count;
+      if (delta.kind === 'reset') delivered = delta.result.count;
     });
     expect(delivered).toBe(2);
     unsub();

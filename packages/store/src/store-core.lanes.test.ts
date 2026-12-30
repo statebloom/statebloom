@@ -174,7 +174,7 @@ describe('a batch of 50,000 rows', () => {
     // The old table until the last chunk.
     await vi.waitFor(() => {
       const totals = events.flatMap((it) =>
-        it.kind === 'delta' && it.delta?.type === 'patch' ? it.delta.changes.map((c) => c.row) : []
+        it.kind === 'delta' && it.delta?.kind === 'patch' ? it.delta.changes.map((c) => c.row) : []
       );
       expect(totals).toEqual([ROWS]);
     });
@@ -214,15 +214,15 @@ describe('every order the lanes allow', () => {
   // replaced before that, is the user's timing and not the lanes'. So is whether a write was answered
   // before a revocation, which is why the conflict names a project that nobody revokes.
   const VERDICTS: Readonly<Record<string, ServerResult<Note>>> = {
-    a: { rebaseSiblings: true, serverRevision: 2, type: 'ack' },
-    b: { type: 'reject' },
+    a: { rebaseSiblings: true, serverRevision: 2, kind: 'ack' },
+    b: { kind: 'reject' },
     c: {
       serverRevision: 3,
       serverValue: { project_id: 'r', title: 'theirs', workspace_id: WS },
-      type: 'conflict',
+      kind: 'conflict',
     },
-    d: { rebaseSiblings: true, serverRevision: 3, type: 'ack' },
-    new: { rebaseSiblings: true, serverRevision: 1, type: 'ack' },
+    d: { rebaseSiblings: true, serverRevision: 3, kind: 'ack' },
+    new: { rebaseSiblings: true, serverRevision: 1, kind: 'ack' },
   };
 
   const rowArb = fc
@@ -356,7 +356,7 @@ describe('every order the lanes allow', () => {
       base: { notes: seed },
       engine,
       schema: SCHEMA,
-      submit: { submit: async (intent) => VERDICTS[intent.entityId] ?? { type: 'reject' } },
+      submit: { submit: async (intent) => VERDICTS[intent.entityId] ?? { kind: 'reject' } },
       workspaceId: WS,
     });
     const sink = createSyncBackSinks<Note>(

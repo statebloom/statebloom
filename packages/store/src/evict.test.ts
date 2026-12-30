@@ -407,7 +407,7 @@ describe('revokeProject and the intent log', () => {
       submit: {
         submit: async (intent) => {
           sent.push(intent.id);
-          return { type: 'reject' };
+          return { kind: 'reject' };
         },
       },
       initial: createLog<Row>({
@@ -479,7 +479,7 @@ describe('revokeProject and the intent log', () => {
       submit: {
         submit: async (intent) => {
           sent.push(intent.id);
-          return { type: 'reject' };
+          return { kind: 'reject' };
         },
       },
     });
@@ -905,7 +905,7 @@ describe('revokeProject with ids that are unique only per table', () => {
 CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
 `,
       },
-      submit: { submit: async () => ({ type: 'reject' }) },
+      submit: { submit: async () => ({ kind: 'reject' }) },
       workspaceId: asWorkspaceId(WS),
     });
     await engine.exec(`
@@ -975,7 +975,7 @@ describe('revokeProject and the conflicts of the project', () => {
     });
   const silent = () => new Promise<never>(() => {});
   const conflict = (serverValue: Value): ServerResult<Value> => ({
-    type: 'conflict',
+    kind: 'conflict',
     serverRevision: 5,
     serverValue,
   });

@@ -24,7 +24,7 @@ function makeCore(emit: (event: StoreEvent) => void, begin: BeginRequest): Store
         emit({
           kind: 'delta',
           subscriptionId: req.subscriptionId,
-          delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+          delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
     },

@@ -68,7 +68,7 @@ describe('ZodParser', () => {
     const result = parser.parse(input);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error.code).toBe('validation_failed');
+      expect(result.error.code).toBe('validation-failed');
       expect(result.error.message).toBe('validation failed: invalid_format, expected uuid');
       expect(result.error.path).toEqual(['id']);
     }

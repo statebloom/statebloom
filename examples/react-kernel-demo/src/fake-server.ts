@@ -12,7 +12,7 @@ export function confirm<V extends object>(
   serverRevision = 2
 ): void {
   store.applyServerResult(id, {
-    type: 'ack',
+    kind: 'ack',
     serverRevision,
     rebaseSiblings: true,
   } satisfies ServerResult<V>);
@@ -21,5 +21,5 @@ export function confirm<V extends object>(
 /** The server refused the pending write: reject it. The overlay drops and an `IntentReject` is
  *  recorded in `store.log.rejects` — surfaced to the UI, never a silent revert. */
 export function reject<V extends object>(store: LocalStore<V>, id: IntentId): void {
-  store.applyServerResult(id, { type: 'reject' } satisfies ServerResult<V>);
+  store.applyServerResult(id, { kind: 'reject' } satisfies ServerResult<V>);
 }

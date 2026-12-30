@@ -115,7 +115,7 @@ describe('audit labels', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
     });
     await expect(c.emit(emitSpec('nope'))).rejects.toThrow(/auditLabel/);
   });
@@ -124,7 +124,7 @@ describe('audit labels', () => {
 describe('write-path coordinator loop', () => {
   it('runs command → intent → ack → sync-back → GC, persisting each transition', async () => {
     const { ops, persistence } = fakePersistence();
-    const submit = portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    const submit = portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
@@ -162,7 +162,7 @@ describe('write-path coordinator loop', () => {
   it('persists the pending transition BEFORE handing the intent to the submit port', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = recordingPort(ops, () => ({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 2,
       rebaseSiblings: true,
     }));
@@ -192,7 +192,7 @@ describe('write-path coordinator loop', () => {
       submit: vi.fn(async () => {
         if (!online) throw new Error('offline');
         return {
-          type: 'ack',
+          kind: 'ack',
           serverRevision: 2,
           rebaseSiblings: true,
         } satisfies ServerResult<Task>;
@@ -233,8 +233,8 @@ describe('write-path coordinator loop', () => {
       submit: vi.fn(async () => {
         calls += 1;
         return calls === 1
-          ? ({ type: 'retry', retryAfterMs: 1234 } satisfies ServerResult<Task>)
-          : ({ type: 'ack', serverRevision: 2, rebaseSiblings: true } satisfies ServerResult<Task>);
+          ? ({ kind: 'retry', retryAfterMs: 1234 } satisfies ServerResult<Task>)
+          : ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true } satisfies ServerResult<Task>);
       }),
     };
     const scheduled: Array<{ delayMs: number; fn: () => void }> = [];
@@ -291,7 +291,7 @@ describe('write-path coordinator loop', () => {
     // The server refuses the writes to B: an attempt at i1 counts only beside a final verdict.
     const submit: IntentSubmitPort<Task> = {
       submit: vi.fn(async (it: Intent<Partial<Task>>): Promise<ServerResult<Task>> =>
-        it.entityId === B ? { type: 'reject' } : { type: 'retry', retryAfterMs: 500 }
+        it.entityId === B ? { kind: 'reject' } : { kind: 'retry', retryAfterMs: 500 }
       ),
     };
     const refused = (id: string) => ({ ...emitSpec(), id: asIntentId(id), entityId: B });
@@ -345,7 +345,7 @@ describe('write-path coordinator loop', () => {
   it('surfaces a conflict from the API and rolls the projection back to base', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = portReturning({
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { status: 'active' },
     });
@@ -369,7 +369,7 @@ describe('write-path coordinator loop', () => {
   it('exposes surfaced conflicts and resolves them, GC-persisting the dead intent', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = portReturning({
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { status: 'active' },
     });
@@ -410,7 +410,7 @@ describe('write-path coordinator loop', () => {
 
   it('surfaces a plain reject on hasReject/listRejects and clears it on acknowledgeReject', async () => {
     const { ops, persistence } = fakePersistence();
-    const submit = portReturning({ type: 'reject' });
+    const submit = portReturning({ kind: 'reject' });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
@@ -450,7 +450,7 @@ describe('write-path coordinator loop', () => {
   it('a conflict does NOT surface as a reject', async () => {
     const { persistence } = fakePersistence();
     const submit = portReturning({
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { status: 'active' },
     });
@@ -476,7 +476,7 @@ describe('write-path coordinator loop', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
 
@@ -532,11 +532,11 @@ describe('overlapping flush', () => {
     const scheduled: Array<{ delayMs: number; fn: () => void }> = [];
     let i1Calls = 0;
     const submit = recordingPort(ops, (intent) => {
-      if (intent.id !== I1) return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+      if (intent.id !== I1) return { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
       i1Calls += 1;
       // 1st call: load shed, which arms the auto-replay timer. 2nd call: parked, so a concurrent
       // flush runs while this one sits inside the awaited submit.
-      return i1Calls === 1 ? { type: 'retry', retryAfterMs: 5 } : held.promise;
+      return i1Calls === 1 ? { kind: 'retry', retryAfterMs: 5 } : held.promise;
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -567,7 +567,7 @@ describe('overlapping flush', () => {
     expect(statusOf(c, I2)).toBe('confirmed');
 
     // 4. The parked flush resumes and walks on to its stale i2 entry.
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await vi.waitFor(() => expect(statusOf(c, I1)).toBe('confirmed'), {
       timeout: scaledTimeout(1000),
     });
@@ -672,7 +672,7 @@ describe('emit while an intent is pending', () => {
 
     // The in-flight intent still receives its verdict, which is why it must not be superseded (see
     // point 2 above: `applyServerResult` would be a no-op on it).
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await inFlight;
 
     expect(statusOf(c, I1)).toBe('confirmed'); // the ack landed, serverRevision recorded
@@ -711,10 +711,10 @@ describe('emit while an intent is pending', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === I1) return held.promise; // parked, so I2 is emitted mid-flight
       if (intent.expectedRevision !== serverRevision) {
-        return { type: 'conflict', serverRevision, serverValue };
+        return { kind: 'conflict', serverRevision, serverValue };
       }
       serverRevision += 1;
-      return { type: 'ack', serverRevision, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -735,7 +735,7 @@ describe('emit while an intent is pending', () => {
     // I1 lands: the server applies it and advances to revision 2.
     serverRevision = 2;
     serverValue = { status: 'blocked' };
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await inFlight;
     expect(statusOf(c, I1)).toBe('confirmed');
     // The ack carried I2 forward with it — still queued, now expecting what the server actually has.
@@ -763,10 +763,10 @@ describe('emit while an intent is pending', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === I1) return held.promise;
       if (intent.expectedRevision !== serverRevision) {
-        return { type: 'conflict', serverRevision, serverValue };
+        return { kind: 'conflict', serverRevision, serverValue };
       }
       serverRevision += 1;
-      return { type: 'ack', serverRevision, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -785,7 +785,7 @@ describe('emit while an intent is pending', () => {
 
     serverRevision = 2;
     serverValue = { status: 'blocked' };
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await inFlight;
     expect(c.snapshot().intents.find((it) => it.id === I2)?.expectedRevision).toBe(2);
 
@@ -936,10 +936,10 @@ describe('emit after the entity own acked write while the stream lags', () => {
     return recordingPort(ops, (intent) => {
       const current = revisions[intent.entityId] ?? 0;
       if (intent.expectedRevision !== current) {
-        return { type: 'conflict', serverRevision: current, serverValue: { status: 'foreign' } };
+        return { kind: 'conflict', serverRevision: current, serverValue: { status: 'foreign' } };
       }
       revisions[intent.entityId] = current + 1;
-      return { type: 'ack', serverRevision: current + 1, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: current + 1, rebaseSiblings: true };
     });
   }
   const bothBases = () =>
@@ -1045,7 +1045,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
   it('does not rebase onto an ack that cannot prove it produced its revision', async () => {
     const { ops, persistence } = fakePersistence();
     const submit = recordingPort(ops, () => ({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 3, // a replay: the row is at 3, which may include a foreign write
       rebaseSiblings: false,
     }));
@@ -1082,7 +1082,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
   const E1 = asEntityId('e1');
 
   const rejectPort = (): IntentSubmitPort<Scoped> => ({
-    submit: vi.fn(async () => ({ type: 'reject' }) satisfies ServerResult<Scoped>),
+    submit: vi.fn(async () => ({ kind: 'reject' }) satisfies ServerResult<Scoped>),
   });
 
   const createSpec = (id: string, entityId: typeof E1, workspace_id: string) => ({
@@ -1114,7 +1114,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
       submit: vi.fn(
         async () =>
           ({
-            type: 'conflict',
+            kind: 'conflict',
             serverRevision: 5,
             serverValue: { status: 'active', workspace_id: WS_A },
           }) satisfies ServerResult<Scoped>
@@ -1234,7 +1234,7 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     // The server answers `retry` — the one verdict that writes to `retrying`/`retryAttempts` rather
     // than routing through `applyServerResult` against the (now empty) log.
-    held.resolve({ type: 'retry', retryAfterMs: 5 });
+    held.resolve({ kind: 'retry', retryAfterMs: 5 });
     await inFlight;
 
     expect(c.hasRetrying()).toBe(false);
@@ -1250,7 +1250,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     const { ops, persistence } = fakePersistence();
     const held = deferred<ServerResult<Task>>();
     const submit = recordingPort(ops, (intent) =>
-      intent.id === I1 ? held.promise : { type: 'ack', serverRevision: 2, rebaseSiblings: true }
+      intent.id === I1 ? held.promise : { kind: 'ack', serverRevision: 2, rebaseSiblings: true }
     );
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -1280,7 +1280,7 @@ describe('eviction while a flush is parked mid-submit', () => {
         namesProject: () => false,
       };
     });
-    held.resolve({ type: 'reject' });
+    held.resolve({ kind: 'reject' });
     await inFlight;
 
     expect(c.listRejects()).toEqual([]);
@@ -1295,7 +1295,7 @@ describe('eviction while a flush is parked mid-submit', () => {
 
   it.each([
     ['rejects', () => Promise.reject(new Error('offline'))],
-    ['answers retry', () => Promise.resolve({ type: 'retry' as const, retryAfterMs: 5 })],
+    ['answers retry', () => Promise.resolve({ kind: 'retry' as const, retryAfterMs: 5 })],
   ])(
     'a project eviction while a write is on the wire does not queue it again when the submit %s',
     async (_, settle) => {
@@ -1370,7 +1370,7 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     await revoke(c);
     const beforeAnswer = [...ops];
-    held.resolve({ type: 'reject' }); // value unused; unparks the throw
+    held.resolve({ kind: 'reject' }); // value unused; unparks the throw
     await inFlight;
 
     expect(ops).toEqual(beforeAnswer);
@@ -1388,7 +1388,7 @@ describe('coordinator.collectGarbage', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
 
@@ -1427,7 +1427,7 @@ describe('coordinator.collectGarbage', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     await c.emit({
@@ -1456,7 +1456,7 @@ describe('coordinator.collectGarbage', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: base(), // A at revision 1
     });
     await c.emit(emitSpec());
@@ -1491,7 +1491,7 @@ describe('automatic garbage collection', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: base(),
     });
     await c.emit(write('i1', 'A', 'blocked', 1));
@@ -1514,7 +1514,7 @@ describe('automatic garbage collection', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: abandoned,
     });
     await c.emit(write('i1', 'A', 'blocked', 2));
@@ -1537,9 +1537,9 @@ describe('automatic garbage collection', () => {
       persistence,
       submit: {
         submit: async (intent) => {
-          if (intent.entityId === 'refused') return { type: 'reject' };
+          if (intent.entityId === 'refused') return { kind: 'reject' };
           if (intent.entityId === 'stale') {
-            return { type: 'conflict', serverRevision: 5, serverValue: { status: 'theirs' } };
+            return { kind: 'conflict', serverRevision: 5, serverValue: { status: 'theirs' } };
           }
           if (intent.entityId === 'offline') throw new Error('connection lost');
           return inFlight.promise;
@@ -1573,7 +1573,7 @@ describe('automatic garbage collection', () => {
     expect(c.listConflicts().map((r) => r.intentId)).toEqual(['stale1']);
     expect(ops.filter((op) => op.startsWith('remove:') && op !== 'remove:')).toEqual([]);
 
-    inFlight.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    inFlight.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await parked;
     // Confirmed above base: it still overlays, so it stays until sync brings revision 2.
     expect(statusOf(c, asIntentId('a1'))).toBe('confirmed');
@@ -1599,7 +1599,7 @@ describe('automatic garbage collection', () => {
       submit: {
         submit: async (intent) => {
           sent.push(intent.id);
-          return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+          return { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
         },
       },
       initial: base(),
@@ -1634,7 +1634,7 @@ describe('applySyncBatch', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: base(), // A at revision 1
     });
     await c.emit(emitSpec());
@@ -1661,7 +1661,7 @@ describe('applySyncBatch', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
     });
     await c.applySyncBatch([]);
     expect(ops).toEqual([]);
@@ -1679,7 +1679,7 @@ describe('applySyncBatch', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: seq.persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     for (const e of entries) await cSeq.applySync('tasks', e.entityId, e.value, e.revision);
@@ -1689,7 +1689,7 @@ describe('applySyncBatch', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: batch.persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     await cBatch.applySyncBatch(entries);
@@ -1736,20 +1736,20 @@ describe('a queued create followed by an update of the same entity', () => {
       const current = revisions.get(intent.entityId);
       if (intent.expectedRevision === 0) {
         if (current !== undefined) {
-          return { type: 'conflict', serverRevision: current, serverValue: { status: '' } };
+          return { kind: 'conflict', serverRevision: current, serverValue: { status: '' } };
         }
         revisions.set(intent.entityId, 1);
-        return { type: 'ack', serverRevision: 1, rebaseSiblings: true };
+        return { kind: 'ack', serverRevision: 1, rebaseSiblings: true };
       }
       if (current === undefined) {
         ops.push(`404:${intent.id}`);
-        return { type: 'reject' };
+        return { kind: 'reject' };
       }
       if (current !== intent.expectedRevision) {
-        return { type: 'conflict', serverRevision: current, serverValue: { status: '' } };
+        return { kind: 'conflict', serverRevision: current, serverValue: { status: '' } };
       }
       revisions.set(intent.entityId, current + 1);
-      return { type: 'ack', serverRevision: current + 1, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: current + 1, rebaseSiblings: true };
     };
   }
 
@@ -1836,7 +1836,7 @@ describe('a queued create followed by an update of the same entity', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: recordingPort(ops, () => ({ type: 'reject' })),
+      submit: recordingPort(ops, () => ({ kind: 'reject' })),
     });
 
     await c.emit(createSpec);
@@ -1903,7 +1903,7 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     const flushed = c.flush();
     await vi.waitFor(() => expect(statusOf(c, asIntentId('create'))).toBe('pending'));
     await c.applySyncBatch(row(before));
-    answer.resolve({ type: 'reject' });
+    answer.resolve({ kind: 'reject' });
     await flushed;
     await synced;
 
@@ -1933,8 +1933,8 @@ describe('retrying records and failed claims', () => {
     let shed = true;
     const submit = recordingPort(ops, (intent) =>
       shed
-        ? { type: 'retry', retryAfterMs: 1234 }
-        : { type: 'ack', serverRevision: intent.id === I1 ? 2 : 3, rebaseSiblings: true }
+        ? { kind: 'retry', retryAfterMs: 1234 }
+        : { kind: 'ack', serverRevision: intent.id === I1 ? 2 : 3, rebaseSiblings: true }
     );
     const scheduled: Array<() => void> = [];
     const c = createWritePathCoordinator<Task, string>({
@@ -1984,7 +1984,7 @@ describe('retrying records and failed claims', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: flaky,
-      submit: recordingPort(ops, () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true })),
+      submit: recordingPort(ops, () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true })),
       initial: base(),
     });
 
@@ -2011,7 +2011,7 @@ describe('retrying records and failed claims', () => {
     const submit = recordingPort(ops, (intent) => {
       sends += 1;
       if (sends === 1) throw new Error('network timeout'); // the server applied i1; no answer
-      return { type: 'ack', serverRevision: intent.id === I1 ? 2 : 3, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: intent.id === I1 ? 2 : 3, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -2050,7 +2050,7 @@ describe('retrying records and failed claims', () => {
       },
     };
     const submit = recordingPort(ops, () => ({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 2,
       rebaseSiblings: true,
     }));
@@ -2130,13 +2130,13 @@ describe('queued intents that write different fields', () => {
         });
         if (intent.expectedRevision !== revision) {
           return {
-            type: 'conflict',
+            kind: 'conflict',
             serverRevision: revision,
             serverValue: bulkBase().base.get(rowKey('tasks', A))!.value,
           };
         }
         revision += 1;
-        return { type: 'ack', serverRevision: revision, rebaseSiblings: true };
+        return { kind: 'ack', serverRevision: revision, rebaseSiblings: true };
       },
     };
     const c = createWritePathCoordinator<BulkTask, string>({
@@ -2276,7 +2276,7 @@ describe('overlapping emits', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: twoEntities(),
     });
     await c.emit(emitFor('a1', A, 'blocked', 1));
@@ -2302,7 +2302,7 @@ describe('overlapping emits', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: twoEntities(),
     });
     await c.emit(emitFor('a1', A, 'blocked', 1));
@@ -2338,7 +2338,7 @@ describe('overlapping emits', () => {
           await table.persistence.write(changes);
         },
       },
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: twoEntities(),
     });
 
@@ -2357,7 +2357,7 @@ describe('overlapping emits', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
       initial: twoEntities(),
     });
 
@@ -2405,7 +2405,7 @@ describe('an emit whose persistence fails', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: recordingPort(ops, () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true })),
+      submit: recordingPort(ops, () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true })),
     });
 
     await expect(c.emit(spec('i1', A, { status: 'todo' }, 0))).rejects.toThrow(/out of memory/);
@@ -2427,7 +2427,7 @@ describe('an emit whose persistence fails', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: recordingPort(ops, () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true })),
+      submit: recordingPort(ops, () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true })),
       initial: base(),
     });
 
@@ -2449,7 +2449,7 @@ describe('an emit whose persistence fails', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: table.persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     await c.emit(spec('i1', A, { status: 'blocked' }, 1));
@@ -2493,7 +2493,7 @@ describe('an emit whose persistence fails', () => {
       submit: recordingPort(ops, (intent) =>
         intent.id === 'z1'
           ? z1Verdict.promise
-          : { type: 'ack', serverRevision: 2, rebaseSiblings: true }
+          : { kind: 'ack', serverRevision: 2, rebaseSiblings: true }
       ),
       initial: createLog<Task>({
         tasks: {
@@ -2509,7 +2509,7 @@ describe('an emit whose persistence fails', () => {
     await vi.waitFor(() => expect(ops).toEqual(['submit:z1']), { timeout: scaledTimeout(1000) });
 
     const failed = c.emit(spec('i2', A, { status: 'done' }, 1));
-    z1Verdict.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    z1Verdict.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     // The flush's settle of z1 waits on the chain behind the parked insert: i1 is not sent meanwhile.
     await flushAsync();
     expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
@@ -2550,7 +2550,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
           await gate.promise;
         },
       },
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     return {
@@ -2646,13 +2646,13 @@ describe('overlapping flushes and one entity', () => {
         if (intent.id === 'a1') await parked.promise;
         const current = revisions.get(intent.entityId) ?? 0;
         if (intent.expectedRevision !== current) {
-          return { type: 'conflict', serverRevision: current, serverValue: { status: 'theirs' } };
+          return { kind: 'conflict', serverRevision: current, serverValue: { status: 'theirs' } };
         }
         revisions.set(intent.entityId, current + 1);
         if (intent.id === 'a1' && options.foreignAfterA1 === true) {
           revisions.set(intent.entityId, current + 2);
         }
-        return { type: 'ack', serverRevision: current + 1, rebaseSiblings: true };
+        return { kind: 'ack', serverRevision: current + 1, rebaseSiblings: true };
       },
     };
     return { port, submitted, release: () => parked.resolve() };
@@ -2917,7 +2917,7 @@ describe('flush failures reach the application', () => {
           await persistence.write(changes);
         },
       },
-      submit: portReturning({ type: 'retry', retryAfterMs: 10 }),
+      submit: portReturning({ kind: 'retry', retryAfterMs: 10 }),
       initial: base(),
       onFlushError: (error) => flushErrors.push(error),
       scheduleRetry: (fn) => scheduled.push(fn),
@@ -2968,7 +2968,7 @@ describe('a write that keeps failing', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === POISON) throw new TypeError('Do not know how to serialize a BigInt');
       revision += 1;
-      return { type: 'ack', serverRevision: revision, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: revision, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -3039,7 +3039,7 @@ describe('a write that keeps failing', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === POISON && poisonFails) throw new TypeError('Failed to fetch');
       revision += 1;
-      return { type: 'ack', serverRevision: revision, rebaseSiblings: true };
+      return { kind: 'ack', serverRevision: revision, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -3140,11 +3140,11 @@ describe('a write that keeps failing', () => {
     const scheduled: Array<() => void> = [];
     let aCalls = 0;
     const submit = recordingPort(ops, (intent) => {
-      if (intent.entityId !== A) return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+      if (intent.entityId !== A) return { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
       aCalls += 1;
       return aCalls === 1
-        ? { type: 'retry', retryAfterMs: 30_000 }
-        : { type: 'ack', serverRevision: aCalls + 1, rebaseSiblings: true };
+        ? { kind: 'retry', retryAfterMs: 30_000 }
+        : { kind: 'ack', serverRevision: aCalls + 1, rebaseSiblings: true };
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -3215,7 +3215,7 @@ describe('a settle while a later emit is still being written', () => {
     });
 
     const emitting = c.emit({ ...emitSpec(), id: asIntentId('i2'), change: { note: 'later' } });
-    held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    held.resolve({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     await flushAsync();
     expect(statusOf(c, asIntentId('i1'))).toBe('pending'); // answered, not stored yet
     parked.resolve();
@@ -3250,7 +3250,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
       submit: recordingPort(ops, (intent) => ({
-        type: 'ack',
+        kind: 'ack',
         serverRevision: intent.auditLabel === 'task.create' ? 1 : 2,
         rebaseSiblings: true,
       })),
@@ -3293,7 +3293,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       submit: {
         async submit(intent) {
           sent.push(intent.id);
-          return { rebaseSiblings: true, serverRevision: sent.length, type: 'ack' };
+          return { rebaseSiblings: true, serverRevision: sent.length, kind: 'ack' };
         },
       },
     });
@@ -3335,7 +3335,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       submit: {
         async submit({ expectedRevision, id }) {
           sent.push([id, expectedRevision]);
-          return { rebaseSiblings: true, serverRevision: expectedRevision + 1, type: 'ack' };
+          return { rebaseSiblings: true, serverRevision: expectedRevision + 1, kind: 'ack' };
         },
       },
     });
@@ -3383,8 +3383,8 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
         async submit(intent) {
           sent.push(intent.id);
           return intent.id === 'edit'
-            ? { type: 'reject' }
-            : { rebaseSiblings: true, serverRevision: 1, type: 'ack' };
+            ? { kind: 'reject' }
+            : { rebaseSiblings: true, serverRevision: 1, kind: 'ack' };
         },
       },
     });
@@ -3415,7 +3415,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       submit: {
         async submit(intent) {
           sent.push(intent.id);
-          return { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
+          return { rebaseSiblings: true, serverRevision: 2, kind: 'ack' };
         },
       },
     });
@@ -3440,7 +3440,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
     });
     await c.emit(create('first', 1));
     await c.emit(create('second', 2));
@@ -3456,7 +3456,7 @@ describe('the coordinator base map under sync', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial: createLog<Task>({
         tasks: Object.fromEntries(
           Array.from({ length: B }, (_, i) => [
@@ -3500,7 +3500,7 @@ describe('the coordinator base map under sync', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial,
     });
     await c.applySync('tasks', A, { status: 'doing' }, 2);
@@ -3517,7 +3517,7 @@ describe('the coordinator base map under sync', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial: createLog<Task>({
         tasks: {
           A: { value: { status: 'todo' }, revision: 1 },
@@ -3541,7 +3541,7 @@ describe('the coordinator base map under sync', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
-      submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: portReturning({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial: createLog<Task>({ tasks: { D: { value: { status: 'old' }, revision: 3 } } }),
     });
     const sink = createSyncBackSink<Task>({ applyChanges: async () => {} }, c, {
@@ -3572,7 +3572,7 @@ describe('an emit of an intent already in the log', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: recordingPort(ops, () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true })),
+      submit: recordingPort(ops, () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true })),
       initial: base(),
     });
     const spec = {
@@ -3627,7 +3627,7 @@ describe('overlapping flushes settling different entities', () => {
       async submit(intent) {
         if (intent.id === 'a1') {
           await a1Wire.promise;
-          return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+          return { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
         }
         await b1Wire.promise;
         return b1Result;
@@ -3664,7 +3664,7 @@ describe('overlapping flushes settling different entities', () => {
   }
 
   it('a flush never rewrites a row another flush already settled', async () => {
-    const ops = await run({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    const ops = await run({ kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(ops.filter((op) => op.startsWith('update:b1:') && !op.includes(':pending:'))).toEqual([
       'update:b1:confirmed:2',
     ]);
@@ -3672,7 +3672,7 @@ describe('overlapping flushes settling different entities', () => {
 
   it('a conflict settled by the second flush keeps its conflict snapshot', async () => {
     const ops = await run({
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { status: 'theirs' },
     });
@@ -3692,7 +3692,7 @@ describe('coordinator.subscribeSyncState', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence,
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
       initial: base(),
     });
     const told: Array<SyncState<Task>> = [];
@@ -3741,7 +3741,7 @@ describe('emit and a change JSON cannot store', () => {
           await persistence.write(changes);
         },
       },
-      submit: portReturning({ type: 'reject' }),
+      submit: portReturning({ kind: 'reject' }),
     });
     const emit = (change: unknown) =>
       coordinator.emit({

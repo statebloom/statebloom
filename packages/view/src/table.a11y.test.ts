@@ -67,7 +67,7 @@ function mkRows(start: number, n: number): Row[] {
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
   result: { count, rows, start },
-  type: 'reset',
+  kind: 'reset',
 });
 
 /** The header row virtual-list renders is `role="row"` + `aria-rowindex="1"`. */

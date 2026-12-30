@@ -16,8 +16,8 @@ interface Task {
 
 type Answer = ServerResult<Task>;
 
-const ACK: Answer = { type: 'ack', serverRevision: 2, rebaseSiblings: true };
-const shed = (retryAfterMs: number): Answer => ({ type: 'retry', retryAfterMs });
+const ACK: Answer = { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
+const shed = (retryAfterMs: number): Answer => ({ kind: 'retry', retryAfterMs });
 
 /** A coordinator over the tasks `ids`, whose port asks `answer` and records when each write was sent. */
 function setup(
@@ -398,7 +398,7 @@ describe('a submit that never settles', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(statuses(c)).toEqual(['queued']);
 
-    late.resolve({ type: 'ack', serverRevision: 9, rebaseSiblings: true });
+    late.resolve({ kind: 'ack', serverRevision: 9, rebaseSiblings: true });
     await vi.advanceTimersByTimeAsync(0);
     expect(statuses(c)).toEqual(['queued']);
 
@@ -432,7 +432,7 @@ describe('a submit that never settles', () => {
 });
 
 describe('a rate limit', () => {
-  const limited: Answer = { type: 'retry', retryAfterMs: 60_000, rateLimited: true };
+  const limited: Answer = { kind: 'retry', retryAfterMs: 60_000, rateLimited: true };
 
   it('ends the flush, and the queue goes on in order after each delay without a write given up', async () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];

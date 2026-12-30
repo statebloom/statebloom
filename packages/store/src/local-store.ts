@@ -128,8 +128,8 @@ export interface LocalStore<V extends object> {
    *  adopted, nor is a `serverValue` that is not an object (the conflict is still cleared). Writes still unsettled for the entity keep overlaying
    *  the new base. No-op if the id is not a surfaced conflict. */
   adoptConflict(intentId: IntentId): void;
-  /** Apply a server result to a pending intent: confirm `{type:'ack',serverRevision}`, reject
-   *  `{type:'reject'}`, or a `{type:'conflict'}` snapshot. Thin wrapper over machine
+  /** Apply a server result to a pending intent: confirm `{kind:'ack',serverRevision}`, reject
+   *  `{kind:'reject'}`, or a `{kind:'conflict'}` snapshot. Thin wrapper over machine
    *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
    *  ack is its handoff: the change is applied to the entity's base at the acknowledged
    *  revision (or the held one, if higher), or the base row goes for a delete, and the confirmed intent

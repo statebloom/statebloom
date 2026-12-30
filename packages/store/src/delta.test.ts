@@ -45,7 +45,7 @@ describe('diffWindows', () => {
     );
     const delta = diffWindows(a, b, (x, y) => x.id === y.id && x.n === y.n);
     expect(delta).toEqual({
-      type: 'patch',
+      kind: 'patch',
       changes: [{ pos: 1, row: { id: 'b', n: 9 } }],
       count: 2,
     });
@@ -54,6 +54,6 @@ describe('diffWindows', () => {
   it('returns a reset when the window start or length changes', () => {
     const a = win(0, [['a', 1]], 1);
     const b = win(5, [['z', 1]], 10);
-    expect(diffWindows(a, b, (x, y) => x.id === y.id && x.n === y.n)?.type).toBe('reset');
+    expect(diffWindows(a, b, (x, y) => x.id === y.id && x.n === y.n)?.kind).toBe('reset');
   });
 });

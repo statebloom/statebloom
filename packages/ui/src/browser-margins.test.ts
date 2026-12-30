@@ -804,7 +804,7 @@ const scenes: Record<string, Scene> = {
     Object.assign(element, { ...grid, caption: 'Element', rows: gridRows });
     host.append(container, element);
     const table = createTable({ ...grid, caption: 'Factory', container });
-    table.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
+    table.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, kind: 'reset' });
     cleanups.push(() => table.destroy());
   },
   tabs: (host) => {
@@ -856,7 +856,7 @@ const scenes: Record<string, Scene> = {
     Object.assign(element, { ...grid, label: 'Element', rows: gridRows });
     host.append(container, element);
     const list = createVirtualList({ ...grid, container });
-    list.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
+    list.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, kind: 'reset' });
     cleanups.push(() => list.destroy());
   },
 };

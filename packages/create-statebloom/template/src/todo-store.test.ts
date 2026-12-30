@@ -41,7 +41,7 @@ describe('kernel-lite todo example', () => {
 
     // Someone else renamed the todo first (revision 3), so the server refuses the stale write.
     store.applyServerResult(reopen, {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 3,
       serverValue: { title: 'Write the guide', done: true },
     });
@@ -63,9 +63,9 @@ describe('kernel-lite todo example', () => {
   it('shows a write at once, through a retry, until a newer row of the server wins', async () => {
     const { store, todo, title } = createTodoStore();
     const server = scriptedSubmitPort<Todo>(
-      { type: 'retry', retryAfterMs: 10 }, // the server is busy
-      { type: 'ack', serverRevision: 3, rebaseSiblings: true },
-      { type: 'conflict', serverRevision: 5, serverValue: { title: 'Their title', done: true } }
+      { kind: 'retry', retryAfterMs: 10 }, // the server is busy
+      { kind: 'ack', serverRevision: 3, rebaseSiblings: true },
+      { kind: 'conflict', serverRevision: 5, serverValue: { title: 'Their title', done: true } }
     );
     const stop = server.serve(store);
 

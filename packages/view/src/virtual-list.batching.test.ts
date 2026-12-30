@@ -29,7 +29,7 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
@@ -116,10 +116,10 @@ describe('VirtualList — batched multi-write gestures render each row once', ()
       overscan: 0,
       // The list itself never refills its own window — the host does, in response to
       // onWindowChange (a real scroll only reports the new range; this callback exercises the
-      // actual scroll -> emitWindow -> onWindowChange -> apply({type:'window'}) -> renderWindow
+      // actual scroll -> emitWindow -> onWindowChange -> apply({kind:'window'}) -> renderWindow
       // path a real consumer wires up).
       onWindowChange: (start, end) => {
-        list.apply({ type: 'window', start, rows: mkRows(start, end - start) });
+        list.apply({ kind: 'window', start, rows: mkRows(start, end - start) });
       },
     });
     currentList = list;

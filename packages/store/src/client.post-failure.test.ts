@@ -57,7 +57,7 @@ async function boot(traced: boolean) {
 
 const snapshot = (queries: number): InspectionSnapshot =>
   ({ intents: [], marker: queries, traces: [] }) as unknown as InspectionSnapshot;
-const rows = (count: number) => ({ type: 'reset', result: { rows: [], count, start: 0 } }) as const;
+const rows = (count: number) => ({ kind: 'reset', result: { rows: [], count, start: 0 } }) as const;
 const state = { conflicts: [], pending: 0, rejects: [], retrying: [] };
 
 describe.each([
@@ -103,7 +103,7 @@ describe.each([
     const notes = t.store.source<object, object>('notes');
     const counts: number[] = [];
     notes.subscribe({}, (delta) => {
-      if (delta.type === 'reset') counts.push(delta.result.count);
+      if (delta.kind === 'reset') counts.push(delta.result.count);
     });
     t.refuse.next = 'subscribe';
     await expect(notes.query({})).rejects.toBe(cloneError);

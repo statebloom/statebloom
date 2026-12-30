@@ -74,7 +74,7 @@ function work(count: number): { project: number; resolve: number; update: number
   return {
     update: countVisits(() => store.update(id, { title: 'once more' })),
     resolve: countVisits(() =>
-      store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true })
+      store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true })
     ),
     project: countVisits(() => store.project(id)),
   };
@@ -99,9 +99,9 @@ describe('the work of clearing a notice', () => {
     for (let i = 0; i < count; i++) store.update(asEntityId(`doc-${i}`), { title: 'created' });
     const refused = store.update(asEntityId('refused'), { title: 'x' });
     const conflicting = store.update(asEntityId('conflicting'), { title: 'x' });
-    store.applyServerResult(refused, { type: 'reject' });
+    store.applyServerResult(refused, { kind: 'reject' });
     store.applyServerResult(conflicting, {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 2,
       serverValue: { title: 'theirs' },
     });
@@ -160,7 +160,7 @@ describe('the log over several entities', () => {
     const { store, ids, creates } = unanswered(2);
     const [first] = ids as [EntityId];
     store.applyServerResult(creates[0] as IntentId, {
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 1,
       rebaseSiblings: true,
     });

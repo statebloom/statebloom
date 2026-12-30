@@ -298,7 +298,7 @@ describe('the selection column', () => {
       rowLabel: (row) => row.title,
       selectionColumn: true,
     });
-    list.apply({ result: { count: 3, rows: tasks(3), start: 0 }, type: 'reset' });
+    list.apply({ result: { count: 3, rows: tasks(3), start: 0 }, kind: 'reset' });
     list.setSelection(['t0']);
     for (const input of container.querySelectorAll('input')) {
       input.click();

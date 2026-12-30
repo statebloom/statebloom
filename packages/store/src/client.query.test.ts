@@ -18,7 +18,7 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     answer({
       kind: 'delta',
       subscriptionId,
-      delta: { type: 'reset', result: { rows: [], count, start: 0 } },
+      delta: { kind: 'reset', result: { rows: [], count, start: 0 } },
     });
   const worker: WorkerLike = {
     onmessage: null,
@@ -99,7 +99,7 @@ describe('query() while no frame runs', () => {
     answer({
       kind: 'delta',
       subscriptionId: id!,
-      delta: { type: 'patch', changes: [], count: 1 },
+      delta: { kind: 'patch', changes: [], count: 1 },
     });
     await microtasks();
     expect(settled).toEqual([]);
@@ -133,7 +133,7 @@ describe('query() while no frame runs', () => {
 
     runFrames();
     expect(onFrame.mock.calls).toEqual([
-      [[{ type: 'reset', result: { rows: [], count: 3, start: 0 } }]],
+      [[{ kind: 'reset', result: { rows: [], count: 3, start: 0 } }]],
     ]);
     source.setWindow!(10, 20);
     runFrames();

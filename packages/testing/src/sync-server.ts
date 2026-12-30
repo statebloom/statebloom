@@ -62,7 +62,7 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 function told(answer: SubmitAnswer): string {
-  switch (answer.type) {
+  switch (answer.kind) {
     case 'ack':
       return `accepted at revision ${answer.serverRevision}`;
     case 'conflict':
@@ -212,7 +212,7 @@ class Check {
         if (answer === undefined) {
           throw new Error(`${as}: no answer within ${this.timeoutMs} ms`);
         }
-        if (answer.type !== 'retry') {
+        if (answer.kind !== 'retry') {
           this.did.push(`${as}: ${told(answer)}`);
           return answer;
         }
@@ -232,7 +232,7 @@ class Check {
   /** Sends a write the server has to accept; the row it leaves. */
   async accepted(write: SubmittedWrite, as?: string): Promise<Row> {
     const answer = await this.send(write, as);
-    if (answer.type !== 'ack') {
+    if (answer.kind !== 'ack') {
       throw new Error(`the ${as ?? write.op} should have been accepted`);
     }
     return { id: write.entityId, revision: answer.serverRevision };
@@ -252,7 +252,7 @@ class Check {
       this.write('update', row.id, row.revision),
       `update at revision ${row.revision}`
     );
-    if (answer.type !== 'ack') {
+    if (answer.kind !== 'ack') {
       throw new Error(`the row should still have been at revision ${row.revision}`);
     }
     return { ...row, revision: answer.serverRevision };
@@ -260,7 +260,7 @@ class Check {
 
   /** `answer` has to be a conflict that holds the row as `last` left it. */
   expectConflict(answer: SubmitAnswer, last: { change: unknown; revision: number }): void {
-    if (answer.type !== 'conflict') throw new Error('it should have been answered with a conflict');
+    if (answer.kind !== 'conflict') throw new Error('it should have been answered with a conflict');
     if (answer.serverRevision !== last.revision) {
       throw new Error(`the conflict should have said that the row is at ${last.revision}`);
     }
@@ -370,7 +370,7 @@ const CASES: ReadonlyArray<Case> = [
           )
         )
       );
-      if (answers.filter((it) => it.type === 'ack').length !== 1) {
+      if (answers.filter((it) => it.kind === 'ack').length !== 1) {
         throw new Error('exactly one of two updates made on one revision should be accepted');
       }
     },
@@ -381,7 +381,7 @@ const CASES: ReadonlyArray<Case> = [
     async run(check) {
       const again = async (write: SubmittedWrite, first: Row, as: string): Promise<void> => {
         const answer = await check.send(write, as);
-        if (answer.type !== 'ack') throw new Error(`the ${as} should have been accepted`);
+        if (answer.kind !== 'ack') throw new Error(`the ${as} should have been accepted`);
         if (answer.rebaseSiblings && answer.serverRevision !== first.revision) {
           throw new Error(
             `the ${as} should have been answered with the revision the write produced, ${first.revision}, or with \`rebaseSiblings: false\``
@@ -413,7 +413,7 @@ const CASES: ReadonlyArray<Case> = [
       const created = await check.created();
       const updated = await check.updated(created);
       const stale = check.write('update', created.id, created.revision);
-      if ((await check.send(stale, 'stale update')).type !== 'conflict') {
+      if ((await check.send(stale, 'stale update')).kind !== 'conflict') {
         throw new Error('the stale update should have been answered with a conflict');
       }
       const update = check.write('update', updated.id, updated.revision);
@@ -432,7 +432,7 @@ const CASES: ReadonlyArray<Case> = [
       const updated = await check.updated(created);
       const duplicate = check.write('create', created.id, 0);
       for (const as of ['create of a row that exists', 'same create again']) {
-        if ((await check.send(duplicate, as)).type === 'ack') {
+        if ((await check.send(duplicate, as)).kind === 'ack') {
           throw new Error('the create of a row that exists should have been refused');
         }
       }
@@ -452,7 +452,7 @@ const CASES: ReadonlyArray<Case> = [
         check.write('update', row.id, row.revision),
         'an update of the deleted row'
       );
-      if (after.type === 'ack') throw new Error('the row should have been gone');
+      if (after.kind === 'ack') throw new Error('the row should have been gone');
     },
   },
   {

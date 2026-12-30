@@ -130,8 +130,8 @@ function drive(
     const { name, params = {} } = samples.projection;
     const req = { kind: 'subscribe', params, projection: name, subscriptionId };
     const { delta } = await expectAnswer(req, 'delta');
-    const { result, type } = (delta ?? {}) as { result?: { rows?: unknown }; type?: string };
-    if (delta !== undefined && type !== 'reset') {
+    const { kind, result } = (delta ?? {}) as { kind?: string; result?: { rows?: unknown } };
+    if (delta !== undefined && kind !== 'reset') {
       broken.push('the first `delta` of a subscription is a `reset`, which holds the whole window');
     }
     return JSON.stringify(result?.rows);
@@ -299,7 +299,7 @@ export async function expectStoreCore(
       submit.answer({
         rebaseSiblings: true,
         serverRevision: emit.expectedRevision + 1,
-        type: 'ack',
+        kind: 'ack',
       });
       const sent = await sending;
       if (sent.rejected) broken.push('`flush` was rejected');

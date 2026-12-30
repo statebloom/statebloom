@@ -61,14 +61,14 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
 const patch = (
   changes: Array<{ pos: number; row: Row | null }>,
   count: number
-): ProjectionDelta<Row> => ({ type: 'patch', changes, count });
+): ProjectionDelta<Row> => ({ kind: 'patch', changes, count });
 
 const key = (k: string): void => {
   container.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
@@ -259,7 +259,7 @@ describe('VirtualList — an open editor whose row leaves the rendered rows', ()
     const onEditCommit = vi.fn();
     const list = mount({ onEditCommit });
     for (const gone of [
-      { type: 'window', start: 100, rows: mkRows(100, 5) },
+      { kind: 'window', start: 100, rows: mkRows(100, 5) },
       reset(0, [null as unknown as Row, ...mkRows(1, 4)], 200),
     ] satisfies ProjectionDelta<Row>[]) {
       list.apply(reset(0, mkRows(0, 5), 200));
@@ -384,7 +384,7 @@ describe('VirtualList — identity-keyed inline editor under live sync', () => {
     await userEvent.selectOptions(editorOf(0)!, 'completed');
 
     const above: Row = { id: 'new', title: 'New', status: 'todo' };
-    list.apply({ type: 'window', start: 0, rows: [above, ...mkRows(0, 2)] });
+    list.apply({ kind: 'window', start: 0, rows: [above, ...mkRows(0, 2)] });
     expect(list.selectedRank).toBe(1);
     expect(list.editing).toEqual({ rank: 1, columnKey: 'status' });
     await userEvent.keyboard('{Enter}');
@@ -400,9 +400,9 @@ describe('VirtualList — identity-keyed inline editor under live sync', () => {
     const list = mount({ rowId });
     list.apply(reset(0, mkRows(0, 10), 50));
     list.selectIndex(4);
-    list.apply({ type: 'window', start: 2, rows: mkRows(2, 10) });
+    list.apply({ kind: 'window', start: 2, rows: mkRows(2, 10) });
     expect(list.selectedRank).toBe(4);
-    list.apply({ type: 'window', start: 30, rows: mkRows(30, 10) });
+    list.apply({ kind: 'window', start: 30, rows: mkRows(30, 10) });
     expect(list.selectedRank).toBe(4);
   });
 

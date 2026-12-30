@@ -107,7 +107,7 @@ describe('revokeWorkspace', () => {
     const { coordinator, engine } = await seed(async () => ({
       serverRevision: 5,
       serverValue: { title: 'secret' },
-      type: 'conflict',
+      kind: 'conflict',
     }));
     await coordinator.flush();
     await coordinator.emit(write(2, NOTE_2));
@@ -241,12 +241,12 @@ describe('revokeWorkspace', () => {
   });
 
   it.each<[string, () => Promise<ServerResult<Note>>]>([
-    ['an ack', async () => ({ type: 'ack', rebaseSiblings: true, serverRevision: 2 })],
+    ['an ack', async () => ({ kind: 'ack', rebaseSiblings: true, serverRevision: 2 })],
     [
       'a conflict',
-      async () => ({ type: 'conflict', serverRevision: 5, serverValue: { title: 'secret' } }),
+      async () => ({ kind: 'conflict', serverRevision: 5, serverValue: { title: 'secret' } }),
     ],
-    ['a retry', async () => ({ type: 'retry', retryAfterMs: 5 })],
+    ['a retry', async () => ({ kind: 'retry', retryAfterMs: 5 })],
     ['a failed submit', () => Promise.reject(new Error('offline'))],
   ])('a write on the wire leaves nothing when it ends in %s', async (_, end) => {
     const { promise: held, resolve: release } = Promise.withResolvers<void>();

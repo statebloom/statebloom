@@ -106,7 +106,7 @@ const todo = asEntityId('todo-write-docs');
 
 const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
 // There is no server here, so the app answers its own writes, or each one stays in the log for good.
-store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
 
 const title = computed(() => store.project(todo)?.value.title ?? '(none)');
 const done = computed(() => store.project(todo)?.value.done ?? false);

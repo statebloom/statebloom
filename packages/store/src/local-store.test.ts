@@ -222,7 +222,7 @@ describe('createLocalStore — reactivity', () => {
     effect(() => {
       runs += 1;
       const id = store.update(DOC, { title: 'seed', status: 'todo' });
-      store.applyServerResult(id, { type: 'reject' });
+      store.applyServerResult(id, { kind: 'reject' });
       store.acknowledgeReject(id);
     });
     expect(runs).toBe(1);
@@ -314,7 +314,7 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
   it('resolve ack confirms a pending intent and its change stays, folded into base', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'v1' });
-    store.applyServerResult(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(id, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(store.project(DOC)).toEqual({
       value: { title: 'v1', status: 'open' },
       revision: 2,
@@ -328,7 +328,7 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
     expect(store.project(DOC)?.value.title).toBe('optimistic'); // optimistic overlay visible
-    store.applyServerResult(id, { type: 'reject' });
+    store.applyServerResult(id, { kind: 'reject' });
     expect(store.project(DOC)?.value.title).toBe('base'); // reverted...
     expect(store.log.rejects).toHaveLength(1); // ...but recorded, not silent
     expect(store.log.rejects[0]?.change).toEqual({ title: 'optimistic' });
@@ -337,16 +337,16 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
   it('resolve is a no-op on a non-pending intent', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
-    store.applyServerResult(id, { type: 'reject' }); // pending -> rejected
+    store.applyServerResult(id, { kind: 'reject' }); // pending -> rejected
     const before = store.log;
-    store.applyServerResult(id, { type: 'ack', serverRevision: 9, rebaseSiblings: true }); // no longer pending
+    store.applyServerResult(id, { kind: 'ack', serverRevision: 9, rebaseSiblings: true }); // no longer pending
     expect(store.log).toBe(before);
   });
 
   it('acknowledgeReject clears the surfaced reject and leaves the projection at base', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
-    store.applyServerResult(id, { type: 'reject' });
+    store.applyServerResult(id, { kind: 'reject' });
     store.acknowledgeReject(id);
     expect(store.log.rejects).toHaveLength(0);
     expect(store.project(DOC)?.value.title).toBe('base');
@@ -378,10 +378,10 @@ describe('queued intents and edits of a local create', () => {
     const edit = store.update(DOC, { status: 'done' });
     expect(store.log.intents.find((it) => it.id === edit)?.status).toBe('queued');
 
-    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@0', 'pending@1']);
 
-    store.applyServerResult(edit, { type: 'reject' });
+    store.applyServerResult(edit, { kind: 'reject' });
     expect(store.log.rejects.map((r) => r.intentId)).toEqual([edit]);
     expect(store.project(DOC)?.value).toEqual({ title: 'Write the docs', status: 'todo' });
   });
@@ -390,10 +390,10 @@ describe('queued intents and edits of a local create', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.applyServerResult(create, { type: 'ack', serverRevision: 3, rebaseSiblings: true });
+    store.applyServerResult(create, { kind: 'ack', serverRevision: 3, rebaseSiblings: true });
     // The ack rebases the held edit onto the revision the create produced, then submits it.
     expect(statuses(store)).toEqual(['confirmed@0', 'pending@3']);
-    store.applyServerResult(edit, { type: 'ack', serverRevision: 4, rebaseSiblings: true });
+    store.applyServerResult(edit, { kind: 'ack', serverRevision: 4, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@0', 'confirmed@3']);
     expect(store.project(DOC)?.value).toEqual({ title: 'Write the docs', status: 'done' });
   });
@@ -402,7 +402,7 @@ describe('queued intents and edits of a local create', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.applyServerResult(create, { type: 'reject' });
+    store.applyServerResult(create, { kind: 'reject' });
     expect(store.log.rejects.map((r) => r.intentId)).toEqual([create, edit]);
   });
 
@@ -412,9 +412,9 @@ describe('queued intents and edits of a local create', () => {
       base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } },
     });
     const id = store.update(DOC, { status: 'done' });
-    store.applyServerResult(id, { type: 'retry', retryAfterMs: 100 });
+    store.applyServerResult(id, { kind: 'retry', retryAfterMs: 100 });
     expect(statuses(store)).toEqual(['pending@1']);
-    store.applyServerResult(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(id, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@1']);
   });
 
@@ -424,7 +424,7 @@ describe('queued intents and edits of a local create', () => {
     store.update(DOC, { status: 'done' });
     const seen: string[][] = [];
     store.subscribe((log) => seen.push(log.intents.map((it) => it.status)));
-    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
     // The create's ack folds it into base and lets it go; the released edit is what remains.
     expect(seen).toEqual([['pending']]);
   });
@@ -476,7 +476,7 @@ describe('queued intents and edits of a local create', () => {
     });
     const a = store.update(DOC, { title: 'A' });
     store.update(DOC, { status: 'done' });
-    store.applyServerResult(a, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(a, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(store.log.intents).toHaveLength(1);
     expect(store.log.intents[0]?.change).toEqual({ status: 'done' });
   });
@@ -510,7 +510,7 @@ describe('growth path into the synced tier', () => {
     const coordinator = createWritePathCoordinator<Todo, string>({
       entities: { todos: 'id' },
       persistence,
-      submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
     });
     await expect(coordinator.emit(recorded)).resolves.toBeUndefined();
@@ -534,7 +534,7 @@ describe('the live log lets go of settled intents', () => {
     const store = seeded();
     for (let i = 0; i < N; i++) {
       const id = store.update(DOC, { title: `t${i}` });
-      store.applyServerResult(id, { type: 'ack', serverRevision: i + 2, rebaseSiblings: true });
+      store.applyServerResult(id, { kind: 'ack', serverRevision: i + 2, rebaseSiblings: true });
     }
     expect(store.log.intents).toHaveLength(0);
     expect(store.project(DOC)).toEqual({
@@ -550,12 +550,12 @@ describe('the live log lets go of settled intents', () => {
       base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } },
     });
     store.applyServerResult(store.update(DOC, { title: 'Final' }), {
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 1,
       rebaseSiblings: true,
     });
     store.applyServerResult(store.update(DOC, { status: 'done' }), {
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 1,
       rebaseSiblings: true,
     });
@@ -571,7 +571,7 @@ describe('the live log lets go of settled intents', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
     expect(store.log.base.get(rowKey('local', DOC))).toMatchObject({
       value: { title: 'Write the docs', status: 'todo' },
       revision: 1,
@@ -594,7 +594,7 @@ describe('the live log lets go of settled intents', () => {
   it('stepCount/logAt/projectionAt read every step of the retained history', () => {
     const store = seeded();
     store.applyServerResult(store.update(DOC, { title: 'a' }), {
-      type: 'ack',
+      kind: 'ack',
       serverRevision: 2,
       rebaseSiblings: true,
     });
@@ -622,7 +622,7 @@ describe('the live log lets go of settled intents', () => {
     const store = seeded({ historyLimit: 2 });
     for (let i = 0; i < 5; i++) {
       store.applyServerResult(store.update(DOC, { title: `t${i}` }), {
-        type: 'ack',
+        kind: 'ack',
         serverRevision: i + 2,
         rebaseSiblings: true,
       });
@@ -683,7 +683,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
   const conflict = (store: LocalStore<Doc>, title = 'mine') => {
     const id = store.update(DOC, { title });
     store.applyServerResult(id, {
-      type: 'conflict',
+      kind: 'conflict',
       serverRevision: 5,
       serverValue: { title: 'theirs', status: 'done' },
     });
@@ -710,7 +710,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
       const store = seeded();
       const id = store.update(DOC, { title: 'mine' });
       store.applyServerResult(id, {
-        type: 'conflict',
+        kind: 'conflict',
         serverRevision: 5,
         serverValue: serverValue as never,
       });
@@ -744,7 +744,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     const mine = store.update(DOC, { title: 'mine' }, { expectedRevision: 5 });
     expect(store.project(DOC)?.value).toEqual({ title: 'mine', status: 'done' });
     store.clearConflict(id);
-    store.applyServerResult(mine, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    store.applyServerResult(mine, { kind: 'ack', serverRevision: 6, rebaseSiblings: true });
     expect(store.project(DOC)).toEqual({
       value: { title: 'mine', status: 'done' },
       revision: 6,
@@ -766,7 +766,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
       op: 'delete',
       createdAt: 1,
     });
-    store.applyServerResult(remove, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    store.applyServerResult(remove, { kind: 'ack', serverRevision: 6, rebaseSiblings: true });
     store.adoptConflict(id);
     expect(store.log.conflicts).toEqual([]);
     expect(store.project(DOC)).toBeUndefined();
@@ -797,7 +797,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     const id = conflict(store);
     // Move doc-1 past the conflict's revision through a confirmed write.
     const ahead = store.update(DOC, { status: 'later' }, { expectedRevision: 1 });
-    store.applyServerResult(ahead, { type: 'ack', serverRevision: 7, rebaseSiblings: false });
+    store.applyServerResult(ahead, { kind: 'ack', serverRevision: 7, rebaseSiblings: false });
     store.adoptConflict(id);
     expect(store.log.conflicts).toHaveLength(0);
     expect(store.project(DOC)?.revision).toBe(7);

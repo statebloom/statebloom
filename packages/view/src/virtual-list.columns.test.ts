@@ -57,7 +57,7 @@ function mount(
   lists.push(list);
   list.apply({
     result: { count: ROWS.length, rows: ROWS as Row[], start: 0 },
-    type: 'reset',
+    kind: 'reset',
   });
   return list;
 }

@@ -170,7 +170,7 @@ describe('StoreHandle.evictWorkspace and evictProject', () => {
   const PROJECT = asProjectId('33333333-3333-4333-8333-333333333333');
   const evictions = (fake: FakeWorker) =>
     fake.requests.flatMap((r) =>
-      r.kind === 'evictWorkspace' || r.kind === 'evict-project' ? [r] : []
+      r.kind === 'evictWorkspace' || r.kind === 'evictProject' ? [r] : []
     );
 
   it('settle each on the answer to its own request', async () => {
@@ -182,7 +182,7 @@ describe('StoreHandle.evictWorkspace and evictProject', () => {
     const [first, second, third] = evictions(fake);
     expect([first, second, third]).toMatchObject([
       { kind: 'evictWorkspace', scope: { workspaceId: WS } },
-      { kind: 'evict-project', scope: { projectId: PROJECT } },
+      { kind: 'evictProject', scope: { projectId: PROJECT } },
       { kind: 'evictWorkspace', scope: { workspaceId: WS } },
     ]);
 

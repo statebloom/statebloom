@@ -44,7 +44,7 @@ window.table = createTable({
   onSort: (key, direction) => window.sorts.push(key + ':' + direction),
   onActivate: (rank) => window.activations.push(rank),
 });
-window.table.apply({ type: 'reset', result: { rows, start: 0, count: rows.length } });
+window.table.apply({ kind: 'reset', result: { rows, start: 0, count: rows.length } });
 window.ready = true;
 `;
 

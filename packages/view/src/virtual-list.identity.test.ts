@@ -49,7 +49,7 @@ const mkRows = (n: number): Row[] =>
   Array.from({ length: n }, (_unused, i) => ({ id: `t${i}`, title: `Task ${i}` }));
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 

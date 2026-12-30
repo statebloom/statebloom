@@ -252,7 +252,7 @@ const DEFECTS: Record<Invariant, Defect> = {
       sql.startsWith('DELETE FROM "comments" WHERE ("task_id"') ? 'DELETE FROM "comments"' : sql,
   },
   'no silent overwrite': {
-    tamper: (answer) => (answer.type === 'conflict' ? { type: 'reject' } : answer),
+    tamper: (answer) => (answer.kind === 'conflict' ? { kind: 'reject' } : answer),
   },
   'one answer everywhere': {
     rewrite: (sql) =>

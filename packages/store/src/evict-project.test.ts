@@ -87,7 +87,7 @@ const pending = (coordinator: Pick<Coordinator, 'snapshot'>) =>
 const conflictOver = (id: string, project: string): ServerResult<Row> => ({
   serverRevision: 5,
   serverValue: { id, project_id: project, title: 'secret' },
-  type: 'conflict',
+  kind: 'conflict',
 });
 
 describe('revokeProject on an open store', () => {
@@ -117,7 +117,7 @@ describe('revokeProject on an open store', () => {
         entities: { projects: 'id' },
         sql: 'CREATE TABLE projects (\n  id text PRIMARY KEY\n);\n',
       },
-      submit: { submit: async () => ({ type: 'reject' }) },
+      submit: { submit: async () => ({ kind: 'reject' }) },
       workspaceId: WS,
     });
     const rename = (id: string, project: string) =>
@@ -156,7 +156,7 @@ CREATE TABLE links (
 );
 `,
       },
-      submit: { submit: async () => ({ type: 'reject' }) },
+      submit: { submit: async () => ({ kind: 'reject' }) },
       workspaceId: WS,
     });
     await engine.exec(`INSERT INTO tasks VALUES
@@ -205,7 +205,7 @@ CREATE TABLE links (
       submit: {
         async submit({ id }) {
           sent.push(id);
-          return { type: 'reject' };
+          return { kind: 'reject' };
         },
       },
       workspaceId: WS,
@@ -258,7 +258,7 @@ CREATE TABLE links (
         sql: `${SCHEMA.sql}\nCREATE TABLE labels (\n  id text PRIMARY KEY\n);\n`,
       },
       submit: {
-        submit: async () => ({ serverRevision: 5, serverValue: { id: 'l' }, type: 'conflict' }),
+        submit: async () => ({ serverRevision: 5, serverValue: { id: 'l' }, kind: 'conflict' }),
       },
       workspaceId: WS,
     });

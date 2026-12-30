@@ -42,9 +42,9 @@ export function createTodoStore(): TodoStore {
   const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
   // There is no server here, so the app answers its own writes with `applyServerResult`, as a server would.
   // A write that nothing answers stays in `store.log` for good, and the log grows with the session.
-  store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+  store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
   const markDone = store.update(todo, { title: 'Write the docs', done: true });
-  store.applyServerResult(markDone, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+  store.applyServerResult(markDone, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
 
   const title = computed(() => store.project(todo)?.value.title ?? '(none)');
   const done = computed(() => store.project(todo)?.value.done ?? false);

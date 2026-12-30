@@ -526,9 +526,9 @@ class Run {
       const { delta, subscriptionId } = event;
       this.receiveRows(event);
       this.behind.delete(subscriptionId);
-      if (delta?.type === 'reset') {
+      if (delta?.kind === 'reset') {
         this.windows.set(subscriptionId, [...(delta.result.rows as Shown[])]);
-      } else if (delta?.type === 'patch') {
+      } else if (delta?.kind === 'patch') {
         const window = this.windows.get(subscriptionId) ?? [];
         for (const { pos, row } of delta.changes) if (row !== null) window[pos] = row as Shown;
       }
@@ -551,9 +551,9 @@ class Run {
   private receiveRows({ delta, subscriptionId }: Extract<StoreEvent, { kind: 'delta' }>): void {
     if (delta === undefined || this.revoked.size === 0) return;
     const rows =
-      delta.type === 'reset'
+      delta.kind === 'reset'
         ? delta.result.rows
-        : delta.type === 'patch'
+        : delta.kind === 'patch'
           ? delta.changes.map(({ row }) => row)
           : [];
     const ids = new Set((rows as (Shown | null)[]).map((row) => row?.id));
@@ -623,27 +623,27 @@ class Run {
     const { change, entity, op } = this.writeOf(id);
     const again = this.applied.get(id);
     if (again !== undefined)
-      return { rebaseSiblings: op !== 'delete', serverRevision: again, type: 'ack' };
-    if (this.revoking.has(entity.project)) return { type: 'reject' };
+      return { rebaseSiblings: op !== 'delete', serverRevision: again, kind: 'ack' };
+    if (this.revoking.has(entity.project)) return { kind: 'reject' };
     const row = this.server.get(keyOf(entity));
     const accept = (revision: number): ServerResult<Fields> => {
       this.applied.set(id, revision);
-      return { rebaseSiblings: op !== 'delete', serverRevision: revision, type: 'ack' };
+      return { rebaseSiblings: op !== 'delete', serverRevision: revision, kind: 'ack' };
     };
     if (op === 'create') {
       const hasParent =
         entity.task === undefined || this.server.has(keyOf({ n: entity.task, table: 'tasks' }));
-      if (row !== undefined || !hasParent) return { type: 'reject' };
+      if (row !== undefined || !hasParent) return { kind: 'reject' };
       this.save({ ...entity, note: change.note ?? null, revision: 1, title: change.title ?? '' });
       return accept(1);
     }
     if (row === undefined)
-      return op === 'delete' ? accept(expectedRevision + 1) : { type: 'reject' };
+      return op === 'delete' ? accept(expectedRevision + 1) : { kind: 'reject' };
     if (row.revision !== expectedRevision) {
       return {
         serverRevision: row.revision,
         serverValue: this.syncedRow(row) as Fields,
-        type: 'conflict',
+        kind: 'conflict',
       };
     }
     if (op === 'delete') this.erase(row);
@@ -690,7 +690,7 @@ class Run {
     if (decided === undefined && (verdict === 'busy' || verdict === 'limited')) {
       resolve({
         retryAfterMs: RETRY_AFTER_MS,
-        type: 'retry',
+        kind: 'retry',
         ...(verdict === 'limited' && { rateLimited: true }),
       });
       return true;
@@ -698,14 +698,14 @@ class Run {
     if (verdict === 'overtaken') this.changeByAnother(this.server.get(keyOf(entity)), 'edit');
     const isRefused = verdict === 'refuse' && !this.applied.has(write.id);
     const judged: ServerResult<Fields> =
-      decided ?? (isRefused ? { type: 'reject' } : this.judge(write, write.expectedRevision));
+      decided ?? (isRefused ? { kind: 'reject' } : this.judge(write, write.expectedRevision));
     const given = this.defect.tamper?.(judged, write) ?? judged;
     if (given === 'none') {
       this.unanswerable.push(request);
       return true;
     }
-    if (judged.type === 'conflict' || judged.type === 'reject') {
-      this.answered.set(write.id, judged.type);
+    if (judged.kind === 'conflict' || judged.kind === 'reject') {
+      this.answered.set(write.id, judged.kind);
     } else this.answered.delete(write.id);
     resolve(given);
     return true;
@@ -970,7 +970,7 @@ class Run {
         scope === 'workspace'
           ? { kind: 'evictWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
           : {
-              kind: 'evict-project',
+              kind: 'evictProject',
               scope: { projectId: asProjectId(String(this.idOf('projects', scope))) },
             }
       );

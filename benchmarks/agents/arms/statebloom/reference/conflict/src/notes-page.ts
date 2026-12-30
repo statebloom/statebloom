@@ -50,11 +50,11 @@ export const NotesPage = defineView({
       notesStore.applyServerResult(
         intent,
         response.ok
-          ? { rebaseSiblings: true, serverRevision: answer.revision, type: 'ack' }
+          ? { rebaseSiblings: true, serverRevision: answer.revision, kind: 'ack' }
           : {
               serverRevision: answer.revision,
               serverValue: { title: answer.title },
-              type: 'conflict',
+              kind: 'conflict',
             }
       );
     };

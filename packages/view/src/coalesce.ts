@@ -19,14 +19,14 @@ export function coalesce<Row>(
 
   let resetIdx = -1;
   for (let i = deltas.length - 1; i >= 0; i--) {
-    if (deltas[i]?.type === 'reset') {
+    if (deltas[i]?.kind === 'reset') {
       resetIdx = i;
       break;
     }
   }
 
   if (resetIdx >= 0) {
-    const base = deltas[resetIdx] as Extract<ProjectionDelta<Row>, { type: 'reset' }>;
+    const base = deltas[resetIdx] as Extract<ProjectionDelta<Row>, { kind: 'reset' }>;
     // Fold every delta after the reset through the same reducer `VirtualList.apply()` uses. A
     // separate copy of this arithmetic can drift from the renderer's (e.g. let a stale tombstone
     // survive a coalesce fold), so there must be only one.
@@ -46,7 +46,7 @@ export function coalesce<Row>(
     // `applyDeltaToWindow`'s `patch` case writes every tombstone through unfiltered, so every
     // element written above is a genuine `Row` or a deliberate tombstone `null`.
     return {
-      type: 'reset',
+      kind: 'reset',
       result: { rows: state.rows as ReadonlyArray<Row>, start: state.start, count: state.count },
     };
   }
@@ -55,12 +55,12 @@ export function coalesce<Row>(
   // The count of the last `patch` or `count`; null while the burst has neither.
   let latestCount: number | null = null;
   for (const [i, d] of deltas.entries()) {
-    if (d.type === 'window') windowIdx = i;
-    else if (d.type !== 'reset') latestCount = d.count;
+    if (d.kind === 'window') windowIdx = i;
+    else if (d.kind !== 'reset') latestCount = d.count;
   }
 
   if (windowIdx >= 0) {
-    const win = deltas[windowIdx] as Extract<ProjectionDelta<Row>, { type: 'window' }>;
+    const win = deltas[windowIdx] as Extract<ProjectionDelta<Row>, { kind: 'window' }>;
     if (latestCount === null) return win;
     // A `window` delta moves the window start: `applyDeltaToWindow`'s `window` case replaces both
     // `rows` and `start`. A `patch` cannot move `start`: its case keeps `state.start` and drops every
@@ -91,21 +91,21 @@ export function coalesce<Row>(
     // unfiltered and the renderer already handles, so widening the shared
     // `ProjectionResult<Row>.rows` type here is sound.
     return {
-      type: 'reset',
+      kind: 'reset',
       result: { rows: state.rows as ReadonlyArray<Row>, start: state.start, count: state.count },
     };
   }
   // Only patches and counts: the latest row wins at each position.
   const changes = new Map<number, Row | null>();
   for (const d of deltas) {
-    if (d.type === 'patch') for (const change of d.changes) changes.set(change.pos, change.row);
+    if (d.kind === 'patch') for (const change of d.changes) changes.set(change.pos, change.row);
   }
   if (changes.size > 0) {
     const sorted: RowPatch<Row>[] = [...changes.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([pos, row]) => ({ pos, row }));
-    return { type: 'patch', changes: sorted, count: latestCount ?? 0 };
+    return { kind: 'patch', changes: sorted, count: latestCount ?? 0 };
   }
-  if (latestCount !== null) return { type: 'count', count: latestCount };
+  if (latestCount !== null) return { kind: 'count', count: latestCount };
   return null;
 }

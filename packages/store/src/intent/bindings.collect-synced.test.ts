@@ -18,7 +18,7 @@ interface Task {
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const TASK = 'ABCDEF33-3333-4333-8333-333333333333'; // the feed prints it in lower case
 const OTHER = '44444444-4444-4444-8444-444444444444';
-const ACK: ServerResult<Task> = { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+const ACK: ServerResult<Task> = { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
 
 const schemaWith = (revision: string) => ({
   entities: { notes: 'id', tasks: 'id' },

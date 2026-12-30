@@ -28,7 +28,7 @@ function harness() {
         });
       }
       if (req.kind === 'subscribe') subscriptionIds.push(req.subscriptionId);
-      if (req.kind === 'evict-project' && req.requestId !== undefined) {
+      if (req.kind === 'evictProject' && req.requestId !== undefined) {
         onmessage?.({ data: { kind: 'answered', requestId: req.requestId } });
       }
       if (req.kind === 'dispose') onmessage?.({ data: { kind: 'closed' } });
@@ -54,12 +54,12 @@ function harness() {
 }
 
 const reset = (names: ReadonlyArray<string>): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { count: names.length, rows: names.map((name) => ({ name })), start: 0 },
 });
 
 const patch = (pos: number, name: string, count: number): ProjectionDelta<Row> => ({
-  type: 'patch',
+  kind: 'patch',
   changes: [{ pos, row: { name } }],
   count,
 });
@@ -128,7 +128,7 @@ describe('store handle delta coalescing', () => {
 
     expect(received).toEqual([
       {
-        type: 'patch',
+        kind: 'patch',
         changes: [
           { pos: 0, row: { name: 'A2' } },
           { pos: 1, row: { name: 'B1' } },
@@ -170,11 +170,11 @@ describe('store handle delta coalescing', () => {
     received.length = 0;
 
     deliver(patch(0, 'A1', 1));
-    deliver({ type: 'count', count: 2 });
+    deliver({ kind: 'count', count: 2 });
     deliver(patch(0, 'A2', 2));
     runFrame();
 
-    expect(received).toEqual([patch(0, 'A1', 1), { type: 'count', count: 2 }, patch(0, 'A2', 2)]);
+    expect(received).toEqual([patch(0, 'A1', 1), { kind: 'count', count: 2 }, patch(0, 'A2', 2)]);
     await store.destroy();
   });
 });

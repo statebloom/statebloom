@@ -64,7 +64,7 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
     submit: {
       submit: async (it) => {
         sent.push(it.id);
-        return answers[it.id] ?? { retryAfterMs: 1, type: 'retry' };
+        return answers[it.id] ?? { retryAfterMs: 1, kind: 'retry' };
       },
     },
     scheduleRetry: () => {},
@@ -92,7 +92,7 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
 const ack = (serverRevision: number): ServerResult<Row> => ({
   rebaseSiblings: true,
   serverRevision,
-  type: 'ack',
+  kind: 'ack',
 });
 
 describe('two tables with an entity of the same id', () => {
@@ -117,7 +117,7 @@ describe('two tables with an entity of the same id', () => {
   });
 
   it('a refused create of one leaves the writes to the other', async () => {
-    const { c, statuses } = await setup({ i1: { type: 'reject' } });
+    const { c, statuses } = await setup({ i1: { kind: 'reject' } });
     const NINE = asEntityId('9');
     await c.emit(
       write('i1', 'tasks', 'new', { entityId: NINE, expectedRevision: 0, op: 'create' })

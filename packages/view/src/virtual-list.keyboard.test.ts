@@ -62,7 +62,7 @@ function mkRows(n: number): Row[] {
 }
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -481,7 +481,7 @@ describe('VirtualList: focus and the editor name', () => {
     await userEvent.keyboard('{Enter}');
     expect(onActivate).not.toHaveBeenCalled();
 
-    list.apply({ type: 'reset', result: { rows: [], start: 0, count: 3 } });
+    list.apply({ kind: 'reset', result: { rows: [], start: 0, count: 3 } });
     await userEvent.keyboard('{Enter}');
     expect(onActivate.mock.calls).toEqual([[0, null]]);
   });

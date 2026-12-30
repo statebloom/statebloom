@@ -38,7 +38,7 @@ function mountApp() {
       store.applyServerResult(id, {
         serverRevision,
         serverValue: { done: false, title },
-        type: 'conflict',
+        kind: 'conflict',
       }),
     listed: () =>
       [...container.querySelectorAll('dd')].map((it) =>

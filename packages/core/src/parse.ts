@@ -46,7 +46,7 @@ export interface Parser<I, O> {
 /** Construct a {@link ParseError}. */
 export function parseError(
   message: string,
-  code = 'parse_error',
+  code = 'parse-error',
   path: Array<PropertyKey> = []
 ): ParseError {
   return { kind: 'parse', code, message, path };
@@ -65,7 +65,7 @@ export function safeParse<I, O>(parser: Parser<I, O>, input: I): ParseResult<O> 
 }
 
 /** A {@link Parser} backed by a Zod schema: `schema.safeParse` in, {@link ParseResult} out. On
- * failure the {@link ParseError} has `code: 'validation_failed'`, the first issue's `path`, a fixed
+ * failure the {@link ParseError} has `code: 'validation-failed'`, the first issue's `path`, a fixed
  * `message` built from that issue's code and, where Zod reports one from the schema, its expected
  * type or format (`validation failed: invalid_type, expected number`), and the full `ZodError` as
  * `cause`. The message omits the path and Zod's own issue text because both can quote input keys
@@ -81,7 +81,7 @@ export class ZodParser<T extends z.ZodTypeAny> implements Parser<unknown, z.infe
     const firstError = result.error.issues[0];
     return err({
       kind: 'parse',
-      code: 'validation_failed',
+      code: 'validation-failed',
       message: validationMessage(firstError),
       path: firstError?.path,
       received: input,

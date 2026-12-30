@@ -19,7 +19,7 @@ function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
         reply({
           kind: 'delta',
           subscriptionId: message.subscriptionId,
-          delta: { type: 'reset', result: { rows: [], count: 500, start: 0 } },
+          delta: { kind: 'reset', result: { rows: [], count: 500, start: 0 } },
         });
       }
     },

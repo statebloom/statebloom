@@ -122,18 +122,18 @@ function received(
     window.writes = window.writes.filter((write) => !answered.includes(write));
   }
 
-  if (delta?.type === 'reset' || delta?.type === 'window') {
-    const { rows, start } = delta.type === 'reset' ? delta.result : delta;
+  if (delta?.kind === 'reset' || delta?.kind === 'window') {
+    const { rows, start } = delta.kind === 'reset' ? delta.result : delta;
     const shown = rows.map((row) => withWrites(window, row));
     window.rows = new Map(rows.map((row, index) => [start + index, row]));
     window.shown = new Map(shown.map((row, index) => [start + index, row]));
-    if (delta.type === 'window') return { ...event, delta: { ...delta, rows: shown } };
+    if (delta.kind === 'window') return { ...event, delta: { ...delta, rows: shown } };
     window.count = delta.result.count;
     return { ...event, delta: { ...delta, result: { ...delta.result, rows: shown } } };
   }
 
   const stale = new Set(positionsOf(window, new Set(answered.map((write) => write.entity))));
-  if (delta?.type === 'patch') {
+  if (delta?.kind === 'patch') {
     for (const { pos, row } of delta.changes) {
       window.rows.set(pos, row);
       stale.add(pos);
@@ -142,7 +142,7 @@ function received(
   if (delta !== undefined) window.count = delta.count;
   const changes = redraw(window, stale);
   if (delta === undefined && changes.length === 0) return undefined;
-  return { ...event, delta: { changes, count: window.count, type: 'patch' } };
+  return { ...event, delta: { changes, count: window.count, kind: 'patch' } };
 }
 
 /**
@@ -187,7 +187,7 @@ function overlay(
   ): void {
     const changes = redraw(window, positionsOf(window, new Set([entity])));
     if (changes.length === 0) return;
-    const delta = { changes, count: window.count, type: 'patch' } as const;
+    const delta = { changes, count: window.count, kind: 'patch' } as const;
     page.onmessage?.({ data: { delta, kind: 'delta', subscriptionId } });
     // Not in the next frame, which is too late for a write made in a frame's own callback. A microtask
     // runs before the paint in either case, and after the caller of `emit` is done.

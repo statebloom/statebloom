@@ -53,15 +53,15 @@ export interface RowPatch<Row> {
 
 /** The one thing that crosses the worker/main-thread boundary; one coalesced flush per frame. */
 export type ProjectionDelta<Row> =
-  | { result: ProjectionResult<Row>; type: 'reset' } // full window (init / large change)
-  | { rows: ReadonlyArray<Row>; start: number; type: 'window' } // window slice refreshed
-  | { changes: ReadonlyArray<RowPatch<Row>>; count: number; type: 'patch' } // per-row
-  | { count: number; type: 'count' }; // result-set size changed
+  | { kind: 'reset'; result: ProjectionResult<Row> } // full window (init / large change)
+  | { kind: 'window'; rows: ReadonlyArray<Row>; start: number } // window slice refreshed
+  | { changes: ReadonlyArray<RowPatch<Row>>; count: number; kind: 'patch' } // per-row
+  | { count: number; kind: 'count' }; // result-set size changed
 
 /** main → worker request channel — the counterpart to {@link ProjectionDelta}. */
 export type ProjectionRequest<Params> =
-  | { params: Params; type: 'setParams' }
-  | { end: number; start: number; type: 'setWindow' };
+  | { kind: 'setParams'; params: Params }
+  | { end: number; kind: 'setWindow'; start: number };
 
 // ── Intent (Command/Projection ↔ Sync) and its lifecycle ───────
 

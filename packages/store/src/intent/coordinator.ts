@@ -887,13 +887,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       const key = entityKey(answering);
       const before = state.of(key);
       // Only the refusal of an insert reaches the writes of other entities.
-      const isInsert = answer.type !== 'ack' && isUnackedInsert(before, answering);
+      const isInsert = answer.kind !== 'ack' && isUnackedInsert(before, answering);
       const namesEvicted =
-        answer.type === 'conflict' &&
+        answer.kind === 'conflict' &&
         evictedSinceSent
           .get(id)
           ?.some((namesProject) => namesProject(answer.serverValue, entityTable));
-      const result: ServerResult<V> = namesEvicted === true ? { type: 'reject' } : answer;
+      const result: ServerResult<V> = namesEvicted === true ? { kind: 'reject' } : answer;
       const answered = applyServerResult(before, id, result, undefined, isWaiting);
       const settled = answered.intents.find((it) => it.id === id);
       if (answered === before || settled === undefined) return undefined;
@@ -910,13 +910,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
               serverRevision: settled.serverRevision,
             }),
             // An eviction reads from the snapshot which project the conflict belongs to.
-            ...(result.type === 'conflict' && {
+            ...(result.kind === 'conflict' && {
               conflict: { revision: result.serverRevision, value: result.serverValue },
             }),
           },
         },
       ];
-      if (result.type === 'ack') {
+      if (result.kind === 'ack') {
         const rebased = new Set(rebasedIds(before, answered));
         for (const op of ['update', 'delete'] as const) {
           const ids = answered.intents.filter((it) => rebased.has(it.id) && it.op === op);
@@ -948,7 +948,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           }
           retries.forget(id);
           evictedSinceSent.delete(id);
-          if (result.type === 'ack') acknowledged();
+          if (result.kind === 'ack') acknowledged();
           else transitioned();
         },
         changed: { entities: entitiesOf([id, ...refused]), tables: [] },
@@ -1267,13 +1267,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // would write the revoked workspace's `change` back into `retrying` (public read model) or a
       // row into a table just cleared by column. The server's answer is simply moot.
       if (evictionGeneration !== generation) return;
-      if (result.type !== 'retry') {
+      if (result.kind !== 'retry') {
         round.decided = true;
         decisions += 1;
       } else if (result.rateLimited) round.pauseMs = timerDelay(result.retryAfterMs);
       if (evictedWhilePending(it.id)) continue;
 
-      if (result.type === 'retry') {
+      if (result.kind === 'retry') {
         // Load shed: not a rejection. `applyServerResult` reverts pending to queued, marked sent,
         // preserving the optimistic overlay exactly like the transport-failure path above, whose
         // row stays `pending` the same way. It waits out the delay, and unless the server limits

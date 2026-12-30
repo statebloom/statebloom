@@ -449,7 +449,7 @@ describe('createVirtualList and createTable', () => {
     document.body.append(container);
     const options = { caption: 'Tasks', columns, container, label: 'Tasks', rowHeight };
     const list = create === 'list' ? createVirtualList(options) : createTable(options).list;
-    list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, type: 'reset' });
+    list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, kind: 'reset' });
     return { container, list };
   };
 
@@ -497,7 +497,7 @@ describe('createVirtualList and createTable', () => {
       overscan: 0,
       rowHeight: 36,
     });
-    list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, type: 'reset' });
+    list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, kind: 'reset' });
     container.scrollTop = 50 * 36;
     await frames();
     const row = rowOf(container, 52);
@@ -526,7 +526,7 @@ describe('createVirtualList and createTable', () => {
         onWindowChange: asked,
         rowHeight,
       });
-      list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, type: 'reset' });
+      list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, kind: 'reset' });
       container.scrollTop = 1000;
       await frames();
       expect(rowsOf(container).length).toBeLessThan(60);

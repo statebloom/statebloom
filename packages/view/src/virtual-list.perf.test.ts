@@ -80,7 +80,7 @@ describe('VirtualList — render-apply is O(changed rows)', () => {
       overscan: 2,
     });
     currentList = list;
-    list.apply({ type: 'reset', result: { rows: mkRows(0, WINDOW), start: 0, count: COUNT } });
+    list.apply({ kind: 'reset', result: { rows: mkRows(0, WINDOW), start: 0, count: COUNT } });
 
     // One coalesced frame: 16 fine-grained edits scattered across distinct visible rows. Each edit
     // is a fresh row object at the same position, so only those rows' data signals change.
@@ -89,7 +89,7 @@ describe('VirtualList — render-apply is O(changed rows)', () => {
       const pos = (i * 3) % WINDOW; // 16 distinct positions within the window
       return { pos, row: { id: `t${pos}`, title: `Edit ${i}` } };
     });
-    const delta: ProjectionDelta<Row> = { type: 'patch', count: COUNT, changes };
+    const delta: ProjectionDelta<Row> = { kind: 'patch', count: COUNT, changes };
     list.apply(delta);
 
     // Exactly the changed rows re-render, each across all columns — independent of WINDOW (64) and
@@ -127,11 +127,11 @@ describe('VirtualList — render work per interaction', () => {
       // An in-memory source: every window request is answered with the same row objects.
       onWindowChange: (start, end) => {
         windows.push([start, end]);
-        list.apply({ type: 'reset', result: { rows: all.slice(start, end), start, count: COUNT } });
+        list.apply({ kind: 'reset', result: { rows: all.slice(start, end), start, count: COUNT } });
       },
     });
     currentList = list;
-    list.apply({ type: 'reset', result: { rows: all.slice(0, 45), start: 0, count: COUNT } });
+    list.apply({ kind: 'reset', result: { rows: all.slice(0, 45), start: 0, count: COUNT } });
     rendered.length = 0;
     windows.length = 0;
     return { rendered, windows };
@@ -205,7 +205,7 @@ describe('VirtualList — DOM work is bounded by the viewport, not the data', ()
     destroyTable = () => table.destroy();
     // Exactly the documented in-memory recipe: the whole result, no onWindowChange.
     const next = applyTableQuery(rows, table.query, columns);
-    table.apply({ result: { count: next.length, rows: next, start: 0 }, type: 'reset' });
+    table.apply({ result: { count: next.length, rows: next, start: 0 }, kind: 'reset' });
 
     const hosts = (): number => container.querySelectorAll('[data-rowindex]').length;
     expect(hosts()).toBeLessThanOrEqual(36); //
@@ -247,17 +247,17 @@ describe('VirtualList — select-all costs the window, not the result', () => {
         lastAll = all;
       },
     });
-    currentList.apply({ type: 'reset', result: { rows: win(0), start: 0, count: N } });
+    currentList.apply({ kind: 'reset', result: { rows: win(0), start: 0, count: N } });
     currentList.selectAll();
     handed = 0;
     // The user scrolls through 20 windows; the selection itself does not change.
     for (let i = 1; i <= 20; i++) {
-      currentList.apply({ type: 'reset', result: { rows: win(i * W), start: i * W, count: N } });
+      currentList.apply({ kind: 'reset', result: { rows: win(i * W), start: i * W, count: N } });
     }
     // A collaborator inserts a new row at the top of the window; every row below shifts down one.
     const inserted: Row = { id: 'new', title: 'New task' };
     currentList.apply({
-      type: 'patch',
+      kind: 'patch',
       changes: [inserted, ...win(20 * W).slice(0, W - 1)].map((row, i) => ({
         pos: 20 * W + i,
         row,
@@ -307,13 +307,13 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
 
   it('reads row ids only at the changed ranks for a value-only patch, and the whole window when ids move', () => {
     const { list, calls, resetCalls } = mount();
-    list.apply({ type: 'reset', result: { rows: mkRows(W), start: 0, count: W } });
+    list.apply({ kind: 'reset', result: { rows: mkRows(W), start: 0, count: W } });
     list.toggleSelection(2);
     list.toggleSelection(4); // a selection to carry, and the cursor on row 4
     resetCalls();
 
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       changes: [{ pos: 3, row: { id: 't3', title: 'Renamed' } }],
       count: W,
     });
@@ -326,7 +326,7 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
 
     resetCalls();
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       changes: [
         { pos: 2, row: { id: 't4', title: 'Task 4' } },
         { pos: 4, row: { id: 't2', title: 'Task 2' } },
@@ -340,15 +340,15 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
   it('still drops a selected row a field-edit patch shows has left the result', () => {
     const changes: number[][] = [];
     const { list } = mount((ranks) => changes.push(ranks));
-    list.apply({ type: 'reset', result: { rows: mkRows(10), start: 0, count: 10 } });
+    list.apply({ kind: 'reset', result: { rows: mkRows(10), start: 0, count: 10 } });
     list.toggleSelection(8);
     // The window shrinks to the first five rows of a result of ten: t8 is out of view, still selected.
-    list.apply({ type: 'window', start: 0, rows: mkRows(5) });
+    list.apply({ kind: 'window', start: 0, rows: mkRows(5) });
     expect(list.selectedRanks).toEqual([8]);
     // A field edit that also shrinks the result to five rows: the window now holds the whole
     // result, so t8 is gone.
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       changes: [{ pos: 1, row: { id: 't1', title: 'Edit' } }],
       count: 5,
     });
@@ -392,8 +392,8 @@ describe('VirtualList — a delta that moves rows costs a few passes over the wi
   const reranked = [rows[N - 1]!, ...rows.slice(0, N - 1)];
 
   it.each<[string, ProjectionDelta<Row>]>([
-    ['patch', { changes: reranked.map((row, pos) => ({ pos, row })), count: N, type: 'patch' }],
-    ['reset', { result: { count: N, rows: reranked, start: 0 }, type: 'reset' }],
+    ['patch', { changes: reranked.map((row, pos) => ({ pos, row })), count: N, kind: 'patch' }],
+    ['reset', { result: { count: N, rows: reranked, start: 0 }, kind: 'reset' }],
   ])('a one-row re-rank by a %s builds no map of the window', async (type, delta) => {
     let rowIdCalls = 0;
     container = document.createElement('div');
@@ -409,7 +409,7 @@ describe('VirtualList — a delta that moves rows costs a few passes over the wi
       viewportHeight: 200,
     });
     currentList = list;
-    list.apply({ result: { count: N, rows, start: 0 }, type: 'reset' });
+    list.apply({ result: { count: N, rows, start: 0 }, kind: 'reset' });
     list.selectIndex(5);
     rowIdCalls = 0;
     const largest = await largestCollection(() => list.apply(delta));
@@ -436,7 +436,7 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
     Array.from({ length }, (_, i) => ({ id: `t${start + i}`, title: `Task ${start + i}` }));
   const loaded = (start: number): ProjectionDelta<Row> => ({
     result: { count: N, rows: rowsFrom(start), start },
-    type: 'reset',
+    kind: 'reset',
   });
   type Report = Pick<SelectionChangeDetail<Row>, 'ids' | 'pending' | 'ranks' | 'rows'>;
   const reports: Report[] = [];
@@ -477,7 +477,7 @@ describe('VirtualList — a selected range costs the loaded rows in it, not its 
       await userEvent.keyboard('{Shift>}{End}{/Shift}');
       list.apply(loaded(N - W)); // the rows the grid asks for now
       const row = { id: 'new', title: 'New' };
-      list.apply({ changes: [{ pos: N - 2, row }], count: N, type: 'patch' });
+      list.apply({ changes: [{ pos: N - 2, row }], count: N, kind: 'patch' });
       list.toggleSelection(500_000); // takes a row in the middle out
     });
     // The two windows that were loaded, and what the list has for the rows it renders.

@@ -105,6 +105,14 @@ local store and the pure function over the log all say `clearConflict`, `emit`, 
 | `…Error`      | A class that is thrown, as in JavaScript | `ReactiveCycleError`  |
 | `…Like`       | The part of another type that is needed  | `WorkerLike`          |
 
+**A union is told apart by `kind`:** `AsyncState`, `ProjectionDelta`, `ServerResult`, `DomainError` and each message
+between the page and the worker. `RowChange` has `op`, because its values name an operation on the database. A format
+that somebody else defines keeps its own field, as the `type` of a speedscope profile (#845).
+
+**The value of a union has one of two shapes.** A state, a reason or a failure is kebab-case: `'validation-failed'`,
+`'not-stored'`. A message that mirrors a method has the name of the method: `'evictProject'`, `'setWindow'`. No value is
+snake_case.
+
 **An acronym is written as a word:** `safeUrl`, `trustedHtml`, `isUuid`. Two in a row stay readable that way,
 and Google's TypeScript style guide asks for the same. A name of the platform keeps the platform's
 spelling (`HTMLElementBase`), and a constant is in capitals throughout. The brand inside an identifier is
@@ -215,6 +223,8 @@ An entry that matches nothing fails the check, so the list cannot outlive what i
   no new one.
 - **The tables `statebloom_*` with `intents` and its column `ts` as an exception,** or renaming the table alone. The
   first takes a common name from every application, and both leave two spellings for a time.
+- **`type` for data and `kind` for messages and errors.** The code did not follow it: `DomainError` is data and has
+  `kind`.
 - **`createWorkerStore`.** It names a mechanism, which a store core outside a worker would make wrong.
 - **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
   one act have to be looked up each time.

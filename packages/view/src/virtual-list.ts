@@ -411,9 +411,9 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   const movesRows =
     prev !== undefined &&
     next !== undefined &&
-    delta.type !== 'count' &&
-    (delta.type !== 'patch' || patchMovesRows(prev, next, delta.changes));
-  const reranked = movesRows && delta.type === 'patch' && isReordered(prev, next);
+    delta.kind !== 'count' &&
+    (delta.kind !== 'patch' || patchMovesRows(prev, next, delta.changes));
+  const reranked = movesRows && delta.kind === 'patch' && isReordered(prev, next);
   // A slide is keyed to its host's layout slot: a newer re-rank replaces it, and once the window
   // moves that slot shows another rank. Any other delta leaves running slides alone.
   if (reranked || s.windowStart !== prevStart) finishReorderAnimations(s);

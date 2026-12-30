@@ -37,7 +37,7 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
@@ -78,15 +78,15 @@ describe('VirtualList — ARIA grid + virtualization', () => {
   it('shows no row past the end when the count falls below the loaded rows', () => {
     const list = mount();
     list.apply(reset(2, mkRows(2, 5), 10));
-    list.apply({ type: 'count', count: 4 });
+    list.apply({ kind: 'count', count: 4 });
     expect(shownRanks()).toEqual([2, 3]);
     expect(container.getAttribute('aria-rowcount')).toBe('5');
-    list.apply({ type: 'patch', changes: [{ pos: 2, row: null }], count: 3 });
+    list.apply({ kind: 'patch', changes: [{ pos: 2, row: null }], count: 3 });
     expect(shownRanks()).toEqual([]);
-    list.apply({ type: 'count', count: 1 });
+    list.apply({ kind: 'count', count: 1 });
     expect(shownRanks()).toEqual([]);
     // The rows are still loaded, so they show again with a higher count, as after one delta for both.
-    list.apply({ type: 'count', count: 10 });
+    list.apply({ kind: 'count', count: 10 });
     expect(shownRanks()).toEqual([3, 4, 5, 6]);
   });
 
@@ -120,7 +120,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     const list = mount();
     list.apply(reset(0, mkRows(0, 5), 100));
     const hostsBefore = container.querySelectorAll('[data-rowindex]').length;
-    list.apply({ type: 'window', start: 50, rows: mkRows(50, 5) });
+    list.apply({ kind: 'window', start: 50, rows: mkRows(50, 5) });
     const hostsAfter = container.querySelectorAll('[data-rowindex]').length;
     expect(hostsAfter).toBe(hostsBefore); // pool reused, not regrown
     expect(
@@ -137,7 +137,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     expect(before).toBe('Task 1');
 
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       count: 4,
       changes: [{ pos: 1, row: { id: 't1', title: 'EDITED' } }],
     });
@@ -153,7 +153,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
   it('a count delta updates the virtual height and aria-rowcount', () => {
     const list = mount();
     list.apply(reset(0, mkRows(0, 3), 3));
-    list.apply({ type: 'count', count: 500 });
+    list.apply({ kind: 'count', count: 500 });
     expect(container.getAttribute('aria-rowcount')).toBe('501');
     const spacer = container.querySelector('[aria-hidden="true"]') as HTMLElement;
     expect(spacer.style.height).toBe(`${500 * ROW_H}px`);
@@ -344,7 +344,7 @@ describe('VirtualList — window requests', () => {
         const changes = rows
           .map((row, i) => ({ pos: requested.start + i, row }))
           .filter(({ row }, i) => row !== held[i]);
-        list.apply({ type: 'patch', changes, count: result.length });
+        list.apply({ kind: 'patch', changes, count: result.length });
       }
       held = rows;
     };

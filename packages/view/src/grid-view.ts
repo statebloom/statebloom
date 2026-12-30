@@ -280,7 +280,7 @@ function windowOf<Row, ColumnType extends Column<Row>>({
 
 const resetTo = <Row, ColumnType extends Column<Row>>(
   options: Applied<Row, ColumnType>
-): ProjectionDelta<Row> => ({ result: windowOf(options), type: 'reset' });
+): ProjectionDelta<Row> => ({ result: windowOf(options), kind: 'reset' });
 
 /** The delta that takes the list from `before` to `next`, or `null` when they show the same. */
 function deltaBetween<Row, ColumnType extends Column<Row>>(
@@ -303,7 +303,7 @@ function deltaBetween<Row, ColumnType extends Column<Row>>(
         }
         changes.push({ pos: start + i, row });
       }
-      if (!moved) return changes.length === 0 ? null : { changes, count, type: 'patch' };
+      if (!moved) return changes.length === 0 ? null : { changes, count, kind: 'patch' };
     }
   }
   return resetTo(next);

@@ -47,7 +47,7 @@ function mount(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {})
     status: 'todo',
     title: `Task ${i}`,
   }));
-  const delta: ProjectionDelta<Row> = { result: { count: 6, rows, start: 0 }, type: 'reset' };
+  const delta: ProjectionDelta<Row> = { result: { count: 6, rows, start: 0 }, kind: 'reset' };
   currentList.apply(delta);
   return currentList;
 }
