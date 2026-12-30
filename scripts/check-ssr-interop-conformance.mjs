@@ -27,6 +27,11 @@ const HOSTS = {
 
 const REPORTED_MISMATCH = /hydrat|mismatch|#418/i;
 
+// Firefox names the code Playwright evaluates in the page "debugger eval code". `fill()` measures the
+// input while the scripts are held back, and Firefox may warn that this forced a layout before the
+// page had loaded. No code of the page has that name.
+const FROM_PLAYWRIGHT = /\{file: "debugger eval code/;
+
 function build(host) {
   const [command, ...args] = HOSTS[host].build;
   // The example's own binaries: `pnpm exec` in a folder without a package.json finds no package once
@@ -44,7 +49,8 @@ function watch(page) {
   const problems = [];
   page.on('pageerror', (error) => problems.push(String(error)));
   page.on('console', (message) => {
-    if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+    if (!['error', 'warning'].includes(message.type())) return;
+    if (!FROM_PLAYWRIGHT.test(message.text())) problems.push(message.text());
   });
   return problems;
 }
