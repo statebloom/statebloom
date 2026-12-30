@@ -164,7 +164,7 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   {
     arbitrary: fc
       .tuple(
-        faultAt((it) => it.startsWith('^DELETE FROM intents WHERE id')),
+        faultAt((it) => it.startsWith('^DELETE FROM statebloom_intents WHERE id')),
         settle
       )
       .map(([fault, it]): Action[] => [fault, it, it]),
@@ -242,7 +242,7 @@ const sequence = (overlap: number): fc.Arbitrary<Sequence> =>
 /** The seeded fault each invariant has to find, in the engine or the server of the test. */
 const DEFECTS: Record<Invariant, Defect> = {
   'stored means kept': {
-    rewrite: (sql) => (sql.includes('INSERT INTO intents') ? undefined : sql),
+    rewrite: (sql) => (sql.includes('INSERT INTO statebloom_intents') ? undefined : sql),
   },
   'revoked means gone': {
     rewrite: (sql) => (sql.startsWith('DELETE FROM "comments" WHERE ("task_id"') ? undefined : sql),
@@ -255,7 +255,8 @@ const DEFECTS: Record<Invariant, Defect> = {
     tamper: (answer) => (answer.type === 'conflict' ? { type: 'reject' } : answer),
   },
   'one answer everywhere': {
-    rewrite: (sql) => (sql.startsWith('DELETE FROM intents WHERE id = ANY') ? undefined : sql),
+    rewrite: (sql) =>
+      sql.startsWith('DELETE FROM statebloom_intents WHERE id = ANY') ? undefined : sql,
   },
   'unsent writes get sent': { tamper: () => 'none' },
 };

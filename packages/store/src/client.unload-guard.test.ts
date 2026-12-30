@@ -55,7 +55,7 @@ const write = (it: StoreHandle<string>, id = 'w-1'): Promise<unknown> =>
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'note.title.update',
-      ts: 1,
+      createdAt: 1,
     })
     .catch((error: unknown) => error);
 

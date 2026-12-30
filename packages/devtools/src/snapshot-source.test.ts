@@ -32,7 +32,7 @@ const INTENT = {
   entityId: '‹entity 1›',
   id: '‹intent 1›',
   status: 'pending',
-  ts: 1,
+  createdAt: 1,
 } as unknown as InspectionSnapshot['intents'][number];
 const handleOf = (inspect: () => Promise<InspectionSnapshot>): StoreHandle =>
   ({ inspect }) as unknown as StoreHandle;

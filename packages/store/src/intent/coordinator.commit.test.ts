@@ -1,5 +1,5 @@
 // The one function that stores what the coordinator does: what a step costs, whom it tells, and that
-// nothing else writes `intents`.
+// nothing else writes `statebloom_intents`.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
@@ -34,7 +34,7 @@ const row = (id: string, revision: number): RowChange => ({
   op: 'upsert',
   row: { id, project_id: 'project-1', revision, title: 'synced', workspace_id: WS },
 });
-let ts = 0;
+let createdAt = 0;
 const write = (
   id: string,
   entityId: string,
@@ -47,7 +47,7 @@ const write = (
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: (ts += 1),
+  createdAt: (createdAt += 1),
   ...more,
 });
 const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
@@ -210,14 +210,16 @@ describe('the listener of the coordinator', () => {
 
   it('is told nothing of a step that was not stored', async () => {
     const { c, engine, told } = await setup();
-    await engine.exec("ALTER TABLE intents ADD CONSTRAINT full_store CHECK (id <> 'i1');");
+    await engine.exec(
+      "ALTER TABLE statebloom_intents ADD CONSTRAINT full_store CHECK (id <> 'i1');"
+    );
     await expect(c.emit(write('i1', 'a'))).rejects.toThrow('full_store');
     expect(told).toEqual([]);
     await engine.close();
   });
 });
 
-describe('the places that write `intents`', () => {
+describe('the places that write `statebloom_intents`', () => {
   const src = new URL('../', import.meta.url);
   const sources = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|^(?:__fixtures__|test)\//.test(file))
@@ -230,13 +232,13 @@ describe('the places that write `intents`', () => {
 
   it('are the persistence, the revocations and the schema', () => {
     const sql =
-      /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?intents\b/;
+      /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?statebloom_intents\b/;
     expect(filesWith(sql)).toEqual([
       'evict.ts', // a project's revocation, in one transaction with the rows
       'intent/store.ts', // the persistence
     ]);
     // Named through a variable: the workspace revocation, and the library's own DDL.
-    expect(filesWith(/\bintents: 'workspace_id'/)).toEqual(['evict.ts']);
+    expect(filesWith(/\[INTENTS_TABLE\]: 'workspace_id'/)).toEqual(['evict.ts']);
     expect(filesWith(/\$\{INTENTS_TABLE\} \(/)).toEqual(['intent/table.ts']);
   });
 

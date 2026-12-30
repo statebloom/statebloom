@@ -39,7 +39,7 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
 /**
  * A client schema: the DDL a consumer injects, and the tables that take writes.
  *
- * The library creates its own tables: `intents` (the log of the writes made on this page) and, while a
+ * The library creates its own tables: `statebloom_intents` (the log of the writes made on this page) and, while a
  * large snapshot is applied, `statebloom_staged_rows`. A `sql` that declares one of them is
  * refused with `ClientSchemaError`, and so is a schema-qualified `CREATE TABLE` (write the bare
  * name), a name in `entities` that `sql` does not define, and a parent table that `entities` does not
@@ -224,7 +224,7 @@ export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred
 }
 
 /**
- * Load the boot-critical schema (the library's `intents`, then the tables and unique indexes) and return
+ * Load the boot-critical schema (the library's `statebloom_intents`, then the tables and unique indexes) and return
  * the deferrable non-unique index statements for the caller to create off the cold-boot path.
  * Tables are exec'd as per-table blocks, never one giant exec (see splitSchemaBlocks); inside a
  * transaction too, where the same stack limit applies. `engine` may be a `PgliteTransaction`.

@@ -42,18 +42,18 @@ writes and conflicts from the open store.
 
 ## The boundaries
 
-| File                    | Imports                                          | Role                                                                                                                                |
-| ----------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only** | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                          |
-| `src/bookmark-rows.ts`  | `@statebloom/store` (types)                      | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.             |
-| `src/bookmark-store.ts` | `@statebloom/store` + `@statebloom/store/worker` | The store core: the projections, the table map and `createStoreCore`.                                                               |
-| `src/store.worker.ts`   | the same                                         | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                   |
-| `src/page.ts`           | `@statebloom/store`, `@statebloom/core`          | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
-| `src/in-process.ts`     | the same as the store                            | The page's handle and the worker's side in one process, for the tests that need no browser.                                         |
-| `src/fake-server.ts`    | `@statebloom/store` (types)                      | In-memory optimistic-lock + idempotent server (`MutationSender`) and its feed (`SyncSource`).                                       |
-| `src/feed.ts`           | `@statebloom/store` (types)                      | The sync source over HTTP, for the feed of `examples/reference-server`.                                                             |
-| `src/build-app.ts`      | none                                             | Builds the page and the worker for the browser tests.                                                                               |
-| `src/schema.ts`         | types only                                       | The consumer's own client DDL, its `bookmarks` table, and `entities`, the tables it writes to. The kernel creates `intents` itself. |
+| File                    | Imports                                          | Role                                                                                                                                           |
+| ----------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only** | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                                     |
+| `src/bookmark-rows.ts`  | `@statebloom/store` (types)                      | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.                        |
+| `src/bookmark-store.ts` | `@statebloom/store` + `@statebloom/store/worker` | The store core: the projections, the table map and `createStoreCore`.                                                                          |
+| `src/store.worker.ts`   | the same                                         | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                              |
+| `src/page.ts`           | `@statebloom/store`, `@statebloom/core`          | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                              |
+| `src/in-process.ts`     | the same as the store                            | The page's handle and the worker's side in one process, for the tests that need no browser.                                                    |
+| `src/fake-server.ts`    | `@statebloom/store` (types)                      | In-memory optimistic-lock + idempotent server (`MutationSender`) and its feed (`SyncSource`).                                                  |
+| `src/feed.ts`           | `@statebloom/store` (types)                      | The sync source over HTTP, for the feed of `examples/reference-server`.                                                                        |
+| `src/build-app.ts`      | none                                             | Builds the page and the worker for the browser tests.                                                                                          |
+| `src/schema.ts`         | types only                                       | The consumer's own client DDL, its `bookmarks` table, and `entities`, the tables it writes to. The kernel creates `statebloom_intents` itself. |
 
 `public-api-boundary.test.ts` checks that no module imports `@statebloom/store/internal` or any application
 package, so the app uses no kernel internals.

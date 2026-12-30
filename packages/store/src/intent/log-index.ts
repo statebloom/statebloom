@@ -18,8 +18,8 @@ export interface LogIndex<V extends object> {
    * does the next `get`, `of` or `update` after it was set.
    */
   log: IntentLog<V>;
-  /** The highest `ts` in the log, `-Infinity` when it is empty: a new write's is above it. */
-  newestTs(): number;
+  /** The highest `createdAt` in the log, `-Infinity` when it is empty: a new write's is above it. */
+  newestAt(): number;
   /** The log with the intents of the entity `key` (its `rowKey`) alone, in log order. */
   of(key: string): IntentLog<V>;
   readonly rejects: IntentLog<V>['rejects'];
@@ -43,7 +43,7 @@ interface Indexes<V> {
   /** In log order: replacing the value of a key keeps its place. */
   readonly byId: Map<IntentId, Intent<Partial<V>>>;
   readonly counts: Counts;
-  newestTs: number;
+  newestAt: number;
 }
 
 function count(counts: Counts, it: Intent<unknown>, by: 1 | -1): void {
@@ -62,7 +62,7 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
     const byEntity = new Map<string, Array<Intent<Partial<V>>>>();
     const byId: Indexes<V>['byId'] = new Map();
     const counts: Counts = { pending: 0, queued: 0 };
-    let newestTs = Number.NEGATIVE_INFINITY;
+    let newestAt = Number.NEGATIVE_INFINITY;
     for (const it of intents ?? []) {
       const key = entityKey(it);
       const own = byEntity.get(key);
@@ -70,9 +70,9 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       else own.push(it);
       byId.set(it.id, it);
       count(counts, it, 1);
-      newestTs = Math.max(newestTs, it.ts);
+      newestAt = Math.max(newestAt, it.createdAt);
     }
-    built = { byEntity, byId, counts, newestTs };
+    built = { byEntity, byId, counts, newestAt };
     return built;
   }
 
@@ -101,7 +101,7 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       built = undefined;
     },
     get: (id) => indexes().byId.get(id),
-    newestTs: () => indexes().newestTs,
+    newestAt: () => indexes().newestAt,
     of,
     unanswered() {
       if (built !== undefined) return built.counts;
@@ -119,7 +119,7 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       for (const it of after.intents) {
         const held = byId.get(it.id);
         if (held === it) continue;
-        if (held === undefined) index.newestTs = Math.max(index.newestTs, it.ts);
+        if (held === undefined) index.newestAt = Math.max(index.newestAt, it.createdAt);
         else count(counts, held, -1);
         count(counts, it, 1);
         byId.set(it.id, it);

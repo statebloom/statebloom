@@ -11,9 +11,9 @@ A delete is new. It takes `change: {}`, hides its row at once and brings it back
 - `emit`, `createIntent` and `dispatch` refuse a create whose `expectedRevision` is not 0, an update or a delete whose `expectedRevision` is below 1, a delete with a `change`, and any write to a row that a delete still hides.
 - `IntentConflict`, `ConflictResolution`, `IntentReject`, `SurfacedReject` and `IntentRetrying` have a field `op`, so that a delete can be made again.
 - The `method` a `MutationSender` gets can be `'DELETE'`, sent to the adapter's `updatePath`.
-- `createLocalStore` stores each write with a `ts` above that of every write before it, also of settled ones.
+- `createLocalStore` stores each write with a `createdAt` above that of every write before it, also of settled ones.
 - `createAuditLabel` of `EntityMutationAdapter` is gone.
-- `intents` has a column `op`, and `IntentUpdate` a field `op`, which an `IntentPersistence` of your own has to store.
+- `statebloom_intents` has a column `op`, and `IntentUpdate` a field `op`, which an `IntentPersistence` of your own has to store.
 - `createLocalStore`'s `update` works `op` out from `expectedRevision`, as it worked out a create before.
 - The sample write of `expectStoreCore` needs `op`.
 

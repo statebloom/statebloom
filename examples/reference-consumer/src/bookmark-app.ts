@@ -145,11 +145,11 @@ export const bookmarkAdapter: EntityMutationAdapter = {
 
 export interface CreateBookmarkInput {
   bookmarkId: EntityId;
+  createdAt: number;
   folderId: string;
   id: IntentId;
   sortOrder: number;
   title: string;
-  ts: number;
   url: string;
   workspaceId: string;
 }
@@ -165,7 +165,7 @@ export function createBookmarkIntent(
     auditLabel: BOOKMARK_CREATE_LABEL,
     op: 'create' as const,
     expectedRevision: 0,
-    ts: input.ts,
+    createdAt: input.createdAt,
     change: {
       workspace_id: input.workspaceId,
       folder_id: input.folderId,
@@ -178,11 +178,11 @@ export function createBookmarkIntent(
 
 export interface RenameBookmarkInput {
   bookmarkId: EntityId;
+  createdAt: number;
   /** The base revision this edit was computed against (causal base, invariant I3). */
   expectedRevision: number;
   id: IntentId;
   title: string;
-  ts: number;
 }
 
 /** A rename intent: a partial `change` touching only `title`. */
@@ -196,7 +196,7 @@ export function renameBookmarkIntent(
     auditLabel: BOOKMARK_RENAME_LABEL,
     op: input.expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: input.expectedRevision,
-    ts: input.ts,
+    createdAt: input.createdAt,
     change: { title: input.title },
   };
 }

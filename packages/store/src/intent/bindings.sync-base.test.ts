@@ -64,7 +64,7 @@ const create = (id: string, entityId: string, entityTable = 'tasks') => ({
   op: 'create' as const,
   expectedRevision: 0,
   auditLabel: 'item.save',
-  ts: 1,
+  createdAt: 1,
 });
 
 async function openTables(): Promise<PgliteEngine> {
@@ -168,7 +168,7 @@ describe.each([
     }: Pick<Awaited<ReturnType<typeof setup>>, 'coordinator' | 'engine'>) {
       expect(coordinator.project('tasks', asEntityId(A))).toBeUndefined();
       expect(coordinator.project('comments', asEntityId(B))?.value.title).toBe('new');
-      expect(await tableIds(engine, 'intents')).toEqual([INTENT_B]);
+      expect(await tableIds(engine, 'statebloom_intents')).toEqual([INTENT_B]);
       expect(await overlaid(engine, A)).toEqual([]);
     }
 
@@ -196,7 +196,7 @@ describe.each([
       expect(t.base.applied).toEqual(transactional ? [] : ['tasks']);
       t.base.applied.length = 0;
       expect(t.coordinator.project('tasks', asEntityId(A))?.value.title).toBe('new');
-      expect(await tableIds(t.engine, 'intents')).toEqual([INTENT_A, INTENT_B]);
+      expect(await tableIds(t.engine, 'statebloom_intents')).toEqual([INTENT_A, INTENT_B]);
 
       await t.sink.applyChanges('tasks', batch);
       expect(t.base.applied).toEqual(['tasks']);
@@ -233,7 +233,7 @@ describe.each([
           change: { title: 'edited' },
           op: 'update',
           expectedRevision: 1,
-          ts: 2,
+          createdAt: 2,
         });
       };
       await t.sink.applyChanges('tasks', [{ op: 'snapshot-end' }]);
@@ -242,7 +242,7 @@ describe.each([
       expect(t.coordinator.project('tasks', asEntityId(A))).toBeUndefined();
       expect(t.coordinator.project('tasks', asEntityId(C))?.value.title).toBe('new');
       expect(t.coordinator.project('comments', asEntityId(B))?.value.title).toBe('edited');
-      expect(await tableIds(t.engine, 'intents')).toEqual([INTENT_B, later, during]);
+      expect(await tableIds(t.engine, 'statebloom_intents')).toEqual([INTENT_B, later, during]);
       await t.engine.close();
     });
 
@@ -348,7 +348,7 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
 
     expect(t.baseRows()).toEqual(COMMENTS);
     expect(t.title('comments', B)).toBe('edited');
-    expect(await tableIds(t.engine, 'intents')).toEqual([INTENT_B]);
+    expect(await tableIds(t.engine, 'statebloom_intents')).toEqual([INTENT_B]);
     await t.engine.close();
   });
 });

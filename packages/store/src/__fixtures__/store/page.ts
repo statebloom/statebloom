@@ -70,7 +70,7 @@ const harness = {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'note.create',
-      ts: 1,
+      createdAt: 1,
     });
     return id;
   },

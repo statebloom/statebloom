@@ -37,7 +37,7 @@ function conflictFrom(
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.edit',
-    ts: 1,
+    createdAt: 1,
   });
   log = submit(log, asIntentId('i1'));
   log = applyServerResult(log, asIntentId('i1'), {
@@ -141,7 +141,7 @@ describe('listConflicts / hasConflict', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'x',
-      ts: 1,
+      createdAt: 1,
     });
     log = submit(log, asIntentId('i1'));
     log = applyServerResult(log, asIntentId('i1'), {

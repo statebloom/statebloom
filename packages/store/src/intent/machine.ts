@@ -101,13 +101,14 @@ export interface ProjectedEntity<V> {
 }
 
 /**
- * Fields needed to append a new intent. `id`/`ts` are caller-assigned; `createIntent` keeps `ts`
- * strictly increasing per log, so a `ts` at or before the newest one is stored bumped.
+ * Fields needed to append a new intent. `id`/`createdAt` are caller-assigned; `createIntent` keeps `createdAt`
+ * strictly increasing per log, so a `createdAt` at or before the newest one is stored bumped.
  */
 export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
   /** The fields the write sets. `{}` for a `delete`. */
   readonly change: Partial<V>;
+  readonly createdAt: number;
   readonly entityId: EntityId;
   /** The table the entity's row belongs to, by the name Postgres stores. */
   readonly entityTable: Table;
@@ -131,7 +132,6 @@ export interface NewIntent<V extends object, Table extends string = string> {
    * Not part of the persisted record.
    */
   readonly trace?: string;
-  readonly ts: number;
 }
 
 /** Base rows to seed a log with: by table, then by raw entity id. */
@@ -300,11 +300,11 @@ export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: In
  * row, and a write queued behind the delete could only be refused. Once the server refuses the delete the
  * row takes writes again.
  *
- * The stored `ts` is strictly increasing across the log: a `ts` at or before the newest
+ * The stored `createdAt` is strictly increasing across the log: a `createdAt` at or before the newest
  * intent's is bumped to one millisecond past it. Two writes in the same millisecond otherwise tie,
  * and neither the SQL overlay (`entity-overlay.ts`) nor the stored log
  * has a sequence column to recover append order from, so the overlay folds a tie by id. With
- * `ts` strictly increasing, log order, `ts` order and the overlay's order are one order. The
+ * `createdAt` strictly increasing, log order, `createdAt` order and the overlay's order are one order. The
  * bump moves a time by at most the number of same-millisecond writes, in milliseconds.
  */
 export function createIntent<V extends object>(
@@ -326,7 +326,10 @@ export function createIntent<V extends object>(
     supersededIds.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
   );
   const expectedRevision = rebaseOnOwnConfirmed(log, key, spec.expectedRevision);
-  const newestTs = log.intents.reduce((max, it) => Math.max(max, it.ts), Number.NEGATIVE_INFINITY);
+  const newestAt = log.intents.reduce(
+    (max, it) => Math.max(max, it.createdAt),
+    Number.NEGATIVE_INFINITY
+  );
   const created: Intent<Partial<V>> = Object.freeze({
     id: spec.id,
     entityTable: spec.entityTable,
@@ -336,7 +339,7 @@ export function createIntent<V extends object>(
     expectedRevision,
     auditLabel: spec.auditLabel,
     status: 'queued',
-    ts: Math.max(spec.ts, newestTs + 1),
+    createdAt: Math.max(spec.createdAt, newestAt + 1),
   });
   return {
     base: log.base,
@@ -713,7 +716,7 @@ function handedOff(confirmed: Intent<unknown>, revision: number | undefined): bo
 
 /**
  * The reconciliation rule. Projected value = base overlaid by every *overlaying* intent, applied in
- * `ts` order so the most recent write to a field wins, where an intent
+ * `createdAt` order so the most recent write to a field wins, where an intent
  * overlays iff
  *   status ∈ {queued, pending}  OR  (status = confirmed AND base.revision < serverRevision).
  * Layering them all (rather than only the newest) keeps an earlier in-flight or confirmed field on
@@ -1026,8 +1029,8 @@ function transition<V extends object>(
 }
 
 /**
- * Every overlaying intent for the entity of `key`, oldest first by `ts` (equal `ts` keep log order, so
- * the later-appended write layers on top; `createIntent` keeps `ts` strictly increasing, so only a log
+ * Every overlaying intent for the entity of `key`, oldest first by `createdAt` (equal `createdAt` keep log order, so
+ * the later-appended write layers on top; `createIntent` keeps `createdAt` strictly increasing, so only a log
  * built some other way has ties).
  */
 function overlayingIntents<V extends object>(
@@ -1046,5 +1049,5 @@ function overlayingIntents<V extends object>(
             it.serverRevision !== undefined &&
             baseRevision < it.serverRevision))
     )
-    .toSorted((a, b) => a.ts - b.ts);
+    .toSorted((a, b) => a.createdAt - b.createdAt);
 }

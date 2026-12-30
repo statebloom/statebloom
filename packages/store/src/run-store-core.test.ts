@@ -20,7 +20,7 @@ const write = (id: string): StoreRequest => ({
     op: 'update',
     expectedRevision: 1,
     id,
-    ts: 1,
+    createdAt: 1,
   },
 });
 const sync = (requestId: string): StoreRequest => ({

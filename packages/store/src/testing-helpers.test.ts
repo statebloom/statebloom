@@ -65,7 +65,7 @@ const rename = (title: string, expectedRevision: number, entityId = 'n1') => ({
   expectedRevision,
   id: asIntentId(`00000000-0000-4000-8000-${String((writes += 1)).padStart(12, '0')}`),
   op: 'update' as const,
-  ts: writes,
+  createdAt: writes,
 });
 
 describe('the store helpers with a store handle', () => {

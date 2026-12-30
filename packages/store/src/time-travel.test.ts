@@ -31,7 +31,7 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 1,
+    createdAt: 1,
   });
   log = submit(log, asIntentId('i1'));
   // Each write settles before the next is made: a write to an entity with another in flight is
@@ -50,7 +50,7 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 2,
+    createdAt: 2,
   });
   log = submit(log, asIntentId('i2'));
   log = applyServerResult(log, asIntentId('i2'), {
@@ -67,7 +67,7 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 3,
+    createdAt: 3,
   });
   log = submit(log, asIntentId('i3'));
   log = applyServerResult(log, asIntentId('i3'), {
@@ -84,7 +84,7 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 4,
+    createdAt: 4,
   });
   log = submit(log, asIntentId('i4'));
 

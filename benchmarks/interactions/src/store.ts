@@ -119,7 +119,7 @@ export function writeDuringSync(main: HTMLElement): Scenario {
       op: 'update',
       expectedRevision: 1,
       id: crypto.randomUUID(),
-      ts: play,
+      createdAt: play,
     });
     store!.flush();
   };

@@ -81,7 +81,7 @@ function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): vo
           expectedRevision: serverRevision,
           id: crypto.randomUUID(),
           op: 'update',
-          ts: Date.now(),
+          createdAt: Date.now(),
         }),
       store: opened(),
     }),
@@ -118,7 +118,7 @@ const app = {
         id: asIntentId(crypto.randomUUID()),
         sortOrder: 0,
         title,
-        ts: Date.now(),
+        createdAt: Date.now(),
         url: 'https://example.test/',
         workspaceId: WORKSPACE,
       })
@@ -132,7 +132,7 @@ const app = {
         expectedRevision,
         id: asIntentId(crypto.randomUUID()),
         title,
-        ts: Date.now(),
+        createdAt: Date.now(),
       })
     );
     opened().flush();

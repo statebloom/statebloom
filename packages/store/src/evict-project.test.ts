@@ -38,7 +38,7 @@ const edit = (id: string, entityId: string) => ({
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
 });
 
 /** A store with a task in each of two projects, the writes `ids` to them, and the server's answers. */
@@ -72,7 +72,10 @@ const evict = (
   scopedTables: EvictProjectScopedTables = TABLES
 ) => evictProject({ coordinator, engine, projectId: REVOKED, scopedTables });
 
-const ids = async (engine: PgliteEngine, table: 'intents' | 'tasks'): Promise<string[]> =>
+const ids = async (
+  engine: PgliteEngine,
+  table: 'statebloom_intents' | 'tasks'
+): Promise<string[]> =>
   (await engine.query<{ id: string }>(`SELECT id FROM ${table} ORDER BY id`)).rows.map(
     (row) => row.id
   );
@@ -99,7 +102,7 @@ describe('evictProject on an open store', () => {
     await evict(engine, coordinator);
 
     expect(await ids(engine, 'tasks')).toEqual(['2']);
-    expect(await ids(engine, 'intents')).toEqual(['other']);
+    expect(await ids(engine, 'statebloom_intents')).toEqual(['other']);
     expect(pending(coordinator)).toEqual(['other']);
     expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['other']);
     expect(coordinator.syncState().pending).toBe(0);
@@ -132,7 +135,7 @@ describe('evictProject on an open store', () => {
     });
 
     expect(pending(coordinator)).toEqual(['other']);
-    expect(await ids(engine, 'intents')).toEqual(['other']);
+    expect(await ids(engine, 'statebloom_intents')).toEqual(['other']);
     expect(coordinator.listRejects()).toEqual([]);
     await engine.close();
   });
@@ -225,12 +228,12 @@ CREATE TABLE links (
     );
     await expect(evict(engine, coordinator)).rejects.toThrow(/pins/);
     expect(await ids(engine, 'tasks')).toEqual(['1', '2']);
-    expect(await ids(engine, 'intents')).toEqual(['kept', 'revoked']);
+    expect(await ids(engine, 'statebloom_intents')).toEqual(['kept', 'revoked']);
     expect(pending(coordinator)).toEqual(['kept', 'revoked']);
 
     await engine.exec('DROP TABLE pins;');
     await evict(engine, coordinator);
-    expect(await ids(engine, 'intents')).toEqual(['kept']);
+    expect(await ids(engine, 'statebloom_intents')).toEqual(['kept']);
     expect(pending(coordinator)).toEqual(['kept']);
     await engine.close();
   });
@@ -265,7 +268,7 @@ CREATE TABLE links (
     await evictProject({ coordinator, engine, projectId: REVOKED, scopedTables: TABLES });
 
     expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['label']);
-    expect(await ids(engine, 'intents')).toEqual(['label']);
+    expect(await ids(engine, 'statebloom_intents')).toEqual(['label']);
     await engine.close();
   });
 
@@ -279,7 +282,7 @@ CREATE TABLE links (
 
     expect(coordinator.listRejects()).toMatchObject([{ intentId: 'kept', reason: 'refused' }]);
     expect(coordinator.listConflicts()).toEqual([]);
-    const { rows } = await engine.query('SELECT conflict_snapshot FROM intents');
+    const { rows } = await engine.query('SELECT conflict_snapshot FROM statebloom_intents');
     expect(rows).toEqual([{ conflict_snapshot: null }]);
     await engine.close();
   });

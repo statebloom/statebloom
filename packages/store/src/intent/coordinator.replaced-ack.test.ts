@@ -28,7 +28,7 @@ const edit = (id: string, change: Partial<Task>) => ({
   op: 'update' as const,
   expectedRevision: 5,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
 });
 
 let engine: PgliteEngine;
@@ -100,7 +100,7 @@ describe('an ack stored while the emit that replaces a queued write is not', () 
     const b = coordinator.snapshot().intents.find((it) => it.id === 'b');
     expect(b).toMatchObject({ expectedRevision: 6, status: 'queued' });
     const { rows } = await engine.query(
-      "SELECT status, expected_revision FROM intents WHERE id = 'b'"
+      "SELECT status, expected_revision FROM statebloom_intents WHERE id = 'b'"
     );
     expect(rows).toEqual([{ expected_revision: 6, status: 'queued' }]);
 

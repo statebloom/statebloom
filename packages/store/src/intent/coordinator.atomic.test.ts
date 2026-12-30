@@ -64,7 +64,7 @@ const edit = (id: string, title: string, more: Partial<Write> = {}): Write => ({
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
   ...more,
 });
 const create = (id: string, title: string): Write => ({
@@ -407,7 +407,7 @@ async function shown(engine: PgliteEngine, coordinator: WritePathCoordinator<Row
 const statuses = async (engine: PgliteEngine) =>
   (
     await engine.query<{ expected_revision: number; id: string; status: string }>(
-      'SELECT id, status, expected_revision FROM intents ORDER BY id'
+      'SELECT id, status, expected_revision FROM statebloom_intents ORDER BY id'
     )
   ).rows.map((it) => [it.id, it.status, it.expected_revision]);
 

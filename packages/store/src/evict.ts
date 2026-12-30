@@ -16,6 +16,7 @@ import {
   type EvictedEntity,
 } from './evict-conflicts.js';
 import { canonicalId, idKey, UUID_KEY } from './id-key.js';
+import { INTENTS_TABLE } from './intent/table.js';
 import { DROP_STAGED_ROWS, quoteIdent, quoteLiteral } from './store-tables.js';
 
 /**
@@ -186,7 +187,7 @@ interface EvictedKeys {
 
 /**
  * The condition matching what belongs to the project under one entry: its rows, or the unsynced
- * creates in `intents`, read from their `change` as the create overlay reads a create. A foreign key
+ * creates in `statebloom_intents`, read from their `change` as the create overlay reads a create. A foreign key
  * resolves through the project's pivot rows, and its pivots that are only an unsynced create.
  *
  * Table and column identifiers come from the compile-time constant map, never from user input; ids
@@ -337,7 +338,7 @@ async function editedOnly(
 ): Promise<ReadonlyMap<string, string>> {
   const params = new Params();
   const { rows } = await tx.query<{ id: string; isCreate: boolean }>(
-    `SELECT DISTINCT entity_id AS id, op = 'create' AS "isCreate" FROM intents ` +
+    `SELECT DISTINCT entity_id AS id, op = 'create' AS "isCreate" FROM statebloom_intents ` +
       `WHERE ${params.isAnyOf('entity_table', [table])}`,
     params.values
   );
@@ -445,7 +446,7 @@ export interface EvictedWrites {
  * The narrow sibling of {@link deleteWorkspace}, for `evictProject` (`revoke.ts`). It reads
  * the project's entities (see {@link ProjectScopedResolution}): with a map of `projects`, `tasks` and
  * `comments`, the project itself, its tasks and the comments on them. It deletes their rows in the
- * store's `intents`
+ * store's `statebloom_intents`
  * table, queued and unsent writes included, then the project's rows table by table. An entity with a
  * synced row belongs to the project that row names, whatever its create in the log says, so a task
  * that moved to another project keeps its row and its writes. It also deletes the conflicts, by the
@@ -477,7 +478,7 @@ export interface EvictedWrites {
  * project: the edit's `change` names only the fields it edits.
  * It stays, and the server refuses it. So does the user's own edit that moves an entity of
  * another project into this one: its `change` holds the project's id and the user's words. Nor is a
- * create emitted while this runs: it reads the `intents` table, and the coordinator, which holds the
+ * create emitted while this runs: it reads the `statebloom_intents` table, and the coordinator, which holds the
  * create in memory, cannot tell which project it is for. The next flush sends it and the server refuses
  * it. Asking for the eviction again drops the create if it is still in the log.
  *
@@ -530,7 +531,7 @@ export async function deleteProject(
     );
     conditions.push(params.isAnyOf('id', held.intents.map(idKey)));
     const deleted = await tx.query<{ entity: string; id: string; table: string }>(
-      `DELETE FROM intents WHERE ${conditions.join(' OR ')} ` +
+      `DELETE FROM statebloom_intents WHERE ${conditions.join(' OR ')} ` +
         'RETURNING id, entity_table AS table, entity_id AS entity',
       params.values
     );
@@ -568,7 +569,7 @@ export async function deleteProject(
 export type EvictScopedTables = Readonly<Record<string, string | null>>;
 
 /**
- * Delete everything of the workspace: its rows in `intents` and in the tables `scopedTables` gives a
+ * Delete everything of the workspace: its rows in `statebloom_intents` and in the tables `scopedTables` gives a
  * column for, and the rows of a snapshot being applied.
  */
 export async function deleteWorkspace(
@@ -577,7 +578,10 @@ export async function deleteWorkspace(
   scopedTables: EvictScopedTables
 ): Promise<void> {
   await tx.exec(DROP_STAGED_ROWS);
-  for (const [table, column] of Object.entries({ ...scopedTables, intents: 'workspace_id' })) {
+  for (const [table, column] of Object.entries({
+    ...scopedTables,
+    [INTENTS_TABLE]: 'workspace_id',
+  })) {
     if (column === null) continue;
     const params = new Params();
     const ofWorkspace = params.isAnyOf(`${quoteIdent(column)}::text`, [idKey(workspaceId)]);

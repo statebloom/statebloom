@@ -159,7 +159,7 @@ describe('TimeTravelPanelElement — redaction boundary (synced store)', () => {
         entityId: 'e1',
         auditLabel: 'task.status.update',
         status: 'rejected',
-        ts: 1,
+        createdAt: 1,
         change: {} as never,
       },
     ],

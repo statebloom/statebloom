@@ -1,4 +1,4 @@
-// `op` says whether a write creates or updates its row, for the log, the `intents` table, the HTTP port and
+// `op` says whether a write creates or updates its row, for the log, the `statebloom_intents` table, the HTTP port and
 // the SQL overlay alike. The audit label says nothing about it.
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
@@ -77,14 +77,17 @@ async function setup(answer: (request: number) => Promise<MutationResponse> | Mu
         expectedRevision: op === 'create' ? 0 : 1,
         id: asIntentId(id),
         op,
-        ts: 1,
+        createdAt: 1,
       }),
     engine,
     sent,
     shown: async () => (await engine.query(query.sql, query.parameters)).rows,
     stored: async () =>
-      (await engine.query('SELECT id, op, expected_revision AS expects FROM intents ORDER BY ts'))
-        .rows,
+      (
+        await engine.query(
+          'SELECT id, op, expected_revision AS expects FROM statebloom_intents ORDER BY created_at'
+        )
+      ).rows,
   };
 }
 
@@ -144,7 +147,7 @@ describe('the op of a write', () => {
         expectedRevision: 1,
         id: asIntentId('x'),
         op: 'create',
-        ts: 1,
+        createdAt: 1,
       })
     ).rejects.toThrow('a create expects 0');
     expect(t.coordinator.snapshot().intents).toEqual([]);

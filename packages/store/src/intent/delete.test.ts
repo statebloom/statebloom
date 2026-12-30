@@ -1,4 +1,4 @@
-// A write that deletes its row, from `emit` to the feed, over the HTTP port, the `intents` table and the SQL
+// A write that deletes its row, from `emit` to the feed, over the HTTP port, the `statebloom_intents` table and the SQL
 // overlay. The log (`project`) and the query have to agree on whether the row is there at every step.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
@@ -118,7 +118,7 @@ async function open(...answers: Answer[]) {
       expectedRevision,
       id: asIntentId(id),
       op,
-      ts: 1,
+      createdAt: 1,
     });
   return {
     coordinator,
@@ -140,7 +140,7 @@ async function open(...answers: Answer[]) {
     stored: async () =>
       (
         await engine.query(
-          'SELECT id, op, status, expected_revision AS expects FROM intents ORDER BY ts'
+          'SELECT id, op, status, expected_revision AS expects FROM statebloom_intents ORDER BY created_at'
         )
       ).rows,
     write,

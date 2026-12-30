@@ -173,15 +173,15 @@ interface StoredWrite {
   readonly table: string;
 }
 
-/** Store `writes` as rows of `intents`, in order, with the ids '1', '2' and so on. */
+/** Store `writes` as rows of `statebloom_intents`, in order, with the ids '1', '2' and so on. */
 async function storeWrites(
   engine: PgliteEngine,
   writes: ReadonlyArray<StoredWrite>
 ): Promise<void> {
   for (const { change, entity, revision = 0, snapshot, table } of writes) {
     await engine.query(
-      `INSERT INTO intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, conflict_snapshot, ts)
-       SELECT (count(*) + 1)::text, $1, $2, $3, $7, $4::jsonb, $5, 'test', 'queued', $6::jsonb, count(*) + 1 FROM intents`,
+      `INSERT INTO statebloom_intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, conflict_snapshot, created_at)
+       SELECT (count(*) + 1)::text, $1, $2, $3, $7, $4::jsonb, $5, 'test', 'queued', $6::jsonb, count(*) + 1 FROM statebloom_intents`,
       [
         table,
         String(entity),
@@ -361,12 +361,9 @@ describe('evictProject with names that need quoting', () => {
     expect(await idsLeft(engine, `SELECT "i""d's" AS id FROM "a""b's"`)).toEqual(['t2']);
     expect(await idsLeft(engine, `SELECT "k""'" AS id FROM "c""d"`)).toEqual(['c2']);
     expect(await idsLeft(engine, `SELECT "from""'" AS id FROM "e""f"`)).toEqual(['t2']);
-    expect(await idsLeft(engine, 'SELECT entity_id AS id FROM intents ORDER BY ts')).toEqual([
-      't2',
-      't4',
-      'c4',
-      'c2',
-    ]);
+    expect(
+      await idsLeft(engine, 'SELECT entity_id AS id FROM statebloom_intents ORDER BY created_at')
+    ).toEqual(['t2', 't4', 'c4', 'c2']);
     await engine.close();
   });
 });
@@ -396,7 +393,7 @@ describe('evictProject and the intent log', () => {
     op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel,
-    ts: 1,
+    createdAt: 1,
   });
 
   it('deletes the queued create and edit of the evicted project in the same transaction; the coordinator drops them', async () => {
@@ -460,7 +457,7 @@ describe('evictProject and the intent log', () => {
       ].sort()
     );
     // In the store: only the kept project's write is left in the log the overlay reads.
-    expect(await idsLeft(engine, 'SELECT id FROM intents')).toEqual([kept.id]);
+    expect(await idsLeft(engine, 'SELECT id FROM statebloom_intents')).toEqual([kept.id]);
     // In memory: none of them overlays, and no reject names one.
     for (const entity of [T_NEW, C_NEW, T1A, T1B]) {
       expect(coordinator.project('tasks', asEntityId(entity))).toBeUndefined();
@@ -527,7 +524,7 @@ describe('evictProject and the intent log', () => {
     );
 
     expect(evicted.intents).toEqual([]);
-    expect(await countRows(engine, 'intents')).toBe(1);
+    expect(await countRows(engine, 'statebloom_intents')).toBe(1);
     await engine.close();
   });
 });
@@ -584,7 +581,9 @@ describe('evictProject and rows on a task with no synced row', () => {
     expect(idsOf(evicted)).toEqual(expect.arrayContaining([NEW_EVICTED, ON_EVICTED, ON_UNKNOWN]));
     expect(evicted.incomplete).toEqual(['comments']);
     // The edit of the comment goes with it.
-    expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM intents')).toEqual([NEW_KEPT]);
+    expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual([
+      NEW_KEPT,
+    ]);
     await engine.close();
   });
 
@@ -627,7 +626,10 @@ describe('evictProject and rows on a task with no synced row', () => {
     await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
 
     expect(await idsLeft(engine, NEW_COMMENTS)).toEqual([NEW_EVICTED, ON_KEPT]);
-    const left = await idsLeft(engine, 'SELECT DISTINCT entity_id AS id FROM intents ORDER BY id');
+    const left = await idsLeft(
+      engine,
+      'SELECT DISTINCT entity_id AS id FROM statebloom_intents ORDER BY id'
+    );
     expect(left).toEqual([NEW_KEPT, TASK_BY_CONFLICT, ON_CONFLICTED, OF_NO_TASK, MOVED]);
     await engine.close();
   });
@@ -648,7 +650,10 @@ describe('evictProject and rows on a task with no synced row', () => {
     expect(await countRows(engine, 'comments')).toBe(1);
     expect(await countRows(engine, 'task_status_events')).toBe(1);
     expect(
-      await idsLeft(engine, 'SELECT entity_id::text AS id FROM intents ORDER BY entity_id')
+      await idsLeft(
+        engine,
+        'SELECT entity_id::text AS id FROM statebloom_intents ORDER BY entity_id'
+      )
     ).toEqual([T2A, ON_KEPT]);
     await engine.close();
   });
@@ -668,7 +673,10 @@ describe('evictProject and rows on a task with no synced row', () => {
 
     expect(idsOf(evicted)).not.toContain(T2A);
     expect(idsOf(evicted)).toContain(NEW_EVICTED);
-    expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM intents')).toEqual([T2A, T2A]);
+    expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual([
+      T2A,
+      T2A,
+    ]);
     await engine.close();
   });
 
@@ -691,9 +699,9 @@ describe('evictProject and rows on a task with no synced row', () => {
       await logWrite(engine, 'comments', comment, { task_id: spell(task) });
       await logWrite(engine, 'tasks', NEW_KEPT, { project_id: spell(PROJECT_KEPT) });
       await evictProject(engine, asProjectId(evicted), SCOPED_TABLES);
-      expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM intents')).toEqual([
-        NEW_KEPT,
-      ]);
+      expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual(
+        [NEW_KEPT]
+      );
       await engine.close();
     }
   });
@@ -714,7 +722,7 @@ describe('evictProject and rows on a task with no synced row', () => {
       comments: { kind: 'via-pivot', column: 'task_id', idColumn: 'id', pivot: TASK_PIVOT },
     });
     expect(idsOf(evicted).sort()).toEqual(['5', '70']);
-    expect(await countRows(engine, 'intents')).toBe(0);
+    expect(await countRows(engine, 'statebloom_intents')).toBe(0);
     // Task 5, of the other project, stays.
     expect(await idsLeft(engine, 'SELECT id::text AS id FROM tasks')).toEqual(['5']);
     await engine.close();
@@ -728,7 +736,10 @@ describe('evictProject and rows on a task with no synced row', () => {
     await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_KEPT });
     await logWrite(engine, 'tasks', NEW_EVICTED, { project_id: PROJECT_EVICTED });
     await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
-    const left = await idsLeft(engine, 'SELECT DISTINCT entity_id AS id FROM intents ORDER BY id');
+    const left = await idsLeft(
+      engine,
+      'SELECT DISTINCT entity_id AS id FROM statebloom_intents ORDER BY id'
+    );
     expect(left).toEqual([NEW_KEPT, ON_KEPT]);
     await engine.close();
   });
@@ -754,7 +765,7 @@ describe('evictProject and rows on a task with no synced row', () => {
     const respelt = await evictProject(engine, asProjectId(compact(PROJECT_EVICTED)), tables);
     expect(idsOf(respelt)).toContain(T1A.toUpperCase());
     expect(await idsLeft(engine, 'SELECT id FROM tasks')).toEqual(['t2']);
-    expect(await idsLeft(engine, 'SELECT entity_id AS id FROM intents')).toEqual(['n2']);
+    expect(await idsLeft(engine, 'SELECT entity_id AS id FROM statebloom_intents')).toEqual(['n2']);
     await engine.close();
   });
 });
@@ -781,7 +792,7 @@ describe('evictProject with ids that are unique only per table', () => {
   const logged = async (engine: PgliteEngine): Promise<unknown[]> =>
     (
       await engine.query<{ label: string }>(
-        `SELECT change->>'label' AS label FROM intents ORDER BY id`
+        `SELECT change->>'label' AS label FROM statebloom_intents ORDER BY id`
       )
     ).rows.map((row) => row.label);
 
@@ -901,7 +912,7 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
       INSERT INTO tasks VALUES (70, 7), (80, 8);
       INSERT INTO comments VALUES (70, 80);
     `);
-    for (const [ts, entityTable] of ['tasks', 'comments'].entries()) {
+    for (const [createdAt, entityTable] of ['tasks', 'comments'].entries()) {
       await coordinator.emit({
         auditLabel: 'row.edit',
         change: { label: `edit of ${entityTable} 70` },
@@ -910,7 +921,7 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
         op: 'update',
         expectedRevision: 1,
         id: asIntentId(`write ${entityTable}`),
-        ts,
+        createdAt,
       });
     }
 
@@ -981,12 +992,12 @@ describe('evictProject and the conflicts of the project', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.title.update',
-    ts: n,
+    createdAt: n,
   });
   const stored = async (engine: PgliteEngine) =>
     (
       await engine.query<{ snapshot: unknown; title: unknown }>(
-        `SELECT conflict_snapshot AS snapshot, change->>'title' AS title FROM intents ORDER BY ts`
+        `SELECT conflict_snapshot AS snapshot, change->>'title' AS title FROM statebloom_intents ORDER BY created_at`
       )
     ).rows;
   const revoke = (engine: PgliteEngine, coordinator: WritePathCoordinator<Value>) =>

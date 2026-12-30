@@ -170,7 +170,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     the same shape the coordinator takes, so the writes do not change when a server arrives. Each
     names the table of its entity: pass that name to <code>createLocalStore</code> as
     <code>entityTable</code>, and list the table in the <code>entities</code> of the synced store's
-    schema. The library creates the <code>intents</code> table itself.
+    schema. The library creates the <code>statebloom_intents</code> table itself.
     <a href="/sync-policy/#store-worker"><code>createStoreCore</code></a> builds the worker's side
     of the store. Your application supplies three things:
   </p>

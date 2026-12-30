@@ -38,7 +38,7 @@ const remove = (s: LocalStore<Doc>, id: EntityId = DOC): IntentId =>
     expectedRevision: s.project(id)?.revision ?? 1,
     id: asIntentId(crypto.randomUUID()),
     op: 'delete',
-    ts: 0,
+    createdAt: 0,
   });
 const titles = (s: LocalStore<Doc>): Array<string | undefined> =>
   Array.from({ length: s.stepCount() + 1 }, (_, step) => s.projectionAt(DOC, step)?.value.title);

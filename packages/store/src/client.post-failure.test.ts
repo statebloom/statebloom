@@ -17,7 +17,7 @@ const spec: WireNewIntent = {
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: 1,
+  createdAt: 1,
 };
 const cloneError = new Error('DataCloneError');
 

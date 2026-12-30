@@ -10,7 +10,7 @@ interface Task {
   title: string;
 }
 
-const edit = (entity: string, id: string, change: Partial<Task>, ts = 1) => ({
+const edit = (entity: string, id: string, change: Partial<Task>, createdAt = 1) => ({
   auditLabel: 'task.edit',
   change,
   entityId: asEntityId(entity),
@@ -18,7 +18,7 @@ const edit = (entity: string, id: string, change: Partial<Task>, ts = 1) => ({
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts,
+  createdAt,
 });
 
 /** A coordinator with one unsent write to each of `count` tasks, `t0` first. */
@@ -64,7 +64,7 @@ describe('the log over several entities', () => {
     await coordinator.emit(edit('t0', 'later', { note: 'x' }, 50));
     await coordinator.emit(edit('t2', 'old clock', { title: 'x' }, 7));
     await coordinator.emit(edit('t1', 'replacing', { title: 'x' }, 7));
-    expect(coordinator.snapshot().intents.map((it) => [it.id, it.status, it.ts])).toEqual([
+    expect(coordinator.snapshot().intents.map((it) => [it.id, it.status, it.createdAt])).toEqual([
       ['i0', 'queued', 1],
       ['i1', 'superseded', 2],
       ['later', 'queued', 50],

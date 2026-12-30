@@ -91,7 +91,7 @@ describe('entitiesInLog', () => {
       op: 'create',
       expectedRevision: 0,
       id: asIntentId('note-a'),
-      ts: 1,
+      createdAt: 1,
     });
     expect(entitiesInLog(store.log)).toEqual([
       { entityId: TASK_A, entityTable: 'local' },
@@ -109,7 +109,7 @@ describe('syncedStoreIntentLogSource (redaction boundary)', () => {
         entityId: 'e1',
         auditLabel: 'task.status.update',
         status: 'rejected',
-        ts: 1,
+        createdAt: 1,
         change: {} as never,
       },
     ],

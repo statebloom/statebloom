@@ -6,6 +6,7 @@
 export interface SubmittedWrite<Change = unknown> {
   readonly auditLabel: string;
   readonly change: Change;
+  readonly createdAt: number;
   readonly entityId: string; // parse-once-exempt: compared for equality only
   readonly entityTable: string;
   /** 0 for a `create`. */
@@ -13,7 +14,6 @@ export interface SubmittedWrite<Change = unknown> {
   readonly id: string; // parse-once-exempt: compared for equality only
   readonly op: 'create' | 'delete' | 'update';
   readonly status: 'abandoned' | 'confirmed' | 'pending' | 'queued' | 'rejected' | 'superseded';
-  readonly ts: number;
 }
 
 /** What a server says to a write: the `ServerResult` of `@statebloom/store`. */

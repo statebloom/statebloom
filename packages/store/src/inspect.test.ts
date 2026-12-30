@@ -15,7 +15,7 @@ describe('buildInspectionSnapshot', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.title.update',
-      ts: 5,
+      createdAt: 5,
     });
     const snap = buildInspectionSnapshot(log, [], [], createIdTags());
     const [intent] = snap.intents;
@@ -35,7 +35,7 @@ describe('buildInspectionSnapshot', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'person.update',
-      ts: 6,
+      createdAt: 6,
     });
     const subs: SubscriptionInfo[] = [
       {
@@ -63,7 +63,7 @@ describe('buildInspectionSnapshot', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'person.update',
-        ts: 7,
+        createdAt: 7,
       });
       const subscription: SubscriptionInfo = {
         subscriptionId: 's3',
@@ -144,7 +144,7 @@ describe('buildInspectionSnapshot', () => {
 });
 
 describe('the tags of a session', () => {
-  const write = (id: string, entityTable: string, entityId: string, ts: number) => ({
+  const write = (id: string, entityTable: string, entityId: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable,
     entityId: asEntityId(entityId),
@@ -152,7 +152,7 @@ describe('the tags of a session', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.edit',
-    ts,
+    createdAt,
   });
   const logOf = (...writes: ReturnType<typeof write>[]) =>
     writes.reduce(createIntent<Record<string, unknown>>, createLog<Record<string, unknown>>());

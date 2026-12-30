@@ -165,12 +165,12 @@ describe('the log over several entities', () => {
     expect(titles(store)).toEqual(['doc-0:edited', 'doc-1:created', 'doc-1:edited', 'doc-0:later']);
   });
 
-  it('orders a write with an old ts after the unsettled writes of other entities', () => {
+  it('orders a write with an old createdAt after the unsettled writes of other entities', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
-    store.update(asEntityId('doc-1'), { title: 'a' }, { ts: 100 });
-    store.update(asEntityId('doc-2'), { title: 'b' }, { ts: 5 });
+    store.update(asEntityId('doc-1'), { title: 'a' }, { createdAt: 100 });
+    store.update(asEntityId('doc-2'), { title: 'b' }, { createdAt: 5 });
 
-    expect(store.log.intents.map((it) => it.ts)).toEqual([100, 101]);
+    expect(store.log.intents.map((it) => it.createdAt)).toEqual([100, 101]);
   });
 
   it('refuses an id that another write in the log has', () => {

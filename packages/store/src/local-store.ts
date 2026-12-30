@@ -84,6 +84,9 @@ export interface LocalStoreUpdateMeta {
   /** Semantic (dotted) audit label for this write, e.g. `todo.title.update`. Defaults to `local.update`
    *  (a valid semantic label), so the same intent also passes the synced coordinator's `emit` guard. */
   readonly auditLabel?: string;
+  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
+   *  strictly greater than every prior intent's `createdAt`, so a later `update` always wins. */
+  readonly createdAt?: number;
   /** The base revision this edit was computed against (causal base, invariant I3). Defaults to the
    *  current projection's revision, i.e. "edit the value as it reads right now"; for an entity with no
    *  base yet that already has a local create, that is the first stored revision (1), so the
@@ -92,9 +95,6 @@ export interface LocalStoreUpdateMeta {
   readonly expectedRevision?: number;
   /** Explicit intent id. Defaults to an auto-assigned UUID, so the intent passes the persistence id contract unchanged. */
   readonly id?: IntentId;
-  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
-   *  strictly greater than every prior intent's `ts`, so a later `update` always wins. */
-  readonly ts?: number;
 }
 
 export interface LocalStoreOptions<V extends object> {
@@ -318,8 +318,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   const deletedAt = new Map<string, number>();
 
   const listeners = new Set<(log: IntentLog<V>) => void>();
-  // The `ts` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
-  // writes before it have settled or not: the step history holds those too, and projects them by `ts`.
+  // The `createdAt` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
+  // writes before it have settled or not: the step history holds those too, and projects them by `createdAt`.
   let clock = 0;
 
   // The step history time travel reads, kept apart from the live log so that log can let go
@@ -504,7 +504,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     }
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);
-    const ts = Math.max(spec.ts, clock + 1);
+    const createdAt = Math.max(spec.createdAt, clock + 1);
     // A write made on the row of a conflict ("keep mine") goes over that row: with the base left as it was, the
     // ack would give the base's other fields the revision of a row that has other values.
     const { revision = 0 } = prev.base.get(key) ?? {};
@@ -512,9 +512,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       (it) => it.serverRevision === spec.expectedRevision && it.serverRevision > revision
     );
     const over = answered === undefined ? prev : withServerRow(prev, answered);
-    const next = submitReleased(createIntent(over, { ...spec, ts }));
+    const next = submitReleased(createIntent(over, { ...spec, createdAt }));
     if (over !== prev) recordAdopted(key, over);
-    clock = ts;
+    clock = createdAt;
     record(next, spec.id);
     commit(key, prev, compact(next));
     return spec.id;
@@ -561,7 +561,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
     update(entityId, change, meta = {}) {
       const id = meta.id ?? asIntentId(crypto.randomUUID());
-      const ts = meta.ts ?? clock + 1;
+      const createdAt = meta.createdAt ?? clock + 1;
       // Unpinned: the current projection's revision. For an entity whose only row is a local create
       // that is the first stored revision, 1 (`project`), so the edit is not itself taken for a
       // create; a wholly unknown entity's first write is the create (0).
@@ -577,7 +577,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         change,
         expectedRevision,
         auditLabel: meta.auditLabel ?? 'local.update',
-        ts,
+        createdAt,
       });
     },
 

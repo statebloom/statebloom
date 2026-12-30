@@ -26,7 +26,7 @@ const spec = (id: string): WireNewIntent => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: 1,
+  createdAt: 1,
 });
 
 const rejected = (context: Record<string, unknown>, requestId?: string): StoreEvent => ({
@@ -259,7 +259,14 @@ describe('reads whose request the core rejected', () => {
     const snapshot = (id: string) => ({
       conflicts: [],
       intents: [
-        { auditLabel: 'a.b', change: null as never, entityId: id, id, status: 'queued', ts: 1 },
+        {
+          auditLabel: 'a.b',
+          change: null as never,
+          entityId: id,
+          id,
+          status: 'queued',
+          createdAt: 1,
+        },
       ],
       subscriptions: [],
       traces: [],

@@ -91,7 +91,7 @@ const emitSpec = (auditLabel = 'task.status.update') => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel,
-  ts: 1,
+  createdAt: 1,
 });
 
 describe('audit labels', () => {
@@ -482,7 +482,7 @@ describe('write-path coordinator loop', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await c.emit({
       id: asIntentId('i2'),
@@ -492,7 +492,7 @@ describe('write-path coordinator loop', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 2,
+      createdAt: 2,
     });
 
     expect(c.project('tasks', A)).toMatchObject({ value: { status: 'in_progress' } }); // last writer wins
@@ -517,7 +517,7 @@ describe('overlapping flush', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts: 1,
+    createdAt: 1,
   });
 
   it('submits each intent exactly once when the retry auto-replay overlaps an in-flight flush', async () => {
@@ -609,7 +609,7 @@ describe('overlapping flush', () => {
 //      `syncBaseBatch` uses to GC it) or, on a 409, its authoritative snapshot (breaking I4: the
 //      conflict would never surface). A write is never silently applied and never silently dropped;
 //      see IntentReject, which exists so a revert cannot be silent.
-//   3. Coexistence preserves last-writer-wins. `project` layers every overlaying intent in `ts`
+//   3. Coexistence preserves last-writer-wins. `project` layers every overlaying intent in `createdAt`
 //      order, and both `queued` and `pending` overlay, so the newer intent wins the projection while
 //      the older one stays alive to receive its verdict.
 //   4. Invariant I2 ("no lost update") is about a superseded intent keeping a terminal status rather
@@ -623,7 +623,7 @@ describe('overlapping flush', () => {
 describe('emit while an intent is pending', () => {
   const I1 = asIntentId('i1');
   const I2 = asIntentId('i2');
-  const spec = (id: IntentId, status: string, ts: number) => ({
+  const spec = (id: IntentId, status: string, createdAt: number) => ({
     id,
     entityTable: 'tasks',
     entityId: A,
@@ -631,7 +631,7 @@ describe('emit while an intent is pending', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
 
   it('does NOT supersede the in-flight intent — the two coexist, newest wins the projection', async () => {
@@ -658,7 +658,7 @@ describe('emit while an intent is pending', () => {
     expect(statusOf(c, I1)).toBe('pending'); // untouched — not superseded, not abandoned
     expect(statusOf(c, I2)).toBe('queued');
     expect(c.snapshot().intents).toHaveLength(2); // two live intents for ONE entity
-    // Last-writer-wins still holds: both statuses overlay, and the layering applies them in ts order.
+    // Last-writer-wins still holds: both statuses overlay, and the layering applies them in createdAt order.
     expect(c.project('tasks', A)).toMatchObject({
       value: { status: 'in_progress' },
       optimistic: true,
@@ -915,7 +915,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
   const I1 = asIntentId('i1');
   const I2 = asIntentId('i2');
   const B = asEntityId('B');
-  const spec = (id: IntentId, entityId: typeof A, status: string, ts: number) => ({
+  const spec = (id: IntentId, entityId: typeof A, status: string, createdAt: number) => ({
     id,
     entityTable: 'tasks',
     entityId,
@@ -923,7 +923,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
     op: 'update' as const,
     expectedRevision: 1, // what the UI reads: the synced base, which the lagging stream has not advanced
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
   // A server that enforces optimistic concurrency per entity.
   function serverPort(ops: string[], revisions: Record<string, number>): IntentSubmitPort<Task> {
@@ -1087,7 +1087,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
-    ts: 1,
+    createdAt: 1,
   });
 
   const updateSpec = (id: string, entityId: typeof E1) => ({
@@ -1099,7 +1099,7 @@ describe('what a coordinator drops when its workspace is revoked', () => {
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.status.update',
-    ts: 2,
+    createdAt: 2,
   });
 
   it('also drops a surfaced conflict for an evicted intent', async () => {
@@ -1198,7 +1198,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts: 1,
+    createdAt: 1,
   };
 
   it('does not repopulate retrying from an intent claimed before the eviction', async () => {
@@ -1373,7 +1373,7 @@ describe('eviction while a flush is parked mid-submit', () => {
 });
 
 // gc() prunes superseded/abandoned/confirmed-below-base rows from both the in-memory log
-// (consistency with durable state) and the persisted `intents` table, and never touches an intent
+// (consistency with durable state) and the persisted `statebloom_intents` table, and never touches an intent
 // still overlaying a projection.
 describe('coordinator.gc', () => {
   it('prunes a superseded row from the in-memory log and persists the removal', async () => {
@@ -1394,7 +1394,7 @@ describe('coordinator.gc', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await c.emit({
       id: asIntentId('i2'),
@@ -1404,7 +1404,7 @@ describe('coordinator.gc', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 2,
+      createdAt: 2,
     });
     expect(c.snapshot().intents).toHaveLength(2); // i1 superseded, i2 queued
 
@@ -1432,7 +1432,7 @@ describe('coordinator.gc', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     const opsBefore = ops.length;
 
@@ -1466,7 +1466,7 @@ describe('coordinator.gc', () => {
 // The coordinator collects garbage by itself: at the end of every flush and sync batch, so a log of superseded writes does not grow for an application that
 // never calls `gc()`.
 describe('automatic garbage collection', () => {
-  const write = (id: string, entityId: string, status: string, ts: number) => ({
+  const write = (id: string, entityId: string, status: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId: asEntityId(entityId),
@@ -1474,7 +1474,7 @@ describe('automatic garbage collection', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
   const ids = (c: WritePathCoordinator<Task>) =>
     c.snapshot().intents.map((it) => `${it.id}:${it.status}`);
@@ -1710,7 +1710,7 @@ describe('a queued create followed by an update of the same entity', () => {
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
-    ts: 1,
+    createdAt: 1,
   };
   const updateSpec = {
     id: U,
@@ -1720,7 +1720,7 @@ describe('a queued create followed by an update of the same entity', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts: 2,
+    createdAt: 2,
   };
 
   /** Revision per entity the server holds; a write to an absent entity is recorded as `404:…`. */
@@ -1853,7 +1853,7 @@ describe('a queued create followed by an update of the same entity', () => {
 
 describe('a sync that lands while the refusal of a create is being stored', () => {
   const NEW = asEntityId('new-task');
-  const spec = (id: string, expectedRevision: number, ts: number) => ({
+  const spec = (id: string, expectedRevision: number, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId: NEW,
@@ -1861,7 +1861,7 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
 
   it.each([
@@ -1919,7 +1919,7 @@ describe('retrying records and failed claims', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts: 1,
+    createdAt: 1,
   });
 
   it('a retry-queued intent is not superseded by a later write to the same field: both are sent, in order', async () => {
@@ -2086,7 +2086,7 @@ describe('queued intents that write different fields', () => {
         A: { value: { status: 'backlog', assignee_id: 'ann', checkpoint_date: null }, revision: 3 },
       },
     });
-  const spec = (id: string, label: string, change: Partial<BulkTask>, ts: number) => ({
+  const spec = (id: string, label: string, change: Partial<BulkTask>, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId: A,
@@ -2094,7 +2094,7 @@ describe('queued intents that write different fields', () => {
     op: 'update' as const,
     expectedRevision: 3,
     auditLabel: label,
-    ts,
+    createdAt,
   });
   const bulk = [
     spec('status', 'task.bulk.status', { status: 'todo' }, 1),
@@ -2217,7 +2217,7 @@ describe('overlapping emits', () => {
         B: { value: { status: 'todo' }, revision: 1 },
       },
     });
-  const emitFor = (id: string, entityId: typeof A, status: string, ts: number) => ({
+  const emitFor = (id: string, entityId: typeof A, status: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId,
@@ -2225,11 +2225,11 @@ describe('overlapping emits', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
 
   /**
-   * The durable `intents` table as the coordinator's persistence sees it: a second insert of one id
+   * The durable `statebloom_intents` table as the coordinator's persistence sees it: a second insert of one id
    * violates the primary key, and superseding a row that is not there yet is a silent no-op, as in
    * Postgres. `gated` parks every replacing insert until `release()`, which is how a test opens the
    * gap.
@@ -2372,7 +2372,7 @@ describe('an emit whose persistence fails', () => {
     op: revision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: revision,
     auditLabel: revision === 0 ? 'task.create' : 'task.status.update',
-    ts: Number(id.replaceAll(/\D/g, '')),
+    createdAt: Number(id.replaceAll(/\D/g, '')),
   });
 
   /**
@@ -2520,7 +2520,7 @@ describe('an emit whose persistence fails', () => {
 });
 
 describe('an emit of an id whose first emit is still being stored', () => {
-  const spec = (id: string, change: Partial<Task>, ts: number) => ({
+  const spec = (id: string, change: Partial<Task>, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId: A,
@@ -2528,7 +2528,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
   function gatedStore() {
     const inserts: string[] = [];
@@ -2609,7 +2609,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
 
 describe('overlapping flushes and one entity', () => {
   const B = asEntityId('B');
-  const spec = (id: string, entityId: typeof A, status: string, ts: number) => ({
+  const spec = (id: string, entityId: typeof A, status: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId,
@@ -2617,7 +2617,7 @@ describe('overlapping flushes and one entity', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
   const a1OnTheWire = (submitted: ReadonlyArray<string>) =>
     vi.waitFor(() => expect(submitted).toContain('a1'), { timeout: scaledTimeout(1000) });
@@ -2724,7 +2724,7 @@ describe('overlapping flushes and one entity', () => {
 
 describe('a submit that throws', () => {
   const B = asEntityId('B');
-  const spec = (id: string, entityId: typeof A, ts: number) => ({
+  const spec = (id: string, entityId: typeof A, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId,
@@ -2732,7 +2732,7 @@ describe('a submit that throws', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
   const twoEntities = () =>
     createLog<Task>({
@@ -2951,7 +2951,7 @@ describe('a write that keeps failing', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts: 1,
+    createdAt: 1,
   });
 
   /** A coordinator whose port throws for `a1` and acks every other write, recording the sends. */
@@ -3226,7 +3226,7 @@ describe('a settle while a later emit is still being written', () => {
 
 describe('an edit of an unsent create pinned at the projected revision', () => {
   const NOTE = asEntityId('note');
-  const create = (id: string, ts: number) => ({
+  const create = (id: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId: NOTE,
@@ -3234,7 +3234,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
-    ts,
+    createdAt,
   });
 
   it('keeps the create queued and sends its POST before the PATCH', async () => {
@@ -3260,7 +3260,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
       op: (revision ?? 0) === 0 ? 'create' : 'update',
       expectedRevision: revision ?? 0,
       auditLabel: 'task.status.update',
-      ts: 2,
+      createdAt: 2,
     });
 
     expect(statusOf(c, asIntentId('create'))).toBe('queued'); //
@@ -3291,8 +3291,8 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
         },
       },
     });
-    const make = (id: string, ts: number) =>
-      c.emit({ ...create(id, ts), change: { title: 'mine' } });
+    const make = (id: string, createdAt: number) =>
+      c.emit({ ...create(id, createdAt), change: { title: 'mine' } });
     await expect(make('create', 1)).rejects.toThrow('the insert failed');
     isBroken = false;
     await c.emit({
@@ -3577,7 +3577,7 @@ describe('an emit of an intent already in the log', () => {
       op: 'update' as const,
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     };
 
     await c.emit(spec);
@@ -3592,7 +3592,7 @@ describe('an emit of an intent already in the log', () => {
 
 describe('overlapping flushes settling different entities', () => {
   const B = asEntityId('B');
-  const spec = (id: string, entityId: typeof A, ts: number) => ({
+  const spec = (id: string, entityId: typeof A, createdAt: number) => ({
     id: asIntentId(id),
     entityTable: 'tasks',
     entityId,
@@ -3600,7 +3600,7 @@ describe('overlapping flushes settling different entities', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.status.update',
-    ts,
+    createdAt,
   });
 
   /** Two flushes in flight; a1's settle write is parked while b1 is answered with `b1Result`. */
@@ -3746,7 +3746,7 @@ describe('emit and a change JSON cannot store', () => {
         op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
-        ts: 1,
+        createdAt: 1,
       });
     return { coordinator, emit, ops, stored };
   }

@@ -192,7 +192,7 @@ class Check {
       id: crypto.randomUUID(),
       op,
       status: 'pending',
-      ts: n,
+      createdAt: n,
     };
   }
 

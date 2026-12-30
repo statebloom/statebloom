@@ -155,7 +155,7 @@ const write = (change: Partial<NoteValue>, id = 1, entityTable: Table = 'notes')
   op: 'update' as const,
   expectedRevision: 1,
   id: `write-${nextWrite++}`,
-  ts: 1,
+  createdAt: 1,
 });
 
 /** A page over a store core in this process, whose messages are copied. */

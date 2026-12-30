@@ -92,7 +92,7 @@ describe('InspectorElement when its store goes away or changes', () => {
         entityId: 'todo-1',
         auditLabel: 'todo.rename',
         status: 'pending',
-        ts: 1,
+        createdAt: 1,
         change: {} as never,
       },
     ],

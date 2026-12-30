@@ -93,7 +93,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
           op: 'update',
           expectedRevision: 1,
           auditLabel: 'x',
-          ts: seq,
+          createdAt: seq,
         });
         current.set(action.entity, id);
         break;

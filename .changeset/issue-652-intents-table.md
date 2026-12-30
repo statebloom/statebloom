@@ -3,7 +3,7 @@
 '@statebloom/boundaries': minor
 ---
 
-**Breaking:** the library creates the `intents` table, and every write names the table of its entity
+**Breaking:** the library creates the `statebloom_intents` table, and every write names the table of its entity
 (#652).
 
 Your schema:
@@ -33,5 +33,5 @@ Removed, because the table of a write replaces them:
 - `OverlayIntentsTable`. `optimisticEntity` takes a query builder of any `DB`.
 - `BOOT_CRITICAL_TABLES`.
 
-`intents` holds ids as text. The id column of the entity's own table still decides the id scheme: an id
+`statebloom_intents` holds ids as text. The id column of the entity's own table still decides the id scheme: an id
 its type does not accept rejects the `emit`. A workspace id matches in any spelling of its UUID.

@@ -374,7 +374,7 @@ with `ClientSchemaError`.
 
 The core runs the query of an open subscription again after a write, an answer of the server, a delayed
 retry, a synced batch or an eviction, whether or not a page asked for it. A projection that lists its
-`tables` is run only when one of them changed. List the base table of each overlay it reads, and `intents`
+`tables` is run only when one of them changed. List the base table of each overlay it reads, and `statebloom_intents`
 only if the query reads that table itself. A projection without `tables` is run after every change. A name the
 schema does not define fails the boot.
 
@@ -569,7 +569,7 @@ it('keeps the rules of a store core', () => {
       expectedRevision: 0,
       id: '00000000-0000-4000-8000-000000000002',
       op: 'create',
-      ts: 1,
+      createdAt: 1,
     },
     projection: { name: 'notes', params: { limit: 10 } },
     submit,
@@ -826,7 +826,7 @@ export const schema = {
 export type AppTable = keyof typeof schema.entities;
 ```
 
-The library creates its own tables in the same database: `intents`, the log of the writes made in
+The library creates its own tables in the same database: `statebloom_intents`, the log of the writes made in
 this tab, and, while a large snapshot is applied, `statebloom_staged_rows`. Do not declare them. A schema
 that does is refused with `ClientSchemaError` (`failure` `'client-schema'`), whose message says what
 to remove, and so is a name in `entities` that the `sql` does not define (`intent/table.test.ts`).
@@ -851,7 +851,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
     expectedRevision: note.revision,
     id: crypto.randomUUID(),
     op: 'delete',
-    ts: Date.now(),
+    createdAt: Date.now(),
   });
   ```
 
@@ -878,12 +878,12 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
 - **TypeScript checks the name** where the store is given the names: `createSyncedStore<AppTable>(…)` on
   the page, which needs only the type, and `bootCoordinator`, which reads them from the `schema`. A page
   store without the type argument accepts no write.
-- **Your id column decides the id scheme.** `intents` holds ids as text. An entity id is read as the
+- **Your id column decides the id scheme.** `statebloom_intents` holds ids as text. An entity id is read as the
   type of the id column of its table and stored as that column prints it, so `uuid`, `integer` and
   `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. A
   workspace id is text of any form. Two spellings of one UUID are the same workspace.
 
-`intents` can be read in a query of your own, but its columns may grow with a release. A write that is queued
+`statebloom_intents` (`created_at` is the field `createdAt` of the write) can be read in a query of your own, but its columns may grow with a release. A write that is queued
 again after a failed attempt keeps the status `pending` there: it was sent.
 
 Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
@@ -965,7 +965,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   (`intent/coordinator.test.ts`, "keeps an edit the store has when its create was not stored and is made
   again").
 - The coordinator deletes the writes that will never be sent or shown again, from the log and from
-  `intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
+  `statebloom_intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`. A write replaced by an emit that is still being stored
   stays until that emit succeeds. A queued or in-flight write, one that was sent and not answered, and a
   listed conflict or reject are never collected. `gc()` runs the same collection; an application does not
@@ -980,7 +980,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   write produced only when both expected the same revision and the earlier write's ack proves the
   one it produced: an ack with
   `rebaseSiblings: true`, which `createHttpIntentSubmitPort` returns only when the adapter's
-  `readAck` says so. The rebased revision is written to `intents` with the ack. A foreign write in
+  `readAck` says so. The rebased revision is written to `statebloom_intents` with the ack. A foreign write in
   between still conflicts
   (`intent/coordinator.test.ts`, "rebases the coexisting queued intent onto its predecessor ack" and
   "still conflicts when a foreign write lands between the ack and the queued intent flush"). So does
@@ -1005,7 +1005,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   of 1 or more (`sync/base-table-sink.test.ts`). Its table needs a primary key or unique constraint
   on the id column.
 - A hard `delete` of a row in the sync feed, through `createSyncBackSink`, also removes the
-  entity's `confirmed` intents from the log and from `intents`, so an acknowledged create whose
+  entity's `confirmed` intents from the log and from `statebloom_intents`, so an acknowledged create whose
   row was deleted or left the synced scope before it was delivered stops showing. Writes the
   server has not answered (`queued`, `pending`) stay and are decided by its answer
   (`intent/bindings.test.ts`, "collects a confirmed create whose row never synced, in memory and
@@ -1016,7 +1016,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
 - A `reset` starts a snapshot of the table that may span several batches, and the feed ends it
   with a `snapshot-end` change after the snapshot's last row (`RowChange` in
   `sync/sync-source.ts`). `createSyncBackSink` records the entities the snapshot delivers. At
-  `snapshot-end` it collects, from the log and from `intents`, the `confirmed` intents of every
+  `snapshot-end` it collects, from the log and from `statebloom_intents`, the `confirmed` intents of every
   entity whose create was confirmed before the `reset` arrived and that the snapshot did not
   deliver. A create confirmed while the snapshot arrives is kept, since its row may come after the
   snapshot; a batch before the marker collects nothing. A second `reset` before the marker restarts
@@ -1034,7 +1034,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
 - Over `createBaseTableSink`, `createSyncBackSink` writes each chunk of a batch and deletes the intents
   it collects in one transaction, and the coordinator adopts the chunk once that is stored. A snapshot is
   there whole or not at all (see "What a sync holds up"). When a transaction fails, `applyChanges`
-  rejects, the table, `intents` and the coordinator are as the chunk before left them, and the same batch
+  rejects, the table, `statebloom_intents` and the coordinator are as the chunk before left them, and the same batch
   delivered again does the rest (`intent/coordinator.atomic.test.ts`; `intent/bindings.sync-base.test.ts`).
 - A base sink of your own takes part in this with an `applyChangesWith` method
   (`TransactionalSyncSink`): it runs the function it is given in the transaction that writes the
@@ -1201,7 +1201,7 @@ user may read. For an application without deletes, `deletes: false` moves their 
   it to your `send` as `request.signal`: give it to `fetch`, so the request is cancelled. An answer
   that arrives later is ignored, and the replay of the write brings it again
   (`intent/coordinator.retry.test.ts`, suite "a submit that never settles").
-- A write's `change` must read back from JSON as it was, because `intents` stores it that way.
+- A write's `change` must read back from JSON as it was, because `statebloom_intents` stores it that way.
   `emit` drops keys holding `undefined` (the base value then shows) and stores `-0` as `0`, at any
   depth. It rejects, changing nothing, a change holding `NaN` or an infinity, `undefined` or a hole
   in an array, a function, symbol or bigint, an enumerable symbol key, a `toJSON` method, a cycle, or
@@ -1415,7 +1415,7 @@ registry.
   that lose or expose data. They traced the code, and each such defect they found has a test. No person has
   reviewed it, and the smaller defects they found are still open.
 - **Use.** No application outside this project has adopted it, and the API has not been through a public
-  breaking-change cycle. What the page and its worker say to each other and the columns of the `intents` table
+  breaking-change cycle. What the page and its worker say to each other and the columns of the `statebloom_intents` table
   are no interface: any release may change them. An application whose worker is written as in "A store
   worker" reads neither.
 - **How long data lasts.** The store is online-first ([ADR-0042](../../adrs/0042-online-first-store.md)). It

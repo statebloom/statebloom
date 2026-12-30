@@ -84,7 +84,7 @@ const editOf = (id: string) => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'task.title.update',
-  ts: 1,
+  createdAt: 1,
 });
 
 const statuses = (c: WritePathCoordinator<Task>) => c.snapshot().intents.map((it) => it.status);

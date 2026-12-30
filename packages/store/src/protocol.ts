@@ -34,13 +34,13 @@ export interface WireNewIntent<Table extends string = string> {
   auditLabel: string;
   /** `{}` for a `delete`. */
   change: Record<string, unknown>;
+  createdAt: number;
   entityId: WireId;
   entityTable: Table;
   /** 0 for a `create`, else the revision of the row the write was made on. */
   expectedRevision: number;
   id: string;
   op: IntentOp;
-  ts: number;
 }
 
 /**

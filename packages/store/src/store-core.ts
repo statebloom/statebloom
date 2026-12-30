@@ -138,7 +138,7 @@ interface Opened<V extends object, Table extends string> extends StoreIdentity {
   readonly tables: CoreTables;
 }
 
-/** What a step changed: `intents` alone when no row an overlay shows can differ. */
+/** What a step changed: `statebloom_intents` alone when no row an overlay shows can differ. */
 type Changed = ReadonlySet<string> | 'all';
 const withIntents = (tables: ReadonlyArray<string>): Changed => new Set([INTENTS_TABLE, ...tables]);
 const INTENTS_ONLY = withIntents([]);

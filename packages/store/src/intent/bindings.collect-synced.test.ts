@@ -43,7 +43,7 @@ const edit = (id: string, more: { entityId?: string; expectedRevision?: number }
   op: (more.expectedRevision ?? 1) === 0 ? ('create' as const) : ('update' as const),
   expectedRevision: more.expectedRevision ?? 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
 });
 const synced = (revision: number, column = 'revision'): RowChange => ({
   op: 'upsert',
@@ -72,7 +72,8 @@ async function open(submit: IntentSubmitPort<Task>['submit']) {
 }
 
 const stored = async () =>
-  (await engine.query('SELECT id, status, server_revision FROM intents ORDER BY id')).rows;
+  (await engine.query('SELECT id, status, server_revision FROM statebloom_intents ORDER BY id'))
+    .rows;
 
 describe('a confirmed write', () => {
   it('is collected once its replay is acked, when the row synced before the answer', async () => {

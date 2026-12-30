@@ -52,7 +52,7 @@ const write = (n: number, entityId = NOTE) => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: n,
+  createdAt: n,
 });
 
 /** A store with a row in every table and one unsent write. */
@@ -82,7 +82,7 @@ async function count(engine: PgliteEngine, table: string): Promise<number | unde
 
 const contents = async (engine: PgliteEngine) => ({
   folders: await count(engine, 'Folders'),
-  intents: await count(engine, 'intents'),
+  intents: await count(engine, 'statebloom_intents'),
   notes: await count(engine, 'notes'),
   settings: await count(engine, 'settings'),
 });
@@ -236,7 +236,7 @@ describe('revokeWorkspace', () => {
     expect(coordinator.snapshot().intents).toEqual([]);
     // The coordinator still serves: access can be granted again.
     await coordinator.emit(write(4));
-    expect(await count(engine, 'intents')).toBe(1);
+    expect(await count(engine, 'statebloom_intents')).toBe(1);
     await engine.close();
   });
 

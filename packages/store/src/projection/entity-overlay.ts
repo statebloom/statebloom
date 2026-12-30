@@ -18,7 +18,7 @@
 // equivalent.
 //
 // The base table is referenced through raw SQL (`sql.table` + `sql.ref`) because the table and
-// column names are descriptor-supplied; the intent log (`intents`) stays the typed, shared overlay
+// column names are descriptor-supplied; the intent log (`statebloom_intents`) stays the typed, shared overlay
 // source. Callers needing a precisely-typed subquery (the task projections) re-assert the row shape
 // at their boundary via `.$castTo` in the thin wrapper.
 
@@ -27,16 +27,16 @@ import { type Kysely, type RawBuilder, sql } from 'kysely';
 /** Intent statuses eligible to overlay a base row (the confirmed guard is applied in the fold). */
 export const OVERLAY_STATUSES = ['queued', 'pending', 'confirmed'] as const;
 
-/** The columns of the library's `intents` table that this file reads through Kysely's types. */
+/** The columns of the library's `statebloom_intents` table that this file reads through Kysely's types. */
 interface OverlayIntentsTable {
   readonly change: unknown;
+  readonly created_at: number;
   readonly entity_id: string;
   readonly entity_table: string;
   readonly id: string;
   readonly op: string;
   readonly server_revision: number | null;
   readonly status: string;
-  readonly ts: number;
 }
 
 /** Postgres type a column is cast to when synthesized from a create intent's jsonb `change`. */
@@ -125,7 +125,7 @@ const DEFAULT_DELETED_COLUMN: CastColumn = { name: 'deleted_at', pgType: 'timest
  * Selects the id, scope, soft-delete and text identity columns, then for each requested overlay
  * column the folded change's value where it has the key (else the base value), an `optimistic`
  * boolean, and any requested `passthrough` base columns verbatim. Every overlaying intent per entity
- * applies in `ts` order, so the newest write to each key wins and an earlier in-flight or confirmed
+ * applies in `created_at` order, so the newest write to each key wins and an earlier in-flight or confirmed
  * field is not reverted by a later write to another field. A create-only intent (no base row yet)
  * is UNION-ed in as a synthesized optimistic row from its `change`, which those same overlaying
  * intents override like a base row. An entity with an overlaying delete has no row. A query folds every
@@ -144,12 +144,12 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   const textColumns = descriptor.textColumns ?? [];
   const instantColumns = descriptor.instantColumns ?? [];
 
-  // The overlay is authored typed against only the library's `intents` log (the base table is
+  // The overlay is authored typed against only the library's `statebloom_intents` log (the base table is
   // reached purely through raw SQL; see the file header). The library creates that table, so it is
   // there whatever the caller's `DB` lists. Narrowing to it also gives the returned query a stable,
   // DB-independent type (without this, the generic `DB` propagates through Kysely's builder types
   // and collapses the inferred return type, breaking `.$castTo` at every call site).
-  const kb = qb as unknown as Kysely<{ intents: OverlayIntentsTable }>;
+  const kb = qb as unknown as Kysely<{ statebloom_intents: OverlayIntentsTable }>;
 
   // An intent's `entity_id` (text) as the type of the base table's id column, so the comparison can
   // use that table's index and the synthesized row's id has the type of a stored one. SQL cannot
@@ -160,7 +160,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   // Every overlaying intent, folded oldest-first into one jsonb `change` per entity
   // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins), then
   // into one object keyed by entity id, in which `entity` is looked up. The order is the
-  // machine's: `createIntent` keeps `ts` strictly increasing, so only rows written some other way have
+  // machine's: `createIntent` keeps `createdAt` strictly increasing, so only rows written some other way have
   // tied timestamps and reach the tiebreaks (a create first, then id).
   //
   // `o.change` is NULL when no intent overlays the entity, and `{}` when one does without setting a
@@ -183,9 +183,9 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
         FROM (
           SELECT i.entity_id,
             bool_or(i.op = 'delete') AS deleted,
-            jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.op = 'create') DESC, i.id)
+            jsonb_object_agg(e.key, e.value ORDER BY i.created_at, (i.op = 'create') DESC, i.id)
               FILTER (WHERE e.key IS NOT NULL) AS change
-          FROM intents AS i
+          FROM statebloom_intents AS i
           LEFT JOIN ${sql.table(descriptor.baseTable)} AS b
             ON b.${sql.ref(idColumn)} = ${asBaseId(sql`i.entity_id`)}
           LEFT JOIN LATERAL jsonb_each(
@@ -239,11 +239,11 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   // moment the authoritative row syncs this set drops the intent and branch A takes over. A create
   // is known by its `op`, as in the machine, never by its `audit_label`, which is caller-supplied text. Its
   // `entity_table` says whose create it is, before any of its values is cast to this table's types.
-  // "Most recent" is the last in replay order (ts, then id), the create the machine's `project`
+  // "Most recent" is the last in replay order (created_at, then id), the create the machine's `project`
   // stands in for the base.
   const created = kb
-    .selectFrom('intents as o')
-    .select(['o.entity_id', 'o.change', 'o.ts'])
+    .selectFrom('statebloom_intents as o')
+    .select(['o.entity_id', 'o.change', 'o.created_at'])
     .where('o.entity_table', '=', descriptor.baseTable)
     .where('o.status', 'in', [...OVERLAY_STATUSES])
     .where('o.op', '=', 'create')
@@ -252,7 +252,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
     )
     .distinctOn('o.entity_id')
     .orderBy('o.entity_id')
-    .orderBy('o.ts', 'desc')
+    .orderBy('o.created_at', 'desc')
     .orderBy('o.id', 'desc')
     .as('c');
 

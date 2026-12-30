@@ -85,7 +85,7 @@ describe('a batch with an invalid row', () => {
         op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
-        ts: 1,
+        createdAt: 1,
       });
       await c.flush(); // confirmed at revision 2, not synced yet
       if (observed) c.snapshot();

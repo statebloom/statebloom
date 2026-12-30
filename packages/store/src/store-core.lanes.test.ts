@@ -161,7 +161,7 @@ describe('a batch of 50,000 rows', () => {
         op: 'update',
         expectedRevision: 1,
         id: 'i1',
-        ts: 1,
+        createdAt: 1,
       },
     });
     await until('emitted');
@@ -339,7 +339,7 @@ describe('every order the lanes allow', () => {
     places: ReadonlyArray<Place>
   ) {
     await engine.exec(
-      `DELETE FROM intents; DELETE FROM notes;
+      `DELETE FROM statebloom_intents; DELETE FROM notes;
        INSERT INTO notes (id, workspace_id, project_id, title, revision) VALUES
          ${ENTITIES.map((id, n) => `('${id}', '${WS}', '${PROJECTS[n % 2]}', '${id}1', 1)`).join(', ')};`
     );
@@ -385,7 +385,7 @@ describe('every order the lanes allow', () => {
             op: op.isCreate ? 'create' : 'update',
             expectedRevision: op.isCreate ? 0 : 1,
             id: asIntentId(`write ${op.entity}`),
-            ts: 1,
+            createdAt: 1,
           });
         } else {
           if (!coordinator.hasReject()) unseen.add(op);
@@ -421,7 +421,7 @@ describe('every order the lanes allow', () => {
     const isIdle = `status = 'confirmed' AND op = 'update'
       AND NOT EXISTS (SELECT FROM notes WHERE notes.id = entity_id)`;
     const log = await engine.query<{ id: string; status: string }>(
-      `SELECT id, status, expected_revision, server_revision FROM intents
+      `SELECT id, status, expected_revision, server_revision FROM statebloom_intents
        WHERE NOT (${isIdle}) ORDER BY id`
     );
     const byId = (a: { intentId: string }, b: { intentId: string }): number =>

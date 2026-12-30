@@ -46,7 +46,7 @@ const write = (
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
   ...more,
 });
 

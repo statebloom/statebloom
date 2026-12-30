@@ -257,7 +257,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'doc.status.update',
-        ts: 1,
+        createdAt: 1,
       },
       {
         id: asIntentId('shared-2'),
@@ -267,7 +267,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'doc.status.update',
-        ts: 2,
+        createdAt: 2,
       },
     ];
 
@@ -429,11 +429,11 @@ describe('queued intents and edits of a local create', () => {
     expect(seen).toEqual([['pending']]);
   });
 
-  it('explicit expectedRevision and ts metadata are honoured', () => {
+  it('explicit expectedRevision and createdAt metadata are honoured', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     store.update(DOC, { title: 'Write the docs', status: 'todo' });
-    store.update(DOC, { status: 'done' }, { expectedRevision: 5, ts: 42 });
-    expect(store.log.intents.at(-1)).toMatchObject({ expectedRevision: 5, ts: 42 });
+    store.update(DOC, { status: 'done' }, { expectedRevision: 5, createdAt: 42 });
+    expect(store.log.intents.at(-1)).toMatchObject({ expectedRevision: 5, createdAt: 42 });
     store.update(DOC, { title: 'later' }, { expectedRevision: 0 });
     expect(store.log.intents.at(-1)?.expectedRevision).toBe(0);
   });
@@ -764,7 +764,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
       expectedRevision: 5,
       id: asIntentId('remove'),
       op: 'delete',
-      ts: 1,
+      createdAt: 1,
     });
     store.resolve(remove, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
     store.adoptConflict(id);

@@ -44,7 +44,7 @@ const note = (id: string) => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: 1,
+  createdAt: 1,
 });
 
 /** What a state lists, by intent id: enough to tell one state from another. */

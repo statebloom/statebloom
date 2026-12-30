@@ -86,6 +86,7 @@ export interface Intent<Change> {
   auditLabel: string;
   /** The optimistic delta. Empty for a `delete`. */
   change: Change;
+  createdAt: number;
   entityId: EntityId;
   /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */
   entityTable: string;
@@ -96,5 +97,4 @@ export interface Intent<Change> {
   /** Set on confirm; overlay until base.revision ≥ this. */
   serverRevision?: number;
   status: IntentStatus;
-  ts: number;
 }

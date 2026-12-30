@@ -14,7 +14,7 @@ const write = (id: string): Intent<{ title: string }> => ({
   id: asIntentId(id),
   op: 'update',
   status: 'queued',
-  ts: 1,
+  createdAt: 1,
 });
 const COUNTS = { at: 100, cap: 2, decided: true, decisions: 1 };
 const OUTAGE = { ...COUNTS, decided: false };

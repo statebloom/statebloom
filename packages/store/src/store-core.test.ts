@@ -216,7 +216,7 @@ const write = (
     op: expectedRevision === 0 ? 'create' : 'update',
     expectedRevision,
     id,
-    ts: 1,
+    createdAt: 1,
   },
 });
 
@@ -905,7 +905,7 @@ describe('an address used as an id', () => {
       entityTable: 'people',
       op: 'update' as const,
       expectedRevision: 1,
-      ts: 1,
+      createdAt: 1,
     };
     await core.handle({ kind: 'emit', spec: { ...spec, entityId: EMAIL, id: 'i1' } });
     await core.handle({ kind: 'emit', spec: { ...spec, entityId: `2-${EMAIL}`, id: EMAIL } });

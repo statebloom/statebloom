@@ -8,7 +8,7 @@
 import type { EntityId } from '@statebloom/core';
 import { project, type IntentLog, type ProjectedEntity } from './intent/machine.js';
 
-/** Total number of steps recorded in `log`: one step per appended intent, in `ts`-monotonic
+/** Total number of steps recorded in `log`: one step per appended intent, in `createdAt`-monotonic
  *  order. A time-travel panel's `currentStep` ranges over `[0, stepCount(log)]` inclusive: `0` is
  *  "nothing applied yet" (pure `base`), `stepCount(log)` is "every recorded intent applied". */
 export function stepCount<V extends object>(log: IntentLog<V>): number {
@@ -18,7 +18,7 @@ export function stepCount<V extends object>(log: IntentLog<V>): number {
 /**
  * Return `log` as it stood after exactly `step` intents had been appended: `intents` truncated to
  * its first `step` entries (in existing array order, which `createIntent` keeps
- * `ts`-monotonic), `base` and `conflicts` unchanged. `step` is clamped to `[0, log.intents.length]`
+ * `createdAt`-monotonic), `base` and `conflicts` unchanged. `step` is clamped to `[0, log.intents.length]`
  * so an out-of-range value (e.g. a stale slider position after the log grows or shrinks) degrades to
  * the nearest valid step instead of throwing. Pure: `log` itself is never mutated.
  *

@@ -37,11 +37,11 @@ export interface DevSnapshotStore {
     readonly auditLabel: string;
     /** The fields that the intent changes. Their values are tags. */
     readonly change: unknown;
+    readonly createdAt: number;
     readonly entityId: string; // parse-once-exempt: a tag of the redaction
     readonly id: string;
     readonly serverRevision?: number;
     readonly status: string;
-    readonly ts: number;
   }>;
   /** The `label` of the devtools installation, when it has one. */
   readonly label?: string;

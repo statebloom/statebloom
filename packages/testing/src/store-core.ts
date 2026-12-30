@@ -30,12 +30,12 @@ export interface StoreCoreSamples {
   readonly emit: {
     readonly auditLabel: string;
     readonly change: Readonly<Record<string, unknown>>;
+    readonly createdAt: number;
     readonly entityId: string; // parse-once-exempt: postMessage wire boundary
     readonly entityTable: string;
     readonly expectedRevision: number;
     readonly id: string;
     readonly op: 'create' | 'delete' | 'update';
-    readonly ts: number;
   };
   readonly projection: { readonly name: string; readonly params?: unknown };
   /**

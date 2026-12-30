@@ -548,7 +548,7 @@ describe('the write path', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
       trace: encodeTraceContext(root),
     });
     // Flushed later, in a call that carries no context of its own.
@@ -589,7 +589,7 @@ describe('the write path', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
     });
     // Enqueued at 100, first sent at 130: 30 in the queue. The send fails at 135 and requeues it.
     now = 130;
@@ -646,7 +646,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
       });
     const resources = { 'intent-queue': ['intent', 'sync:submit'] };
 
@@ -720,7 +720,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
       });
 
     now = 10;
@@ -750,7 +750,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
         ...(trace === undefined ? {} : { trace }),
       });
 
@@ -785,7 +785,7 @@ describe('the write path', () => {
       expectedRevision: 0,
       auditLabel: 'task.create',
       status: 'queued',
-      ts: 1,
+      createdAt: 1,
     };
 
     await persistence.write([{ op: 'insert', intent }]);

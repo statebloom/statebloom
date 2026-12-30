@@ -163,7 +163,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   applySyncBatch(entries: ReadonlyArray<SyncBaseEntry<V>>): Promise<void>;
   /**
    * The user's choice to drop a write surfaced as `'unanswered'`: its intent leaves the log and the
-   * `intents` table, so its optimistic overlay reverts to base, as for an acknowledged
+   * `statebloom_intents` table, so its optimistic overlay reverts to base, as for an acknowledged
    * reject, and the writes to its entity held behind it go to the next flush. Until the row is
    * deleted the write stays listed and unsent, and `retryUnanswered` leaves it alone. If the delete
    * fails this rejects with the write still listed, and can be called again. A no-op for any other
@@ -181,7 +181,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * id is already in the log is ignored, and so is one that was accepted or replaced and has left it; while the first emit of that id is still persisting, a
    * second one settles as the first does, so a resolved `emit` always means the write is stored.
    *
-   * The log and `intents` hold the same copy of `change`, the one JSON reads back: keys holding
+   * The log and `statebloom_intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
    * round-trip rejects before anything changes (see `jsonChange`).
    */
@@ -219,7 +219,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * Garbage-collect terminal/superseded intents that no longer overlay a projection: `superseded`,
    * `abandoned`, `confirmed` at-or-below their entity's base revision, and `confirmed` of an entity
    * the feed deleted while the write was unanswered (see {@link applySyncBatch}). Prunes the
-   * in-memory log and deletes their `intents` rows. A write superseded by an emit that is still
+   * in-memory log and deletes their `statebloom_intents` rows. A write superseded by an emit that is still
    * persisting stays until that emit has stored its replacement, since a failed emit queues it
    * again. Never collects a `queued` or `pending` intent (a write the server has not answered, sent
    * or not) or a `rejected` one (a conflict or reject still listed). Idempotent, and issues no
@@ -412,7 +412,7 @@ interface CoordinatorInternals<V> {
   /**
    * Runs `purge`, which deletes a project from the store, behind every step already under
    * way, then drops what it deleted from memory: the intents of its `entities`, with their surfaced
-   * conflicts and rejects, retry bookkeeping and `base` rows, and the `intents` it names. If it
+   * conflicts and rejects, retry bookkeeping and `base` rows, and the `statebloom_intents` it names. If it
    * rejects the log is as it was. A write of one of those entities emitted meanwhile is not stored, and
    * goes with the rest.
    *
@@ -1415,9 +1415,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // predicate `createIntent` applies below, so the two cannot drift.
       const key = rowKey(spec.entityTable, spec.entityId);
       const superseded = supersededBy(state.of(key), key, spec.op, change);
-      // `createIntent` sees this entity's writes alone, so it is given a `ts` above all the others'.
-      const ts = Math.max(spec.ts, state.newestTs() + 1);
-      state.update(key, (log) => createIntent(log, { ...spec, change, ts }));
+      // `createIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
+      const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);
+      state.update(key, (log) => createIntent(log, { ...spec, change, createdAt }));
       // Captured here, in the same synchronous turn as `createIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
       const created = state.get(spec.id);

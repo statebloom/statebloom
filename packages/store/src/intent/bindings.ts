@@ -331,7 +331,7 @@ export interface SyncBackSinkOptions {
 }
 
 /**
- * The entity id of a synced row, as an intent holds it: `intents` keeps ids as text, so the integer a
+ * The entity id of a synced row, as an intent holds it: `statebloom_intents` keeps ids as text, so the integer a
  * feed sends for an `integer` or `bigint` column is the text that column prints.
  */
 function syncedId(row: Record<string, unknown>, idColumn: string): EntityId | undefined {
@@ -394,7 +394,7 @@ interface SnapshotTracking {
  * large batch, and each chunk is applied here as a batch of its own. The rows of a chunk and the
  * deletion of the intents it collects are one transaction, and the coordinator adopts the chunk once
  * that is stored. A write emitted meanwhile is stored between two chunks. When a chunk fails,
- * `applyChanges` rejects with the table, `intents` and the coordinator as the chunk before left them, and
+ * `applyChanges` rejects with the table, `statebloom_intents` and the coordinator as the chunk before left them, and
  * the same batch delivered again does the rest. So it does when a revocation of a workspace or a
  * project comes between two chunks: the chunks left may hold what was revoked. With a base sink that is
  * a `TransactionalSyncSink` only, the batch is one chunk.

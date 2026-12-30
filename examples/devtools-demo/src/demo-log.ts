@@ -17,7 +17,7 @@ export const TASK_B = asEntityId('demo-task-b');
 export const TRACKED_ENTITIES = [TASK_A, TASK_B] as const;
 
 /**
- * Build a fresh demo log: two base rows, then four intents appended in `ts` order —
+ * Build a fresh demo log: two base rows, then four intents appended in `createdAt` order —
  *   1. A → in-progress   2. B → in-progress   3. A → blocked   4. B → done
  * At step 0 both tasks read their base ("todo"); by step 4 both reflect their latest intent. The
  * intermediate steps interleave the two entities so the inspector visibly shows one entity ahead of
@@ -40,7 +40,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
-      ts: 1,
+      createdAt: 1,
     }),
     asIntentId('intent-1')
   );
@@ -54,7 +54,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
-      ts: 2,
+      createdAt: 2,
     }),
     asIntentId('intent-2')
   );
@@ -68,7 +68,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
-      ts: 3,
+      createdAt: 3,
     }),
     asIntentId('intent-3')
   );
@@ -82,7 +82,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.set',
-      ts: 4,
+      createdAt: 4,
     }),
     asIntentId('intent-4')
   );

@@ -94,7 +94,7 @@ describe('Intent', () => {
       expectedRevision: 3,
       auditLabel: 'task.status.blocked',
       status: 'queued',
-      ts: 0,
+      createdAt: 0,
     };
     expect(intent.status).toBe('queued');
   });

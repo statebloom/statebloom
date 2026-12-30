@@ -1,5 +1,5 @@
 // What the coordinator remembers of the writes whose attempts failed, one state for each write. In memory
-// only, so the `intents` row keeps its six statuses. The transitions are pure functions of a state; the
+// only, so the `statebloom_intents` row keeps its six statuses. The transitions are pure functions of a state; the
 // collection below holds the states and the lists made of them.
 //
 // A write has no state until an attempt at it fails, and none again once it is settled or dropped, which

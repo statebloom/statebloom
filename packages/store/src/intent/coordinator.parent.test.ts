@@ -29,10 +29,10 @@ const ENTITIES: EntityTables = {
   tasks: { id: 'id', parent: { column: 'parent_id', table: 'tasks' } },
 };
 
-let ts = 0;
+let createdAt = 0;
 /** The create of `table`'s row `entityId`; the write has the name of both, as `tasks 1`. */
 function create(table: string, entityId: string, change: Partial<Row> = {}): NewIntent<Row> {
-  ts += 1;
+  createdAt += 1;
   return {
     auditLabel: 'row.create',
     change: { title: 'new', ...change },
@@ -41,7 +41,7 @@ function create(table: string, entityId: string, change: Partial<Row> = {}): New
     op: 'create' as const,
     expectedRevision: 0,
     id: asIntentId(`${table} ${entityId}`),
-    ts,
+    createdAt,
   };
 }
 const edit = (id: string, table: string, entityId: string, change: Partial<Row>) => ({

@@ -157,9 +157,11 @@ short form.
 - **A diagnostic** has a code of `SB` and three digits: `SB101`. A code can be searched for, and its message can
   still be reworded.
 - **An environment variable** starts with `STATEBLOOM_`: `STATEBLOOM_ENGINES`.
-- **A table the library creates** in the application's database is `statebloom_*`: `statebloom_staged_rows`. The
-  other table names belong to the application. A name in any other store that a page shares carries the
-  brand too.
+- **A table the library creates** in the application's database is `statebloom_*`: `statebloom_intents`,
+  `statebloom_staged_rows`. The other table names belong to the application, `intents` too. A name in any other
+  store that a page shares carries the brand too.
+- **A time that is stored** has a column in `_at` and a field in `At` (§1): `created_at` is `Intent.createdAt`
+  (#846).
 
 ### 4. What holds the rules
 
@@ -196,6 +198,8 @@ An entry that matches nothing fails the check, so the list cannot outlive what i
   there is only a value.
 - **A list of the functions that start with `create`, without a rule.** It answers for the names on it and for
   no new one.
+- **The tables `statebloom_*` with `intents` and its column `ts` as an exception,** or renaming the table alone. The
+  first takes a common name from every application, and both leave two spellings for a time.
 - **`createWorkerStore`.** It names a mechanism, which a store core outside a worker would make wrong.
 - **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
   one act have to be looked up each time.

@@ -26,7 +26,7 @@ export function describeWrite<V extends object>([first, ...others]: ReadonlyArra
   );
 }
 
-/** Applies a write to the statuses of `intents`' rows by id: an id twice fails, a missing one is skipped. */
+/** Applies a write to the statuses of `statebloom_intents`' rows by id: an id twice fails, a missing one is skipped. */
 export function writeStatuses<V extends object>(
   rows: Map<string, string>,
   changes: ReadonlyArray<IntentChange<V>>

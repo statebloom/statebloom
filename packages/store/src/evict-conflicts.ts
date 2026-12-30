@@ -19,7 +19,7 @@ import { quoteIdent } from './store-tables.js';
  * project, after the create before it was refused or while it was unsent.
  */
 export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) entity_table, entity_id, change
-  FROM intents WHERE op = 'create' ORDER BY entity_table, entity_id, ts DESC) AS created`;
+  FROM statebloom_intents WHERE op = 'create' ORDER BY entity_table, entity_id, created_at DESC) AS created`;
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
@@ -284,7 +284,7 @@ export interface EvictedConflicts {
  *   another string that is not a number under any other column too.
  * - It is attributable to another project when its entity belongs to one, or when it is a link whose two
  *   ends do. The entity's row decides. What has no synced row is resolved through the server's rows in the
- *   conflicts, then the unsynced creates in `intents`: the first that names a project decides.
+ *   conflicts, then the unsynced creates in `statebloom_intents`: the first that names a project decides.
  *
  * Everything else cannot be attributed and goes.
  *
@@ -301,7 +301,7 @@ export async function evictedConflicts(
   const conflicts = (
     await tx.query<{ entity: string; id: string; table: string; value: unknown }>(
       `SELECT id, entity_table AS table, entity_id AS entity, conflict_snapshot->'value' AS value
-         FROM intents WHERE conflict_snapshot IS NOT NULL`
+         FROM statebloom_intents WHERE conflict_snapshot IS NOT NULL`
     )
   ).rows.map(({ entity, id, table, value }): ConflictedWrite => ({
     entity: { id: idKey(entity), table },
@@ -321,7 +321,7 @@ export async function evictedConflicts(
   }));
   const logged = (
     await tx.query<{ id: string; table: string }>(
-      'SELECT DISTINCT entity_table AS table, entity_id AS id FROM intents'
+      'SELECT DISTINCT entity_table AS table, entity_id AS id FROM statebloom_intents'
     )
   ).rows;
 

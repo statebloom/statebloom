@@ -249,7 +249,7 @@ describe('toServerResult', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.title.update',
-      ts: 1,
+      createdAt: 1,
     });
 
     await coordinator.flush();
@@ -263,7 +263,7 @@ describe('toServerResult', () => {
     expect(coordinator.hasReject()).toBe(false);
     expect(coordinator.listRejects()).toEqual([]);
     // The row stays `pending`: the intent was handed to the port.
-    const stored = await engine.query<{ status: string }>('SELECT status FROM intents');
+    const stored = await engine.query<{ status: string }>('SELECT status FROM statebloom_intents');
     expect(stored.rows).toEqual([{ status: 'pending' }]);
   });
 
@@ -478,7 +478,7 @@ describe('bootCoordinator', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await coordinator.flush();
     expect(scheduleRetry).toHaveBeenCalledWith(expect.any(Function), 7);
@@ -524,7 +524,7 @@ describe('bootCoordinator', () => {
         op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
-        ts: 1,
+        createdAt: 1,
       });
       const flushing = coordinator.flush();
       await vi.advanceTimersByTimeAsync(999);
@@ -570,7 +570,7 @@ describe('bootCoordinator', () => {
       op: 'update' as const,
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await coordinator.emit(write(poison, TASK));
     await coordinator.emit(write('bbbbbbbb-1111-4111-8111-111111111111', 'other-task'));
@@ -593,7 +593,7 @@ describe('bootCoordinator', () => {
       engine: {
         ...engine,
         query: (sql, params) =>
-          isFull && sql.startsWith('UPDATE intents')
+          isFull && sql.startsWith('UPDATE statebloom_intents')
             ? Promise.reject(full)
             : engine.query(sql, params),
       },
@@ -611,7 +611,7 @@ describe('bootCoordinator', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await coordinator.flush();
     isFull = true;
@@ -641,7 +641,7 @@ describe('replacing an unsent write', () => {
   const FIRST = asIntentId('11111111-1111-4111-8111-111111111111');
   const SECOND = asIntentId('22222222-1111-4111-8111-111111111111');
   const REPLACEMENT = asIntentId('33333333-1111-4111-8111-111111111111');
-  const write = (id: IntentId, change: Partial<Task>, ts: number) => ({
+  const write = (id: IntentId, change: Partial<Task>, createdAt: number) => ({
     id,
     entityTable: 'tasks',
     entityId: asEntityId(TASK),
@@ -649,7 +649,7 @@ describe('replacing an unsent write', () => {
     op: 'update' as const,
     expectedRevision: 3,
     auditLabel: 'task.title.update',
-    ts,
+    createdAt,
   });
   const boot = (engine: PgliteEngine, submit: IntentSubmitPort<Task>['submit']) =>
     bootCoordinator<Task, string>({
@@ -660,7 +660,7 @@ describe('replacing an unsent write', () => {
     });
   async function stored(engine: PgliteEngine) {
     const res = await engine.query<Record<string, unknown>>(
-      'SELECT id, change, expected_revision, status, ts::int AS ts FROM intents ORDER BY ts'
+      'SELECT id, change, expected_revision, status, created_at::int AS "createdAt" FROM statebloom_intents ORDER BY created_at'
     );
     return res.rows;
   }
@@ -676,7 +676,7 @@ describe('replacing an unsent write', () => {
     await coordinator.emit(write(SECOND, { status: 'saved' }, 2));
     const before = await stored(engine);
     await engine.exec(
-      `ALTER TABLE intents ADD CONSTRAINT refuse_replacement CHECK (id <> '${REPLACEMENT}');`
+      `ALTER TABLE statebloom_intents ADD CONSTRAINT refuse_replacement CHECK (id <> '${REPLACEMENT}');`
     );
 
     await expect(
@@ -735,7 +735,12 @@ describe('a stale edit beside an own acked write', () => {
         server.value = { ...server.value, ...intent.change };
         return { type: 'ack', serverRevision: server.revision, rebaseSiblings: true };
       };
-      const edit = (id: IntentId, change: Partial<Task>, expectedRevision: number, ts: number) => ({
+      const edit = (
+        id: IntentId,
+        change: Partial<Task>,
+        expectedRevision: number,
+        createdAt: number
+      ) => ({
         id,
         entityTable: 'tasks',
         entityId: asEntityId(TASK),
@@ -743,7 +748,7 @@ describe('a stale edit beside an own acked write', () => {
         op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
         expectedRevision,
         auditLabel: 'task.title.update',
-        ts,
+        createdAt,
       });
       const stale = edit(STALE, { title: 'stale draft' }, 1, 2);
 
@@ -762,7 +767,7 @@ describe('a stale edit beside an own acked write', () => {
       await flushed;
       if (emitted === 'after the ack') await coordinator.emit(stale);
       const row = await engine.query<{ expected_revision: number }>(
-        'SELECT expected_revision FROM intents WHERE id = $1',
+        'SELECT expected_revision FROM statebloom_intents WHERE id = $1',
         [STALE]
       );
       expect(row.rows).toEqual([{ expected_revision: 1 }]);
@@ -798,7 +803,7 @@ describe('an answer that is not stored', () => {
     entityId: string,
     change: Partial<Task>,
     expectedRevision: number,
-    ts: number
+    createdAt: number
   ) => ({
     id,
     entityTable: 'tasks',
@@ -807,7 +812,7 @@ describe('an answer that is not stored', () => {
     op: expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision,
     auditLabel: expectedRevision === 0 ? 'task.create' : 'task.title.update',
-    ts,
+    createdAt,
   });
   const boot = (
     engine: PgliteEngine,
@@ -823,7 +828,7 @@ describe('an answer that is not stored', () => {
     });
   async function rows(engine: PgliteEngine) {
     const res = await engine.query<{ expected_revision: number; id: string; status: string }>(
-      'SELECT id, status, expected_revision FROM intents ORDER BY ts'
+      'SELECT id, status, expected_revision FROM statebloom_intents ORDER BY created_at'
     );
     return res.rows.map((row) => [row.id, row.status, row.expected_revision]);
   }
@@ -844,7 +849,7 @@ describe('an answer that is not stored', () => {
     return { engine: wrapped, heal, state };
   }
   const settles = (id: IntentId) => (sql: string, params: unknown[]) =>
-    sql.includes('UPDATE intents') &&
+    sql.includes('UPDATE statebloom_intents') &&
     !sql.includes('INSERT') &&
     params.some((it) => Array.isArray(it) && it.includes(id)) &&
     !params.includes('pending');
@@ -943,7 +948,7 @@ describe('an answer that is not stored', () => {
     expect(coordinator.listConflicts()).toMatchObject([{ serverValue: { title } }]);
     expect(coordinator.syncState().pending).toBe(0);
     const { rows: stored } = await engine.query(
-      `SELECT conflict_snapshot->'value'->>'title' AS title FROM intents WHERE id = $1`,
+      `SELECT conflict_snapshot->'value'->>'title' AS title FROM statebloom_intents WHERE id = $1`,
       [EDIT_1]
     );
     expect(stored).toEqual([{ title: 'a\ufffdb \ufffd \\u0000 \u{1f600}' }]);
@@ -1001,7 +1006,9 @@ describe('an answer that is not stored', () => {
     const flushed = coordinator.flush();
     await received.promise;
     await coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 2));
-    await engine.exec(`ALTER TABLE intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`);
+    await engine.exec(
+      `ALTER TABLE statebloom_intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`
+    );
     answer.resolve({ type: 'reject' });
     await Promise.resolve(); // the settle is on its way when the replacement is made
     const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 3));
@@ -1038,7 +1045,9 @@ describe('an answer that is not stored', () => {
     await coordinator.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
     const flushed = coordinator.flush();
     await received.promise;
-    await engine.exec(`ALTER TABLE intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`);
+    await engine.exec(
+      `ALTER TABLE statebloom_intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`
+    );
     const beside = coordinator.emit(write(BESIDE, OTHER, { title: 'other' }, 1, 2));
     answer.resolve({ type: 'reject' });
     await new Promise((resolve) => setTimeout(resolve, 0)); // the refusal waits behind that step
@@ -1062,7 +1071,7 @@ describe('a dismissal the store does not take', () => {
   const FIRST = asIntentId('11111111-4444-4111-8111-111111111111');
   const HELD = asIntentId('22222222-4444-4111-8111-111111111111');
   const BESIDE = asIntentId('33333333-4444-4111-8111-111111111111');
-  const edit = (id: IntentId, title: string, ts: number) => ({
+  const edit = (id: IntentId, title: string, createdAt: number) => ({
     id,
     entityTable: 'tasks',
     entityId: asEntityId(TASK),
@@ -1070,15 +1079,15 @@ describe('a dismissal the store does not take', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.title.update',
-    ts,
+    createdAt,
   });
   const BASE = {
     tasks: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } },
   };
   const ids = async (engine: PgliteEngine) =>
-    (await engine.query<{ id: string }>('SELECT id FROM intents ORDER BY ts')).rows.map(
-      (row) => row.id
-    );
+    (
+      await engine.query<{ id: string }>('SELECT id FROM statebloom_intents ORDER BY created_at')
+    ).rows.map((row) => row.id);
   /** `engine` whose first delete of a row by id waits for `gate`, and fails if that rejects. */
   function gatedDelete(engine: PgliteEngine, gate: Promise<void>) {
     let first = true;
@@ -1087,7 +1096,7 @@ describe('a dismissal the store does not take', () => {
     const wrapped: PgliteEngine = {
       ...engine,
       async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
-        if (sql.startsWith('DELETE FROM intents WHERE id')) {
+        if (sql.startsWith('DELETE FROM statebloom_intents WHERE id')) {
           deletes.count += 1;
           if (first) {
             first = false;
@@ -1218,7 +1227,7 @@ describe('a dismissal the store does not take', () => {
 describe('a write queued behind another write to its entity', () => {
   const FIRST = asIntentId('dddddddd-3801-4801-8801-000000000001');
   const SECOND = asIntentId('dddddddd-3801-4801-8801-000000000002');
-  const edit = (id: typeof FIRST, title: string, ts: number) => ({
+  const edit = (id: typeof FIRST, title: string, createdAt: number) => ({
     id,
     entityTable: 'tasks',
     entityId: asEntityId(TASK),
@@ -1226,7 +1235,7 @@ describe('a write queued behind another write to its entity', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.title.update',
-    ts,
+    createdAt,
   });
   const revisionOf = (body: unknown): number | undefined =>
     typeof body === 'object' &&
@@ -1348,7 +1357,9 @@ describe('a write queued behind another write to its entity', () => {
     expect(coordinator.project('tasks', asEntityId(TASK))?.value.title).toBe('first');
     await coordinator.resolveConflict(SECOND);
     expect(coordinator.hasConflict()).toBe(false);
-    expect((await engine.query('SELECT id FROM intents')).rows).not.toContainEqual({ id: SECOND });
+    expect((await engine.query('SELECT id FROM statebloom_intents')).rows).not.toContainEqual({
+      id: SECOND,
+    });
   });
 });
 
@@ -1435,7 +1446,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'task.status.update',
-      ts: 1,
+      createdAt: 1,
     });
     await coordinator.flush();
     expect(coordinator.snapshot().intents.map((i) => i.status)).toEqual(['confirmed']);
@@ -1458,11 +1469,11 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'task.create',
-    ts: 1,
+    createdAt: 1,
   });
   const noopBase: SyncSink = { applyChanges: async () => {} };
   const storedIds = async (engine: PgliteEngine) =>
-    (await engine.query<{ id: string }>('SELECT id FROM intents ORDER BY id')).rows.map(
+    (await engine.query<{ id: string }>('SELECT id FROM statebloom_intents ORDER BY id')).rows.map(
       (r) => r.id
     );
 
@@ -1544,7 +1555,7 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     op: 'create' as const,
     expectedRevision: 0,
     auditLabel: 'item.create',
-    ts: 1,
+    createdAt: 1,
   });
   const row = (id: string, revision: number) => ({ id, revision, status: 'open', title: id });
   const ackAt = (serverRevision: number): IntentSubmitPort<Task> => ({
@@ -1552,7 +1563,7 @@ describe('createSyncBackSink and the end of a snapshot', () => {
   });
   const noopBase: SyncSink = { applyChanges: async () => {} };
   const storedIds = async (engine: PgliteEngine) =>
-    (await engine.query<{ id: string }>('SELECT id FROM intents ORDER BY id')).rows.map(
+    (await engine.query<{ id: string }>('SELECT id FROM statebloom_intents ORDER BY id')).rows.map(
       (r) => r.id
     );
 
@@ -1723,7 +1734,7 @@ describe('createSyncBackSink and the spelling of an id', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
     });
     await coordinator.flush();
     const base: SyncSink = { applyChanges: async () => {} };
@@ -1784,7 +1795,7 @@ describe('a delete that arrives while the create is unanswered', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
     });
     const flushing = coordinator.flush();
     await vi.waitFor(() =>
@@ -1793,7 +1804,7 @@ describe('a delete that arrives while the create is unanswered', () => {
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }, ...after]);
     held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
     await flushing;
-    const stored = await engine.query<{ id: string }>('SELECT id FROM intents');
+    const stored = await engine.query<{ id: string }>('SELECT id FROM statebloom_intents');
     await engine.close();
     return { coordinator, stored: stored.rows.map((r) => r.id) };
   }
@@ -1844,7 +1855,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       op: 'update',
       expectedRevision: 5,
       auditLabel: 'note.title.update',
-      ts: 1,
+      createdAt: 1,
     });
     await c.flush();
     expect(c.snapshot().intents.map((i) => i.status)).toEqual(['confirmed']);
