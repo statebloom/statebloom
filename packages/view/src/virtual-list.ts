@@ -361,10 +361,10 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     get selectedRanks() {
       return selectedRanks(s);
     },
-    destroy() {
+    dispose() {
       finishReorderAnimations(s);
-      s.growth?.destroy();
-      s.scroll.destroy();
+      s.growth?.dispose();
+      s.scroll.dispose();
       for (const dispose of s.disposers) dispose();
       container.removeEventListener('scroll', onScroll);
       container.removeEventListener('keydown', onKeydown);

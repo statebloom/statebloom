@@ -65,7 +65,7 @@ const pressAndRelease = (target: Element, init: PointerEventInit = {}): void => 
 };
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -537,7 +537,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     expect(list.selectedRank).toBe(0);
   });
 
-  it('destroy() mid-gesture removes every gesture listener and never activates', () => {
+  it('dispose() mid-gesture removes every gesture listener and never activates', () => {
     const added: Array<[string, unknown]> = [];
     const removed: Array<[string, unknown]> = [];
     const addListener = document.addEventListener.bind(document);
@@ -565,7 +565,7 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
         'pointermove',
         'pointerup',
       ]);
-      list.destroy();
+      list.dispose();
       currentList = undefined;
       press('pointerup', document);
 
@@ -641,13 +641,13 @@ describe('VirtualList — a click with no press behind it (detail 0) is a tap', 
     expect(list.selectedRank).toBe(2);
   });
 
-  it('destroy() removes the click listener', () => {
+  it('dispose() removes the click listener', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
     const host = rowHost(3) as HTMLElement;
 
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     container.append(host);
     host.click();

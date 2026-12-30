@@ -1,4 +1,4 @@
-// What `destroy()` of a dialog or drawer ends: the templates in its body and footer, and its handle.
+// What `dispose()` of a dialog or drawer ends: the templates in its body and footer, and its handle.
 import './test-setup.js';
 import { afterEach, expect, it } from 'vitest';
 import { html, ref } from '@statebloom/view';
@@ -13,7 +13,7 @@ const openers: readonly (readonly [string, (options: DialogOptions) => DialogHan
   ['openDrawer()', (options) => openDrawer({ ...options, placement: 'inline-end' })],
 ];
 
-it.each(openers)('destroy() of %s disconnects its content, once and for good', (_name, open) => {
+it.each(openers)('dispose() of %s disconnects its content, once and for good', (_name, open) => {
   const seen: string[] = [];
   const watch = (name: string) =>
     ref((element) => void seen.push(`${name} ${element === undefined ? 'gone' : 'there'}`));
@@ -28,10 +28,10 @@ it.each(openers)('destroy() of %s disconnects its content, once and for good', (
   expect(seen).toEqual(['body there', 'action there']);
   seen.length = 0;
 
-  handle.destroy();
+  handle.dispose();
   expect(overlay.isConnected).toBe(false);
   expect(seen).toEqual(['body gone', 'action gone']);
-  handle.destroy();
+  handle.dispose();
   expect(seen).toHaveLength(2);
 
   handle.update({ actions: [], body: content('late'), heading: 'Late' });

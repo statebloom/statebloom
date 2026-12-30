@@ -41,7 +41,7 @@ afterAll(async () => {
 });
 
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
 });
@@ -54,7 +54,7 @@ function actions(loading: boolean): DialogAction[] {
       variant: 'outline',
       attrs: { 'aria-disabled': loading ? 'true' : undefined },
       onSelect: () => {
-        if (!loading) handle?.destroy();
+        if (!loading) handle?.dispose();
       },
     },
     { id: 'reset', label: 'Reset', type: 'reset', form: FORM_ID, onSelect: () => undefined },
@@ -75,7 +75,7 @@ async function open() {
   handle = openDialog({
     heading: 'Edit',
     actions: actions(false),
-    onClose: () => handle?.destroy(),
+    onClose: () => handle?.dispose(),
     body: declarativeForm({
       formId: FORM_ID,
       hideActions: true,

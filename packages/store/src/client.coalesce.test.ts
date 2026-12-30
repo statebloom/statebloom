@@ -89,7 +89,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['Pilot', 'New']), patch(1, 'New (archived)', 2)]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('delivers no rows after an eviction resolved that were read before it', async () => {
@@ -100,7 +100,7 @@ describe('store handle delta coalescing', () => {
     expect(received).toEqual([reset(['Secret'])]); // while the eviction was pending
     runFrame();
     expect(received).toHaveLength(1);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a reset supersedes every delta pending before it in the frame', async () => {
@@ -112,7 +112,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['Pilot', 'New'])]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('patches within one frame are delivered once; the latest row per position wins', async () => {
@@ -136,7 +136,7 @@ describe('store handle delta coalescing', () => {
         count: 3,
       },
     ]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('k patches to one row with no frame deliver one change', async () => {
@@ -149,7 +149,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([patch(0, 'A4999', 1)]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a reset-then-patch burst in one frame still delivers both', async () => {
@@ -160,7 +160,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['A', 'B']), patch(1, 'B2', 2)]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a patch is never folded across a count delta between patches', async () => {
@@ -175,6 +175,6 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([patch(0, 'A1', 1), { type: 'count', count: 2 }, patch(0, 'A2', 2)]);
-    await store.destroy();
+    await store.dispose();
   });
 });

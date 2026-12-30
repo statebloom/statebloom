@@ -5,6 +5,7 @@
 // connect/disconnect. `define-view.ts` imports nothing from this module (it only reads a nullable
 // hook), so a production build that never calls `installDefineViewProfiler` tree-shakes this whole
 // file (controller, registry, and installers), as MountHost tree-shakes render-profiler.
+import type { Dispose } from './signals.js';
 import { installMountHostProfiler, recordRender } from './render-profiler.js';
 import { setDefineViewInstrumentationHook } from './define-view.js';
 import type {
@@ -55,7 +56,7 @@ export function getInspectableComponents(): readonly InspectableComponent[] {
  * Returns an unsubscribe. Does not fire immediately; read {@link getInspectableComponents} for the initial state. */
 export function subscribeInspectable(
   fn: (components: readonly InspectableComponent[]) => void
-): () => void {
+): Dispose {
   inspectListeners.add(fn);
   return () => {
     inspectListeners.delete(fn);

@@ -246,12 +246,12 @@ describe('dialog() a11y', () => {
   });
 
   describe('the handle', () => {
-    it('destroy() removes the element without firing onClose, and is idempotent', () => {
+    it('dispose() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
       const handle = openDialog({ onClose, heading: 'Disposable' });
       expect(document.body.querySelector('sb-dialog')).not.toBeNull();
-      handle.destroy();
-      handle.destroy();
+      handle.dispose();
+      handle.dispose();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
@@ -286,10 +286,10 @@ describe('dialog() a11y', () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('update() after destroy() is a no-op', async () => {
+    it('update() after dispose() is a no-op', async () => {
       const onClose = vi.fn();
       const handle = openDialog({ onClose, heading: 'Gone' });
-      handle.destroy();
+      handle.dispose();
       handle.update({ heading: 'Still gone' });
       await taskEnd();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
@@ -366,8 +366,8 @@ describe('dialog() action onSelect rejection', () => {
   it('calls onSelect synchronously while catching its rejection', () => {
     let handle: ReturnType<typeof openDialog> | null = null;
     const onSelect = vi.fn((): Promise<void> => {
-      handle?.destroy();
-      return Promise.reject(new Error('boom, after destroy'));
+      handle?.dispose();
+      return Promise.reject(new Error('boom, after dispose'));
     });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     handle = openDialog({
@@ -521,7 +521,7 @@ describe('dialog() actions can submit a form', () => {
     expect(save.getAttribute('form')).toBe('edit-form');
     save.click();
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    handle.destroy();
+    handle.dispose();
   });
 
   it('actions default to type="button"', () => {

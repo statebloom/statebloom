@@ -1,5 +1,5 @@
 // Keyboard and pointer input for `createVirtualList`. `virtual-list.ts` attaches these handlers to
-// the container and removes them on destroy.
+// the container and removes them on dispose.
 import { LATENCY_BUDGET_EXCEEDED } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { type BudgetOptions, type BudgetReport, measureBudget } from './latency-budget.js';

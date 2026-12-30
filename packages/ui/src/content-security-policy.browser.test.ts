@@ -39,7 +39,7 @@ Object.assign(document.getElementById('city'), {
   options: [{ label: 'Athens', value: 'ath' }, { label: 'Berlin', value: 'ber' }],
 });
 document.getElementById('open').addEventListener('click', () => {
-  const handle = openDialog({ heading: 'Rename', body: 'Text', onClose: () => handle.destroy() });
+  const handle = openDialog({ heading: 'Rename', body: 'Text', onClose: () => handle.dispose() });
 });
 document.body.dataset.ready = 'true';
 `;

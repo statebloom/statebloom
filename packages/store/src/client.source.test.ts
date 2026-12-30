@@ -135,7 +135,7 @@ describe('setWindow is posted once per frame', () => {
   });
 });
 
-describe('reads pending at destroy()', () => {
+describe('reads pending at dispose()', () => {
   const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
   const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -168,7 +168,7 @@ describe('reads pending at destroy()', () => {
       schedule: (f) => f(),
     });
 
-  it('query() pending at destroy() rejects naming the cause', async () => {
+  it('query() pending at dispose() rejects naming the cause', async () => {
     const store = await boot();
     const settled = store
       .source<object, { id: string }>('tasks')
@@ -177,29 +177,29 @@ describe('reads pending at destroy()', () => {
         () => 'resolved',
         (e: Error) => e.message
       );
-    await store.destroy();
+    await store.dispose();
     await tick();
-    expect(await settled).toMatch(/destroyed before the read was answered/);
+    expect(await settled).toMatch(/disposed before the read was answered/);
   });
 
-  it('inspect() pending at destroy() rejects naming the cause', async () => {
+  it('inspect() pending at dispose() rejects naming the cause', async () => {
     const store = await boot();
     const settled = store.inspect().then(
       () => 'resolved',
       (e: Error) => e.message
     );
-    await store.destroy();
+    await store.dispose();
     await tick();
-    expect(await settled).toMatch(/destroyed before the read was answered/);
+    expect(await settled).toMatch(/disposed before the read was answered/);
   });
 
-  it('a read made after destroy() rejects at once', async () => {
+  it('a read made after dispose() rejects at once', async () => {
     const store = await boot();
-    await store.destroy();
+    await store.dispose();
     await expect(store.source<object, { id: string }>('tasks').query({})).rejects.toThrow(
-      /after destroy/
+      /after dispose/
     );
-    await expect(store.inspect()).rejects.toThrow(/after destroy/);
+    await expect(store.inspect()).rejects.toThrow(/after dispose/);
   });
 
   it('a read answered before destroy still resolves', async () => {
@@ -213,6 +213,6 @@ describe('reads pending at destroy()', () => {
     await expect(store.source<object, { id: string }>('tasks').query({})).resolves.toMatchObject({
       count: 500,
     });
-    await store.destroy();
+    await store.dispose();
   });
 });

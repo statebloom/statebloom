@@ -170,7 +170,7 @@ describe('the first press after a drag of selected text', () => {
     await userEvent.click($('[data-rowindex="1"]'));
     expect(active()).not.toBe('columnheader');
     expect(document.querySelector('[role="columnheader"][data-active-cell]')).toBeNull();
-    table.destroy();
+    table.dispose();
   });
 });
 

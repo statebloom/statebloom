@@ -24,7 +24,7 @@ describe('nested layers with real input', () => {
       heading: 'Move task',
       onClose: () => {
         onClose();
-        handle.destroy();
+        handle.dispose();
       },
       body: html`<sb-select>
           <sb-select-trigger aria-label="Folder">Choose</sb-select-trigger>
@@ -64,7 +64,7 @@ describe('nested layers with real input', () => {
       const handle = openDialog({
         heading: 'Rename',
         message: 'New name',
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     });
     trigger.focus();
@@ -81,7 +81,7 @@ describe('nested layers with real input', () => {
     document.body.innerHTML = '<button type="button">behind</button>';
     const handle = openDialog({
       heading: 'Move task',
-      onClose: () => handle.destroy(),
+      onClose: () => handle.dispose(),
       body: html`<input aria-label="Name" /><button type="button">Apply</button>`,
     });
     const modal = document.querySelector('dialog')!;
@@ -102,7 +102,7 @@ describe('nested layers with real input', () => {
     expect(forward.at(-1)).toBe(first);
     const backward = await visit(true);
     expect(backward).toEqual([...forward.slice(0, -1).reverse(), first]);
-    handle.destroy();
+    handle.dispose();
   });
 });
 
@@ -115,7 +115,7 @@ describe('Escape in a calendar inside another layer', () => {
   const calendar = () => document.querySelector('[data-dp-dialog]');
   const trigger = () => document.querySelector<HTMLElement>('[data-dp-trigger]')!;
   const inOverlay = (open: typeof openDialog) => () => {
-    const handle = open({ body: picker, heading: 'Filter', onClose: () => handle.destroy() });
+    const handle = open({ body: picker, heading: 'Filter', onClose: () => handle.dispose() });
     return () => document.querySelector('dialog[open]') !== null;
   };
   const layers: ReadonlyArray<[string, () => () => boolean]> = [

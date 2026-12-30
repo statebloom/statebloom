@@ -66,7 +66,7 @@ const QUIET_NEAR_END_MS = 120;
 
 export interface ScrollPosition {
   /** Stop the timer and the listeners. */
-  destroy(): void;
+  dispose(): void;
   /** The position now, from the first row: that of the last look, moved by what the browser has scrolled since. */
   now(): number;
   /** The position last seen, without a look at the container. */
@@ -304,7 +304,7 @@ export function createScrollPosition(
       if (isOwn()) watch();
       else setShift(0);
     },
-    destroy() {
+    dispose() {
       clearTimeout(timer);
       excess = 0;
       measured = false;

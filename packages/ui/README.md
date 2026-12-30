@@ -1843,7 +1843,7 @@ such buttons in view under a long form:
 
 ```ts
 const actions = (loading = false): DialogAction[] => [
-  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.destroy() },
+  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.dispose() },
   { id: 'save', label: 'Save', type: 'submit', form: 'edit-task', loading, onSelect: () => {} },
 ];
 const handle = openDialog({
@@ -2412,7 +2412,7 @@ scrolls with the content where the panel is too low for both, for example at 400
 changes its padding, border and radius:
 
 ```ts
-openDialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.destroy() });
+openDialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.dispose() });
 ```
 
 ```css
@@ -2428,7 +2428,7 @@ The tokens do it for every dialog and drawer: `--sb-dialog-padding`, `--sb-borde
 
 An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
 action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
-"Saving…", or whose label is a template you build for each update. After `destroy()` an `update()` does nothing.
+"Saving…", or whose label is a template you build for each update. After `dispose()` an `update()` does nothing.
 
 `dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-dialog>`
 you open yourself.
@@ -2449,7 +2449,7 @@ When one of these opens, focus goes to the first of these that can take it:
        { id: 'keep-editing', label: 'Keep editing', variant: 'primary', onSelect: keep },
      ],
      initialFocus: 'keep-editing',
-     onClose: () => handle.destroy(),
+     onClose: () => handle.dispose(),
    });
    ```
 2. An element in `body` with the `autofocus` attribute.
@@ -2469,7 +2469,7 @@ start of the value. To choose the caret or a selection, set it before you open t
 a command palette (`sb-command`), or any field whose `aria-controls` names a list that shows a selected row,
 also gets the focus two frames later, so that NVDA reads the dialog first.
 
-When it closes, or `destroy()` removes it, focus returns to the element that had it before the
+When it closes, or `dispose()` removes it, focus returns to the element that had it before the
 dialog opened. If that element has left the document (a "Delete" confirmation opened from the row it
 deletes) or cannot take focus, focus goes to the element `fallbackFocus()` returns. It is called at
 that moment, so it can return an element created by the change. Without it, or when it returns

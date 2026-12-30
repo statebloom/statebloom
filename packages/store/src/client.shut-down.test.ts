@@ -1,4 +1,4 @@
-// `destroy()` twice on one handle: the worker is asked to close once, and every call settles on that one
+// `dispose()` twice on one handle: the worker is asked to close once, and every call settles on that one
 // answer.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,10 +36,10 @@ async function openStore() {
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-describe('a second destroy() of one store', () => {
+describe('a second dispose() of one store', () => {
   it('during the first settles with it on the one closed', async () => {
     const { emit, posted, store, terminate } = await openStore();
-    const both = Promise.all([store.destroy(), store.destroy()]);
+    const both = Promise.all([store.dispose(), store.dispose()]);
     emit(CLOSED);
     await both;
     expect(posted).toEqual(['dispose']);
@@ -48,11 +48,11 @@ describe('a second destroy() of one store', () => {
 
   it('after the first resolves at once and posts nothing', async () => {
     const { emit, posted, store, terminate } = await openStore();
-    const closing = store.destroy();
+    const closing = store.dispose();
     emit(CLOSED);
     await closing;
     posted.length = 0;
-    await store.destroy();
+    await store.dispose();
     expect(posted).toEqual([]);
     expect(terminate).toHaveBeenCalledOnce();
   });

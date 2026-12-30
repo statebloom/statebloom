@@ -469,13 +469,13 @@ describe('createVirtualList and createTable', () => {
       expect(listen).not.toHaveBeenCalled();
       const parts = [...container.children].map(({ tagName }) => tagName);
       expect(container.style.overflowAnchor).toBe('');
-      list.destroy();
+      list.dispose();
       container.remove();
 
       const relative = make(create, RELATIVE);
       expect(listen).toHaveBeenCalled();
       expect([...relative.container.children].map(({ tagName }) => tagName)).toEqual(parts);
-      relative.list.destroy();
+      relative.list.dispose();
       expect(relative.container.style.overflowAnchor).toBe('');
     } finally {
       observe.mockRestore();
@@ -509,7 +509,7 @@ describe('createVirtualList and createTable', () => {
     await userEvent.click(row);
     await userEvent.keyboard('{PageDown}');
     expect(list.selectedRank).toBe(71); // 19 rows below the header
-    list.destroy();
+    list.dispose();
   });
 
   it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -539,7 +539,7 @@ describe('createVirtualList and createTable', () => {
       expect(asked).toHaveBeenCalled();
       expect(asked.mock.calls.flat().every(Number.isFinite)).toBe(true);
       expect(reports()).toHaveLength(1);
-      list.destroy();
+      list.dispose();
     }
   );
 });

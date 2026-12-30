@@ -98,7 +98,7 @@ describe('store handle applyChanges acknowledgement', () => {
     fake.emit({ kind: 'synced', requestId: requestIdOf(fake, 0) });
     await flushAsync();
     expect(tasks.state).toBe('resolved');
-    await store.destroy();
+    await store.dispose();
   });
 
   it('rejects with the worker-reported message when applying the batch failed', async () => {
@@ -114,7 +114,7 @@ describe('store handle applyChanges acknowledgement', () => {
     });
 
     await expect(applying).rejects.toThrow('unknown sync table: tasks');
-    await store.destroy();
+    await store.dispose();
   });
 
   it('on destroy, resolves a batch acked during the teardown handshake and rejects the rest', async () => {
@@ -130,7 +130,7 @@ describe('store handle applyChanges acknowledgement', () => {
 
     const acked = track(store.applyChanges('tasks', ROWS));
     const unacked = track(store.applyChanges('projects', ROWS));
-    await store.destroy();
+    await store.dispose();
     await flushAsync();
 
     expect([acked.state, unacked.state]).toEqual(['resolved', 'rejected']);

@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 
 let handle: DialogHandle | undefined;
-afterEach(() => handle?.destroy());
+afterEach(() => handle?.dispose());
 
 const closeButton = (): HTMLButtonElement => {
   handle = openDialog({ heading: 'Delete project', message: 'This cannot be undone.', onClose() {} });

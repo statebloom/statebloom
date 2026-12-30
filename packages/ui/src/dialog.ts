@@ -8,7 +8,7 @@
 // `DialogElement` owns the modal contract: the native `<dialog>` + `showModal()`, the focus trap and
 // restore, Escape, the backdrop hit-test, labelling, and small-viewport containment. This module adds
 // only:
-//   1. The imperative open/update/destroy seam ({@link DialogHandle}), tag-agnostic.
+//   1. The imperative open/update/dispose seam ({@link DialogHandle}), tag-agnostic.
 //   2. The role: `openDialog()` sets no `role`; `openAlertDialog()` sets `role="alertdialog"`.
 //   3. The body, an optional muted `message` and arbitrary `body`, and the footer under it, the
 //      right-aligned `actions` built from `button()`. The footer does not scroll with the body.
@@ -85,7 +85,7 @@ export interface DialogOptions {
    */
   readonly description?: string;
   /**
-   * Where focus goes when the dialog closes (or is destroyed) and the element focused before it
+   * Where focus goes when the dialog closes (or is disposed) and the element focused before it
    * opened has left the document or cannot take focus, for example a "Delete" confirmation opened
    * from the row it deletes. Called at that moment, so it can return an element that exists only
    * after the change. Without it, or when it returns nothing focusable, focus goes to the page's
@@ -117,9 +117,9 @@ export interface DialogOptions {
   /**
    * Called once after the dialog closes by any route: close control, Escape (including a
    * browser-forced close of a `persistent` dialog), backdrop, or a native close such as a
-   * `<form method="dialog">` submission. Not called by {@link DialogHandle.destroy}.
+   * `<form method="dialog">` submission. Not called by {@link DialogHandle.dispose}.
    *
-   * **The caller must call the returned {@link DialogHandle}'s `destroy()` from inside this
+   * **The caller must call the returned {@link DialogHandle}'s `dispose()` from inside this
    * callback**: a close by the user hides the dialog and never removes the overlay element, so that
    * a page can open its own `<sb-dialog>` again.
    */
@@ -164,8 +164,8 @@ export interface AlertDialogOptions extends Omit<DialogOptions, 'description'> {
 /** Imperative handle over an open dialog. */
 export interface DialogHandle {
   /** Close the dialog, restore focus, and remove the element. Does not fire `onClose`. Idempotent. */
-  destroy: () => void;
-  /** Merge new options and show them at the end of the current task. Does nothing after `destroy()`. */
+  dispose: () => void;
+  /** Merge new options and show them at the end of the current task. Does nothing after `dispose()`. */
   update: (partial: Partial<DialogOptions>) => void;
 }
 
@@ -183,7 +183,7 @@ function openModal(options: DialogOptions, alert: boolean): DialogHandle {
  *   heading: 'Rename project',
  *   body: input({ label: 'Name', value: project.name, onInput: setName }),
  *   actions: [
- *     { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+ *     { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
  *     { label: 'Save', variant: 'primary', onSelect: save },
  *   ],
  *   onClose: () => discardDraft(),

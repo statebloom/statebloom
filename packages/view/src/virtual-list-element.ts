@@ -95,7 +95,7 @@ export class VirtualListElement<Row = unknown>
     this.#grid ??= new GridView<Row, Column<Row>, GridParts<Row>>({
       create: (options) => {
         const list = createVirtualList(options);
-        return { apply: (delta) => list.apply(delta), destroy: () => list.destroy(), list };
+        return { apply: (delta) => list.apply(delta), dispose: () => list.dispose(), list };
       },
       emit: (name, detail) => emitDeclared(this, virtualListDeclaration, name, detail),
       rowText: (position, count) => this.text.row(position, count),

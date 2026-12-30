@@ -8,7 +8,7 @@ import { openAlertDialog, openDialog, type DialogOptions } from './dialog.js';
 import { openDrawer } from './drawer.js';
 import { input } from './input.js';
 
-let handle: { destroy: () => void } | undefined;
+let handle: { dispose: () => void } | undefined;
 let sheet: HTMLLinkElement;
 
 beforeAll(async () => {
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
   document.documentElement.removeAttribute('style');
@@ -47,7 +47,7 @@ const base = {
   onClose: () => undefined,
 } satisfies DialogOptions;
 
-type Opener = (options: DialogOptions) => { destroy: () => void };
+type Opener = (options: DialogOptions) => { dispose: () => void };
 const openers: readonly (readonly [string, Opener, readonly string[]])[] = [
   ['dialog()', (options) => openDialog(options), ['tl', 'tr', 'br', 'bl']],
   [
@@ -210,7 +210,7 @@ describe('the panel', () => {
       stops.push(stop());
     }
     expect(stops).toEqual(['input', 'decline', 'accept', 'close', 'input']);
-    handle.destroy();
+    handle.dispose();
     handle = undefined;
     expect(document.activeElement).toBe(opener);
   });

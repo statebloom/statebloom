@@ -142,7 +142,7 @@ describe('bindProjection', () => {
     emit({ type: 'reset', result: { rows: [{ id: 'a' }, { id: 'b' }], start: 0, count: 2 } });
     sched.frame();
     expect(container.getAttribute('aria-rowcount')).toBe('3');
-    list.destroy();
+    list.dispose();
   });
 
   // rAF is suspended for hidden/backgrounded tabs, but this is a sync-driven app, so a

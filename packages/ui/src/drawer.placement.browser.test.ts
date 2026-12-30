@@ -34,7 +34,7 @@ window.openDrawer = (placement, direction) => {
   document.documentElement.dir = direction;
   const body = document.createElement('p');
   body.textContent = 'Filters';
-  window.handle = openDrawer({ placement, heading: 'Panel', body, onClose: () => window.handle.destroy() });
+  window.handle = openDrawer({ placement, heading: 'Panel', body, onClose: () => window.handle.dispose() });
   const box = document.querySelector('dialog').getBoundingClientRect();
   return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 };
@@ -85,7 +85,7 @@ interface Box {
 }
 
 interface PlacementPage {
-  handle?: { destroy: () => void };
+  handle?: { dispose: () => void };
   openDrawer: (placement: Placement, direction: Direction) => Box;
 }
 
@@ -131,7 +131,7 @@ describe.each(engines)('drawer() placement in %s', (_name, type) => {
 
   afterEach(async () => {
     await page.evaluate(() => {
-      (globalThis as unknown as PlacementPage).handle?.destroy();
+      (globalThis as unknown as PlacementPage).handle?.dispose();
       document.querySelectorAll('sb-dialog').forEach((element) => element.remove());
     });
   });

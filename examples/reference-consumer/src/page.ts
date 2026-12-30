@@ -148,7 +148,7 @@ const app = {
   },
   close(): Promise<void> {
     stopFeed?.();
-    return opened().destroy();
+    return opened().dispose();
   },
   errors: () => errors,
   history: () => history,

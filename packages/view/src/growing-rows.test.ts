@@ -126,7 +126,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   events.stop();
-  for (const list of lists.splice(0)) list.destroy();
+  for (const list of lists.splice(0)) list.dispose();
   document.body.replaceChildren();
 });
 
@@ -406,7 +406,7 @@ describe('the place in rows that grow', () => {
     const { container, list } = mount();
     const before = await scrolled(container, list);
     const restore = list.snapshot();
-    list.destroy();
+    list.dispose();
     lists.length = 0;
     const next = createVirtualList<Task>({
       columns: columns.slice(0, 1),
@@ -553,7 +553,7 @@ describe('rows that grow and the rest of the grid', () => {
       rowId: (row) => row.id,
     });
     expect(container.getAttribute('style')).not.toBe(style);
-    list.destroy();
+    list.dispose();
     expect(container.style.cssText).toBe('overflow-wrap: break-word;');
   });
 
@@ -584,7 +584,7 @@ describe('a grid whose rows cannot grow', () => {
       const list = createVirtualList<Task>({ columns, container, rowHeight: 'auto' });
       list.apply({ result: { count: 400, rows: tasks(400), start: 0 }, type: 'reset' });
       expect(rowOf(container, 3)!.offsetHeight).toBe(FIXED);
-      list.destroy();
+      list.dispose();
     }
     expect(reports()).toEqual([expect.stringContaining('has no rowId')]);
   });

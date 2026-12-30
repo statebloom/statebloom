@@ -1,5 +1,5 @@
 // Drawer/Sheet primitive: a modal panel that slides in from a viewport edge,
-// `openDrawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/destroy seam,
+// `openDrawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/dispose seam,
 // `dialogBody()`, the `tag` rule) and adds an edge placement and a direction-aware enter/exit
 // animation; `@statebloom/view`'s `DialogElement` owns the modal contract. Design reasoning:
 // packages/ui/DESIGN.md, "drawer.ts".
@@ -67,9 +67,9 @@ export interface DrawerHandle {
    * element. Does not fire `onClose`. Idempotent. Called during an exit animation it removes the node
    * immediately rather than waiting for the slide: a caller tearing down explicitly wants the drawer
    * gone now. */
-  destroy: () => void;
+  dispose: () => void;
   /** Merge new options and show them at the end of the current task, without playing the enter
-   * animation again. Does nothing after `destroy()`. */
+   * animation again. Does nothing after `dispose()`. */
   update: (partial: Partial<DrawerOptions>) => void;
 }
 
@@ -149,7 +149,7 @@ const SLIDE_TIMING: KeyframeAnimationOptions = {
   easing: `cubic-bezier(${MOTION_EASE_STANDARD.join(', ')})`,
 };
 
-/** The slide a drawer is running, if any: enter and exit share it, so a new slide or `destroy()`
+/** The slide a drawer is running, if any: enter and exit share it, so a new slide or `dispose()`
  * cancels the one in flight instead of letting two fight over `transform`. */
 interface SlideState {
   animation: Animation | undefined;
@@ -183,7 +183,7 @@ function slide(
 }
 
 // Plays the enter animation on the already-opened `<dialog>`. One `SlideState` per drawer instance,
-// cancelled explicitly from the handle's `destroy()` (this module is an imperative factory, not a
+// cancelled explicitly from the handle's `dispose()` (this module is an imperative factory, not a
 // component, so there is no lifecycle callback). The exit shares it (see `playExitAnimation`), so a
 // close that interrupts an in-flight enter cancels the enter instead of racing it.
 function playEnterAnimation(
@@ -206,7 +206,7 @@ function playEnterAnimation(
 // Not `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half of §5c:
 // that helper's contract is "animate, then remove the animated element". Here the animated element is
 // the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-dialog>`
-// host, and removing it is the caller's `destroy()` (via `onClose`), which `DialogElement`
+// host, and removing it is the caller's `dispose()` (via `onClose`), which `DialogElement`
 // orchestrates. Delegating removal to that controller would tear the wrong node out from under the
 // overlay shell mid-close. The ordering §5c cares about holds: animation completes, then the dialog
 // closes, then `onClose` removes the node.
@@ -259,9 +259,9 @@ export function openDrawer(options: DrawerOptions): DrawerHandle {
 
   return {
     ...handle,
-    destroy: (): void => {
+    dispose: (): void => {
       slideState.animation?.cancel();
-      handle.destroy();
+      handle.dispose();
     },
   };
 }
@@ -277,9 +277,9 @@ export function openDrawer(options: DrawerOptions): DrawerHandle {
  *   body: filterForm(),
  *   actions: [
  *     { label: 'Reset', variant: 'outline', onSelect: reset },
- *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.destroy(); } },
+ *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.dispose(); } },
  *   ],
- *   onClose: () => handle.destroy(),
+ *   onClose: () => handle.dispose(),
  * });
  * ```
  *

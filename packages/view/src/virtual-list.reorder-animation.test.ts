@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -274,7 +274,7 @@ describe('VirtualList — re-rank animation', () => {
     });
     const late = animateCalls.slice(slides.length).map((call) => call.animation);
     expect(late).toHaveLength(2);
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     for (const animation of late) expect(animation.finish).toHaveBeenCalledTimes(1);
   });

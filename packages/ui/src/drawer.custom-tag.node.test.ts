@@ -16,7 +16,7 @@ afterEach(() => {
 describe('openDrawer() tag', () => {
   it('renders into the element named by a non-default `tag`', async () => {
     const { openDrawer } = await import('./drawer.js');
-    openDrawer({ onClose: () => {}, placement: 'inline-end', heading: 'Default' }).destroy();
+    openDrawer({ onClose: () => {}, placement: 'inline-end', heading: 'Default' }).dispose();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.resetModules();
     const fresh = await import('./drawer.js');

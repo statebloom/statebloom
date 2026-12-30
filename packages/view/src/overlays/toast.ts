@@ -23,6 +23,8 @@
 //     and drops entries older than {@link MAX_BUFFERED_AGE_MS}. Retracting a buffered toast removes
 //     it.
 
+import type { Dispose } from '../signals.js';
+
 /** The two toast severities this API exposes; see packages/view/DESIGN.md for why only these two. Persistence
  * is a separate axis (`ToastOptions.persistent`) and adds no third value here. */
 export type ToastType = 'error' | 'success';
@@ -123,7 +125,7 @@ function retract(id: number): void {
  * Subscribe to emitted toasts. Returns an unsubscribe disposer. The headless toaster element is the
  * sole subscriber in the app, but the contract is open so tests can observe emissions directly.
  */
-export function subscribeToasts(listener: ToastListener): () => void {
+export function subscribeToasts(listener: ToastListener): Dispose {
   const wasEmpty = listeners.size === 0;
   listeners.add(listener);
   if (wasEmpty && buffered.length > 0) {
@@ -145,7 +147,7 @@ export function subscribeToasts(listener: ToastListener): () => void {
  * Returns an unsubscribe disposer. The headless toaster element is the sole subscriber in the app; a
  * retraction for an id it isn't currently showing (already dismissed, or never shown) is a no-op.
  */
-export function subscribeToastRetractions(listener: ToastRetractListener): () => void {
+export function subscribeToastRetractions(listener: ToastRetractListener): Dispose {
   retractListeners.add(listener);
   return () => {
     retractListeners.delete(listener);

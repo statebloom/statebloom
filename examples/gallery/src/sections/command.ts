@@ -41,11 +41,11 @@ export const section: GallerySection = {
           label: 'Commands',
           onItemActivate: ({ item }) => {
             lastRun.set(item.label);
-            handle.destroy();
+            handle.dispose();
           },
           placeholder: 'Type a command',
         }),
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 

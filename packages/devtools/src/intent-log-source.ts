@@ -24,6 +24,7 @@ import {
   type IntentLog,
   type LocalStore,
   type StoreHandle,
+  type Unsubscribe,
 } from '@statebloom/store';
 import { createInspectionStore } from './create-inspection-store.js';
 import type { StoreSource } from './store-source.js';
@@ -39,7 +40,7 @@ export interface FullIntentLogSource<V extends object> {
   /** The number of steps of the log, without building it. */
   stepCount(): number;
   /** Fires whenever the log changes (a new intent was appended); returns an unsubscribe. */
-  subscribe(onChange: () => void): () => void;
+  subscribe(onChange: () => void): Unsubscribe;
 }
 
 /**
@@ -52,7 +53,7 @@ export interface RedactedIntentLogSource {
   /** The redacted inspected intents in log order (metadata only — no base, no values). */
   getIntents(): ReadonlyArray<InspectedIntent>;
   /** Fires whenever the redacted intent list changes; returns an unsubscribe. */
-  subscribe(onChange: () => void): () => void;
+  subscribe(onChange: () => void): Unsubscribe;
 }
 
 export type IntentLogSource<V extends object = object> =

@@ -79,6 +79,6 @@ export function openTaskDialog({ id, owner, status, title }: Task): void {
 
   function close(): void {
     open = false;
-    handle.destroy();
+    handle.dispose();
   }
 }

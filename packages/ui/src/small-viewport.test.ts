@@ -50,7 +50,7 @@ beforeEach(() => page.viewport(WIDTH, HEIGHT));
 
 let handle: DialogHandle | DrawerHandle | undefined;
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
   document.documentElement.style.fontSize = '';

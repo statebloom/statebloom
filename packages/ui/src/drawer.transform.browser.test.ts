@@ -153,7 +153,7 @@ const direction: Direction = 'rtl';
 interface DrawerPage {
   closeDrawer: () => Promise<CloseRun>;
   drawerClosed: boolean;
-  handle?: { destroy: () => void };
+  handle?: { dispose: () => void };
   openDrawer: (placement: string, direction: string) => void;
   settleDrawer: () => boolean;
   settledSnapshot: () => Promise<Snapshot>;
@@ -258,7 +258,7 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
 
     afterEach(async () => {
       await page.evaluate(() => {
-        (globalThis as unknown as DrawerPage).handle?.destroy();
+        (globalThis as unknown as DrawerPage).handle?.dispose();
         document.querySelectorAll('sb-dialog').forEach((element) => element.remove());
       });
     });

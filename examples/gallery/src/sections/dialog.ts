@@ -40,16 +40,16 @@ export const section: GallerySection = {
           },
         }),
         actions: [
-          { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Save',
             onSelect: () => {
               if (draft.trim() !== '') projectName.set(draft.trim());
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
@@ -58,17 +58,17 @@ export const section: GallerySection = {
         heading: 'Delete project?',
         description: 'This removes the project and its 12 tasks. You cannot undo it.',
         actions: [
-          { label: 'Keep project', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Keep project', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Delete project',
             tone: 'destructive',
             onSelect: () => {
               deleted.set(true);
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
@@ -80,10 +80,10 @@ export const section: GallerySection = {
           (_, clause) => html`<p>Clause ${clause + 1}. Keep a copy of what you upload.</p>`
         )}`,
         actions: [
-          { label: 'Decline', variant: 'outline', onSelect: () => handle.destroy() },
-          { label: 'Accept', onSelect: () => handle.destroy() },
+          { label: 'Decline', variant: 'outline', onSelect: () => handle.dispose() },
+          { label: 'Accept', onSelect: () => handle.dispose() },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 

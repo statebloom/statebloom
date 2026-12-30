@@ -58,7 +58,7 @@ const allRowIds = (): string[] =>
   [...document.querySelectorAll<HTMLElement>('[data-rowindex]')].map((el) => el.id);
 
 afterEach(() => {
-  for (const l of lists.splice(0)) l.destroy();
+  for (const l of lists.splice(0)) l.dispose();
   for (const c of containers.splice(0)) c.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
 });

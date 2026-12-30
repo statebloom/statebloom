@@ -18,7 +18,6 @@ import { ControllerRegistry } from './controller-registry.js';
 import { MountHostFlushLoopError } from './define-view-errors.js';
 import { flushTracer } from './flush-trace.js';
 import type { FlushTrace, RunCommit } from './flush-trace-types.js';
-import type { Dispose } from './signals.js';
 
 /** Drain-within-flush is by design (a render that requests another update settles in the same
  * flush); this caps the pathological case: two controllers whose `hostUpdate`/`hostUpdated` each
@@ -318,6 +317,3 @@ export class MountHost implements ReactiveControllerHost {
     } while (this.pendingFlush);
   }
 }
-
-/** A teardown for symmetry with {@link Dispose} — controllers release via their `hostDisconnected`. */
-export type ControllerDispose = Dispose;

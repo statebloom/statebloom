@@ -143,7 +143,7 @@ export function openOverlay<O extends DialogOptions>(
   document.body.append(element);
 
   const handle = {
-    destroy: (): void => {
+    dispose: (): void => {
       if (destroyed) return;
       destroyed = true;
       // An overlay that leaves the document closes and restores focus.

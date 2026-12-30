@@ -80,7 +80,7 @@ describe.each([
 
     t.answer({ kind: 'emitted', intentId: 'i1' });
     await Promise.all([again, joined]);
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('inspect rejects, and the calls around it get their own snapshots', async () => {
@@ -95,7 +95,7 @@ describe.each([
 
     expect(await first).toMatchObject({ marker: 1 });
     expect(await third).toMatchObject({ marker: 3 });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('query rejects and subscribe throws, and the live subscription goes on', async () => {
@@ -120,7 +120,7 @@ describe.each([
     // The failed subscribe did not take the live one's window slot.
     notes.setWindow?.(10, 20);
     expect(t.posted.at(-1)).toMatchObject({ kind: 'setWindow', subscriptionId: live });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('syncState rejects and subscribeSyncState throws, and a later listener is served', async () => {
@@ -140,6 +140,6 @@ describe.each([
     expect(lost).toEqual([]);
     stop();
     expect(t.posted.at(-1)).toMatchObject({ kind: 'unsubscribeSyncState', subscriptionId });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 });

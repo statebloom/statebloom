@@ -69,7 +69,7 @@ const EMIT_FAILURE_MESSAGES: Record<EmitFailure, string> = {
  *   be posted to the worker at all, when `cause` is what `postMessage` threw (a `DataCloneError` for
  *   a change that holds a function, say): it is not in the intent log and is never sent, and
  *   emitting it again is the application's choice.
- * - `'closed'`: the store closed before the core confirmed it (`destroy`).
+ * - `'closed'`: the store closed before the core confirmed it (`dispose`).
  * - `'unresponsive'`: the worker stopped answering (the liveness watchdog fired). The write may
  *   still be stored and sent; emitting it again with the same `intentId` cannot store it twice.
  */
@@ -101,7 +101,7 @@ const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
  * The rejection of {@link StoreAdmin.evict} and {@link StoreAdmin.evictProject}, with fixed text.
  * `failure` says what is known:
  * - `'not-deleted'`: the store core could not do it, and the data is still in the store. Ask again, or
- *   close the store with {@link StoreAdmin.destroy}, which ends all of it.
+ *   close the store with {@link StoreAdmin.dispose}, which ends all of it.
  * - `'closed'`: the store closed before the core confirmed it. Its data is gone with it.
  */
 export class EvictError extends Error {
@@ -148,7 +148,7 @@ export interface StoreOptions {
   trace?: StoreTraceOptions;
   /**
    * The signed-in user the store belongs to. A {@link StoreAdmin.setAuth} for another user is refused.
-   * Call {@link StoreAdmin.destroy} on sign-out: it closes the store, and nothing of it is left.
+   * Call {@link StoreAdmin.dispose} on sign-out: it closes the store, and nothing of it is left.
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /**
@@ -160,7 +160,7 @@ export interface StoreOptions {
   /** Liveness-watchdog tuning; omit for the defaults. */
   watchdog?: WatchdogOptions;
   /**
-   * The worker that runs the store. The handle owns it: {@link StoreAdmin.destroy} terminates it, and so
+   * The worker that runs the store. The handle owns it: {@link StoreAdmin.dispose} terminates it, and so
    * does a boot that rejects. Pass a new one to boot again.
    */
   worker: WorkerLike;
@@ -225,7 +225,7 @@ export interface WritePath<Table extends string = never> {
    * go through (`listRejects`) and the ones being retried (`listRetrying`). `listener` receives the current state once the store core answers,
    * then the new state after each change; a listener added while another is subscribed receives
    * the latest state at once. Delivery stops when the returned function is called, and when the
-   * store closes (`destroy`). `V` is the coordinator's row type; it is
+   * store closes (`dispose`). `V` is the coordinator's row type; it is
    * not checked.
    */
   subscribeSyncState<V = unknown>(listener: (state: SyncState<V>) => void): Unsubscribe;
@@ -244,11 +244,11 @@ export interface StoreAdmin {
    * writes included, so this is also how a user signs out. Called again, it resolves once the first call
    * has closed the store.
    */
-  destroy(): Promise<void>;
+  dispose(): Promise<void>;
   /**
    * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
    * ones included, and its conflicts. Call it for a confirmed withdrawal of access alone; to leave a
-   * workspace, {@link destroy} the store. Stop the sync feed first: a batch applied afterwards writes its
+   * workspace, {@link dispose} the store. Stop the sync feed first: a batch applied afterwards writes its
    * rows again.
    *
    * It resolves once nothing of the workspace is left in the store, which stays open, and the open
@@ -292,7 +292,7 @@ export interface StoreAdmin {
    * ({@link StoreOptions.userId}); a UUID may be spelled in another way. A `setAuth` for another user or
    * workspace is refused: it is reported through {@link onWorkerError} with `context.failure`
    * `'store-owner'` or, when only the workspace differs, `'store-workspace'`, and the core keeps the
-   * credentials it had. For another user, {@link destroy} the store and boot a new one.
+   * credentials it had. For another user, {@link dispose} the store and boot a new one.
    */
   setAuth(auth: {
     apiBaseUrl: string;
@@ -439,12 +439,12 @@ export function createStore<Table extends string = never>(
   >();
   // `applyChanges` waiters by request id. Each settles on the worker's `synced` ack for its
   // batch, so a resolved applyChanges means "applied", which is what readiness built on it claims.
-  // None is left hanging: a failed apply acks with an `error`; a `closed` engine or `destroy()` rejects
+  // None is left hanging: a failed apply acks with an `error`; a `closed` engine or `dispose()` rejects
   // whatever still waits. A plain `error` event rejects nothing, since a failed sync is reported on its own ack
   // and no other failure drops a queued sync. A hung worker (watchdog miss) leaves them waiting: the
   // batch is still queued and is applied if the worker recovers.
   const pendingSyncs = new Map<string, { reject: (error: Error) => void; resolve: () => void }>();
-  // Set when `destroy()` starts: the worker is terminated next, so a later batch is refused rather
+  // Set when `dispose()` starts: the worker is terminated next, so a later batch is refused rather
   // than posted where no ack can come from.
   let destroyed = false;
   let closing: Promise<void> | undefined;
@@ -927,7 +927,7 @@ export function createStore<Table extends string = never>(
         return {
           async query(params: Params): Promise<ProjectionResult<Row>> {
             // One-shot read: subscribe, capture the first reset, unsubscribe.
-            if (destroyed) throw new Error('[store] query called after destroy');
+            if (destroyed) throw new Error('[store] query called after dispose');
             const read = (carrier: TraceCarrier): Promise<ProjectionResult<Row>> =>
               new Promise((res, rej) => {
                 // Registered before the subscribe is posted, so a worker that answers it with
@@ -975,7 +975,7 @@ export function createStore<Table extends string = never>(
         };
       },
       async applyChanges(table, changes) {
-        if (destroyed) throw new Error('[store] applyChanges called after destroy');
+        if (destroyed) throw new Error('[store] applyChanges called after dispose');
         const requestId = newRequestId();
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingSyncs.set(requestId, { reject, resolve });
@@ -1029,7 +1029,7 @@ export function createStore<Table extends string = never>(
         send('store', { kind: 'flush' });
       },
       inspect() {
-        if (destroyed) return Promise.reject(new Error('[store] inspect called after destroy'));
+        if (destroyed) return Promise.reject(new Error('[store] inspect called after dispose'));
         const requestId = newRequestId();
         return new Promise<InspectionSnapshot>((res, rej) => {
           pendingInspections.set(requestId, {
@@ -1069,7 +1069,7 @@ export function createStore<Table extends string = never>(
       subscribeSyncState: <V>(listener: (state: SyncState<V>) => void) =>
         subscribeSyncState(listener as (state: SyncState<unknown>) => void),
       syncState<V>(): Promise<SyncState<V>> {
-        if (destroyed) return Promise.reject(new Error('[store] syncState called after destroy'));
+        if (destroyed) return Promise.reject(new Error('[store] syncState called after dispose'));
         const { promise, reject, resolve } = Promise.withResolvers<SyncState<V>>();
         const subscriptionId = `sub-${nextId++}`;
         pendingSyncStateReads.set(subscriptionId, {
@@ -1089,7 +1089,7 @@ export function createStore<Table extends string = never>(
       },
       evict: (workspaceId) => ask({ kind: 'evict', scope: { workspaceId } }),
       evictProject: (projectId) => ask({ kind: 'evict-project', scope: { projectId } }),
-      destroy: () => (closing ??= shutDown()),
+      dispose: () => (closing ??= shutDown()),
     };
   }
 
@@ -1102,7 +1102,7 @@ export function createStore<Table extends string = never>(
     channels.clear();
     stopSyncState();
     // `channels` is gone, so no pending read can be answered now.
-    rejectPendingReads(new Error('[store] destroyed before the read was answered'));
+    rejectPendingReads(new Error('[store] disposed before the read was answered'));
     // Graceful teardown: ask the worker to close its PGlite engine and wait for the `closed` ack
     // before terminating. What was queued ahead of the request is then still handled. A timeout falls
     // back to terminate so this never hangs on a wedged worker.
@@ -1123,7 +1123,7 @@ export function createStore<Table extends string = never>(
     await acked;
     clearTimeout(timer);
     // A batch or a write not answered by now never will be: the worker is terminated next.
-    rejectPendingSyncs('[store] destroyed before the batch was applied');
+    rejectPendingSyncs('[store] disposed before the batch was applied');
     rejectPendingEmits('closed');
     rejectPendingAnswers();
     worker.terminate();

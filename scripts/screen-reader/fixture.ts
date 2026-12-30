@@ -96,7 +96,7 @@ const CASES: Record<string, () => TemplateResult> = {
             onSelect: () => void toast.error('Could not apply the change.', { duration: 60_000 }),
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     };
     return html`${button({ onClick: open }, 'Edit member…')}<sb-toaster></sb-toaster>`;

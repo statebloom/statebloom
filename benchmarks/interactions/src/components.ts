@@ -97,7 +97,7 @@ export function openDialogScenario(main: HTMLElement): Scenario {
   defineInput();
   let handle: DialogHandle | undefined;
   const close = (): void => {
-    handle?.destroy();
+    handle?.dispose();
     handle = undefined;
   };
   const open = (): void => {

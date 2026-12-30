@@ -36,7 +36,7 @@ The page shows a rename in the frame it is made in, however busy the worker is. 
 a write changes a row on the page, and the worker's rows take over once they contain the write.
 
 The store is in memory and belongs to one tab, one user (`userId`) and one workspace. A reload starts
-empty and syncs again. `destroy()` closes it, at sign-out or when the user changes workspace.
+empty and syncs again. `dispose()` closes it, at sign-out or when the user changes workspace.
 `evict(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
 writes and conflicts from the open store.
 

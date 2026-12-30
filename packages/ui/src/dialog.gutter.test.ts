@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 
 let handle: DialogHandle | undefined;
-afterEach(() => handle?.destroy());
+afterEach(() => handle?.dispose());
 
 const sizes: readonly (readonly [DialogSize, number])[] = [
   ['sm', 384],

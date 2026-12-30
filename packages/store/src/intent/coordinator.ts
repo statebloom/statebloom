@@ -10,7 +10,7 @@
 // `task.status.update`), enforced at `emit`.
 
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
-import type { Intent, IntentOp } from '@statebloom/boundaries';
+import type { Intent, IntentOp, Unsubscribe } from '@statebloom/boundaries';
 import { recordGauge, traced } from '@statebloom/observe';
 import type { PgliteTransaction } from '../engine.js';
 import type { EvictedWrites } from '../evict.js';
@@ -267,7 +267,7 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * not called with the state at subscription: read {@link syncState} for that. Returns the function
    * that stops it.
    */
-  subscribeSyncState(listener: (state: SyncState<V>) => void): () => void;
+  subscribeSyncState(listener: (state: SyncState<V>) => void): Unsubscribe;
   /** The writes not confirmed yet, {@link listConflicts}, {@link listRejects} and {@link listRetrying}, read together. */
   syncState(): SyncState<V>;
 }

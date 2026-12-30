@@ -124,7 +124,7 @@ beforeEach(() => {
   document.head.append(style);
 });
 afterEach(() => {
-  list?.destroy();
+  list?.dispose();
   list = undefined;
   document.body.replaceChildren();
   document.documentElement.style.removeProperty('font-size');

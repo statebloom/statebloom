@@ -135,7 +135,7 @@ export interface VListState<Row> {
   received: WindowState<Row>;
   /**
    * The row slides the last re-rank started. Each is keyed to its host's layout slot,
-   * so it is finished early when a newer re-rank replaces it, when the window moves, and on destroy.
+   * so it is finished early when a newer re-rank replaces it, when the window moves, and on dispose.
    */
   reorderAnimations: Animation[];
   /** The scroll position of the list this one replaces, until there are rows to scroll. */

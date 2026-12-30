@@ -92,7 +92,7 @@ const focusedHeader = (): HTMLElement | null => {
 };
 
 afterEach(() => {
-  current?.destroy();
+  current?.dispose();
   current = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -129,7 +129,7 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
   it('takes the sort description from its messages and removes it on destroy', async () => {
     const table = mount({ messages: { sort: 'Sortieren' } });
     await expect.element(headerCell(1)).toHaveAccessibleDescription('Sortieren');
-    table.destroy();
+    table.dispose();
     current = undefined;
     expect(container.textContent).not.toContain('Sortieren');
   });
@@ -449,7 +449,7 @@ describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinve
   it('passes `multiselectable` to the virtual list', () => {
     mount({ multiselectable: false });
     expect(container.hasAttribute('aria-multiselectable')).toBe(false);
-    current?.destroy();
+    current?.dispose();
     mount();
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });

@@ -426,17 +426,17 @@ const scenes: Record<string, Scene> = {
   },
   'dialog/message': () => {
     cleanups.push(
-      openDialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined }).destroy
+      openDialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined }).dispose
     );
   },
   dialog: () => {
-    cleanups.push(openDialog(dialogContent).destroy);
+    cleanups.push(openDialog(dialogContent).dispose);
   },
   'dialog/alert': () => {
-    cleanups.push(openAlertDialog(dialogContent).destroy);
+    cleanups.push(openAlertDialog(dialogContent).dispose);
   },
   drawer: () => {
-    cleanups.push(openDrawer({ ...dialogContent, placement: 'inline-end' }).destroy);
+    cleanups.push(openDrawer({ ...dialogContent, placement: 'inline-end' }).dispose);
   },
   callout: (host) => {
     defineCallout();
@@ -583,7 +583,7 @@ const scenes: Record<string, Scene> = {
           </sb-select-content>
         </sb-select>`,
         onClose: () => undefined,
-      }).destroy
+      }).dispose
     );
     await click('sb-select-trigger');
   },
@@ -805,7 +805,7 @@ const scenes: Record<string, Scene> = {
     host.append(container, element);
     const table = createTable({ ...grid, caption: 'Factory', container });
     table.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
-    cleanups.push(() => table.destroy());
+    cleanups.push(() => table.dispose());
   },
   tabs: (host) => {
     defineTabs();
@@ -857,7 +857,7 @@ const scenes: Record<string, Scene> = {
     host.append(container, element);
     const list = createVirtualList({ ...grid, container });
     list.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
-    cleanups.push(() => list.destroy());
+    cleanups.push(() => list.dispose());
   },
 };
 

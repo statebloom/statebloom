@@ -94,16 +94,16 @@ export const section: GallerySection = {
           </sb-menu>
         </div>`,
         actions: [
-          { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Move',
             onSelect: () => {
               lastMove.set(`Moved to ${folder()}`);
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
@@ -117,11 +117,11 @@ export const section: GallerySection = {
             label: 'Done',
             onSelect: () => {
               renamed.set('Quarterly report (renamed)');
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 

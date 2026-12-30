@@ -7,7 +7,7 @@ import { openAlertDialog, openDialog, type DialogOptions } from './dialog.js';
 import { openDrawer } from './drawer.js';
 
 let sheet: HTMLLinkElement;
-let handle: { destroy: () => void } | undefined;
+let handle: { dispose: () => void } | undefined;
 
 beforeAll(async () => {
   sheet = document.createElement('link');
@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
 });

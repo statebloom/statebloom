@@ -198,7 +198,7 @@ describe('drawer() a11y', () => {
       expect(document.activeElement).toBe(document.getElementById('apply-filters'));
     });
 
-    it('focuses fallbackFocus on destroy() when the element that opened it has left the document', () => {
+    it('focuses fallbackFocus on dispose() when the element that opened it has left the document', () => {
       const trigger = document.createElement('button');
       const nextRow = document.createElement('button');
       document.body.append(trigger, nextRow);
@@ -210,7 +210,7 @@ describe('drawer() a11y', () => {
         heading: 'Row details',
       });
       trigger.remove();
-      handle.destroy();
+      handle.dispose();
       expect(document.activeElement).toBe(nextRow);
     });
 
@@ -306,7 +306,7 @@ describe('drawer() a11y', () => {
     it('still closes and removes the element under prefers-reduced-motion, with no error thrown', () => {
       stubReducedMotion(true);
       const handle = openDrawer({ onClose: () => {}, placement: 'block-end', heading: 'Bottom sheet' });
-      expect(() => handle.destroy()).not.toThrow();
+      expect(() => handle.dispose()).not.toThrow();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
 
@@ -314,7 +314,7 @@ describe('drawer() a11y', () => {
       stubReducedMotion(false);
       const handle = openDrawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
       expect(dialogOf().hasAttribute('open')).toBe(true);
-      handle.destroy();
+      handle.dispose();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
@@ -480,7 +480,7 @@ describe('drawer() a11y', () => {
             }) as unknown as MediaQueryList
         );
         const handle = openDrawer({
-          onClose: () => handle.destroy(),
+          onClose: () => handle.dispose(),
           placement: 'inline-end',
           heading: 'Reduced motion panel',
         });
@@ -490,7 +490,7 @@ describe('drawer() a11y', () => {
       });
     });
 
-    it('destroy() during the exit is safe, idempotent and silent', async () => {
+    it('dispose() during the exit is safe, idempotent and silent', async () => {
       const onClose = vi.fn();
       const handle = openDrawer({
         onClose,
@@ -498,9 +498,9 @@ describe('drawer() a11y', () => {
         heading: 'Torn down mid-flight',
       });
       dialogOf().dispatchEvent(new Event('cancel'));
-      expect(() => handle.destroy()).not.toThrow();
+      expect(() => handle.dispose()).not.toThrow();
       await settleExit();
-      expect(() => handle.destroy()).not.toThrow();
+      expect(() => handle.dispose()).not.toThrow();
       expect(onClose).not.toHaveBeenCalled();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
@@ -606,21 +606,21 @@ describe('drawer() a11y', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('destroy() cancels the slide in flight', () => {
+    it('dispose() cancels the slide in flight', () => {
       stubMotion(false);
       const handle = openDrawer({ onClose: () => {}, placement: 'inline-start', heading: 'Panel' });
-      handle.destroy();
+      handle.dispose();
       expect(slides[0]?.cancel).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('the handle', () => {
-    it('destroy() removes the element without firing onClose, and is idempotent', () => {
+    it('dispose() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
       const handle = openDrawer({ onClose, placement: 'inline-start', heading: 'Disposable' });
       expect(document.body.querySelector('sb-dialog')).not.toBeNull();
-      handle.destroy();
-      handle.destroy();
+      handle.dispose();
+      handle.dispose();
       expect(document.body.querySelector('sb-dialog')).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
@@ -641,10 +641,10 @@ describe('drawer() a11y', () => {
       ).toContain('After.');
     });
 
-    it('update() after destroy() is a no-op', async () => {
+    it('update() after dispose() is a no-op', async () => {
       const onClose = vi.fn();
       const handle = openDrawer({ onClose, placement: 'block-end', heading: 'Gone' });
-      handle.destroy();
+      handle.dispose();
       handle.update({ heading: 'Still gone' });
       await taskEnd();
       expect(document.body.querySelector('sb-dialog')).toBeNull();

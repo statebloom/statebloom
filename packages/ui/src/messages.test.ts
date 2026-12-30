@@ -450,7 +450,7 @@ describe('the functions that render or open something', () => {
       await taskEnd();
       expect(close()).toBe('Dialog schließen');
       messageLocale.set(undefined);
-      handle.destroy();
+      handle.dispose();
     }
   });
 });

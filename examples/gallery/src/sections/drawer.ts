@@ -44,16 +44,16 @@ export const section: GallerySection = {
           },
         }),
         actions: [
-          { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Apply',
             onSelect: () => {
               applied.set(draft.trim() === '' ? 'No filter applied.' : `Filter: "${draft.trim()}"`);
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 

@@ -78,7 +78,17 @@ spelling (`createContext`, `createRef`, `createPath`), and the reactive primitiv
 | `dispose()`        | Release what a handle holds and end its use                  | `dispose()` on `AbortHandle` |
 
 `dispose` is also the word of TC39's explicit resource management (`Symbol.dispose`). A handle has no
-`destroy()`; the ones that still do are exceptions until #835.
+`destroy()`.
+
+**The other ways to end something keep their own verbs.** `cancel()` stops pending work on a handle that stays
+usable (`AnimationHandle`, `DebouncedCallback`). `disconnect()` and `stop()` end an observer, `unmount()` a
+test fixture, and `close()` something that has `open`.
+
+**A function that returns a teardown names its type.** `Unsubscribe`, declared once in
+`@statebloom/boundaries`, ends a subscription to a source of data: a `ProjectionSource`, a `SyncSource`, a
+store or its coordinator, and what is built over one of them. `Dispose` of `@statebloom/view/signals` is every
+other teardown, including a subscription to what the page keeps itself, such as toasts, navigation or a meter.
+Every exported `subscribe…` declares one of the two.
 
 **A type's suffix says what it is for.**
 

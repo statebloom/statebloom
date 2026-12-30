@@ -124,7 +124,7 @@ describe('StoreHandle.emit', () => {
     expect(other.state).toBe('pending');
   });
 
-  it('settles every pending emit on destroy: one stored before the close resolves, the others reject', async () => {
+  it('settles every pending emit on dispose: one stored before the close resolves, the others reject', async () => {
     const fake = makeWorker();
     const store = await boot(fake);
     const stored = track(store.emit(spec('i1')));
@@ -135,7 +135,7 @@ describe('StoreHandle.emit', () => {
       fake.emit({ kind: 'closed' });
     };
 
-    await store.destroy();
+    await store.dispose();
     await flushAsync();
 
     expect(stored.state).toBe('resolved');
@@ -206,7 +206,7 @@ describe('StoreHandle.evict and evictProject', () => {
       fake.emit({ kind: 'answered', requestId: id });
       fake.emit({ kind: 'closed' });
     };
-    await store.destroy();
+    await store.dispose();
     await flushAsync();
     expect(answered.state).toBe('resolved');
     expect(unanswered).toMatchObject({ state: 'rejected', error: { failure: 'closed' } });

@@ -14,7 +14,7 @@ interface Row {
 
 const HELD_MS = 600;
 let container: HTMLElement;
-let destroy: (() => void) | undefined;
+let dispose: (() => void) | undefined;
 
 const rowsOf = (...ids: string[]): Row[] => ids.map((id) => ({ id, title: `Task ${id}` }));
 const FIVE = rowsOf('a', 'b', 'c', 'd', 'e');
@@ -36,7 +36,7 @@ function mount(opts: Partial<VirtualListOptions<Row>> = {}, rows = FIVE): Virtua
     multiselectable: true,
     ...opts,
   });
-  destroy = () => list.destroy();
+  dispose = () => list.dispose();
   list.apply(reset(rows));
   return list;
 }
@@ -77,8 +77,8 @@ const ariaSelected = (): number[] =>
   );
 
 afterEach(() => {
-  destroy?.();
-  destroy = undefined;
+  dispose?.();
+  dispose = undefined;
   container?.remove();
 });
 
@@ -284,7 +284,7 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
     for (const opts of [{}, { keymap: {} }, { onSelectionChange: () => {} }]) {
       mount({ ...opts, multiselectable: false });
       expect(container.hasAttribute('aria-multiselectable')).toBe(false);
-      destroy?.();
+      dispose?.();
     }
     mount({ keymap: {} });
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
@@ -430,7 +430,7 @@ describe('createTable keymap', () => {
       multiselectable: true,
       keymap: { preview: { key: 'p', onPreview }, toggleSelection: ['x'] },
     });
-    destroy = () => table.destroy();
+    dispose = () => table.dispose();
     table.apply(reset(FIVE));
     down('ArrowUp'); // to the header row
     down('x');

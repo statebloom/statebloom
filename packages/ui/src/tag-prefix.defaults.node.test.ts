@@ -114,7 +114,7 @@ describe('configureTagPrefix() before defineX()', () => {
     expect(customElements.get('sb-dialog')).toBeUndefined();
     expect(document.querySelector('acme-checkbox')).not.toBeNull();
     expect(document.querySelector('sb-checkbox')).toBeNull();
-    d.destroy();
-    w.destroy();
+    d.dispose();
+    w.dispose();
   });
 });

@@ -78,7 +78,7 @@ const editorOf = (rank: number): HTMLSelectElement | null =>
   container.querySelector(`[data-rowindex="${rank}"] select.cell-editor`);
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
 });

@@ -13,6 +13,8 @@
 // root-entry module, follows it. A modal the page opens itself with `showModal()` is not tracked.
 // No `document` access, so importing it under SSR is safe.
 
+import type { Dispose } from './signals.js';
+
 const openModals: HTMLDialogElement[] = [];
 const listeners = new Set<(raised: boolean) => void>();
 
@@ -45,7 +47,7 @@ export function topmostOpenModal(): HTMLDialogElement | null {
 
 /** Calls `listener` after every change to the open modal dialogs, with the argument of
  * {@link notifyOpenModals}. Returns the unsubscribe. */
-export function subscribeOpenModals(listener: (raised: boolean) => void): () => void {
+export function subscribeOpenModals(listener: (raised: boolean) => void): Dispose {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

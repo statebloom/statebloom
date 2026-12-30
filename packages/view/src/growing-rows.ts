@@ -234,7 +234,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
     aim(rank) {
       aim = { offset: s.scroll.now(), rank };
     },
-    destroy() {
+    dispose() {
       cancelAnimationFrame(frame);
       stop();
       observer?.disconnect();
