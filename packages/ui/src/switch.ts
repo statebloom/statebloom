@@ -50,7 +50,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel, separateLabelClass } from './field-label.js';
 import { TARGET_ROW_CLASS, TARGET_SIZE_FIXED_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
@@ -279,7 +279,7 @@ export class SwitchElement
 
   protected override decorateTag(): { readonly class: string } {
     // The error message wraps onto its own line under the control.
-    return { class: 'sb:flex-wrap' };
+    return { class: cn('sb:flex-wrap', this.authoredControl !== null && separateLabelClass) };
   }
 
   protected override decorate(): ControlAdditions {

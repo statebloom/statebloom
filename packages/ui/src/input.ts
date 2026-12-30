@@ -45,7 +45,7 @@ import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { fieldBase, fieldBorderClass, fieldSizes } from './field-classes.js';
-import { fieldNotes, ownFieldLabel } from './field-label.js';
+import { fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
 
@@ -447,6 +447,10 @@ export class InputElement
     this.#partsBuiltFor = input.type;
     input.setAttribute('list', 'none');
     input.removeAttribute('list');
+  }
+
+  protected override decorateTag(): { readonly class?: string } {
+    return this.authoredControl === null ? {} : { class: separateLabelClass };
   }
 
   protected override decorate(): ControlAdditions {

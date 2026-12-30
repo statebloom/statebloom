@@ -24,7 +24,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
-import { fieldNotes, ownFieldLabel } from './field-label.js';
+import { fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
 
@@ -215,6 +215,10 @@ export class TextareaElement
       this.control === null ? this.invalid : this.control.hasAttribute('data-invalid')
     );
     this.syncForm();
+  }
+
+  protected override decorateTag(): { readonly class?: string } {
+    return this.authoredControl === null ? {} : { class: separateLabelClass };
   }
 
   protected override decorate(): ControlAdditions {

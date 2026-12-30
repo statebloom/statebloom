@@ -43,7 +43,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import { authoredBoxClass, checkboxMarkup, handleCheckboxKey } from './checkbox-markup.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage } from './field-label.js';
+import { fieldErrorMessage, separateLabelClass } from './field-label.js';
 import { TARGET_ROW_CLASS } from './target-size.js';
 
 const checkboxMessages: MessageSource<ControlMessages> = formMessageSource;
@@ -178,7 +178,7 @@ export class CheckboxElement
 
   protected override decorateTag(): { readonly class: string } {
     // The error message wraps onto its own line under the control.
-    return { class: 'sb:flex-wrap' };
+    return { class: cn('sb:flex-wrap', this.authoredControl !== null && separateLabelClass) };
   }
 
   protected override decorate(): ControlAdditions {

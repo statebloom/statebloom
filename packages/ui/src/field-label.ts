@@ -13,6 +13,13 @@ import {
   visuallyHiddenClass,
 } from '@statebloom/view';
 
+/**
+ * For the tag of an element that styles a control the author wrote: the author's `<label for>` beside
+ * it looks like one that wraps it. No specificity, so that a class of the author's wins.
+ */
+export const separateLabelClass =
+  'sb:[:where(&>label)]:text-sm sb:[:where(&>label)]:font-semibold sb:[:where(&>label)]:text-app-fg';
+
 /** The visible required marker: an `aria-hidden` ` *`, or nothing when the control is not required. */
 export function requiredMarker(required: boolean | undefined): TemplateResult | typeof nothing {
   return required === true
