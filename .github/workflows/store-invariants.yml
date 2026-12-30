@@ -1,0 +1,36 @@
+# The randomized test of the store's invariants (packages/store/src/store-invariants.property.test.ts),
+# started by hand. CI plays its CI size on every pull request that can affect the store. The release
+# size is 100 times as many sequences: run it on the commit that is to be released or reviewed
+# (CONTRIBUTING.md, "The release-size run of the store's invariants").
+name: Store invariants
+
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: How many sequences to play
+        type: choice
+        options: [release, ci]
+        default: release
+
+permissions:
+  contents: read
+
+jobs:
+  invariants:
+    name: Store invariants (${{ inputs.size }} size)
+    runs-on: ubuntu-latest
+    # The longest a hosted runner allows.
+    timeout-minutes: 360
+    env:
+      STATEBLOOM_STORE_INVARIANTS: ${{ inputs.size }}
+      STATEBLOOM_TIMEOUT_SCALE: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter '@statebloom/store...' run build
+      # `verbose` prints the time of each test, so the run of the `ci` size shows what the test
+      # itself takes on a runner.
+      - run: pnpm --filter @statebloom/store exec vitest run src/store-invariants.property.test.ts --reporter=verbose
