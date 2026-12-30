@@ -4,7 +4,7 @@
 '@statebloom/router': patch
 '@statebloom/devtools': patch
 '@statebloom/vite-plugin': patch
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 'create-statebloom': patch
 ---
 

@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 'create-statebloom': patch
 ---
 

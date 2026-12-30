@@ -18,7 +18,7 @@
 #
 # The `constraints` block below restricts $TAG to a string-literal argument — the same "is this a
 # literal-tag call" test the cross-file duplicate aggregator's jq filter applies
-# (`packages/statebloom-lint-preset/bin/find-duplicate-tags.jq` / the `SITE_COUNT` filter in
+# (`packages/lint-preset/bin/find-duplicate-tags.jq` / the `SITE_COUNT` filter in
 # `pnpm run check:element-registration`) — so this rule does not fire on
 # `defineElement`'s own internal `customElements.define(name, ctor)` call,
 # where `name`/`ctor` are function parameters, not literals: that is the registration authority's own

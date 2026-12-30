@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 ---
 
 The `no-bare-custom-element-define` and `custom-element-registration` rules also match

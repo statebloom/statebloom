@@ -6,7 +6,7 @@
 '@statebloom/store': patch
 '@statebloom/observe': patch
 '@statebloom/router': patch
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 '@statebloom/testing': patch
 '@statebloom/ui': patch
 '@statebloom/view': patch

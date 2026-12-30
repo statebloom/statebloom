@@ -53,7 +53,7 @@ const THIRD_PARTY_REPOSITORIES: Record<string, string> = {
   'catppuccin/palette':
     "The source of the palette behind `@statebloom/ui`'s optional Catppuccin themes; the attribution in NOTICE and the stylesheet header names it.",
   'ast-grep/ast-grep':
-    "Each statebloom-lint-preset rule's `$schema` line names ast-grep's own rule schema.",
+    "Each @statebloom/lint-preset rule's `$schema` line names ast-grep's own rule schema.",
 };
 
 /**

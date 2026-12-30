@@ -21,13 +21,13 @@ import { VENDOR_PATH } from './vendor-view.mjs';
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // The internal packages the install of either project can reach: the declared @statebloom/* and
-// statebloom-lint-preset dependencies plus their workspace-internal dependencies
+// @statebloom/lint-preset dependencies plus their workspace-internal dependencies
 // (@statebloom/boundaries and @statebloom/observe, through @statebloom/store and
 // @statebloom/view). Build order matters:
 // each package's tsconfig `references` only its own upstream deps, and `build` is plain `tsc` (not
 // `tsc -b`), so a dependency's dist/ must exist before its dependents type-check against it. This
 // list is in topological order (core -> boundaries -> observe -> view -> store, router, ui);
-// statebloom-lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
+// @statebloom/lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
 // to dist/oxlint/preset.js; see the smoke header).
 // @statebloom/devtools is not listed: the template neither declares nor reaches it.
 export const PACKAGES = [
@@ -42,7 +42,7 @@ export const PACKAGES = [
   // @statebloom/view, built above.
   { name: '@statebloom/router', build: true },
   { name: '@statebloom/ui', build: true },
-  { name: 'statebloom-lint-preset', build: true },
+  { name: '@statebloom/lint-preset', build: true },
   // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
   { name: '@statebloom/template-check', build: false },
   // @statebloom/mcp: the lookups for a coding agent, a devDependency.

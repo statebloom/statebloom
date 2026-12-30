@@ -1,6 +1,6 @@
 # ast-grep project config: `npm run lint` ends with `ast-grep scan src`, which runs every rule in
-# statebloom-lint-preset. Each finding carries an SB code and a link to its diagnostics page
+# @statebloom/lint-preset. Each finding carries an SB code and a link to its diagnostics page
 # section. Errors fail the scan; warnings are advice. To keep a line a rule flags on purpose, put
 # `// ast-grep-ignore: <rule-id>` on the line above it.
 ruleDirs:
-  - node_modules/statebloom-lint-preset/rules
+  - node_modules/@statebloom/lint-preset/rules

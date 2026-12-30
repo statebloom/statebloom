@@ -96,7 +96,7 @@ const dedupe = `npm ls @statebloom/view
 pnpm why @statebloom/view`;
 
 const lintRun = `ast-grep scan src          # with the scaffold's sgconfig.yml
-ast-grep scan -r node_modules/statebloom-lint-preset/rules/signal-polling.yml src`;
+ast-grep scan -r node_modules/@statebloom/lint-preset/rules/signal-polling.yml src`;
 
 const signalPolling = `// Wrong: checks every 500 ms whether the signal changed.
 setInterval(() => {
@@ -179,7 +179,7 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
 
   <p>
     Some mistakes are also, or only, reported before the code runs, by the ast-grep rules in
-    <code>statebloom-lint-preset</code>. A project created with <code>create-statebloom</code> runs
+    <code>@statebloom/lint-preset</code>. A project created with <code>create-statebloom</code> runs
     them as part of <code>npm run lint</code>; elsewhere, run them with the
     <a href="https://ast-grep.github.io/">ast-grep</a> CLI. A rule's message carries the same code and
     link as the runtime check. Error-severity rules fail the scan; warnings are advice and do not. To

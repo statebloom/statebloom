@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': minor
+'@statebloom/lint-preset': minor
 '@statebloom/view': patch
 'create-statebloom': minor
 ---

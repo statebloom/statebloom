@@ -33,7 +33,7 @@ export const PUBLIC_PACKAGES = Object.freeze([
   '@statebloom/vite-plugin',
   '@statebloom/template-check',
   '@statebloom/mcp',
-  'statebloom-lint-preset',
+  '@statebloom/lint-preset',
   'create-statebloom',
 ]);
 

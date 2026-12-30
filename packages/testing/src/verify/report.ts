@@ -138,7 +138,7 @@ export function parseOxlintUnix(output: string): { errors: Finding[]; warnings: 
   return { errors, warnings };
 }
 
-// --- lint: ast-grep (statebloom-lint-preset) -------------------------------------------------
+// --- lint: ast-grep (@statebloom/lint-preset) -------------------------------------------------
 
 interface AstGrepMatch {
   readonly file?: string;

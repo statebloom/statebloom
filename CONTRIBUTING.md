@@ -545,8 +545,8 @@ environment: it waits until its required reviewer approves the run.
 
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
-- the npm names: the `@statebloom` organization, which owns the scope of the twelve
-  `@statebloom/*` packages, and the unscoped names `create-statebloom` and `statebloom-lint-preset`.
+- the npm names: the `@statebloom` organization, which owns the scope of the thirteen
+  `@statebloom/*` packages, and the unscoped name `create-statebloom`.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
@@ -617,7 +617,7 @@ per package.
   than 5,000 words: `gen:api` fails and names the page (split that source file), and
   `pnpm run check:docs-site-build-output` checks the built pages again.
 - `PACKAGES` lists the packages with a page and `SUBPATHS` the entry points beyond a package's root.
-  `@statebloom/view/bundle` has none on purpose. `create-statebloom`, `statebloom-lint-preset` and
+  `@statebloom/view/bundle` has none on purpose. `create-statebloom`, `@statebloom/lint-preset` and
   `@statebloom/template-check` have no page; the index says why.
 - The root entry of `@statebloom/view` is its core and every subpath an advanced subject, so each of its
   exports is marked core or advanced, on its page and in `help-exports.json` (`CORE_PACKAGES`). A new

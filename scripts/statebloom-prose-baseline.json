@@ -65,7 +65,7 @@
       "per1000": 9.03,
       "patterns": 0
     },
-    "packages/statebloom-lint-preset/README.md": {
+    "packages/lint-preset/README.md": {
       "emDashes": 20,
       "per1000": 9.44,
       "patterns": 0

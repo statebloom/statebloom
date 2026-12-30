@@ -7,9 +7,9 @@
   "comments": {
     "@statebloom/template-check": "`statebloom-template-check`: the check of the markup inside html`...` templates, which tsc does not look inside. It runs this project's own tsc on a copy where each binding is a typed expression, so it needs no TypeScript plugin and follows your TypeScript version. Part of `npm run lint`, and in the editor while you type (README.md, \"Editor setup and template diagnostics\").",
     "@statebloom/mcp": "`statebloom-mcp`: the lookups of `statebloom-help` as an MCP server, for a coding agent without a terminal. `.mcp.json` configures it for Claude Code and `.vscode/mcp.json` for VS Code. Remove all three if no agent of yours uses it.",
-    "statebloom-lint-preset": "The oxlint config and the ast-grep rules of `npm run lint`.",
+    "@statebloom/lint-preset": "The oxlint config and the ast-grep rules of `npm run lint`.",
     "axe-core": "With @testing-library/dom and @testing-library/user-event: the accessibility test kit src/rename-title.a11y.test.ts uses. user-event sends real keyboard and focus event sequences; axe-core scans the rendered markup.",
-    "@ast-grep/cli": "The ast-grep binary for the last step of `npm run lint`, `ast-grep scan src`, which runs statebloom-lint-preset's rules (sgconfig.yml) against mistakes that otherwise show only at runtime. Its install script puts the native binary in place: pnpm-workspace.yaml allows it for pnpm, `trustedDependencies` for Bun.",
+    "@ast-grep/cli": "The ast-grep binary for the last step of `npm run lint`, `ast-grep scan src`, which runs @statebloom/lint-preset's rules (sgconfig.yml) against mistakes that otherwise show only at runtime. Its install script puts the native binary in place: pnpm-workspace.yaml allows it for pnpm, `trustedDependencies` for Bun.",
     "verify": "`npm run verify` is statebloom-verify from @statebloom/testing: typecheck, template diagnostics, lint, index.html booted in happy-dom (coded dev diagnostics and errors fail it), an axe scan and the *.a11y.test.ts files, in that order, stopping at the first problem with its fix. `npm run verify -- --browser` also loads the dev server in Chromium (install @playwright/test and run `npx --no playwright install chromium` first)."
   },
   "scripts": {
@@ -36,7 +36,7 @@
     "@statebloom/vite-plugin": "^0.1.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/user-event": "^14.6.7",
-    "statebloom-lint-preset": "^0.1.0",
+    "@statebloom/lint-preset": "^0.1.0",
     "axe-core": "^4.13.0",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.57.0",

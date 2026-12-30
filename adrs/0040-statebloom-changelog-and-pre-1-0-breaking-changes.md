@@ -78,7 +78,7 @@ version B reads the sections between them and searches them for the identifiers 
 
 A codemod is written when the compatibility policy's codemod tier is met (a rename or shape change
 that would otherwise be made by hand at many call sites) and a published version already has the old
-form. Its vehicle is an ast-grep rule with a `fix:` section in `statebloom-lint-preset`, which already
+form. Its vehicle is an ast-grep rule with a `fix:` section in `@statebloom/lint-preset`, which already
 ships ast-grep rules (`rules/`, `sgconfig.yml`); a consumer applies it with
 `ast-grep scan --update-all`. No codemod framework is added.
 

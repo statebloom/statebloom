@@ -1,11 +1,14 @@
 {
-  "name": "statebloom-lint-preset",
+  "name": "@statebloom/lint-preset",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statebloom/statebloom.git",
-    "directory": "packages/statebloom-lint-preset"
+    "directory": "packages/lint-preset"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "private": true,
   "type": "module",
@@ -14,7 +17,7 @@
   },
   "description": "oxlint config and an ast-grep rule pack for StateBloom's view-layer authoring patterns (MountHost composition, custom-element registration safety, no-`any`) and its runtime-only footguns (bare signal reads, inert `key=`, signal polling, hand-built overlays, `any` on store data), each footgun rule tagged with its SB diagnostic code.",
   "exports": {
-    "./oxlint/preset.js": {
+    "./oxlint": {
       "types": "./dist/oxlint/preset.d.ts",
       "default": "./dist/oxlint/preset.js"
     }

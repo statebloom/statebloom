@@ -29,7 +29,7 @@
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
 //     `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
-//   - Lint runs against `statebloom-lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
+//   - Lint runs against `@statebloom/lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
 //     strip types under a `node_modules` path, so a raw `.ts` preset works only inside this monorepo.
 //   - Strict install: pnpm's isolated layout, the scaffold's package.json exactly as shipped, and the
 //     tarballs reached only through `overrides` in a scratch pnpm-workspace.yaml
@@ -370,7 +370,7 @@ async function templateDiagnosticsCheck(projectDir) {
 const LINT_SEED_PATH = 'src/lint-seed.ts';
 const LINT_SEED_HTML = "import { html } from '@statebloom/view';\n";
 
-// One mistake per security rule of statebloom-lint-preset, and the code `npm run lint` must report.
+// One mistake per security rule of @statebloom/lint-preset, and the code `npm run lint` must report.
 // Each passes oxlint and statebloom-template-check, so ast-grep, the last step, is what fails.
 const LINT_SEEDS = [
   {

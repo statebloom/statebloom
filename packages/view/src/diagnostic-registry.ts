@@ -1,5 +1,5 @@
 // The one registry of StateBloom's diagnostics: the development-time checks and the lint rules of
-// `statebloom-lint-preset`. Every diagnostic has a short stable code (`SB` + three digits, the
+// `@statebloom/lint-preset`. Every diagnostic has a short stable code (`SB` + three digits, the
 // hundreds digit names the area) and a section on the public diagnostics page. The registry is the
 // single source for:
 //   - the code and doc link each diagnostic prints (the emitters import their entry from here; a
@@ -109,7 +109,7 @@ export const MOUNT_HOST_COMPOSE = {
   name: 'MOUNT_HOST_COMPOSE',
   rewrite:
     'Create the element your class defines and append it, or build a real new MountHost(render) and call host.connect() and host.disconnect(); an empty new MountHost(() => {}) satisfies nothing.',
-  sources: ['packages/statebloom-lint-preset/rules/mount-host-compose.yml'],
+  sources: ['packages/lint-preset/rules/mount-host-compose.yml'],
   title: 'mount function without a MountHost',
   url: 'https://docs.statebloom.dev/diagnostics/#mount-host-compose',
 } as const satisfies DiagnosticEntry;
@@ -135,7 +135,7 @@ export const BARE_SIGNAL_READ = {
   sources: [
     'packages/view/src/signal-stringify-check.ts',
     'scripts/check-template-signal-read.ts',
-    'packages/statebloom-lint-preset/rules/bare-signal-read.yml',
+    'packages/lint-preset/rules/bare-signal-read.yml',
     'packages/template-check/lib/check.mjs',
   ],
   title: 'Bare signal read in a template interpolation',
@@ -150,7 +150,7 @@ export const INERT_KEY_ATTRIBUTE = {
   rewrite: 'Replace key= with keyedRepeat(items, keyFn, itemTemplate) from @statebloom/view.',
   sources: [
     'scripts/check-inert-key-attr.ts',
-    'packages/statebloom-lint-preset/rules/inert-key-attribute.yml',
+    'packages/lint-preset/rules/inert-key-attribute.yml',
   ],
   title: 'Inert key= attribute in an html template',
   url: 'https://docs.statebloom.dev/diagnostics/#inert-key-attribute',
@@ -175,7 +175,7 @@ export const SIGNAL_POLLING = {
   name: 'SIGNAL_POLLING',
   rewrite:
     'Read the signal in effect(() => ...) to act when it changes, or derive a value with computed(), instead of polling it with setInterval.',
-  sources: ['packages/statebloom-lint-preset/rules/signal-polling.yml'],
+  sources: ['packages/lint-preset/rules/signal-polling.yml'],
   title: 'Polling a signal with setInterval',
   url: 'https://docs.statebloom.dev/diagnostics/#signal-polling',
 } as const satisfies DiagnosticEntry;
@@ -246,7 +246,7 @@ export const EVENT_HANDLER_ATTRIBUTE = {
   code: 'SB210',
   name: 'EVENT_HANDLER_ATTRIBUTE',
   rewrite: 'Replace onclick=${handler} with @click=${handler}: bind the function to the event.',
-  sources: ['packages/statebloom-lint-preset/rules/event-handler-attribute.yml'],
+  sources: ['packages/lint-preset/rules/event-handler-attribute.yml'],
   title: 'Value in an on* attribute',
   url: 'https://docs.statebloom.dev/diagnostics/#event-handler-attribute',
 } as const satisfies DiagnosticEntry;
@@ -258,7 +258,7 @@ export const UNMARKED_MARKUP_BINDING = {
   name: 'UNMARKED_MARKUP_BINDING',
   rewrite:
     'Bind text between tags, or wrap markup your application wrote or sanitized in trustedHtml().',
-  sources: ['packages/statebloom-lint-preset/rules/unmarked-markup-binding.yml'],
+  sources: ['packages/lint-preset/rules/unmarked-markup-binding.yml'],
   title: 'Markup bound without trustedHtml()',
   url: 'https://docs.statebloom.dev/diagnostics/#unmarked-markup-binding',
 } as const satisfies DiagnosticEntry;
@@ -269,7 +269,7 @@ export const UNMARKED_SCRIPT_ADDRESS = {
   code: 'SB212',
   name: 'UNMARKED_SCRIPT_ADDRESS',
   rewrite: 'Wrap an address your application wrote in trustedUrl(): src=${trustedUrl(url)}.',
-  sources: ['packages/statebloom-lint-preset/rules/unmarked-script-address.yml'],
+  sources: ['packages/lint-preset/rules/unmarked-script-address.yml'],
   title: 'Script address bound without trustedUrl()',
   url: 'https://docs.statebloom.dev/diagnostics/#unmarked-script-address',
 } as const satisfies DiagnosticEntry;
@@ -281,7 +281,7 @@ export const UNSAFE_DIRECTIVE_IMPORT = {
   name: 'UNSAFE_DIRECTIVE_IMPORT',
   rewrite:
     'Remove the import: write the markup as an html or svg template, or bind markup your application wrote or sanitized with .innerHTML=${trustedHtml(value)}.',
-  sources: ['packages/statebloom-lint-preset/rules/unsafe-directive-import.yml'],
+  sources: ['packages/lint-preset/rules/unsafe-directive-import.yml'],
   title: 'Import of an unsafe lit-html directive',
   url: 'https://docs.statebloom.dev/diagnostics/#unsafe-directive-import',
 } as const satisfies DiagnosticEntry;
@@ -307,7 +307,7 @@ export const EFFECT_OUTLIVES_ELEMENT = {
     "Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.",
   sources: [
     'packages/view/src/state-effects-check.ts',
-    'packages/statebloom-lint-preset/rules/effect-without-disposer.yml',
+    'packages/lint-preset/rules/effect-without-disposer.yml',
   ],
   title: 'Effect that outlives its element',
   url: 'https://docs.statebloom.dev/diagnostics/#effect-outlives-element',
@@ -494,7 +494,7 @@ export const HAND_BUILT_OVERLAY = {
   name: 'HAND_BUILT_OVERLAY',
   rewrite:
     'Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.',
-  sources: ['packages/statebloom-lint-preset/rules/hand-built-overlay.yml'],
+  sources: ['packages/lint-preset/rules/hand-built-overlay.yml'],
   title: 'Hand-built overlay',
   url: 'https://docs.statebloom.dev/diagnostics/#hand-built-overlay',
 } as const satisfies DiagnosticEntry;
@@ -648,7 +648,7 @@ export const STORE_DATA_ANY_CAST = {
   name: 'STORE_DATA_ANY_CAST',
   rewrite:
     'Type the store (createLocalStore<Todo>(...)) and use the typed projection, or parse the value, instead of casting it to any.',
-  sources: ['packages/statebloom-lint-preset/rules/store-data-any-cast.yml'],
+  sources: ['packages/lint-preset/rules/store-data-any-cast.yml'],
   title: 'any on store data',
   url: 'https://docs.statebloom.dev/diagnostics/#store-data-any-cast',
 } as const satisfies DiagnosticEntry;

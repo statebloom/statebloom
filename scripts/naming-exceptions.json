@@ -17,21 +17,42 @@
       "name": "--color-*",
       "reason": "Tailwind namespace of the color utilities, which alias the `--sb-` tokens."
     },
-    { "name": "--container-*", "reason": "Tailwind namespace of the widths, such as `max-w-md`." },
-    { "name": "--ease-*", "reason": "Tailwind namespace of the timing functions." },
+    {
+      "name": "--container-*",
+      "reason": "Tailwind namespace of the widths, such as `max-w-md`."
+    },
+    {
+      "name": "--ease-*",
+      "reason": "Tailwind namespace of the timing functions."
+    },
     {
       "name": "--font-*",
       "reason": "Tailwind namespaces of the font families and the font weights."
     },
-    { "name": "--outline-width-*", "reason": "Tailwind namespace of `outline-focus`." },
-    { "name": "--radius-*", "reason": "Tailwind namespace of the `rounded-*` utilities." },
-    { "name": "--ring-width-*", "reason": "Tailwind namespace of `ring-focus`." },
-    { "name": "--shadow-*", "reason": "Tailwind namespace of the `shadow-*` utilities." },
+    {
+      "name": "--outline-width-*",
+      "reason": "Tailwind namespace of `outline-focus`."
+    },
+    {
+      "name": "--radius-*",
+      "reason": "Tailwind namespace of the `rounded-*` utilities."
+    },
+    {
+      "name": "--ring-width-*",
+      "reason": "Tailwind namespace of `ring-focus`."
+    },
+    {
+      "name": "--shadow-*",
+      "reason": "Tailwind namespace of the `shadow-*` utilities."
+    },
     {
       "name": "--spacing",
       "reason": "Tailwind's spacing unit. A theme sets it, and the switch pins it for its own geometry."
     },
-    { "name": "--stroke-width-*", "reason": "Tailwind namespace of `stroke-icon`." },
+    {
+      "name": "--stroke-width-*",
+      "reason": "Tailwind namespace of `stroke-icon`."
+    },
     {
       "name": "--text-*",
       "reason": "Tailwind namespace of the font sizes and their line heights."
@@ -40,10 +61,16 @@
       "name": "--transition-duration-*",
       "reason": "Tailwind namespace of the `duration-*` utilities."
     },
-    { "name": "--z-index-*", "reason": "Tailwind namespace of the `z-*` utilities." }
+    {
+      "name": "--z-index-*",
+      "reason": "Tailwind namespace of the `z-*` utilities."
+    }
   ],
   "reactivePrimitives": [
-    { "name": "computed", "reason": "The word of Preact Signals for a derived signal." },
+    {
+      "name": "computed",
+      "reason": "The word of Preact Signals for a derived signal."
+    },
     {
       "name": "keyedMap",
       "reason": "A derived signal over a list, on `@statebloom/view/signals` beside `computed`."
@@ -96,12 +123,6 @@
       "rule": "event",
       "names": ["sb-table sort-change"],
       "reason": "Named `SortChangeDetail` like the types of the other events of the grid layer, though only the table sorts."
-    },
-    {
-      "rule": "subpath",
-      "names": ["statebloom-lint-preset/oxlint/preset.js"],
-      "issue": 843,
-      "reason": "Becomes `@statebloom/lint-preset/oxlint`."
     },
     {
       "rule": "element-module",

@@ -100,6 +100,6 @@ describe('starter-release', () => {
     for (const name of ['view', 'observe', 'core', 'ui', 'router', 'store', 'testing']) {
       expect(carried, name).toContain(`@statebloom/${name}`);
     }
-    expect(carried).toContain('statebloom-lint-preset');
+    expect(carried).toContain('@statebloom/lint-preset');
   });
 });

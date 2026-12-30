@@ -561,7 +561,7 @@ import { parsePath } from '@statebloom/router';
 import { installStatebloomDevtools, InspectorElement } from '@statebloom/devtools';
 import { freshTag, settle } from '@statebloom/testing';
 import { injectDefineViewHmr, statebloom } from '@statebloom/vite-plugin';
-import lintPreset from 'statebloom-lint-preset/oxlint/preset.js';
+import lintPreset from '@statebloom/lint-preset/oxlint';
 
 const s = signal(1);
 s.set(s.get() + 40);
@@ -606,7 +606,7 @@ if (typeof statebloom !== 'function' || typeof injectDefineViewHmr !== 'function
   );
 }
 if (lintPreset?.rules?.['typescript/no-explicit-any'] !== 'warn') {
-  throw new Error(\`statebloom-lint-preset's preset is \${JSON.stringify(lintPreset)}\`);
+  throw new Error(\`@statebloom/lint-preset's preset is \${JSON.stringify(lintPreset)}\`);
 }
 console.log(\`[smoke] @statebloom/view signal -> \${runtimeValue}\`);
 console.log(\`[smoke] @statebloom/store stepCount -> \${typeof stepCount}\`);
@@ -618,7 +618,7 @@ console.log(
 );
 console.log(\`[smoke] @statebloom/router parsePath -> \${parsed.pathname}\`);
 console.log('[smoke] @statebloom/devtools, @statebloom/testing, @statebloom/vite-plugin -> functions');
-console.log('[smoke] statebloom-lint-preset/oxlint/preset.js -> rules');
+console.log('[smoke] @statebloom/lint-preset/oxlint -> rules');
 `;
   await writeFile(join(projectDir, 'smoke.mjs'), smokeSource, 'utf8');
 

@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 ---
 
 The `bare-signal-read` and `signal-polling` rules no longer report a plain value that shares its name

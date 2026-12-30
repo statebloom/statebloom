@@ -113,7 +113,7 @@ removed from a connected host is disconnected at once.
 directly, and returns the teardown. This let existing call sites survive while behavior moved to
 controllers one at a time. It is not a recommended way to write a new component; use `defineView` for
 components and a controller for shared behavior. The `mount-host-compose` lint rule in
-`packages/statebloom-lint-preset` reports an exported `mount*` function that wires its own lifecycle,
+`packages/lint-preset` reports an exported `mount*` function that wires its own lifecycle,
 in files that import `MountHost` or `ReactiveController`.
 
 ### 2. The default is a configurable prefix and a registration guard

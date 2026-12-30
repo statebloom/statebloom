@@ -1,4 +1,4 @@
-# statebloom-lint-preset
+# @statebloom/lint-preset
 
 The oxlint config and the ast-grep rule pack for StateBloom's view-layer authoring patterns, so the framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
 reinvent the same checks locally.
@@ -16,7 +16,7 @@ config loader can execute the raw `.ts` source directly via Node's native type-s
 imported by relative path (as this repo's own root `oxlint.config.ts` does) — but Node refuses
 to strip types for any module resolved through a `node_modules` segment
 (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`), which is exactly how a real, non-workspace install
-of this package resolves a bare-specifier deep import like `statebloom-lint-preset/oxlint/preset.js`.
+of this package resolves a bare-specifier deep import like `@statebloom/lint-preset/oxlint`.
 So `oxlint/preset.ts` does have a `tsc` build (`dist/oxlint/preset.js` +
 `dist/oxlint/preset.d.ts`), routed via this package's `exports` map — bare-specifier consumers
 (e.g. `create-statebloom`'s template) get the compiled JS; relative-path consumers keep importing the
@@ -287,7 +287,7 @@ form):
 ```ts
 // oxlint.config.ts
 import { defineConfig } from 'oxlint';
-import statebloom from './packages/statebloom-lint-preset/oxlint/preset.ts';
+import statebloom from './packages/lint-preset/oxlint/preset.ts';
 
 export default defineConfig({
   extends: [statebloom],
@@ -295,14 +295,14 @@ export default defineConfig({
 });
 ```
 
-From a real `statebloom-lint-preset` install (e.g. `create-statebloom`'s scaffolded template) — a
+From a real `@statebloom/lint-preset` install (e.g. `create-statebloom`'s scaffolded template) — a
 bare-specifier deep import, which resolves to the compiled `dist/oxlint/preset.js` via this
 package's `exports` map, and never the raw `.ts` source:
 
 ```ts
 // oxlint.config.ts
 import { defineConfig } from 'oxlint';
-import statebloom from 'statebloom-lint-preset/oxlint/preset.js';
+import statebloom from '@statebloom/lint-preset/oxlint';
 
 export default defineConfig({
   extends: [statebloom],
@@ -310,7 +310,7 @@ export default defineConfig({
 ```
 
 `create-statebloom`'s scaffold runs every ast-grep rule in this package: its `sgconfig.yml` lists
-`node_modules/statebloom-lint-preset/rules` as the rule directory, its `lint` script ends with
+`node_modules/@statebloom/lint-preset/rules` as the rule directory, its `lint` script ends with
 `ast-grep scan src`, and it installs the [`ast-grep`](https://ast-grep.github.io/) binary through
 the `@ast-grep/cli` dev dependency. To do the same in another project, copy that `sgconfig.yml` and
 run `ast-grep scan src`. oxlint never runs these rules.
@@ -318,16 +318,16 @@ run `ast-grep scan src`. oxlint never runs these rules.
 ```yaml
 # sgconfig.yml
 ruleDirs:
-  - node_modules/statebloom-lint-preset/rules
+  - node_modules/@statebloom/lint-preset/rules
 ```
 
 To run one rule without a project config, pass its file:
 
 ```bash
-ast-grep scan -r node_modules/statebloom-lint-preset/rules/bare-signal-read.yml src
+ast-grep scan -r node_modules/@statebloom/lint-preset/rules/bare-signal-read.yml src
 ```
 
-Inside this repository the rules are at `packages/statebloom-lint-preset/rules/`. Nothing at the
+Inside this repository the rules are at `packages/lint-preset/rules/`. Nothing at the
 repository root runs them on StateBloom's own sources; the package's `ast-grep test` suite
 (see "Testing this package") is what exercises them here.
 `custom-element-registration` is a non-failing marker (severity `info`); on its own it reports every
@@ -337,8 +337,8 @@ section above) turns the matches into a finding.
 ## Testing this package
 
 ```bash
-cd packages/statebloom-lint-preset
-ast-grep test          # or: pnpm --filter statebloom-lint-preset test
+cd packages/lint-preset
+ast-grep test          # or: pnpm --filter @statebloom/lint-preset test
 ```
 
 Uses `ast-grep test`'s own fixture/snapshot convention (`rule-tests/*.yml` + generated

@@ -381,7 +381,7 @@ on purpose, put a comment with `statebloom-template-check-ignore` on the line ab
 template.
 
 **The StateBloom lint rules.** The last step runs the [ast-grep](https://ast-grep.github.io/) rules
-from `statebloom-lint-preset` (`sgconfig.yml` points at them; the `@ast-grep/cli` dev dependency
+from `@statebloom/lint-preset` (`sgconfig.yml` points at them; the `@ast-grep/cli` dev dependency
 provides the binary). They catch mistakes that otherwise show only in the browser, or not at all:
 
 - `${count}` instead of `${count()}` in a template (SB201, error),
