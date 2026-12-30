@@ -1822,6 +1822,7 @@ card(
           : members().length === 0
             ? emptyState({
                 heading: 'No members yet',
+                headingLevel: 4,
                 action: button({ onClick: invite }, 'Invite'),
               })
             : html`<ul class="@container">

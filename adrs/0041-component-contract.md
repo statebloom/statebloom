@@ -116,6 +116,10 @@ interface of its tags for another prefix.
   attribute form (§4). A missing accessible name is reported (#566) and never stops a form field from
   rendering, because an outside `<label for>` can supply it. For the other elements a bold `label`,
   `caption` or `heading` below is required like any option. `defaultValue` satisfies a required `value`.
+- **A heading level with no safe default is required of a factory and defaulted on its element.**
+  `emptyState()` does not type-check without `headingLevel`, since only the caller knows the page's
+  outline (#1020). `<sb-empty-state>` without `heading-level` renders an `<h3>`: markup is not
+  type-checked, and rendering nothing would lose the message for a skipped level.
 - **Only attributes that HTML itself reflects are reflected:** `name`, `disabled`, `required`,
   `readonly`, `open` and similar. Other state stays in `:state()` (ADR-0008).
 - **The two rules above, on invalid values and reflection, hold for every element either package
@@ -207,9 +211,10 @@ text. A control accepts one of two forms.
   | `sb-slider`                                                            | `aria-valuetext`, from `valueText`                                             |
   | `sb-file-input`                                                        | `aria-labelledby`, for an input that only the `<label>` around it names        |
 
-- `sb-file-input` also styles a `<label for>` that stands beside the control in the tag, since it is the
-  form its docs show first: it needs nothing written on the author's elements (#1034). The rules come from
-  classes on the tag and have no specificity, so a class of the author's wins.
+- Each element with a label, that is all seven but `sb-button`, also styles a `<label for>` that stands
+  beside the control in the tag like one around it: size, weight and colour. It needs nothing written on
+  the author's elements (#1034, #1042). The rules come from classes on the tag and have no specificity, so
+  a class of the author's wins.
 - `class` and `aria-describedby` are lists: the element adds its entries beside the author's. For any
   other attribute in the table the author's value wins, also when it is written later, and
   `data-invalid` follows the `aria-invalid` that results. A `role` other than `switch` on a switch is
@@ -421,7 +426,7 @@ it would serve dialogs only.
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 |                                                  | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                           | `input`, `change`                               |                                                  | `numberInput()`     |
 | `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                           | `input`, `change`                               |                                                  | `otpInput()`        |
-| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                              | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
+| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                           |                                                 |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                      |                                                 |                                                  | `rejectNotice()`    |
 | `sb-side-nav`         |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `sideNav()`         |

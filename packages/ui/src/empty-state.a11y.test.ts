@@ -1,5 +1,5 @@
 // a11y coverage for the generic EmptyState primitive. Contract: the title renders as a real heading
-// (h3 by default), optional description/action compose in, and the two `size`s produce two shapes
+// (at the caller's level), optional description/action compose in, and the two `size`s produce two shapes
 // (icon+heading+body vs one compact line).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html, render } from '@statebloom/view';
@@ -21,13 +21,14 @@ afterEach(() => {
 
 describe('emptyState — semantics', () => {
   it('renders the title as a heading', () => {
-    const el = mount(emptyState({ heading: 'No portfolios' }));
+    const el = mount(emptyState({ headingLevel: 3, heading: 'No portfolios' }));
     expect(el.querySelector('h3')?.textContent).toBe('No portfolios');
   });
 
   it('renders an optional description and icon', () => {
     const el = mount(
       emptyState({
+        headingLevel: 3,
         icon: html`<svg data-testid="stub-icon"></svg>`,
         heading: 'No members found',
         description: 'Invite teammates to collaborate.',
@@ -38,7 +39,7 @@ describe('emptyState — semantics', () => {
   });
 
   it('omits description/icon/action when absent', () => {
-    const el = mount(emptyState({ heading: 'No crews' }));
+    const el = mount(emptyState({ headingLevel: 3, heading: 'No crews' }));
     expect(el.querySelector('p')).toBeNull();
     expect(el.querySelector('svg')).toBeNull();
   });
@@ -46,6 +47,7 @@ describe('emptyState — semantics', () => {
   it('renders a trailing action', () => {
     const el = mount(
       emptyState({
+        headingLevel: 3,
         heading: 'No results',
         action: html`<button data-testid="clear">Clear</button>`,
       })
@@ -54,7 +56,7 @@ describe('emptyState — semantics', () => {
   });
 
   it('renders the sm title upright, not italic', () => {
-    const el = mount(emptyState({ heading: 'No crews', size: 'sm' }));
+    const el = mount(emptyState({ headingLevel: 3, heading: 'No crews', size: 'sm' }));
     const titleClass = el.querySelector('h3')?.className ?? '';
     expect(titleClass).not.toContain('italic');
     expect(titleClass).toContain('sb:text-text-muted');
@@ -68,6 +70,7 @@ describe('emptyState — semantics', () => {
   it('bounds the description to a readable measure and left-aligns it, at lg', () => {
     const el = mount(
       emptyState({
+        headingLevel: 3,
         heading: 'No signals',
         // A real app string (capacity.empty.body, i18n/en/ui.json): 163 chars / 22 words.
         description:
@@ -86,6 +89,7 @@ describe('emptyState — semantics', () => {
   it('bounds the description to a readable measure and left-aligns it, at sm too', () => {
     const el = mount(
       emptyState({
+        headingLevel: 3,
         heading: 'No tasks match the current filters',
         size: 'sm',
         description: "Adjust or clear the filters to see more of this project's tasks.",
@@ -98,9 +102,13 @@ describe('emptyState — semantics', () => {
 
   it('applies data-testid passthrough, and omits it when absent', () => {
     expect(
-      mount(emptyState({ heading: 'x', testId: 'member.empty' })).getAttribute('data-testid')
+      mount(emptyState({ headingLevel: 3, heading: 'x', testId: 'member.empty' })).getAttribute(
+        'data-testid'
+      )
     ).toBe('member.empty');
-    expect(mount(emptyState({ heading: 'x' })).hasAttribute('data-testid')).toBe(false);
+    expect(mount(emptyState({ headingLevel: 3, heading: 'x' })).hasAttribute('data-testid')).toBe(
+      false
+    );
   });
 });
 
@@ -122,6 +130,7 @@ describe('emptyState — announcement', () => {
 
   const noMatch = (heading: string) =>
     emptyState({
+      headingLevel: 3,
       action: html`<button>Clear filters</button>`,
       announce: true,
       description: html`Try <em>fewer</em> filters.`,
@@ -145,9 +154,9 @@ describe('emptyState — announcement', () => {
   });
 
   it('speaks when `announce` is turned on later, and not without it', async () => {
-    mount(emptyState({ heading: 'No members' }));
+    mount(emptyState({ headingLevel: 3, heading: 'No members' }));
     expect(await spoken()).toBe('');
-    render(emptyState({ announce: true, heading: 'No members' }), container);
+    render(emptyState({ headingLevel: 3, announce: true, heading: 'No members' }), container);
     expect(await spoken()).toBe('No members');
   });
 });
@@ -168,10 +177,7 @@ describe('emptyStateClass — size mapping (bridged @theme utilities only)', () 
 
 // The heading rank follows the caller's outline instead of a fixed `<h3>`.
 describe('emptyState — heading level', () => {
-  it('renders the title at the requested heading level, h3 by default', () => {
-    expect(mount(emptyState({ heading: 'Default' })).querySelector('h3')?.textContent).toBe(
-      'Default'
-    );
+  it('renders the title at the requested heading level', () => {
     const el = mount(emptyState({ headingLevel: 2, heading: 'No portfolios' }));
     expect(el.querySelector('h2')?.textContent).toBe('No portfolios');
     expect(el.querySelector('h3')).toBeNull();

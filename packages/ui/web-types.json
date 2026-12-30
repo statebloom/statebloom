@@ -1749,7 +1749,7 @@
             },
             {
               "name": "heading-level",
-              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
               "default": "3",
               "value": {
                 "kind": "plain",
@@ -1813,7 +1813,7 @@
               },
               {
                 "name": "headingLevel",
-                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
                 "type": "number"
               },
               {
@@ -3655,6 +3655,15 @@
               }
             },
             {
+              "name": "silent",
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "root-class",
               "description": "Classes for the root the element renders.",
               "value": {
@@ -3700,6 +3709,11 @@
                 "name": "label",
                 "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\".",
                 "type": "string | undefined"
+              },
+              {
+                "name": "silent",
+                "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+                "type": "boolean"
               },
               {
                 "name": "pageLabel",

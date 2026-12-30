@@ -397,22 +397,30 @@ describe('a dialog header longer than the screen', () => {
       await expect.poll(() => insideViewport(surface)).toBe(true);
       const region = surface.querySelector<HTMLElement>('[data-overlay-content]')!;
       region.focus();
-      await userEvent.keyboard('{Home}');
-      await expect.poll(() => surface.scrollTop).toBe(0);
+      const next = (type: string): Promise<unknown> =>
+        new Promise((done) => surface.addEventListener(type, done, { once: true }));
+      // The key is held until the scroll starts and the scroll is waited out. A key released at
+      // once, or pressed again meanwhile, can leave WebKit's animated scroll with little or no
+      // movement.
+      const press = async (key: 'ArrowDown' | 'End' | 'Home'): Promise<void> => {
+        const started = next('scroll');
+        const ended = next('scrollend');
+        await userEvent.keyboard(`{${key}>}`);
+        await started;
+        await userEvent.keyboard(`{/${key}}`);
+        await ended;
+      };
+      await press('End');
+      await press('Home');
+      expect(surface.scrollTop).toBe(0);
       await expect.poll(() => endShown(surface.querySelector('h2')!, surface)).toBe(true);
       const descriptionEnd = surface.querySelector('[data-overlay-description]')!;
-      // Engines animate the scroll, so the key is pressed until the text is on screen.
-      const pressDown = async (): Promise<boolean> => {
-        await userEvent.keyboard('{ArrowDown}');
-        return endShown(descriptionEnd, surface);
-      };
-      await expect.poll(pressDown, { timeout: 5000 }).toBe(true);
-      const body = surface.querySelector('[data-dialog-message]')!;
-      const pressEnd = async (): Promise<boolean> => {
-        await userEvent.keyboard('{End}');
-        return endShown(body, surface);
-      };
-      await expect.poll(pressEnd, { timeout: 5000 }).toBe(true);
+      while (!endShown(descriptionEnd, surface)) {
+        expect(surface.scrollTop).toBeLessThan(surface.scrollHeight - surface.clientHeight);
+        await press('ArrowDown');
+      }
+      await press('End');
+      expect(endShown(surface.querySelector('[data-dialog-message]')!, surface)).toBe(true);
     }
   );
 

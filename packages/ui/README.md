@@ -2058,6 +2058,10 @@ the page the user chose, sets its `page` and then fires `page-change`. A `page` 
 applies, so write the previous one to stay there. The element updates its nodes in place, so focus
 stays where it was. A property assigned before the tag is defined is applied when it is.
 
+The page the user chose is announced politely, as "Page 3 of 8", in the words of `compactPageLabel`,
+since focus stays on the button. A page you set from code is not. Set `silent` when your application
+announces the change itself.
+
 | Element              | Attributes                                                                                                      | Properties only                                                                                      | Events                                                             |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `sb-app-shell`       |                                                                                                                 |                                                                                                      |                                                                    |
@@ -2071,7 +2075,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-empty-state`     | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                                                   |                                                                    |
 | `sb-error-state`     | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
 | `sb-item`            | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                                                 |                                                                    |
-| `sb-pagination`      | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                                                      | `page-change`, detail `{ page }`                                   |
+| `sb-pagination`      | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                | `pageLabel`, `compactPageLabel`                                                                      | `page-change`, detail `{ page }`                                   |
 | `sb-progress`        | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                                                      |                                                                    |
 | `sb-reject-notice`   |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                 |                                                                    |
 | `sb-side-nav`        |                                                                                                                 |                                                                                                      |                                                                    |
@@ -2112,8 +2116,10 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 
 ## Headings in `emptyState` and `item`
 
-`emptyState` renders its `heading` as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
-follow the page outline without skipping a level. `item` renders no heading of its own. Its `heading`
+`emptyState` renders its `heading` at the `headingLevel` you pass (`2` to `6`). The level is required,
+because only the caller knows the outline around it: under a page's `<h1>` it is `2`. On
+`<sb-empty-state>` the `heading-level` attribute defaults to `3`, so that markup without it still shows
+its message; set it wherever `3` would skip a level. `item` renders no heading of its own. Its `heading`
 and `description` take text, a template or a DOM element, as `emptyState`'s do: text renders as a
 plain title line or a muted paragraph, and a template or element carries your own heading at whatever
 level the outline needs.

@@ -559,9 +559,9 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   },
   'sb-empty-state': shown(
     defineEmptyState,
-    text('h3'),
-    [{ heading: 'No members' }, 'No members'],
-    [{ heading: 'No matches' }, 'No matches']
+    text('h2'),
+    [{ heading: 'No members', headingLevel: 2 }, 'No members'],
+    [{ heading: 'No matches', headingLevel: 2 }, 'No matches']
   ),
   'sb-error-state': {
     define: defineErrorState,

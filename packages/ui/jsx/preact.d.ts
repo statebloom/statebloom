@@ -494,7 +494,7 @@ export interface PreactUiElements {
       'heading'?: HTMLElementTagNameMap['sb-empty-state']['heading'] | undefined;
       /** A sentence under the title. The property also takes a template or a DOM element. */
       'description'?: HTMLElementTagNameMap['sb-empty-state']['description'] | undefined;
-      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. */
+      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it. */
       'headingLevel'?: HTMLElementTagNameMap['sb-empty-state']['headingLevel'] | undefined;
       /** `lg` (icon, heading and body) or `sm` (one compact line). */
       'size'?: HTMLElementTagNameMap['sb-empty-state']['size'] | undefined;
@@ -508,7 +508,7 @@ export interface PreactUiElements {
       'rootClass'?: HTMLElementTagNameMap['sb-empty-state']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
       'testId'?: HTMLElementTagNameMap['sb-empty-state']['testId'] | undefined;
-      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. */
+      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it. */
       'heading-level'?: number | undefined;
       /** Classes for the root the element renders. */
       'root-class'?: string | undefined;
@@ -820,6 +820,8 @@ export interface PreactUiElements {
       'siblingCount'?: HTMLElementTagNameMap['sb-pagination']['siblingCount'] | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'label'?: HTMLElementTagNameMap['sb-pagination']['label'] | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'silent'?: HTMLElementTagNameMap['sb-pagination']['silent'] | undefined;
       /** Accessible label for a page button. Default: the `page` message, "Page 3"; the current page carries `aria-current="page"` rather than restating "current" in the label text. */
       'pageLabel'?: HTMLElementTagNameMap['sb-pagination']['pageLabel'] | undefined;
       /** Compact current-page context shown in place of the numbered page range at narrow container widths: plain text with no interactive control, so its wording supplies context rather than an action. Default: the `compactPage` message, "Page 3 of 12". */

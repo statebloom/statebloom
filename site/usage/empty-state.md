@@ -1,5 +1,5 @@
 ```html
-<sb-empty-state heading="No members yet" description="Invite someone to start."></sb-empty-state>
+<sb-empty-state heading="No members yet" heading-level="2" description="Invite someone to start."></sb-empty-state>
 ```
 
 ```ts

@@ -275,7 +275,7 @@
       "events": ["input", "change"]
     },
     "sb-pagination": {
-      "attributes": ["page", "page-count", "sibling-count", "label"],
+      "attributes": ["page", "page-count", "sibling-count", "label", "silent"],
       "properties": ["pageLabel", "compactPageLabel"],
       "events": ["page-change"]
     },
