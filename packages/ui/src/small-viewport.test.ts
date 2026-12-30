@@ -397,19 +397,28 @@ describe('a dialog header longer than the screen', () => {
       await expect.poll(() => insideViewport(surface)).toBe(true);
       const region = surface.querySelector<HTMLElement>('[data-dialog-content]')!;
       region.focus();
-      const next = (type: string): Promise<unknown> =>
-        new Promise((done) => surface.addEventListener(type, done, { once: true }));
-      // The key is held until the scroll starts and the scroll is waited out. A key released at
-      // once, or pressed again meanwhile, can leave WebKit's animated scroll with little or no
-      // movement.
-      const press = async (key: 'ArrowDown' | 'End' | 'Home'): Promise<void> => {
-        const started = next('scroll');
-        const ended = next('scrollend');
-        await userEvent.keyboard(`{${key}>}`);
-        await started;
-        await userEvent.keyboard(`{/${key}}`);
-        await ended;
+      /** Resolves once the surface has kept its position for ten frames. */
+      const still = async (): Promise<void> => {
+        let last = surface.scrollTop;
+        for (let frames = 0; frames < 10; frames += 1) {
+          await new Promise(requestAnimationFrame);
+          if (surface.scrollTop === last) continue;
+          last = surface.scrollTop;
+          frames = -1;
+        }
       };
+      // The key is held until the surface moves and the scroll is waited out. A key released at
+      // once, or pressed again meanwhile, can leave WebKit's animated scroll with little or no
+      // movement. The position is read, since a `scroll` or `scrollend` event may still be due from
+      // the scroll before: `focus()` above also scrolls.
+      const press = async (key: 'ArrowDown' | 'End' | 'Home'): Promise<void> => {
+        const before = surface.scrollTop;
+        await userEvent.keyboard(`{${key}>}`);
+        await expect.poll(() => surface.scrollTop).not.toBe(before);
+        await userEvent.keyboard(`{/${key}}`);
+        await still();
+      };
+      await still();
       await press('End');
       await press('Home');
       expect(surface.scrollTop).toBe(0);
