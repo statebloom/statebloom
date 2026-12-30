@@ -7,13 +7,18 @@ import type { ProjectionDelta } from '@statebloom/boundaries';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StoreHandle, WorkerLike } from './client.js';
 import { createQueryBuilder } from './client-db.js';
+import { ClientSchemaError } from './client-schema-error.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { ServerResult } from './intent/machine.js';
 import { runStoreCore } from './run-store-core.js';
 import { createOptimisticStore } from './optimistic-store.js';
 import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { OptimisticProjection } from './projection/optimistic.js';
-import type { ProjectionDefinition } from './projection/registry.js';
+import type {
+  CoordinatorProjectionDefinition,
+  ProjectionDefinition,
+  RegisteredProjection,
+} from './projection/registry.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { createStoreCore } from './store-core.js';
 
@@ -159,7 +164,13 @@ const write = (change: Partial<NoteValue>, id = 1, entityTable: Table = 'notes')
 });
 
 /** A page over a store core in this process, whose messages are copied. */
-async function openPage() {
+async function openPage({
+  declared = [noteRows, titleRows],
+  projections = [notesProjection, titlesProjection, plainProjection],
+}: {
+  declared?: ReadonlyArray<OptimisticProjection<unknown>>;
+  projections?: ReadonlyArray<RegisteredProjection<never, unknown>>;
+} = {}) {
   const engine = await openEngine();
   const verdicts: ServerResult<NoteValue>[] = [];
   /** What the page posts while its worker is blocked. */
@@ -176,7 +187,7 @@ async function openPage() {
   const handle = runStoreCore(
     createStoreCore<NoteValue, Table>({
       openEngine: async () => engine,
-      projections: [notesProjection, titlesProjection, plainProjection],
+      projections,
       schema: SCHEMA,
       submit: () => ({
         submit: () => {
@@ -206,7 +217,7 @@ async function openPage() {
   );
   let tick = (): void => {};
   const store = await createOptimisticStore<Table>({
-    optimistic: [noteRows, titleRows],
+    optimistic: declared,
     schedule: (flush) => setTimeout(flush, 0),
     userId: 'user-a',
     watchdog: {
@@ -218,6 +229,9 @@ async function openPage() {
     },
     worker,
     workspaceId: WS,
+  }).catch(async (error: unknown) => {
+    await engine.close();
+    throw error;
   });
   closing.push(() => store.dispose());
   return {
@@ -517,6 +531,55 @@ describe('a write the worker has not answered', () => {
     await notes.agrees();
     expect(notes.seen).toEqual(['one', 'mine']);
     expect(error).toHaveBeenCalled();
+  });
+});
+
+describe('a page and a worker that disagree about a projection', () => {
+  const { optimistic: _optimistic, ...unspread } = notesProjection;
+  const list: CoordinatorProjectionDefinition<never, unknown> = {
+    kind: 'coordinator',
+    name: 'list',
+    project: () => ({ count: 0, rows: [], start: 0 }),
+    rowEq: isEqual,
+  };
+  const about = (name: string, table: string): OptimisticProjection<NoteRow, NoteValue> => ({
+    name,
+    optimistic: { ...noteRows.optimistic, table },
+  });
+
+  it.each([
+    [
+      'the worker did not spread it, and is not re-run for its table',
+      noteRows,
+      { ...unspread, tables: ['labels'] },
+      /projection notes .*without `optimistic`/,
+    ],
+    ['the worker has no such name', about('notez', 'notes'), notesProjection, /notez .*no proj/],
+    ['another table', about('notes', 'labels'), notesProjection, /labels, .*for the table notes/],
+    ['an unknown table', about('notes', 'note'), notesProjection, /table note, .*table notes/],
+    ['it is a coordinator projection', about('list', 'notes'), list, /list .*without `optimistic`/],
+  ] as const)('fails the boot: %s', async (_name, declared, projection, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error: unknown = await openPage({
+      declared: [declared],
+      projections: [projection],
+    }).catch((e) => e);
+    expect(error).toBeInstanceOf(ClientSchemaError);
+    expect(error).toMatchObject({ message: expect.stringMatching(message) });
+  });
+
+  it('is refused on the page for a name it declares twice, and ends the worker', async () => {
+    const worker = { onmessage: null, postMessage: vi.fn(), terminate: vi.fn() };
+    const boot = createOptimisticStore<Table>({
+      optimistic: [noteRows, titleRows, about('notes', 'labels')],
+      userId: 'user-a',
+      worker,
+      workspaceId: WS,
+    });
+    await expect(boot).rejects.toThrow('the projection notes twice');
+    await expect(boot).rejects.toBeInstanceOf(ClientSchemaError);
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalled();
   });
 });
 

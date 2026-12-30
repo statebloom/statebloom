@@ -10,6 +10,7 @@ import type {
 } from './revoke-delete.js';
 import type { EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
+import type { StoreRequest } from './protocol.js';
 import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
 import { LIBRARY_TABLES } from './store-tables.js';
 import type { BaseTableSinkEntry } from './sync/base-table-sink.js';
@@ -208,11 +209,13 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
 /**
  * Throws `ClientSchemaError` when a projection declares a table the store does not have, since it would
  * never be re-run for the table it meant, or has an `optimistic` table whose writes it is not re-run for,
- * since the page would go on applying them.
+ * since the page would go on applying them. So it does when `declared`, what the page is optimistic about,
+ * is not what the projections say.
  */
 export function checkProjectionTables(
   schema: ClientSchema,
-  projections: ReadonlyArray<RegisteredProjection<never, unknown>>
+  projections: ReadonlyArray<RegisteredProjection<never, unknown>>,
+  declared: Extract<StoreRequest, { kind: 'boot' }>['optimistic'] = []
 ): void {
   const known = new Set([...definedTables(schema), ...LIBRARY_TABLES]);
   for (const projection of projections) {
@@ -233,5 +236,20 @@ export function checkProjectionTables(
         `[store] the projection ${name} reads ${unknown.join(', ')}, which the schema does not define`
       );
     }
+  }
+  for (const { name, table } of declared) {
+    const projection = projections.find((it) => it.name === name);
+    const own = projection?.kind === 'coordinator' ? undefined : projection?.optimistic?.table;
+    if (own === table) continue;
+    const found =
+      projection === undefined
+        ? 'has no projection of that name'
+        : own === undefined
+          ? 'has that projection without `optimistic`'
+          : `has it for the table ${own}`;
+    throw new ClientSchemaError(
+      `[store] the page is optimistic about the projection ${name} and the table ${table}, but the ` +
+        `store core ${found}: give both the same object`
+    );
   }
 }

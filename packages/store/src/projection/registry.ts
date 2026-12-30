@@ -29,8 +29,8 @@ export interface ProjectionDefinition<Params, Row> {
   /**
    * What the page does with its own writes until this worker answers, when the definition spreads the
    * `OptimisticProjection` the page gives `createOptimisticStore`. The worker does not call it.
-   * `createStoreCore` checks at boot that its table takes writes and is one of `tables`: the page would
-   * otherwise never learn that the rows contain a write.
+   * `createStoreCore` checks at boot that its table takes writes and is one of `tables`, and that the page
+   * declares no other: the page would otherwise never learn that the rows contain a write.
    */
   readonly optimistic?: OptimisticRows<Row>;
   /**

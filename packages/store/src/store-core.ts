@@ -305,7 +305,7 @@ function buildCore<V extends object, Table extends string>(
     hasBooted = true;
     const { projections, schema } = options;
     const tables = compileTables(schema, options.tables);
-    checkProjectionTables(schema, projections);
+    checkProjectionTables(schema, projections, req.optimistic);
     const registry = createProjectionRegistry();
     for (const projection of projections) registry.register(projection);
 

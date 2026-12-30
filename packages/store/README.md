@@ -447,8 +447,10 @@ const store = await createOptimisticStore<keyof typeof schema.entities>({
 ```
 
 Spread the same object into the worker's `ProjectionDefinition`, `{ ...noteRows, tables, query, rowEq }`.
-The boot then fails with `ClientSchemaError` when `table` is missing from the schema's `entities` or from the
-projection's `tables`.
+The boot fails with `ClientSchemaError` when `table` is missing from the schema's `entities` or from the
+projection's `tables`. It also fails when the page's object does not match the worker's: the worker has no
+projection of that `name`, has it without `optimistic`, or has it for another `table`. A name that the page
+lists twice is refused too. A write the server refused could otherwise stay on the page.
 
 - **`table` and `key`** say which writes a row takes: those with this `entityTable`, whose `entityId` is
   the key of the row. A write to another table with an equal id leaves it alone. Two spellings of one UUID
@@ -621,7 +623,9 @@ A core that cannot do two things at once can queue its requests itself, in the o
 
 A page made with `createOptimisticStore` goes on applying a write until a `delta` names it in `writes`. Send
 one to each open subscription whose query reads the write, after the query has run, and without a `delta`
-field when the window is the same. `expectStoreCore` checks that the write it makes is named.
+field when the window is the same. `expectStoreCore` checks that the write it makes is named. The `boot` of
+such a page lists its projections in `optimistic`, each with its `name` and `table`. Reject the boot with a
+`ClientSchemaError` when a projection of yours does not match.
 
 A core of your own also compares the `userId` and `workspaceId` of `setAuth` with those its `boot` named.
 When one differs it keeps the credentials it had and reports the error (see "Users and sign-out").

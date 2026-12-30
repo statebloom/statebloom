@@ -261,6 +261,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     </li>
     <li>
       Keep the declaration in a module that imports types only, and spread it into the worker's projection.
+      The boot fails with <code>ClientSchemaError</code> when the page's declaration and the worker's differ.
       A page that uses <code>createSyncedStore</code> loads none of this. The package README has the details, in
       "Show a write in the same frame".
     </li>

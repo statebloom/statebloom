@@ -24,6 +24,7 @@ import {
   type StoreOptions,
   type WorkerLike,
 } from './client.js';
+import { ClientSchemaError } from './client-schema-error.js';
 import { idKey } from './id-key.js';
 import { jsonChange } from './intent/json-change.js';
 import type { OptimisticProjection } from './projection/optimistic.js';
@@ -229,6 +230,11 @@ function overlay(
           postWrite(message, write);
           return;
         }
+      } else if (message.kind === 'boot') {
+        // The functions stay here: the worker checks the names and the tables against its own.
+        const optimistic = projections.map(({ name, optimistic: { table } }) => ({ name, table }));
+        worker.postMessage({ ...message, optimistic });
+        return;
       } else if (message.kind === 'subscribe') {
         const projection = declared.get(message.projection);
         if (projection !== undefined) {
@@ -286,12 +292,20 @@ function overlay(
  * or deletes does so when the worker answers, which does not wait for the server. Projections not in
  * `optimistic` behave as with `createSyncedStore`.
  *
- * The store core has to name the writes a `delta` contains, as `createStoreCore` does.
+ * The store core has to name the writes a `delta` contains, as `createStoreCore` does. Rejects with
+ * `ClientSchemaError` when `optimistic` has a name twice, or when the worker's projection of a name is
+ * missing, has no `optimistic` or has it for another table: a refused write could otherwise stay on the page.
  */
 export async function createOptimisticStore<Table extends string = never>(
   options: OptimisticStoreOptions
 ): Promise<StoreHandle<Table>> {
   const { optimistic, worker, ...rest } = options;
+  const names = optimistic.map((it) => it.name);
+  const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  if (repeated !== undefined) {
+    worker.terminate(); // as for any boot that fails
+    throw new ClientSchemaError(`[store] \`optimistic\` has the projection ${repeated} twice`);
+  }
   const { forget, ...between } = overlay(worker, optimistic, options.schedule ?? nextFrame);
   const store = await createSyncedStore<Table>({ ...rest, ...between });
   return {
