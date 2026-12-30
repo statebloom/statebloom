@@ -513,7 +513,7 @@ export const COMPONENT_MAP = {
         'virtualList',
         'VirtualListOptions',
         'VirtualList',
-        'Column',
+        'VirtualListColumn',
         'GridKeymap',
         'SelectionChangeDetail',
         'SelectedRange',
