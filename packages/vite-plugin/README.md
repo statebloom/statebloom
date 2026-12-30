@@ -96,6 +96,10 @@ The dev server answers `GET /__statebloom/snapshot` with what `devSnapshot()` of
 that is open in a browser: the renders with their causes, the signal graph and the intent logs
 ([fields](https://docs.statebloom.dev/agent-tools/#snapshot)). The `dev_snapshot` tool of `@statebloom/mcp` reads it.
 
+It answers this computer only: with `vite --host`, a request from another address gets a 403. So does one that reaches a
+dev server in a container through a published port, since its peer is the container network's address. Ask from inside
+the container there. A proxy or a tunnel that runs on this computer passes its requests on as local ones.
+
 ```bash
 curl "http://localhost:5173/__statebloom/snapshot?signal=count"
 ```

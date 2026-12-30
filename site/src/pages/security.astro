@@ -431,6 +431,12 @@ const value = policyHeader({
       production", "installs on a page with no `process` global").
     </li>
     <li>
+      The dev server of <code>@statebloom/vite-plugin</code> serves the snapshot of an open page to this
+      computer only
+      (<a href={at('vite-plugin/src/dev-snapshot-endpoint.test.ts')}><code>dev-snapshot-endpoint.test.ts</code></a>,
+      suite "the peers of the snapshot endpoint").
+    </li>
+    <li>
       <code>store.inspect()</code> answers in production too: nothing in it asks which build it is in
       (<a href={at('store/src/inspect.ts')}><code>inspect.ts</code></a>). Its snapshot replaces
       strings, most numbers, entity ids, audit labels and other ids with tags
