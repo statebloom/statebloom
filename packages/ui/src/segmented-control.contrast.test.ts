@@ -41,7 +41,7 @@ afterEach(() => document.body.replaceChildren());
 function mount(theme: string): { segments: HTMLElement[]; track: HTMLElement } {
   const host = document.createElement('div');
   host.dataset.theme = theme;
-  host.innerHTML = `<sb-toggle-group aria-label="Range" class="${segmentedControlClass()}" type="single" value="week">
+  host.innerHTML = `<sb-toggle-group aria-label="Range" class="${segmentedControlClass()}" value="week">
     ${['day', 'week', 'month'].map((value) => `<sb-toggle class="${segmentedItemClass()}" value="${value}">${value}</sb-toggle>`).join('')}
   </sb-toggle-group>`;
   document.body.append(host);

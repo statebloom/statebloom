@@ -234,7 +234,7 @@ describe.runIf(server.browser === 'chromium')('in forced colors', () => {
     expect(footer.borderTopColor).not.toBe(getComputedStyle(surface).backgroundColor);
   });
 
-  it.each(['info', 'warning', 'destructive'] as const)(
+  it.each(['info', 'warning', 'danger'] as const)(
     'underlines the text of a card with the tone %s, and no control in its footer',
     async (tone) => {
       await cdp().send('Emulation.setEmulatedMedia', {

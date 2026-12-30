@@ -50,7 +50,7 @@ export const buttonDeclaration = /* @__PURE__ */ declareElement({
     /** Visual weight. */
     variant: { type: ['primary', 'outline', 'ghost', 'subtle'], default: 'primary' },
     /** Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset. */
-    tone: { type: ['accent', 'neutral', 'info', 'success', 'warning', 'destructive'] },
+    tone: { type: ['accent', 'neutral', 'info', 'success', 'warning', 'danger'] },
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
     /** The native `type`. */
     type: { type: ['button', 'submit', 'reset'], default: 'button' },
@@ -199,7 +199,7 @@ const filledForcedColors =
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
 // (`--color-{tone}-strong`/`--color-{tone}-strong-hover`/`--color-{tone}-contrast`), sourced from the
 // tonal ramp's step-9/step-10 solids and bridged per theme by the alias layer, so `primary` is a real
-// filled button for all six tones (`destructive` uses `--color-destructive`). `outline`/`ghost`/
+// filled button for all six tones (`danger` uses `--color-danger`). `outline`/`ghost`/
 // `subtle` stay on each tone's `-soft*` family for every tone: those are deliberately tinted,
 // lower-emphasis variants. `neutral`'s non-primary variants use the plain surface/border/text-fg
 // tokens rather than `neutral-soft*`: a plain-surface secondary/ghost/subtle button is the correct
@@ -279,15 +279,15 @@ const buttonTones: Record<ButtonTone, Record<ButtonVariant, string>> = {
     subtle:
       'sb:border sb:border-border-control sb:bg-warning-soft sb:text-warning-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
-  destructive: {
+  danger: {
     primary:
-      'sb:border-0 sb:bg-destructive sb:text-destructive-contrast sb:hover:bg-destructive-hover sb:active:bg-destructive-hover',
+      'sb:border-0 sb:bg-danger sb:text-danger-contrast sb:hover:bg-danger-hover sb:active:bg-danger-hover',
     outline:
-      'sb:border sb:border-destructive-soft-border sb:bg-transparent sb:text-destructive-soft-text sb:hover:bg-destructive-soft sb:active:bg-destructive-soft',
+      'sb:border sb:border-danger-soft-border sb:bg-transparent sb:text-danger-soft-text sb:hover:bg-danger-soft sb:active:bg-danger-soft',
     ghost:
-      'sb:border-0 sb:bg-transparent sb:text-destructive-soft-text sb:hover:bg-destructive-soft sb:active:bg-destructive-soft',
+      'sb:border-0 sb:bg-transparent sb:text-danger-soft-text sb:hover:bg-danger-soft sb:active:bg-danger-soft',
     subtle:
-      'sb:border sb:border-border-control sb:bg-destructive-soft sb:text-destructive-soft-text sb:hover:bg-surface sb:active:bg-surface',
+      'sb:border sb:border-border-control sb:bg-danger-soft sb:text-danger-soft-text sb:hover:bg-surface sb:active:bg-surface',
   },
 };
 
@@ -355,7 +355,7 @@ const blockLoadingActivation = (event: Event): void => {
  *
  * ```ts
  * button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
- * button({ variant: 'ghost', tone: 'destructive', onClick: del }, icon, 'Delete');
+ * button({ variant: 'ghost', tone: 'danger', onClick: del }, icon, 'Delete');
  * ```
  */
 export function button(options: ButtonOptions = {}, ...children: unknown[]): TemplateResult {

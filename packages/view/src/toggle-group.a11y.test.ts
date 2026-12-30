@@ -58,9 +58,9 @@ interface MountedGroup {
 
 interface MountGroupOptions {
   disabled?: boolean;
+  multiple?: '';
   options?: ReadonlyArray<{ disabled?: boolean; label: string; value: string }>;
   orientation?: 'horizontal' | 'vertical';
-  type?: 'multiple' | 'single';
   value?: string;
 }
 
@@ -73,7 +73,7 @@ const DEFAULT_OPTIONS: ReadonlyArray<{ disabled?: boolean; label: string; value:
 function mountGroup(options: MountGroupOptions = {}): MountedGroup {
   const opts = options.options ?? DEFAULT_OPTIONS;
   const el = document.createElement('sb-toggle-group') as ToggleGroupElement;
-  el.setAttribute('type', options.type ?? 'single');
+  if (options.multiple !== undefined) el.setAttribute('multiple', '');
   if (options.value !== undefined) el.setAttribute('value', options.value);
   if (options.orientation !== undefined) el.setAttribute('orientation', options.orientation);
   if (options.disabled) el.setAttribute('disabled', '');
@@ -168,7 +168,7 @@ describe('ToggleGroup — parts + context wiring', () => {
     // attribute is present that a per-attribute assertion would miss.
     const { el } = mountGroup();
     expect(renderSnapshot(el).text()).toMatchInlineSnapshot(`
-      "<sb-toggle-group aria-orientation="horizontal" data-aria-defaults="role,toolbar;aria-orientation,horizontal" role="toolbar" type="single">
+      "<sb-toggle-group aria-orientation="horizontal" data-aria-defaults="role,toolbar;aria-orientation,horizontal" role="toolbar">
         <sb-toggle aria-disabled="false" aria-pressed="false" data-aria-defaults="role,button;aria-disabled,false" data-toggle-item="" role="button" tabindex="0" value="left">
           "Left"
         <sb-toggle aria-disabled="false" aria-pressed="false" data-aria-defaults="role,button;aria-disabled,false" data-toggle-item="" role="button" tabindex="-1" value="center">
@@ -225,7 +225,7 @@ describe('ToggleGroup — toolbar semantics', () => {
   });
 });
 
-describe('ToggleGroup — type="single" (deselectable)', () => {
+describe('ToggleGroup — one at a time (deselectable)', () => {
   it('pressing one presses it and unpresses the others', () => {
     const { toggles, el } = mountGroup();
     toggles[0]!.click();
@@ -255,9 +255,9 @@ describe('ToggleGroup — type="single" (deselectable)', () => {
   });
 });
 
-describe('ToggleGroup — type="multiple"', () => {
+describe('ToggleGroup — multiple', () => {
   it('toggles are independent — multiple can be pressed at once', () => {
-    const { toggles, el } = mountGroup({ type: 'multiple' });
+    const { toggles, el } = mountGroup({ multiple: '' });
     toggles[0]!.click();
     toggles[2]!.click();
     expect(el.values).toEqual(['left', 'right']);
@@ -267,7 +267,7 @@ describe('ToggleGroup — type="multiple"', () => {
   });
 
   it('clicking a pressed toggle un-presses just that one', () => {
-    const { toggles, el } = mountGroup({ type: 'multiple' });
+    const { toggles, el } = mountGroup({ multiple: '' });
     toggles[0]!.click();
     toggles[1]!.click();
     toggles[0]!.click();
@@ -275,7 +275,7 @@ describe('ToggleGroup — type="multiple"', () => {
   });
 
   it('emits change with the full pressed array', () => {
-    const { toggles, changes } = mountGroup({ type: 'multiple' });
+    const { toggles, changes } = mountGroup({ multiple: '' });
     toggles[0]!.click();
     toggles[1]!.click();
     expect(changes).toEqual([
@@ -433,7 +433,7 @@ describe('ToggleGroup — roving tabindex', () => {
   });
 
   it('multiple mode keeps the Tab stop on the first pressed toggle in DOM order', () => {
-    const { el, toggles } = mountGroup({ type: 'multiple' });
+    const { el, toggles } = mountGroup({ multiple: '' });
     toggles[2]!.click();
     toggles[1]!.click();
     expect(tabindexes(el)).toEqual(['-1', '0', '-1']);
@@ -452,7 +452,6 @@ describe('ToggleGroup — roving tabindex', () => {
 
   it('toggles registering one at a time end with the Tab stop on the pressed toggle', () => {
     const el = document.createElement('sb-toggle-group');
-    el.setAttribute('type', 'single');
     el.setAttribute('value', 'c');
     document.body.append(el);
     for (const value of ['a', 'b', 'c']) {
@@ -522,7 +521,7 @@ describe('ToggleGroup — arrow keys move focus only (APG toolbar, not RadioGrou
   });
 
   it('a held Enter or Space toggles once: auto-repeat keydowns are swallowed', () => {
-    const { changes, toggles } = mountGroup({ type: 'multiple' });
+    const { changes, toggles } = mountGroup({ multiple: '' });
     for (const k of ['Enter', ' ']) {
       changes.length = 0;
       key(toggles[1]!, k);
@@ -709,8 +708,8 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
     Array.from(root.querySelectorAll('sb-toggle')).map((t) => t.getAttribute('aria-pressed') ?? '');
 
   it.each([
-    ['value before type', 'value="a,b" type="multiple"'],
-    ['type before value', 'type="multiple" value="a,b"'],
+    ['value before multiple', 'value="a,b" multiple'],
+    ['multiple before value', 'multiple value="a,b"'],
   ])(
     'already-registered construction from parsed markup presses both items: %s ',
     (_label, attrs) => {
@@ -722,8 +721,8 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
   );
 
   it.each([
-    ['value before type', 'value="a,b" type="multiple"'],
-    ['type before value', 'type="multiple" value="a,b"'],
+    ['value before multiple', 'value="a,b" multiple'],
+    ['multiple before value', 'multiple value="a,b"'],
   ])('upgrade of pre-existing (inert) markup presses both items: %s ', (_label, attrs) => {
     // Template content lives in an inert document with no registry: the elements upgrade only when
     // adopted into the live document, with attribute callbacks replayed in authored order.
@@ -739,7 +738,7 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
     document.body.innerHTML = MARKUP('');
     const el = document.body.querySelector('sb-toggle-group') as ToggleGroupElement;
     el.setAttribute('value', 'a,b');
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(pressedOf(el)).toEqual(['true', 'true']);
     expect(el.values).toEqual(['a', 'b']);
   });
@@ -747,7 +746,7 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
   it('setting `value` before `type` on a detached element, then connecting, presses both items', () => {
     const el = document.createElement('sb-toggle-group') as ToggleGroupElement;
     el.setAttribute('value', 'a,b');
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     for (const v of ['a', 'b']) {
       const toggle = document.createElement('sb-toggle');
       toggle.setAttribute('value', v);
@@ -764,7 +763,7 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
     expect(pressedOf(el)).toEqual(['false', 'false']);
     el.setAttribute('value', '');
     expect(el.values).toEqual([]);
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual([]);
   });
 
@@ -773,16 +772,16 @@ describe('ToggleGroup — attribute order never changes the authored mode/value 
     const el = document.body.querySelector('sb-toggle-group') as ToggleGroupElement;
     const changes: unknown[] = [];
     el.addEventListener('change', (event) => changes.push(event));
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual(['a', 'b']);
     expect(changes).toEqual([]);
     // User press replaces the attribute-derived set; a later mode flip must leave it alone.
     (el.querySelectorAll('sb-toggle')[0] as HTMLElement).click();
     expect(el.values).toEqual(['b']);
     expect(changes).toHaveLength(1);
-    el.setAttribute('type', 'multiple');
-    el.removeAttribute('type');
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
+    el.removeAttribute('multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual(['b']);
     expect(changes).toHaveLength(1);
   });

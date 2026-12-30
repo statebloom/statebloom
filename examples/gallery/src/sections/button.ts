@@ -25,7 +25,7 @@ const TONES: ReadonlyArray<[ButtonTone, string]> = [
   ['info', 'Info'],
   ['success', 'Success'],
   ['warning', 'Warning'],
-  ['destructive', 'Destructive'],
+  ['danger', 'Danger'],
 ];
 
 export const section: GallerySection = {

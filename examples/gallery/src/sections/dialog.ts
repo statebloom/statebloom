@@ -61,7 +61,7 @@ export const section: GallerySection = {
           { label: 'Keep project', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Delete project',
-            tone: 'destructive',
+            tone: 'danger',
             onSelect: () => {
               deleted.set(true);
               handle.dispose();
@@ -108,7 +108,7 @@ export const section: GallerySection = {
             {
               attrs: { 'data-gallery-open': '' },
               onClick: openDelete,
-              tone: 'destructive',
+              tone: 'danger',
               variant: 'outline',
             },
             'Delete project…'

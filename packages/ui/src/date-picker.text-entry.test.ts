@@ -326,7 +326,7 @@ describe('date-picker typed entry — validity styling seam (ADR-0008)', () => {
     const { input } = mountEntry();
     const cls = input.className;
     expect(cls).toContain('sb:data-[invalid]:border-2');
-    expect(cls).toContain('sb:data-[invalid]:border-destructive');
+    expect(cls).toContain('sb:data-[invalid]:border-danger');
     expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
     expect(cls).not.toContain('aria-[invalid');
   });

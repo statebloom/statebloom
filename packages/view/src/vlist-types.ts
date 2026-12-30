@@ -159,14 +159,8 @@ export interface VirtualListOptions<Row> {
    * cursor row is marked as selected.
    */
   multiselectable?: boolean;
-  /**
-   * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
-   * editor, has focus; or a pointer press); the host opens its detail. A press activates on
-   * `pointerup`. A mouse press must be released over the row it went down on. A touch or pen tap
-   * must move at most 10 CSS px with no scroll of the list: a pan never activates. A press does
-   * nothing when a delta moved its row away, or took its data, before the release.
-   */
-  onActivate?: (rank: number, row: Row | null) => void;
+  /** Fired when the roving selection moves (arrows, pointer); the host tracks the cursor. */
+  onCursorChange?: (rank: number, row: Row | null) => void;
   /**
    * Fired when an inline cell edit is committed to a new value: with Enter, when the editor loses
    * focus, or when the user scrolls its row out of the rendered rows. The host maps it to a write-path
@@ -174,8 +168,14 @@ export interface VirtualListOptions<Row> {
    * unchanged, on cancel, or when a delta takes the row away.
    */
   onEditCommit?: (commit: EditCommit<Row>) => void;
-  /** Fired when the roving selection moves (arrows, pointer); the host tracks the cursor. */
-  onSelect?: (rank: number, row: Row | null) => void;
+  /**
+   * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
+   * editor, has focus; or a pointer press); the host opens its detail. A press activates on
+   * `pointerup`. A mouse press must be released over the row it went down on. A touch or pen tap
+   * must move at most 10 CSS px with no scroll of the list: a pan never activates. A press does
+   * nothing when a delta moved its row away, or took its data, before the release.
+   */
+  onRowActivate?: (rank: number, row: Row | null) => void;
   /**
    * Fired when the multi-selection changes (toggle/range/select-all/clear, or a delta that moves,
    * removes or reveals a selected row). This is the seam a bulk-action overlay consumes. The

@@ -188,12 +188,12 @@ function defaultDateRangePresets(
   ];
 }
 
-// `data-[invalid]:border-destructive` gives the invalid state its destructive border without a
+// `data-[invalid]:border-danger` gives the invalid state its danger border without a
 // conflicting plain `border-*` class: the trigger's own classes are one string, and without the
 // merge entry `cn` is a plain join, so two border-color utilities would race on source order. The
 // attribute variant's higher specificity wins
 // deterministically when `data-invalid` is present, and the base border applies otherwise.
-// `forced-colors:data-[invalid]:border-dashed`: `border-destructive` is color-only and collapses
+// `forced-colors:data-[invalid]:border-dashed`: `border-danger` is color-only and collapses
 // under forced colors (the same reasoning as `input.ts`'s `border-dashed`).
 // The variant keys off `data-invalid`, not `aria-invalid`. ADR-0008 §5 makes `data-invalid`
 // the one authored styling seam and keeps ARIA an accessibility-tree channel only. This is a
@@ -206,7 +206,7 @@ function defaultDateRangePresets(
 // flowed text: the formatted date, or for the range trigger a longer "Jun 20, 2026 – Jun 26, 2026"
 // string, which wraps to a second line at 320px with the text-spacing overrides.
 const triggerBase =
-  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:items-center sb:justify-between sb:gap-2 sb:rounded-control sb:border sb:border-border-control sb:data-[invalid]:border-destructive sb:forced-colors:data-[invalid]:border-dashed sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:items-center sb:justify-between sb:gap-2 sb:rounded-control sb:border sb:border-border-control sb:data-[invalid]:border-danger sb:forced-colors:data-[invalid]:border-dashed sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // `size`: the height of `control-size.ts`, and the padding and type size of `field-classes.ts`, so a date
 // picker lines up with the inputs beside it. The three maps apply to the trigger button, whose text can
 // wrap and keeps more block padding, to the text-entry `<input>` and to the icon-only trigger beside it.
@@ -238,7 +238,7 @@ const entryTriggerSizes: Record<DatePickerSize, string> = {
 // control beside it.
 //
 // `entryInputBase` matches `input.ts`'s shape,
-// and the invalid channels are `border-2 border-destructive` + `forced-colors:border-dashed` (a
+// and the invalid channels are `border-2 border-danger` + `forced-colors:border-dashed` (a
 // color-only distinction collapses under forced colors, `border-style` does not). It reaches them
 // through the same `data-[invalid]:` attribute variant as `triggerBase`, for the reason documented
 // there: this file's `cx` is a plain join, so two competing plain `border-*` utilities would race on
@@ -248,7 +248,7 @@ const entryTriggerSizes: Record<DatePickerSize, string> = {
 // content width, which would push the page past 320px (`pnpm check:gallery` fails a page that
 // scrolls horizontally at 320 CSS px in the light theme).
 const entryInputBase =
-  'sb:font-[family-name:inherit] sb:min-w-0 sb:flex-1 sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50 sb:data-[invalid]:border-2 sb:data-[invalid]:border-destructive sb:forced-colors:data-[invalid]:border-dashed';
+  'sb:font-[family-name:inherit] sb:min-w-0 sb:flex-1 sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50 sb:data-[invalid]:border-2 sb:data-[invalid]:border-danger sb:forced-colors:data-[invalid]:border-dashed';
 // A range endpoint's `<input>` sits inside a block-level wrapper carrying its own `<label>`,
 // not directly in the flex row, so `entryInputBase`'s `flex-1` has nothing to act on there — `w-full`
 // is what makes the field fill its wrapper. The `min-w-0` in the base is still load-bearing: it is
@@ -1459,7 +1459,7 @@ export class DatePickerElement
         message !== null
           ? html`${errorDescription(errorId, message)}
               <p
-                class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
+                class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
                 data-dp-error
                 role="alert"
               >
@@ -1539,7 +1539,7 @@ export class DatePickerElement
     const message = (id: string, field_: string, text: string): TemplateResult =>
       html`${errorDescription(id, text)}
         <p
-          class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
+          class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
           data-dp-error
           data-dp-error-field=${field_}
           role="alert"
@@ -1660,7 +1660,7 @@ export class DatePickerElement
           : this.errorMessage
             ? html`${errorDescription(errorId, this.errorMessage)}
                 <p
-                  class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text"
+                  class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
                   data-dp-error
                   role="alert"
                 >

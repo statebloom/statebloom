@@ -359,13 +359,14 @@ form and judges no name. Check the rest yourself, keyboard and focus in a real b
   cannot wait. Do not insert your own `aria-live` element together with its text: it is often not
   read.
 - **Text alternatives.** Every `<img>` has `alt`: what it conveys, or `alt=""` for decoration. `icon()`
-  is hidden from screen readers unless you pass `ariaLabel`; an icon-only button needs a name. A
+  is hidden from screen readers unless you pass `label`; an icon-only button needs a name. A
   chart or canvas has a text equivalent, video has captions and audio a transcript.
 
 ## Before you finish
 
 Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` prints its docs link. In a project made by `create-statebloom`, `npm run lint:fix` rewrites a bare signal read (SB201).
 
+- [ ] `template()` has no side effects (no signal write, DOM change, request or render count), and nothing depends on how often it runs. Today a change runs the whole function again; that is not promised.
 - [ ] Every export used was confirmed with `npx --no statebloom-help <export>` or the package's API reference.
 - [ ] Templates read signals by calling them, lists use `keyedRepeat`, and no template uses `key=`.
 - [ ] Every effect and listener added outside a template is cleaned up when its element disconnects.

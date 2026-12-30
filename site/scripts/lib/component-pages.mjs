@@ -240,7 +240,7 @@ export const COMPONENT_MAP = {
         'errorStateClass',
         'defineErrorState',
         'ErrorStateOptions',
-        'ErrorStateActionDetail',
+        'ErrorStateActionActivateDetail',
         'ErrorStateTestIds',
       ],
     },

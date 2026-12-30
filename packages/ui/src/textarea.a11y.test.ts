@@ -130,7 +130,7 @@ describe('TextareaElement a11y', () => {
         mount({ errorMessage: 'Description is required', invalid: true })
       ).getAttribute('class');
       const validCls = textareaOf(mount({ invalid: false })).getAttribute('class');
-      expect(invalidCls).toContain('sb:border-destructive');
+      expect(invalidCls).toContain('sb:border-danger');
       expect(invalidCls).toContain('sb:border-2');
       expect(invalidCls).toContain('sb:forced-colors:border-dashed');
       expect(validCls).not.toContain('sb:forced-colors:border-dashed');

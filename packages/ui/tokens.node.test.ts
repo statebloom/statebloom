@@ -19,11 +19,11 @@ const tokensJson = readFileSync(new URL('./tokens.json', import.meta.url), 'utf8
 const tokensCss = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 
 describe('tokens.css generation', () => {
-  it('names a group root from DTCG $root, so tools and tokens.css agree on `destructive`', () => {
+  it('names a group root from DTCG $root, so tools and tokens.css agree on `danger`', () => {
     const tokens = JSON.parse(tokensJson);
-    expect(Object.keys(tokens.destructive)).not.toContain('DEFAULT');
+    expect(Object.keys(tokens.danger)).not.toContain('DEFAULT');
     expect(flattenTokens(tokens)).toContainEqual(
-      expect.objectContaining({ path: 'destructive.$root', name: 'destructive' })
+      expect.objectContaining({ path: 'danger.$root', name: 'danger' })
     );
   });
 

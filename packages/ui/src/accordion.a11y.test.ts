@@ -70,8 +70,8 @@ const panelsOf = (root: HTMLElement): CompoundHostElement[] =>
 
 describe('accordion styling: roles, ARIA and custom states match the plain primitive', () => {
   it('a styled and a plain accordion expose the same attributes and states; only class differs', () => {
-    const styled = mount({ type: 'single', value: 'returns' });
-    const plain = mount({ type: 'single', value: 'returns' }, false);
+    const styled = mount({ value: 'returns' });
+    const plain = mount({ value: 'returns' }, false);
     const pairs = [
       [triggersOf(styled), triggersOf(plain)],
       [panelsOf(styled), panelsOf(plain)],
@@ -137,7 +137,7 @@ describe('accordion styling: behaviour is the primitive’s', () => {
   });
 
   it('single, collapsible: a click opens, a second click closes', () => {
-    const root = mount({ collapsible: '', type: 'single' });
+    const root = mount({ collapsible: '' });
     const first = triggersOf(root)[0]!;
     first.click();
     expect(root.value).toBe('shipping');
@@ -146,13 +146,13 @@ describe('accordion styling: behaviour is the primitive’s', () => {
   });
 
   it('single, not collapsible: clicking the open item keeps it open', () => {
-    const root = mount({ type: 'single', value: 'shipping' });
+    const root = mount({ value: 'shipping' });
     triggersOf(root)[0]!.click();
     expect(root.value).toBe('shipping');
   });
 
   it('multiple: items open independently', () => {
-    const root = mount({ type: 'multiple' });
+    const root = mount({ multiple: '' });
     const [first, second] = triggersOf(root);
     first!.click();
     second!.click();
@@ -160,7 +160,7 @@ describe('accordion styling: behaviour is the primitive’s', () => {
   });
 
   it('a disabled item rejects activation', () => {
-    const root = mount({ type: 'multiple' });
+    const root = mount({ multiple: '' });
     triggersOf(root)[2]!.click();
     expect(root.values).toEqual([]);
   });

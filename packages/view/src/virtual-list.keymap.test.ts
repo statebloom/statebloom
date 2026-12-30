@@ -296,9 +296,9 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
   ])(
     'takes no selection key and no modifier click %s, and still moves and activates',
     (_, opts) => {
-      const onActivate = vi.fn();
+      const onRowActivate = vi.fn();
       const onSelectionChange = vi.fn();
-      const list = mount({ ...opts, multiselectable: false, onActivate, onSelectionChange });
+      const list = mount({ ...opts, multiselectable: false, onRowActivate, onSelectionChange });
       list.selectIndex(1);
       for (const [k, init] of [
         ['x', {}],
@@ -323,18 +323,18 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
       expect(list.selectedRank).toBe(1);
       expect(list.selectedRanks).toEqual([]);
       expect(onSelectionChange).not.toHaveBeenCalled();
-      expect(onActivate).not.toHaveBeenCalled();
+      expect(onRowActivate).not.toHaveBeenCalled();
 
       down('ArrowDown');
       down('Enter');
-      expect(onActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
+      expect(onRowActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
     }
   );
 
   it('selects nothing from the keyboard of a user, who still reaches every row', async () => {
-    const onActivate = vi.fn();
+    const onRowActivate = vi.fn();
     const onSelectionChange = vi.fn();
-    const list = mount({ multiselectable: false, onActivate, onSelectionChange });
+    const list = mount({ multiselectable: false, onRowActivate, onSelectionChange });
     container.focus();
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
@@ -358,7 +358,7 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
       expect(list.selectedRank, keys).toBe(rank);
     }
     await userEvent.keyboard('{Enter}');
-    expect(onActivate).toHaveBeenCalledExactlyOnceWith(0, FIVE[0]);
+    expect(onRowActivate).toHaveBeenCalledExactlyOnceWith(0, FIVE[0]);
   });
 });
 

@@ -15,7 +15,7 @@ const EARLY: ReadonlyArray<readonly [tag: string, properties: object]> = [
   ['sb-combobox', { label: 'City', options: [] }],
   ['sb-command', { items: [], label: 'Actions' }],
   ['sb-dialog', { body: html`Body`, heading: 'Rename', open: true }],
-  ['sb-popover', { align: 'end' }],
+  ['sb-popover', { placement: 'bottom-end' }],
   ['sb-tooltip', { placement: 'bottom' }],
 ];
 
@@ -55,10 +55,10 @@ describe('properties assigned before the tag is defined', () => {
     expect(early.get('sb-dialog')).toMatchObject({ open: true });
   });
 
-  it('keep a popover alignment and a tooltip placement', () => {
-    expect(early.get('sb-popover')).toMatchObject({ align: 'end' });
+  it('keep a popover and a tooltip placement', () => {
+    expect(early.get('sb-popover')).toMatchObject({ placement: 'bottom-end' });
     expect(early.get('sb-tooltip')).toMatchObject({ placement: 'bottom' });
-    expect(document.createElement('sb-popover').align).toBe('center');
+    expect(document.createElement('sb-popover').placement).toBe('bottom');
     expect(document.createElement('sb-tooltip').placement).toBe('top');
   });
 });

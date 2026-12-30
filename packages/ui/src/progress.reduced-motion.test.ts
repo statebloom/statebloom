@@ -80,7 +80,7 @@ describe.skipIf(server.browser !== 'chromium')('indeterminate progress, reduced 
     ['info', '--sb-info-strong'],
     ['success', '--sb-success-strong'],
     ['warning', '--sb-warning-strong'],
-    ['destructive', '--sb-danger-strong'],
+    ['danger', '--sb-danger-strong'],
   ] as const)('tone %s paints %s, solid and striped', async (tone, token) => {
     const toned = tone === undefined ? {} : { tone };
     await emulate({ 'prefers-reduced-motion': 'no-preference' });

@@ -1,5 +1,5 @@
 ```html
-<sb-toggle-group aria-label="Text style" type="multiple">
+<sb-toggle-group aria-label="Text style" multiple>
   <sb-toggle value="bold">Bold</sb-toggle>
   <sb-toggle value="italic">Italic</sb-toggle>
 </sb-toggle-group>

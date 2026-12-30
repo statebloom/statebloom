@@ -33,15 +33,15 @@ export interface PreactViewElements {
   'sb-accordion': Tag<
     'sb-accordion',
     {
-      /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
-      'type'?: HTMLElementTagNameMap['sb-accordion']['type'] | undefined;
-      /** Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored in `type="multiple"`. */
+      /** Whether several items can be open at once, from the `multiple` boolean attribute or a write; not reflected. */
+      'multiple'?: HTMLElementTagNameMap['sb-accordion']['multiple'] | undefined;
+      /** Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored with `multiple`. */
       'collapsible'?: HTMLElementTagNameMap['sb-accordion']['collapsible'] | undefined;
       /** Whether every item is disabled: mirrors the `disabled` boolean attribute. */
       'disabled'?: HTMLElementTagNameMap['sb-accordion']['disabled'] | undefined;
-      /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use `values`. */
+      /** Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use `values`. */
       'value'?: HTMLElementTagNameMap['sb-accordion']['value'] | undefined;
-      /** Controlled open set — the `type="multiple"` analog of `value`. */
+      /** Controlled open set — the `multiple` analog of `value`. */
       'values'?: HTMLElementTagNameMap['sb-accordion']['values'] | undefined;
       'onopen-change'?: Listener<HTMLElementTagNameMap['sb-accordion'], CustomEvent<AccordionOpenChangeDetail>> | undefined;
     }
@@ -202,8 +202,8 @@ export interface PreactViewElements {
   'sb-popover': Tag<
     'sb-popover',
     {
-      /** Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected. */
-      'align'?: HTMLElementTagNameMap['sb-popover']['align'] | undefined;
+      /** Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A write moves open content. Not reflected. */
+      'placement'?: HTMLElementTagNameMap['sb-popover']['placement'] | undefined;
     }
   >;
   'sb-radio': Tag<
@@ -396,13 +396,13 @@ export interface PreactViewElements {
     {
       /** `"horizontal"` (default) or `"vertical"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`. */
       'orientation'?: HTMLElementTagNameMap['sb-toggle-group']['orientation'] | undefined;
-      /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
-      'type'?: HTMLElementTagNameMap['sb-toggle-group']['type'] | undefined;
+      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. */
+      'multiple'?: HTMLElementTagNameMap['sb-toggle-group']['multiple'] | undefined;
       /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
       'disabled'?: HTMLElementTagNameMap['sb-toggle-group']['disabled'] | undefined;
-      /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"` use `values`. As the initial state, a `type="multiple"` group also reads a comma-separated `value` attribute: `<sb-toggle-group type="multiple" value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. A `type="single"` group takes the whole attribute as one value. */
+      /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. Any other group takes the whole attribute as one value. */
       'value'?: HTMLElementTagNameMap['sb-toggle-group']['value'] | undefined;
-      /** Controlled pressed set: the `type="multiple"` analog of `value`. */
+      /** Controlled pressed set: the `multiple` analog of `value`. */
       'values'?: HTMLElementTagNameMap['sb-toggle-group']['values'] | undefined;
       'oninput'?: Listener<HTMLElementTagNameMap['sb-toggle-group'], InputEvent> | undefined;
       'onchange'?: Listener<HTMLElementTagNameMap['sb-toggle-group'], Event> | undefined;

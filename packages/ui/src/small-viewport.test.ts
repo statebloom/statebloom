@@ -214,7 +214,7 @@ describe('a menu longer than the screen', () => {
 describe('a popover longer than the screen', () => {
   const popover = (content: string): HTMLElement =>
     mount(
-      `<sb-popover align="start">
+      `<sb-popover placement="bottom-start">
         <button type="button" data-popover-trigger class="${popoverTriggerClass()}">Terms</button>
         <div data-popover-content class="${popoverContentClass()}">${content}</div>
       </sb-popover>`,

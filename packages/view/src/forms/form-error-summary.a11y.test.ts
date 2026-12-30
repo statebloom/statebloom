@@ -52,11 +52,11 @@ describe('formErrorSummary — container semantics', () => {
     expect(el.textContent).toContain('Please review the following');
   });
 
-  it('honors a caller-supplied title', () => {
+  it('honors a caller-supplied heading', () => {
     const el = mount(
       formErrorSummary({
         errors: [{ fieldId: 'f-title', label: 'Title', message: 'Title is required' }],
-        title: 'Some fields need attention',
+        heading: 'Some fields need attention',
       })
     );
     expect(el.textContent).toContain('Some fields need attention');

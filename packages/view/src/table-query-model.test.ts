@@ -222,9 +222,11 @@ describe('Table — `query` composes sort + both filter kinds', () => {
     expect(headerCell(STATUS).getAttribute('aria-sort')).toBe('descending');
   });
 
-  it('does not fire onSort when filter state changes (no gesture, no hook)', () => {
+  it('does not fire onSortChange when filter state changes (no gesture, no hook)', () => {
     const calls: Array<[string, string]> = [];
-    const table = mount({ onSort: (columnKey, direction) => calls.push([columnKey, direction]) });
+    const table = mount({
+      onSortChange: (columnKey, direction) => calls.push([columnKey, direction]),
+    });
     table.setFilters({ status: ['todo'] });
     table.setGlobalFilter('design');
     expect(calls).toEqual([]);

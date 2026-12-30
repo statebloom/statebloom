@@ -9,7 +9,7 @@ export const de: MessageCatalog = {
   appShell: { menu: 'Menü' },
   breadcrumb: { label: 'Navigationspfad' },
   callout: {
-    destructive: 'Fehler',
+    danger: 'Fehler',
     dismiss: 'Schließen',
     info: 'Information',
     neutral: 'Hinweis',

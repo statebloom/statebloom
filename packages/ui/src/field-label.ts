@@ -110,7 +110,7 @@ export function errorDescription(id: string, message: string): TemplateResult {
 export function fieldErrorMessage(id: string, message: string, extraClass = ''): TemplateResult {
   return html`${errorDescription(id, message)}
     <p
-      class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text ${extraClass}"
+      class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text ${extraClass}"
       role="alert"
     >
       ${message}

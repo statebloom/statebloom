@@ -417,7 +417,7 @@ layer. The application resolves the string and passes it down.
 - Suppressing Escape is the ingredient of a keyboard trap (WCAG 2.1.2). It is defensible only because
   `DialogElement` always renders an explicit close control. That makes suppression a legitimate
   option, but unsafe as a default.
-- A destructive confirmation usually should still close with Escape: Escape means "cancel",
+- A confirmation of a deletion usually should still close with Escape: Escape means "cancel",
   the safe outcome.
 
 What `openAlertDialog()` does add is semantic: the explicit role and a required `description`, so the
@@ -531,14 +531,14 @@ be the inner `<dialog>` rather than the host node that has to leave.
 The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
 Retry: it is always `role="alert"`, and a callout never is.
 
-Error State uses the `danger-*` tokens rather than the `destructive` alias, because `destructive` is
-reserved for destructive actions such as delete or revoke, and an error is a status verdict.
+Error State uses the soft and text `danger-*` tokens and never the button fill `--color-danger`, which is
+for actions that delete or revoke: an error is a status verdict.
 
 Recovery actions are labels (`actionLabel`, `secondaryActionLabel`) with one event, rather than a
 `TemplateResult` slot like `emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
 contract to each call site, and common recovery does not need arbitrary markup. Two named options make
-the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a destructive
-action, so `tone: 'destructive'` would misrepresent it, and it is not the error's own verdict, so it
+the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a deletion,
+so `tone: 'danger'` would misrepresent it, and it is not the error's own verdict, so it
 does not borrow `danger-*` either; `danger-*` stays on the container.
 
 The element is a stateless template function, so it cannot hold a "retry in flight" flag;
@@ -969,7 +969,7 @@ width and need no height.
 
 ## segmented-control.ts
 
-`toggle-group.ts`'s header notes that `type="single"` behaves like a radio group except that it is
+`toggle-group.ts`'s header notes that a group without `multiple` behaves like a radio group except that it is
 deselectable: pressing the pressed toggle clears it to `null`. That is a segmented control's
 semantics, so there is no behaviour to add, and the module applies `radio-card.ts`'s reasoning to a
 different headless primitive: `ToggleGroupElement` and `ToggleElement` render nothing, the primitive

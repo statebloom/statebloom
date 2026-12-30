@@ -35,7 +35,8 @@ import type {} from '../dist/sync-status.js';
 import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
-import type { ErrorStateActionDetail } from '../dist/error-state.js';
+import type { ErrorStateActionActivateDetail } from '../dist/error-state.js';
+import type { DeclarativeFormDraftChangeDetail, DeclarativeFormLoadingChangeDetail } from '../dist/forms/declarative-form-element.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
 import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
@@ -482,9 +483,9 @@ export interface PreactUiElements {
       'test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'defer-hydration'?: boolean | undefined;
-      'ondraft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<Readonly<Record<string, boolean | string | string[]>>>> | undefined;
+      'ondraft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormDraftChangeDetail>> | undefined;
       'onform-cancel'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent> | undefined;
-      'onloading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<{ readonly loading: boolean }>> | undefined;
+      'onloading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormLoadingChangeDetail>> | undefined;
     }
   >;
   'sb-empty-state': Tag<
@@ -551,7 +552,7 @@ export interface PreactUiElements {
       'test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'defer-hydration'?: boolean | undefined;
-      'onaction-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionDetail>> | undefined;
+      'onaction-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionActivateDetail>> | undefined;
     }
   >;
   'sb-file-input': Tag<

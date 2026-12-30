@@ -119,11 +119,11 @@ describe('InputElement a11y', () => {
     const el = mount({ errorMessage: 'Name is required', invalid: true });
     const input = inputOf(el);
     const cls = input.getAttribute('class') ?? '';
-    expect(cls).toContain('sb:border-destructive');
+    expect(cls).toContain('sb:border-danger');
     expect(cls).toContain('sb:border-2');
   });
 
-  // border-2/border-destructive alone is still color+width, both of which forced-colors
+  // border-2/border-danger alone is still color+width, both of which forced-colors
   // can flatten (width survives, but pairs with a same-width unselected/valid sibling in some
   // themes' `border-border-control`; color never survives). `border-style: dashed` is the added
   // channel that is never color-adjusted and never coincides with the valid state's implicit

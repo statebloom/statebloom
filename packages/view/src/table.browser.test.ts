@@ -41,8 +41,8 @@ window.table = createTable({
     { key: 'owner', header: 'Owner', cell: (r) => r.owner, sortable: true },
     { key: 'status', header: 'Status', cell: (r) => r.status, sortable: true },
   ],
-  onSort: (key, direction) => window.sorts.push(key + ':' + direction),
-  onActivate: (rank) => window.activations.push(rank),
+  onSortChange: (key, direction) => window.sorts.push(key + ':' + direction),
+  onRowActivate: (rank) => window.activations.push(rank),
 });
 window.table.apply({ kind: 'reset', result: { rows, start: 0, count: rows.length } });
 window.ready = true;

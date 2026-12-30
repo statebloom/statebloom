@@ -8,7 +8,7 @@ const TONES: ReadonlyArray<[CardTone, string]> = [
   ['info', 'Info'],
   ['success', 'Success'],
   ['warning', 'Warning'],
-  ['destructive', 'Destructive'],
+  ['danger', 'Danger'],
 ];
 const SIZES: ReadonlyArray<[CardSize, string]> = [
   ['sm', 'Small'],

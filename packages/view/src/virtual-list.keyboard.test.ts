@@ -328,8 +328,8 @@ describe('VirtualList keyboard: active cell', () => {
   });
 
   it('F2 and Enter edit the active cell, not the first editable column', () => {
-    const onActivate = vi.fn();
-    const list = mount({ columns: editableColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ columns: editableColumns, onRowActivate });
     list.apply(reset(mkRows(4)));
     key('ArrowRight');
     key('End');
@@ -338,27 +338,27 @@ describe('VirtualList keyboard: active cell', () => {
     list.cancelEdit();
     key('Enter');
     expect(list.editing).toEqual({ rank: 0, columnKey: 'priority' });
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
   });
 
   it('on a read-only cell Enter activates the row and F2 edits nothing', () => {
-    const onActivate = vi.fn();
-    const list = mount({ columns: editableColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ columns: editableColumns, onRowActivate });
     list.apply(reset(mkRows(4)));
     key('ArrowRight');
     key('F2');
     expect(list.editing).toBeNull();
     key('Enter');
     expect(list.editing).toBeNull();
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
   });
 
   it('Enter on the row itself still activates it, and F2 there edits the first editable column', () => {
-    const onActivate = vi.fn();
-    const list = mount({ columns: editableColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ columns: editableColumns, onRowActivate });
     list.apply(reset(mkRows(4)));
     key('Enter');
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
     expect(list.editing).toBeNull();
     key('F2');
     expect(list.editing).toEqual({ rank: 0, columnKey: 'status' });
@@ -390,9 +390,9 @@ describe('VirtualList keyboard: keys the grid does not own', () => {
   ];
 
   it('leaves Space, Enter and arrows on a role/tabindex control in a cell to that control', () => {
-    const onActivate = vi.fn();
+    const onRowActivate = vi.fn();
     const onSelectionChange = vi.fn();
-    const list = mount({ columns: toggleColumns, onActivate, onSelectionChange });
+    const list = mount({ columns: toggleColumns, onRowActivate, onSelectionChange });
     list.apply(reset(mkRows(4)));
     list.selectIndex(1);
     const toggle = container.querySelector('[data-rowindex="1"] x-cell-toggle');
@@ -402,7 +402,7 @@ describe('VirtualList keyboard: keys the grid does not own', () => {
       toggle.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
     expect(onSelectionChange).not.toHaveBeenCalled();
     expect(list.selectedRank).toBe(1);
   });
@@ -434,15 +434,15 @@ describe('VirtualList keyboard: keys the grid does not own', () => {
     ['ArrowDown', { ctrlKey: true, shiftKey: true }],
     ['a', { ctrlKey: true, shiftKey: true }],
   ] as const)('leaves %s with %o to the browser', (k, mods) => {
-    const onActivate = vi.fn();
-    const list = mount({ columns: editableColumns, onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ columns: editableColumns, onRowActivate });
     list.apply(reset(mkRows(20)));
     list.selectIndex(5);
     expect(key(k, mods).defaultPrevented).toBe(false);
     expect(list.selectedRank).toBe(5);
     expect(list.selectedRanks).toEqual([]);
     expect(list.editing).toBeNull();
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
   });
 
   it('still takes the chords it maps: Ctrl/Cmd+A, Ctrl/Cmd+Space, Ctrl/Cmd+Arrow Up/Down', () => {
@@ -474,16 +474,16 @@ describe('VirtualList: focus and the editor name', () => {
   });
 
   it('Enter activates nothing in an empty grid, and a row that is not loaded in another (#925)', async () => {
-    const onActivate = vi.fn();
-    const list = mount({ onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ onRowActivate });
     list.apply(reset([]));
     container.focus();
     await userEvent.keyboard('{Enter}');
-    expect(onActivate).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
 
     list.apply({ kind: 'reset', result: { rows: [], start: 0, count: 3 } });
     await userEvent.keyboard('{Enter}');
-    expect(onActivate.mock.calls).toEqual([[0, null]]);
+    expect(onRowActivate.mock.calls).toEqual([[0, null]]);
   });
 
   it('labels the inline editor with its column header, else its key', () => {

@@ -49,12 +49,12 @@ coupling boundary, applied to visuals):
 - **Generic layer (StateBloom-bound).** The primitives, their call-form, their state contract, and their
   **semantic vocabulary** must be _market-normal_; an external consumer adopting the headless runtime should
   find exactly the conventions they already know from Radix / shadcn / Ark. This layer carries **industry-norm
-  tones** (`success` / `warning` / `destructive` / `info` / `neutral`) and carries no application's philosophy.
+  tones** (`success` / `warning` / `danger` / `info` / `neutral`) and carries no application's philosophy.
 - **The application's styled layer (policy on top).** An application's own design philosophy (for example
   _signals over verdicts_, where color draws attention without judging) is a **usage policy and a theme**, layered onto
   the generic primitives. It is **not** a renamed API and it does **not** live in the reusable core.
 
-Concretely: the primitive _offers_ `tone: 'destructive'`; an application's product UI can _choose not to_ paint
+Concretely: the primitive _offers_ `tone: 'danger'`; an application's product UI can _choose not to_ paint
 status signals with verdict tones, preferring `neutral` plus its own `attention`/`change` accents (see §6).
 Bake one application's ethics into StateBloom and every consumer inherits an opinion they didn't ask for.
 
@@ -67,21 +67,21 @@ learned in one primitive transfers to every other. This table is **binding on ev
 synonym (`type` for `variant`, a bespoke `.is-open` class instead of `data-state`) is off-grammar and gets
 corrected in review.
 
-| Axis                      | Layer        | Convention                                                                         | Shared vocabulary                                                                                                                                     |
-| ------------------------- | ------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `spinner` · `skeleton` · `emptyState` · `errorState` (`input`, `tooltip`, `menu` and `combobox` are elements)           |
-| **`variant`**             | generic      | visual weight; same words everywhere                                               | `primary` · `outline` · `ghost` · `subtle`                                                                                                            |
-| **`size`**                | generic      | one scale everywhere                                                               | `sm` · `md` · `lg`                                                                                                                                    |
-| **`tone`**                | generic      | semantic intent: **industry norm** (matches Radix/shadcn/Material)                 | `neutral` · `info` · `success` · `warning` · `destructive`; `button` adds `accent`                                                                    |
-| **App accents**           | app-specific | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                                |
-| **Tokens**                | generic      | Tailwind v4 `@theme` custom properties (token name **is** the utility name), OKLCH | `--text-*` / `--space-*` scales; `--color-{tone}-*` (`success`/`warning`/`destructive`/`info`/`neutral`); `--color-accent-*` for the brand affordance |
-| **State**                 | generic      | `data-*`, or `:state()` on a custom element's own state (ADR-0008)                 | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                       |
-| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController`                                                                                                       |
-| **File / test / gallery** | generic      | one shape per primitive                                                            | `packages/ui/src/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                               |
+| Axis                      | Layer        | Convention                                                                         | Shared vocabulary                                                                                                                                |
+| ------------------------- | ------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `spinner` · `skeleton` · `emptyState` · `errorState` (`input`, `tooltip`, `menu` and `combobox` are elements)      |
+| **`variant`**             | generic      | visual weight; same words everywhere                                               | `primary` · `outline` · `ghost` · `subtle`                                                                                                       |
+| **`size`**                | generic      | one scale everywhere                                                               | `sm` · `md` · `lg`                                                                                                                               |
+| **`tone`**                | generic      | semantic intent: **industry norm** (matches Radix/shadcn/Material)                 | `neutral` · `info` · `success` · `warning` · `danger`; `button` adds `accent`                                                                    |
+| **App accents**           | app-specific | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                           |
+| **Tokens**                | generic      | Tailwind v4 `@theme` custom properties (token name **is** the utility name), OKLCH | `--text-*` / `--space-*` scales; `--color-{tone}-*` (`success`/`warning`/`danger`/`info`/`neutral`); `--color-accent-*` for the brand affordance |
+| **State**                 | generic      | `data-*`, or `:state()` on a custom element's own state (ADR-0008)                 | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                  |
+| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController`                                                                                                  |
+| **File / test / gallery** | generic      | one shape per primitive                                                            | `packages/ui/src/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                          |
 
 **Why `variant`/`size`/`tone` are three orthogonal axes (there is no single `kind` prop):** they answer three different
 questions: _how heavy does this look_ (`variant`), _how big_ (`size`), _what does it semantically say_
-(`tone`), and compose independently (a filled destructive button is `variant:'primary', tone:'destructive'`).
+(`tone`), and compose independently (a filled button that deletes is `variant:'primary', tone:'danger'`).
 Collapsing them into one enum is the exact combinatorial mess this system exists to prevent.
 
 **An axis that is not weight, size or intent gets its own name.** `variant` means only the four
@@ -156,7 +156,7 @@ for every one, emitting `@theme`-bridged utilities:
 ```ts
 button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
 badge({ tone: 'info' }, '3 pending');
-button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project');
+button({ variant: 'primary', tone: 'danger', onClick: del }, 'Delete project');
 card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`);
 ```
 
@@ -289,7 +289,7 @@ a layering check keeps app packages out), the same shape as every other primitiv
 **Error summary: the second error channel.** `FormAssociatedElement.applyValidationIssues`
 maps every Zod issue to its field, not just the first (`fieldError(field)`/`isFieldInvalid` read them
 one at a time). `fieldErrorEntries()` (protected) is the flat-array view of that same map, and
-`formErrorSummary({ errors, id?, title? })` (`form-error-summary.ts`) is what turns it into one
+`formErrorSummary({ errors, id?, heading? })` (`form-error-summary.ts`) is what turns it into one
 `role="alert"` list a keyboard/screen-reader user can act on immediately, instead of hunting field by
 field:
 
@@ -305,7 +305,7 @@ protected template() {
           message,
         })),
       })}
-      ${field({ id: 'task-form-title', label: 'Title', error: this.fieldError('title') }, ...)}
+      ${field({ id: 'task-form-title', label: 'Title', errorMessage: this.fieldError('title') }, ...)}
       ...
     </form>
   `;
@@ -357,7 +357,7 @@ fieldArray({
 ```
 
 The row's `id`/`name` must be derived from its current `index` (`checklist-item-${index}` above); that
-is what keeps each row's `field()` (its help/error ids, its `aria-describedby` chain) uniquely
+is what keeps each row's `field()` (its hint/error ids, its `aria-describedby` chain) uniquely
 addressable as rows are added and removed. Keyboard access to Add/Remove needs no extra wiring: they are
 real `<button type="button">` elements, so Tab order and activation come free from the browser. Focus
 follows the list: after Remove, focus moves to the Remove button of the row that took the removed
@@ -376,12 +376,12 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 - **`hint`**: persistent help text, always visible regardless of `invalid`. Renders as its own `<p>`
   directly below the `<input>`, above any `errorMessage` `<p>`: same relative order `field()` already
-  uses for `help`/`error`.
+  uses for `hint`/`errorMessage`.
 - **Composed `aria-describedby`**: `composeDescribedBy(...ids)` (`@statebloom/ui`'s `aria.ts`, exported
   from the package barrel) filters absent candidates and joins the rest with a space, **preserving
   caller order**, returning `undefined` (never `''`) when nothing survives. `input.ts` calls it with
   the hint id first and the error id second, the same ordering convention
-  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (help before error):
+  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (hint before error):
   the hint explains the constraint, the error reports the current violation of it. Neither source ever
   silently replaces the other, both render, and both ids are chained. Reuse this helper for any primitive
   with the same hint+error shape (textarea, input-group) rather than re-deriving it per control.
@@ -1738,15 +1738,15 @@ and no test of the pattern.
 
 ## 6. Language & tone: the application policy layer
 
-The generic primitives ship the **full industry tone set** (`neutral`/`info`/`success`/`warning`/`destructive`).
+The generic primitives ship the **full industry tone set** (`neutral`/`info`/`success`/`warning`/`danger`).
 An application's own tone philosophy is applied **as a usage policy over that set**, in the application's
 layer only. For example, an application that treats color as attention rather than judgment:
 
 - **Prefers `neutral` for status signals** and uses its own `attention`/`change` accents (theme
   additions outside the generic-core tone set) to draw attention to signals without grading them. The
-  primitive still _offers_ `success`/`destructive`; the application simply doesn't use them to grade a
+  primitive still _offers_ `success`/`danger`; the application simply doesn't use them to grade a
   signal.
-- **Keeps `destructive` reserved for genuinely destructive _actions_** (delete, revoke). It identifies
+- **Keeps `danger` reserved for _actions_ that delete or revoke**, and for validation. It identifies
   what an action does without grading a status. That is the industry meaning.
 - **`emptyState`/`errorState` copy states a fact and an action, never assigns fault**:
   `errorState({ message: "Couldn't load members", actionLabel: 'Retry' })` gives the context and next step
@@ -1755,7 +1755,7 @@ layer only. For example, an application that treats color as attention rather th
   in the application; the generic core carries none of this.
 
 The generic token layer keeps standard status roles
-(`--color-success/-warning/-destructive/-info/-neutral`); `attention`/`change` are **an application's
+(`--color-success/-warning/-danger/-info/-neutral`); `attention`/`change` are **an application's
 styled-layer additions**. They leave `danger-*`/`warning-*` names available for their standard roles. The exact token set is in
 [`design_system_tokens.md`](./design_system_tokens.md).
 
@@ -1833,7 +1833,7 @@ card(
                       class="px-2 py-1 data-[selected]:bg-accent-soft"
                     >
                       ${m.name}
-                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', onClick: () => remove(m) }, 'Remove')}
+                      ${button({ variant: 'ghost', size: 'sm', tone: 'danger', onClick: () => remove(m) }, 'Remove')}
                     </li>`
                 )}
               </ul>`
@@ -1843,7 +1843,7 @@ card(
 ```
 
 Seven distinct primitives, the three async states, the `data-*` selection idiom, `@theme` utilities
-(`text-lg`/`px-2`/`bg-accent-soft`), a container query on the list, and `destructive` used only for the destructive
+(`text-lg`/`px-2`/`bg-accent-soft`), a container query on the list, and `danger` used only for the deleting
 _action_: reading like one author wrote all of it. A screenshot of it belongs in the component gallery.
 
 ---

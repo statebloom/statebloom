@@ -147,7 +147,7 @@ describe('project(logAtStep(log, k), entityTable, entityId) — time travel over
       { status: 'done', optimistic: true }, // step 4: i4 applied (full log)
     ]);
 
-    // Stepping is non-destructive and repeatable: re-running an earlier step gives the same answer.
+    // Stepping is non-danger and repeatable: re-running an earlier step gives the same answer.
     expect(project(logAtStep(log, 2), 'tasks', A)?.value.status).toBe('blocked');
   });
 

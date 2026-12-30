@@ -35,7 +35,7 @@ let style: HTMLStyleElement;
 let container: HTMLElement;
 let table: TableHandle<Row>;
 const onEditCommit = vi.fn();
-const onSort = vi.fn();
+const onSortChange = vi.fn();
 
 function mount(css = '@media (max-width: 500px) { .a, .c, .d, .f { display: none !important; } }') {
   style.textContent = css;
@@ -44,7 +44,7 @@ function mount(css = '@media (max-width: 500px) { .a, .c, .d, .f { display: none
     columns,
     container,
     onEditCommit,
-    onSort,
+    onSortChange,
     rowHeight: 24,
     rowId: (r) => r.id,
   });
@@ -84,7 +84,7 @@ afterEach(() => {
   style.remove();
   container.remove();
   onEditCommit.mockClear();
-  onSort.mockClear();
+  onSortChange.mockClear();
 });
 
 describe.each([
@@ -111,7 +111,7 @@ describe.each([
     expect(await walk('End', 1)).toEqual(['e']);
     expect(await walk('Home', 1)).toEqual(['b']);
     await userEvent.keyboard('{Enter}');
-    expect(onSort).toHaveBeenCalledExactlyOnceWith('b', 'ascending');
+    expect(onSortChange).toHaveBeenCalledExactlyOnceWith('b', 'ascending');
   });
 
   it('F2 on the row edits the first shown editable cell, and beginEdit skips a hidden one', async () => {
@@ -152,7 +152,7 @@ describe('a focused column that becomes hidden', () => {
     await page.viewport(NARROW, 600);
     await expect.poll(focused).toBe('e');
     await userEvent.keyboard('{Enter}');
-    expect(onSort).toHaveBeenCalledExactlyOnceWith('e', 'ascending');
+    expect(onSortChange).toHaveBeenCalledExactlyOnceWith('e', 'ascending');
   });
 
   it('commits an open editor and leaves the grid operable', async () => {

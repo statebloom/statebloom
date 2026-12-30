@@ -52,7 +52,7 @@ describe('cardClass — tone mapping (bridged @theme utilities only)', () => {
     expect(cardClass({ tone: 'info' })).toContain('sb:bg-info-soft');
     expect(cardClass({ tone: 'success' })).toContain('sb:bg-success-soft');
     expect(cardClass({ tone: 'warning' })).toContain('sb:bg-warning-soft');
-    expect(cardClass({ tone: 'destructive' })).toContain('sb:bg-destructive-soft');
+    expect(cardClass({ tone: 'danger' })).toContain('sb:bg-danger-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -88,7 +88,7 @@ describe('cardClass — size mapping', () => {
 // Same distinguishability contract as badge.ts (shared tone vocabulary).
 describe('cardClass — forced-colors tone distinguishability', () => {
   it('gives every tone a forced-colors border-style class, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const forcedColorsSignatures = tones.map((tone) => {
       const cls = cardClass({ tone });
       const matches = cls.match(/forced-colors:\S+/g) ?? [];
@@ -104,7 +104,7 @@ describe('cardClass — forced-colors tone distinguishability', () => {
 
 describe('cardClass — print tone distinguishability', () => {
   it('gives every tone print: cues, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const signatures = tones.map((tone) => {
       const matches = cardClass({ tone }).match(/print:\S+/g) ?? [];
       expect(matches.length, `${tone} must carry at least one print: class`).toBeGreaterThan(0);
@@ -114,7 +114,7 @@ describe('cardClass — print tone distinguishability', () => {
   });
 
   it('never introduces print-color-adjust or forced-color-adjust', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
       expect(cardClass({ tone })).not.toMatch(/print-color-adjust|forced-color-adjust/);
     }
   });

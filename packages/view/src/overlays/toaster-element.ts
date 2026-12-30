@@ -142,7 +142,7 @@ const TOP_LAYER_RESET: readonly (readonly [property: string, value: string])[] =
 // success) vs `dashed` (success) survives forced-colors without touching `background-color`/`color`.
 const TYPE_CLASS: Record<ToastMessage['type'], string> = {
   error:
-    'sb:border-destructive-soft-border sb:bg-destructive-soft sb:text-destructive-soft-text sb:forced-colors:border-dotted',
+    'sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text sb:forced-colors:border-dotted',
   success:
     'sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text sb:forced-colors:border-dashed',
 };

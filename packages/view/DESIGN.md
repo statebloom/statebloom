@@ -42,7 +42,7 @@ wrapper around the consumer's content that the consumer's classes and `:focus-vi
 not reach. `RadioElement`, `ToggleElement` and `SelectTriggerElement` make the same choice. The
 browser does not fire `click` on Enter or Space for a non-native button, so both are wired by hand.
 
-`type="single"` without `collapsible` makes activating the open item a no-op: once any item has been
+An accordion without `multiple` or `collapsible` makes activating the open item a no-op: once any item has been
 opened, exactly one item is open. With `collapsible`, activating the open item closes it. The
 controlled `value` attribute is the whole string in single mode and a comma-separated list in
 multiple mode, the same parsing as ToggleGroup.
@@ -180,7 +180,7 @@ short enough to mean "the same event, described twice, milliseconds apart" rathe
 encountered this again".
 
 `assertive` suits only time-critical, interrupting conditions, such as a session about to expire or a
-destructive action about to auto-commit. For most errors, including the durable-error-plus-toast
+deletion about to commit by itself. For most errors, including the durable-error-plus-toast
 case, the right answer is a durable surface the user can return to and re-read, with a `polite`
 announcement, or none when the durable surface's own appearance is the announcement. Use `assertive`
 only when missing the interruption would cause real harm. Mere inconvenience does not qualify.
@@ -828,7 +828,7 @@ move focus, and Enter or Space toggles the focused toggle as a separate action. 
 `RovingTabindexController` (no wrapping, no pressed state to start from) nor RadioGroup's inline model (arrow movement tied to
 selection) fits, so the module hand-rolls its own.
 
-`type="single"` is deselectable, unlike a radio selection, which can only move to a different radio.
+A toggle group without `multiple` is deselectable, unlike a radio selection, which can only move to a different radio.
 That is segmented-control semantics, which is why `@statebloom/ui`'s segmented control is a visual
 variant of this element.
 
@@ -1265,7 +1265,7 @@ the element has one of that name; a getter without a setter made React throw whi
 therefore always has a setter. It writes the attribute only where HTML reflects it (`disabled`;
 ADR-0041 §2), through `reflect-attribute.ts`; any other setter keeps the value in a field, so
 `connectedCallback` must not read the attribute again over it. Svelte looks for accessors on the
-prototype and writes a plain field as an attribute, so `align` on `sb-popover` and `placement` on
+prototype and writes a plain field as an attribute, so `placement` on `sb-popover` and on
 `sb-tooltip` are accessors.
 
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a

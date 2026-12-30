@@ -210,7 +210,7 @@ describe('VirtualList — multi-selection set (a11y)', () => {
 
   it('Ctrl/Meta+pointer toggles a row without activating it; Shift+pointer range-selects', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 8), 8));
 
     // clientY offset by ROW_H (the header row's height) ahead of each row's own band.
@@ -230,7 +230,7 @@ describe('VirtualList — multi-selection set (a11y)', () => {
 
   it('keeps Enter as activation (not selection) so opening a row is unchanged', () => {
     const activates: number[] = [];
-    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const list = mount({ onRowActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 5), 5));
     key('ArrowDown');
     key('Enter');
@@ -802,7 +802,7 @@ describe('VirtualList — the cursor and the range anchor after the result shrin
     const opened: Array<[number, string | undefined]> = [];
     const list = mount({
       ...(id && { rowId: id }),
-      onActivate: (rank, row) => opened.push([rank, row?.id]),
+      onRowActivate: (rank, row) => opened.push([rank, row?.id]),
     });
     list.apply(before);
     list.selectIndex(90);

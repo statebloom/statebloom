@@ -199,7 +199,7 @@ describe('VirtualList — keyboard-first selection', () => {
 });
 
 describe('VirtualList — activation vs roving selection', () => {
-  it('ArrowDown moves the roving selection and fires onSelect, not onActivate', () => {
+  it('ArrowDown moves the roving selection and fires onCursorChange, not onRowActivate', () => {
     const selects: Array<[number, Row | null]> = [];
     const activates: Array<[number, Row | null]> = [];
     container = document.createElement('div');
@@ -210,8 +210,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
 
@@ -232,7 +232,7 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -253,8 +253,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
 
@@ -280,8 +280,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     currentList = list;
     list.apply(reset(0, mkRows(0, 10), 10));

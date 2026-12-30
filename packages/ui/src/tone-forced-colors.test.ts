@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TONE_FORCED_COLORS_CLASS, type ForcedColorsTone } from './tone-forced-colors.js';
 
-const TONES: readonly ForcedColorsTone[] = ['neutral', 'info', 'success', 'warning', 'destructive'];
+const TONES: readonly ForcedColorsTone[] = ['neutral', 'info', 'success', 'warning', 'danger'];
 
 describe('TONE_FORCED_COLORS_CLASS', () => {
   it('defines every tone in the shared badge/card tone union', () => {

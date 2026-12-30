@@ -111,7 +111,7 @@ const textareaSizes: Record<TextareaSize, string> = {
 // the invalid signal even when the color channel collapses.
 const borderClass = (invalid: boolean): string =>
   invalid
-    ? 'sb:border-2 sb:border-destructive sb:forced-colors:border-dashed'
+    ? 'sb:border-2 sb:border-danger sb:forced-colors:border-dashed'
     : 'sb:border-border-control';
 
 let textareaSeq = 0;

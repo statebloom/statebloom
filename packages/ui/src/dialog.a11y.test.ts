@@ -45,7 +45,7 @@ function openConfirmShape(overrides: Partial<DialogOptions> = {}): {
         label: 'Remove',
         onSelect: onConfirm,
         testId: 'button.confirm',
-        tone: 'destructive',
+        tone: 'danger',
         variant: 'primary',
       },
     ],
@@ -404,12 +404,12 @@ describe('openAlertDialog() a11y', () => {
     return { onClose };
   }
 
-  // The destructive action comes first in the footer, so without `initialFocus` it would take focus
+  // The deleting action comes first in the footer, so without `initialFocus` it would take focus
   // on open; `initialFocus` names the safe one by its `id`.
-  it('starts on the action named by initialFocus, not on the destructive one before it', () => {
+  it('starts on the action named by initialFocus, not on the deleting one before it', () => {
     openAlert({
       actions: [
-        { label: 'Discard', onSelect: () => {}, tone: 'destructive' },
+        { label: 'Discard', onSelect: () => {}, tone: 'danger' },
         { id: 'keep-editing', label: 'Keep editing', onSelect: () => {}, variant: 'primary' },
       ],
       initialFocus: 'keep-editing',
@@ -420,7 +420,7 @@ describe('openAlertDialog() a11y', () => {
   it('falls back to the first action when initialFocus names no element in the dialog', () => {
     openAlert({
       actions: [
-        { id: 'discard', label: 'Discard', onSelect: () => {}, tone: 'destructive' },
+        { id: 'discard', label: 'Discard', onSelect: () => {}, tone: 'danger' },
         { label: 'Keep editing', onSelect: () => {} },
       ],
       initialFocus: 'missing',

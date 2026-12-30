@@ -21,8 +21,8 @@ export interface AppShellMessages {
 
 /** Text of `callout()` and `<sb-callout>`. The tone words are hidden and read before the title. */
 export interface CalloutMessages {
-  /** Before the title of a `destructive` callout. */
-  readonly destructive: string;
+  /** Before the title of a `danger` callout. */
+  readonly danger: string;
   /** The close button. */
   readonly dismiss: string;
   readonly info: string;

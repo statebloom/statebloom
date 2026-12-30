@@ -371,8 +371,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     overwrites: PREACT_VALUE,
     read: property('value'),
     states: () => [
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: 'a' }, shows: 'a' },
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: '' }, shows: '' },
+      { attributes: { collapsible: true }, properties: { value: 'a' }, shows: 'a' },
+      { attributes: { collapsible: true }, properties: { value: '' }, shows: '' },
     ],
     triggers: { 'open-change': click('[data-item="c"] sb-accordion-trigger') },
   },
@@ -661,10 +661,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       change: click('[data-popover-trigger]'),
       read: attribute('aria-expanded', '[data-popover-trigger]'),
     },
-    read: property('align'),
+    read: property('placement'),
     states: () => [
-      { properties: { align: 'start' }, shows: 'start' },
-      { properties: { align: 'end' }, shows: 'end' },
+      { properties: { placement: 'bottom-start' }, shows: 'bottom-start' },
+      { properties: { placement: 'bottom-end' }, shows: 'bottom-end' },
     ],
   },
   'sb-progress': shown(
@@ -872,12 +872,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: property('value'),
     states: () => [
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: 'b' },
         shows: 'b',
       },
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: '' },
         shows: '',
       },

@@ -42,7 +42,7 @@ const overrunReported = new WeakSet<object>();
 
 /**
  * Report the first over-budget key press of list `s` as SB601. The measured window includes the
- * adopter's `onActivate`, `onSelect`, `onSelectionChange` and `onPreview`, so the library's own gate
+ * adopter's `onRowActivate`, `onCursorChange`, `onSelectionChange` and `onPreview`, so the library's own gate
  * reports and never throws, whatever `setBudgetMode` says: strict mode is for the gates an
  * application measures itself. Once per list, so a slow callback does not print on every key.
  */
@@ -53,7 +53,7 @@ function reportKeypressOverrun(s: object, report: BudgetReport): void {
     code: LATENCY_BUDGET_EXCEEDED.code,
     message:
       `createVirtualList: handling a grid key press took ${report.durationMs.toFixed(1)}ms, over ` +
-      `the ${report.budgetMs}ms "${report.name}" budget. The time includes onActivate, onSelect, ` +
+      `the ${report.budgetMs}ms "${report.name}" budget. The time includes onRowActivate, onCursorChange, ` +
       'onSelectionChange and onPreview, and stops before paint. ' +
       'This gate belongs to the library: it reports the first ' +
       "overrun of each list and never throws; setBudgetMode('strict') makes only your own " +
@@ -308,7 +308,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
       return;
     }
     const rank = s.selected.peek();
-    if (rank < s.count) s.options.onActivate?.(rank, rowAt(s, rank));
+    if (rank < s.count) s.options.onRowActivate?.(rank, rowAt(s, rank));
     return;
   }
   if (e.key === ' ') {
@@ -463,7 +463,7 @@ function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): 
   }
   selectIndex(s, rank);
   // A plain tap both moves the cursor and opens the row: touch has no separate "activate" gesture.
-  s.options.onActivate?.(s.selected.peek(), rowAt(s, s.selected.peek()));
+  s.options.onRowActivate?.(s.selected.peek(), rowAt(s, s.selected.peek()));
 }
 
 /** The editable cell `target` sits in: its row's rank and its column's key, or null when the

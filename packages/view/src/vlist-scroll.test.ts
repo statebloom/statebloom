@@ -188,7 +188,9 @@ describe('the place in a list that passes the limit', () => {
 describe('the late correction', () => {
   it('moves `scrollTop` and no row, and leaves a tap a tap', async () => {
     const activated: number[] = [];
-    const { container, list: made } = mount(COUNT, { onActivate: (rank) => activated.push(rank) });
+    const { container, list: made } = mount(COUNT, {
+      onRowActivate: (rank) => activated.push(rank),
+    });
     made.selectIndex(COUNT / 2);
     await quiet();
     const start = place(container);

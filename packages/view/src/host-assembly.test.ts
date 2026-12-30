@@ -43,7 +43,7 @@ const COMPOUNDS: readonly Compound[] = [
     properties: {
       '.one': { value: 'one' },
       '.two': { disabled: true, value: 'two' },
-      'sb-accordion': { collapsible: true, type: 'single' },
+      'sb-accordion': { collapsible: true },
     },
     tag: 'sb-accordion',
   },
@@ -67,7 +67,7 @@ const COMPOUNDS: readonly Compound[] = [
     properties: {
       '.one': { value: 'one' },
       '.two': { value: 'two' },
-      'sb-toggle-group': { orientation: 'vertical', type: 'multiple' },
+      'sb-toggle-group': { multiple: true, orientation: 'vertical' },
     },
     tag: 'sb-toggle-group',
   },

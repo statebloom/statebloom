@@ -5,11 +5,11 @@
 //
 // Rules:
 //   - `role="alert"` is unconditional.
-//   - The container uses the `danger-*` tokens, never the `destructive` alias (reserved for
-//     destructive actions).
+//   - The container uses the `danger-*` tokens, never the `--color-danger` fill (reserved for
+//     actions that delete or revoke).
 //   - Recovery actions are two typed labels, never an array or a markup slot: `actionLabel` renders
 //     `variant: 'primary'`, then `secondaryActionLabel` renders `variant: 'outline'`.
-//   - Tone: both actions are `tone: 'neutral'`; a retry is neither destructive nor the error's verdict.
+//   - Tone: both actions are `tone: 'neutral'`; a retry neither deletes nor is it the error's verdict.
 //   - Disabled vs `aria-disabled`: `actionPending` is caller-owned and passed to `button()`'s
 //     `loading` (`aria-busy` + `aria-disabled`, never native `disabled`), so the button
 //     keeps focus and its tab-order place, and `button()` blocks a second click.
@@ -33,7 +33,7 @@ import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 export type ErrorStateLayout = 'banner' | 'page';
 
 /** Detail of the `action-activate` event of `<sb-error-state>`. */
-export interface ErrorStateActionDetail {
+export interface ErrorStateActionActivateDetail {
   /** Which button was activated: `actionLabel` is `'primary'`, `secondaryActionLabel` is
    * `'secondary'`. */
   readonly action: 'primary' | 'secondary';
@@ -51,7 +51,7 @@ export const errorStateDeclaration = /* @__PURE__ */ declareElement({
   display: 'sb:contents',
   events: {
     /** The user activated a recovery button. It does not fire while that action is pending. */
-    'action-activate': eventType<ErrorStateActionDetail>(),
+    'action-activate': eventType<ErrorStateActionActivateDetail>(),
   },
   props: {
     /** What went wrong. An attribute takes text; the property also takes a template or a DOM
@@ -88,7 +88,7 @@ export interface ErrorStateOptions extends Omit<
   readonly class?: string | undefined;
   /** Called when the user activates a recovery button, with the native click. */
   readonly onActionActivate?:
-    | ((detail: ErrorStateActionDetail, event: MouseEvent) => void)
+    | ((detail: ErrorStateActionActivateDetail, event: MouseEvent) => void)
     | undefined;
 }
 
@@ -113,7 +113,7 @@ export function errorStateClass(options: Pick<ErrorStateOptions, 'class' | 'layo
 /** Render one recovery button of the given emphasis, or nothing without a label. */
 function errorStateActionButton(
   options: ErrorStateOptions,
-  action: ErrorStateActionDetail['action']
+  action: ErrorStateActionActivateDetail['action']
 ): TemplateResult | typeof nothing {
   const primary = action === 'primary';
   const label = primary ? options.actionLabel : options.secondaryActionLabel;
@@ -184,7 +184,7 @@ export class ErrorStateElement extends /* @__PURE__ */ declaredElement(errorStat
     });
   }
 
-  readonly #activate = (detail: ErrorStateActionDetail): void => {
+  readonly #activate = (detail: ErrorStateActionActivateDetail): void => {
     this.emit('action-activate', detail);
   };
 }
@@ -204,7 +204,7 @@ export function defineErrorState(tag: `${string}-${string}` = resolveTag('error-
 // The default-prefix tag (see `avatar.ts`).
 declare global {
   interface HTMLElementEventMap {
-    'action-activate': CustomEvent<ErrorStateActionDetail>;
+    'action-activate': CustomEvent<ErrorStateActionActivateDetail>;
   }
   interface HTMLElementTagNameMap {
     'sb-error-state': ErrorStateElement;

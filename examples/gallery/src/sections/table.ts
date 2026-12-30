@@ -185,9 +185,9 @@ export const section: GallerySection = {
         container,
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
         multiselectable: true,
-        onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
+        onRowActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onSelectionChange: (...report) => selected.set(selectionText(...report)),
-        onSort: (key, direction) => {
+        onSortChange: (key, direction) => {
           order.set(direction === 'none' ? 'unsorted' : `${key} ${direction}`);
           const rows = sorted(original, key as keyof Task, direction);
           table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });

@@ -26,7 +26,7 @@ export const TitleForm = defineView({
       }}
     >
       ${field(
-        { id: 'docs-title', label: 'Title', required: true, error: error() },
+        { id: 'docs-title', label: 'Title', required: true, errorMessage: error() },
         ({ id, describedBy, ariaInvalid, ariaRequired }) =>
           html`<input
             id=${id}

@@ -2,7 +2,7 @@
 // navigation: virtual-list.ts already ships all of that (recycled/virtualized `role="grid"`, a
 // `Column<Row>` config, a `role="columnheader"` header row, `role="gridcell"` cells with
 // `aria-colindex`/`aria-colcount`, `aria-multiselectable` + row-level `aria-selected`
-// multi-selection with `onSelect`/`onSelectionChange` hooks, roving grid keyboard nav, and a live
+// multi-selection with `onCursorChange`/`onSelectionChange` hooks, roving grid keyboard nav, and a live
 // region). Per ADR-0010 §5, a data/config-driven primitive stays a config-object factory rather than
 // authored compound parts (nobody hand-authors 10k rows), so Table is `createTable(options)`
 // composing `createVirtualList(options)` for the body.
@@ -11,7 +11,7 @@
 //  1. Sortable column headers: the `aria-sort` affordance virtual-list lacks. Table augments the
 //     header row virtual-list already renders: each sortable `role="columnheader"` gains an
 //     `aria-sort` attribute and cycles none→ascending→descending→none on click and on Enter/Space,
-//     firing `onSort(columnKey, direction)`. The header row joins the grid's keyboard model instead
+//     firing `onSortChange(columnKey, direction)`. The header row joins the grid's keyboard model instead
 //     of adding Tab stops: vlist-header.ts has the keys, which the headers of a list share. The header
 //     cell is the control, so what says it can be activated is its description (the `sort` message), not a
 //     `button` nested in it, which would be a second element for the grid's focus to name.
@@ -114,7 +114,7 @@ export interface TableColumn<Row> extends Column<Row> {
  * {@link createTable} options. A superset of {@link VirtualListOptions} (every field threads through
  * to the composed virtual-list) minus `columns` (widened to {@link TableColumn}), plus Table's
  * additional fields: `caption` (accessible name), `gridTemplateColumns` (header/body column
- * alignment), `onSort` (the sort hook), and optional controlled initial `sort`/`filters`/
+ * alignment), `onSortChange` (the sort hook), and optional controlled initial `sort`/`filters`/
  * `globalFilter` state.
  */
 export interface TableOptions<Row> {
@@ -150,9 +150,9 @@ export interface TableOptions<Row> {
   messages?: Partial<GridMessages & TableMessages> | undefined;
   /** See `VirtualListOptions.multiselectable`. */
   multiselectable?: boolean;
-  onActivate?: (rank: number, row: Row | null) => void;
+  onCursorChange?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
-  onSelect?: (rank: number, row: Row | null) => void;
+  onRowActivate?: (rank: number, row: Row | null) => void;
   /** See `VirtualListOptions.onSelectionChange`: `all` reports a select-all, `pending` the selected
    * ranks without a loaded row. */
   onSelectionChange?: VirtualListOptions<Row>['onSelectionChange'];
@@ -161,7 +161,7 @@ export interface TableOptions<Row> {
    * Headless: Table only emits; the consumer re-sorts the data and feeds the new order back through
    * `TableHandle.apply()`. `columnKey` is the activated column's `key`.
    */
-  onSort?: (columnKey: string, direction: SortDirection | 'none') => void;
+  onSortChange?: (columnKey: string, direction: SortDirection | 'none') => void;
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
   /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
@@ -204,12 +204,12 @@ export interface TableHandle<Row> {
   /**
    * Replace the column filters. Reflects `data-filtered`; emits nothing: the primitive renders no
    * filter controls, so there is no filter gesture, and a hook here could only ever fire in
-   * response to the consumer's own call. (`setSort` likewise does not fire `onSort`.)
+   * response to the consumer's own call. (`setSort` likewise does not fire `onSortChange`.)
    */
   setFilters(next: TableColumnFilters): void;
   /** Replace the global search term. Reflects `data-filtered` on searchable headers; emits nothing. */
   setGlobalFilter(next: string): void;
-  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSort`. */
+  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSortChange`. */
   setSort(next: TableSortState | null): void;
   readonly sort: TableSortState | null;
 }
@@ -275,7 +275,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   // Collected in the same header pass as `sortableCells`, because the two capabilities are
   // independent: a searchable-but-not-sortable column (the `title` case) is invisible to
   // `sortableCells`, and a second pass would have to re-walk cells the sort pass has already
-  // destructively rewritten with `replaceChildren`.
+  // rewritten from scratch with `replaceChildren`.
   const filterableCells: FilterableCell[] = [];
 
   // ADR-0008 `data-filtered` styling hook, per header cell, matching `data-sort`'s placement,
@@ -308,7 +308,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     const dir = nextSortDirection(currentSort, columnKey);
     currentSort = dir === 'none' ? null : { columnKey, direction: dir };
     applySortAttrs();
-    options.onSort?.(columnKey, dir);
+    options.onSortChange?.(columnKey, dir);
   };
 
   // The list renders its header row once, when it is created, so the cells exist and what is written on

@@ -598,7 +598,7 @@ between the toggles. Give it a name with `aria-label` or `aria-labelledby`. A `r
 Set `role="group"` on a toggle group inside another toolbar; it then gets no `aria-orientation`.
 
 ```html
-<sb-toggle-group aria-label="Text style" type="multiple">
+<sb-toggle-group aria-label="Text style" multiple>
   <sb-toggle value="bold">Bold</sb-toggle>
   <sb-toggle value="italic">Italic</sb-toggle>
 </sb-toggle-group>
@@ -832,7 +832,7 @@ interaction yet.
 
 The mode applies to the gates your application calls. The library has one gate of its own,
 `grid-key-handler` (16 ms), around the key presses a `createVirtualList` or `createTable` grid
-handles. It times the synchronous key handler, including your `onActivate`, `onSelect`,
+handles. It times the synchronous key handler, including your `onRowActivate`, `onCursorChange`,
 `onSelectionChange` and `onPreview` callbacks, and stops before the browser paints. For input to
 paint, use `observeInputLatency`, below. The library's gate never throws in any mode, because its
 time includes your callbacks. A development build reports its first overrun on each list as an
@@ -1236,7 +1236,7 @@ Development builds report a missing `multiselectable` or `rowLabel`
 
 ## Grid row activation by pointer type
 
-A press selects a `createVirtualList` or `createTable` row and fires `onActivate` (and `onSelect`)
+A press selects a `createVirtualList` or `createTable` row and fires `onRowActivate` (and `onCursorChange`)
 on `pointerup`, never on `pointerdown`. A mouse press, or a pointer event with no `pointerType`,
 must be released over the row it went down on (the same `rowId`, when you give one): releasing
 anywhere else does nothing. A touch or pen tap counts only when the contact moved at most 10 CSS px,
@@ -1272,7 +1272,7 @@ selection is always of whole rows. The keys that extend, toggle or clear a selec
 | Shift + Space                    | Select the rows from the anchor to the cursor.                                                                                    |
 | Ctrl/Cmd + A, Escape             | Select every row; clear the selection.                                                                                            |
 | Arrow Left/Right                 | Move from the row to its first cell, and from cell to cell; back from the first cell to the row. Swapped in a right-to-left page. |
-| Enter                            | Go to the active cell's first control, else edit the cell, else (and on the row itself) fire `onActivate`.                        |
+| Enter                            | Go to the active cell's first control, else edit the cell, else (and on the row itself) fire `onRowActivate`.                     |
 | F2                               | Edit the active cell, else go to its first control; on the row itself, edit the first editable column.                            |
 | Tab (in a cell's control)        | Move to the next control of that cell, then out of the grid.                                                                      |
 | Escape, F2 (in a cell's control) | Return to the grid, on that cell.                                                                                                 |
@@ -1289,7 +1289,7 @@ Ctrl/Cmd + Arrow writes that row into the selection rather than dropping it.
 A double-click on an editable cell opens its editor, as F2 does: the first click has moved the
 cursor to the row, and the double-click makes the cell the active one and edits it. A touch or pen
 tap on an editable cell makes it the active cell (and still selects and activates the row); a second
-tap on that active cell edits it, without firing `onActivate` again. A click or tap with Ctrl, Cmd or
+tap on that active cell edits it, without firing `onRowActivate` again. A click or tap with Ctrl, Cmd or
 Shift held, and one on the open editor, is not an edit gesture.
 
 Ctrl/Cmd + click toggles a row without opening it. While nothing is explicitly selected, the cursor
@@ -1331,7 +1331,7 @@ column's header when that can be operated, otherwise to the header last used. Ar
 the previous or next such header, and Home/End to the first or last. Each sortable header has the
 accessible description "Activate to sort", so a screen reader says it can be activated;
 the `sort` message replaces the text. Enter or Space sorts the focused header
-(`aria-sort` and `onSort` update, and the header stays focused) or toggles the box, and Arrow Down
+(`aria-sort` and `onSortChange` update, and the header stays focused) or toggles the box, and Arrow Down
 returns to the cursor row without changing the selection. Arrow Up in the header row, and the other keys the grid
 maps (Page Up/Down, F2, Ctrl/Cmd + A), do nothing there. A click on a header also sorts it. Focus
 leaving the grid, or a press on a row, puts focus back on the rows. In a grid with no header to
@@ -1695,7 +1695,7 @@ not line up.
 In rows of one height every header and body cell is one line: text that does not fit its column ends in an ellipsis. What
 the ellipsis hides stays in the cell for a screen reader but cannot be seen. To let users read it in the
 grid, set `rowHeight: 'auto'`: the text then wraps and [the rows grow](#rows-that-grow-with-their-text). With
-one height for all rows, give the full value somewhere else, such as the detail `onActivate` opens or the
+one height for all rows, give the full value somewhere else, such as the detail `onRowActivate` opens or the
 keymap's row preview. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
@@ -1816,11 +1816,11 @@ integrate a virtualizer. StateBloom's table primitives sit above the row model.
 ### How the two meet
 
 `createTable` is headless in the strict sense: it **never sorts or filters the data**. It emits
-`onSort(columnKey, direction)` and exposes the composed state as `TableHandle.query`; the consumer
+`onSortChange(columnKey, direction)` and exposes the composed state as `TableHandle.query`; the consumer
 resolves that state and feeds the resulting row order back through `TableHandle.apply()`. That single
 seam is the whole composition:
 
-1. StateBloom renders the header and owns the gesture. A header activation fires `onSort`.
+1. StateBloom renders the header and owns the gesture. A header activation fires `onSortChange`.
 2. Push that into the row model instead of into `applyTableQuery`. A `TableController` is a Lit
    reactive controller on the same host, so it re-derives its rows and requests an update the same
    way any StateBloom controller does.
@@ -1832,7 +1832,7 @@ seam is the whole composition:
    window of 20 rows plus overscan (never the whole result), and renders the real viewport slice once
    the container gains a height.
 4. Keep `aria-sort` truthful by mirroring the row model's sort state through `TableHandle.setSort()`,
-   which reflects the attribute **without** re-firing `onSort`, so the two directions do not loop.
+   which reflects the attribute **without** re-firing `onSortChange`, so the two directions do not loop.
 
 `applyTableQuery` drops out of step 2. Nothing else in the composition changes, which is why keeping
 it minimal costs an adopter nothing.

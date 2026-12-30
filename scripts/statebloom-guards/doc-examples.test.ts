@@ -69,7 +69,7 @@ describe('checkDocExamples', () => {
   it('passes the spellings the tokens bridge, variants.css states included', async () => {
     const { missing, stale } = await checkDocExamples({
       docs: docs(
-        'Use `bg-success-strong`, `text-app-fg`, `bg-destructive` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
+        'Use `bg-success-strong`, `text-app-fg`, `bg-danger` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
       ),
       stylesheets,
     });
