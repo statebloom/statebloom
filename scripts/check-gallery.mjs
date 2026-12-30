@@ -20,10 +20,12 @@
 // the macOS WebKit checks once with the setting on and once with it off.
 //
 // Usage: pnpm check:gallery [--browser <name>[,<name>...]] [--theme <id>[,<id>...]]
-//                           [--section <id>[,<id>...]] [--skip-build] [--report <file>]
+//                           [--section <id>[,<id>...]] [--jobs <n>] [--skip-build] [--report <file>]
 //   --browser     engines to check in: chromium, firefox, webkit; default all three
 //   --theme       themes to check; default all nine
 //   --section     sections to check and to scope axe to; default all
+//   --jobs        how many checks and themes run at once, each in a browser process of its own;
+//                 default 1. The lines then come in the order the checks finish
 //   --skip-build  serve the existing examples/gallery/dist without rebuilding it
 //   --report      write what the run covered and each exception's match count to this JSON file;
 //                 scripts/check-gallery-stale.mjs merges the files of per-engine runs and judges
@@ -48,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { staleFailures } from './lib/gallery-stale.mjs';
+import { runPool } from './lib/pool.mjs';
 import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 import { SetupError, THEMES } from './lib/gallery/config.mjs';
 import {
@@ -87,7 +90,7 @@ function runCondition(engine) {
   return (mode & 2) === 0 ? 'macos-default-tab' : null;
 }
 
-const USAGE = `Usage: pnpm check:gallery [--browser <name>[,<name>...]] [--theme <id>[,<id>...]] [--section <id>[,<id>...]] [--skip-build] [--report <file>]
+const USAGE = `Usage: pnpm check:gallery [--browser <name>[,<name>...]] [--theme <id>[,<id>...]] [--section <id>[,<id>...]] [--jobs <n>] [--skip-build] [--report <file>]
   browsers: ${Object.keys(ENGINES).join(', ')}
   themes: ${THEMES.join(', ')}`;
 
@@ -107,8 +110,11 @@ function sectionFileIds() {
     .toSorted();
 }
 
-/** Every check in one engine; prints a line per check and returns false when any failed. */
-async function checkEngine(browser, engine, baseUrl, options) {
+/**
+ * Every check in one engine, spread over `browsers`; prints a line per check and returns false when
+ * any failed.
+ */
+async function checkEngine(browsers, engine, baseUrl, options) {
   const { themes, sections, allSections, exceptions, checkExceptions, keyboard } = options;
   const condition = runCondition(engine);
   if (condition === 'macos-default-tab') {
@@ -117,20 +123,11 @@ async function checkEngine(browser, engine, baseUrl, options) {
     );
   }
   let passed = true;
-  // The checks that do not depend on the theme run once, with the light theme.
-  if (themes.includes('light')) {
-    const full = sections.length === allSections.length;
-    const checked = (section) => (section === null ? full : sections.includes(section));
-    const results = {
-      'forced-colors-focus': await checkForcedColorsFocus(browser, baseUrl, checked, keyboard),
-      ...(await checkForcedColorsRendering(browser, engine, baseUrl, checked)),
-      'reduced-motion': await checkReducedMotion(browser, baseUrl, checked),
-      ...(await checkLayout(browser, baseUrl, checked)),
-      'text-size': await checkTextSize(browser, baseUrl, checked),
-      keyboard: await checkKeyboard(browser, baseUrl, checked, keyboard, condition),
-      rtl: await checkRtl(browser, baseUrl, checked),
-    };
-    for (const [check, result] of Object.entries(results)) {
+  const full = sections.length === allSections.length;
+  const checked = (section) => (section === null ? full : sections.includes(section));
+  /** Runs one module's checks, `{ <check>: result }`, and prints a line for each. */
+  const runOnce = async (browser, run) => {
+    for (const [check, result] of Object.entries(await run(browser))) {
       const { failing, excepted } = applyCheckExceptions(
         check,
         result.problems,
@@ -147,15 +144,15 @@ async function checkEngine(browser, engine, baseUrl, options) {
       console.error(`FAIL ${engine} ${check}: ${lines.length} problem(s)${tail}`);
       for (const line of lines) console.error(`    ${line}`);
     }
-  }
+  };
 
-  const lightBg = await readLightBackground(browser, baseUrl);
+  const lightBg = await readLightBackground(browsers[0], baseUrl);
   // The light theme once more on a narrow, short screen: themes change colours, not layout.
   const runs = themes.flatMap((theme) => [
     { theme, narrow: false, label: theme },
     ...(theme === 'light' ? [{ theme, narrow: true, label: 'light at 320px' }] : []),
   ]);
-  for (const { theme, narrow, label } of runs) {
+  const runTheme = async (browser, { theme, narrow, label }) => {
     const result = await checkTheme(browser, baseUrl, theme, {
       sections,
       allSections,
@@ -170,7 +167,7 @@ async function checkEngine(browser, engine, baseUrl, options) {
           (narrow ? '' : `, ${result.marks} mark(s) at 3:1 or more`) +
           (result.excepted > 0 ? `, ${result.excepted} excepted` : '')
       );
-      continue;
+      return;
     }
     passed = false;
     console.error(
@@ -178,7 +175,27 @@ async function checkEngine(browser, engine, baseUrl, options) {
     );
     for (const failure of result.failures) console.error(`    ${failure}`);
     printViolations(`${engine} ${label}`, result.violations);
-  }
+  };
+
+  // The checks that do not depend on the theme run once, with the light theme.
+  const once = [
+    async (browser) => ({
+      'forced-colors-focus': await checkForcedColorsFocus(browser, baseUrl, checked, keyboard),
+    }),
+    (browser) => checkForcedColorsRendering(browser, engine, baseUrl, checked),
+    async (browser) => ({ 'reduced-motion': await checkReducedMotion(browser, baseUrl, checked) }),
+    (browser) => checkLayout(browser, baseUrl, checked),
+    async (browser) => ({ 'text-size': await checkTextSize(browser, baseUrl, checked) }),
+    async (browser) => ({
+      keyboard: await checkKeyboard(browser, baseUrl, checked, keyboard, condition),
+    }),
+    async (browser) => ({ rtl: await checkRtl(browser, baseUrl, checked) }),
+  ];
+  const tasks = [
+    ...(themes.includes('light') ? once : []).map((run) => (browser) => runOnce(browser, run)),
+    ...runs.map((run) => (browser) => runTheme(browser, run)),
+  ];
+  await runPool(browsers, tasks, (browser, task) => task(browser));
   return { passed, condition };
 }
 
@@ -203,11 +220,17 @@ async function main() {
       browser: { type: 'string' },
       theme: { type: 'string' },
       section: { type: 'string' },
+      jobs: { type: 'string', default: '1' },
       'skip-build': { type: 'boolean' },
       report: { type: 'string' },
     },
     { usage: USAGE }
   );
+  const jobs = Number(values.jobs);
+  if (!Number.isInteger(jobs) || jobs < 1) {
+    console.error(`--jobs must be a whole number from 1, not "${values.jobs}".\n${USAGE}`);
+    process.exit(2);
+  }
   const allSections = sectionFileIds();
   const themes = values.theme === undefined ? THEMES : splitList(values.theme);
   const sections = values.section === undefined ? allSections : splitList(values.section);
@@ -250,10 +273,10 @@ async function main() {
 
   /** @type {import('node:http').Server | null} */
   let server = null;
-  /** @type {import('@playwright/test').Browser | null} */
-  let browser = null;
+  /** @type {import('@playwright/test').Browser[]} */
+  let browsers = [];
   const closeAll = async () => {
-    await browser?.close().catch(() => {});
+    await Promise.all(browsers.map((browser) => browser.close().catch(() => {})));
     if (server) await stopStaticServer(server);
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
@@ -270,18 +293,18 @@ async function main() {
     const baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     for (const engine of engines) {
       try {
-        browser = await ENGINES[engine].launch();
+        while (browsers.length < jobs) browsers.push(await ENGINES[engine].launch());
       } catch (error) {
         throw new SetupError(
           `could not start ${engine}: ${error instanceof Error ? error.message.split('\n')[0] : error}\n  Install it with: pnpm exec playwright install ${engine}`
         );
       }
       const options = { themes, sections, allSections, exceptions, checkExceptions, keyboard };
-      const result = await checkEngine(browser, engine, baseUrl, options);
+      const result = await checkEngine(browsers, engine, baseUrl, options);
       if (!result.passed) failed = true;
       if (result.condition !== null) conditions.add(result.condition);
-      await browser?.close();
-      browser = null;
+      await Promise.all(browsers.map((browser) => browser.close()));
+      browsers = [];
     }
 
     // An exception may match in one engine only, so an entry is judged stale only on a run that
