@@ -18,21 +18,21 @@
 // Dev-only and absent from production. `signals.ts` reaches this module only inside a bare
 // `process.env.NODE_ENV !== 'production'` branch, so a production bundle folds the call away and
 // `"sideEffects": false` drops the module. Production cost: one `!== undefined` check per signal
-// creation. `signal-stringify-check.prod-bundle.node.test.ts` asserts the absence against a real
+// creation. `bare-signal-read-check.prod-bundle.node.test.ts` asserts the absence against a real
 // bundler. Nothing here is exported from any package entry point: no public surface.
 
 import { BARE_SIGNAL_READ } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 
 /** Dev-only. Not exported from any package entry point. */
-class SignalStringifiedError extends Error {
+class BareSignalReadError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'SignalStringifiedError';
+    this.name = 'BareSignalReadError';
   }
 }
 
-export function signalStringifiedMessage(name: string | undefined): string {
+export function bareSignalReadMessage(name: string | undefined): string {
   const subject = name === undefined ? 'A StateBloom signal' : `The StateBloom signal "${name}"`;
   return (
     `${subject} was converted to a string — usually \`\${count}\` in an html\`\` template or a ` +
@@ -43,7 +43,7 @@ export function signalStringifiedMessage(name: string | undefined): string {
 /** Returns the installer signals.ts calls on each accessor in development builds. `nameOf` is
  *  signals.ts's `getNodeName`, injected to avoid an import cycle. `nameHandle` is the accessor
  *  whose debug name to report (for `readonly(sig)`, the underlying `sig`). */
-export function createStringifyGuard(
+export function createBareSignalReadGuard(
   nameOf: (handle: object) => string | undefined
 ): (accessor: object, nameHandle: object) => void {
   return (accessor, nameHandle) => {
@@ -57,13 +57,13 @@ export function createStringifyGuard(
         const event = emitDiagnostic(
           {
             code: BARE_SIGNAL_READ.code,
-            message: signalStringifiedMessage(nodeName),
+            message: bareSignalReadMessage(nodeName),
             ...(nodeName === undefined ? {} : { nodeName }),
             severity: 'error',
           },
           () => {}
         );
-        throw new SignalStringifiedError(event.message);
+        throw new BareSignalReadError(event.message);
       },
     });
   };

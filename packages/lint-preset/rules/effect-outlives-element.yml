@@ -10,7 +10,7 @@
 # not found; the development check reports it when the element is removed.
 #
 # Advisory (warning): an effect that reads only signals of the element is collected with it.
-id: effect-without-disposer
+id: effect-outlives-element
 language: TypeScript
 severity: warning
 message: >-

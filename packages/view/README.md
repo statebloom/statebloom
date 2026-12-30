@@ -395,7 +395,7 @@ defineView({
 ```
 
 **Malformed-attribute policy:** A `parse` throw or a `validate` rejection throws
-`DefineViewInvalidAttributeError` (naming the tag, attribute, prop key, and raw value) in dev/test
+`InvalidAttributeValueError` (naming the tag, attribute, prop key, and raw value) in dev/test
 (fail-loud), and falls back to the declared `default` with a `console.warn` in production (fail-soft),
 never `NaN` and never a crashed production render. Attribute removal always restores `default`
 directly, unvalidated. (A reflected boolean's own `false` property write is the one exception: the attribute
@@ -452,7 +452,7 @@ defineView({
 declared event and `host.cssStates` the only writer of a declared state, so the declared list cannot
 drift from what the component actually does. Emitting an undeclared name is a type error; a JS caller
 reaching the same path gets a throw in dev/test and a `console.warn` without a dispatch in production,
-the same fail-loud-dev/fail-soft-prod split `DefineViewInvalidAttributeError` applies to a
+the same fail-loud-dev/fail-soft-prod split `InvalidAttributeValueError` applies to a
 malformed attribute.
 
 **The returned class is typed from the declarations.** `defineView` returns a
@@ -881,7 +881,7 @@ diagnose by name than by stack trace alone:
   an app. It is exported from `/controllers`, and `defineView`'s `DefineViewFlushLoopError` from the
   root entry, so `instanceof` works without a deep import.
 - In development builds, a signal converted to a string (`${count}` in an `html` template, or
-  `String(count)`) throws `SignalStringifiedError` during the element's render, naming the signal
+  `String(count)`) throws `BareSignalReadError` during the element's render, naming the signal
   when it has a debug name and pointing at `${count()}`. Browsers report it as an uncaught error
   from that render, and the test helpers (`mountElement`, `render`) rethrow it; a later render's
   throw surfaces at the `.set()` that triggered it (possibly inside an `AggregateError` when
@@ -898,7 +898,7 @@ panel: `inspectNode(handle)` returns a snapshot with the node's `sources` (what 
 name; `subscribeNodeChanges(listener)` fires after each recorded change. Inspecting a computed never
 recomputes it, and a `readonly()` view resolves to the signal it wraps. All three are inert in a
 production build (`inspectNode` returns `undefined`): the registry lives in
-`signal-graph-inspect.ts`, behind the same `process.env.NODE_ENV` branch as the stringify guard, so
+`signal-graph-inspect.ts`, behind the same `process.env.NODE_ENV` branch as the bare-read guard, so
 production keeps only one `!== undefined` check per node creation and nothing on a read or a write.
 
 Also dev-only, `getPropagationStats()` reports the signal runtime's cost per turn: `last`, `worst` and
@@ -2007,7 +2007,7 @@ status is the same as without `--json`: 0 for a match, 1 for none, 2 for a usage
 
 - `match`: `exact` when a code or an export has that name, `removed` when a release removed or renamed it,
   `description` when exports only mention the word, `list` for `--list`, and `none`.
-- `diagnostics`: `code`, `title`, `rewrite`, `url` and `name`, the name the code had before.
+- `diagnostics`: `code`, `title`, `rewrite` and `url`.
 - `exports`: `name`, `kind`, `importPath`, `signature`, `summary`, `docs` and, for a package with a core and
   advanced entries, `level`. A name on two entries has two records. A search of the descriptions gives at most
   five, and `omitted` says how many more there are.

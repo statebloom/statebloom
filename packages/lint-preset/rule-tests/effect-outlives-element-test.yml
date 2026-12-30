@@ -1,5 +1,5 @@
-# positive (invalid) and negative (valid) cases for rules/effect-without-disposer.yml.
-id: effect-without-disposer
+# positive (invalid) and negative (valid) cases for rules/effect-outlives-element.yml.
+id: effect-outlives-element
 valid:
   # Registered with the element.
   - |

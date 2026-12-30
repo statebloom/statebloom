@@ -11,7 +11,7 @@
 // copied or mirrored, so a snapshot is always the current graph.
 //
 // Dev-only and absent from production. `signals.ts` reaches this module only inside the bare
-// `process.env.NODE_ENV !== 'production'` branch that also installs the stringify and strict-read
+// `process.env.NODE_ENV !== 'production'` branch that also installs the bare-read and top-level read
 // guards, so a production bundle folds the call away and `"sideEffects": false` drops the module.
 // Production cost: one `!== undefined` check per node creation, nothing on the read or write path.
 // `signal-graph-inspect.prod-bundle.node.test.ts` asserts the absence against a real bundler.

@@ -35,7 +35,7 @@
 // whole page, both roots included), and the module-level `warnedTags` Set guarantees exactly one
 // warn per distinct unregistered tag globally.
 import { getTagPrefix } from './define-element.js';
-import { UNREGISTERED_ELEMENT } from './diagnostic-registry.js';
+import { UNREGISTERED_CUSTOM_ELEMENT } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 
 /** The module-level dedup ledger: a tag warned about once is never warned about again. */
@@ -52,7 +52,7 @@ export function unregisteredElementMessage(tagName: string): string {
   return (
     `<${tagName}> is in the DOM but no custom element is registered for it — ` +
     `did you forget to call its defineX()/pass a tag? Fix: call defineView({ tag: "${tagName}", ... }) or ` +
-    `defineElement("${tagName}", Class), and import the module that does. See: ${UNREGISTERED_ELEMENT.url}.`
+    `defineElement("${tagName}", Class), and import the module that does. See: ${UNREGISTERED_CUSTOM_ELEMENT.url}.`
   );
 }
 
@@ -162,7 +162,7 @@ export function installUnregisteredElementCheck(
       warnedTags.add(tagName);
       emitDiagnostic(
         {
-          code: UNREGISTERED_ELEMENT.code,
+          code: UNREGISTERED_CUSTOM_ELEMENT.code,
           message: unregisteredElementMessage(tagName),
           nodeName: tagName,
           severity: 'warn',

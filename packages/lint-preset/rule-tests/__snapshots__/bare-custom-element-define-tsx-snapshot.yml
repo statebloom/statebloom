@@ -1,4 +1,4 @@
-id: no-bare-custom-element-define-tsx
+id: bare-custom-element-define-tsx
 snapshots:
   "customElements.define('app-foo', FooElement);\n":
     labels:

@@ -70,7 +70,7 @@ import type {
   ViewPropsOf,
 } from './define-view-types.js';
 
-export { DefineViewFlushLoopError, DefineViewInvalidAttributeError } from './define-view-errors.js';
+export { DefineViewFlushLoopError, InvalidAttributeValueError } from './define-view-errors.js';
 export { setDefineViewHmrHook, setDefineViewInstrumentationHook } from './define-view-hooks.js';
 export type {
   DefinedViewClass,

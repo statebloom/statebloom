@@ -1,4 +1,4 @@
-id: effect-without-disposer
+id: effect-outlives-element
 snapshots:
   "defineView({\n  tag: 'x-title',\n  state: () => {\n    const title = signal('');\n    effect(() => save(title()));\n    return { title };\n  },\n});\n":
     labels:

@@ -17,7 +17,7 @@
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { VLIST_RANK_IDENTITY } from './diagnostic-registry.js';
+import { VIRTUAL_LIST_ROW_IDENTITY } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { prefersReducedMotion } from './environment.js';
 import { signal } from './signals.js';
@@ -170,10 +170,10 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       (options.onSelectionChange !== undefined || options.onEditCommit !== undefined)
     ) {
       emitDiagnostic({
-        code: VLIST_RANK_IDENTITY.code,
+        code: VIRTUAL_LIST_ROW_IDENTITY.code,
         message:
           'createVirtualList: onSelectionChange/onEditCommit given without rowId — selection and edits are rank-based and can land on a different row after a reorder. ' +
-          `Fix: pass rowId: (row) => row.id. See: ${VLIST_RANK_IDENTITY.url}.`,
+          `Fix: pass rowId: (row) => row.id. See: ${VIRTUAL_LIST_ROW_IDENTITY.url}.`,
         severity: 'warn',
       });
     }

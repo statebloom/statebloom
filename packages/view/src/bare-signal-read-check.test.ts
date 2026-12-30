@@ -7,7 +7,7 @@ import { html } from 'lit-html';
 import { computed, getNodeName, readonly, signal } from './signals.js';
 import { defineView } from './define-view.js';
 import { render } from './render.js';
-import { signalStringifiedMessage } from './signal-stringify-check.js';
+import { bareSignalReadMessage } from './bare-signal-read-check.js';
 import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
 const ANCHOR = 'https://docs.statebloom.dev/diagnostics/#bare-signal-read';
@@ -29,10 +29,10 @@ function thrownBy(fn: () => unknown): Error {
 }
 
 describe('signal converted to a string throws in development', () => {
-  it('text position throws SignalStringifiedError naming the fix and the anchor', () => {
+  it('text position throws BareSignalReadError naming the fix and the anchor', () => {
     const count = signal(0);
     const error = thrownBy(() => render(html`<p>${count}</p>`, document.createElement('div')));
-    expect(error.name).toBe('SignalStringifiedError');
+    expect(error.name).toBe('BareSignalReadError');
     expect(error.message).toContain('${count()}');
     expect(error.message).toContain(ANCHOR);
   });
@@ -101,7 +101,7 @@ describe('signal converted to a string throws in development', () => {
 
   it('an unnamed signal gets the generic message', () => {
     const message = thrownBy(() => String(signal(0))).message;
-    expect(message).toBe(`[SB201] ${signalStringifiedMessage(undefined)}`);
+    expect(message).toBe(`[SB201] ${bareSignalReadMessage(undefined)}`);
     expect(message.startsWith('[SB201] A StateBloom signal')).toBe(true);
   });
 
@@ -136,7 +136,7 @@ describe('signal converted to a string throws in development', () => {
     );
   });
 
-  it('a defineView mount with a bare state signal throws SignalStringifiedError', () => {
+  it('a defineView mount with a bare state signal throws BareSignalReadError', () => {
     const tag = freshTag('sb-test-view');
     defineView({
       tag,
@@ -146,6 +146,6 @@ describe('signal converted to a string throws in development', () => {
     const error = thrownBy(() =>
       surfaceReactionErrors(() => mountElement(document.createElement(tag)))
     );
-    expect(error.name).toBe('SignalStringifiedError');
+    expect(error.name).toBe('BareSignalReadError');
   });
 });

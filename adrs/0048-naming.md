@@ -208,7 +208,10 @@ short form.
 - **A script of the repository** is `check:*`, `gen:*`, `test:*` or `bench:*`: `check:component-names`. A flag is
   kebab-case, as npm's and pnpm's are, and `--write` writes what the script otherwise compares.
 - **A diagnostic** has a code of `SB` and three digits: `SB101`. A code can be searched for, and its message can
-  still be reworded.
+  still be reworded. It has one name, the anchor of its section: the exported constant is the anchor in capitals
+  (`TOP_LEVEL_SIGNAL_READ`), there is no `name` field, and the file of its check and its error class take the same
+  stem where they are its own (`top-level-signal-read-check.ts`, `BareSignalReadError`). A lint rule's id is that
+  anchor too. A rule without a code is listed as advisory in the registry, and no rule id starts with `no-` (#841).
 - **An environment variable** starts with `STATEBLOOM_`: `STATEBLOOM_ENGINES`.
 - **A table the library creates** in the application's database is `statebloom_*`: `statebloom_intents`,
   `statebloom_staged_rows`. The other table names belong to the application, `intents` too. A name in any other

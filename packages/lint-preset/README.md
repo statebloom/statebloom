@@ -92,9 +92,9 @@ violation in isolation; see the rule's own header comment). The cross-file dupli
 consuming script's own test coverage instead, since the aggregator, and no single ast-grep
 rule, decides "duplicate", per the ast-grep limitation above.
 
-### `no-bare-custom-element-define` (ast-grep, `rules/no-bare-custom-element-define.yml` +
+### `bare-custom-element-define` (ast-grep, `rules/bare-custom-element-define.yml` +
 
-`rules/no-bare-custom-element-define.tsx.yml`)
+`rules/bare-custom-element-define.tsx.yml`)
 
 **Pattern doc:** ADR-0006 §2 (`adrs/0006-reactive-controller-protocol-scoped-registry.md`).
 
@@ -117,7 +117,7 @@ literals: that is the registration authority's own implementation and no call si
 through itself. That constraint is the whole exemption: the rule carries no path-based `ignores:` list, so
 it behaves the same in this monorepo and in an adopter's project.
 
-**Tested via `ast-grep test`** (`rule-tests/no-bare-custom-element-define-test.yml` +
+**Tested via `ast-grep test`** (`rule-tests/bare-custom-element-define-test.yml` +
 `rule-tests/__snapshots__/`): no registration call, the authority's own non-literal internal shape, and
 a call already routed through `defineElement` are the `valid` (non-firing) fixtures; a literal-tag bare
 `customElements.define(...)` call is the `invalid` (firing) fixture.
@@ -155,6 +155,10 @@ handler in the tag in every position (including across interpolations), a custom
 `role` on a neighbouring tag; `invalid` cases are static elements with a `@click`, with and without an
 interpolation before it.
 
+The rules above that have no `SB` code are advice of this package: `bare-custom-element-define`,
+`click-on-non-interactive` and `custom-element-registration`. The diagnostic registry lists them as advisory. The id
+of every other rule is the anchor of its diagnostic.
+
 ### Runtime-footgun rules (ast-grep, `rules/<rule>.yml`)
 
 **Pattern doc:** the public [diagnostics page](https://docs.statebloom.dev/diagnostics/). Each
@@ -168,7 +172,7 @@ rule file among the code's sources.
 | `bare-signal-read`        | SB201 | error    | `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `count` is declared from `signal()`/`computed()` | `${count()}`                                                                      |
 | `inert-key-attribute`     | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                         |
 | `signal-polling`          | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                                |
-| `effect-without-disposer` | SB215 | warning  | an `effect(…)` in `state` of `defineView` whose result is thrown away                                         | `host.addDisposer(effect(…))`, or a controller                                    |
+| `effect-outlives-element` | SB215 | warning  | an `effect(…)` in `state` of `defineView` whose result is thrown away                                         | `host.addDisposer(effect(…))`, or a controller                                    |
 | `hand-built-overlay`      | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `openDialog()`/`openDrawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
 | `store-data-any-cast`     | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value                      |
 
@@ -187,11 +191,11 @@ others keep their message, since the rewrite needs a judgement:
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `inert-key-attribute`                                | `keyedRepeat` needs the list and a key function, which the attribute does not give   |
 | `signal-polling`                                     | an effect or a `computed()`, depending on what the timer does                        |
-| `effect-without-disposer`                            | `host.addDisposer()` or a controller, and `state` may have no `host` in reach        |
+| `effect-outlives-element`                            | `host.addDisposer()` or a controller, and `state` may have no `host` in reach        |
 | `hand-built-overlay`                                 | which primitive fits depends on the overlay                                          |
 | `store-data-any-cast`                                | the type to give the store, or a parser, is the application's                        |
 | `mount-host-compose`                                 | the function has to be written around `MountHost`                                    |
-| `no-bare-custom-element-define`, `.tsx`              | the call to use and its import depend on the file                                    |
+| `bare-custom-element-define`, `.tsx`                 | the call to use and its import depend on the file                                    |
 | `custom-element-registration`, `.tsx`                | a marker for the duplicate check, and no mistake by itself                           |
 | `click-on-non-interactive`                           | a `<button>`, a link or a role with keys, depending on what the element does         |
 | `event-handler-attribute`                            | `@click=` fits a function, and the value may be a string of code                     |
@@ -205,7 +209,7 @@ template, so each rule trades some reach for precision:
   `signal()` or `computed()` in an enclosing scope, or a `defineView` `state` member. A signal that
   arrives as a prop, an import or a store field is left to `statebloom-template-check`
   (`@statebloom/template-check`), which has the types, and to the runtime check
-  (`SignalStringifiedError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
+  (`BareSignalReadError`). It skips property, event and boolean bindings (`.x=`, `@x=`, `?x=`),
   which pass the signal on purpose. A parameter or variable that reuses the name of a signal declared
   further out is skipped, so that the fix never rewrites it. `signal-polling` still reports such a
   shadowed name, its one false positive of this kind.
@@ -215,7 +219,7 @@ template, so each rule trades some reach for precision:
   positive.
 - `signal-polling` inspects only a callback written inline; `setInterval(tick, 1000)` is not read.
   A callback that writes the signal it reads (a clock) is a timer and no poll, so it does not fire.
-- `effect-without-disposer` reads a `state` function written inside the `defineView()` call. It reports an effect
+- `effect-outlives-element` reads a `state` function written inside the `defineView()` call. It reports an effect
   over the element's own signals too, which is harmless: it is collected with the element.
 - `store-data-any-cast` matches the store's read methods by name, so another object's `project()`
   matches too.

@@ -1,8 +1,13 @@
 // @vitest-environment node
 // Node only: builds a production bundle and reads it.
 //
-// The strict-read check is absent from a production bundle of the root
-// entry, shown with esbuild (method of `signal-stringify-check.prod-bundle.node.test.ts`).
+// The bare-signal-read diagnostic is absent from a production bundle, shown rather than
+// assumed. Same method `define-view-callback-collision-check.prod-bundle.node.test.ts` uses: bundle a
+// tiny entry with a real bundler, once as production and once as development, and compare. The
+// entry imports only `signal`; the gate in `signals.ts` is a bare `process.env.NODE_ENV` branch, so
+// the define below is the exact replacement every bundler performs. If the branch folds,
+// `"sideEffects": false` drops `bare-signal-read-check.ts` with its message and installer. The
+// development build is the positive control: the same two tokens must be present there.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -11,8 +16,9 @@ import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const WARN_FRAGMENT = 'was read at the top level of state()';
-const INSTALLER_IDENT = 'openStrictReadWindow';
+// Kept in step with `bareSignalReadMessage`.
+const WARN_FRAGMENT = 'was converted to a string';
+const INSTALLER_IDENT = 'createBareSignalReadGuard';
 
 type EsbuildBuild = (options: Record<string, unknown>) => Promise<{
   outputFiles?: ReadonlyArray<{ text: string }>;
@@ -48,11 +54,11 @@ const tsResolvePlugin = {
   },
 };
 
-async function bundleView(nodeEnv: 'development' | 'production'): Promise<string> {
+async function bundleSignal(nodeEnv: 'development' | 'production'): Promise<string> {
   const build = await loadEsbuild();
   const result = await build({
     stdin: {
-      contents: `export * from './index.js';`,
+      contents: `export { signal } from './signals.js';`,
       resolveDir: here,
       sourcefile: 'entry.ts',
       loader: 'ts',
@@ -76,36 +82,17 @@ async function bundleView(nodeEnv: 'development' | 'production'): Promise<string
   return output;
 }
 
-describe('production bundle drops the strict-read check', () => {
-  it('NODE_ENV=production: the message, the code, the window and the guard are absent', async () => {
-    const output = await bundleView('production');
-    expect(output).toContain('function defineView');
+describe('production bundle drops the bare-signal-read diagnostic', () => {
+  it('NODE_ENV=production: the message text and the installer are absent', async () => {
+    const output = await bundleSignal('production');
+    expect(output).toContain('function signal');
     expect(output).not.toContain(WARN_FRAGMENT);
     expect(output).not.toContain(INSTALLER_IDENT);
-    expect(output).not.toContain('SB203');
-    expect(output).not.toContain('createStrictReadGuard');
-  });
-
-  it('NODE_ENV=production: the check for effects that outlive their element is absent', async () => {
-    const output = await bundleView('production');
-    for (const token of ['SB215', 'runStateChecked', 'collectEffects']) {
-      expect(output).not.toContain(token);
-    }
-  });
-
-  it('NODE_ENV=production: the signal read path is the bare subscribe-and-return', async () => {
-    const output = await bundleView('production');
-    // The accessor is returned as built: no wrapper, no strict-read branch on the read path.
-    expect(output).toMatch(/read = \(\(\) => \(subscribe\(producer\), value\)\)/);
-    // `guardAccessor` (the creation-time hook, which also carries the strict-read wrapper) stays an
-    // unassigned `let`: checked once per signal creation, never on a read.
   });
 
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
-    const output = await bundleView('development');
+    const output = await bundleSignal('development');
     expect(output).toContain(WARN_FRAGMENT);
     expect(output).toContain(INSTALLER_IDENT);
-    expect(output).toContain('SB203');
-    expect(output).toContain('SB215');
   });
 });

@@ -561,7 +561,7 @@ describe('built-in-text', () => {
   });
 
   it('asks for every file of its developer list once one is there', () => {
-    const rel = 'packages/view/src/strict-read-check.ts';
+    const rel = 'packages/view/src/top-level-signal-read-check.ts';
     const root = fixture({ ...files, [rel]: "export const message = 'Read it later.';\n" });
     const result = guard('built-in-text', ['--root', root]);
     expect(result.status).toBe(1);

@@ -1,5 +1,5 @@
-# rules/no-bare-custom-element-define.tsx.yml: the same cases as the `.ts` rule, in a `.tsx` file.
-id: no-bare-custom-element-define-tsx
+# rules/bare-custom-element-define.tsx.yml: the same cases as the `.ts` rule, in a `.tsx` file.
+id: bare-custom-element-define-tsx
 valid:
   - |
     export const Foo = () => <app-foo />;

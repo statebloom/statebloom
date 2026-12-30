@@ -5,11 +5,11 @@ import { html } from 'lit-html';
 import { capture } from './diagnostics.js';
 import { defineView } from './define-view.js';
 import { computed, effect, signal, untrack } from './signals.js';
-import { resetStrictReadState } from './strict-read-check.js';
+import { resetTopLevelReadState } from './top-level-signal-read-check.js';
 
 let cap: ReturnType<typeof capture>;
 beforeEach(() => {
-  resetStrictReadState();
+  resetTopLevelReadState();
   cap = capture();
 });
 afterEach(() => {
@@ -31,7 +31,7 @@ function mount(state: (props: { value(): number }) => unknown): string {
   return tag;
 }
 
-describe('strict read at the top level of state()', () => {
+describe('signal read at the top level of state()', () => {
   it('a prop read warns with SB203 naming the tag', () => {
     const tag = mount((props) => ({ captured: props.value() }));
     expect(codes()).toEqual(['SB203']);

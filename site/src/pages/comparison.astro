@@ -57,7 +57,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // (synchronous flush), packages/view/src/define-view.ts header (light DOM, synchronous render by
 // default, Lit's controller order), packages/view/src/context.ts (WCCG context-request),
 // packages/view/src/template-directives.ts (keyedRepeat delegates to lit-html's repeat),
-// packages/view/src/strict-read-check.ts, packages/store/src/intent/bindings.ts (409 conflict
+// packages/view/src/top-level-signal-read-check.ts, packages/store/src/intent/bindings.ts (409 conflict
 // surfaced, never silently applied), packages/store/README.md (PGlite optional peer, consumer
 // supplies schema and server).
 ---

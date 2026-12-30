@@ -1,4 +1,4 @@
-id: no-bare-custom-element-define
+id: bare-custom-element-define
 valid:
   # No registration call at all.
   - |

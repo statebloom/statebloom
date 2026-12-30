@@ -25,7 +25,7 @@
 # implementation, not a call site that should be rerouted through itself. There is no path-based
 # `ignores:` list: one naming `packages/view/src/define-element.ts` would mean nothing in an adopter's
 # project, and the literal-tag constraint already exempts that file.
-id: no-bare-custom-element-define
+id: bare-custom-element-define
 language: TypeScript
 severity: error
 message: >-

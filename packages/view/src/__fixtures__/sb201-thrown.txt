@@ -1,1 +1,1 @@
-SignalStringifiedError: [SB201] A StateBloom signal was converted to a string — usually `${count}` in an html`` template or a string where `${count()}` was meant. Call the signal to read its value. See: https://docs.statebloom.dev/diagnostics/#bare-signal-read.
+BareSignalReadError: [SB201] A StateBloom signal was converted to a string — usually `${count}` in an html`` template or a string where `${count()}` was meant. Call the signal to read its value. See: https://docs.statebloom.dev/diagnostics/#bare-signal-read.

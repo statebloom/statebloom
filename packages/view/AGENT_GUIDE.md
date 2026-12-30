@@ -52,7 +52,7 @@ for `${count}` in an `html` template out of muscle memory — but that interpola
 companion to the write-side "Coming from React" footguns. Watch for it: write `${count()}`, never
 `${count}`, in text position.
 
-In development builds a signal that is converted to a string throws a `SignalStringifiedError`
+In development builds a signal that is converted to a string throws a `BareSignalReadError`
 that names the signal (when it has a debug name) and says to call it: this covers a text or
 attribute interpolation, `String(count)` and a string template literal. Production builds do not
 check, so the diagnostic costs a shipped application nothing.
@@ -131,7 +131,7 @@ defineView({
 ```
 
 **Malformed-attribute policy:** A `parse` throw or a `validate` rejection throws
-`DefineViewInvalidAttributeError` (naming the tag, attribute, prop key, and raw value) in dev/test
+`InvalidAttributeValueError` (naming the tag, attribute, prop key, and raw value) in dev/test
 (fail-loud), and falls back to the declared `default` with a `console.warn` in production (fail-soft),
 never `NaN` and never a crashed production render. Attribute removal always restores `default`
 directly, unvalidated. (A reflected boolean's own `false` property write is the one exception: the attribute

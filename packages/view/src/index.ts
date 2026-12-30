@@ -25,7 +25,7 @@
 import { noteRuntimeCopy } from './duplicate-runtime-check.js';
 export {
   DefineViewFlushLoopError,
-  DefineViewInvalidAttributeError,
+  InvalidAttributeValueError,
   defineView,
   enumProp,
   eventType,

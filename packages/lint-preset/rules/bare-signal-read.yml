@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
 #
-# SB201, the static half of the development-time `SignalStringifiedError` throw: a signal written as
+# SB201, the static half of the development-time `BareSignalReadError` throw: a signal written as
 # `${count}` in an `html`/`svg`/`mathml`/`raw` template, where `${count()}` was meant. The template renders the signal
 # function instead of its value, and TypeScript reports nothing, because an interpolation accepts
 # almost any type.

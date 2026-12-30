@@ -6,10 +6,10 @@
 // reports the same bug class as `STRICT_READ_UNTRACKED`.
 //
 // Mechanism (Solid's model: a window opened around the body, closed by any nested scope).
-//   - `openStrictReadWindow` runs `state()` inside a window. It records the tracking scope current
+//   - `openTopLevelReadWindow` runs `state()` inside a window. It records the tracking scope current
 //     at that moment: the enclosing observer, or (when none) a disposed sentinel reaction, which
 //     `subscribe()` ignores exactly as it ignores `null`, so tracking is unchanged.
-//   - In development every signal/computed accessor is wrapped (`createStrictReadGuard`); the
+//   - In development every signal/computed accessor is wrapped (`createTopLevelReadGuard`); the
 //     wrapper reports a read only while a window is open and the current tracking scope is still the
 //     window's own. A `computed`/`effect` body, or a plain `untrack()`, replaces the scope, so reads
 //     there are silent; `.peek()` and a read after `state()` returned (closures, handlers,
@@ -19,9 +19,9 @@
 // Dev-only and absent from production. `signals.ts` and `define-view-element.ts` reach this
 // module only inside bare `process.env.NODE_ENV !== 'production'` branches, so a production bundle
 // folds them away and `"sideEffects": false` drops the module; the production read path has no
-// extra branch (`strict-read-check.prod-bundle.node.test.ts`). Nothing here is exported from any package
+// extra branch (`top-level-signal-read-check.prod-bundle.node.test.ts`). Nothing here is exported from any package
 // entry point: no public surface.
-import { UNTRACKED_STATE_READ } from './diagnostic-registry.js';
+import { TOP_LEVEL_SIGNAL_READ } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 
 /** The tracking-scope seam `signals.ts` hands over: read/replace its `currentObserver`. */
@@ -44,18 +44,18 @@ let current: StrictWindow | undefined;
 let inside = false;
 const warnedSites = new Set<string>();
 
-/** The strict-read warning text for element `tag`, naming the signal or prop when it has a debug name. */
-export function strictReadMessage(tag: string, nodeName: string | undefined): string {
+/** The top-level read warning text for element `tag`, naming the signal or prop when it has a debug name. */
+export function topLevelReadMessage(tag: string, nodeName: string | undefined): string {
   const subject = nodeName === undefined ? 'A signal or prop' : `The signal or prop "${nodeName}"`;
   return (
     `<${tag}>: ${subject} was read at the top level of state(), which runs once per element — ` +
     `the value is captured once and never updates. Read it inside computed()/effect()/template() ` +
-    `or a returned closure, or wrap a deliberate snapshot in untrack() / .peek(). See: ${UNTRACKED_STATE_READ.url}.`
+    `or a returned closure, or wrap a deliberate snapshot in untrack() / .peek(). See: ${TOP_LEVEL_SIGNAL_READ.url}.`
   );
 }
 
-/** Runs `fn` (the `state()` call) inside a strict-read window for the element `tag`. */
-export function openStrictReadWindow<T>(tag: string, fn: () => T): T {
+/** Runs `fn` (the `state()` call) inside a top-level read window for the element `tag`. */
+export function openTopLevelReadWindow<T>(tag: string, fn: () => T): T {
   if (probe === undefined) return fn();
   const enclosing = probe.get();
   const scope = enclosing ?? probe.sentinel;
@@ -78,8 +78,8 @@ function noteRead(nodeName: string | undefined): void {
   if (warnedSites.has(site)) return;
   warnedSites.add(site);
   emitDiagnostic({
-    code: UNTRACKED_STATE_READ.code,
-    message: strictReadMessage(current.tag, nodeName),
+    code: TOP_LEVEL_SIGNAL_READ.code,
+    message: topLevelReadMessage(current.tag, nodeName),
     ...(nodeName === undefined ? {} : { nodeName }),
     severity: 'warn',
   });
@@ -89,7 +89,7 @@ function noteRead(nodeName: string | undefined): void {
  * the accessor's own `get`/`set`/`peek`/`dispose` that checks the read first. `nameHandle` is the
  * accessor whose debug name to report (for `readonly(sig)`, the underlying `sig`); omitted, the
  * wrapper itself. */
-export function createStrictReadGuard(
+export function createTopLevelReadGuard(
   nameOf: (handle: object) => string | undefined,
   observerProbe: ObserverProbe
 ): <A extends object>(accessor: A, nameHandle?: object) => A {
@@ -113,6 +113,6 @@ export function createStrictReadGuard(
 }
 
 /** Test-only: forget which sites already warned. */
-export function resetStrictReadState(): void {
+export function resetTopLevelReadState(): void {
   warnedSites.clear();
 }

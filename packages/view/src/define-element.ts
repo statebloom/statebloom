@@ -23,7 +23,7 @@
 //
 // HMR, per-instance prefixes and other rejected alternatives: packages/view/DESIGN.md,
 // `define-element.ts`.
-import { REGISTRATION_COLLISION } from './diagnostic-registry.js';
+import { CUSTOM_ELEMENT_REGISTRATION_SAFETY } from './diagnostic-registry.js';
 import { isProductionEnvironment } from './environment.js';
 
 /** Optional collision hook for {@link defineElement}. Defaults to fail-loud-dev/fail-soft-prod (see
@@ -68,11 +68,11 @@ const defaultOnCollision = (
   if (existingTagForCtor !== undefined) {
     if (!isProductionEnvironment()) {
       throw new Error(
-        `[${REGISTRATION_COLLISION.code}] defineElement: this constructor (${existingCtor.name}) is ` +
+        `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: this constructor (${existingCtor.name}) is ` +
           `already registered as "${existingTagForCtor}"; cannot also register it as "${name}". The ` +
           'Custom Elements spec forbids registering one constructor under two tag names. Fix: ' +
           'define a subclass for the second tag, or pass an onCollision option to override this ' +
-          `fail-loud default if this is expected. See: ${REGISTRATION_COLLISION.url}.`
+          `fail-loud default if this is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
       );
     }
     console.warn(
@@ -84,11 +84,11 @@ const defaultOnCollision = (
   }
   if (!isProductionEnvironment()) {
     throw new Error(
-      `[${REGISTRATION_COLLISION.code}] defineElement: "${name}" is already registered with a ` +
+      `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: "${name}" is already registered with a ` +
         'different constructor. This is a registration collision, not a hot-reload no-op (a ' +
         'hot-reload of this exact module re-runs with the SAME constructor and is a silent ' +
         'no-op). Fix: give each component its own tag name, or pass an onCollision option to ' +
-        `override this fail-loud default if this collision is expected. See: ${REGISTRATION_COLLISION.url}.`
+        `override this fail-loud default if this collision is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
     );
   }
   console.warn(

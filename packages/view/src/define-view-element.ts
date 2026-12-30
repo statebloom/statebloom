@@ -601,7 +601,7 @@ function restoreFocus(el: HTMLElement): void {
   if (el.contains(child) && (activeElement ?? body) === body) child.focus();
 }
 
-// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `strict-read-check.ts`). The branch is a
+// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `top-level-signal-read-check.ts`). The branch is a
 // bare `process.env.NODE_ENV` read inside a `try`, for the reasons given at `signals.ts`'s
 // production gate: only the bare expression folds in a production bundle, which then drops the
 // module.

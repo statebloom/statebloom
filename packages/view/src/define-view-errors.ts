@@ -38,9 +38,9 @@ export class DefineViewFlushLoopError extends Error {
  * (see `coerceDeclaredAttr`) falls back to the declared default and logs via `console.warn` instead
  * of throwing.
  */
-export class DefineViewInvalidAttributeError extends Error {
+export class InvalidAttributeValueError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'DefineViewInvalidAttributeError';
+    this.name = 'InvalidAttributeValueError';
   }
 }

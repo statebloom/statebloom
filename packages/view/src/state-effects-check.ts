@@ -10,11 +10,11 @@
 // in the page reports nothing, and at a hot swap.
 //
 // `define-view-element.ts` reaches this module only inside a bare `process.env.NODE_ENV !== 'production'` branch,
-// so a production bundle drops it (`strict-read-check.prod-bundle.node.test.ts`).
+// so a production bundle drops it (`top-level-signal-read-check.prod-bundle.node.test.ts`).
 import { EFFECT_OUTLIVES_ELEMENT } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { collectEffects, getNodeName, isStopped, type Dispose } from './signals.js';
-import { openStrictReadWindow } from './strict-read-check.js';
+import { openTopLevelReadWindow } from './top-level-signal-read-check.js';
 
 /** Once per component: each of its elements makes the same mistake. */
 const reported = new Set<string>();
@@ -24,7 +24,7 @@ export function runStateChecked<T>(
   el: { addDisposer(dispose: Dispose): void; readonly localName: string },
   state: () => T
 ): T {
-  const [result, effects] = collectEffects(() => openStrictReadWindow(el.localName, state));
+  const [result, effects] = collectEffects(() => openTopLevelReadWindow(el.localName, state));
   if (effects.length > 0) {
     // In a microtask: a disposer registered after this one stops its effect in the same pass.
     el.addDisposer(() => queueMicrotask(() => report(el.localName, effects)));

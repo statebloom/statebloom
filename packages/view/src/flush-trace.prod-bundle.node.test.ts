@@ -3,7 +3,7 @@
 //
 // The scheduled-render spans (`flush-trace.ts`) and the `@statebloom/observe` code behind them are
 // absent from a production bundle of the render hosts, shown with esbuild (method of
-// `strict-read-check.prod-bundle.node.test.ts`). A development bundle has them (positive control).
+// `top-level-signal-read-check.prod-bundle.node.test.ts`). A development bundle has them (positive control).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

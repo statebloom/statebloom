@@ -17,7 +17,7 @@
 // (`duplicate-runtime-check.prod-bundle.node.test.ts`). Not exported from any package entry point.
 // Doc anchor: the public docs site's diagnostics page, "#duplicate-runtime-copies".
 
-import { DUPLICATE_RUNTIME } from './diagnostic-registry.js';
+import { DUPLICATE_RUNTIME_COPIES } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 
 /** Keep in step with `package.json`'s `version` (`duplicate-runtime-check.node.test.ts` fails otherwise). */
@@ -33,7 +33,7 @@ export function duplicateRuntimeMessage(first: string, second: string): string {
     `Two copies of @statebloom/view are loaded on this page (${first} and ${second}). Each copy ` +
     `has its own signal graph, icon registry and latency-budget mode, so a signal from one copy is ` +
     `not tracked by an effect from the other. Install a single copy: declare @statebloom/view ` +
-    `once in your app and let @statebloom/ui, router and devtools use it as a peer. See: ${DUPLICATE_RUNTIME.url}.`
+    `once in your app and let @statebloom/ui, router and devtools use it as a peer. See: ${DUPLICATE_RUNTIME_COPIES.url}.`
   );
 }
 
@@ -49,7 +49,8 @@ export function recordRuntimeCopy(
   copies.push(version);
   if (copies.length !== 2) return undefined;
   const message = duplicateRuntimeMessage(copies[0] as string, version);
-  return emitDiagnostic({ code: DUPLICATE_RUNTIME.code, message, severity: 'warn' }, warn).message;
+  return emitDiagnostic({ code: DUPLICATE_RUNTIME_COPIES.code, message, severity: 'warn' }, warn)
+    .message;
 }
 
 let noted = false;

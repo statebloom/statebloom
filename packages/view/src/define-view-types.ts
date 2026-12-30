@@ -101,7 +101,7 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
   /**
    * Validate the value after conversion (built-in or `parse`-produced). Returning `false` triggers
    * the malformed-input policy exactly like a `parse` throw: dev/test throws {@link
-   * DefineViewInvalidAttributeError} naming the tag, attribute, prop key, and raw value (fail-loud in
+   * InvalidAttributeValueError} naming the tag, attribute, prop key, and raw value (fail-loud in
    * development and tests); production falls back to `default` and logs via `console.warn`
    * (fail-soft, like `define-element.ts`'s collision default and `icon.ts`'s unregistered-name
    * default). Never runs against `default` itself (see that field's doc), and is skipped on
@@ -591,7 +591,7 @@ export interface DefineViewHost<
    *
    * Emitting a name the definition never declared is a type error; for a JS caller (or a stale
    * hand-written `.d.ts`) it throws in dev/test and warns-without-dispatching in production, the same
-   * fail-loud-dev/fail-soft-prod policy {@link DefineViewInvalidAttributeError} applies to a
+   * fail-loud-dev/fail-soft-prod policy {@link InvalidAttributeValueError} applies to a
    * malformed attribute.
    */
   emit<K extends keyof E & string>(type: K, ...detail: ViewEventDetailArgs<E[K]>): boolean;

@@ -175,7 +175,6 @@ describe('statebloom-help', () => {
           title: 'Bare signal read in a template interpolation',
           rewrite: expect.stringContaining('Write ${count()} instead of ${count}'),
           url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',
-          name: expect.any(String),
         },
       ]);
     });

@@ -3,12 +3,14 @@
 //
 // Contract test for the diagnostic registry: codes and anchors are public, so they are unique and
 // frozen, and every dev check that reports through `emitDiagnostic` takes its code from the registry.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DefineViewFlushLoopError, MountHostFlushLoopError } from './define-view-errors.js';
+import * as registry from './diagnostic-registry.js';
 import {
+  ADVISORY_LINT_RULES,
   DEFINE_VIEW_FLUSH_LOOP,
   DIAGNOSTICS,
   DIAGNOSTICS_PAGE_URL,
@@ -23,67 +25,67 @@ import { ReactiveCycleError } from './signals.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
 
-// Every code ever released, with its anchor and its former name. A code is never renumbered, reused or
+// Every code ever released, with its anchor. A code is never renumbered, reused or
 // removed and an anchor is never renamed, so an entry here only ever gains neighbours. Adding a
 // diagnostic means registering it and appending it here; nothing else edits this table.
-const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: string }>> = {
-  SB101: { anchor: 'unregistered-custom-element', name: 'UNREGISTERED_ELEMENT' },
-  SB102: { anchor: 'custom-element-registration-safety', name: 'REGISTRATION_COLLISION' },
-  SB103: { anchor: 'duplicate-runtime-copies', name: 'DUPLICATE_RUNTIME' },
-  SB104: { anchor: 'mount-host-flush-loop', name: 'MOUNT_HOST_FLUSH_LOOP' },
-  SB105: { anchor: 'define-view-flush-loop', name: 'DEFINE_VIEW_FLUSH_LOOP' },
-  SB106: { anchor: 'mount-host-compose', name: 'MOUNT_HOST_COMPOSE' },
-  SB107: { anchor: 'render-error-contained', name: 'RENDER_ERROR_CONTAINED' },
-  SB201: { anchor: 'bare-signal-read', name: 'SIGNAL_STRINGIFIED' },
-  SB202: { anchor: 'inert-key-attribute', name: 'INERT_KEY_ATTRIBUTE' },
-  SB203: { anchor: 'top-level-signal-read', name: 'STRICT_READ_UNTRACKED' },
-  SB204: { anchor: 'signal-polling', name: 'SIGNAL_POLLING' },
-  SB205: { anchor: 'reactive-cycle', name: 'REACTIVE_CYCLE' },
-  SB206: { anchor: 'cleanup-outside-scope', name: 'CLEANUP_OUTSIDE_SCOPE' },
-  SB207: { anchor: 'style-properties-position', name: 'STYLE_PROPERTIES_POSITION' },
-  SB208: { anchor: 'script-url-refused', name: 'SCRIPT_URL_REFUSED' },
-  SB209: { anchor: 'script-binding-refused', name: 'SCRIPT_BINDING_REFUSED' },
-  SB210: { anchor: 'event-handler-attribute', name: 'EVENT_HANDLER_ATTRIBUTE' },
-  SB211: { anchor: 'unmarked-markup-binding', name: 'UNMARKED_MARKUP_BINDING' },
-  SB212: { anchor: 'unmarked-script-address', name: 'UNMARKED_SCRIPT_ADDRESS' },
-  SB213: { anchor: 'unsafe-directive-import', name: 'UNSAFE_DIRECTIVE_IMPORT' },
-  SB214: { anchor: 'renders-between-frames', name: 'RENDERS_BETWEEN_FRAMES' },
-  SB215: { anchor: 'effect-outlives-element', name: 'EFFECT_OUTLIVES_ELEMENT' },
-  SB301: { anchor: 'callback-prop-intercepted', name: 'CALLBACK_PROP_INTERCEPTED' },
-  SB302: { anchor: 'invalid-attribute-value', name: 'INVALID_ATTRIBUTE_FALLBACK' },
-  SB303: { anchor: 'undeclared-event', name: 'UNDECLARED_EVENT' },
-  SB304: { anchor: 'duplicate-attribute-name', name: 'DUPLICATE_ATTRIBUTE_NAME' },
-  SB305: { anchor: 'input-in-two-channels', name: 'INPUT_IN_TWO_CHANNELS' },
-  SB306: { anchor: 'reserved-content-input', name: 'RESERVED_CONTENT_INPUT' },
-  SB307: { anchor: 'empty-event-name', name: 'EMPTY_EVENT_NAME' },
-  SB308: { anchor: 'invalid-css-state-name', name: 'INVALID_CSS_STATE_NAME' },
-  SB309: { anchor: 'missing-required-option', name: 'MISSING_REQUIRED_OPTION' },
-  SB310: { anchor: 'unusable-children', name: 'UNUSABLE_CHILDREN' },
-  SB311: { anchor: 'option-of-authored-control', name: 'OPTION_OF_AUTHORED_CONTROL' },
-  SB312: { anchor: 'form-associated-option', name: 'FORM_ASSOCIATED_OPTION' },
-  SB313: { anchor: 'captured-children-changed', name: 'CAPTURED_CHILDREN_CHANGED' },
-  SB401: { anchor: 'virtual-list-row-identity', name: 'VLIST_RANK_IDENTITY' },
-  SB402: { anchor: 'unregistered-icon', name: 'UNREGISTERED_ICON' },
-  SB403: { anchor: 'hand-built-overlay', name: 'HAND_BUILT_OVERLAY' },
-  SB404: { anchor: 'nested-menu', name: 'NESTED_MENU' },
-  SB405: { anchor: 'unnamed-control', name: 'UNNAMED_CONTROL' },
-  SB406: { anchor: 'control-role-conflict', name: 'CONTROL_ROLE_CONFLICT' },
-  SB407: { anchor: 'untranslated-text', name: 'UNTRANSLATED_TEXT' },
-  SB408: { anchor: 'too-many-cells', name: 'TOO_MANY_CELLS' },
-  SB409: { anchor: 'selection-column-setup', name: 'SELECTION_COLUMN_SETUP' },
-  SB410: { anchor: 'row-height-length', name: 'ROW_HEIGHT_LENGTH' },
-  SB411: { anchor: 'row-growth-setup', name: 'ROW_GROWTH_SETUP' },
-  SB412: { anchor: 'form-without-novalidate', name: 'FORM_WITHOUT_NOVALIDATE' },
-  SB413: { anchor: 'pinned-column-order', name: 'PINNED_COLUMN_ORDER' },
-  SB414: { anchor: 'shortcut-setup', name: 'SHORTCUT_SETUP' },
-  SB415: { anchor: 'missing-stylesheet', name: 'MISSING_STYLESHEET' },
-  SB501: { anchor: 'store-data-any-cast', name: 'STORE_DATA_ANY_CAST' },
-  SB601: { anchor: 'latency-budget-exceeded', name: 'LATENCY_BUDGET_EXCEEDED' },
+const FROZEN: Readonly<Record<string, string>> = {
+  SB101: 'unregistered-custom-element',
+  SB102: 'custom-element-registration-safety',
+  SB103: 'duplicate-runtime-copies',
+  SB104: 'mount-host-flush-loop',
+  SB105: 'define-view-flush-loop',
+  SB106: 'mount-host-compose',
+  SB107: 'render-error-contained',
+  SB201: 'bare-signal-read',
+  SB202: 'inert-key-attribute',
+  SB203: 'top-level-signal-read',
+  SB204: 'signal-polling',
+  SB205: 'reactive-cycle',
+  SB206: 'cleanup-outside-scope',
+  SB207: 'style-properties-position',
+  SB208: 'script-url-refused',
+  SB209: 'script-binding-refused',
+  SB210: 'event-handler-attribute',
+  SB211: 'unmarked-markup-binding',
+  SB212: 'unmarked-script-address',
+  SB213: 'unsafe-directive-import',
+  SB214: 'renders-between-frames',
+  SB215: 'effect-outlives-element',
+  SB301: 'callback-prop-intercepted',
+  SB302: 'invalid-attribute-value',
+  SB303: 'undeclared-event',
+  SB304: 'duplicate-attribute-name',
+  SB305: 'input-in-two-channels',
+  SB306: 'reserved-content-input',
+  SB307: 'empty-event-name',
+  SB308: 'invalid-css-state-name',
+  SB309: 'missing-required-option',
+  SB310: 'unusable-children',
+  SB311: 'option-of-authored-control',
+  SB312: 'form-associated-option',
+  SB313: 'captured-children-changed',
+  SB401: 'virtual-list-row-identity',
+  SB402: 'unregistered-icon',
+  SB403: 'hand-built-overlay',
+  SB404: 'nested-menu',
+  SB405: 'unnamed-control',
+  SB406: 'control-role-conflict',
+  SB407: 'untranslated-text',
+  SB408: 'too-many-cells',
+  SB409: 'selection-column-setup',
+  SB410: 'row-height-length',
+  SB411: 'row-growth-setup',
+  SB412: 'form-without-novalidate',
+  SB413: 'pinned-column-order',
+  SB414: 'shortcut-setup',
+  SB415: 'missing-stylesheet',
+  SB501: 'store-data-any-cast',
+  SB601: 'latency-budget-exceeded',
 };
 
 describe('diagnostic registry', () => {
-  it('gives every diagnostic a unique SB code, anchor and name', () => {
-    for (const key of ['code', 'anchor', 'name'] as const) {
+  it('gives every diagnostic a unique SB code and anchor', () => {
+    for (const key of ['code', 'anchor'] as const) {
       const values = DIAGNOSTICS.map((entry) => entry[key]);
       expect(new Set(values).size, `duplicate ${key}`).toBe(values.length);
     }
@@ -96,24 +98,34 @@ describe('diagnostic registry', () => {
     }
   });
 
-  it('never changes or drops a released code, anchor or name', () => {
-    const current = Object.fromEntries(
-      DIAGNOSTICS.map((entry) => [entry.code, { anchor: entry.anchor, name: entry.name }])
-    );
+  it('never changes or drops a released code or anchor', () => {
+    const current = Object.fromEntries(DIAGNOSTICS.map((entry) => [entry.code, entry.anchor]));
     expect(current).toMatchObject(FROZEN);
     expect(Object.keys(current).sort()).toEqual(Object.keys(FROZEN).sort());
   });
 
-  // Only sources under packages/ are checked here; an entry may also name a `scripts/` file, which
-  // this test does not look for.
-  it('names real source files for every diagnostic', () => {
-    const packaged = DIAGNOSTICS.flatMap((entry) => entry.sources).filter((source) =>
-      source.startsWith('packages/')
+  it('names each constant after its anchor and only source files that exist', () => {
+    const constants = new Map<unknown, string>(
+      Object.entries(registry).map(([constant, value]) => [value, constant])
     );
-    expect(packaged.length).toBeGreaterThan(0);
-    for (const source of packaged) {
-      expect(() => readFileSync(join(repoRoot, source), 'utf8'), source).not.toThrow();
+    for (const entry of DIAGNOSTICS) {
+      expect(constants.get(entry)).toBe(entry.anchor.toUpperCase().replaceAll('-', '_'));
+      for (const source of entry.sources) {
+        expect(existsSync(join(repoRoot, source)), source).toBe(true);
+      }
     }
+  });
+
+  it('gives every lint rule a diagnostic or lists it as advisory', () => {
+    const rules = join(repoRoot, 'packages/lint-preset/rules');
+    const ids = readdirSync(rules).map((file) => {
+      const id = /^id: (.+)$/m.exec(readFileSync(join(rules, file), 'utf8'))?.[1] ?? file;
+      // The `.tsx` twin of a rule finds the same mistake in a `.tsx` file.
+      return id.replace(/-tsx$/, '');
+    });
+    const anchors = new Set(DIAGNOSTICS.map((entry) => entry.anchor));
+    expect(ids.filter((id) => !anchors.has(id) && !ADVISORY_LINT_RULES.includes(id))).toEqual([]);
+    expect(ADVISORY_LINT_RULES.filter((id) => !ids.includes(id) || anchors.has(id))).toEqual([]);
   });
 
   it('takes the code of every emitDiagnostic call from the registry', () => {
@@ -145,12 +157,12 @@ describe('diagnostic registry', () => {
     }
   });
 
-  it('finds an entry by code, anchor or former name, ignoring case', () => {
+  it('finds an entry by code, anchor or constant, ignoring case', () => {
     const entry = findDiagnostic('SB201');
     expect(entry?.anchor).toBe('bare-signal-read');
     expect(findDiagnostic('sb201')).toBe(entry);
     expect(findDiagnostic('bare-signal-read')).toBe(entry);
-    expect(findDiagnostic('signal_stringified')).toBe(entry);
+    expect(findDiagnostic('bare_signal_read')).toBe(entry);
     expect(findDiagnostic('SB999')).toBeUndefined();
   });
 });

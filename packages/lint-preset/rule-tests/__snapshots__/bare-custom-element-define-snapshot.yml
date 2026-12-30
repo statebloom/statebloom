@@ -1,4 +1,4 @@
-id: no-bare-custom-element-define
+id: bare-custom-element-define
 snapshots:
   "customElements.define('app-foo', FooElement);\n":
     labels:

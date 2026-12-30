@@ -17,7 +17,7 @@ const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8
 
 const CORE = {
   components: ['defineView', 'enumProp', 'eventType', 'AriaDefaults'],
-  errors: ['DefineViewFlushLoopError', 'DefineViewInvalidAttributeError'],
+  errors: ['DefineViewFlushLoopError', 'InvalidAttributeValueError'],
   signals: [
     'batch',
     'computed',
