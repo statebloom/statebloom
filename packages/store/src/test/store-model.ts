@@ -801,12 +801,9 @@ class Run {
       else feed.seen.add(keyOf(entity));
     }
     if (batch.length === 0) return false;
-    this.chore(async () => {
-      const times = isRepeated ? 2 : 1;
-      const sent = Array.from({ length: times }, () =>
-        this.ask({ changes: batch, kind: 'sync', table })
-      );
-      if ((await Promise.all(sent)).includes(false)) {
+    // Each delivery is judged by its own answer: the store may take one of a batch sent twice and not the other.
+    const send = async (): Promise<void> => {
+      if (!(await this.ask({ changes: batch, kind: 'sync', table }))) {
         feed.isBroken = true;
         return;
       }
@@ -820,7 +817,8 @@ class Run {
         const entity = it.op === 'delete' ? this.entityOfChange(table, it) : undefined;
         if (entity !== undefined) this.orphans.add(keyOf(entity));
       }
-    });
+    };
+    for (let times = isRepeated ? 2 : 1; times > 0; times -= 1) this.chore(send);
     return true;
   }
 
