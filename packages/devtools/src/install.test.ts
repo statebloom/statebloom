@@ -75,12 +75,24 @@ describe('installStatebloomDevtools — production gate', () => {
     teardown();
   });
 
-  it('installs on a page with no `process` global (no-build import map)', () => {
+  it('installs nothing on a page with no `process` global (no-build import map)', () => {
+    vi.stubGlobal('process', undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const target = document.createElement('div');
+    document.body.append(target);
+
+    installStatebloomDevtools({ target });
+
+    expect(target.children).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('installs on a page with no `process` global with allowInProduction: true', () => {
     vi.stubGlobal('process', undefined);
     const target = document.createElement('div');
     document.body.append(target);
 
-    const teardown = installStatebloomDevtools({ target });
+    const teardown = installStatebloomDevtools({ target, allowInProduction: true });
 
     expect(target.querySelector(INSPECTOR_TAG)).not.toBeNull();
     teardown();

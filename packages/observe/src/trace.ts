@@ -87,19 +87,16 @@ function className(error: Error): string {
   return constructor.name || 'Error';
 }
 
-// This package's one NODE_ENV probe. `@statebloom/view` has the same check in its internal
-// `environment.ts`; this package does not depend on view, so it keeps its own copy rather than
-// gain a dependency for it. The bare `process.env.NODE_ENV` expression is what bundlers statically
-// replace, so a production browser bundle (no `process` global) resolves to production. An
-// unbundled browser/worker with no `process` throws `ReferenceError`, caught here, and falls back to
-// a `globalThis` probe; with no signal there, it is not production.
-function isProduction(): boolean {
+// This package's one NODE_ENV probe. `@statebloom/devtools` has the same check in its internal
+// `environment.ts`; neither package depends on the other for it. The bare `process.env.NODE_ENV`
+// expression is what bundlers statically replace, so a browser bundle with no `process` global still
+// has the value of its build. An unbundled browser/worker with no `process` throws `ReferenceError`:
+// it cannot say that it is in development, so it does not count as development.
+function isDevelopment(): boolean {
   try {
-    return process.env.NODE_ENV === 'production';
+    return process.env.NODE_ENV !== 'production';
   } catch {
-    const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-      ?.env;
-    return env?.NODE_ENV === 'production';
+    return false;
   }
 }
 
@@ -152,8 +149,8 @@ export function decodeTraceContext(encoded: string): TraceContext | undefined {
 export interface InstrumentOptions {
   /** Monotonic clock for durations (injectable for tests). Default performance.now. */
   clock?: () => number;
-  /** Force tracing on/off. Default: on outside production, off in production. `true` records
-   * every span regardless of `sampleRate`. */
+  /** Force tracing on/off. Default: on where `process.env.NODE_ENV` can be read and is not
+   * `'production'`, off otherwise. `true` records every span regardless of `sampleRate`. */
   enabled?: boolean;
   /** Span/trace id source (injectable for tests). Default: per-realm prefix + counter. */
   newId?: () => string;
@@ -244,7 +241,7 @@ export function startSpan(
   sink: TraceSink,
   options: SpanOptions = {}
 ): Span | undefined {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return undefined;
 
@@ -313,7 +310,7 @@ export function instrument<Params, Row>(
   sink: TraceSink,
   options: InstrumentOptions = {}
 ): ProjectionSource<Params, Row> {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return source;
 
@@ -379,7 +376,7 @@ export function recordGauge(
   sink: TraceSink,
   options: GaugeOptions = {}
 ): void {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return;
   const newId = options.newId ?? defaultNewId;

@@ -425,10 +425,10 @@ const value = policyHeader({
   <ul>
     <li>
       <code>installStatebloomDevtools()</code> installs nothing in a production build, unless you pass
-      <code>allowInProduction</code>. A page with no bundler and no <code>process</code> does not count
-      as production
+      <code>allowInProduction</code>. So does a page with no bundler and no <code>process</code>, which
+      cannot say that it is in development
       (<a href={at('devtools/src/install.test.ts')}><code>install.test.ts</code></a>, "installs nothing in
-      production", "installs on a page with no `process` global").
+      production", "installs nothing on a page with no `process` global").
     </li>
     <li>
       The dev server of <code>@statebloom/vite-plugin</code> serves the snapshot of an open page to this
@@ -459,8 +459,8 @@ const value = policyHeader({
       (<a href={at('store/src/inspect.ts')}><code>inspect.ts</code></a>, <code>createIdTags</code>).
     </li>
     <li>
-      A production build records a trace only when you pass <code>enabled</code> or a
-      <code>sampleRate</code>
+      A production build, and a page with no bundler and no <code>process</code>, records a trace only
+      when you pass <code>enabled</code> or a <code>sampleRate</code>
       (<a href={at('observe/src/trace.prod-bundle.node.test.ts')}><code>trace.prod-bundle.node.test.ts</code></a>;
       <a href={at('observe/src/observe.test.ts')}><code>observe.test.ts</code></a>, "samples in production
       by trace id when sampleRate > 0").

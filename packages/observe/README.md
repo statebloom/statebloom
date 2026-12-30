@@ -163,12 +163,12 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
   unconditionally. The seven number names it keeps are fixed, and no option adds to them
   (`src/redact.ts`).
 - **No production-default tracing.** `instrument()`/`traced()`/`startSpan()` are dev-gated by
-  default (`!isProduction()`, read from the bare `process.env.NODE_ENV` expression that bundlers
+  default (`NODE_ENV` is not `production`, read from the bare `process.env.NODE_ENV` expression that bundlers
   replace at build time, so a production browser/worker bundle with no `process` global is still
-  production; a self-hosted, unbundled copy on a host with no `process` falls back to
-  non-production, while esm.sh serves a production build unless the URL has `?dev`) and run in
-  production only when a caller explicitly opts in via `sampleRate` — the package never assumes
-  unconditional prod tracing is safe.
+  production). A self-hosted, unbundled copy on a host with no `process` cannot say that it is in
+  development, so it does not trace by default either; esm.sh serves a production build unless the
+  URL has `?dev`. Production traces only when a caller explicitly opts in via
+  `sampleRate` — the package never assumes unconditional prod tracing is safe.
 - **No CPU sampling of its own.** `cpuSplit` reads a profile the caller recorded; nothing here
   starts a profiler or samples off-CPU time.
 
