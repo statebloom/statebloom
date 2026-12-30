@@ -1,7 +1,7 @@
 // Negative controls for the benchmark gates: the count comparison, the timing gate, the baseline
 // records and the published numbers each accept what they should and reject a planted violation. The
 // count gate's own control (an unkeyed list in a real browser) runs inside
-// `pnpm run check:benchmark-counts`.
+// `pnpm run check:bench-counts`.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { hashOf } from '../../benchmarks/baselines.mjs';
 import { compareCounts } from '../../benchmarks/gate/counts-compare.mjs';
 import { compareTiming, incomparable, unusable } from '../../benchmarks/gate/timing-compare.mjs';
-import { auditText } from './benchmark-published.mjs';
+import { auditText } from './bench-published.mjs';
 import { syntheticResults } from '../../benchmarks/harness/synthetic-results.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -134,7 +134,7 @@ describe('timing gate', () => {
   });
 });
 
-describe('benchmark-baselines', () => {
+describe('bench-baselines', () => {
   const [first, second] = [{ bytes: 1 }, { bytes: 2 }];
   const updates = 'benchmarks/baselines/updates';
   const recorded = {
@@ -144,26 +144,26 @@ describe('benchmark-baselines', () => {
   };
 
   it('passes on the repository and on a recorded baseline', () => {
-    expect(guard('benchmark-baselines', REPO_ROOT).status).toBe(0);
-    expect(guard('benchmark-baselines', fixture(recorded)).status).toBe(0);
+    expect(guard('bench-baselines', REPO_ROOT).status).toBe(0);
+    expect(guard('bench-baselines', fixture(recorded)).status).toBe(0);
   });
 
   it('fails when the baseline changed without a record', () => {
     const root = fixture({ ...recorded, 'benchmarks/baselines/counts.json': { bytes: 3 } });
-    const { status, out } = guard('benchmark-baselines', root);
+    const { status, out } = guard('bench-baselines', root);
     expect(status).toBe(1);
     expect(out).toContain('was changed without an update record');
   });
 
   it('fails when an earlier record was removed, or a reason is empty', () => {
     const { [`${updates}/counts-0001.json`]: _removed, ...rest } = recorded;
-    expect(guard('benchmark-baselines', fixture(rest)).status).toBe(1);
+    expect(guard('bench-baselines', fixture(rest)).status).toBe(1);
     const silent = { ...record('counts', 1, null, second), reason: ' ' };
     const root = fixture({
       'benchmarks/baselines/counts.json': second,
       [`${updates}/counts-0001.json`]: silent,
     });
-    expect(guard('benchmark-baselines', root).out).toContain('"reason" is empty');
+    expect(guard('bench-baselines', root).out).toContain('"reason" is empty');
   });
 
   it.each(['timing', 'interactions'])('fails when the results file of %s was edited', (name) => {
@@ -174,13 +174,13 @@ describe('benchmark-baselines', () => {
       [`${updates}/${name}-0001.json`]: record(name, 1, null, baseline),
       'benchmarks/results/a.json': results,
     };
-    expect(guard('benchmark-baselines', fixture(files)).status).toBe(0);
+    expect(guard('bench-baselines', fixture(files)).status).toBe(0);
     const edited = fixture({ ...files, 'benchmarks/results/a.json': { finishedAt: '2002-02-03' } });
-    expect(guard('benchmark-baselines', edited).out).toContain('was changed after');
+    expect(guard('bench-baselines', edited).out).toContain('was changed after');
   });
 });
 
-describe('benchmark-baselines against the base commit', () => {
+describe('bench-baselines against the base commit', () => {
   const [first, second, third] = [{ bytes: 1 }, { bytes: 2 }, { bytes: 3 }];
   const updates = 'benchmarks/baselines/updates';
   // A Git hook sets variables that would point these commands at the repository it runs for.
@@ -201,7 +201,7 @@ describe('benchmark-baselines against the base commit', () => {
     if (status !== 0) throw new Error(out);
   };
   const check = (root: string, ...args: string[]) =>
-    run(root, process.execPath, join(HERE, 'benchmark-baselines.mjs'), '--root', root, ...args);
+    run(root, process.execPath, join(HERE, 'bench-baselines.mjs'), '--root', root, ...args);
   const put = (root: string, file: string, content: unknown): void =>
     writeFileSync(join(root, file), JSON.stringify(content, null, 2));
 
@@ -269,7 +269,7 @@ describe('benchmark-baselines against the base commit', () => {
   });
 });
 
-describe('benchmark-published', () => {
+describe('bench-published', () => {
   const results = syntheticResults({ value: (library) => (library === 'statebloom' ? 20 : 40) });
   const timing = { results: 'benchmarks/results/a.json', sha256: hashOf(results) };
   const baseline = {
@@ -285,12 +285,12 @@ describe('benchmark-published', () => {
   const page = (body: string) => ({ 'site/src/pages/speed.astro': body });
 
   it('passes on the repository, where nothing is published yet', () => {
-    expect(guard('benchmark-published', REPO_ROOT).status).toBe(0);
+    expect(guard('bench-published', REPO_ROOT).status).toBe(0);
   });
 
   it('accepts numbers equal to the baseline', () => {
     const body = `${region('update.statebloom', '20.0 ms')}, ${region('update.vs-median', '0.50x')}. ${stamp}`;
-    const { status, out } = guard('benchmark-published', fixture({ ...baseline, ...page(body) }));
+    const { status, out } = guard('bench-published', fixture({ ...baseline, ...page(body) }));
     expect(out).toContain('3 published number(s)');
     expect(status).toBe(0);
   });
@@ -298,30 +298,30 @@ describe('benchmark-published', () => {
   it('fails on a number the baseline does not have, and --write corrects it', () => {
     const body = `${region('update.statebloom', '12.0 ms')} ${stamp}`;
     const root = fixture({ ...baseline, ...page(body) });
-    const { status, out } = guard('benchmark-published', root);
+    const { status, out } = guard('bench-published', root);
     expect(status).toBe(1);
     expect(out).toContain('says "12.0 ms"; the baseline says "20.0 ms"');
-    expect(guard('benchmark-published', root, '--write').status).toBe(0);
-    expect(guard('benchmark-published', root).status).toBe(0);
+    expect(guard('bench-published', root, '--write').status).toBe(0);
+    expect(guard('bench-published', root).status).toBe(0);
   });
 
   it('fails on a number without its date and version', () => {
     const root = fixture({ ...baseline, ...page(region('update.statebloom', '20.0 ms')) });
-    expect(guard('benchmark-published', root).out).toContain('without a benchmark.stamp region');
+    expect(guard('bench-published', root).out).toContain('without a benchmark.stamp region');
   });
 
   it('fails on any region while there is no baseline', () => {
     const root = fixture(page(`${region('update.statebloom', '20.0 ms')} ${stamp}`));
-    const { status, out } = guard('benchmark-published', root);
+    const { status, out } = guard('bench-published', root);
     expect(status).toBe(1);
     expect(out).toContain('no measured run is the timing baseline yet');
   });
 
   it('fails on a benchmark number typed into the text, and leaves other numbers alone', () => {
     const typed = page('<p>In js-framework-benchmark, creating 1,000 rows takes 21.5 ms.</p>');
-    expect(guard('benchmark-published', fixture(typed)).out).toContain('outside a region');
+    expect(guard('bench-published', fixture(typed)).out).toContain('outside a region');
     const unrelated = page('<p>js-framework-benchmark creates 1,000 rows.</p>\n\n<p>16 ms</p>');
-    expect(guard('benchmark-published', fixture(unrelated)).status).toBe(0);
+    expect(guard('bench-published', fixture(unrelated)).status).toBe(0);
   });
 
   it.each([

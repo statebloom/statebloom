@@ -1,6 +1,6 @@
 // The RTL half of the splitter's interaction model, kept in its own file like
 // `overlays/menubar.rtl.test.ts` and `ui/tabs.rtl.test.ts` are kept apart from their a11y
-// suites (design_system_authoring.md §5j): the orientation-contract assertions stay in
+// suites (design-system-authoring.md §5j): the orientation-contract assertions stay in
 // `resizable.a11y.test.ts`, and the wrong-axis cases sit next to the inversion they guard.
 //
 // §5j rule 4: only the inline axis is direction-sensitive. In a splitter that governs two things:

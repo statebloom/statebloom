@@ -15,16 +15,16 @@ npm run dev
 This README writes `npm`. With pnpm, Yarn or Bun use that tool's own commands. The project needs
 Node.js `^22.18 || ^24 || >=26`. Use Yarn with `nodeLinker: node-modules`.
 
-| Command             | What it does                                                               |
-| ------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`       | Serves the app and updates a component in place when you edit it           |
-| `npm run build`     | Writes the production files to `dist/`                                     |
-| `npm run preview`   | Serves `dist/`                                                             |
-| `npm test`          | Runs the tests                                                             |
-| `npm run lint`      | Runs oxlint, the check of the `html` templates and the StateBloom rules    |
-| `npm run typecheck` | Runs TypeScript                                                            |
-| `npm run verify`    | Runs all of these checks, boots the page, and prints the fix for a problem |
-| `npm run contract`  | Lists the attributes, properties and events of your elements               |
+| Command               | What it does                                                               |
+| --------------------- | -------------------------------------------------------------------------- |
+| `npm run dev`         | Serves the app and updates a component in place when you edit it           |
+| `npm run build`       | Writes the production files to `dist/`                                     |
+| `npm run preview`     | Serves `dist/`                                                             |
+| `npm test`            | Runs the tests                                                             |
+| `npm run lint`        | Runs oxlint, the check of the `html` templates and the StateBloom rules    |
+| `npm run check:types` | Runs TypeScript                                                            |
+| `npm run verify`      | Runs all of these checks, boots the page, and prints the fix for a problem |
+| `npm run contract`    | Lists the attributes, properties and events of your elements               |
 
 `npm run verify` scans the page as it loads. The `*.a11y.test.ts` files scan what opens later: the
 dialog, a failed save and an empty result. They run without layout, so check contrast, narrow screens

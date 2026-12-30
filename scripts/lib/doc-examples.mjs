@@ -1,4 +1,4 @@
-// scripts/lib/statebloom-doc-examples.mjs: find the Tailwind utility classes the shipped docs show,
+// scripts/lib/doc-examples.mjs: find the Tailwind utility classes the shipped docs show,
 // so `scripts/check-doc-examples.mjs` can compile them against the shipped tokens and fail on one
 // that produces no rule (`bg-success` when only `bg-success-strong` exists).
 //

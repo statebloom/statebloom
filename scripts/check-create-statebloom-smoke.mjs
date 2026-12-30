@@ -8,7 +8,7 @@
 // `pnpm create:local`, the command Getting Started's "Today, from a checkout" block prints
 // (scripts/lib/checkout-steps.mjs); getting-started-install.test.ts keeps the two in step.
 //
-// Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). `app` or
+// Usage: `pnpm check:create-statebloom-smoke` (or `node scripts/check-create-statebloom-smoke.mjs`). `app` or
 // `minimal` as an argument checks that project alone. CI runs it
 // in the smoke job on `.node-version` and in the smoke-minimum-node job on the oldest
 // supported Node (.github/workflows/ci.yml); `pnpm check` leaves it out because it installs packages
@@ -350,7 +350,7 @@ async function templateDiagnosticsCheck(projectDir) {
     const readme = await readFile(join(projectDir, 'README.md'), 'utf8');
     for (const [path, source] of Object.entries(readmeFiles(readme))) await plant(path, source);
     console.log("\n[template-diagnostics] the README's own code");
-    runInherit('pnpm', ['run', 'typecheck'], projectDir);
+    runInherit('pnpm', ['run', 'check:types'], projectDir);
     const clean = runTemplateCheck(projectDir);
     if (clean.status !== 0) {
       throw new Error("statebloom-template-check reported the README's own code");
@@ -668,8 +668,8 @@ async function checkProject(projectDir, project, onStep) {
   await assertStrictLayout(projectDir);
 
   onStep('typecheck');
-  console.log('\n[typecheck] pnpm run typecheck');
-  runInherit('pnpm', ['run', 'typecheck'], projectDir);
+  console.log('\n[typecheck] pnpm run check:types');
+  runInherit('pnpm', ['run', 'check:types'], projectDir);
 
   onStep('lint');
   console.log('\n[lint] pnpm run lint');
@@ -722,7 +722,7 @@ async function checkProject(projectDir, project, onStep) {
   await project.then?.(projectDir, onStep);
 }
 
-const SCRATCH_PREFIX = 'create-statebloom-smoke-';
+const SCRATCH_PREFIX = 'check-create-statebloom-smoke-';
 
 async function main() {
   const names = process.argv.slice(2);
@@ -735,7 +735,7 @@ async function main() {
   await sweepPreservedScratchDirs({ prefix: SCRATCH_PREFIX, root: tmpdir() });
   const scratchRoot = await mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
   // Printed unconditionally, before anything can fail, so a broken run still says where to look.
-  console.log(`[create-statebloom-smoke] scratch root: ${scratchRoot}`);
+  console.log(`[check-create-statebloom-smoke] scratch root: ${scratchRoot}`);
 
   const tarballDir = join(scratchRoot, 'tarballs');
 
@@ -747,7 +747,7 @@ async function main() {
 
     let tarballs;
     for (const name of names.length > 0 ? names : Object.keys(PROJECTS)) {
-      console.log(`\n[create-statebloom-smoke] project: ${name}`);
+      console.log(`\n[check-create-statebloom-smoke] project: ${name}`);
       const project = PROJECTS[name];
       const projectDir = join(scratchRoot, name);
       const onStep = (step) => {
@@ -765,7 +765,7 @@ async function main() {
     await scaffoldViaBinSymlink(scratchRoot);
 
     failedStep = null;
-    console.log(`\n[create-statebloom-smoke] all steps passed — cleaning up ${scratchRoot}`);
+    console.log(`\n[check-create-statebloom-smoke] all steps passed — cleaning up ${scratchRoot}`);
     await rm(scratchRoot, { recursive: true, force: true });
 
     console.log(
@@ -778,9 +778,9 @@ async function main() {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`\n[create-statebloom-smoke] FAILED at step "${failedStep}": ${message}`);
+    console.error(`\n[check-create-statebloom-smoke] FAILED at step "${failedStep}": ${message}`);
     console.error(
-      `[create-statebloom-smoke] scratch directory preserved for post-mortem: ${scratchRoot}`
+      `[check-create-statebloom-smoke] scratch directory preserved for post-mortem: ${scratchRoot}`
     );
     console.log(
       JSON.stringify({
@@ -796,6 +796,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('[create-statebloom-smoke] unhandled error:', error);
+  console.error('[check-create-statebloom-smoke] unhandled error:', error);
   process.exitCode = 1;
 });

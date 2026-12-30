@@ -40,7 +40,7 @@ const bareBoxClass =
   'sb:any-pointer-coarse:m-[calc((var(--sb-target-min,44px)-var(--spacing)*5)/2)]';
 
 // Rotated two-border square → checkmark stroke; see the file header on indicator glyphs.
-// RTL posture (design_system_authoring.md §5j): `border-b-2 border-r-2` is a deliberate physical
+// RTL posture (design-system-authoring.md §5j): `border-b-2 border-r-2` is a deliberate physical
 // exception and must not be logicalised to `border-e-2`. These borders are not layout; they are the
 // checkmark glyph, and a checkmark is a direction-neutral symbol with the same shape in Arabic and
 // Hebrew UIs as in English ones. `border-e-2` would mirror the tick into a backwards stroke under

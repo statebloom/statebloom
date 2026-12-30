@@ -180,7 +180,7 @@ pnpm check          # every CI gate except the browser-conformance and docs-site
 ```
 
 `pnpm check` runs, in order: `fmt:check`, `lint`, the prose, generated-files and guard checks,
-`test:guards`, `pnpm test` and `pack:check`. The guards job runs `check:audit` against the registry,
+`test:guards`, `pnpm test` and `check:pack`. The guards job runs `check:dependency-audit` against the registry,
 so it needs network access.
 
 One package with the workspace packages it depends on:
@@ -198,36 +198,36 @@ that package's tests, against the dependencies' current `dist/`.
 Generated files (`API.md` in five packages, the API pages, `help-exports.json`, the counts stamped
 into `site/public/llms.txt` and the view README, and the definition of StateBloom stamped into this
 README, `site/public/llms.txt` and the view README, with this README's code sample and
-size budget, and its table of accessibility features): `pnpm gen:docs` regenerates them and `pnpm check:generated` fails when a committed one is
+size budget, and its table of accessibility features): `pnpm gen:generated` regenerates them and `pnpm check:generated` fails when a committed one is
 stale; CI runs the check on every push and pull request. The definition's one source is
 `site/scripts/lib/intro.mjs`; the docs pages render it from there.
 
 Prose: `pnpm check:prose` fails when a document has more em-dashes per 1,000 words, or more
-boilerplate constructions, than its ceiling in `scripts/statebloom-prose-baseline.json`. A new document
-is held to the limit named in `scripts/lib/statebloom-prose.mjs`. After improving a document,
-`node scripts/check-statebloom-prose.mjs --update-baseline` lowers its ceiling and never raises one.
+boilerplate constructions, than its ceiling in `scripts/prose-exceptions.json`. A new document
+is held to the limit named in `scripts/lib/prose.mjs`. After improving a document,
+`node scripts/check-prose.mjs --write` lowers its ceiling and never raises one.
 CI runs the check on every push and pull request.
 
 Browser conformance: six checks build `@statebloom/view` and its workspace dependencies and run in
-real browsers. `pnpm check:native-upgrade` loads a fixture page in Chromium, Firefox and WebKit that
+real browsers. `pnpm check:native-upgrade-conformance` loads a fixture page in Chromium, Firefox and WebKit that
 gives an element properties and children before its definition arrives and checks the browser's own
-upgrade keeps them. `pnpm check:framework-interop` runs the shared interop specification against eight
-host frameworks in the same three engines. `pnpm check:island` packs `@statebloom/ui` and checks in
+upgrade keeps them. `pnpm check:framework-interop-conformance` runs the shared interop specification against eight
+host frameworks in the same three engines. `pnpm check:island-conformance` packs `@statebloom/ui` and checks in
 Chromium that the no-build island hydrates, styles and validates with only an import map.
 `pnpm check:create-statebloom-nobuild` packs the scaffolder and loads the new project's no-build page in
 Chromium, Firefox and WebKit under the page policy, checks that the counter increments and that the page
 requests nothing from another origin. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
-`pnpm smoke:create-statebloom` packs the packages, scaffolds the application and the `--minimal` project from them and runs both.
+`pnpm check:create-statebloom-smoke` packs the packages, scaffolds the application and the `--minimal` project from them and runs both.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
-pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
-`check:create-statebloom-nobuild`, `check:benchmark-counts` and `bench:interactions --smoke` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
-`smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
+pull request: `browser-checks` runs `check:native-upgrade-conformance`, `check:framework-interop-conformance`, `check:island-conformance`,
+`check:create-statebloom-nobuild`, `check:bench-counts` and `bench:interactions --smoke` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
+`check:create-statebloom-smoke`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 
-Before a release: `pnpm pack:check` packs the packages and installs the
-tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm smoke:create-statebloom` scaffolds and runs a new app.
+Before a release: `pnpm check:pack` packs the packages and installs the
+tarballs into a scratch consumer (it regenerates the docs it bundles first, so nothing has to be generated beforehand); `pnpm check:create-statebloom-smoke` scaffolds and runs a new app.
 
-Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm pack:check`, stops while a package meant to publish is still
+Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm check:pack`, stops while a package meant to publish is still
 private or depends on a workspace package that will not publish, and only then runs
 `pnpm changeset publish`. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
 

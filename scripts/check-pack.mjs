@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// StateBloom publish-integrity pack-check, the pre-publish gate (`pnpm release` runs it before it
-// publishes). For every package in `PUBLIC_PACKAGES` (scripts/lib/statebloom-publish.mjs):
+// StateBloom publish-integrity check of the packed tarballs, the pre-publish gate (`pnpm release` runs it before it
+// publishes). For every package in `PUBLIC_PACKAGES` (scripts/lib/publish.mjs):
 //   0. regenerates the docs the packages bundle (`generateDocs`: `npm ci` in `site/` when its
 //      dependencies are missing, then `gen:api` and `gen:counts`), so `API.md` and
 //      `help-exports.json` are never a hidden prerequisite,
@@ -17,9 +17,9 @@
 //   9. scaffolds a project with the installed `create-statebloom` bin and compares it with the
 //      template (`scaffoldFromTarball`).
 //
-// Usage: `pnpm run pack:check` (`node scripts/statebloom-pack-check.mjs`), from the repository root;
+// Usage: `pnpm run check:pack` (`node scripts/check-pack.mjs`), from the repository root;
 // nothing has to be generated first. To regenerate the docs alone:
-// `node scripts/check-statebloom-generated.mjs --write`. On demand only. Needs network access to
+// `node scripts/check-generated.mjs --write`. On demand only. Needs network access to
 // the registry. Exit: 0 when every step passes and the scratch directory is removed; 1 on the first
 // failure, which is named, with the scratch directory kept. Both end with a greppable
 // `{"verdict": ...}` line.
@@ -42,14 +42,14 @@ import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCapture, runInherit, runRead } from './lib/run.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
-import { GENERATE_DOCS_COMMAND, generateDocs } from './lib/statebloom-generated.mjs';
+import { GENERATE_DOCS_COMMAND, generateDocs } from './lib/generated.mjs';
 import {
   declaresTypes,
   missingTarballFiles,
   PUBLIC_PACKAGES,
   readPackCheckInstall,
   scaffoldDifferences,
-} from './lib/statebloom-publish.mjs';
+} from './lib/publish.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -72,7 +72,7 @@ const DOCS_BUNDLE_FILES = ['README.md', 'API.md'];
 // `AGENT_GUIDE.md` (`packages/view/AGENT_GUIDE.md`, maintained by hand; no generator writes it) so
 // an adopter's coding agent has a version-matched guide in `node_modules`, the StateBloom skill
 // (`skills/statebloom/SKILL.md`, `packages/view/skills/statebloom/SKILL.md`, written by hand except
-// its `generated:` regions, which `pnpm gen:docs` stamps), and `help-exports.json` (written by
+// its `generated:` regions, which `pnpm gen:generated` stamps), and `help-exports.json` (written by
 // site/scripts/gen-api-reference.mjs), the export index its
 // `statebloom-help` command reads offline. Not part of the global
 // `DOCS_BUNDLE_FILES`, because no other package ships one.
@@ -103,13 +103,13 @@ const CEM_BUNDLE_FILE = 'custom-elements.json';
 const WEB_TYPES_BUNDLE_FILE = 'web-types.json';
 
 // The `prepack` step that sets web-types.json's `version` from package.json at pack time.
-const STAMP_WEB_TYPES_STEP = 'node ../../scripts/statebloom-package-lifecycle.mjs stamp-web-types';
+const STAMP_WEB_TYPES_STEP = 'node ../../scripts/package-lifecycle.mjs stamp-web-types';
 
 // Both manifests are written from the element sources, so the remedy is the one generator command.
 const CEM_REGENERATE_HINT =
   'custom-elements.json and web-types.json are generated from the element sources: run ' +
-  '`node scripts/check-statebloom-generated.mjs --write`, commit the result, and rerun ' +
-  '`pnpm run pack:check`.';
+  '`node scripts/check-generated.mjs --write`, commit the result, and rerun ' +
+  '`pnpm run check:pack`.';
 
 /**
  * Verify each `CEM_BUNDLE_PACKAGES` tarball contains its Custom Elements Manifest, that the file is
@@ -177,7 +177,7 @@ function verifyCemBundled(tarballPaths) {
  *   3. its `name`/`version` match the packed package.json's. These are the schema's two required
  *      root fields and how an editor matches the file to the installed package. The `version` is
  *      not maintained by hand: the package's `prepack` stamps it from package.json
- *      (`scripts/statebloom-package-lifecycle.mjs stamp-web-types`), so a version bump needs no
+ *      (`scripts/package-lifecycle.mjs stamp-web-types`), so a version bump needs no
  *      hand edit and a mismatch means that step is missing from the `prepack`;
  *   4. tag-for-tag and attribute-for-attribute agreement with the packed manifest. Presence alone
  *      would pass on a web-types file written before an element was added.
@@ -536,7 +536,7 @@ async function closureImportSmoke(scratchRoot, tarballPaths) {
     dependencies[name] = `file:${tarballPaths[name]}`;
   }
   const consumerPkgJson = {
-    name: 'statebloom-pack-check-consumer',
+    name: 'check-pack-consumer',
     version: '0.0.0',
     private: true,
     type: 'module',
@@ -711,7 +711,7 @@ function scaffoldFromTarball(scratchRoot, projectDir) {
   console.log(`   OK ${listFiles(target).length} files, matching the template`);
 }
 
-const SCRATCH_PREFIX = 'statebloom-pack-check-';
+const SCRATCH_PREFIX = 'check-pack-';
 
 async function main() {
   // Reclaim old preserved scratch dirs from earlier failed runs before creating this run's
@@ -719,7 +719,7 @@ async function main() {
   await sweepPreservedScratchDirs({ prefix: SCRATCH_PREFIX, root: tmpdir() });
   const scratchRoot = await mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
   // Printed unconditionally, before anything can fail, so a broken run still says where to look.
-  console.log(`[statebloom-pack-check] scratch root: ${scratchRoot}`);
+  console.log(`[check-pack] scratch root: ${scratchRoot}`);
 
   const tarballDir = join(scratchRoot, 'tarballs');
   await mkdir(tarballDir, { recursive: true });
@@ -761,7 +761,7 @@ async function main() {
     scaffoldFromTarball(scratchRoot, projectDir);
 
     failedStep = null;
-    console.log(`\n[statebloom-pack-check] all steps passed — cleaning up ${scratchRoot}`);
+    console.log(`\n[check-pack] all steps passed — cleaning up ${scratchRoot}`);
     await rm(scratchRoot, { recursive: true, force: true });
 
     console.log(
@@ -775,10 +775,8 @@ async function main() {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`\n[statebloom-pack-check] FAILED at step "${failedStep}": ${message}`);
-    console.error(
-      `[statebloom-pack-check] scratch directory preserved for post-mortem: ${scratchRoot}`
-    );
+    console.error(`\n[check-pack] FAILED at step "${failedStep}": ${message}`);
+    console.error(`[check-pack] scratch directory preserved for post-mortem: ${scratchRoot}`);
     console.log(
       JSON.stringify({
         verdict: 'failed',
@@ -793,6 +791,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('[statebloom-pack-check] unhandled error:', error);
+  console.error('[check-pack] unhandled error:', error);
   process.exitCode = 1;
 });

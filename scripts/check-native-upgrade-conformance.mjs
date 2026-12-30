@@ -19,7 +19,7 @@
 // runtime package, serves it, drives each engine, and asserts every recorded scenario passed.
 //
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`) on every push and pull request, and
-// on demand as `pnpm check:native-upgrade`. It needs the three Playwright engines:
+// on demand as `pnpm check:native-upgrade-conformance`. It needs the three Playwright engines:
 // `pnpm exec playwright install chromium firefox webkit`.
 //
 // When an engine's fixture never reaches its ready condition, the failure lists the page errors,
@@ -29,7 +29,7 @@
 // No extra dependencies: `@playwright/test` (chromium/firefox/webkit) is an existing root
 // devDependency. Scratch content lives under `os.tmpdir()` only and is removed on every exit path:
 // a passing run, a failing run and an interrupt. Server/browser cleanup closes the exact handles
-// this script started, never a `pkill -f` pattern match (see `create-statebloom-smoke.mjs`'s
+// this script started, never a `pkill -f` pattern match (see `check-create-statebloom-smoke.mjs`'s
 // `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
 import { rmSync } from 'node:fs';
@@ -54,7 +54,7 @@ const FIXTURE_DIR = join(__dirname, 'native-upgrade-conformance');
 // `node_modules` (its real, pinned dependency, not this script's), so these are the same bytes any
 // consumer's bundler would use. It is vendored whole-package into the scratch server root with a
 // trailing-slash import map entry, so every subpath resolves without enumerating each one. Unlike
-// `create-statebloom-nobuild-check.mjs`'s CDN approach, this never touches the network, so the
+// `check-create-statebloom-nobuild.mjs`'s CDN approach, this never touches the network, so the
 // check does not depend on esm.sh being reachable.
 // lit-html is the runtime's only bare import on this page: `flush-trace.js` loads
 // `@statebloom/observe` only where `process.env.NODE_ENV` can be read, which a browser page without

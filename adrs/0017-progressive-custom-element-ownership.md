@@ -16,7 +16,7 @@
 - Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive
   Controller protocol, which profile 3 uses), [ADR-0010](./0010-compound-parts.md) (light DOM for
   compound primitives, which is why profile 4 is the exception), and
-  [the runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §2 (callback
+  [the runtime authoring contract](../guides/runtime-authoring-contract.md) §2 (callback
   properties and `CustomEvent`).
 - Supersedes nothing.
 
@@ -202,7 +202,7 @@ StateBloom contributes the lifecycle callbacks and the scheduling of `requestUpd
 
 A controller can also be attached to a `defineView` element, through the `host` argument of
 `state(inputs, host)`. That component is still profile 1, because its template renders the structure.
-The same holds for stage 3 of the [tutorial](../guides/one_spectrum_tutorial.md): its
+The same holds for stage 3 of the [tutorial](../guides/one-spectrum-tutorial.md): its
 `MemberPickerElement` attaches a controller through a `MountHost` but calls `render()` into itself, so
 it is profile 1 with the lifecycle wiring written by hand. Profile 3 covers only DOM that the
 component neither creates nor replaces.
@@ -387,7 +387,7 @@ cover these.
 
 ## Callback-property vs. genuine DOM-event boundary
 
-The [runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §2 makes this
+The [runtime authoring contract](../guides/runtime-authoring-contract.md) §2 makes this
 decision for the whole repository, and this ADR follows it. Typed **callback properties**, declared
 under `properties`, are the convention when both sides run in StateBloom. `props` hold only primitives,
 so they cannot carry a callback. A callback that crosses a host boundary also ships a declared
@@ -472,7 +472,7 @@ markup as content.
 
 The page for React developers tells adopters the same: StateBloom "does not render on a server and has
 no hydration" ([Client-rendered islands](../site/src/pages/coming-from-react.astro), `#no-ssr`). The
-[tutorial](../guides/one_spectrum_tutorial.md) lists server rendering among the reasons to write an
+[tutorial](../guides/one-spectrum-tutorial.md) lists server rendering among the reasons to write an
 element by hand instead of using `defineView`.
 
 ## Non-goals
@@ -510,13 +510,13 @@ callback calls. It is **not** accepted as proof of the following:
 Two real-browser suites cover what a unit test cannot set up. CI runs both in Chromium, Firefox and
 WebKit on every pull request:
 
-- **`pnpm check:native-upgrade`** (`scripts/check-native-upgrade-conformance.mjs`) loads a static page
+- **`pnpm check:native-upgrade-conformance`** (`scripts/check-native-upgrade-conformance.mjs`) loads a static page
   whose elements the HTML parser created, and imports the defining module after a delay. It checks
   that the upgrade keeps the element, its properties and its projected children, that cleanup runs
   once, and that a focused child keeps its focus through the capture and still responds to a real
   Enter key. It also records that a nested, already connected custom element runs `connectedCallback`
   a second time when it is captured and rendered.
-- **`pnpm check:framework-interop`** (`scripts/check-framework-interop-conformance.mjs`) runs the
+- **`pnpm check:framework-interop-conformance`** (`scripts/check-framework-interop-conformance.mjs`) runs the
   specification in `examples/framework-interop-conformance/src/spec/conformance-spec.ts` against React
   19, Vue 3, Svelte 5, Solid 1.9, Angular 22, Lit 3 and Preact 11, with plain DOM as the control. The
   cases include a host rerender that must not reset the element's own state, a changed key that must

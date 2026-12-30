@@ -9,7 +9,7 @@
 //   </sb-accordion>
 //
 // Four parts. The Root (`AccordionElement`) owns all state and provides it through one
-// `ContextProvider` over `ACCORDION_CONTEXT` (ADR-0010, design_system_authoring.md §5d). Each
+// `ContextProvider` over `ACCORDION_CONTEXT` (ADR-0010, design-system-authoring.md §5d). Each
 // `AccordionItemElement` carries `value` and the `triggerId`/`panelId` pair: the ids the author set
 // on its parts, else ones generated in its constructor. Trigger and panel share the
 // `AccordionPartElement` base and find their item through the `data-accordion-item` marker

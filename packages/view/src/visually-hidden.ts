@@ -19,7 +19,7 @@
 // `import { html, nothing, type TemplateResult } from '@statebloom/view'`), so this adds no new
 // dependency edge.
 //
-// Naming (`design_system_authoring.md` §1): the grammar for "a primitive that is just classes" is
+// Naming (`design-system-authoring.md` §1): the grammar for "a primitive that is just classes" is
 // `<name>Class(options): string`, as in `buttonClass(options)`. `visuallyHiddenClass` follows it
 // rather than a bare string constant or a template-returning wrapper, which would be off-grammar for
 // a class-only primitive.

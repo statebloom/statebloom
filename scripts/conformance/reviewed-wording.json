@@ -5,32 +5,32 @@
     "reason": "Says which axe rules run and that they test part of the standard."
   },
   {
-    "file": "guides/design_system_authoring.md",
+    "file": "guides/design-system-authoring.md",
     "text": "The same policy generalizes: a persistent notification must (1) never start whatever timer the transient case uses (not even one with an enormous value), (2) always keep an accessible dismissal mechanism (a persistent state is not a trap), and (3) offer a programmatic path to clear itself once its underlying condition resolves, for the case where the user never has to click anything ( , keyed off the id its emitter returns).",
     "reason": "A rule for authors of notifications."
   },
   {
-    "file": "guides/design_system_authoring.md",
+    "file": "guides/design-system-authoring.md",
     "text": "**Tooltip hover/dismiss contract (WCAG 2.2 SC 1.4.13 Hoverable).** SC 1.4.13 requires that \"if pointer hover can trigger the additional content, then the pointer can be moved over the additional content without the additional content disappearing.\" satisfies this by listening for / on **both** the trigger and the content: leaving either one schedules a close after a short, named grace period ( in , 200ms) rather than closing immediately, so the pointer has time to cross the 's 6px anchor gap onto the content; re-entering either element cancels the pending close.",
     "reason": "Cites one success criterion and the code that addresses it; no conformance is claimed."
   },
   {
-    "file": "guides/design_system_authoring.md",
+    "file": "guides/design-system-authoring.md",
     "text": "**WCAG 2.2 SC 2.4.11 Focus Not Obscured (Minimum), Level AA**: \"When a user interface component receives keyboard focus, the component is not entirely hidden due to author-created content.\" The Understanding document names sticky headers/footers and toast notifications as the canonical failure shapes; an application built on StateBloom typically has both: the toast stack ( ) and a mobile app-shell header ( ).",
     "reason": "Quotes the success criterion."
   },
   {
-    "file": "guides/design_system_authoring.md",
+    "file": "guides/design-system-authoring.md",
     "text": "WCAG 2.2 SC 1.4.12 (Level AA) requires no loss of content or functionality when a user overrides line-height to 1.5×, paragraph spacing to 2×, letter-spacing to 0.12em, and word-spacing to 0.16em.",
     "reason": "Says what the success criterion requires."
   },
   {
-    "file": "guides/design_system_authoring.md",
+    "file": "guides/design-system-authoring.md",
     "text": "- **Leave it as-is.** Defensible; it is WCAG-conforming and functional, and the objection is purely proportional.",
     "reason": "About the target size of a compact switch, in an alternative that was rejected."
   },
   {
-    "file": "guides/design_system_tokens.md",
+    "file": "guides/design-system-tokens.md",
     "text": "- **Axe**, in each of the eight gallery themes, on the page and again with each overlay open that a trigger opens: WCAG 2.0, 2.1 and 2.2 A and AA rules, included.",
     "reason": "Names the rule sets axe runs."
   },

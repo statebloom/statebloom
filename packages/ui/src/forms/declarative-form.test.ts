@@ -428,7 +428,7 @@ describe('DeclarativeFormElement — action row responds to its own form contain
 
 // The two delegated field kinds. `kind: 'input'` and `kind: 'textarea'` render the `@statebloom/ui`
 // `input`/`textarea` primitives rather than hand-rolled markup, which is why this composer lives
-// outside `@statebloom/view` (design_system_authoring.md §5k Rule 1). These tests pin the delegation
+// outside `@statebloom/view` (design-system-authoring.md §5k Rule 1). These tests pin the delegation
 // itself; the surrounding suites in this file and in the sibling `.a11y.test.ts` pin validation
 // timing, per-field messages, and the describedby merge policy.
 describe('DeclarativeFormElement — delegates input/textarea to the @statebloom/ui primitives', () => {

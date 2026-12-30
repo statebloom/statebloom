@@ -21,8 +21,8 @@ describe('omitSiteBlocks', () => {
 
 describe('the public tokens page', () => {
   const page = omitSiteBlocks(
-    readFileSync(join(REPO_ROOT, 'guides/design_system_tokens.md'), 'utf8'),
-    'design_system_tokens.md'
+    readFileSync(join(REPO_ROOT, 'guides/design-system-tokens.md'), 'utf8'),
+    'design-system-tokens.md'
   );
 
   it('leaves out the application-only and contributor-only sections', () => {

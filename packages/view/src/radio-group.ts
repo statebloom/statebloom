@@ -9,7 +9,7 @@
 // Root-level, not an overlay: a radio group has no popover or anchoring, so it lives at the package
 // root and is exported from the main barrel.
 //
-// Parts and context (ADR-0010, design_system_authoring.md §5d): the Root (`RadioGroupElement`) owns
+// Parts and context (ADR-0010, design-system-authoring.md §5d): the Root (`RadioGroupElement`) owns
 // all state and provides it through one `ContextProvider` over `RADIO_GROUP_CONTEXT`, a stable handle
 // whose reactive fields are `ReadonlySignal`s. Each `RadioElement` registers once on connect and
 // re-syncs its `aria-checked`/`tabindex`/custom states through its own `effect()`.
@@ -23,7 +23,7 @@
 //   ArrowUp / ArrowLeft      focus and select the previous enabled radio (wraps)
 //   Space                    select the focused radio
 // Under `dir=rtl` the horizontal pair inverts; the vertical pair and Space never do (see
-// `text-direction.ts` and design_system_authoring.md §5j). Disabled radios (their own `disabled` or
+// `text-direction.ts` and design-system-authoring.md §5j). Disabled radios (their own `disabled` or
 // the group's) are skipped by arrows and reject click/Space.
 //
 // Keys reach the model only from a radio or its decorative content (an icon, a label span). A control

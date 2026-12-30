@@ -1,4 +1,4 @@
-// scripts/lib/statebloom-prose.mjs: measure StateBloom's published prose for the tells readers
+// scripts/lib/prose.mjs: measure StateBloom's published prose for the tells readers
 // associate with machine-written text, and judge the measurements against a per-file ceiling.
 //
 // What is measured, per file:
@@ -490,7 +490,7 @@ export function evaluate(measurements, baseline) {
       violations.push({
         path,
         kind: 'stale-baseline',
-        message: 'baseline entry for a file that is not in the corpus; run --update-baseline',
+        message: 'exceptions entry for a file that is not in the corpus; run --write',
       });
     }
   }

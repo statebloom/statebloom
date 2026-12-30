@@ -6,7 +6,7 @@
 // (`minimumReleaseAge`, in minutes, and `minimumReleaseAgeExclude`) has to be checked on the lock
 // itself. This reads each locked registry version's publish time from the registry the lock's own
 // `resolved` URLs point at and fails when one is inside the window, or has no publish time. The
-// docs generator (`generateDocs`, scripts/lib/statebloom-generated.mjs) runs it before every
+// docs generator (`generateDocs`, scripts/lib/generated.mjs) runs it before every
 // `npm ci`, so the `generated`, `pack` and `docs-site` jobs and a local `pnpm build:site` all
 // install only versions at least `minimumReleaseAge` old.
 //
@@ -19,7 +19,7 @@ import {
   lockedRegistryPackages,
   lockReleaseAgeFailure,
   tooFreshLockedVersions,
-} from './lib/statebloom-publish.mjs';
+} from './lib/publish.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 

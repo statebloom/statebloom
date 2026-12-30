@@ -4,7 +4,7 @@ import Playground from '../components/Playground.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // Without a build step: the page create-statebloom ships and its script, read verbatim at build time
 // from packages/create-statebloom/template (`?raw` imports, so they cannot drift), and how they are
-// checked (scripts/create-statebloom-nobuild-check.mjs, `pnpm check:create-statebloom-nobuild`). The
+// checked (scripts/check-create-statebloom-nobuild.mjs, `pnpm check:create-statebloom-nobuild`). The
 // template README's "Without a build step" section is the longer account.
 import noBuildSource from '../../../packages/create-statebloom/template/no-build.html?raw';
 import noBuildScript from '../../../packages/create-statebloom/template/no-build.js?raw';

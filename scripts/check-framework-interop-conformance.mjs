@@ -19,7 +19,7 @@
 //     presses Enter through Playwright, the page resumes.
 //
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`, with the native-upgrade and
-// island checks) and on demand as `pnpm check:framework-interop`; it needs the three Playwright
+// island checks) and on demand as `pnpm check:framework-interop-conformance`; it needs the three Playwright
 // engines (`pnpm exec playwright install chromium firefox webkit`). The happy-dom leg covers
 // sixteen of the eighteen fixture cases; this one covers all eighteen and the component cases.
 //
@@ -35,7 +35,7 @@
 // No extra dependencies: `@playwright/test`'s three launchers come from an existing root
 // devDependency. Scratch content stays under the example's own `dist-browser/`; the server and
 // browsers this script starts are the exact handles it stops (never a `pkill -f` pattern match;
-// see `create-statebloom-smoke.mjs`'s `bootCheck`).
+// see `check-create-statebloom-smoke.mjs`'s `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

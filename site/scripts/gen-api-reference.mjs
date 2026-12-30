@@ -3,7 +3,7 @@
 //
 // Renders the site's generated doc pages: the API reference (src/pages/api/**, for each package in
 // `PACKAGES` and each entry in `SUBPATHS`) and the tutorial (src/pages/tutorial.md, from
-// guides/one_spectrum_tutorial.md). A reference page is the exports first, extracted by a real type
+// guides/one-spectrum-tutorial.md). A reference page is the exports first, extracted by a real type
 // checker (`lib/ts-extract.mjs`; see its header), under a one-line link to the package README: the
 // README prose is not copied into the page. Background: site/README.md, "How the API reference is
 // generated".
@@ -36,7 +36,7 @@
 //     file's primary export. Exceptions go in `KNOWN_UNDOCUMENTED_EXPORTS`.
 //   - Every rewritten relative link resolves to a known in-site route or a real repo path.
 //   - The tutorial is outside the doc-comment rule: it is prose, not a package surface.
-//   - API.md has no Astro frontmatter. `scripts/statebloom-pack-check.mjs` checks it is in each
+//   - API.md has no Astro frontmatter. `scripts/check-pack.mjs` checks it is in each
 //     tarball but never runs this script; regenerate it before that check.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -53,7 +53,7 @@ const SITE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const PACKAGES_DIR = path.join(REPO_ROOT, 'packages');
 const OUT_DIR = path.join(SITE_ROOT, 'src', 'pages', 'api');
-const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one_spectrum_tutorial.md';
+const TUTORIAL_SRC_REPO_RELATIVE = 'guides/one-spectrum-tutorial.md';
 const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 
 // Directory names under packages/; each directory is `@statebloom/<name>`. Every package here gets an
@@ -74,7 +74,7 @@ const PACKAGES = [
 ];
 
 // The packages whose tarball carries API.md (their `package.json` `files` lists it, and
-// `scripts/lib/statebloom-generated.mjs` and `scripts/statebloom-pack-check.mjs` check it).
+// `scripts/lib/generated.mjs` and `scripts/check-pack.mjs` check it).
 const TARBALL_API_MD = new Set(['view', 'store', 'boundaries', 'core', 'observe']);
 
 /** The published npm name of a package directory under packages/. */
@@ -698,7 +698,7 @@ function generateReference(pkg, subpath, { checker, program }, examples, coreNam
  * the root entry first and each name once, no Astro frontmatter (meaningless outside this site), written to the package's own directory
  * so `pnpm pack` picks it up as an ordinary file. It is a file, not a page, so it is not split. The
  * README sits beside it in the tarball. See site/README.md for why this script (not
- * `statebloom-pack-check.mjs`) owns the write. */
+ * `check-pack.mjs`) owns the write. */
 function writePackageApiMd(pkg, references, examples) {
   const written = new Set();
   const sections = references.map(({ entries, importPath, sourceRelative }) => {

@@ -9,9 +9,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // `pnpm run check:generated` runs and compares:
 //   - packages/{view,ui}/custom-elements.json
 //   - packages/{view,ui}/web-types.json  (derived from the manifest, same elements and attributes)
-// `pnpm run pack:check` also fails when either is missing or empty from the tarball, or when
+// `pnpm run check:pack` also fails when either is missing or empty from the tarball, or when
 // web-types.json does not match the package and its manifest (`verifyCemBundled`,
-// `verifyWebTypesBundled` in scripts/statebloom-pack-check.mjs).
+// `verifyWebTypesBundled` in scripts/check-pack.mjs).
 //
 // The prose below states no absolute counts, on purpose. Nothing generates this page and no gate
 // checks it, and hand-written prose about counts goes stale silently after the code moves. An
@@ -22,7 +22,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // "Template diagnostics" describes the scaffold's `statebloom-template-check` step
 // (packages/template-check; packages/create-statebloom/template/package.json's `lint` script). Its claims
 // about what is reported are proven by scripts/statebloom-guards/templates.test.ts, and in a real install
-// by `pnpm smoke:create-statebloom`'s `template-diagnostics` step. The language server is tested by
+// by `pnpm check:create-statebloom-smoke`'s `template-diagnostics` step. The language server is tested by
 // scripts/statebloom-guards/template-server.test.ts. The VS Code extension and the JetBrains
 // configuration are files of the scaffold (`.vscode/extensions/`, `.lsp4ij/`).
 const SCAFFOLD = publicSourceUrl('packages/create-statebloom/template', { tree: true });

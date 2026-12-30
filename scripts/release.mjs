@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // StateBloom release: the one command that publishes. In order, stopping at the first failure:
 //   0. inside GitHub Actions, the source gate (`publishSourceFindings` in
-//      scripts/lib/statebloom-publish.mjs): a real publish runs only in the repository
+//      scripts/lib/publish.mjs): a real publish runs only in the repository
 //      `PUBLIC_REPO` names, the one npm checks each provenance attestation against, and only from
 //      `PUBLISH_REF` (`main`). Checked before anything is built; outside GitHub Actions there is
 //      nothing to check. Then the conformance gate (`releaseFindings` in
@@ -12,7 +12,7 @@
 //      (`reportFindings` in scripts/conformance/report.mjs). Then the changeset gate
 //      (`pendingChangesetFindings`): no changeset is pending, since a publish with one ships its change
 //      under a version whose changelog does not have it;
-//   1. `pnpm run pack:check` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
+//   1. `pnpm run check:pack` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still
 //      `"private": true`, every workspace package a public package needs at run time is public
@@ -39,7 +39,7 @@
 //     built into `<dir>/packages/` (`workspace:` specifiers rewritten, as `pnpm publish` does) and
 //     writes `<dir>/publish-plan.json`, the packages whose version is not on the registry yet, in
 //     the dependency levels `changeset publish` would publish them in. It publishes nothing.
-//   - `node scripts/statebloom-release.mjs --publish-packed <dir>` runs step 0, then
+//   - `node scripts/release.mjs --publish-packed <dir>` runs step 0, then
 //     `npm publish <tarball> --ignore-scripts` for each package in that plan, in plan order, with
 //     the plan's `--access` and `--tag`, stopping at the first failure. It builds nothing, runs no
 //     lifecycle script, and imports nothing outside this repository, so it runs without
@@ -74,7 +74,7 @@ import {
   readWorkspaceManifests,
   releaseArguments,
   releaseCheck,
-} from './lib/statebloom-publish.mjs';
+} from './lib/publish.mjs';
 import { readChangesets, starterReleaseFindings } from './statebloom-guards/starter-release.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -172,8 +172,8 @@ function main() {
 
   if (mode.mode === 'publish-packed') return publishPacked(resolve(mode.dir));
 
-  if (!run('pnpm', ['run', 'pack:check'])) {
-    console.error('\n[release] FAILED at step "pack-check"; nothing was published.');
+  if (!run('pnpm', ['run', 'check:pack'])) {
+    console.error('\n[release] FAILED at step "check:pack"; nothing was published.');
     return 1;
   }
 

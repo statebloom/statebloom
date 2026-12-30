@@ -1,8 +1,8 @@
-// scripts/lib/statebloom-generated.mjs
+// scripts/lib/generated.mjs
 //
-// The StateBloom generated-artifact pipeline, shared by `scripts/check-statebloom-generated.mjs` (the
-// regenerate-and-compare check), `scripts/statebloom-pack-check.mjs` (which regenerates the docs it
-// bundles) and `scripts/gen-statebloom-counts.mjs` (which stamps counts into marked regions). The same
+// The StateBloom generated-artifact pipeline, shared by `scripts/check-generated.mjs` (the
+// regenerate-and-compare check), `scripts/check-pack.mjs` (which regenerates the docs it
+// bundles) and `scripts/gen-counts.mjs` (which stamps counts into marked regions). The same
 // file runs in the monorepo and in the exported repository, so it names no task runner.
 //
 // Two kinds of generated output, and the check treats them differently:
@@ -20,7 +20,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /** The command that regenerates every generated artifact; the one remedy every message names. */
-export const GENERATE_DOCS_COMMAND = 'node scripts/check-statebloom-generated.mjs --write';
+export const GENERATE_DOCS_COMMAND = 'node scripts/check-generated.mjs --write';
 
 /** Tracked files that carry generated regions, relative to the repository root. */
 export const COMMITTED_ARTIFACTS = [
@@ -78,7 +78,7 @@ export function generateDocs({ root, run = defaultRun, exists = existsSync }) {
           'does not exist, so `npm ci` has nothing to install from.'
       );
     }
-    console.log('[statebloom-generated] site/node_modules is missing; running `npm ci` in site/');
+    console.log('[generated] site/node_modules is missing; running `npm ci` in site/');
     run('node', [join(root, 'scripts', 'check-site-lockfile-age.mjs')], root);
     run('npm', ['ci'], siteDir);
   }

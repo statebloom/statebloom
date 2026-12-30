@@ -10,22 +10,22 @@
       "per1000": 0,
       "patterns": 0
     },
-    "guides/design_system_authoring.md": {
+    "guides/design-system-authoring.md": {
       "emDashes": 0,
       "per1000": 0,
       "patterns": 0
     },
-    "guides/design_system_tokens.md": {
+    "guides/design-system-tokens.md": {
       "emDashes": 39,
       "per1000": 5.7,
       "patterns": 1
     },
-    "guides/one_spectrum_tutorial.md": {
+    "guides/one-spectrum-tutorial.md": {
       "emDashes": 28,
       "per1000": 13.89,
       "patterns": 0
     },
-    "guides/statebloom_runtime_authoring_contract.md": {
+    "guides/runtime-authoring-contract.md": {
       "emDashes": 3,
       "per1000": 1.03,
       "patterns": 0

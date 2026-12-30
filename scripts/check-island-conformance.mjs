@@ -3,7 +3,7 @@
 // (examples/statebloom-island/index.html) upgrades and styles real @statebloom/ui fields written
 // in HTML, outside the pnpm workspace.
 //
-// Unlike create-statebloom-nobuild-check.mjs (which vendors only lit-html and resolves it via
+// Unlike check-create-statebloom-nobuild.mjs (which vendors only lit-html and resolves it via
 // esm.sh), this script vendors the whole dependency closure of @statebloom/ui: the packages its
 // manifest declares under `dependencies` and `peerDependencies`, and theirs in turn, found by
 // walking the manifests (see `collectClosure`), less the workspace packages the page never loads
@@ -14,7 +14,7 @@
 // subpath, never an enumeration of individual files, so a version bump that changes internal file
 // names does not break this script.
 //
-// @statebloom/ui itself is `pnpm pack`ed into an OS scratch dir (as statebloom-pack-check.mjs
+// @statebloom/ui itself is `pnpm pack`ed into an OS scratch dir (as check-pack.mjs
 // does) and extracted there, because the proof has to run against the packed artifact, not
 // workspace source resolution. The registry is never contacted: every package comes from the
 // workspace's installed `node_modules` or from the packed tarball.
@@ -24,7 +24,7 @@
 // workspace dependencies first, so it also works on a fresh checkout.
 //
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`) and on demand as
-// `pnpm check:island`. It needs a real package build, a real `pnpm pack`, and Chromium:
+// `pnpm check:island-conformance`. It needs a real package build, a real `pnpm pack`, and Chromium:
 // `pnpm exec playwright install chromium`.
 //
 // When the page fails, the output lists the page errors, console errors and failed requests it

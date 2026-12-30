@@ -9,7 +9,7 @@
 // On each host's `/mismatch/` page the server and the browser render different text; the check
 // fails unless the framework reports it, which shows that a real mismatch would be seen.
 //
-// `pnpm check:ssr-interop`. Needs `pnpm build` and Playwright's browsers (`STATEBLOOM_ENGINES` picks
+// `pnpm check:ssr-interop-conformance`. Needs `pnpm build` and Playwright's browsers (`STATEBLOOM_ENGINES` picks
 // a subset).
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';

@@ -1,6 +1,6 @@
 // host-examples.mjs: "a StateBloom element inside another framework", one example per host, read from
 // the samples that examples/framework-interop-conformance/src/samples.test.ts runs.
-// scripts/gen-statebloom-how-do-i.mjs stamps them into the `<!-- generated:host-examples -->` region
+// scripts/gen-how-do-i.mjs stamps them into the `<!-- generated:host-examples -->` region
 // of both StateBloom skill copies.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

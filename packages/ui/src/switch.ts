@@ -103,7 +103,7 @@ export const switchDeclaration = /* @__PURE__ */ declareElement({
 // horizontally symmetric (`rounded-full`, a flat fill, a ring), so the flip is invisible on them. See
 // `thumbBase` below for why the mirroring is not applied per utility on the thumb itself.
 // `[direction:ltr]` keeps that flip the only mirror. Flexbox follows the writing mode
-// (design_system_authoring.md §5j rule 1), so under `dir=rtl` this `inline-flex` track would
+// (design-system-authoring.md §5j rule 1), so under `dir=rtl` this `inline-flex` track would
 // otherwise place the thumb at the inline end before the flip runs, and the two mirrors would put it
 // outside the track. With the track's own direction pinned, the thumb starts at the physical left
 // wherever the switch is, so even a direction the flip's selector misses leaves it inside.
@@ -170,7 +170,7 @@ const trackBase = `group/sb ${trackShape} sb:transition-colors sb:duration-fast 
 // The same track on a checkbox the author wrote: `:checked` in place of `data-state`, and the thumb is
 // the `::before` box, which every engine draws on a checkbox without its native appearance.
 const authoredTrack = `sb:appearance-none sb:m-0 ${trackShape} ${TRANSITION_IN_USE_CLASS} sb:border-border-control sb:bg-border-control sb:checked:border-transparent sb:checked:bg-[color:var(--sb-accent-strong)] sb:forced-colors:bg-[Canvas] sb:forced-colors:[border-color:CanvasText] sb:forced-colors:checked:bg-[Highlight] sb:forced-colors:checked:[border-color:Highlight]`;
-// RTL posture (design_system_authoring.md §5j): the thumb's `translate-x-*` travel is a justified
+// RTL posture (design-system-authoring.md §5j): the thumb's `translate-x-*` travel is a justified
 // physical exception. CSS has no logical `translate`, and re-expressing the travel as an
 // `inset-inline-start` animation would give up `transition-transform`'s compositor-only animation.
 // The mirroring is handled once on the track instead (the RTL `-scale-x-100` above), which flips

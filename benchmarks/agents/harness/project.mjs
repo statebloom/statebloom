@@ -14,7 +14,7 @@ import {
   pinTarballsViaOverrides,
 } from '../../../scripts/lib/create-local.mjs';
 import { runInherit } from '../../../scripts/lib/run.mjs';
-import { readPackCheckInstall } from '../../../scripts/lib/statebloom-publish.mjs';
+import { readPackCheckInstall } from '../../../scripts/lib/publish.mjs';
 import { ADOPTION_TASK, AGENTS_DIR, ARMS, REPO_ROOT, STARTERS_DIR } from '../config.mjs';
 
 /** The version of the shadcn CLI, and the components it adds to the React starter. */

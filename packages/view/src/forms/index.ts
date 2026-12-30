@@ -4,7 +4,7 @@
 // Zod-issue surfacing, `formControl()`, which gives any element the members of a native form
 // control, and `formValue()`, which makes a `defineView` element one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms`
 // because it composes `@statebloom/ui` primitives, and the package graph runs `@statebloom/ui` ->
-// `@statebloom/view`, never the reverse (design_system_authoring.md §5k Rule 1).
+// `@statebloom/view`, never the reverse (design-system-authoring.md §5k Rule 1).
 // No i18n or application coupling: message text comes from the message catalog
 // (`@statebloom/view/messages`), and validation is a plain `FormSchemaResult` discriminated union (no Zod
 // dependency). None of it is on the root entry.

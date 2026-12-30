@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readWorkspaceManifests } from './lib/statebloom-publish.mjs';
+import { readWorkspaceManifests } from './lib/publish.mjs';
 import {
   readTemplates,
   STARTER,

@@ -924,7 +924,7 @@ describe('component-names', () => {
 describe('component-elements', () => {
   const manifest = (declarations: object[]) => JSON.stringify({ modules: [{ declarations }] });
   const MAP = 'site/scripts/lib/component-pages.mjs';
-  const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+  const EXCLUSIONS = 'scripts/component-elements-exceptions.json';
   const ALIASES = 'scripts/component-element-aliases.json';
   const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
   const demo = {

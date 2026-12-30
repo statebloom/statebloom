@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/statebloom-guards/design-tokens.mjs — design-token rules for the published StateBloom
-// layer (packages/ui/src, packages/view/src). Rationale: guides/design_system_tokens.md, "Enforcement
-// policy", and guides/design_system_authoring.md §2.
+// layer (packages/ui/src, packages/view/src). Rationale: guides/design-system-tokens.md, "Enforcement
+// policy", and guides/design-system-authoring.md §2.
 //
 // Usage: node scripts/statebloom-guards/design-tokens.mjs [--root <dir>]   (pnpm run check:design-tokens)
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no source files found, no
@@ -381,7 +381,7 @@ async function main(argv) {
     count += 1;
   }
   if (count > 0) {
-    console.log(`FAIL design-tokens: ${count} violation(s). See guides/design_system_tokens.md.`);
+    console.log(`FAIL design-tokens: ${count} violation(s). See guides/design-system-tokens.md.`);
     return 1;
   }
   console.log(

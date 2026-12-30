@@ -1,9 +1,9 @@
-// scripts/lib/statebloom-publish.mjs
+// scripts/lib/publish.mjs
 //
 // What StateBloom publishes, stated once, and the manifest rules a publish depends on. Shared by
-// `scripts/statebloom-pack-check.mjs` (packs and checks every package in `PUBLIC_PACKAGES`),
-// `scripts/statebloom-release.mjs` (refuses to publish while `releaseFindings` reports anything),
-// `scripts/statebloom-package-lifecycle.mjs` (the packages' `prepack` and `prepublishOnly` steps)
+// `scripts/check-pack.mjs` (packs and checks every package in `PUBLIC_PACKAGES`),
+// `scripts/release.mjs` (refuses to publish while `releaseFindings` reports anything),
+// `scripts/package-lifecycle.mjs` (the packages' `prepack` and `prepublishOnly` steps)
 // and `packages/create-statebloom/src/publish-readiness.test.ts`. Every export except
 // `readWorkspaceManifests` is pure: it takes manifests or file lists and returns findings, so a
 // test can plant a violation without touching the tree. A finding is a sentence naming the package
@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PUBLIC_REPO } from '../../site/scripts/lib/public-repo.mjs';
-import { GENERATED_ARTIFACTS } from './statebloom-generated.mjs';
+import { GENERATED_ARTIFACTS } from './generated.mjs';
 
 /**
  * Every package StateBloom intends to publish, in build order: each package comes after every
@@ -84,7 +84,7 @@ function workspaceDirs(root) {
     if (parent === undefined) {
       throw new Error(
         `${WORKSPACE_FILE} \`packages\` entry ${JSON.stringify(pattern)} is not \`<dir>\` or ` +
-          '`<dir>/*`, the forms the release checks read (scripts/lib/statebloom-publish.mjs).'
+          '`<dir>/*`, the forms the release checks read (scripts/lib/publish.mjs).'
       );
     }
     if (children === undefined) return [parent];
@@ -164,7 +164,7 @@ export function closureFindings(workspace, publicNames = PUBLIC_PACKAGES) {
       if (listed.has(dep.name)) continue;
       findings.push(
         `${name} names ${dep.name} in ${pkg.dir}/package.json \`${dep.field}\`, but ${dep.name} ` +
-          'is not in PUBLIC_PACKAGES (scripts/lib/statebloom-publish.mjs), so an install of ' +
+          'is not in PUBLIC_PACKAGES (scripts/lib/publish.mjs), so an install of ' +
           `${name} could not resolve it.`
       );
     }
@@ -209,7 +209,7 @@ export function unlistedPublicFindings(workspace, publicNames = PUBLIC_PACKAGES)
     if (listed.has(name) || pkg.manifest.private === true) continue;
     findings.push(
       `${name} (${pkg.dir}) is not "private": true, so \`changeset publish\` would publish ` +
-        'it, but it is not in PUBLIC_PACKAGES (scripts/lib/statebloom-publish.mjs). Add it ' +
+        'it, but it is not in PUBLIC_PACKAGES (scripts/lib/publish.mjs). Add it ' +
         'there or mark it private.'
     );
   }
@@ -423,7 +423,7 @@ export function buildOrderFindings(workspace, order = PUBLIC_PACKAGES) {
       findings.push(
         `${name} builds against ${dep.name} (\`${dep.field}\`), which ` +
           (depIndex === undefined ? 'is not in the build order' : 'comes after it in the order') +
-          '; move it earlier in PUBLIC_PACKAGES (scripts/lib/statebloom-publish.mjs).'
+          '; move it earlier in PUBLIC_PACKAGES (scripts/lib/publish.mjs).'
       );
     }
   }
@@ -610,7 +610,7 @@ export function releaseCooldownMinutes(workspaceYaml) {
   const match = /^minimumReleaseAge:(.*)$/m.exec(workspaceYaml);
   if (match === null) {
     throw new Error(
-      `${WORKSPACE_FILE} has no top-level \`minimumReleaseAge\`, so the pack-check install has ` +
+      `${WORKSPACE_FILE} has no top-level \`minimumReleaseAge\`, so the check:pack install has ` +
         'no release-age cooldown to apply. Restore the key; the pack check never defaults it.'
     );
   }
@@ -684,7 +684,7 @@ export function releaseCutoff(workspaceYaml, now) {
 }
 
 /**
- * The publish-date cutoff of a pack-check install: `now` minus the workspace cooldown, as an ISO
+ * The publish-date cutoff of a check:pack install: `now` minus the workspace cooldown, as an ISO
  * timestamp. Throws when the workspace exempts packages from the cooldown, because the install
  * has no per-package cutoff and an exemption it silently dropped would be a different policy from
  * the one the workspace states.
@@ -699,9 +699,9 @@ export function packCheckCutoff(workspaceYaml, now) {
   if (excluded.length > 0) {
     throw new Error(
       `${WORKSPACE_FILE} lists \`minimumReleaseAgeExclude\` entries (${excluded.join(', ')}); the ` +
-        'pack-check install cannot honour them, since `npm install --before` has one cutoff for ' +
+        'check:pack install cannot honour them, since `npm install --before` has one cutoff for ' +
         'every package. Remove the entries for the pack check, or teach packCheckInstallArgs ' +
-        '(scripts/lib/statebloom-publish.mjs) to carry them.'
+        '(scripts/lib/publish.mjs) to carry them.'
     );
   }
   return cutoff;
@@ -802,7 +802,7 @@ function excludedByName(name, entry) {
     throw new Error(
       `${WORKSPACE_FILE} \`minimumReleaseAgeExclude\` entry ${JSON.stringify(entry)} names a ` +
         'version; the lockfile check matches package names and `*` patterns only. Teach ' +
-        'tooFreshLockedVersions (scripts/lib/statebloom-publish.mjs) to carry versions.'
+        'tooFreshLockedVersions (scripts/lib/publish.mjs) to carry versions.'
     );
   }
   const pattern = entry

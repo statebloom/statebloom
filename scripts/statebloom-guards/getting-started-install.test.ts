@@ -1,6 +1,6 @@
 // Getting Started's Install section and the commands it prints. The commands live in
 // scripts/lib/checkout-steps.mjs; the page renders them from there and `pnpm create:local`, the
-// scaffold step among them, runs the same function as `pnpm smoke:create-statebloom`. These cases
+// scaffold step among them, runs the same function as `pnpm check:create-statebloom-smoke`. These cases
 // fail when a printed command names a script that does not exist, when the page prints a command of
 // its own, when the smoke stops sharing the scaffold step, or when the Install section repeats the
 // release notice or names the host app. Each reads the committed files.
@@ -62,7 +62,7 @@ describe('Getting Started: Today, from a checkout', () => {
     expect(ROOT_SCRIPTS['create:local']).toBe('node scripts/create-statebloom-local.mjs');
     expect(read('scripts/create-statebloom-local.mjs')).toMatch(/\bcreateLocalProject\(/);
 
-    const smoke = read('scripts/create-statebloom-smoke.mjs');
+    const smoke = read('scripts/check-create-statebloom-smoke.mjs');
     expect(smoke).toMatch(
       /import \{[^}]*\bcreateLocalProject\b[^}]*\binstallInApp\b[^}]*\} from '\.\/lib\/create-local\.mjs'/s
     );

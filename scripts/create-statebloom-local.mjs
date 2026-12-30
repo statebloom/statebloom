@@ -8,7 +8,7 @@
 // tarballs the project points at stay in `.cache/local-packs/` in this checkout, which git ignores;
 // the project reads them again on every install, so keep them for as long as the project lives.
 // `scripts/lib/create-local.mjs` has the steps and why they are shaped this way, and the smoke
-// (`pnpm smoke:create-statebloom`) runs the same function.
+// (`pnpm check:create-statebloom-smoke`) runs the same function.
 // Exit: 0 once the project is written; 1 with the reason otherwise (no directory, a directory that
 // is not empty, a package that is not built).
 import { isAbsolute, join, resolve } from 'node:path';

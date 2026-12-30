@@ -7,7 +7,7 @@
   properties, events, children, factories and manifest.
 - Related: ADR-0010 (compound parts; its §5 is amended by this record), ADR-0017 (who owns which DOM;
   this record adds a profile), ADR-0040 (breaking changes before the first publish need no alias), the
-  [runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §2 (callbacks and
+  [runtime authoring contract](../guides/runtime-authoring-contract.md) §2 (callbacks and
   events), issue #543 (the work that carries this out).
 
 > **One-line rule.** A published element is set up through attributes and properties of its own,

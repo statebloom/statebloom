@@ -98,8 +98,8 @@ lint, the types of the scripts (`check:types:scripts`), the prose, generated-fil
 (which builds every package and example, then runs their tests), the pack check and the size budgets.
 Please make sure it passes. A `check:*` step that you add to a workflow goes into `pnpm check` too, or into the
 list of `scripts/statebloom-guards/check-chain.test.ts` with what it needs.
-CI also builds the docs site and runs the browser conformance checks (see the `check:*` and
-`smoke:create-statebloom` scripts in `package.json`); run those when you change what they cover.
+CI also builds the docs site and runs the browser conformance checks and the scaffold smoke (see the
+`check:*` scripts in `package.json`); run those when you change what they cover.
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
 `ast-grep` CLI).
 
@@ -187,8 +187,8 @@ capacity, and says nothing about the change.
 CI audits the dependencies and fails on a known advisory at `high` severity or above. Two steps do
 it, because the repository holds two projects with their own lockfiles:
 
-- `pnpm run check:audit`, in the `guards` job, runs `pnpm audit` for the workspace (`pnpm-lock.yaml`);
-- `pnpm run check:audit:site`, in the `docs-site` job, runs `npm audit` for `site/`
+- `pnpm run check:dependency-audit`, in the `guards` job, runs `pnpm audit` for the workspace (`pnpm-lock.yaml`);
+- `pnpm run check:dependency-audit:site`, in the `docs-site` job, runs `npm audit` for `site/`
   (`site/package-lock.json`).
 
 Both read the advisory database from the registry, so they need network access, and a registry
@@ -250,7 +250,7 @@ The repository is public, so CI checks what it would publish. Three checks run i
   built-in rules alone, so read it for private names before you merge it.
 
 Text or an import that is right as it is gets a row with its reason in
-`scripts/disclosure/allow.tsv` or `scripts/disclosure/imports-allow.tsv`; the header of each file
+`scripts/disclosure/disclosure-exceptions.tsv` or `scripts/disclosure/imports-exceptions.tsv`; the header of each file
 has the format, and a row that no longer matches anything fails the check. The pull request scan
 reads both files from `main`, so a pull request cannot accept its own finding: a maintainer adds
 the row on `main` first. `pnpm run test:guards` covers both scripts.
@@ -397,7 +397,7 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 [benchmarks/README.md](benchmarks/README.md) has the method and every command. For a change to
 `@statebloom/view` two things matter:
 
-- CI runs `pnpm check:benchmark-counts` in the `browser-checks` job. It counts the DOM operations,
+- CI runs `pnpm check:bench-counts` in the `browser-checks` job. It counts the DOM operations,
   signal recomputations and template evaluations of each benchmark operation and compares them with
   `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
   intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
@@ -409,7 +409,7 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
   them on a machine in use.
 
 A benchmark number in a README or on the docs site belongs in a generated region
-(`pnpm check:benchmark-published`).
+(`pnpm check:bench-published`).
 
 ## Releasing
 
@@ -480,7 +480,7 @@ reader entry says `not-tested`, without the owner's approval. Before you dispatc
    `pnpm run conformance:evidence --gallery-run <run id>`.
 7. Write the accessibility conformance report: `pnpm run conformance:report`. The first one needs
    `--contact <address>`, the address the report names, and a row for each of the two files it writes in
-   `scripts/disclosure/allow.tsv`, which accepts that address. The command writes nothing while a level A
+   `scripts/disclosure/disclosure-exceptions.tsv`, which accepts that address. The command writes nothing while a level A
    or AA criterion has no current evidence, and names it.
 8. Commit the records and the report and merge them to `main`. Commits that change only these leave them
    current. The merge deploys the docs site, which publishes the report at `/conformance/report/` with a
@@ -500,13 +500,13 @@ dependencies:
   registry yet and writes the publish plan. It uploads the tarballs and the plan as an artifact.
 - `publish` runs only on `main` and only after `pack` succeeded, in the `npm-publish` environment
   with `id-token: write`. It installs nothing and builds nothing: it sets up Node, downloads the
-  artifact and runs `node scripts/statebloom-release.mjs --publish-packed release-pack`, which
+  artifact and runs `node scripts/release.mjs --publish-packed release-pack`, which
   repeats the repository and ref check, then runs `npm publish` with lifecycle scripts off on each
   tarball, in the order of the plan (each package after the packages it depends on), and stops at
   the first failure. `NPM_CONFIG_PROVENANCE=true` makes a package that cannot get a provenance
   attestation fail to publish instead of publishing without one.
 
-`pnpm release` (`scripts/statebloom-release.mjs`) runs these steps and stops at the first failure,
+`pnpm release` (`scripts/release.mjs`) runs these steps and stops at the first failure,
 before anything is published:
 
 1. Inside GitHub Actions it refuses to start unless the workflow runs in `statebloom/statebloom`,
@@ -517,8 +517,8 @@ before anything is published:
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
    is incomplete, stale or not tested (see "Screen reader pass before a release" above), and while a
    changeset is pending.
-2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
-   (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
+2. `pnpm check:pack` packs every package in `PUBLIC_PACKAGES`
+   (`scripts/lib/publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
 3. It checks the publish closure: no package in `PUBLIC_PACKAGES` is still `"private": true`, every
    workspace package a public package needs at run time is in `PUBLIC_PACKAGES` too, and no package
@@ -591,14 +591,14 @@ built output, however it is packed. The `prepack` of `@statebloom/view` and `@st
 sets the `version` in their `web-types.json` from `package.json`; commit that change after a version
 bump.
 A package that bundles generated docs (`API.md`, `help-exports.json`) refuses to publish
-(`prepublishOnly`) while they are missing; `pnpm gen:docs` writes them.
+(`prepublishOnly`) while they are missing; `pnpm gen:generated` writes them.
 
 Every package under `packages/` is in `PUBLIC_PACKAGES`, after each workspace package it depends on.
 `pnpm test:guards` fails until a new package is added there in that order.
 
 ## The API reference
 
-`site/scripts/gen-api-reference.mjs` (`npm run gen:api` in `site/`, and part of `pnpm gen:docs`)
+`site/scripts/gen-api-reference.mjs` (`npm run gen:api` in `site/`, and part of `pnpm gen:generated`)
 writes the API pages under `site/src/pages/api/`, a copy of the export reference at
 `packages/<pkg>/API.md` for the packages whose tarball ships one, and
 `packages/view/help-exports.json`, the index `statebloom-help` reads. None of them is committed or

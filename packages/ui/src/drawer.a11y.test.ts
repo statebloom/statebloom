@@ -348,7 +348,7 @@ describe('drawer() a11y', () => {
   // physical operation the cascade cannot mirror on its own (unlike the drawer's resting position,
   // which uses logical `start-0`/`end-0` in `dialog.ts` and mirrors without help);
   // `block-end` never depends on direction, because only the inline axis is direction-sensitive
-  // (design_system_authoring.md §5j rule 4).
+  // (design-system-authoring.md §5j rule 4).
   describe('drawerEnterKeyframes — RTL mirroring proof', () => {
     it('inline-start slides in from the visual left under ltr', () => {
       expect(drawerEnterKeyframes('inline-start', 'ltr')).toEqual({

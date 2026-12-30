@@ -5,8 +5,8 @@
 //   - the "How do I…?" page (src/pages/how-do-i.astro) renders `HOW_DO_I` itself;
 //   - the table under "What the framework handles for you" in both StateBloom skill copies
 //     (packages/view/skills/statebloom/SKILL.md and the scaffold template's copy) is stamped from it
-//     into a `<!-- generated:how-do-i -->` region by scripts/gen-statebloom-how-do-i.mjs.
-// `node scripts/check-statebloom-generated.mjs` fails when a skill copy's table differs from the
+//     into a `<!-- generated:how-do-i -->` region by scripts/gen-how-do-i.mjs.
+// `node scripts/check-generated.mjs` fails when a skill copy's table differs from the
 // rows or when the page stops rendering them. Edit a row here, then run it with `--write`.
 //
 // A link is checked by site/scripts/lib/link-check.mjs: a `guide` path must be a page (and an

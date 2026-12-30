@@ -1,6 +1,6 @@
 # Known dependency advisories that are accepted for now.
-# Checked by scripts/statebloom-guards/dependency-audit.mjs (pnpm run check:audit for the pnpm
-# workspace, pnpm run check:audit:site for site/).
+# Checked by scripts/statebloom-guards/dependency-audit.mjs (pnpm run check:dependency-audit for the pnpm
+# workspace, pnpm run check:dependency-audit:site for site/).
 #
 # The check fails on any advisory at or above `high` that the audit reports for a project. Prefer
 # fixing it: raise the override floor in pnpm-workspace.yaml (workspace) or site/package.json (site)

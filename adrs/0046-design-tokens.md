@@ -4,7 +4,7 @@
 - Date: 2026-12-28
 - Scope: the custom properties and Tailwind keys that `@statebloom/ui` publishes, and the names of the
   classes its components carry (§7). What each one does is in
-  the [token guide](../guides/design_system_tokens.md).
+  the [token guide](../guides/design-system-tokens.md).
 - Related: [ADR-0008](0008-headless-state-exposure-styling-contract.md) (how a component exposes its state to
   styles), [ADR-0011](0011-baseline-support-floor.md) (browser support) and
   [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (breaking changes).

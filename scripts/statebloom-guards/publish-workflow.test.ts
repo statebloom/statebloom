@@ -313,7 +313,7 @@ jobs:
         with:
           name: release-pack
           path: release-pack
-      - run: node scripts/statebloom-release.mjs --publish-packed release-pack
+      - run: node scripts/release.mjs --publish-packed release-pack
 `;
 
 describe('publish workflow', () => {
@@ -390,20 +390,20 @@ describe('publish workflow', () => {
     },
     {
       name: 'an install in the publish job',
-      from: '      - run: node scripts/statebloom-release',
-      to: '      - run: pnpm install --frozen-lockfile\n      - run: node scripts/statebloom-release',
+      from: '      - run: node scripts/release',
+      to: '      - run: pnpm install --frozen-lockfile\n      - run: node scripts/release',
       expected: 'installs and builds nothing',
     },
     {
       name: 'a build in the publish job',
-      from: '      - run: node scripts/statebloom-release',
-      to: '      - run: npm ci && npm run build\n      - run: node scripts/statebloom-release',
+      from: '      - run: node scripts/release',
+      to: '      - run: npm ci && npm run build\n      - run: node scripts/release',
       expected: 'installs and builds nothing',
     },
     {
       name: 'the setup action, which installs, in the publish job',
-      from: '      - run: node scripts/statebloom-release',
-      to: `      - uses: ${SETUP}\n      - run: node scripts/statebloom-release`,
+      from: '      - run: node scripts/release',
+      to: `      - uses: ${SETUP}\n      - run: node scripts/release`,
       expected: 'installs and builds nothing',
     },
     {

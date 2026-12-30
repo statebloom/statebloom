@@ -34,9 +34,9 @@ describe('tokens.css generation', () => {
   });
 
   it('every token is in the tables of the Tokens page, with its default', () => {
-    // guides/design_system_tokens.md is the source of the page.
+    // guides/design-system-tokens.md is the source of the page.
     const guide = readFileSync(
-      new URL('../../guides/design_system_tokens.md', import.meta.url),
+      new URL('../../guides/design-system-tokens.md', import.meta.url),
       'utf8'
     );
     const section = guide.slice(guide.indexOf('## Every token, by group'));

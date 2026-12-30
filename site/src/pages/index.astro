@@ -8,7 +8,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 //
 // README.md follows the same order; keep the two in step. The definition, the code sample and the
 // size budget are read at build time from the files below, through site/scripts/lib/intro.mjs, and
-// scripts/gen-statebloom-intro.mjs stamps the same text into the README (`pnpm check:generated`
+// scripts/gen-intro.mjs stamps the same text into the README (`pnpm check:generated`
 // fails when it drifts). The host list comes from examples/framework-interop-conformance.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 import sizeBudget from '../../../packages/view/size-budget.json';

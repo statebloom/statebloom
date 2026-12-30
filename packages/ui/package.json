@@ -259,7 +259,7 @@
   "scripts": {
     "build": "tsc && tsc -p tsconfig.theme.json",
     "clean-dist": "rm -rf dist",
-    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/statebloom-package-lifecycle.mjs stamp-web-types",
+    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/package-lifecycle.mjs stamp-web-types",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests",
     "gen:styles": "node ../../scripts/gen-ui-styles.mjs",

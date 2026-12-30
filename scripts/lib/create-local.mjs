@@ -7,7 +7,7 @@
 // is what CI runs:
 //   - `pnpm create:local <dir>` (scripts/create-statebloom-local.mjs), the command Getting Started's
 //     "Today, from a checkout" block prints (the list lives in ./checkout-steps.mjs);
-//   - `pnpm smoke:create-statebloom` (scripts/create-statebloom-smoke.mjs), which then installs,
+//   - `pnpm check:create-statebloom-smoke` (scripts/check-create-statebloom-smoke.mjs), which then installs,
 //     builds, lints, tests and runs the project.
 // Packing is `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
 // `@statebloom/store` and `@statebloom/observe` to installable pinned versions.

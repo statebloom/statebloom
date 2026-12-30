@@ -140,7 +140,7 @@ nothing here says how fast StateBloom is.
 
 ## Gates
 
-**Counts, on every pull request.** `pnpm check:benchmark-counts` runs the nine operations in
+**Counts, on every pull request.** `pnpm check:bench-counts` runs the nine operations in
 Playwright's Chromium and counts, for each, the DOM calls and document changes, the signal
 recomputations, effect runs and flushes, and the template evaluations. They must equal
 `baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
@@ -172,11 +172,11 @@ pnpm bench:baseline interactions --from benchmarks/results/interactions-<file>.j
 ```
 
 It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm
-check:benchmark-baselines` fails when a baseline does not match its last record, or when a record that
+check:bench-baselines` fails when a baseline does not match its last record, or when a record that
 `main` already has was edited or removed.
 
 **Published numbers.** A page states a benchmark number only inside a generated region, which
-`scripts/statebloom-guards/benchmark-published.mjs --write` fills from the timing baseline; its header
+`scripts/statebloom-guards/bench-published.mjs --write` fills from the timing baseline; its header
 lists the region names. Each such page also carries the `benchmark.stamp` region with the date,
-the StateBloom version, the Chrome version and the machine. `pnpm check:benchmark-published` fails when a
+the StateBloom version, the Chrome version and the machine. `pnpm check:bench-published` fails when a
 region differs from the baseline, so a new baseline cannot leave an old number behind.

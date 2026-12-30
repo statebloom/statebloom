@@ -12,19 +12,19 @@
 //                    empty. They are gitignored, and a pack skips a missing `files` entry silently,
 //                    so without this a publish from a tree that never generated them ships without.
 //
-// Usage: `node ../../scripts/statebloom-package-lifecycle.mjs <stamp-web-types|require-docs>`.
+// Usage: `node ../../scripts/package-lifecycle.mjs <stamp-web-types|require-docs>`.
 // Exit: 0 on success, 1 when the step fails (the message names the remedy), 2 on a usage error.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
-import { GENERATE_DOCS_COMMAND } from './lib/statebloom-generated.mjs';
-import { generatedDocsFor, stampWebTypesVersion } from './lib/statebloom-publish.mjs';
+import { GENERATE_DOCS_COMMAND } from './lib/generated.mjs';
+import { generatedDocsFor, stampWebTypesVersion } from './lib/publish.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const USAGE =
-  'Usage: node ../../scripts/statebloom-package-lifecycle.mjs <stamp-web-types|require-docs>\n' +
+  'Usage: node ../../scripts/package-lifecycle.mjs <stamp-web-types|require-docs>\n' +
   "Run from a package directory, as that package's prepack or prepublishOnly script.";
 
 function stampWebTypes(packageDir) {
@@ -80,6 +80,6 @@ if (step === undefined) {
 try {
   step(process.cwd());
 } catch (error) {
-  console.error(`[statebloom-package-lifecycle] ${error instanceof Error ? error.message : error}`);
+  console.error(`[package-lifecycle] ${error instanceof Error ? error.message : error}`);
   process.exitCode = 1;
 }

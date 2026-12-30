@@ -56,7 +56,7 @@ test-results/
 .tmp/
 out/
 
-# Generated per-package API reference and export index (`pnpm run gen:docs`).
+# Generated per-package API reference and export index (`pnpm run gen:generated`).
 packages/*/API.md
 packages/view/help-exports.json
 

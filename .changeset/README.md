@@ -6,7 +6,9 @@ one is pending. The rules below hold from then on.
 
 Every change to a published package carries a changeset: a Markdown file in this directory naming
 each package it changes, the bump level, and the changelog entry. Create one with `pnpm changeset`
-and commit it with the change. `pnpm run version-packages` turns the pending changesets into version
+and commit it with the change, under the name `issue-<n>-<topic>.md` in place of the random one:
+`issue-581-size-tokens.md`. `<n>` is the number of the issue, or of the pull request when there is no
+issue, and `<topic>` is kebab-case. `pnpm run version-packages` turns the pending changesets into version
 bumps and `CHANGELOG.md` sections (CONTRIBUTING.md, "Releasing"); `pnpm changeset publish` publishes
 the bumped packages. The convention is ADR-0040.
 
