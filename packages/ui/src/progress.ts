@@ -14,7 +14,7 @@
 // branches below, so neither threads `nothing` through the aria-value* trio.
 //
 // State (ADR-0008): `data-state="determinate"|"indeterminate"` on the track, a two-value state (not
-// a single flag), the same `data-state="on"|"off"` idiom `switch.ts`/`tabs.ts` use.
+// a single flag), the same valued `data-state` idiom `switch.ts` uses.
 //
 // Label: like `spinner.ts`'s `label` and `switch.ts`'s `label`, a progressbar has no content of its
 // own to fall back to for accessible-name computation, and unlike spinner's generic "Loading"

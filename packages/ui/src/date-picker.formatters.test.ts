@@ -17,7 +17,7 @@ afterEach(() => {
 
 async function mountOpen(locale: string): Promise<DatePickerElement> {
   const el = mountPicker({ label: 'Date', locale, value: '2026-06-10' });
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
   return el;
 }
@@ -36,7 +36,7 @@ describe('DatePicker formatter reuse', () => {
     const locales = vi.spyOn(Intl, 'Locale');
     await keydown(el, 'ArrowRight');
     await keydown(el, 'PageDown');
-    el.querySelector<HTMLButtonElement>('[data-dp-next-month]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-next-month]')?.click();
     await taskEnd();
     expect(formatters).not.toHaveBeenCalled();
     expect(locales).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('DatePicker formatter reuse', () => {
     el.locale = 'de-DE';
     await el.updateComplete;
     expect(caption()).toBe('Juni 2026');
-    const first = el.querySelector('[data-dp-day]')?.getAttribute('aria-label') ?? '';
+    const first = el.querySelector('[data-date-picker-day]')?.getAttribute('aria-label') ?? '';
     expect(first).toMatch(/Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag/u);
   });
 });

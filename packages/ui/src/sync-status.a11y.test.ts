@@ -21,7 +21,7 @@ let container: HTMLDivElement;
 
 function show(options: SyncStatusOptions): HTMLElement {
   render(syncStatus(options), container);
-  return container.querySelector<HTMLElement>('[data-sb-sync-status]')!;
+  return container.querySelector<HTMLElement>('[data-sync-status]')!;
 }
 
 beforeEach(() => {

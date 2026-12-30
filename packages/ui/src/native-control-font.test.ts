@@ -137,15 +137,15 @@ describe('native controls take the parent font', () => {
       mode: 'range',
       value: ['2026-03-10', '2026-03-12'],
     });
-    host.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
     await taskEnd();
     expectParentFont(
       host,
-      '[data-dp-trigger]',
-      '[data-dp-prev-month]',
-      '[data-dp-next-month]',
-      '[data-dp-clear]',
-      '[data-dp-preset]',
+      '[data-date-picker-trigger]',
+      '[data-date-picker-prev-month]',
+      '[data-date-picker-next-month]',
+      '[data-date-picker-clear]',
+      '[data-date-picker-preset]',
       'button'
     );
   });
@@ -156,7 +156,7 @@ describe('native controls take the parent font', () => {
   ])('the date picker text entry ($label)', (options) => {
     const host = mount(html``);
     configured(host, 'sb-date-picker', options);
-    expectParentFont(host, '[data-dp-input]', '[data-dp-trigger]');
+    expectParentFont(host, '[data-date-picker-input]', '[data-date-picker-trigger]');
   });
 
   it('the declarative form', () => {

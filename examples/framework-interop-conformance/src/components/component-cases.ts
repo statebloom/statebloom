@@ -520,12 +520,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   ),
   'sb-date-picker': field(
     defineDatePicker,
-    '[data-dp-trigger]',
+    '[data-date-picker-trigger]',
     valueTriggers(
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-16"]'))
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-15"]')),
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-16"]'))
     ),
-    { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') },
+    {
+      change: click('[data-date-picker-trigger]'),
+      read: attribute('aria-expanded', '[data-date-picker-trigger]'),
+    },
     { value: '2026-01-02' }
   ),
   'sb-declarative-form': {

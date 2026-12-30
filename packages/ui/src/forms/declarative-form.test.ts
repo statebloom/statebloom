@@ -548,10 +548,12 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     // Both fields are invalid, so both carry the composer's own inline slot …
     expect(
-      element.querySelector('[id^="declarative-form-"][id$="-email-error"]')?.textContent?.trim()
+      element.querySelector('[id^="sb-declarative-form-"][id$="-email-error"]')?.textContent?.trim()
     ).toBe('Email is not valid.');
     expect(
-      element.querySelector('[id^="declarative-form-"][id$="-reason-error"]')?.textContent?.trim()
+      element
+        .querySelector('[id^="sb-declarative-form-"][id$="-reason-error"]')
+        ?.textContent?.trim()
     ).toBe('Reason is not valid.');
     // … and the form-level summary is still the only live region.
     expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);

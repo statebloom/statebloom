@@ -17,7 +17,7 @@ afterEach(() => {
 
 async function mountDate(config: PickerOptions): Promise<DatePickerElement> {
   const el = mountPicker(config);
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
   return el;
 }
@@ -36,7 +36,7 @@ describe('disabling an open DatePicker stops commits', () => {
     expect(stale).not.toBeNull();
     Object.assign(el, { ...config, disabled: true });
     await taskEnd();
-    expect(el.querySelector('[data-dp-dialog]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-dialog]')).toBeNull();
     stale?.click();
     await taskEnd(); // a click that was already queued against the old dialog
     expect(onChange).not.toHaveBeenCalled();
@@ -53,8 +53,8 @@ describe('disabling an open DatePicker stops commits', () => {
       value: ['2026-06-10', '2026-06-20'],
     };
     const el = await mountDate(config);
-    const preset = el.querySelector<HTMLButtonElement>('[data-dp-preset]');
-    const clear = el.querySelector<HTMLButtonElement>('[data-dp-clear]');
+    const preset = el.querySelector<HTMLButtonElement>('[data-date-picker-preset]');
+    const clear = el.querySelector<HTMLButtonElement>('[data-date-picker-clear]');
     Object.assign(el, { ...config, disabled: true });
     await taskEnd();
     preset?.click();

@@ -298,7 +298,7 @@ const rows: readonly Row[] = [
   },
   {
     act: async (el) => {
-      await userEvent.click(inside(el, '[data-dp-trigger]'));
+      await userEvent.click(inside(el, '[data-date-picker-trigger]'));
       await userEvent.click(inside(el, '[data-date="2026-06-20"]'));
     },
     configure: configured({ locale: 'en-US' }),
@@ -312,7 +312,7 @@ const rows: readonly Row[] = [
   },
   {
     act: async (el) => {
-      await userEvent.click(inside(el, '[data-dp-trigger]'));
+      await userEvent.click(inside(el, '[data-date-picker-trigger]'));
       await userEvent.click(inside(el, '[data-date="2026-06-15"]'));
       await userEvent.click(inside(el, '[data-date="2026-06-20"]'));
     },

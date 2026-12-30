@@ -980,15 +980,15 @@ export class DeclarativeFormElement
   /** The id of a field's raw control, unique to this instance and a single token for any field
    * name (`encodeURIComponent` leaves no whitespace, and escapes `%`, so distinct names stay
    * distinct). The `control` word precedes the all-digit instance number, where an error-slot id
-   * (`declarative-form-<seq>-<name>-error`) has the number itself, so no field name can make a
+   * (`sb-declarative-form-<seq>-<name>-error`) ends differently, so no field name can make a
    * control id equal any field's error-slot id. */
   private fieldControlId(field: string): string {
-    return `declarative-form-control-${this.instanceSeq}-${encodeURIComponent(field)}`;
+    return `sb-declarative-form-${this.instanceSeq}-${encodeURIComponent(field)}-control`;
   }
 
   /** The id of a field's hint, distinct from its control's and its error slot's. */
   #fieldHintId(field: string): string {
-    return `declarative-form-${this.instanceSeq}-${encodeURIComponent(field)}-hint`;
+    return `sb-declarative-form-${this.instanceSeq}-${encodeURIComponent(field)}-hint`;
   }
 
   private fieldHintTemplate(field: DeclarativeField) {
@@ -1010,7 +1010,7 @@ export class DeclarativeFormElement
    * strip the token again once the field recovers. Distinct from every control id (see
    * `fieldControlId`), and distinct per field name for the same encoding reason. */
   protected override fieldErrorId(field: string): string {
-    return `declarative-form-${this.instanceSeq}-${encodeURIComponent(field)}-error`;
+    return `sb-declarative-form-${this.instanceSeq}-${encodeURIComponent(field)}-error`;
   }
 
   /**

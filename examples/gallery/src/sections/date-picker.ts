@@ -12,7 +12,7 @@ type Options = Parameters<typeof datePicker>[0];
 // onto it once it is there.
 const markTrigger = (demo?: Element): void => {
   queueMicrotask(() =>
-    demo?.querySelector('[data-dp-trigger]')?.setAttribute('data-gallery-open', '')
+    demo?.querySelector('[data-date-picker-trigger]')?.setAttribute('data-gallery-open', '')
   );
 };
 

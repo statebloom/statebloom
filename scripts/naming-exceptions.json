@@ -79,12 +79,6 @@
   "exceptions": [
     {
       "rule": "custom-property",
-      "names": ["--app-shell-top"],
-      "issue": 838,
-      "reason": "Becomes `--sb-app-shell-top`."
-    },
-    {
-      "rule": "custom-property",
       "names": ["--vlist-cols", "--vlist-white-space"],
       "issue": 839,
       "reason": "Become `--sb-virtual-list-columns` and `--sb-virtual-list-white-space`."

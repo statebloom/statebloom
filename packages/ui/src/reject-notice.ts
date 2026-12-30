@@ -154,7 +154,7 @@ export function rejectNoticeItemClass(reason: RejectNoticeReason = 'refused'): s
 }
 
 /** What `notice-list.ts` finds the container and its items by. */
-const PARTS = { item: 'data-reject-id', root: 'data-sb-reject-notice' } as const;
+const PARTS = { item: 'data-reject-id', root: 'data-reject-notice' } as const;
 
 type NoticeAction<R> = (reject: R) => Promise<void>;
 
@@ -263,7 +263,7 @@ export function rejectNotice<R extends RejectNoticeReject>(
   return html`<div
     class=${rejectNoticeClass(options)}
     tabindex="-1"
-    data-sb-reject-notice
+    data-reject-notice
     data-testid=${testId ?? nothing}
     ${ref(trackNotices(PARTS, ids, messages.announce, options.returnFocus))}
   >

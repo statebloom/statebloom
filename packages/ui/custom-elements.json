@@ -72,7 +72,7 @@
               "name": "--spacing"
             },
             {
-              "name": "--app-shell-top"
+              "name": "--sb-app-shell-top"
             }
           ],
           "cssStates": []

@@ -25,7 +25,7 @@ function mountSingle(overrides: PickerOptions = {}): {
 } {
   const onChange = vi.fn();
   const el = mountPicker({ label: 'Delivery date', onChange, ...overrides });
-  return { el, input: el.querySelector<HTMLInputElement>('[data-dp-input]'), onChange };
+  return { el, input: el.querySelector<HTMLInputElement>('[data-date-picker-input]'), onChange };
 }
 
 async function typeAndEnter(input: HTMLInputElement | null, text: string): Promise<void> {
@@ -40,18 +40,18 @@ async function typeAndEnter(input: HTMLInputElement | null, text: string): Promi
 }
 
 const openCalendar = async (el: DatePickerElement): Promise<void> => {
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
 };
 
 const firstCell = (el: DatePickerElement): string | undefined =>
-  el.querySelector<HTMLElement>('[data-dp-day]')?.dataset['date'];
+  el.querySelector<HTMLElement>('[data-date-picker-day]')?.dataset['date'];
 
 const firstColumnName = (el: DatePickerElement): string =>
   el.querySelector('thead th span:not([aria-hidden])')?.textContent?.trim() ?? '';
 
 const error = (el: DatePickerElement): string | null =>
-  el.querySelector('[data-dp-error]')?.textContent?.trim() ?? null;
+  el.querySelector('[data-date-picker-error]')?.textContent?.trim() ?? null;
 
 describe('week start', () => {
   it('starts the week on Monday for de-DE', async () => {
@@ -119,8 +119,8 @@ describe('typed entry follows the locale', () => {
       onChange,
       textEntry: true,
     });
-    await typeAndEnter(el.querySelector('[data-dp-input-start]'), '20/06/2026');
-    await typeAndEnter(el.querySelector('[data-dp-input-end]'), '26/06/2026');
+    await typeAndEnter(el.querySelector('[data-date-picker-input-start]'), '20/06/2026');
+    await typeAndEnter(el.querySelector('[data-date-picker-input-end]'), '26/06/2026');
     expect(onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
   });
 
@@ -204,7 +204,7 @@ describe('parse hook', () => {
       parse: tomorrow,
       textEntry: true,
     });
-    await typeAndEnter(el.querySelector('[data-dp-input-start]'), 'tomorrow');
+    await typeAndEnter(el.querySelector('[data-date-picker-input-start]'), 'tomorrow');
     // Opening the calendar adopts the typed start as the pending anchor, so it is shown selected.
     await openCalendar(el);
     expect(el.querySelector('[data-date="2026-06-21"]')).toHaveAttribute('data-selected');
@@ -257,7 +257,7 @@ describe('a malformed locale', () => {
 
     const headings: string[] = [];
     for (const el of [malformed!, plain!]) {
-      await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+      await userEvent.click(el.querySelector('[data-date-picker-trigger]')!);
       headings.push(shown(el, 'h2'));
       await userEvent.keyboard('{Escape}');
     }

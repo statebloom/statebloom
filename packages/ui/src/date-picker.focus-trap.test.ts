@@ -31,7 +31,8 @@ async function tab(init: KeyboardEventInit = {}): Promise<boolean> {
   return event.defaultPrevented;
 }
 
-const dialogOf = (el: Element): HTMLElement => el.querySelector<HTMLElement>('[data-dp-dialog]')!;
+const dialogOf = (el: Element): HTMLElement =>
+  el.querySelector<HTMLElement>('[data-date-picker-dialog]')!;
 
 function picker(parent: Element = document.body): DatePickerElement {
   const el = mountPicker({ label: 'Report period', mode: 'range', value: ['', ''] }, parent);
@@ -39,7 +40,7 @@ function picker(parent: Element = document.body): DatePickerElement {
 }
 
 async function open(el: DatePickerElement): Promise<HTMLElement[]> {
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
   await taskEnd();
   const dialog = dialogOf(el);
   expect(dialog).not.toBeNull();

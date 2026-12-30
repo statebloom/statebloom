@@ -32,19 +32,21 @@ function mount(): { el: DatePickerElement; onChange: ReturnType<typeof vi.fn> } 
 describe('default locale', () => {
   it('names the month and starts the week on Monday, as de-DE does', async () => {
     const { el } = mount();
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
     await taskEnd();
     expect(el.querySelector('h2')?.textContent?.trim()).toBe('Juni 2026');
     expect(el.querySelector('thead th span:not([aria-hidden])')?.textContent?.trim()).toBe(
       'Montag'
     );
     // 2026-06-01 is a Monday: the June grid begins on it, not on Sunday 2026-05-31.
-    expect(el.querySelector<HTMLElement>('[data-dp-day]')?.dataset['date']).toBe('2026-06-01');
+    expect(el.querySelector<HTMLElement>('[data-date-picker-day]')?.dataset['date']).toBe(
+      '2026-06-01'
+    );
   });
 
   it('reads typed dates in the default locale order', async () => {
     const { el, onChange } = mount();
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('text-entry input not rendered');
     input.value = '20.06.2026';
     input.dispatchEvent(new Event('input', { bubbles: true }));

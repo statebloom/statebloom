@@ -257,7 +257,7 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
     // Never evaluated (pristine) and provably valid (parse always succeeds here): fieldErrorId
     // does not consult `isFieldInvalid` at all, so both give the same string.
     const idWhilePristineAndValid = element.exposeFieldErrorId('email');
-    expect(idWhilePristineAndValid).toMatch(/^declarative-form-\d+-email-error$/);
+    expect(idWhilePristineAndValid).toMatch(/^sb-declarative-form-\d+-email-error$/);
 
     // Flip the same instance's field to invalid and ask again: still identical.
     await configure(element, {

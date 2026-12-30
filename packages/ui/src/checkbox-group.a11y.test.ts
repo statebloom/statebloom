@@ -137,7 +137,7 @@ describe('<sb-checkbox-group> structure', () => {
     });
     expect(el.querySelector('legend')!.textContent).toBe('Plans * required');
     expect(el.querySelector('label')!.textContent!.trim()).toBe('Everything');
-    expect(boxes(el).map((box) => box.dataset.testid)).toEqual(['plans.select-all', 'free']);
+    expect(boxes(el).map((box) => box.dataset.testid)).toEqual(['plans.selectAll', 'free']);
     expect(el.querySelector('fieldset')).toHaveClass('gap-4');
     el.selectAllLabel = undefined;
     el.messages = { selectAll: 'All plans' };

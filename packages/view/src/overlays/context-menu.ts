@@ -32,7 +32,7 @@
 // `<tr>`, an `<li>`, a card with a link or button in it) keeps its role, because the children of a
 // button are presentational: assistive technology may not expose the controls. `aria-haspopup` and
 // `aria-expanded` are written only where the role allows them, so nothing announces such a trigger's
-// menu: give it a visible button that calls `show()`. `data-context-menu-open` marks any open trigger.
+// menu: give it a visible button that calls `show()`. Every trigger has `data-state="open"` or `"closed"`.
 //
 // Link trigger. A trigger that is a link keeps Enter, Space and click: they act on the link. Its menu
 // opens by right-click, long press, the ContextMenu key, Shift+F10 and `show()`.
@@ -274,7 +274,7 @@ export class ContextMenuElement extends HTMLElementBase {
   private readonly syncTrigger = (): void => {
     const { open, trigger } = this;
     if (!trigger) return;
-    trigger.toggleAttribute('data-context-menu-open', open);
+    trigger.setAttribute('data-state', open ? 'open' : 'closed');
     const own = ownRole.has(trigger) && trigger.getAttribute('role') === 'button';
     if (own || !trigger.hasAttribute('role')) {
       if (trigger.matches(PLAIN_ELEMENT) && !trigger.querySelector(NESTED_CONTROL)) {

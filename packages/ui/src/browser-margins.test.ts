@@ -359,7 +359,7 @@ const scenes: Record<string, Scene> = {
   'date-picker/open': async (host) => {
     defineDatePicker();
     render(datePicker({ label: 'Due', value: range[0] }), host);
-    await click('[data-dp-trigger]');
+    await click('[data-date-picker-trigger]');
   },
   'date-picker/range': async (host) => {
     defineDatePicker();
@@ -373,7 +373,7 @@ const scenes: Record<string, Scene> = {
       }),
       host
     );
-    await click('[data-dp-trigger]');
+    await click('[data-date-picker-trigger]');
   },
   'declarative-form': async (host) => {
     defineDeclarativeForm();

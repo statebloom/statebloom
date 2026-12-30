@@ -54,7 +54,7 @@ describe('click on the trigger', () => {
     const { content, items, trigger } = mount();
     click(trigger, { clientX: 30, clientY: 40 });
     expect(content.hidden).toBe(false);
-    expect(trigger.hasAttribute('data-context-menu-open')).toBe(true);
+    expect(trigger).toHaveAttribute('data-state', 'open');
     expect(document.activeElement).toBe(items[0]);
   });
 

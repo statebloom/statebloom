@@ -270,10 +270,10 @@ describe('a date picker calendar', () => {
       '<sb-date-picker label="Start" value="2026-01-31"></sb-date-picker>',
       100
     );
-    host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
+    host.querySelector<HTMLElement>('[data-date-picker-trigger]')!.focus();
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => host.querySelector('[data-dp-dialog]')).not.toBeNull();
-    const calendar = host.querySelector<HTMLElement>('[data-dp-dialog]')!;
+    await expect.poll(() => host.querySelector('[data-date-picker-dialog]')).not.toBeNull();
+    const calendar = host.querySelector<HTMLElement>('[data-date-picker-dialog]')!;
     await expect.poll(() => insideViewport(calendar)).toBe(true);
     await expect.poll(() => calendar.contains(document.activeElement)).toBe(true);
     await expect.poll(() => shown(document.activeElement!, calendar)).toBe(true);
@@ -287,7 +287,7 @@ describe('a popup at 200% text', () => {
     [
       'date range calendar',
       html`<sb-date-picker label="Stay" locale="en-US" mode="range"></sb-date-picker>`,
-      '[data-dp-dialog]',
+      '[data-date-picker-dialog]',
     ],
     [
       'menu',
@@ -341,7 +341,7 @@ describe('a popup at 200% text', () => {
     render(view, host);
     await expect.poll(() => host.querySelector('button, input, [tabindex="0"]')).not.toBeNull();
     const trigger = host.querySelector<HTMLElement>(
-      '[data-dp-trigger], [aria-haspopup]:not(sb-select), [role="combobox"], button'
+      '[data-date-picker-trigger], [aria-haspopup]:not(sb-select), [role="combobox"], button'
     )!;
     trigger.focus();
     if (selector !== '[data-tooltip-content]') trigger.click();
@@ -357,9 +357,9 @@ describe('a popup at 200% text', () => {
       '<sb-date-picker label="Start" locale="en-US" value="2026-06-14" style="letter-spacing:0.5em"></sb-date-picker>',
       8
     );
-    host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
+    host.querySelector<HTMLElement>('[data-date-picker-trigger]')!.focus();
     await userEvent.keyboard('{Enter}');
-    const calendar = await vi.waitUntil(() => host.querySelector('[data-dp-dialog]'));
+    const calendar = await vi.waitUntil(() => host.querySelector('[data-date-picker-dialog]'));
     for (let day = 14; day <= 20; day += 1) {
       const cell = calendar.querySelector(`[data-date="2026-06-${String(day)}"]`)!;
       await expect.poll(() => document.activeElement).toBe(cell);

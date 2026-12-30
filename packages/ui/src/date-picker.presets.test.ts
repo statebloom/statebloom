@@ -16,13 +16,13 @@ afterEach(() => {
 
 async function mountRange(overrides: PickerOptions): Promise<DatePickerElement> {
   const el = mountPicker({ label: 'Window', locale: 'en-US', mode: 'range', ...overrides });
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
   return el;
 }
 
 function preset(el: DatePickerElement, label: string): HTMLButtonElement {
-  const button = [...el.querySelectorAll<HTMLButtonElement>('[data-dp-preset]')].find(
+  const button = [...el.querySelectorAll<HTMLButtonElement>('[data-date-picker-preset]')].find(
     (candidate) => candidate.textContent?.trim() === label
   );
   if (!button) throw new Error(`preset ${label} not rendered`);
@@ -43,7 +43,7 @@ describe('range presets respect min/max', () => {
     june.click();
     await taskEnd();
     expect(onChange).not.toHaveBeenCalled();
-    expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-dialog]')).not.toBeNull();
   });
 
   it('an in-bounds preset still commits and closes the dialog', async () => {
@@ -54,7 +54,7 @@ describe('range presets respect min/max', () => {
     mid.click();
     await taskEnd();
     expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-12', '2026-06-18']);
-    expect(el.querySelector('[data-dp-dialog]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-dialog]')).toBeNull();
   });
 
   it('without min/max every preset commits', async () => {

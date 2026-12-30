@@ -494,7 +494,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     if (current !== '' && !GENERATED_ID.test(current)) return current;
     let id = this.#optionIds.get(value);
     if (id === undefined) {
-      id = `${this.#baseId}-opt-${this.#optionIds.size}`;
+      id = `${this.#baseId}-option-${this.#optionIds.size}`;
       this.#optionIds.set(value, id);
     }
     return id;

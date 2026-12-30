@@ -112,8 +112,8 @@ describe('Escape in a calendar inside another layer', () => {
     locale="en-US"
     value="2026-06-20"
   ></sb-date-picker>`;
-  const calendar = () => document.querySelector('[data-dp-dialog]');
-  const trigger = () => document.querySelector<HTMLElement>('[data-dp-trigger]')!;
+  const calendar = () => document.querySelector('[data-date-picker-dialog]');
+  const trigger = () => document.querySelector<HTMLElement>('[data-date-picker-trigger]')!;
   const inOverlay = (open: typeof openDialog) => () => {
     const handle = open({ body: picker, heading: 'Filter', onClose: () => handle.dispose() });
     return () => document.querySelector('dialog[open]') !== null;

@@ -152,7 +152,7 @@ describe.each([chromium, firefox, webkit])('components under the policy', (type)
     await page.click('#city [role="option"]:nth-child(2)');
     expect(await page.inputValue('#city input')).toBe('Berlin');
 
-    await page.click('#due [data-dp-trigger]');
+    await page.click('#due [data-date-picker-trigger]');
     await page.click('[data-date="2026-06-15"]');
     expect(await page.locator('#due').evaluate((element) => Reflect.get(element, 'value'))).toBe(
       '2026-06-15'

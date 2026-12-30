@@ -134,7 +134,7 @@ describe('TimeTravelPanelElement a11y (AC3)', () => {
 
   it('makes the scrolling body a named, focusable region', () => {
     const el = mount(fourStepSource());
-    const body = el.querySelector<HTMLElement>('.sb-time-travel__body')!;
+    const body = el.querySelector<HTMLElement>('.sb-time-travel-panel__body')!;
     expect(body).toHaveAttribute('role', 'region');
     expect(body).toHaveAttribute('aria-label', 'Time-travel details');
     expect(body).toHaveAttribute('tabindex', '0');

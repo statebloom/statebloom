@@ -148,7 +148,7 @@ export const conflictNoticeDeclaration = /* @__PURE__ */ declareElement({
 });
 
 /** What `notice-list.ts` finds the container and its items by. */
-const PARTS = { item: 'data-conflict-id', root: 'data-sb-conflict-notice' } as const;
+const PARTS = { item: 'data-conflict-id', root: 'data-conflict-notice' } as const;
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
 export function conflictNoticeClass(options: { readonly class?: string | undefined } = {}): string {
@@ -286,7 +286,7 @@ export function conflictNotice<C extends ConflictNoticeConflict>(
   return html`<div
     class=${conflictNoticeClass(options)}
     tabindex="-1"
-    data-sb-conflict-notice
+    data-conflict-notice
     data-testid=${testId ?? nothing}
     ${ref(trackNotices(PARTS, ids, messages.announce, options.returnFocus))}
   >

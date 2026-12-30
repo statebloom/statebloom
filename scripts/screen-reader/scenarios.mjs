@@ -500,7 +500,7 @@ export const SCENARIOS = {
     }),
   ],
   'date-picker': [
-    operation('the trigger reads its label', [focus('[data-dp-trigger]|Start date')], {
+    operation('the trigger reads its label', [focus('[data-date-picker-trigger]|Start date')], {
       hear: ['Start date', say.button],
     }),
     overlay('Enter opens a named dialog on a day', [press('Enter')], {
@@ -529,7 +529,7 @@ export const SCENARIOS = {
     announcement(
       'choosing a range announces it',
       [
-        focus('[data-dp-trigger]|Report period'),
+        focus('[data-date-picker-trigger]|Report period'),
         press('Enter'),
         press('Enter'),
         press('ArrowRight'),
@@ -555,7 +555,7 @@ export const SCENARIOS = {
     overlay(
       'a day outside the allowed dates reads as unavailable',
       [
-        focus('[data-dp-trigger]|Delivery date'),
+        focus('[data-date-picker-trigger]|Delivery date'),
         press('Enter'),
         press('PageDown'),
         press('ArrowDown'),

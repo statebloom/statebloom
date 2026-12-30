@@ -231,7 +231,7 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
   const text = statusText(phase, options, messages);
   return html`<p
     class=${syncStatusClass(phase, options)}
-    data-sb-sync-status
+    data-sync-status
     data-phase=${phase}
     data-testid=${testId ?? nothing}
     ${ref(track(phase, text))}

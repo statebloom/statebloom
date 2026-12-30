@@ -452,7 +452,10 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
   messages: datePickerText,
   rootClass: true,
   // The first one is the field in text entry. A click on the trigger would open the calendar.
-  control: { labelClick: 'focus', rendered: '[data-dp-input], [data-dp-trigger]' },
+  control: {
+    labelClick: 'focus',
+    rendered: '[data-date-picker-input], [data-date-picker-trigger]',
+  },
 });
 
 /** The control sizes of the date picker's trigger and text-entry fields: the `sm | md | lg` scale
@@ -536,10 +539,10 @@ export class DatePickerElement
   #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
   readonly #anchor = new AnchorController(null, {
-    floating: () => this.querySelector<HTMLElement>('[data-dp-dialog]'),
+    floating: () => this.querySelector<HTMLElement>('[data-date-picker-dialog]'),
     offset: 4,
     placement: 'bottom-start',
-    reference: () => this.querySelector<HTMLElement>('[data-dp-trigger]'),
+    reference: () => this.querySelector<HTMLElement>('[data-date-picker-trigger]'),
   });
 
   /** The anchor watches the dialog from the render that shows it until it closes. */
@@ -608,11 +611,11 @@ export class DatePickerElement
     }
     if (this.#focusGridPending) {
       this.#focusGridPending = false;
-      const day = this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
+      const day = this.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]');
       day?.focus();
       // Chromium and Firefox leave a day that shows in part where it is when it gets focus.
       // Not before the calendar has its place: that would scroll the page.
-      if (day?.closest('[data-dp-dialog][data-placement]')) {
+      if (day?.closest('[data-date-picker-dialog][data-placement]')) {
         day.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
@@ -709,7 +712,7 @@ export class DatePickerElement
     this.#anchored = false;
     this.#anchor.stop();
     this.requestUpdate();
-    if (restoreFocus) this.querySelector<HTMLElement>('[data-dp-trigger]')?.focus();
+    if (restoreFocus) this.querySelector<HTMLElement>('[data-date-picker-trigger]')?.focus();
   }
 
   /** A picked day (a click, or Enter and Space in the grid): the date, or one end of a range. */
@@ -973,7 +976,9 @@ export class DatePickerElement
     const noStart = this.#rangeEntryValue('start').trim() === '';
     const noEnd = this.#rangeEntryValue('end').trim() === '';
     if (noStart === noEnd) return null;
-    return this.querySelector(noStart ? '[data-dp-input-start]' : '[data-dp-input-end]');
+    return this.querySelector(
+      noStart ? '[data-date-picker-input-start]' : '[data-date-picker-input-end]'
+    );
   }
 
   /**
@@ -1128,7 +1133,7 @@ export class DatePickerElement
    * element, wrapping; from outside the dialog, the first or last. */
   #moveTabFocus(event: KeyboardEvent): void {
     if (event.key !== 'Tab' || event.ctrlKey || event.metaKey) return;
-    const dialog = this.querySelector<HTMLElement>('[data-dp-dialog]');
+    const dialog = this.querySelector<HTMLElement>('[data-date-picker-dialog]');
     if (!dialog) return;
     const stops = Array.from(dialog.querySelectorAll<HTMLElement>(DIALOG_TAB_STOPS));
     if (stops.length === 0) return;
@@ -1340,10 +1345,10 @@ export class DatePickerElement
   /** Lit rewrites a field only when its bound value differs from the last render, so a value the host put
    * back would leave the typed text on screen. */
   #restoreEntryText(): void {
-    for (const input of this.querySelectorAll<HTMLInputElement>('[data-dp-input]')) {
-      const text = input.hasAttribute('data-dp-input-start')
+    for (const input of this.querySelectorAll<HTMLInputElement>('[data-date-picker-input]')) {
+      const text = input.hasAttribute('data-date-picker-input-start')
         ? this.#rangeEntryValue('start')
-        : input.hasAttribute('data-dp-input-end')
+        : input.hasAttribute('data-date-picker-input-end')
           ? this.#rangeEntryValue('end')
           : this.#entryValue();
       if (input.value !== text) input.value = text;
@@ -1392,7 +1397,7 @@ export class DatePickerElement
       aria-haspopup="dialog"
       aria-label=${this.text.chooseDate}
       class=${cn(entryTriggerBase, entryTriggerSizes[this.size], this.rootClass)}
-      data-dp-trigger
+      data-date-picker-trigger
       data-testid=${ifDefined(this.testId)}
       ?disabled=${this.isDisabled()}
       id=${`${this.#baseId}-trigger`}
@@ -1406,7 +1411,11 @@ export class DatePickerElement
 
   /** The always-visible format under the text fields. */
   #formatTemplate(id: string): TemplateResult {
-    return html`<p class="sb:mt-1 sb:mb-0 sb:text-xs sb:text-text-muted" data-dp-hint id=${id}>
+    return html`<p
+      class="sb:mt-1 sb:mb-0 sb:text-xs sb:text-text-muted"
+      data-date-picker-hint
+      id=${id}
+    >
       ${this.text.formatHint}
     </p>`;
   }
@@ -1437,9 +1446,9 @@ export class DatePickerElement
           autocomplete=${autocomplete}
           ?autofocus=${this.autofocus}
           class=${cn(entryInputBase, entryInputSizes[this.size])}
-          data-dp-input
+          data-date-picker-input
           ?data-invalid=${invalid}
-          data-testid=${ifDefined(this.testId && `${this.testId}-input`)}
+          data-testid=${ifDefined(this.testId && `${this.testId}.input`)}
           ?disabled=${this.isDisabled()}
           id=${inputId}
           placeholder=${this.placeholder ?? this.text.placeholder}
@@ -1460,7 +1469,7 @@ export class DatePickerElement
           ? html`${errorDescription(errorId, message)}
               <p
                 class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
-                data-dp-error
+                data-date-picker-error
                 role="alert"
               >
                 ${message}
@@ -1517,11 +1526,11 @@ export class DatePickerElement
           autocomplete=${autocomplete}
           ?autofocus=${this.autofocus && endpoint === 'start'}
           class=${cn(rangeEntryInputBase, entryInputSizes[this.size])}
-          data-dp-input
+          data-date-picker-input
           ?data-invalid=${invalid}
-          data-testid=${ifDefined(this.testId && `${this.testId}-${endpoint}-input`)}
-          ?data-dp-input-end=${endpoint === 'end'}
-          ?data-dp-input-start=${endpoint === 'start'}
+          data-testid=${ifDefined(this.testId && `${this.testId}.${endpoint}Input`)}
+          ?data-date-picker-input-end=${endpoint === 'end'}
+          ?data-date-picker-input-start=${endpoint === 'start'}
           ?disabled=${disabled}
           id=${id}
           placeholder=${this.placeholder ?? this.text.placeholder}
@@ -1540,8 +1549,8 @@ export class DatePickerElement
       html`${errorDescription(id, text)}
         <p
           class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
-          data-dp-error
-          data-dp-error-field=${field_}
+          data-date-picker-error
+          data-date-picker-error-field=${field_}
           role="alert"
         >
           ${text}
@@ -1552,7 +1561,7 @@ export class DatePickerElement
         aria-labelledby=${ifDefined(
           name.labelledby ?? (this.label === undefined ? undefined : labelId)
         )}
-        data-dp-group
+        data-date-picker-group
         role="group"
       >
         ${
@@ -1641,7 +1650,7 @@ export class DatePickerElement
         aria-labelledby=${named === undefined ? valueId : `${named} ${valueId}`}
         ?autofocus=${this.autofocus}
         class=${cn(triggerBase, triggerSizes[this.size], this.rootClass)}
-        data-dp-trigger
+        data-date-picker-trigger
         ?data-invalid=${invalid}
         data-testid=${ifDefined(this.testId)}
         ?disabled=${this.isDisabled()}
@@ -1661,7 +1670,7 @@ export class DatePickerElement
             ? html`${errorDescription(errorId, this.errorMessage)}
                 <p
                   class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text"
-                  data-dp-error
+                  data-date-picker-error
                   role="alert"
                 >
                   ${this.errorMessage}
@@ -1710,7 +1719,7 @@ export class DatePickerElement
         aria-labelledby=${ifDefined(name.labelledby)}
         aria-modal="true"
         class=${dialogBase}
-        data-dp-dialog
+        data-date-picker-dialog
         data-state="open"
         id=${dialogId}
         role="dialog"
@@ -1720,7 +1729,7 @@ export class DatePickerElement
           <button
             aria-label=${this.text.previousMonth}
             class=${navButtonBase}
-            data-dp-prev-month
+            data-date-picker-prev-month
             type="button"
             @click=${(): void => this.#shiftMonth(-1)}
           >
@@ -1740,7 +1749,7 @@ export class DatePickerElement
           <button
             aria-label=${this.text.nextMonth}
             class=${navButtonBase}
-            data-dp-next-month
+            data-date-picker-next-month
             type="button"
             @click=${(): void => this.#shiftMonth(1)}
           >
@@ -1804,7 +1813,7 @@ export class DatePickerElement
                       aria-selected=${isSelected || isInRange ? 'true' : 'false'}
                       class=${dayBase}
                       data-date=${toISO(date)}
-                      data-dp-day
+                      data-date-picker-day
                       ?data-disabled=${isDisabled}
                       ?data-in-range=${isInRange}
                       ?data-outside=${isOutside}
@@ -1826,7 +1835,7 @@ export class DatePickerElement
         <div class="sb:mt-2 sb:flex sb:justify-end sb:border-t sb:border-border sb:pt-2">
           <button
             class="sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[family-name:inherit] sb:text-xs sb:text-text-muted sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring"
-            data-dp-clear
+            data-date-picker-clear
             type="button"
             @click=${this.#clear}
           >
@@ -1843,7 +1852,11 @@ export class DatePickerElement
   #rangeAnnouncementTemplate(): TemplateResult {
     const range = this.#rangeAnchor ? null : this.#range;
     if (!range) return html`${nothing}`;
-    return html`<div aria-live="polite" class=${visuallyHiddenClass()} data-dp-range-announcement>
+    return html`<div
+      aria-live="polite"
+      class=${visuallyHiddenClass()}
+      data-date-picker-range-announcement
+    >
       ${this.#rangeMessage(range)}
     </div>`;
   }
@@ -1858,7 +1871,7 @@ export class DatePickerElement
     return html`
       <div
         class="sb:mt-2 sb:flex sb:flex-col sb:gap-1 sb:border-t sb:border-border sb:pt-2"
-        data-dp-presets
+        data-date-picker-presets
       >
         ${presets.map((preset) => {
           // A preset reaching outside `min`/`max` is inert, like an out-of-window day.
@@ -1866,7 +1879,7 @@ export class DatePickerElement
           return html`<button
             aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
             class="${TARGET_SIZE_MIN_BLOCK_CLASS} sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:text-start sb:font-[family-name:inherit] sb:text-xs sb:text-app-fg sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50"
-            data-dp-preset
+            data-date-picker-preset
             ?data-disabled=${isDisabled}
             type="button"
             @click=${(): void => this.#selectPreset(preset)}

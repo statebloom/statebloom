@@ -203,6 +203,9 @@ short form.
   author's id ends. A derived form name keeps its hyphen (`{name}-start`), since it is sent to a server and
   matches the attribute `value-start`.
 
+- **A node the library adds outside its own elements**, such as the live region it adds to `<body>`,
+  carries `data-sb-`: `data-sb-live-region`. A bare name could meet the page's own there.
+
 ### 3. Files, packages and tooling
 
 - **A source file** is kebab-case: `roving-tabindex-controller.ts`. File systems differ in whether case

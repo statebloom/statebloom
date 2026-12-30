@@ -159,7 +159,7 @@ const rows: readonly Row[] = [
     german: 'Datum wählen',
     own: { chooseDate: 'Pick a day' },
     ownText: 'Pick a day',
-    read: (el) => el.querySelector('[data-dp-trigger] span')?.textContent,
+    read: (el) => el.querySelector('[data-date-picker-trigger] span')?.textContent,
     tag: 'sb-date-picker',
   },
   {
@@ -267,7 +267,7 @@ const rows: readonly Row[] = [
     german: 'Wird gespeichert: 1 Änderung.',
     own: { saving: () => 'Busy.' },
     ownText: 'Busy.',
-    read: text('[data-sb-sync-status]'),
+    read: text('[data-sync-status]'),
     tag: 'sb-sync-status',
   },
   {
@@ -386,7 +386,7 @@ describe('the date picker', () => {
     messageLocale.set('de');
     await taskEnd();
     const value = (): string | null | undefined =>
-      el.querySelector('[data-dp-trigger] span')?.textContent;
+      el.querySelector('[data-date-picker-trigger] span')?.textContent;
     expect(value()).toBe('20.06.2026');
     messageLocale.set('en-US');
     await taskEnd();

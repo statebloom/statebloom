@@ -100,7 +100,7 @@ describe('TimeTravelPanelElement — full fidelity (createLocalStore)', () => {
 
   it('places the slider thumb at the current step through the CSSOM', () => {
     const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
-    const thumb = (): HTMLElement => el.querySelector<HTMLElement>('.sb-time-travel__thumb')!;
+    const thumb = (): HTMLElement => el.querySelector<HTMLElement>('.sb-time-travel-panel__thumb')!;
 
     el.setStep(1);
     expect(thumb().style.left).toBe('50%');
@@ -216,16 +216,16 @@ describe('TimeTravelPanelElement — per-instance isolation', () => {
     el.close();
     el.open();
 
-    const section = el.querySelector('.sb-time-travel');
+    const section = el.querySelector('.sb-time-travel-panel');
     expect(section).toHaveAttribute('aria-label', 'Intent-log time-travel — Root A');
-    expect(textOf(el, '.sb-time-travel__title')).toBe('Time-travel — Root A');
+    expect(textOf(el, '.sb-time-travel-panel__title')).toBe('Time-travel — Root A');
   });
 
   it('uses the unlabelled accessible name and title when no `label` is set', () => {
     const el = mount(createLocalStoreIntentLogSource(threeStepStore()));
-    const section = el.querySelector('.sb-time-travel');
+    const section = el.querySelector('.sb-time-travel-panel');
     expect(section).toHaveAttribute('aria-label', 'Intent-log time-travel');
-    expect(textOf(el, '.sb-time-travel__title')).toBe('Time-travel');
+    expect(textOf(el, '.sb-time-travel-panel__title')).toBe('Time-travel');
   });
 });
 

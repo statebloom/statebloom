@@ -15,11 +15,11 @@ const tokensCss = readFileSync(resolve(here, '../../ui/tokens.css'), 'utf8');
 const OVERLAYS = `
 <div class="sb-inspector"><button class="sb-inspector__tab" role="tab" aria-selected="true">A</button></div>
 <div class="sb-render-hud"></div>
-<div class="sb-time-travel">
-  <div class="sb-time-travel__slider"><span class="sb-time-travel__thumb"></span></div>
-  <p class="sb-time-travel__notice">N</p><span class="sb-time-travel__diff">D</span>
+<div class="sb-time-travel-panel">
+  <div class="sb-time-travel-panel__slider"><span class="sb-time-travel-panel__thumb"></span></div>
+  <p class="sb-time-travel-panel__notice">N</p><span class="sb-time-travel-panel__diff">D</span>
 </div>
-<div class="sb-signal-graph"></div>
+<div class="sb-signal-graph-panel"></div>
 <i id="surface" style="background: var(--sb-surface); color: var(--sb-app-fg)"></i>
 <i id="muted" style="background: var(--sb-surface-muted)"></i>
 <i id="warning" style="background: var(--sb-warning-soft); color: var(--sb-warning-soft-text)"></i>`;
@@ -61,7 +61,7 @@ async function paint(css: string): Promise<Record<string, [string, string]>> {
   );
 }
 
-const PANELS = ['sb-inspector', 'sb-render-hud', 'sb-time-travel', 'sb-signal-graph'];
+const PANELS = ['sb-inspector', 'sb-render-hud', 'sb-time-travel-panel', 'sb-signal-graph-panel'];
 
 describe('overlay colours', () => {
   it('are the literal ones without tokens.css, whatever the page calls its own properties', async () => {
@@ -73,10 +73,10 @@ describe('overlay colours', () => {
       expect(parts[panel]).toEqual(['rgb(27, 27, 31)', 'rgb(238, 238, 238)']);
     }
     expect(parts['sb-inspector__tab']![0]).toBe('rgb(42, 42, 48)');
-    expect(parts['sb-time-travel__slider']![0]).toBe('rgb(42, 42, 48)');
-    expect(parts['sb-time-travel__thumb']![0]).toBe('rgb(238, 238, 238)');
-    expect(parts['sb-time-travel__notice']![0]).toBe('rgb(58, 42, 0)');
-    expect(parts['sb-time-travel__diff']![1]).toBe('rgb(255, 153, 0)');
+    expect(parts['sb-time-travel-panel__slider']![0]).toBe('rgb(42, 42, 48)');
+    expect(parts['sb-time-travel-panel__thumb']![0]).toBe('rgb(238, 238, 238)');
+    expect(parts['sb-time-travel-panel__notice']![0]).toBe('rgb(58, 42, 0)');
+    expect(parts['sb-time-travel-panel__diff']![1]).toBe('rgb(255, 153, 0)');
   });
 
   it("are the theme's with tokens.css", async () => {
@@ -84,7 +84,7 @@ describe('overlay colours', () => {
     const [surface, text] = parts['surface']!;
     for (const panel of PANELS) expect(parts[panel]).toEqual([surface, text]);
     expect(parts['sb-inspector__tab']![0]).toBe(parts['muted']![0]);
-    expect(parts['sb-time-travel__notice']![0]).toBe(parts['warning']![0]);
-    expect(parts['sb-time-travel__diff']![1]).toBe(parts['warning']![1]);
+    expect(parts['sb-time-travel-panel__notice']![0]).toBe(parts['warning']![0]);
+    expect(parts['sb-time-travel-panel__diff']![1]).toBe(parts['warning']![1]);
   });
 });

@@ -38,8 +38,8 @@ function mountEntry(overrides: PickerOptions = {}): Mounted {
     textEntry: true,
     ...overrides,
   });
-  const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
-  const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+  const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
+  const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
   if (!input) throw new Error('date-picker text-entry input not rendered');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, input, onChange, trigger };
@@ -66,14 +66,16 @@ async function typeAndBlur(input: HTMLInputElement, text: string): Promise<void>
 }
 
 const errorNode = (el: DatePickerElement): HTMLElement | null =>
-  el.querySelector('[data-dp-error]');
+  el.querySelector('[data-date-picker-error]');
 
-const hintNode = (el: DatePickerElement): HTMLElement | null => el.querySelector('[data-dp-hint]');
+const hintNode = (el: DatePickerElement): HTMLElement | null =>
+  el.querySelector('[data-date-picker-hint]');
 
-const dialog = (el: DatePickerElement): HTMLElement | null => el.querySelector('[data-dp-dialog]');
+const dialog = (el: DatePickerElement): HTMLElement | null =>
+  el.querySelector('[data-date-picker-dialog]');
 
 const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
-  const day = el.querySelector<HTMLElement>(`[data-dp-day][data-date="${date}"]`);
+  const day = el.querySelector<HTMLElement>(`[data-date-picker-day][data-date="${date}"]`);
   if (!day) throw new Error(`day cell ${date} not rendered`);
   return day;
 };
@@ -130,7 +132,9 @@ describe('date-picker typed entry — committing a value', () => {
     await taskEnd();
     dayCellByDate(el, '2026-06-25').click();
     await taskEnd();
-    expect(el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('2026-06-25');
+    expect(el.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe(
+      '2026-06-25'
+    );
   });
 });
 
@@ -152,8 +156,8 @@ describe('date-picker typed entry — one canonical contract', () => {
     expect(typed.onChange.mock.calls).toEqual([['2026-06-25']]);
     expect(picked.onChange.mock.calls).toEqual([['2026-06-25']]);
     // …and identical observable post-commit state (field text + no lingering error).
-    const typedInput = typed.el.querySelector<HTMLInputElement>('[data-dp-input]');
-    const pickedInput = picked.el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const typedInput = typed.el.querySelector<HTMLInputElement>('[data-date-picker-input]');
+    const pickedInput = picked.el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     expect(typedInput?.value).toBe('2026-06-25');
     expect(pickedInput?.value).toBe(typedInput?.value);
     expect(errorNode(typed.el)).toBeNull();
@@ -167,13 +171,13 @@ describe('date-picker typed entry — one canonical contract', () => {
     const cleared = mountEntry({ value: '2026-06-20' });
     cleared.trigger.click();
     await taskEnd();
-    cleared.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    cleared.el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
 
     expect(typed.onChange.mock.calls).toEqual([['']]);
     expect(cleared.onChange.mock.calls).toEqual([['']]);
-    expect(typed.el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('');
-    expect(cleared.el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('');
+    expect(typed.el.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe('');
+    expect(cleared.el.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe('');
   });
 });
 
@@ -237,7 +241,7 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
       expect(error).toHaveAttribute('role', 'alert');
       expect(input).toHaveAttribute('aria-invalid', 'true');
       // The rejected text stays in the field for the user to correct — never rewritten for them.
-      expect(el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe(raw);
+      expect(el.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe(raw);
     });
   }
 
@@ -267,7 +271,7 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await taskEnd();
     expect(errorNode(el)).toBeNull();
-    expect(el.querySelector('[data-dp-input]')).toHaveAttribute('aria-invalid', 'false');
+    expect(el.querySelector('[data-date-picker-input]')).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('recovers: a corrected value commits normally after a rejected one', async () => {
@@ -275,7 +279,7 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
     await typeAndEnter(input, '2026-02-30');
     expect(onChange).not.toHaveBeenCalled();
 
-    const live = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const live = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!live) throw new Error('input vanished');
     await typeAndEnter(live, '2026-03-02');
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -303,7 +307,7 @@ describe('date-picker typed entry — validity styling seam (ADR-0008)', () => {
   it('mirrors a rejected value onto the entry field as bare-presence data-invalid alongside aria-invalid', async () => {
     const { el, input } = mountEntry();
     await typeAndEnter(input, 'not a date');
-    const live = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const live = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     expect(live).toHaveAttribute('aria-invalid', 'true');
     expect(live?.hasAttribute('data-invalid')).toBe(true);
     expect(live?.getAttribute('data-invalid')).toBe(''); // bare presence, never ="true"
@@ -363,7 +367,7 @@ describe('date-picker typed entry — min/max boundaries', () => {
     await typeAndEnter(minOnly.input, '2026-05-31');
     expect(minOnly.onChange).not.toHaveBeenCalled();
     await typeAndEnter(
-      minOnly.el.querySelector<HTMLInputElement>('[data-dp-input]')!,
+      minOnly.el.querySelector<HTMLInputElement>('[data-date-picker-input]')!,
       '2030-01-01'
     );
     expect(minOnly.onChange).toHaveBeenCalledWith('2030-01-01');
@@ -405,10 +409,10 @@ describe('date-picker typed entry — min/max boundaries', () => {
     const { el, trigger, onChange } = mountEntry({ ...bounds, value: '2026-06-30' });
     trigger.click();
     await taskEnd();
-    const focused = el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
+    const focused = el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]');
     focused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
     await taskEnd();
-    const nowFocused = el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
+    const nowFocused = el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]');
     expect(nowFocused).toHaveAttribute('data-date', '2026-07-01');
     nowFocused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
     await taskEnd();
@@ -446,17 +450,17 @@ describe('date-picker typed entry — keyboard traversal and focus return', () =
     escaped.trigger.click();
     await taskEnd();
     escaped.el
-      .querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')
+      .querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
     await taskEnd();
-    expect(document.activeElement).toBe(escaped.el.querySelector('[data-dp-trigger]'));
+    expect(document.activeElement).toBe(escaped.el.querySelector('[data-date-picker-trigger]'));
 
     const picked = mountEntry({ value: '2026-06-20' });
     picked.trigger.click();
     await taskEnd();
     dayCellByDate(picked.el, '2026-06-25').click();
     await taskEnd();
-    expect(document.activeElement).toBe(picked.el.querySelector('[data-dp-trigger]'));
+    expect(document.activeElement).toBe(picked.el.querySelector('[data-date-picker-trigger]'));
   });
 
   it('renders the entry field and the trigger as two separately reachable controls', () => {
@@ -492,10 +496,10 @@ describe('date-picker without textEntry — the trigger-only shape', () => {
   it('renders no entry field, no hint, and keeps the value-bearing trigger', () => {
     const el = mountPicker({ label: 'Checkpoint date', locale: 'en-US', value: '2026-06-20' });
 
-    expect(el.querySelector('[data-dp-input]')).toBeNull();
-    expect(el.querySelector('[data-dp-hint]')).toBeNull();
-    expect(el.querySelector('[data-dp-error]')).toBeNull();
-    const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+    expect(el.querySelector('[data-date-picker-input]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-hint]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-error]')).toBeNull();
+    const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
     expect(trigger?.textContent).toContain('Jun 20, 2026');
     expect(trigger).toHaveAttribute('aria-labelledby');
   });
@@ -511,7 +515,7 @@ describe('date-picker without textEntry — the trigger-only shape', () => {
     };
     Object.assign(el, config);
     await taskEnd();
-    expect(el.querySelector('[data-dp-input]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-input]')).toBeNull();
   });
 });
 
@@ -561,7 +565,7 @@ describe('date-picker typed entry: Enter during an IME composition', () => {
         onChange,
         textEntry: true,
       });
-      const input = el.querySelector<HTMLInputElement>('[data-dp-input]')!;
+      const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]')!;
       await type(input, '２０２６-０６');
       expect((await enter(input, init)).defaultPrevented).toBe(false);
       expect(errorNode(el)).toBeNull();
@@ -587,8 +591,8 @@ describe('date-picker typed entry: Enter during an IME composition', () => {
         onChange,
         textEntry: true,
       });
-      const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]')!;
-      const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]')!;
+      const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]')!;
+      const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]')!;
       await type(start, '２０２６-０６-０１');
       await enter(start, init);
       expect(errorNode(el)).toBeNull();
