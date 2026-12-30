@@ -279,22 +279,16 @@ export function readSignalsOf(handle: object): ReadonlySet<number> {
   return devNodes?.readSignals(handle) ?? new Set();
 }
 
-/** Internal, dev-only (`state-effects-check.ts`): run `fn` and collect the effects it creates that nothing else
- * owns, as their disposers. An effect in `unowned()` or in another effect is not one of them. */
-export function collectEffects<T>(fn: () => T): [result: T, effects: readonly Dispose[]] {
-  const effects: Dispose[] = [];
-  const previous = currentOwner;
-  currentOwner = { cleanups: effects, markStale() {}, sources: new Set(), state: CLEAN };
+/** Internal, for the `state()` of an element: run `fn` as the owner of the effects it creates, and add the
+ * dispose of each to `disposers`. An effect in `unowned()` or in another effect is not one of them. */
+export function ownEffects<T>(disposers: Dispose[], fn: () => T): T {
+  const prev = currentOwner;
+  currentOwner = { cleanups: disposers };
   try {
-    return [fn(), effects];
+    return fn();
   } finally {
-    currentOwner = previous;
+    currentOwner = prev;
   }
-}
-
-/** Internal, dev-only (`state-effects-check.ts`): whether the effect of `stop` was stopped. */
-export function isStopped(stop: Dispose): boolean {
-  return devNodes?.isDisposed(stop) ?? true;
 }
 
 /** Internal, dev-only (`context.ts`): the signal `handle` holds the value of the context `key`. */
@@ -392,10 +386,10 @@ let currentObserver: Reaction | null = null;
 // block would see `currentObserver === null` and throw "outside a tracked scope" even though the
 // surrounding effect/computed is running.
 let currentReaction: Reaction | null = null;
-// The reaction that adopts an `effect()` created now: the running effect or computed, like
-// `currentReaction`, except that `unowned()` clears it while leaving tracking and `onCleanup()` as
-// they are.
-let currentOwner: Reaction | null = null;
+// What adopts an `effect()` created now: the running effect or computed, like `currentReaction`, except
+// that `unowned()` clears it while leaving tracking and `onCleanup()` as they are, and that the
+// `state()` of an element is an owner without being a reaction (`ownEffects`).
+let currentOwner: Pick<Reaction, 'cleanups'> | null = null;
 // Depth, not a boolean: batches nest, and effects must flush only when the outermost one exits.
 let batchDepth = 0;
 // Effects coloured stale during the current batch, deduplicated by identity until flush.
@@ -1006,9 +1000,11 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  * it is disposed before that parent's next run and when the parent is disposed, so an
  * effect created in an effect body never outlives the run that created it. Its dispose is
  * registered on the parent exactly like an `onCleanup()` (and is harmless to call earlier by
- * hand). When the effect's lifetime belongs to something else (an element's connection, a
- * controller's `hostConnected`/`hostDisconnected`, an entry of a keyed collection), create it under
- * {@link unowned} and dispose it yourself.
+ * hand). An effect created while the `state()` of a `defineView` element runs is owned by that element
+ * in the same way: it is disposed when the element is removed. A move does not dispose it, and it does not
+ * start again when the element comes back. When the effect's lifetime belongs to something else (an
+ * element's connection, a controller's `hostConnected`/`hostDisconnected`, an entry of a keyed
+ * collection), create it under {@link unowned} and dispose it yourself.
  *
  * `options.name` labels this effect for {@link getNodeName} and for the `ReactiveCycleError`/
  * aggregated-notification error messages above; see {@link NamedNodeOptions}. `effect` has no
@@ -1216,12 +1212,14 @@ export function untrack<T>(fn: () => T): T {
 
 /**
  * Run `fn` with no owner: an {@link effect} it creates is not adopted by the effect or computed that
- * is running, so it lives until its own dispose is called. For effects whose lifetime
- * something else manages (an element's connection, a controller's
+ * is running, nor by the element whose `state()` is, so it lives until its own dispose is called. For
+ * effects whose lifetime something else manages (an element's connection, a controller's
  * `hostConnected`/`hostDisconnected` pair, one entry of a keyed collection) when that code can run
  * inside another effect (an element connected by a parent's render, a callback invoked from an
- * effect). Only ownership changes: reads inside `fn` are still tracked (wrap them in
- * {@link untrack} if they should not be), and `onCleanup()` still attaches to the running reaction.
+ * effect). Shared code that is created on first use needs it too: when that first use is in a `state()`,
+ * its effect would otherwise stop with that one element. Only ownership changes: reads inside `fn` are
+ * still tracked (wrap them in {@link untrack} if they should not be), and `onCleanup()` still attaches
+ * to the running reaction.
  */
 export function unowned<T>(fn: () => T): T {
   const prev = currentOwner;

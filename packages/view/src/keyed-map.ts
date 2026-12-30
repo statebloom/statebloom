@@ -17,8 +17,9 @@
 // re-runs, yet `onCleanup()` calls and effects created in `mapper` attach to it, and
 // `ownerDispose()` on removal tears them down. `unowned()` keeps the source-watching effect from
 // owning the key's scope. The bare-signal form creates no owner effect. `dispose()` on the map is
-// explicit; a map created inside a running effect stops syncing when that effect re-runs, unless it
-// was created under `unowned()`.
+// explicit; a map created inside a running effect stops syncing when that effect re-runs, and one created
+// in the `state()` of an element when the element is removed, unless it was created under `unowned()`.
+// Neither releases the scopes of the keys, so call `dispose()` too (`host.addDisposer`) when there is a mapper.
 //
 // Rules:
 //   - `source` is typed `() => readonly T[]`, the narrowest shape its one tracked read needs.

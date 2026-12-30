@@ -392,6 +392,11 @@ promise the deferred commit resolves, like `MountHost`'s own `resolveUpdate` pat
 settle-false on disconnect. The demo counter does not use a scheduler because it has no per-keystroke
 or per-frame cost to coalesce; a combobox- or grid-like `defineView` primitive is where it pays off.
 
+`state()` owns the effects it creates (ADR-0045 §7). `ownEffects` in `signals.ts` puts the list of disposers of
+the element in the place where a running effect would be, so the dispose of each new effect lands in that list
+beside what `host.addDisposer()` registers. There is no second teardown path: a removal, a hot update and a
+`state()` that throws all run that one list.
+
 `state(props, host)` receives the host so a floating-primitive factory can create its own
 controller, for example `new AnchorController(host, {...})`, and the whole primitive stays behind one
 `defineView({...})` call with no controller wiring at the call site that constructs the element.
@@ -539,6 +544,24 @@ not from a `peek()` or `get()` called synchronously from inside another effect m
 `keyed-map.test.ts` exercises the mapper form: a value change on one key re-runs only that key's
 effect and leaves every other row's untouched. Why the export has no caller in this repository is in
 the README's "Why `keyedMap` is here".
+
+## async-resource.ts
+
+One function writes `status`, `data`, `loading` and `error`, in one `batch()`, from one `AsyncState`. No code
+of a caller runs between the writes, so not even a `peek()` can see them disagree. Computing the three from
+`status` would say the same with one signal, but `/async` does not load `computed()` otherwise, and it would
+add about 1 kB of gzip to an entry of 2.5 kB. ADR-0045 §8 has the decision on the union.
+Written this way, `status` moves the budget of `/async` from 2,500 to 2,600 bytes.
+
+- Whether there is earlier data is the presence of the field and not its value, so a fetcher that
+  resolves to `undefined` has succeeded. For the same reason a rejection with `undefined` is an `error`.
+- A run that supersedes another keeps the same status object, so nothing is notified: `loading` did not
+  change either.
+- `dispose()` writes nothing, so `status` stays `loading` or `refreshing`, as `loading()` stays true. A
+  component that goes away has nobody left to tell, and an `idle` with earlier data would be a seventh kind.
+- The type comes from `@statebloom/core` with `import type`, so `/async` loads no more than before. The
+  module writes the objects itself: the constructors of core would be a runtime import, which a page
+  with an import map would have to resolve.
 
 ## lazy-component.ts
 

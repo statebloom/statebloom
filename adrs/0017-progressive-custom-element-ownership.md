@@ -90,7 +90,8 @@ export const HelloCounter = defineView({
   host. A host framework must not change those nodes (see "What a host framework may safely rerender"
   below).
 - **Disconnect** (`disconnectedCallback`, `disconnectView`). The render effect is disposed at once.
-  Disposers registered with `host.addDisposer` run once, at the end of the microtask in which the
+  Disposers registered with `host.addDisposer`, and those of the effects that `state()` created
+  ([ADR-0045](0045-rendering-and-reactivity.md) §7), run once, at the end of the microtask in which the
   element was disconnected, and are skipped if the element is connected again by then
   (`scheduleTerminalTeardown`). The delay exists because a DOM move, such as a new parent or a keyed
   reorder, is a disconnect followed immediately by a reconnect.

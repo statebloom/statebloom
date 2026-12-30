@@ -24,11 +24,12 @@ The v0.1 StateBloom publish closure is five
 npm-resolvable units: `@statebloom/view`, `@statebloom/store`, `@statebloom/boundaries`,
 `@statebloom/core` and `@statebloom/observe`. `@statebloom/store` imports branded-id
 constructors (`asEntityId`, `asIntentId`) and `conflictError` from this package at runtime, and
-`@statebloom/boundaries`'s published `.d.ts` type-imports `EntityId`/`IntentId` from it. So
-`@statebloom/core` is an independently installable package that neither dependent inlines;
+`@statebloom/boundaries`'s published `.d.ts` type-imports `EntityId`/`IntentId` from it, as
+`@statebloom/view`'s does `AsyncState`. So
+`@statebloom/core` is an independently installable package that no dependent inlines;
 otherwise the closure does not resolve outside the workspace (`pnpm pack`'s `workspace:*` rewrite
-would point at a package npm cannot find). Both dependents declare `@statebloom/core` as a real
-dependency rather than duplicating its branded-id, error and result primitives.
+would point at a package npm cannot find). Each dependent declares `@statebloom/core` as a real
+dependency rather than duplicating its branded-id, error, result and async-state primitives.
 
 ## The 1-dependency external contract
 
@@ -49,8 +50,8 @@ the closure builds on.
   `ZodParser`/`zodParser`, `parseEnv`, `parseRows`, `unwrapOrThrow`) — the schemas themselves are
   consumer-supplied.
 - **No I/O, network, or persistence.** Every export is pure, synchronous domain logic — `async.ts`'s
-  `AsyncState` models the _state_ of an async operation (`idle`/`loading`/`success`/`failure`), it
-  does not perform one.
+  `AsyncState` models the _state_ of an async operation (`idle`, `loading`, `refreshing`, `success`,
+  `error` or `stale`), it does not perform one.
 - **No dependency on any sibling StateBloom package.** `@statebloom/store`, `@statebloom/boundaries`,
   `@statebloom/view`, and `@statebloom/observe` all depend on (or type-depend on) this package —
   dependencies flow one direction only; this package imports none of them.

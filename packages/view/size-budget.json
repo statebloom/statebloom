@@ -4,7 +4,7 @@
     "./signals": 3670,
     "./element": 14800,
     "./messages": 3050,
-    "./async": 2500,
+    "./async": 2600,
     "./controllers": 3450,
     "./primitives": 16250,
     "./latency-budget": 1600,

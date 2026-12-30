@@ -74,8 +74,8 @@ declare module 'react' {
       </tr>
       <tr>
         <td><code>useEffect(fn, [])</code> in a component</td>
-        <td><a href="/controllers/#add-disposer"><code>host.addDisposer(effect(fn))</code></a></td>
-        <td>An effect is not tied to a component until you tie it.</td>
+        <td><a href="/signals/#effects-in-state"><code>effect(fn)</code> in <code>state()</code></a></td>
+        <td>It stops when the component is removed. It runs again when a signal it read changes.</td>
       </tr>
       <tr id="composition">
         <td>A custom hook <code>useThing()</code></td>
@@ -227,7 +227,7 @@ declare module 'react' {
   <ul>
     <li>
       <strong>Suspense.</strong> Nothing pauses a part of the page while data loads. A request's
-      loading, data and error are signals the template branches on
+      status, data and error are signals the template branches on
       (<a href="/async-resources/">Async resources</a>). For writes, the
       <a href="/glossary/#kernel">kernel</a> shows a pending change on top of the server's value
       until the server answers.

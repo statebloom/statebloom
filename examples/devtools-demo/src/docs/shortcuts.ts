@@ -24,8 +24,8 @@ const actions = [
 // docgen-example:start toolbar
 export const NoteToolbar = defineView({
   tag: 'docs-note-toolbar',
-  state: (_inputs, host) => {
-    host.addDisposer(bindShortcuts(() => actions));
+  state: () => {
+    bindShortcuts(() => actions); // ends when the toolbar is removed
   },
   template: () => html`
     ${actions.map(
@@ -68,9 +68,7 @@ export const NewNote = defineView({
   tag: 'docs-new-note', // rendered inside a dialog
   state: (_inputs, host) => {
     const sent = signal(false);
-    host.addDisposer(
-      bindShortcuts(() => [{ keys: 'mod+Enter', run: () => sent.set(true) }], { scope: host })
-    );
+    bindShortcuts(() => [{ keys: 'mod+Enter', run: () => sent.set(true) }], { scope: host });
     return { sent };
   },
   template: ({ sent }) => html`

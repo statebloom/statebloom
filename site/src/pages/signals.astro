@@ -133,13 +133,27 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   <CodeBlock lang="ts" code={sample('effect')} />
 
   <p>
-    The cleanup belongs to one run of the effect. Component disposal is separate: an effect created in a
-    component's <code>state()</code> keeps running after the element is removed unless something
-    stops it: hand its stop function to <code>host.addDisposer()</code>, or start the work in a
+    The cleanup belongs to one run of the effect. There is no list of dependencies to leave out to run an
+    effect only once: it depends on exactly what it read.
+  </p>
+
+  <h3 id="effects-in-state">Effects of a component</h3>
+
+  <p>
+    A component owns the effects created while its <code>state()</code> runs. They stop when the element is
+    removed, and you register nothing. Moving the element, to a new parent or in a reordered list, does not
+    stop them. <code>state()</code> runs once per element, so an element that is removed and inserted again
+    later does not start them again. Work that has to resume belongs in a
     <a href="/glossary/#controller">controller</a>'s <code>hostConnected</code>, as
-    <a href="/controllers/">Lifecycle and controllers</a> shows. Development reports one that nothing stopped
-    (<a href="/diagnostics/#effect-outlives-element">SB215</a>). There is no list of dependencies to
-    leave out to run an effect only once: it depends on exactly what it read.
+    <a href="/controllers/">Lifecycle and controllers</a> shows. An effect created later, in an event handler
+    or after an <code>await</code>, has no owner: stop it yourself.
+  </p>
+
+  <p id="shared-effects">
+    Shared code that is first run inside a <code>state()</code> must create its effects in
+    <code>unowned()</code>, from <code>@statebloom/view/signals</code>. A store that is created on first use is
+    the usual case. Without <code>unowned()</code>, its effect belongs to the component that happened to come
+    first and stops with it, while other components still use the store.
   </p>
 
   <h3 id="one-dependency">Following only some of what it reads</h3>

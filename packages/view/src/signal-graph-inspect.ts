@@ -101,8 +101,6 @@ export interface NodeRegistry {
   /** The writes until now have reached every effect: forget them. */
   flushed(): void;
   inspect(handle: object): NodeInspection | undefined;
-  /** Whether the node of `handle` was disposed. `undefined` for a handle that has none. */
-  isDisposed(handle: object): boolean | undefined;
   /** Live nodes that were given a name, in creation order. */
   named(): NodeRef[];
   /** Ids of the signals that the node of `handle` reads, directly or through computeds. */
@@ -353,11 +351,6 @@ export function createNodeRegistry(): NodeRegistry {
     inspect(handle) {
       const entry = byHandle.get(handle);
       return entry === undefined ? undefined : snapshot(entry);
-    },
-
-    isDisposed(handle) {
-      const entry = byHandle.get(handle);
-      return entry && entry.node.disposed === true;
     },
 
     named() {

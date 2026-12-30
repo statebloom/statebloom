@@ -189,9 +189,9 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
 
   <p>
     Each diagnostic also has a short code such as <code>SB201</code>, printed in brackets before the
-    message. Codes and section ids are stable: a code is never renumbered, reused or removed, so a
-    message copied from a log or an issue keeps resolving. The hundreds digit names the area, and the
-    sections below follow it: 1xx registration and hosts, 2xx <a href="/glossary/#signal">signals</a> and templates, 3xx component
+    message. Codes and section ids are stable: a code is never renumbered or reused, and no released one
+    is removed, so a message copied from a log or an issue keeps resolving. The hundreds digit names the
+    area, and the sections below follow it: 1xx registration and hosts, 2xx <a href="/glossary/#signal">signals</a> and templates, 3xx component
     inputs and events, 4xx widgets, 5xx store data, 6xx performance gates. Each section has two
     anchors, its code (<code>#SB201</code>) and its name in words (<code>#bare-signal-read</code>).
   </p>
@@ -634,24 +634,6 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
     <strong>Fix:</strong> write such data with <code>createFrameWriter()</code> from
     <code>@statebloom/view/async</code>, or put writes that are one change in <code>batch()</code>.
     <a href="/signals/#once-per-frame">Data that arrives on its own</a> compares the two.
-  </p>
-
-  <h3 id="effect-outlives-element"><span id="SB215"></span>Effect that outlives its element <code class="diag-code">{codeOf('effect-outlives-element')}</code></h3>
-
-  <p>
-    <code>state()</code> runs once for an element and owns nothing, so an <code>effect()</code> created there runs
-    until its stop function is called. When it reads a signal that lives longer than the element, such as a
-    shared store, each element that was created and removed leaves one more effect that runs on every write.
-    Development builds report it once per component, when an element is removed and an effect of its
-    <code>state()</code> still runs. The lint rule <code>effect-outlives-element</code> (warning) reports an
-    <code>effect(…)</code> in <code>state</code> whose result is thrown away.
-  </p>
-  <p>
-    <strong>Fix:</strong> register it with the element, <code>host.addDisposer(effect(…))</code>. For work that has
-    to start again when the element comes back, start it in a
-    <a href="/controllers/">controller</a>'s <code>hostConnected</code> and stop it in
-    <code>hostDisconnected</code>. An effect that should go on on purpose is created inside
-    <code>unowned()</code>, and neither check reports it.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>

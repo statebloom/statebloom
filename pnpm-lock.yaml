@@ -655,6 +655,9 @@ importers:
       '@statebloom/boundaries':
         specifier: workspace:*
         version: link:../boundaries
+      '@statebloom/core':
+        specifier: workspace:*
+        version: link:../core
       '@statebloom/observe':
         specifier: workspace:*
         version: link:../observe

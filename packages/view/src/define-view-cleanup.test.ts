@@ -1,9 +1,10 @@
-// defineView component-owned lifecycle cleanup (`host.addDisposer`).
+// defineView component-owned lifecycle cleanup (`host.addDisposer`, and the effects `state()` creates).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
+import type { DefineViewHost } from './define-view-types.js';
 import type { ReactiveControllerHost } from './reactive-controller.js';
-import { computed, effect, onCleanup, signal } from './signals.js';
+import { computed, effect, onCleanup, signal, unowned, type Dispose } from './signals.js';
 import { defineView } from './define-view.js';
 import { createAsyncResource } from './async-resource.js';
 import { render } from './render.js';
@@ -46,8 +47,8 @@ function captureMicrotasks(): { readonly restore: () => void; readonly run: () =
 afterEach(cleanup);
 
 // Component-owned lifecycle cleanup. `host.addDisposer(dispose)` gives a `state()` factory a place
-// to register raw disposables (an `effect()` call, a `setInterval`, an `AsyncResource.dispose`)
-// without a one-off `ReactiveController`. Ownership-interval semantics (see the comment on
+// to register raw disposables (a `setInterval`, an `AsyncResource.dispose`) without a one-off
+// `ReactiveController`. Ownership-interval semantics (see the comment on
 // `DefinedView.addDisposer` in define-view-element.ts): registered work is scoped to the element's
 // overall lifetime, not each connect/disconnect cycle. It runs once the element has been removed and
 // not reconnected by the end of that microtask (a move is not a removal), and that is terminal (a
@@ -560,6 +561,126 @@ describe('defineView — component-owned lifecycle cleanup', () => {
     expect(ran).toEqual(['controller']);
     await settleTeardown();
     expect(ran).toEqual(['controller', 'disposer']);
+  });
+});
+
+// `state()` owns the effects it creates (ADR-0045 §7). `price` stands for a store: it outlives every element.
+describe('defineView — effects created by state()', () => {
+  /** An element whose `state()` runs `setUp`, and the values its effects saw. `watch` is the effect. */
+  function show(setUp: (watch: () => Dispose, host: DefineViewHost) => void) {
+    const price = signal(1);
+    const seen: number[] = [];
+    const watch = (): Dispose =>
+      effect(() => {
+        seen.push(price());
+      });
+    const tag = freshTag();
+    defineView({
+      tag,
+      state: (_inputs, host) => setUp(watch, host),
+      template: () => html`<i>x</i>`,
+    });
+    const el = document.createElement(tag);
+    return { connect: () => mountElement(el, { parent: document.body }), el, price, seen };
+  }
+
+  it('stop when the element is removed, and do not start again when it comes back', async () => {
+    const { connect, el, price, seen } = show((watch) => void watch());
+    connect();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+
+    el.remove();
+    await settleTeardown();
+    price.set(3);
+    expect(seen).toEqual([1, 2]);
+
+    document.body.append(el);
+    price.set(4);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it('go on after a move within one microtask, and still stop at the removal', async () => {
+    const { connect, el, price, seen } = show((watch) => void watch());
+    connect();
+    const section = document.createElement('section');
+    mountElement(section, { parent: document.body });
+    section.append(el);
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+
+    el.remove();
+    await settleTeardown();
+    price.set(3);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it('go on after the removal when they were created in unowned()', async () => {
+    let stop: Dispose | undefined;
+    const { connect, el, price, seen } = show((watch) => {
+      stop = unowned(watch);
+    });
+    connect();
+    el.remove();
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+    stop!();
+  });
+
+  it('include those a controller creates in its constructor, and not those of hostConnected', async () => {
+    let stop: Dispose | undefined;
+    const { connect, el, price, seen } = show((watch, host) => {
+      class Watcher {
+        constructor() {
+          watch();
+          host.addController(this);
+        }
+        hostConnected(): void {
+          stop = watch();
+        }
+      }
+      new Watcher();
+    });
+    connect();
+    expect(seen).toEqual([1, 1]);
+    el.remove();
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 1, 2]); // the controller did not stop its own
+    stop!();
+  });
+
+  it('may be stopped by their author, or registered with addDisposer too', async () => {
+    let cleanups = 0;
+    const { connect, el } = show((watch, host) => {
+      watch()();
+      host.addDisposer(
+        effect(() => () => {
+          cleanups += 1;
+        })
+      );
+    });
+    connect();
+    const microtasks = captureMicrotasks();
+    try {
+      el.remove();
+      expect(microtasks.run).not.toThrow();
+    } finally {
+      microtasks.restore();
+    }
+    expect(cleanups).toBe(1);
+  });
+
+  it('stop when state() throws', () => {
+    const { connect, price, seen } = show((watch) => {
+      watch();
+      throw new Error('not ready');
+    });
+    expect(() => surfaceReactionErrors(connect)).toThrow('not ready');
+    price.set(2);
+    expect(seen).toEqual([1]);
   });
 });
 

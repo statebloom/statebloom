@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/observe",
   "version": "0.1.0",
+  "description": "Redacted tracing and observability primitives for boundary layers",
   "files": [
     "dist",
     "API.md",

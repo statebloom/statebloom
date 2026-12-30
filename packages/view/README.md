@@ -108,6 +108,10 @@ under `skipLibCheck`). Nothing from it ships in this package's runtime output. `
 `ProjectionDelta` as a type, so typing a delta for `VirtualList.apply` or `DeltaSink.apply`
 needs no direct dependency on `@statebloom/boundaries`.
 
+`@statebloom/core` is a `dependency` for the same reason and in the same way: `AsyncResource.status` has its
+type `AsyncState`, which `/async` re-exports. No entry point loads its code. In development, flush tracing
+reaches it through `@statebloom/observe`.
+
 ### TypeScript settings
 
 Every entry point type-checks with TypeScript's default `"skipLibCheck": false`.

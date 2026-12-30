@@ -51,7 +51,8 @@ export interface ViewInstance extends HTMLElement {
   /** The per-connection render effect's disposer (unlike `viewState`, which survives a reconnect). */
   disposeEffect: Dispose | undefined;
   /**
-   * Component-owned lifecycle cleanup: everything `state()` registers via `host.addDisposer(...)`.
+   * Component-owned lifecycle cleanup: everything `state()` registers via `host.addDisposer(...)`, and
+   * the dispose of each effect it creates (`ownEffects`).
    * `disposersRan` is true from the moment this element's terminal teardown runs them, after a real
    * disconnect that no reconnect follows within the same microtask (see `scheduleTerminalTeardown`
    * and the design comment above `addViewDisposer` for the ownership-interval semantics), until the

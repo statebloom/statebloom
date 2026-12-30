@@ -23,7 +23,7 @@ today.
 - [Composition and context](https://docs.statebloom.dev/composition/): which way to combine components, and `createContext`, `ContextProvider` and `consume` over the Web Components context protocol.
 - [Lifecycle and controllers](https://docs.statebloom.dev/controllers/): writing a `ReactiveController`, `host.addDisposer` for work that ends with the component, and `MountHost`.
 - [Forms](https://docs.statebloom.dev/forms/): `field()` for a labelled control with its help and error, and `FormAssociatedElement` for an element that takes part in a native form.
-- [Async resources](https://docs.statebloom.dev/async-resources/): `createAsyncResource` (loading, data, error, a superseded request aborted) and `createLazyComponent` for a component loaded on demand.
+- [Async resources](https://docs.statebloom.dev/async-resources/): `createAsyncResource` (a `status` of six kinds, data, error, a superseded request aborted) and `createLazyComponent` for a component loaded on demand.
 
 ## Guides
 
@@ -38,7 +38,7 @@ today.
 
 ## Reference
 
-- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-plugin`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1215 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 51, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 45, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 348, `@statebloom/view` 458, `@statebloom/vite-plugin` 6)<!-- /generated:exports -->.
+- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-plugin`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1218 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 53, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 45, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 348, `@statebloom/view` 459, `@statebloom/vite-plugin` 6)<!-- /generated:exports -->.
 - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
 - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
 - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract, and which way of passing content fits which case.

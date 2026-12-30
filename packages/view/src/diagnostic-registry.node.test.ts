@@ -50,7 +50,6 @@ const FROZEN: Readonly<Record<string, string>> = {
   SB212: 'unmarked-script-address',
   SB213: 'unsafe-directive-import',
   SB214: 'renders-between-frames',
-  SB215: 'effect-outlives-element',
   SB301: 'callback-prop-intercepted',
   SB302: 'invalid-attribute-value',
   SB303: 'undeclared-event',
@@ -83,6 +82,11 @@ const FROZEN: Readonly<Record<string, string>> = {
   SB601: 'latency-budget-exceeded',
 };
 
+// Codes that were removed before the first release, each with its anchor. A new diagnostic takes neither.
+const RETIRED: Readonly<Record<string, string>> = {
+  SB215: 'effect-outlives-element',
+};
+
 describe('diagnostic registry', () => {
   it('gives every diagnostic a unique SB code and anchor', () => {
     for (const key of ['code', 'anchor'] as const) {
@@ -102,6 +106,13 @@ describe('diagnostic registry', () => {
     const current = Object.fromEntries(DIAGNOSTICS.map((entry) => [entry.code, entry.anchor]));
     expect(current).toMatchObject(FROZEN);
     expect(Object.keys(current).sort()).toEqual(Object.keys(FROZEN).sort());
+  });
+
+  it('never uses a retired code or anchor again', () => {
+    const anchors = Object.values(RETIRED);
+    expect(
+      DIAGNOSTICS.filter(({ code, anchor }) => code in RETIRED || anchors.includes(anchor))
+    ).toEqual([]);
   });
 
   it('names each constant after its anchor and only source files that exist', () => {
