@@ -11,7 +11,7 @@ export const clamp = (n: number, lo: number, hi: number): number => Math.max(lo,
 
 /**
  * Where the rows are, in pixels from the top of the first one. There are two: {@link constantRows}, where
- * reading is a multiplication or a division, and `growingRows` (vlist-growing-model.ts), which learns the
+ * reading is a multiplication or a division, and `growingRows` (virtual-list-growing-model.ts), which learns the
  * heights as rows are measured. So the list keeps no height or offset of its own.
  */
 export interface RowModel {
@@ -80,7 +80,7 @@ export interface VisibleRange {
 // one row) would keep the host answering `[0, 1)` after the result grew, so the new ranks would
 // never be loaded or rendered. A host answers a range past the end with the rows that exist.
 //
-// `kept` is the least number of rows below the header to count on; see `VListState.keptRows`.
+// `kept` is the least number of rows below the header to count on; see `VirtualListState.keptRows`.
 export function computeVisibleRange(
   offset: number,
   viewportHeight: number,

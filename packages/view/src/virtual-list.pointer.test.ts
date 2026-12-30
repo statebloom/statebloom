@@ -7,14 +7,14 @@ import { html } from 'lit-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
 ];
@@ -117,7 +117,7 @@ describe('VirtualList — a press ignores non-primary and off-row clicks', () =>
 });
 
 describe('VirtualList — events from controls inside a row stay with the control', () => {
-  const editableColumns: Column<Row>[] = [
+  const editableColumns: VirtualListColumn<Row>[] = [
     { key: 'id', cell: (r) => r.id },
     {
       key: 'title',
@@ -131,7 +131,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
       },
     },
   ];
-  const inputColumns: Column<Row>[] = [
+  const inputColumns: VirtualListColumn<Row>[] = [
     { key: 'title', cell: (r) => html`<input class="rename" .value=${r.title} />` },
   ];
   const keydown = (target: Element, key: string, mods: Partial<KeyboardEventInit> = {}) => {

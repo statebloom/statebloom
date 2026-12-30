@@ -1176,8 +1176,8 @@ mouse-only, the marker is not available to you**: make the control real first, o
 already discouraged by WCAG. Do not reach for it to buy a marker.
 
 **The virtualized grid is the one case where the marker goes on a CONTAINER, and should be derived
-rather than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
-the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--vlist-cols` tracks, and
+rather than authored.** A `[data-virtual-list]` grid clips for a structural reason no CSS change can remove:
+the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--sb-virtual-list-columns` tracks, and
 column alignment requires both, each row is its own grid, so only a content-independent track aligns
 columns across rows, and only `overflow: hidden` keeps a row inside the `rowHeight` box the
 `translateY` positioning assumes. Under the 1.4.12 overrides that clips **horizontally** (wider glyph
@@ -1209,7 +1209,7 @@ Options that do not work, and why. Under the four canonical overrides, a status 
 - **A `title` attribute as the reveal**: not reachable by keyboard or by touch, so it is not a
   reveal mechanism at all.
 
-`--vlist-cols`, `grid-template-columns` and the cells' `overflow: hidden` are therefore load-bearing
+`--sb-virtual-list-columns`, `grid-template-columns` and the cells' `overflow: hidden` are therefore load-bearing
 for column alignment and stay exactly as they are.
 
 **Enforcement in this repository is partial.** `pnpm check:gallery`'s text-spacing pass compares each

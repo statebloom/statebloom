@@ -206,6 +206,10 @@ short form.
 - **A node the library adds outside its own elements**, such as the live region it adds to `<body>`,
   carries `data-sb-`: `data-sb-live-region`. A bare name could meet the page's own there.
 
+- **"Virtual list" and "table" are the two elements; "grid" is the layer they share and the ARIA role they
+  have.** A name of that layer says `Grid` (`GridKeymap`, `GridMessages`). A name of one element spells it in
+  full (`VirtualListColumn`, `data-virtual-list`), never `vlist`.
+
 ### 3. Files, packages and tooling
 
 - **A source file** is kebab-case: `roving-tabindex-controller.ts`. File systems differ in whether case

@@ -10,14 +10,14 @@
 // row.
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [{ key: 'title', cell: (r) => r.title }];
+const columns: VirtualListColumn<Row>[] = [{ key: 'title', cell: (r) => r.title }];
 
 const ROW_H = 20;
 let container: HTMLElement;

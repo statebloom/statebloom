@@ -1,9 +1,9 @@
 // The public types of `createVirtualList`, kept apart from `virtual-list.ts` (which re-exports every
-// one) so the `vlist-*` implementation modules can use them without an import cycle.
+// one) so the `virtual-list-*` implementation modules can use them without an import cycle.
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import type { GridMessages } from './messages.js';
-import type { SelectionModel } from './vlist-identity.js';
-import type { RowPlace } from './vlist-layout.js';
+import type { SelectionModel } from './virtual-list-identity.js';
+import type { RowPlace } from './virtual-list-layout.js';
 
 /**
  * Inline editor for an enumerated cell (e.g. status/commitment). When a column carries one,
@@ -21,7 +21,7 @@ export interface CellEditor<Row> {
 }
 
 /** One rendered column: its stable key, optional header text/cell content, and optional inline editor. */
-export interface Column<Row> {
+export interface VirtualListColumn<Row> {
   /**
    * Cell content for a row (string, number, DOM node or lit-html result). Keep one DOM node per row
    * and column, for example in a `Map` by row id: a new one per call replaces what the user is in. A control in it (a button, link or
@@ -136,7 +136,7 @@ export interface VirtualListOptions<Row> {
    * the full result count. Default: the `row` message of the message catalog, "Row 3 of 120".
    */
   announce?: (rank: number, count: number) => string;
-  columns: ReadonlyArray<Column<Row>>;
+  columns: ReadonlyArray<VirtualListColumn<Row>>;
   /** Scroll viewport; the list builds its spacer/layer inside it. */
   container: HTMLElement;
   /**

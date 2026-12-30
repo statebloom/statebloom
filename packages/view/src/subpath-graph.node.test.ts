@@ -149,11 +149,11 @@ describe('the graph of the root entry', () => {
 
 // Few grids have rows that grow, so a page loads the code that measures them only when it asks for it.
 describe('the code of rows that grow', () => {
-  const GROWTH_MODULES = ['src/growing-rows.ts', 'src/vlist-growing-model.ts'];
+  const GROWTH_MODULES = ['src/growing-rows.ts', 'src/virtual-list-growing-model.ts'];
 
   it.each(['./virtual-list', './table'])('is not in the graph of %s', async (subpath) => {
     const { modules } = await graphOf(sourceOf(subpath));
-    expect(modules).toContain('src/vlist-row-height.ts');
+    expect(modules).toContain('src/virtual-list-row-height.ts');
     expect(modules.filter((module) => GROWTH_MODULES.includes(module))).toEqual([]);
   });
 

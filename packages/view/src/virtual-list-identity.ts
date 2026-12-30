@@ -4,10 +4,16 @@
 // and forward to that id's new rank, through one `WindowIdentity` for each side of the delta. The
 // multi-selection is keyed by id outright and only its last-known ranks are carried across deltas
 // (`trackSelection`). Everything here is pure (no signal reads, no DOM writes, no
-// `onSelectionChange`); the `vlist-*` shell reads current state, calls these, and applies the results.
+// `onSelectionChange`); the `virtual-list-*` shell reads current state, calls these, and applies the results.
 
-import { clamp } from './vlist-layout.js';
-import { countRanks, hasRank, ranksBefore, type RankRanges, takeRanks } from './vlist-ranks.js';
+import { clamp } from './virtual-list-layout.js';
+import {
+  countRanks,
+  hasRank,
+  ranksBefore,
+  type RankRanges,
+  takeRanks,
+} from './virtual-list-ranks.js';
 
 /** The id of the row at a rank: what is read of a map from ranks to ids, without building one. */
 type IdByRank = Pick<ReadonlyMap<number, string>, 'get' | 'has'>;

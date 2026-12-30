@@ -1,5 +1,5 @@
 // Pinned columns: which stick, when, and that the keys and the browser keep what the user is on clear of them.
-// What they look like is in `vlist-pinned-columns.browser.test.ts`.
+// What they look like is in `virtual-list-pinned-columns.browser.test.ts`.
 import { html } from 'lit-html';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -7,7 +7,7 @@ import { capture } from './diagnostics.js';
 import { enableGrowingRows } from './growing-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import { defineVirtualList, type VirtualListElement } from './virtual-list-element.js';
-import { type Column, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -20,8 +20,8 @@ const ROWS: readonly Row[] = Array.from({ length: 100 }, (_, i) => ({ id: `r${i}
 const columnsOf = (
   count: number,
   pinned: readonly number[],
-  extra: Readonly<Record<number, Partial<Column<Row>>>> = {}
-): Column<Row>[] =>
+  extra: Readonly<Record<number, Partial<VirtualListColumn<Row>>>> = {}
+): VirtualListColumn<Row>[] =>
   Array.from({ length: count }, (_, i) => ({
     cell: (row: Row) => `${row.id}:${i}`,
     header: `H${i}`,
@@ -191,7 +191,7 @@ describe.each(['ltr', 'rtl'] as const)('pinned columns, %s', (dir) => {
     expectClear(element, document.activeElement!, 240);
     const { scrollLeft } = gridOf(element);
     const own = cellAt(element, 1, 1)!.querySelector('button')!;
-    // With the keys. `vlist-pinned-columns.browser.test.ts` has the mouse, for which `userEvent` scrolls itself.
+    // With the keys. `virtual-list-pinned-columns.browser.test.ts` has the mouse, for which `userEvent` scrolls itself.
     gridOf(element).focus();
     const [forward, back] =
       dir === 'rtl' ? ['{ArrowLeft}', '{ArrowRight}'] : ['{ArrowRight}', '{ArrowLeft}'];
@@ -351,7 +351,7 @@ describe('pinned columns with the other options of a grid', () => {
   it('leave the container as it was', () => {
     const container = document.createElement('div');
     container.style.cssText = 'height: 200px; scroll-padding-inline-start: 7px; width: 600px';
-    container.style.setProperty('--vlist-cols', 'repeat(20, 120px)');
+    container.style.setProperty('--sb-virtual-list-columns', 'repeat(20, 120px)');
     document.body.append(container);
     const list = createVirtualList<Row>({
       columns: columnsOf(20, [0]),

@@ -1,5 +1,5 @@
 // Property-based generalization of the virtual list's identity contract:
-// vlist-identity.test.ts proves `remapCursorIdentity`/`trackSelection`/`remapEditingIdentity`
+// virtual-list-identity.test.ts proves `remapCursorIdentity`/`trackSelection`/`remapEditingIdentity`
 // against a handful of hand-picked single-delta scenarios. This file drives the same functions
 // through arbitrary multi-step live re-rank/insert/remove streams — integrity across an evolving
 // window, not just one delta — and checks black-box invariants a caller of the module depends on,
@@ -14,9 +14,9 @@ import {
   remapEditingIdentity,
   trackSelection,
   windowIdentity,
-} from './vlist-identity.js';
+} from './virtual-list-identity.js';
 
-// A row is just its id string — rowId is identity, matching vlist-identity.test.ts's convention.
+// A row is just its id string — rowId is identity, matching virtual-list-identity.test.ts's convention.
 const rowId = (r: string): string => r;
 
 // Small closed universe of ids so windows overlap/reorder/insert/remove against each other often

@@ -2,7 +2,7 @@
 //
 // A table of 5,000,000 rows under a real wheel, real keys and the scrollbar, in three engines and on a
 // Chromium with two device pixels to a CSS pixel. No engine lays out an element as high as these rows
-// (vlist-scroll.ts), so the list keeps its own position. The page holds a window of the rows and loads
+// (virtual-list-scroll.ts), so the list keeps its own position. The page holds a window of the rows and loads
 // others when `window-change` asks, as an application does. The source is bundled by Vite and served from
 // a loopback origin.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -89,7 +89,7 @@ sb-table { width: 400px }
 `;
 
 async function bundle(): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), 'sb-vlist-scroll-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sb-virtual-list-scroll-'));
   try {
     const entryFile = join(dir, 'entry.ts');
     writeFileSync(entryFile, entry);

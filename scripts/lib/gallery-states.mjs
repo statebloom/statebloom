@@ -148,19 +148,19 @@ export const STATES = [
   },
   {
     state: 'the cursor',
-    on: '[data-vlist] [role="row"]:not([data-cursor]):has([role="gridcell"])',
+    on: '[data-virtual-list] [role="row"]:not([data-cursor]):has([role="gridcell"])',
     first: true,
     change: { attribute: 'data-cursor', to: '' },
   },
   {
     state: 'the selected state',
-    on: '[data-vlist] [role="row"]:not([data-selected]):has([role="gridcell"])',
+    on: '[data-virtual-list] [role="row"]:not([data-selected]):has([role="gridcell"])',
     first: true,
     change: { attribute: 'data-selected', to: '' },
   },
   {
     state: 'the active cell',
-    on: '[data-vlist] [role="gridcell"]:not([data-active-cell])',
+    on: '[data-virtual-list] [role="gridcell"]:not([data-active-cell])',
     first: true,
     change: { attribute: 'data-active-cell', to: '' },
   },

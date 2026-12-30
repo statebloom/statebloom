@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -21,12 +21,12 @@ const editor = (field: 'priority' | 'status') => ({
   ],
 });
 
-const plainColumns: Column<Row>[] = [
+const plainColumns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
 ];
 
-const editableColumns: Column<Row>[] = [
+const editableColumns: VirtualListColumn<Row>[] = [
   { key: 'title', header: 'Title', cell: (r) => r.title },
   { key: 'status', header: 'Status', cell: (r) => r.status, edit: editor('status') },
   { key: 'id', cell: (r) => r.id },
@@ -304,7 +304,7 @@ describe('VirtualList keyboard: active cell', () => {
   it('scrolls a grid wider than its container to the active cell', () => {
     const list = mount();
     container.style.width = '100px';
-    container.style.setProperty('--vlist-cols', 'repeat(2, 200px)');
+    container.style.setProperty('--sb-virtual-list-columns', 'repeat(2, 200px)');
     list.apply(reset(mkRows(3)));
     key('ArrowRight');
     expect(container.scrollLeft).toBe(0);
@@ -376,7 +376,7 @@ describe('VirtualList keyboard: active cell', () => {
 
 describe('VirtualList keyboard: keys the grid does not own', () => {
   /** A cell holding a custom-element control with a role and a tabindex, like `sb-toggle`. */
-  const toggleColumns: Column<Row>[] = [
+  const toggleColumns: VirtualListColumn<Row>[] = [
     { key: 'title', cell: (r) => r.title },
     {
       key: 'done',
@@ -487,7 +487,7 @@ describe('VirtualList: focus and the editor name', () => {
   });
 
   it('labels the inline editor with its column header, else its key', () => {
-    const columns: Column<Row>[] = [
+    const columns: VirtualListColumn<Row>[] = [
       { key: 'status', header: 'Status', cell: (r) => r.status, edit: editor('status') },
       { key: 'priority', cell: (r) => r.priority, edit: editor('priority') },
     ];

@@ -505,7 +505,7 @@ export const TOO_MANY_CELLS = {
   code: 'SB408',
   rewrite:
     'Give the grid a height, so that only the rows in view render, and it and its columns a width, so that only the columns in view do.',
-  sources: ['packages/view/src/vlist-rows.ts'],
+  sources: ['packages/view/src/virtual-list-rows.ts'],
   title: 'Too many rendered cells',
   url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',
 } as const satisfies DiagnosticEntry;
@@ -516,7 +516,7 @@ export const SELECTION_COLUMN_SETUP = {
   code: 'SB409',
   rewrite:
     'Set multiselectable together with selectionColumn, and give the grid a rowLabel function that returns what the user calls a row.',
-  sources: ['packages/view/src/vlist-selection-column.ts'],
+  sources: ['packages/view/src/virtual-list-selection-column.ts'],
   title: 'Incomplete selection column',
   url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
 } as const satisfies DiagnosticEntry;
@@ -527,7 +527,7 @@ export const ROW_HEIGHT_LENGTH = {
   code: 'SB410',
   rewrite:
     "Set rowHeight to a number of pixels above zero, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
-  sources: ['packages/view/src/vlist-row-height.ts'],
+  sources: ['packages/view/src/virtual-list-row-height.ts'],
   title: 'Row height that cannot be measured',
   url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',
 } as const satisfies DiagnosticEntry;
@@ -538,7 +538,7 @@ export const ROW_GROWTH_SETUP = {
   code: 'SB411',
   rewrite:
     "For rowHeight 'auto', call enableGrowingRows() from '@statebloom/view/growing-rows' before the grid is created, pass rowId, and keep to 1,000,000 rows.",
-  sources: ['packages/view/src/vlist-row-height.ts'],
+  sources: ['packages/view/src/virtual-list-row-height.ts'],
   title: 'Rows that cannot grow',
   url: 'https://docs.statebloom.dev/diagnostics/#row-growth-setup',
 } as const satisfies DiagnosticEntry;
@@ -559,7 +559,7 @@ export const PINNED_COLUMN_ORDER = {
   anchor: 'pinned-column-order',
   code: 'SB413',
   rewrite: 'Declare the columns with pinned: true before all others in columns.',
-  sources: ['packages/view/src/vlist-columns.ts'],
+  sources: ['packages/view/src/virtual-list-columns.ts'],
   title: 'Pinned column after others',
   url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
 } as const satisfies DiagnosticEntry;
@@ -606,7 +606,7 @@ export const LATENCY_BUDGET_EXCEEDED = {
   code: 'SB601',
   rewrite:
     "Make the measured work faster, or raise the budget for that gate on purpose. To report overruns without throwing, call setBudgetMode('lenient') at bootstrap or pass { mode: 'lenient' } to that gate; the library's own gates never throw.",
-  sources: ['packages/view/src/latency-budget.ts', 'packages/view/src/vlist-input.ts'],
+  sources: ['packages/view/src/latency-budget.ts', 'packages/view/src/virtual-list-input.ts'],
   title: 'Latency budget exceeded',
   url: 'https://docs.statebloom.dev/diagnostics/#latency-budget-exceeded',
 } as const satisfies DiagnosticEntry;

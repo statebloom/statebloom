@@ -8,7 +8,7 @@ import type { ProjectionDelta } from '@statebloom/boundaries';
 import { capture } from './diagnostics.js';
 import type { SelectionChangeDetail } from './grid-view.js';
 import {
-  type Column,
+  type VirtualListColumn,
   type VirtualList,
   type VirtualListOptions,
   createVirtualList,
@@ -19,7 +19,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
 ];

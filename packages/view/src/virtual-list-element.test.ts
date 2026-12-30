@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { html, render } from 'lit-html';
 import { batch } from './signals.js';
-import type { Column } from './virtual-list.js';
+import type { VirtualListColumn } from './virtual-list.js';
 import { defineVirtualList, virtualList, type VirtualListElement } from './virtual-list-element.js';
 
 interface Task {
@@ -19,7 +19,7 @@ const tasks = (count: number, from = 0): Task[] =>
     status: 'open',
     title: `Task ${from + i}`,
   }));
-const COLUMNS: ReadonlyArray<Column<Task>> = [
+const COLUMNS: ReadonlyArray<VirtualListColumn<Task>> = [
   { cell: (row) => row.title, header: 'Title', key: 'title' },
   {
     cell: (row) => row.status,
@@ -108,7 +108,7 @@ describe('<sb-virtual-list> rendering', () => {
         return [row.id, node];
       })
     );
-    const columns: ReadonlyArray<Column<Task>> = [
+    const columns: ReadonlyArray<VirtualListColumn<Task>> = [
       { cell: (row) => nodes.get(row.id), header: 'Title', key: 'title' },
       { cell: (row) => row.title.length, header: 'Length', key: 'length' },
     ];
@@ -195,7 +195,7 @@ describe('<sb-virtual-list> after a write', () => {
   });
 
   /** Columns with two buttons in the cells of `actions`. */
-  const withActions = (header: string): ReadonlyArray<Column<Task>> => [
+  const withActions = (header: string): ReadonlyArray<VirtualListColumn<Task>> => [
     COLUMNS[0]!,
     {
       cell: (row) => html`<button>Edit ${row.title}</button><button>Delete ${row.title}</button>`,

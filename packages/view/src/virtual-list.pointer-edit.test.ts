@@ -3,7 +3,7 @@
 // click with nothing explicitly selected keeps the cursor row selected as Ctrl/Cmd+Arrow does.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -11,7 +11,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'title', cell: (r) => r.title },
   {
     key: 'status',

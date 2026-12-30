@@ -78,7 +78,7 @@ describe('checkDocExamples', () => {
 
   it('fails a layout class that layout.css does not have, in a class value only', async () => {
     const { missing } = await checkDocExamples({
-      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-vlist">.'),
+      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-virtual-list">.'),
       stylesheets,
     });
     expect(missing.map((m: { cls: string }) => m.cls)).toEqual(['sb-colum']);

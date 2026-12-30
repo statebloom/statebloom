@@ -16,7 +16,7 @@ function elementDemo(): TemplateResult {
   let rows = makeTasks(500);
   const chosen = signal<readonly string[]>([]);
   const element = document.createElement('sb-virtual-list');
-  element.className = 'gallery-vlist';
+  element.className = 'gallery-virtual-list';
   const columns = [
     { key: 'title', header: 'Task', cell: (row: Task) => row.title },
     {
@@ -63,7 +63,7 @@ export const section: GallerySection = {
   group: 'Data display',
   module: '@statebloom/view/virtual-list',
   summary:
-    'A scrolling grid of 2,000 rows that renders only the rows in view. It is one tab stop: arrows move the cursor by row and by cell, Space and Shift select rows, and an enumerated cell edits in place.',
+    'A virtual list of 2,000 rows that renders only the rows in view. It is one tab stop: arrows move the cursor by row and by cell, Space and Shift select rows, and an enumerated cell edits in place.',
   keys: [
     {
       keys: 'Arrow Down / Arrow Up',
@@ -123,7 +123,7 @@ export const section: GallerySection = {
     const opened = signal('none');
     const selected = signal('nothing');
     const edited = signal('none');
-    const grid = mountInto('gallery-vlist', (container) => {
+    const grid = mountInto('gallery-virtual-list', (container) => {
       container.setAttribute('aria-label', 'Tasks');
       const list = createVirtualList<Task>({
         columns: [

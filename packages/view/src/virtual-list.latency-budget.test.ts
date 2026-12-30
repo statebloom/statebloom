@@ -5,7 +5,7 @@
 // `latency-budget.test.ts`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 // vitest hoists `vi.mock` calls above imports at transform time, so this still intercepts the
 // `./latency-budget` import `virtual-list.ts` makes internally, regardless of source order here.
@@ -20,7 +20,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r: Row) => r.id },
   { key: 'title', cell: (r: Row) => r.title },
 ];

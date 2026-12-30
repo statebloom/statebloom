@@ -5,7 +5,7 @@
 // the heights are in a binary indexed tree: both take a step per bit of the rank. An entry is one number of
 // 8 bytes that holds two sums, how many of its rows are measured and how high these are together. With both,
 // a new average reaches every offset without touching the tree.
-import type { RowModel } from './vlist-layout.js';
+import type { RowModel } from './virtual-list-layout.js';
 
 /** One measured row in an entry. The pixels are below it, for up to 8,589,934,591 of them, and both sums
  * fit the 53 bits of a number up to 1,000,000 rows (`MAX_GROWING_ROWS`). */

@@ -153,7 +153,7 @@ const CASES: Record<string, () => TemplateResult> = {
       title: `Annual calibration summary for the northern facility, part ${index + 1}`,
     }));
     const container = document.createElement('div');
-    container.className = 'gallery-vlist';
+    container.className = 'gallery-virtual-list';
     container.style.cssText = 'position: relative; overflow: auto; height: 252px; width: 280px;';
     queueMicrotask(() => {
       const table = createTable<(typeof rows)[number]>({

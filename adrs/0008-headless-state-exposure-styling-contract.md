@@ -103,7 +103,7 @@ be removed once nothing depends on them.
 
 ### 4. The contract applied to the virtual list
 
-`packages/view/src/vlist-rows.ts` sets both attributes on each pooled `role="row"` element, next to
+`packages/view/src/virtual-list-rows.ts` sets both attributes on each pooled `role="row"` element, next to
 `aria-selected` and the two classes:
 
 ```ts

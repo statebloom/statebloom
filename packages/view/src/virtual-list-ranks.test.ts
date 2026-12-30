@@ -10,7 +10,7 @@ import {
   takeRanks,
   toggleRanks,
   toRanges,
-} from './vlist-ranks.js';
+} from './virtual-list-ranks.js';
 
 describe('a set of ranks as ranges', () => {
   it('holds what a Set does after any toggles, and no edge twice', () => {

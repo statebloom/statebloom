@@ -1,9 +1,9 @@
 // Which column a cell of a grid row belongs to, and which cells the page shows. A row may render only some
-// of its cells (vlist-columns.ts), so a cell's place in the row does not tell its column. A consumer may
+// of its cells (virtual-list-columns.ts), so a cell's place in the row does not tell its column. A consumer may
 // hide a column with CSS (`display: none` below a breakpoint, say); its cells stay in the DOM, and the
 // keyboard must pass over them.
 
-/** The place of the column of `cell`, a header or body cell, in `VListState.columns`. */
+/** The place of the column of `cell`, a header or body cell, in `VirtualListState.columns`. */
 export const columnOf = (cell: Element): number => Number(cell.getAttribute('aria-colindex')) - 1;
 
 /**

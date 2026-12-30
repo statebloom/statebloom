@@ -13,11 +13,22 @@
 // which this module does not import: an application that wants it hands it over (`provideRowGrowth`).
 import { ROW_GROWTH_SETUP, ROW_HEIGHT_LENGTH } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
-import type { WindowIdentity } from './vlist-identity.js';
-import { carryOffset, constantRows } from './vlist-layout.js';
-import { finishReorderAnimations, followViewport, placeHosts, syncCount } from './vlist-rows.js';
-import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { gridTag, isAtStart, type PoolEntry, stickHeader, type VListState } from './vlist-state.js';
+import type { WindowIdentity } from './virtual-list-identity.js';
+import { carryOffset, constantRows } from './virtual-list-layout.js';
+import {
+  finishReorderAnimations,
+  followViewport,
+  placeHosts,
+  syncCount,
+} from './virtual-list-rows.js';
+import { SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import {
+  gridTag,
+  isAtStart,
+  type PoolEntry,
+  stickHeader,
+  type VirtualListState,
+} from './virtual-list-state.js';
 
 /** What a list calls on the code that measures its rows, `mountRowGrowth` in growing-rows.ts. */
 export interface RowGrowth {
@@ -36,7 +47,7 @@ export interface RowGrowth {
   /** Render the rows in view in the next frame: a `ResizeObserver` must not change sizes it observes. */
   renderLater(): void;
 }
-type MountRowGrowth = <Row>(s: VListState<Row>, rowId: (row: Row) => string) => RowGrowth;
+type MountRowGrowth = <Row>(s: VirtualListState<Row>, rowId: (row: Row) => string) => RowGrowth;
 
 /** The most rows that can grow. */
 export const MAX_GROWING_ROWS = 1_000_000;
@@ -102,7 +113,7 @@ function reportGrowth(container: HTMLElement, problem: keyof typeof GROWTH_PROBL
   });
 }
 
-// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// As in virtual-list-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
 let lengthReport: typeof reportLength | undefined;
 let growthReport: typeof reportGrowth | undefined;
@@ -120,7 +131,7 @@ try {
 }
 
 /** The height of the header row, rounded up to a whole pixel, or null while it has no box. */
-function measureHeader<Row>({ container, header }: VListState<Row>): number | null {
+function measureHeader<Row>({ container, header }: VirtualListState<Row>): number | null {
   if (header.getClientRects().length === 0) return null;
   // The used value of `height`, without the border a theme may add and whatever transform is running.
   // A browser answers in pixels. A DOM without layout (happy-dom) does not, which says nothing about
@@ -134,7 +145,7 @@ function measureHeader<Row>({ container, header }: VListState<Row>): number | nu
 }
 
 /** Let the rows grow when `rowHeight` says so and the list can. Returns whether they do. */
-function growRows<Row>(s: VListState<Row>, rowHeight: number | string): boolean {
+function growRows<Row>(s: VirtualListState<Row>, rowHeight: number | string): boolean {
   if (rowHeight !== 'auto') return false;
   const { rowId } = s.options;
   if (mountGrowth === undefined) growthReport?.(s.container, 'module');
@@ -148,7 +159,7 @@ function growRows<Row>(s: VListState<Row>, rowHeight: number | string): boolean 
 }
 
 /** Write `length` on the header row. Returns the height of the rows, or null while it is unknown. */
-function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | null {
+function sizeHeader<Row>(s: VirtualListState<Row>, length: number | string): number | null {
   const { container, header } = s;
   // Rows that cannot grow; `growRows` has said why.
   const rowHeight = length === 'auto' ? FALLBACK_LENGTH : length;
@@ -171,20 +182,20 @@ function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | 
 }
 
 /** The header is `height` pixels high now. */
-export function setHeaderHeight<Row>(s: VListState<Row>, height: number): void {
+export function setHeaderHeight<Row>(s: VirtualListState<Row>, height: number): void {
   s.headerHeight = height;
   // The rows' offsets start below the header.
   s.layer.style.top = `${height}px`;
   stickHeader(s);
 }
 
-function applyHeight<Row>(s: VListState<Row>, height: number): void {
+function applyHeight<Row>(s: VirtualListState<Row>, height: number): void {
   s.layout = constantRows(height);
   setHeaderHeight(s, height);
 }
 
 /** Give a list that has no rows yet its row height. */
-export function mountRowHeight<Row>(s: VListState<Row>): void {
+export function mountRowHeight<Row>(s: VirtualListState<Row>): void {
   const { rowHeight } = s.options;
   if (!growRows(s, rowHeight)) applyHeight(s, sizeHeader(s, rowHeight) ?? UNMEASURED_ROW_HEIGHT);
 }
@@ -198,15 +209,15 @@ const isAtEnd = ({ clientHeight, scrollHeight, scrollTop }: HTMLElement): boolea
  * by now, but with the old rows: near the end, a header that shrank or a viewport that grew has pushed the
  * position back. The one seen last is then the user's.
  */
-function positionBefore<Row>(s: VListState<Row>): number {
+function positionBefore<Row>(s: VirtualListState<Row>): number {
   const seen = s.scroll.offset;
   const now = s.scroll.now();
   return s.rowsMeasured && isAtEnd(s.container) ? Math.max(now, seen) : now;
 }
 
 /** Go on rendering as many rows as now while a cell has focus or an open editor: see
- * {@link VListState.keptRows}. */
-export function keepRows<Row>(s: VListState<Row>): void {
+ * {@link VirtualListState.keptRows}. */
+export function keepRows<Row>(s: VirtualListState<Row>): void {
   const isShown = ({ pos }: PoolEntry<Row>): boolean => pos.peek() >= 0;
   s.keptRows =
     s.entered === null && s.editing.peek() === null
@@ -215,7 +226,7 @@ export function keepRows<Row>(s: VListState<Row>): void {
 }
 
 /** Lay the rendered rows out again in place, with `height` for every row. */
-function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): void {
+function layoutAgain<Row>(s: VirtualListState<Row>, height: number, offset: number): void {
   const before = s.layout;
   const start = isAtStart(s, offset);
   finishReorderAnimations(s); // a slide moves between offsets of the old height
@@ -228,7 +239,7 @@ function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): v
 }
 
 /** Change the row height of a list that shows rows. */
-export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string): void {
+export function setRowHeight<Row>(s: VirtualListState<Row>, rowHeight: number | string): void {
   const { growth } = s;
   if (growth && rowHeight === 'auto' && s.count <= MAX_GROWING_ROWS) return;
   const offset = positionBefore(s);
@@ -249,7 +260,7 @@ export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string
 /** Tell the code that measures rows of other rows or another count, or go on without it when they are too
  * many. */
 export function followGrowth<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   prev: WindowIdentity,
   next: WindowIdentity
 ): void {
@@ -259,7 +270,7 @@ export function followGrowth<Row>(
 
 /** After a report of the observer: whether the measured height changed, in which case the list has followed
  * it. */
-export function followRowHeight<Row>(s: VListState<Row>): boolean {
+export function followRowHeight<Row>(s: VirtualListState<Row>): boolean {
   if (!s.rowsMeasured) return false;
   const height = measureHeader(s);
   if (height === null || height === s.headerHeight) return false;
@@ -272,14 +283,14 @@ export function followRowHeight<Row>(s: VListState<Row>): boolean {
  * pushed the position back for the new height. It does so only at the end of the range, so no other scroll
  * measures.
  */
-export const followPushedPosition = <Row>(s: VListState<Row>): boolean =>
+export const followPushedPosition = <Row>(s: VirtualListState<Row>): boolean =>
   s.rowsMeasured && isAtEnd(s.container) && followRowHeight(s);
 
 /**
  * A web font loaded. Firefox leaves a length in `lh` as it was when the font is inherited, until the
  * element's own style changes, so the length is written once more.
  */
-export function remeasureRowHeight<Row>(s: VListState<Row>): void {
+export function remeasureRowHeight<Row>(s: VirtualListState<Row>): void {
   const { style } = s.header;
   const { height } = style;
   style.height = '';

@@ -31,7 +31,7 @@ import type { ProjectionDelta } from '@statebloom/boundaries';
 import { eventType } from './define-view.js';
 import type { FactoryOptions } from './element-declaration.js';
 import {
-  type Column,
+  type VirtualListColumn,
   type EditCommit,
   type SelectedRange,
   type VirtualList,
@@ -41,9 +41,9 @@ import {
   type VirtualListSnapshot,
 } from './virtual-list.js';
 import type { GridMessages } from './messages.js';
-import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
-import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { scrollPositionOf } from './vlist-scroll.js';
+import { type CellControl, focusControl, focusedIn, locateControl } from './virtual-list-cells.js';
+import { SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import { scrollPositionOf } from './virtual-list-scroll.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
  * the event `row-preview` reports. */
@@ -178,7 +178,7 @@ export const gridEvents = {
 };
 
 /** The options and callbacks of the factories `virtualList()` and `table()` that depend on the row. */
-export interface GridRowOptions<Row, ColumnType extends Column<Row>> {
+export interface GridRowOptions<Row, ColumnType extends VirtualListColumn<Row>> {
   readonly columns: ReadonlyArray<ColumnType>;
   readonly onCursorChange?: GridCallback<CursorChangeDetail<Row>>;
   readonly onEditCommit?: GridCallback<EditCommitDetail<Row>>;
@@ -194,14 +194,14 @@ export interface GridRowOptions<Row, ColumnType extends Column<Row>> {
 type GridCallback<Detail> = ((detail: Detail, event: CustomEvent<Detail>) => void) | undefined;
 
 /** The options object of a grid factory for rows of type `Row`. */
-export type GridFactoryOptions<D, Row, ColumnType extends Column<Row>> = GridRowOptions<
+export type GridFactoryOptions<D, Row, ColumnType extends VirtualListColumn<Row>> = GridRowOptions<
   Row,
   ColumnType
 > &
   Omit<FactoryOptions<D>, keyof GridRowOptions<Row, ColumnType>>;
 
 /** What {@link GridView} reads from its element. */
-export interface GridOptions<Row, ColumnType extends Column<Row>> {
+export interface GridOptions<Row, ColumnType extends VirtualListColumn<Row>> {
   readonly announce: ((rank: number, count: number) => string) | undefined;
   readonly columns: ReadonlyArray<ColumnType> | undefined;
   readonly count: number | undefined;
@@ -224,7 +224,10 @@ export interface GridOptions<Row, ColumnType extends Column<Row>> {
 }
 
 /** The options one update shows, with the required ones there. */
-interface Applied<Row, ColumnType extends Column<Row>> extends GridOptions<Row, ColumnType> {
+interface Applied<Row, ColumnType extends VirtualListColumn<Row>> extends GridOptions<
+  Row,
+  ColumnType
+> {
   readonly columns: ReadonlyArray<ColumnType>;
   readonly rowHeight: number | string;
   readonly rowId: (row: Row) => string;
@@ -239,7 +242,11 @@ export interface GridParts<Row> {
 }
 
 /** What an element gives its {@link GridView}. */
-export interface GridHost<Row, ColumnType extends Column<Row>, Parts extends GridParts<Row>> {
+export interface GridHost<
+  Row,
+  ColumnType extends VirtualListColumn<Row>,
+  Parts extends GridParts<Row>,
+> {
   /** Create the list or table on `options.container`. */
   create(options: VirtualListOptions<Row> & { readonly columns: ReadonlyArray<ColumnType> }): Parts;
   /** Fire the event `name` from the element. */
@@ -260,7 +267,7 @@ interface HeldControl {
 }
 
 /** The keys of the rendered columns, in order. */
-function columnKeys<Row, ColumnType extends Column<Row>>({
+function columnKeys<Row, ColumnType extends VirtualListColumn<Row>>({
   columns,
   multiselectable,
   selectionColumn,
@@ -270,7 +277,7 @@ function columnKeys<Row, ColumnType extends Column<Row>>({
 }
 
 /** Where the rows are in the result. */
-function windowOf<Row, ColumnType extends Column<Row>>({
+function windowOf<Row, ColumnType extends VirtualListColumn<Row>>({
   count,
   rows,
   start,
@@ -278,12 +285,12 @@ function windowOf<Row, ColumnType extends Column<Row>>({
   return { count: count ?? start + rows.length, rows: rows as Row[], start };
 }
 
-const resetTo = <Row, ColumnType extends Column<Row>>(
+const resetTo = <Row, ColumnType extends VirtualListColumn<Row>>(
   options: Applied<Row, ColumnType>
 ): ProjectionDelta<Row> => ({ result: windowOf(options), kind: 'reset' });
 
 /** The delta that takes the list from `before` to `next`, or `null` when they show the same. */
-function deltaBetween<Row, ColumnType extends Column<Row>>(
+function deltaBetween<Row, ColumnType extends VirtualListColumn<Row>>(
   before: Applied<Row, ColumnType>,
   next: Applied<Row, ColumnType>
 ): ProjectionDelta<Row> | null {
@@ -310,7 +317,11 @@ function deltaBetween<Row, ColumnType extends Column<Row>>(
 }
 
 /** The list or table of one element. See the file header. */
-export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridParts<Row>> {
+export class GridView<
+  Row,
+  ColumnType extends VirtualListColumn<Row>,
+  Parts extends GridParts<Row>,
+> {
   /** What the element renders: the `role="grid"`. */
   public readonly container: HTMLElement;
   readonly #host: GridHost<Row, ColumnType, Parts>;
@@ -415,8 +426,9 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       container.setAttribute('aria-label', label);
       if (next.testId === undefined) delete container.dataset['testid'];
       else container.dataset['testid'] = next.testId;
-      if (next.gridTemplateColumns === undefined) container.style.removeProperty('--vlist-cols');
-      else container.style.setProperty('--vlist-cols', next.gridTemplateColumns);
+      if (next.gridTemplateColumns === undefined)
+        container.style.removeProperty('--sb-virtual-list-columns');
+      else container.style.setProperty('--sb-virtual-list-columns', next.gridTemplateColumns);
       this.#replacesSelection = next.selection !== this.#selection;
       // A new list gets the rows its carried state belongs to first, so the state follows them.
       if (recreate && before !== null) parts.apply(resetTo(before));

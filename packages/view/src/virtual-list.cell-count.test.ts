@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { capture } from './diagnostics.js';
 import { defineTable, type TableElement } from './table-element.js';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
 }
 
-const columnsOf = (count: number): Column<Row>[] =>
+const columnsOf = (count: number): VirtualListColumn<Row>[] =>
   Array.from({ length: count }, (_, i) => ({ key: `c${i}`, cell: (r: Row) => r.id }));
 
 const rowsOf = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `${i}` }));
@@ -32,7 +32,7 @@ function mount(
   if (height !== undefined) container.style.height = `${height}px`;
   if (width !== undefined) {
     container.style.width = width;
-    container.style.setProperty('--vlist-cols', `repeat(${columns}, 120px)`);
+    container.style.setProperty('--sb-virtual-list-columns', `repeat(${columns}, 120px)`);
   }
   document.body.append(container);
   const list = createVirtualList<Row>({ container, rowHeight: 20, columns: columnsOf(columns) });

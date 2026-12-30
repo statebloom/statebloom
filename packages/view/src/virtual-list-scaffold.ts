@@ -3,7 +3,7 @@ import { html } from 'lit-html';
 // The package's own batching `render()` wrapper, not lit-html's raw export.
 import { render } from './render.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
-import type { Column } from './vlist-types.js';
+import type { VirtualListColumn } from './virtual-list-types.js';
 
 /** The key of the column `VirtualListOptions.selectionColumn` puts first, and the class of its cells. */
 export const SELECTION_COLUMN_KEY = 'sb-selection';
@@ -11,12 +11,12 @@ export const SELECTION_COLUMN_KEY = 'sb-selection';
 /**
  * The column layout every grid row (the header and each data row) carries inline, so the grid needs
  * no stylesheet to align its columns: each row is its own CSS grid whose tracks are the
- * container's `--vlist-cols` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
+ * container's `--sb-virtual-list-columns` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
  * is unset, and a row clips what does not fit its fixed height. A row is as wide as the container and
  * no narrower than its tracks, so columns with a fixed or minimum width make the grid scroll sideways.
  * The selection column has a track of its own before them: wide enough for a finger, growing with the
  * reader's font size, and never under the 24px of WCAG 2.5.8.
- * A stylesheet themes the rest (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky
+ * A stylesheet themes the rest (`[data-virtual-list]` rows/cells: colour, borders, gaps, padding, the sticky
  * header's background).
  */
 export function layoutGridRow(
@@ -27,8 +27,8 @@ export function layoutGridRow(
   row.style.setProperty(
     'grid-template-columns',
     columns[0]?.key === SELECTION_COLUMN_KEY
-      ? 'max(24px, 2.5rem) var(--vlist-cols, )'
-      : 'var(--vlist-cols, none)'
+      ? 'max(24px, 2.5rem) var(--sb-virtual-list-columns, )'
+      : 'var(--sb-virtual-list-columns, none)'
   );
   row.style.gridAutoFlow = 'column';
   row.style.gridAutoColumns = 'minmax(0, 1fr)';
@@ -39,7 +39,7 @@ export function layoutGridRow(
 }
 
 /** Set to `normal` on the container of a list whose rows grow (growing-rows.ts), so that text wraps. */
-export const WHITE_SPACE = '--vlist-white-space';
+export const WHITE_SPACE = '--sb-virtual-list-white-space';
 
 /**
  * Inline style of every header and body cell, applied with `styleProperties`: a track may shrink
@@ -57,7 +57,7 @@ export const CELL_STYLE: StyleProperties = {
 
 /** What `mountVirtualListScaffold` returns: the nodes it added to the container (header row, row
  * layer, `aria-live` region, spacer) and `unmount` to remove them. */
-export interface VListScaffold {
+export interface VirtualListScaffold {
   readonly header: HTMLElement;
   readonly layer: HTMLElement;
   readonly live: HTMLElement;
@@ -72,28 +72,28 @@ export interface VListScaffold {
  * real column identity. A `role="columnheader"` header row is built below: it lives outside
  * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so a row's offset has
  * no header term; only `layer`'s own `top` makes room for it. Both that offset and the header's height
- * are left to vlist-row-height.ts, which knows the row height.
+ * are left to virtual-list-row-height.ts, which knows the row height.
  *
  * Focus stays on the container and `aria-activedescendant` names what has focus inside it. The
  * selection model is row-granular (the cursor and the selection are row ranks or ids), so focus
  * is on a row by default. Left/Right move an active cell over the focused row's columns, so every
  * cell can be read, and `aria-activedescendant` then names that cell (it gets an id only while
  * active). Left from the first column puts focus back on the row, as the APG treegrid does for row
- * focus. Enter or F2 goes into the active cell: DOM focus moves to its control (vlist-cells.ts) or
+ * focus. Enter or F2 goes into the active cell: DOM focus moves to its control (virtual-list-cells.ts) or
  * its editor, and Escape brings it back to the container.
  */
 export function mountVirtualListScaffold<Row>(
   container: HTMLElement,
-  columns: ReadonlyArray<Column<Row>>,
+  columns: ReadonlyArray<VirtualListColumn<Row>>,
   selectable: boolean,
   label: string | undefined
-): VListScaffold {
+): VirtualListScaffold {
   // Snapshot everything about to be touched on the caller's element so dispose() can restore it:
   // this widget decorates the container in place rather than owning a private inner element, so a
   // shared container (e.g. one with a caller-managed header/footer sibling) must come back
   // byte-for-byte, including attributes/styles that never existed before mount.
   const priorContainerAttrs: Readonly<Record<string, string | null>> = {
-    'data-vlist': container.getAttribute('data-vlist'),
+    'data-virtual-list': container.getAttribute('data-virtual-list'),
     role: container.getAttribute('role'),
     'aria-multiselectable': container.getAttribute('aria-multiselectable'),
     'aria-colcount': container.getAttribute('aria-colcount'),
@@ -111,12 +111,12 @@ export function mountVirtualListScaffold<Row>(
   };
 
   // The styling seam for theme CSS (the column layout itself is inline). Theme CSS keys off
-  // `[data-vlist]`, never `[role='grid']`: other components that implement the WAI-ARIA APG grid
+  // `[data-virtual-list]`, never `[role='grid']`: other components that implement the WAI-ARIA APG grid
   // pattern (the StateBloom date picker's `<table role="grid">` calendar, the command palette) must
   // not inherit this widget's presentation. Per ADR-0008, ARIA is not a styling seam; `data-*` is.
   // Bare-presence attribute, snapshotted/restored like every other attribute this widget writes on
   // the caller's element.
-  container.setAttribute('data-vlist', '');
+  container.setAttribute('data-virtual-list', '');
   container.setAttribute('role', 'grid');
   if (label !== undefined) container.setAttribute('aria-label', label);
   if (selectable) container.setAttribute('aria-multiselectable', 'true');

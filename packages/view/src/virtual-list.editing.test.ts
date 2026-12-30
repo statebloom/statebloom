@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -16,7 +16,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'title', cell: (r) => r.title },
   {
     key: 'status',
@@ -209,7 +209,7 @@ describe('VirtualList — inline cell editing (a11y)', () => {
   });
 
   it('beginEdit is a no-op when the focused row has no editable column', () => {
-    const readOnly: Column<Row>[] = [{ key: 'title', cell: (r) => r.title }];
+    const readOnly: VirtualListColumn<Row>[] = [{ key: 'title', cell: (r) => r.title }];
     const list = mount({ columns: readOnly });
     list.apply(reset(0, mkRows(0, 3), 3));
     list.beginEdit();

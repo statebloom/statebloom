@@ -1,5 +1,5 @@
 // Property-based generalization of keyed-map.test.ts's fixed-fixture coverage,
-// following `vlist-identity.property.test.ts`'s and `signals.property.test.ts`'s conventions:
+// following `virtual-list-identity.property.test.ts`'s and `signals.property.test.ts`'s conventions:
 // `fast-check` via a default import, and `numRuns` bounded per property with the reason inline.
 //
 // The reference model is deliberately naive: a plain array, rebuilt from scratch on every step via
@@ -17,7 +17,7 @@ interface Item {
   readonly value: number;
 }
 
-// Small closed universe of ids, matching vlist-identity.property.test.ts's convention — small enough
+// Small closed universe of ids, matching virtual-list-identity.property.test.ts's convention — small enough
 // that inserts/removes/reorders collide and interact often, large enough to be interesting.
 const POOL = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 

@@ -1229,7 +1229,7 @@ table.rowLabel = (row) => row.title;
 - The boxes are not Tab stops. Space toggles the cursor row as before, and Arrow Up from the first row
   goes to the box in the header.
 - The whole cell is the label of its box, at least 24 px wide and as high as the row. Give rows a height
-  of 24 px or more. The column is 2.5rem wide; `gridTemplateColumns` and `--vlist-cols` leave it out.
+  of 24 px or more. The column is 2.5rem wide; `gridTemplateColumns` and `--sb-virtual-list-columns` leave it out.
   Its cells have the class `.sb-selection`.
 
 Development builds report a missing `multiselectable` or `rowLabel`
@@ -1308,7 +1308,7 @@ open an editor in it. When the column that has focus becomes hidden, focus moves
 column, or to the row when none is left; an open editor commits its value. Hide the header cell and
 the body cells of a column together: both carry the class `.cell` and the column's key.
 
-A control that a `Column.cell` renders (a button, link or field, or a custom element with a `tabindex`
+A control that a `VirtualListColumn.cell` renders (a button, link or field, or a custom element with a `tabindex`
 or an open shadow root that holds one) is not a Tab stop of its own: the grid sets `tabindex="-1"` on
 it and restores its own `tabindex` while focus is in that cell. Enter or F2 goes to the first control.
 Keys then belong to the control, except Escape and F2, which come back to the grid. An Escape that the
@@ -1676,12 +1676,12 @@ is so in a grid of any length. Give the user a search field that filters the row
 ## Grid column layout needs no stylesheet
 
 `createVirtualList` (and so `createTable`) lays out its own columns with inline styles: the header
-and every data row is a CSS grid whose tracks are the container's `--vlist-cols` custom property
+and every data row is a CSS grid whose tracks are the container's `--sb-virtual-list-columns` custom property
 (`createTable`'s `gridTemplateColumns` sets it), or equal-width columns when it is unset, and each
 row clips to its `rowHeight`.
 
 Columns share the width of the grid, so they get narrower with it. To give them a minimum width, set
-`gridTemplateColumns` (on a `createVirtualList` container, `--vlist-cols`) with `minmax()` or a fixed
+`gridTemplateColumns` (on a `createVirtualList` container, `--sb-virtual-list-columns`) with `minmax()` or a fixed
 length:
 
 ```ts
@@ -1706,7 +1706,7 @@ slow, and development builds warn about it once
 ([SB408](https://docs.statebloom.dev/diagnostics/#too-many-cells)).
 
 These styles are written through the CSSOM, so they apply under a strict `style-src` CSP.
-Everything else is theme: style it under the container's `[data-vlist]` attribute (gaps, padding,
+Everything else is theme: style it under the container's `[data-virtual-list]` attribute (gaps, padding,
 borders, the sticky header's background, `[data-selected]`/`[data-cursor]` rows). Inline styles win
 over a stylesheet, so the layout properties themselves are not a theming hook.
 
@@ -1766,7 +1766,7 @@ system color `Canvas` on a page without the tokens of `@statebloom/ui`. For rows
 token on them, in each state that changes it:
 
 ```css
-[data-vlist] [data-selected] {
+[data-virtual-list] [data-selected] {
   --sb-surface: var(--sb-accent-soft);
   background: var(--sb-surface);
 }
@@ -1775,7 +1775,7 @@ token on them, in each state that changes it:
 A pinned cell also covers an `outline` of its row. Draw the mark of the cursor row above the cells instead:
 
 ```css
-[data-vlist] [data-cursor]::after {
+[data-virtual-list] [data-cursor]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1812,7 +1812,7 @@ integrate a virtualizer. StateBloom's table primitives sit above the row model.
 | Sortable `role="columnheader"` + `aria-sort`, reached by the grid's keys   | StateBloom `createTable` (`src/table.ts`)               |
 | `data-filtered` header reflection, `caption` → grid accessible name        | StateBloom `createTable`                                |
 | Virtualized `role="grid"`, roving keyboard nav, row selection, live region | StateBloom `createVirtualList` (via `TableHandle.list`) |
-| Column alignment across header and body (`--vlist-cols`)                   | StateBloom `createTable`'s `gridTemplateColumns`        |
+| Column alignment across header and body (`--sb-virtual-list-columns`)      | StateBloom `createTable`'s `gridTemplateColumns`        |
 
 ### How the two meet
 

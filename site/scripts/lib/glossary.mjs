@@ -67,6 +67,14 @@ export const GLOSSARY = [
     see: { title: 'Signals: several fields with `fromObject`', path: '/signals/#from-object' },
   },
   {
+    id: 'grid',
+    term: 'grid',
+    definition:
+      "The layer the virtual list and the table share, and the ARIA role (`grid`) both have. `GridKeymap` and `GridMessages` belong to it; it is not an element.",
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
+  },
+
+  {
     id: 'intent',
     term: 'intent',
     definition:
@@ -130,11 +138,26 @@ export const GLOSSARY = [
     see: { title: 'Defining components: attributes and properties', path: '/defining-components/#inputs' },
   },
   {
+    id: 'table',
+    term: '`table`',
+    definition:
+      '`sb-table`, the element with a row per record, sortable headers and query-driven rows, built on the virtual list. `createTable` is its imperative form.',
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
+  },
+
+  {
     id: 'signal',
     term: 'signal',
     definition:
       'A writable reactive cell. `signal(initial)` returns a function: calling it reads the value, and `.set(next)` writes it. A `computed`, `effect` or template that read the signal runs again when it changes.',
     see: { title: 'Signals', path: '/signals/#signals' },
+  },
+  {
+    id: 'virtual-list',
+    term: 'virtual list',
+    definition:
+      '`sb-virtual-list`, the element that renders only the rows in view of a long list. `virtualList()` places it in a template and `createVirtualList` mounts it on a container.',
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
   },
 ];
 

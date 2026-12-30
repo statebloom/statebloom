@@ -6,7 +6,7 @@ import {
   computeVisibleRange,
   constantRows,
   UNMEASURED_VIEWPORT_ROWS,
-} from './vlist-layout.js';
+} from './virtual-list-layout.js';
 
 describe('computeVisibleRange', () => {
   it('computes start/end under a sticky header from scrollTop/viewportHeight/rowHeight/overscan', () => {

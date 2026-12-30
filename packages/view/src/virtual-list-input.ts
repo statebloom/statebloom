@@ -4,18 +4,18 @@ import { LATENCY_BUDGET_EXCEEDED } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { type BudgetOptions, type BudgetReport, measureBudget } from './latency-budget.js';
 import { resolveTextDirection } from './text-direction.js';
-import { enterCell, releaseCell } from './vlist-cells.js';
+import { enterCell, releaseCell } from './virtual-list-cells.js';
 import {
   beginEdit,
   leaveHiddenColumn,
   moveActiveColumn,
   moveToEndColumn,
   setActiveColumn,
-} from './vlist-editing.js';
-import { isSelectionEmpty } from './vlist-identity.js';
-import { keymapAction, pressPreview } from './vlist-keymap.js';
-import { clamp } from './vlist-layout.js';
-import { followViewport, scrollTo } from './vlist-rows.js';
+} from './virtual-list-editing.js';
+import { isSelectionEmpty } from './virtual-list-identity.js';
+import { keymapAction, pressPreview } from './virtual-list-keymap.js';
+import { clamp } from './virtual-list-layout.js';
+import { followViewport, scrollTo } from './virtual-list-rows.js';
 import {
   clearSelection,
   extendSelection,
@@ -25,8 +25,8 @@ import {
   selectRange,
   toggleSelection,
   toggleSelectionFromPointer,
-} from './vlist-selection.js';
-import { columnOf } from './vlist-shown.js';
+} from './virtual-list-selection.js';
+import { columnOf } from './virtual-list-shown.js';
 import {
   announce,
   coveredHeight,
@@ -34,8 +34,8 @@ import {
   rowAt,
   scrollIntoView,
   viewportHeight,
-  type VListState,
-} from './vlist-state.js';
+  type VirtualListState,
+} from './virtual-list-state.js';
 
 /** The lists whose key-press overrun has been reported (see {@link reportKeypressOverrun}). */
 const overrunReported = new WeakSet<object>();
@@ -80,7 +80,7 @@ try {
   keypressReport = reportKeypressOverrun;
 }
 
-/** What a press belongs to instead of its row: the controls a cell may render (`Column.cell` returns
+/** What a press belongs to instead of its row: the controls a cell may render (`VirtualListColumn.cell` returns
  * any lit-html result) and the grid's own inline `<select>` editor. `[tabindex]` covers custom
  * controls, including those the grid took out of the Tab order. */
 const ROW_CONTROL =
@@ -123,7 +123,7 @@ function fromRowControl(e: KeyboardEvent): boolean {
 }
 
 /** Whether Escape will close an open popover, which the browser does after the key handlers ran. */
-function escapeClosesPopover<Row>(s: VListState<Row>): boolean {
+function escapeClosesPopover<Row>(s: VirtualListState<Row>): boolean {
   const root = s.container.getRootNode() as Document | ShadowRoot;
   return [...root.querySelectorAll(':popover-open')].some(
     (popover) => popover.getAttribute('popover') !== 'manual' && !popover.contains(s.container)
@@ -135,7 +135,7 @@ function escapeClosesPopover<Row>(s: VListState<Row>): boolean {
  * them, give focus back to the grid with that cell active. The cursor then moves there (it is
  * elsewhere when a click focused the control) without changing the selection.
  */
-function handleCellKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
+function handleCellKey<Row>(s: VirtualListState<Row>, e: KeyboardEvent): void {
   const cell = s.entered;
   const host = cell?.parentElement;
   if (!cell || !host || (e.key !== 'Escape' && e.key !== 'F2')) return;
@@ -169,12 +169,12 @@ const GRID_CHORD_KEYS: Readonly<Record<string, true>> = {
  * Focus entering the grid names the cursor row (or its active cell) and announces it, so a screen
  * reader hears where it is before the first arrow key.
  */
-export function handleFocus<Row>(s: VListState<Row>, e: FocusEvent): void {
+export function handleFocus<Row>(s: VirtualListState<Row>, e: FocusEvent): void {
   if (e.target !== s.container || s.count === 0) return;
   announce(s, s.selected.peek());
 }
 
-export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
+export function handleKeydown<Row>(s: VirtualListState<Row>, e: KeyboardEvent): void {
   // A handler before this one (a cell control, or the application) already took the key.
   if (e.defaultPrevented) return;
   // The resize observer (virtual-list.ts) does this as soon as a header cell is hidden; this covers a
@@ -187,7 +187,7 @@ export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   // A keymap can bind letters, so it takes no key from any other element in the container (a search
   // field beside the rows), nor one an input method is composing with (keyCode 229 in Safari).
   if (s.options.keymap && (e.target !== s.container || e.isComposing || e.keyCode === 229)) return;
-  // Keys on a header control (the sort button, or anything a consumer puts in `Column.header`)
+  // Keys on a header control (the sort button, or anything a consumer puts in `VirtualListColumn.header`)
   // stay with it; they are not row gestures.
   if ((e.target as Element | null)?.closest?.('[role="columnheader"]')) return;
   // While a cell editor is open it owns all keys (commit/cancel live on the <select>); the grid
@@ -210,7 +210,7 @@ export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
  * Runs the opt-in keymap for a key the grid owns. Returns true when the built-in key map must not
  * see the key: the keymap took it, or it leaves the key to the browser (a Space it reassigned).
  */
-function runKeymapKey<Row>(s: VListState<Row>, e: KeyboardEvent): boolean {
+function runKeymapKey<Row>(s: VirtualListState<Row>, e: KeyboardEvent): boolean {
   const { keymap } = s.options;
   if (!keymap) return false;
   // Repeats of the held preview key are its own whatever the modifiers: Shift may change mid-hold.
@@ -249,7 +249,7 @@ function isSelectionKey(e: KeyboardEvent): boolean {
  * between, or null when the row fits the grid. A header that scrolls away is read with the first row: no other
  * key gets to one that cannot be operated.
  */
-function readingOf<Row>(s: VListState<Row>): readonly [start: number, end: number] | null {
+function readingOf<Row>(s: VirtualListState<Row>): readonly [start: number, end: number] | null {
   const height = viewportHeight(s);
   const rank = s.selected.peek();
   const withHeader = rank === 0 && !s.headerSticks;
@@ -263,7 +263,7 @@ function readingOf<Row>(s: VListState<Row>): readonly [start: number, end: numbe
  * Returns whether it did, or whether there is no row to move on to. A page repeats the last lines of the one
  * before, because a line that the edge cut is whole only there.
  */
-function readOn<Row>(s: VListState<Row>, down: boolean): boolean {
+function readOn<Row>(s: VirtualListState<Row>, down: boolean): boolean {
   const offset = s.scroll.now();
   const rank = s.selected.peek();
   // The height of a row that grows is known once it is rendered.
@@ -283,7 +283,7 @@ function readOn<Row>(s: VListState<Row>, down: boolean): boolean {
 }
 
 /** The grid's own key map, for a key {@link handleKeydown} decided the grid owns. */
-function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
+function runGridKey<Row>(s: VirtualListState<Row>, e: KeyboardEvent): void {
   if (runKeymapKey(s, e) || (!s.selectable && isSelectionKey(e))) return;
   const modifier = e.ctrlKey || e.metaKey;
   // F2 begins editing the active cell, or the focused row's first editable cell (the
@@ -430,7 +430,7 @@ type PressModifiers = Pick<PointerEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
 /** The rank of the data row a `pointerdown` or `click` is for, or null when it is not on a row or
  * belongs to a control in a cell. */
-function targetRank<Row>(s: VListState<Row>, e: Event): number | null {
+function targetRank<Row>(s: VirtualListState<Row>, e: Event): number | null {
   // A press on a cell's control or the open inline editor belongs to that control.
   if (pressesRowControl(e)) return null;
   // A click must land on an actual pooled data row host to select/activate. `[data-rowindex]`
@@ -448,7 +448,7 @@ function targetRank<Row>(s: VListState<Row>, e: Event): number | null {
 }
 
 /** Selects (and, for a plain press, activates) `rank` as a pointer press with `mods` held. */
-function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): void {
+function pressRow<Row>(s: VirtualListState<Row>, rank: number, mods: PressModifiers): void {
   // The window may have shrunk since the rank was read (a tap reads it at down time).
   if (rank < 0 || rank >= s.count) return;
   if (!s.selectable && (mods.ctrlKey || mods.metaKey || mods.shiftKey)) return;
@@ -469,7 +469,7 @@ function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): 
 /** The editable cell `target` sits in: its row's rank and its column's key, or null when the
  * target is not inside a row, or the cell is not editable. */
 function editableCellAt<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   target: EventTarget | null
 ): { readonly key: string; readonly rank: number } | null {
   let cell = target as Element | null;
@@ -487,7 +487,7 @@ function editableCellAt<Row>(
  * `pointerup` already moved the cursor to the row, and this makes the cell the active one and edits
  * it. A click with a modifier, or on the open editor or another control in a cell, is not this gesture.
  */
-export function handleDoubleClick<Row>(s: VListState<Row>, e: MouseEvent): void {
+export function handleDoubleClick<Row>(s: VirtualListState<Row>, e: MouseEvent): void {
   if (e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (s.editing.peek() !== null || pressesRowControl(e)) return;
   const hit = editableCellAt(s, e.target);
@@ -502,7 +502,7 @@ export function handleDoubleClick<Row>(s: VListState<Row>, e: MouseEvent): void 
  * is hit-tested because Gecko targets the release of a text-selection drag at the pressed row; a
  * synthetic event with no coordinates has only its target.
  */
-function releasedRank<Row>(s: VListState<Row>, e: PointerEvent): number | null {
+function releasedRank<Row>(s: VirtualListState<Row>, e: PointerEvent): number | null {
   const root = s.container.getRootNode() as Document | ShadowRoot;
   const hit =
     e.clientX || e.clientY ? root.elementFromPoint(e.clientX, e.clientY) : e.composedPath()[0];
@@ -514,7 +514,11 @@ function releasedRank<Row>(s: VListState<Row>, e: PointerEvent): number | null {
 
 /** Whether `rank` still holds what was pressed: by id with `rowId`, else by its place. Without data at
  * `rank` there is no row on the screen to act on. */
-function isPressedRow<Row>(s: VListState<Row>, press: PendingPress<Row>, rank: number): boolean {
+function isPressedRow<Row>(
+  s: VirtualListState<Row>,
+  press: PendingPress<Row>,
+  rank: number
+): boolean {
   const { rowId } = s.options;
   const row = rowAt(s, rank);
   if (row === null) return false;
@@ -529,7 +533,10 @@ function isPressedRow<Row>(s: VListState<Row>, press: PendingPress<Row>, rank: n
  * not a tap. Either way the row must still be there ({@link isPressedRow}). The
  * `pointermove`/`pointerup`/`pointercancel` listeners exist only while a press is pending.
  */
-export function createPointerInput<Row>(s: VListState<Row>, container: HTMLElement): PointerInput {
+export function createPointerInput<Row>(
+  s: VirtualListState<Row>,
+  container: HTMLElement
+): PointerInput {
   const doc = container.ownerDocument;
   let pending: PendingPress<Row> | null = null;
 

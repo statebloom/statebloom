@@ -1,6 +1,6 @@
 // The model of rows that grow must answer as a plain list of heights would, whatever was measured.
 import { describe, expect, it } from 'vitest';
-import { growingRows } from './vlist-growing-model.js';
+import { growingRows } from './virtual-list-growing-model.js';
 
 /** The same answers from an array, one row at a time. */
 function plain(heights: ReadonlyArray<number | null>, estimate: number) {

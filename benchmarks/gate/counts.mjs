@@ -264,7 +264,7 @@ const unkeyed = replaceImport(
 const rebuiltPool = {
   name: 'planted',
   setup(build) {
-    build.onLoad({ filter: /[\\/]view[\\/]dist[\\/]vlist-rows\.js$/ }, ({ path }) => {
+    build.onLoad({ filter: /[\\/]view[\\/]dist[\\/]virtual-list-rows\.js$/ }, ({ path }) => {
       const source = readFileSync(path, 'utf8');
       const anchor = 'const grows = s.pool.length < end - start;';
       if (!source.includes(anchor)) throw new Error(`${path} no longer has "${anchor}"`);

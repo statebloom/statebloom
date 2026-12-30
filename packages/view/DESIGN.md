@@ -475,7 +475,7 @@ The selector reads only `dir="rtl"` and `dir="ltr"` attributes, two levels deep:
 `virtual-list.ts` does not use `keyedMap`: its pool keys identify slots (window positions) independently
 of row identity, and `renderWindow()` writes a recycled slot's `data`/`pos` signals by index.
 
-`vlist-identity.ts` is rank-to-id remapping across a window delta for the roving cursor, range anchor,
+`virtual-list-identity.ts` is rank-to-id remapping across a window delta for the roving cursor, range anchor,
 selection set and open editor. It holds no signals, owns no per-key state, and answers a different
 question ("what rank does this id now sit at") from this module ("what is the current live value for
 this id"). There is no identity logic to share.
@@ -1034,7 +1034,7 @@ because the key up would go to another element.
 read it from `keymap` and `onSelectionChange`, so adding a listener changed the keys of the grid, and an
 element, whose listeners it cannot see, could not follow it.
 
-## vlist-header.ts, vlist-selection-column.ts
+## virtual-list-header.ts, virtual-list-selection-column.ts
 
 The list has the keys of the header row, for `createTable` too, since the header of a list can hold a
 checkbox. Each header that can be operated is registered with what a press does, and one set of keys
@@ -1053,7 +1053,7 @@ left the result unseen.
 The column has its own track in the row's inline `grid-template-columns`, so the widths an application
 gives do not change when it switches the column on.
 
-## vlist-columns.ts
+## virtual-list-columns.ts
 
 The header renders every cell, also when the rows do not. It renders once, and its cells then say where each
 column is, how wide, and whether CSS hides it, in both text directions, with gaps and with any track the
@@ -1071,7 +1071,7 @@ its own active, edited and focused cell.
 The columns that every row renders are one signal. A scroll that brings no other column into view changes
 nothing, and a new row renders its own cells alone.
 
-A pinned column (`Column.pinned`) sticks with `position: sticky`, so the browser moves it in step with the scroll,
+A pinned column (`VirtualListColumn.pinned`) sticks with `position: sticky`, so the browser moves it in step with the scroll,
 in the header and in rows that a transform places. Only the pinned columns that are declared first stick. The
 list could move the others, but then the order on the screen would no longer be that of `aria-colindex`, the
 keys and the application's own list. So a late one is reported (SB413) and left in its place.
@@ -1094,7 +1094,7 @@ would scroll to get it out.
 The limit of half of the grid is the owner's choice (#662). It is compared with the width of the grid and not
 with that of the page, so zoom, a narrow window and a narrow panel need no rule of their own.
 
-## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
+## virtual-list-layout.ts, virtual-list-row-height.ts, virtual-list-scroll.ts
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
 row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
@@ -1187,7 +1187,7 @@ allowed; this entry has the cases that are easy to get wrong.
 - **`shortcutAria()` returns `undefined` for a sequence.** A space in `aria-keyshortcuts` separates two
   shortcuts.
 
-## growing-rows.ts, vlist-growing-model.ts
+## growing-rows.ts, virtual-list-growing-model.ts
 
 `rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with
 `enableGrowingRows()`. Few grids use it, and a no-build page fetches every module of the entry it imports, so

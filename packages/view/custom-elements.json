@@ -2856,7 +2856,7 @@
               "kind": "field",
               "name": "columns",
               "type": {
-                "text": "ReadonlyArray<Column<never>> | undefined"
+                "text": "ReadonlyArray<VirtualListColumn<never>> | undefined"
               },
               "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
             },

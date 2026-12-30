@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { enableGrowingRows } from './growing-rows.js';
-import { type Column, createVirtualList, type VirtualList } from './virtual-list.js';
+import { type VirtualListColumn, createVirtualList, type VirtualList } from './virtual-list.js';
 
 interface Task {
   readonly id: string;
@@ -15,8 +15,8 @@ interface Task {
 const task = (id: number, title = `Task ${id}`): Task => ({ id: `t${id}`, status: 'open', title });
 const rowId = (row: Task): string => row.id;
 const TASKS = Array.from({ length: 200 }, (_, i) => task(i));
-const title: Column<Task> = { cell: (row) => row.title, header: 'Task', key: 'title' };
-const status: Column<Task> = {
+const title: VirtualListColumn<Task> = { cell: (row) => row.title, header: 'Task', key: 'title' };
+const status: VirtualListColumn<Task> = {
   cell: (row) => row.status,
   edit: {
     options: [
@@ -188,7 +188,7 @@ describe('under the same rows, after a scroll by less than a row, the list still
       key: `c${i}`,
     }));
     mount({ columns });
-    container.style.setProperty('--vlist-cols', 'repeat(20, 100px)');
+    container.style.setProperty('--sb-virtual-list-columns', 'repeat(20, 100px)');
     await frames();
     await scrollTo(6);
     expect(rowOf(3).querySelector('.c12')).toBeNull();

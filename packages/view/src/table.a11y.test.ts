@@ -419,12 +419,12 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
     expect(bodyCells.length).toBe(headerCells.length);
   });
 
-  it('sets --vlist-cols on the container so header + body columns align', () => {
+  it('sets --sb-virtual-list-columns on the container so header + body columns align', () => {
     mount({ gridTemplateColumns: '2fr 1fr 1fr' });
-    expect(container.style.getPropertyValue('--vlist-cols')).toBe('2fr 1fr 1fr');
+    expect(container.style.getPropertyValue('--sb-virtual-list-columns')).toBe('2fr 1fr 1fr');
   });
 
-  it('lays out header and body rows as grids on --vlist-cols with no stylesheet loaded', () => {
+  it('lays out header and body rows as grids on --sb-virtual-list-columns with no stylesheet loaded', () => {
     const sheets = (): number => document.querySelectorAll('style, link[rel="stylesheet"]').length;
     // Browser mode's own page carries a `<style>`; the grid must add none.
     const harnessSheets = sheets();
@@ -436,7 +436,7 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
       const style = getComputedStyle(row);
       expect(style.display).toBe('grid');
       // The declaration as written; a computed value would be the resolved track widths.
-      expect(row.style.gridTemplateColumns).toBe('var(--vlist-cols, none)');
+      expect(row.style.gridTemplateColumns).toBe('var(--sb-virtual-list-columns, none)');
       expect(style.overflow).toBe('clip'); // a cell's long text never spills onto the next row
       for (const cell of row.querySelectorAll<HTMLElement>('.cell')) {
         expect(getComputedStyle(cell).maxHeight).toBe('100%');

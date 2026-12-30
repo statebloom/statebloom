@@ -1,4 +1,4 @@
-// The per-instance state one `createVirtualList` call shares across its `vlist-*` modules. Every
+// The per-instance state one `createVirtualList` call shares across its `virtual-list-*` modules. Every
 // module function takes this object first.
 import { type CatalogSource, type GridMessages, messageSource } from './messages.js';
 import { type Dispose, type Signal, untrack } from './signals.js';
@@ -7,15 +7,19 @@ import {
   computeVisibleRange,
   type RowModel,
   type VisibleRange,
-} from './vlist-layout.js';
-import type { ColumnEdges, ColumnView } from './vlist-columns.js';
-import type { HeaderRow } from './vlist-header.js';
-import type { RowGrowth } from './vlist-row-height.js';
-import type { ScrollPosition } from './vlist-scroll.js';
-import type { SelectionModel } from './vlist-identity.js';
-import type { SelectionColumn } from './vlist-selection-column.js';
-import { columnOf } from './vlist-shown.js';
-import type { Column, VirtualListOptions, VirtualListSnapshot } from './vlist-types.js';
+} from './virtual-list-layout.js';
+import type { ColumnEdges, ColumnView } from './virtual-list-columns.js';
+import type { HeaderRow } from './virtual-list-header.js';
+import type { RowGrowth } from './virtual-list-row-height.js';
+import type { ScrollPosition } from './virtual-list-scroll.js';
+import type { SelectionModel } from './virtual-list-identity.js';
+import type { SelectionColumn } from './virtual-list-selection-column.js';
+import { columnOf } from './virtual-list-shown.js';
+import type {
+  VirtualListColumn,
+  VirtualListOptions,
+  VirtualListSnapshot,
+} from './virtual-list-types.js';
 import type { WindowState } from './window-state.js';
 
 /** One recycled row host and the signals its render effect reads. */
@@ -45,7 +49,7 @@ export interface PreviewPress {
   held: boolean;
 }
 
-export interface VListState<Row> {
+export interface VirtualListState<Row> {
   /**
    * The key of the cursor row's active cell, or null while the row itself has focus. Left/Right move
    * it over the columns, and back from the first column returns to the row.
@@ -55,20 +59,20 @@ export interface VListState<Row> {
   anchor: number;
   /** What the hosts were last bound to: a range of ranks and the `rows` it was cut from. Null before the
    * first. */
-  bound: (VisibleRange & { readonly rows: VListState<Row>['rows'] }) | null;
-  /** Watches the rendered cells for controls to keep out of the Tab order (vlist-cells.ts). */
+  bound: (VisibleRange & { readonly rows: VirtualListState<Row>['rows'] }) | null;
+  /** Watches the rendered cells for controls to keep out of the Tab order (virtual-list-cells.ts). */
   readonly cellObserver: MutationObserver;
   /** Where the columns are: null while they fit the grid, undefined until they are first measured. */
   columnEdges: ColumnEdges | null | undefined;
   /** All columns: the selection column, when there is one, and those of the options. */
-  readonly columns: ReadonlyArray<Column<Row>>;
-  /** The columns every row renders (vlist-columns.ts). */
+  readonly columns: ReadonlyArray<VirtualListColumn<Row>>;
+  /** The columns every row renders (virtual-list-columns.ts). */
   readonly columnView: Signal<ColumnView>;
   readonly container: HTMLElement;
   count: number;
   /**
    * Whether an empty explicit selection lets `aria-selected` fall back to the roving cursor (the
-   * single-select parity rule in vlist-rows.ts). False only after a delta removed every member of a
+   * single-select parity rule in virtual-list-rows.ts). False only after a delta removed every member of a
    * non-empty explicit selection (the cursor then sits on a neighbour the user never picked), until
    * the next selection gesture. Not read when {@link keepsSelection} is set.
    */
@@ -83,7 +87,7 @@ export interface VListState<Row> {
   /** The cell under inline edit, or null. A signal so the owning row's effect re-renders the
    * read view into a <select> editor (and back) without disturbing any other row. */
   readonly editing: Signal<EditingCell | null>;
-  /** The cell whose own control has focus, or null (vlist-cells.ts). Not the open editor's cell. */
+  /** The cell whose own control has focus, or null (virtual-list-cells.ts). Not the open editor's cell. */
   entered: HTMLElement | null;
   /** What measures the rows, or null while they have one height (growing-rows.ts). */
   growth: RowGrowth | null;
@@ -91,7 +95,7 @@ export interface VListState<Row> {
   readonly header: HTMLElement;
   /** The height of the header, below which the rows begin. */
   headerHeight: number;
-  /** The headers that can be operated, or null while there is none (vlist-header.ts). */
+  /** The headers that can be operated, or null while there is none (virtual-list-header.ts). */
   headerRow: HeaderRow | null;
   /** Whether the header stays in view. One that would take more than half of the grid scrolls away above the
    * first row (see {@link stickHeader}). */
@@ -111,7 +115,7 @@ export interface VListState<Row> {
   lastWindow: VisibleRange | null;
   /** The recycled data-row pool's parent. */
   readonly layer: HTMLElement;
-  /** Where the rows are. Replaced as a whole when their height changes (vlist-row-height.ts). */
+  /** Where the rows are. Replaced as a whole when their height changes (virtual-list-row-height.ts). */
   layout: RowModel;
   /** The visually-hidden `aria-live` announcer (a sibling of the grid). */
   readonly live: HTMLElement;
@@ -124,10 +128,10 @@ export interface VListState<Row> {
   namesCursor: boolean;
   readonly options: VirtualListOptions<Row>;
   readonly overscan: number;
-  /** How many columns, from the first, stick to the start edge when there is room (vlist-columns.ts). */
+  /** How many columns, from the first, stick to the start edge when there is room (virtual-list-columns.ts). */
   readonly pinnable: number;
   readonly pool: PoolEntry<Row>[];
-  /** What the open preview shows, or null while none is open (see vlist-keymap.ts). */
+  /** What the open preview shows, or null while none is open (see virtual-list-keymap.ts). */
   preview: PreviewedRow<Row> | null;
   previewPress: PreviewPress | null;
   /** The window as the deltas made it. A count below it leaves its rows here, so that a count that comes back
@@ -148,7 +152,7 @@ export interface VListState<Row> {
   rows: ReadonlyArray<Row | null>;
   /** Whether the header row carries a CSS length that every row's height is measured from. */
   rowsMeasured: boolean;
-  /** How far the rows are scrolled, and where they are drawn for it (vlist-scroll.ts). */
+  /** How far the rows are scrolled, and where they are drawn for it (virtual-list-scroll.ts). */
   readonly scroll: ScrollPosition;
   /** `VirtualListOptions.multiselectable`: without it the grid takes no selection gesture. */
   readonly selectable: boolean;
@@ -161,7 +165,7 @@ export interface VListState<Row> {
    * rank, and the ranks move only under explicit user gestures.
    */
   readonly selection: Signal<SelectionModel>;
-  /** The checkboxes, or null in a grid without them (vlist-selection-column.ts). */
+  /** The checkboxes, or null in a grid without them (virtual-list-selection-column.ts). */
   selectionColumn: SelectionColumn<Row> | null;
   windowStart: number;
 }
@@ -182,7 +186,7 @@ export function gridTag(container: HTMLElement): string {
 }
 
 /** The row data backing a rank, if it is in the current window (else null). */
-export function rowAt<Row>(s: VListState<Row>, rank: number): Row | null {
+export function rowAt<Row>(s: VirtualListState<Row>, rank: number): Row | null {
   return s.rows[rank - s.windowStart] ?? null;
 }
 
@@ -190,13 +194,13 @@ export function rowAt<Row>(s: VListState<Row>, rank: number): Row | null {
  * Whether `rank` has a shown row host. The list renders only the viewport's slice of a large data
  * window, so a rank can be in the window (`rowAt` non-null) without being rendered.
  */
-export function isRendered<Row>(s: VListState<Row>, rank: number): boolean {
+export function isRendered<Row>(s: VirtualListState<Row>, rank: number): boolean {
   const entry = s.pool[rank % s.pool.length];
   return entry !== undefined && entry.pos.peek() === rank && entry.data.peek() !== null;
 }
 
 /** The cells of the row at `rank`, one for each column; the header's for those that are not rendered. */
-export function rowCells<Row>(s: VListState<Row>, rank: number): ArrayLike<Element> {
+export function rowCells<Row>(s: VirtualListState<Row>, rank: number): ArrayLike<Element> {
   const header = s.header.children;
   const own = isRendered(s, rank) ? s.pool[rank % s.pool.length]?.host.children : undefined;
   if (own === undefined || own.length === header.length) return own ?? header;
@@ -205,16 +209,16 @@ export function rowCells<Row>(s: VListState<Row>, rank: number): ArrayLike<Eleme
   return cells;
 }
 
-export function viewportHeight<Row>(s: VListState<Row>): number {
+export function viewportHeight<Row>(s: VirtualListState<Row>): number {
   return s.options.viewportHeight ?? s.container.clientHeight;
 }
 
 /** What the header covers of the viewport while the rows scroll below it. */
-export const coveredHeight = <Row>(s: VListState<Row>): number =>
+export const coveredHeight = <Row>(s: VirtualListState<Row>): number =>
   s.headerSticks ? s.headerHeight : 0;
 
 /** Draw a header that scrolls with the rows as far up as they are drawn. */
-export function placeHeader<Row>(s: VListState<Row>): void {
+export function placeHeader<Row>(s: VirtualListState<Row>): void {
   const { shift } = s.scroll;
   s.header.style.transform = s.headerSticks || shift === 0 ? '' : `translateY(${-shift}px)`;
 }
@@ -224,7 +228,7 @@ export function placeHeader<Row>(s: VListState<Row>): void {
  * only the position, which counts from the first row, is then another. A grid without a height, as a hidden
  * one, keeps its header as it is.
  */
-export function stickHeader<Row>(s: VListState<Row>, room = viewportHeight(s)): void {
+export function stickHeader<Row>(s: VirtualListState<Row>, room = viewportHeight(s)): void {
   const sticks = 2 * s.headerHeight <= room;
   if (room <= 0 || sticks === s.headerSticks) return;
   s.headerSticks = sticks;
@@ -234,18 +238,18 @@ export function stickHeader<Row>(s: VListState<Row>, room = viewportHeight(s)): 
 
 /** Whether the position `offset` shows the header at its place above the first row. A list there stays there
  * when the header changes, by scrolling to the negative height of the header. */
-export const isAtStart = <Row>(s: VListState<Row>, offset: number): boolean =>
+export const isAtStart = <Row>(s: VirtualListState<Row>, offset: number): boolean =>
   offset < 0 || (offset === 0 && s.headerSticks);
 
 /** What the container shows, read together: a look after the rows were written makes the browser lay them
  * out. */
 export interface Viewport {
   readonly height: number;
-  /** The scroll position, see vlist-scroll.ts. */
+  /** The scroll position, see virtual-list-scroll.ts. */
   readonly offset: number;
 }
 
-export function readViewport<Row>(s: VListState<Row>): Viewport {
+export function readViewport<Row>(s: VirtualListState<Row>): Viewport {
   const height = viewportHeight(s);
   stickHeader(s, height);
   return { height, offset: s.scroll.now() };
@@ -256,9 +260,9 @@ export function readViewport<Row>(s: VListState<Row>): Viewport {
  * told: the request is a standing one, so repeating it only re-posts an identical `setWindow`
  * (several per frame from a trackpad scroll inside one row).
  */
-export function emitWindow<Row>(s: VListState<Row>, view: Viewport = readViewport(s)): void {
+export function emitWindow<Row>(s: VirtualListState<Row>, view: Viewport = readViewport(s)): void {
   if (!s.options.onWindowChange) return;
-  // Header-offset arithmetic lives in vlist-layout.ts's computeVisibleRange.
+  // Header-offset arithmetic lives in virtual-list-layout.ts's computeVisibleRange.
   const range = computeVisibleRange(
     view.offset,
     view.height,
@@ -274,7 +278,7 @@ export function emitWindow<Row>(s: VListState<Row>, view: Viewport = readViewpor
 }
 
 /** The DOM id of the cell at 0-based `colIndex` of the row at `rank`; only an active cell has one. */
-export function cellDomId<Row>(s: VListState<Row>, rank: number, colIndex: number): string {
+export function cellDomId<Row>(s: VirtualListState<Row>, rank: number, colIndex: number): string {
   return `${s.rowDomId(rank)}-cell-${colIndex + 1}`;
 }
 
@@ -291,7 +295,7 @@ function setReference(el: HTMLElement, attribute: string, id: string): void {
  * the cells, leaves out hidden columns, and takes an `aria-label` from `rowAttrs` when there is one.
  * While a cell is active the row has no name: VoiceOver would repeat it with every cell.
  */
-function nameRow<Row>(s: VListState<Row>, host: HTMLElement | null): void {
+function nameRow<Row>(s: VirtualListState<Row>, host: HTMLElement | null): void {
   const own = (row: HTMLElement): boolean =>
     row.getAttribute('aria-labelledby')?.startsWith(s.rowIdPrefix) === true;
   if (s.namedRow !== null && s.namedRow !== host && own(s.namedRow)) {
@@ -306,11 +310,11 @@ function nameRow<Row>(s: VListState<Row>, host: HTMLElement | null): void {
 
 /**
  * Point `aria-activedescendant` at the cursor: the active cell when there is one (see
- * {@link VListState.activeColumn}), else the row. While the cursor row is not rendered (it is
+ * {@link VirtualListState.activeColumn}), else the row. While the cursor row is not rendered (it is
  * scrolled out of the slice, still to be delivered, or gone) the attribute is removed: every id it
  * names exists.
  */
-export function nameCursor<Row>(s: VListState<Row>): void {
+export function nameCursor<Row>(s: VirtualListState<Row>): void {
   s.namesCursor = true;
   const rank = s.selected.peek();
   if (!isRendered(s, rank)) {
@@ -330,23 +334,23 @@ export function nameCursor<Row>(s: VListState<Row>): void {
 
 /**
  * Keep the reference true after the rendered rows changed. A reference to anything but a row or cell
- * of this list (a focused header, vlist-header.ts) is left to whoever wrote it.
+ * of this list (a focused header, virtual-list-header.ts) is left to whoever wrote it.
  */
-export function syncCursorReference<Row>(s: VListState<Row>): void {
+export function syncCursorReference<Row>(s: VirtualListState<Row>): void {
   if (!s.namesCursor) return;
   const current = s.container.getAttribute('aria-activedescendant');
   if (current === null || current.startsWith(s.rowIdPrefix)) nameCursor(s);
 }
 
-export function announce<Row>(s: VListState<Row>, rank: number): void {
+export function announce<Row>(s: VirtualListState<Row>, rank: number): void {
   nameCursor(s);
   s.live.textContent =
     s.options.announce?.(rank, s.count) ??
     untrack(() => gridText.read(s.options.messages)).row(rank + 1, s.count);
 }
 
-export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {
-  // Header-offset arithmetic lives in vlist-layout.ts's computeScrollAdjustment.
+export function scrollIntoView<Row>(s: VirtualListState<Row>, rank: number): void {
+  // Header-offset arithmetic lives in virtual-list-layout.ts's computeScrollAdjustment.
   const adjustment = computeScrollAdjustment(
     rank,
     s.scroll.now(),

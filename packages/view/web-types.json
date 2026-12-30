@@ -1772,7 +1772,7 @@
               {
                 "name": "columns",
                 "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed.",
-                "type": "ReadonlyArray<Column<never>> | undefined"
+                "type": "ReadonlyArray<VirtualListColumn<never>> | undefined"
               },
               {
                 "name": "rows",

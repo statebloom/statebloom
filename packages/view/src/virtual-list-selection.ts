@@ -13,9 +13,9 @@ import {
   trackSelection,
   type WindowIdentity,
   windowIdentity,
-} from './vlist-identity.js';
-import { followPreview } from './vlist-keymap.js';
-import { clamp } from './vlist-layout.js';
+} from './virtual-list-identity.js';
+import { followPreview } from './virtual-list-keymap.js';
+import { clamp } from './virtual-list-layout.js';
 import {
   fromRanges,
   listRanks,
@@ -23,10 +23,10 @@ import {
   takeRanks,
   toggleRanks,
   toRanges,
-} from './vlist-ranks.js';
-import { followViewport } from './vlist-rows.js';
-import { announce, rowAt, scrollIntoView, type VListState } from './vlist-state.js';
-import type { SelectedRange, VirtualListSelection } from './vlist-types.js';
+} from './virtual-list-ranks.js';
+import { followViewport } from './virtual-list-rows.js';
+import { announce, rowAt, scrollIntoView, type VirtualListState } from './virtual-list-state.js';
+import type { SelectedRange, VirtualListSelection } from './virtual-list-types.js';
 
 /**
  * The selection as ranks, sorted ascending (`VirtualList.selectedRanks`). In the normal mode: every
@@ -34,7 +34,7 @@ import type { SelectedRange, VirtualListSelection } from './vlist-types.js';
  * of the result except the deselected rows whose position is known. Each read builds an entry for
  * every rank, so nothing in the list reads it.
  */
-export function selectedRanks<Row>(s: VListState<Row>): number[] {
+export function selectedRanks<Row>(s: VirtualListState<Row>): number[] {
   const sel = s.selection.peek();
   const marked = new Set(listRanks(sel.ranks));
   for (const rank of sel.ids.values()) if (rank !== null) marked.add(rank);
@@ -44,7 +44,7 @@ export function selectedRanks<Row>(s: VListState<Row>): number[] {
 }
 
 /** Fire `onSelectionChange` with the current selection (see `VirtualListOptions`). */
-export function emitSelection<Row>(s: VListState<Row>): void {
+export function emitSelection<Row>(s: VirtualListState<Row>): void {
   const notify = s.options.onSelectionChange;
   if (!notify) return;
   const { rowId } = s.options;
@@ -99,7 +99,7 @@ export function emitSelection<Row>(s: VListState<Row>): void {
  * `remapCursorIdentity`.
  */
 export function remapCursorByIdentity<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   prevIdByRank: WindowIdentity['idByRank'],
   nextRankById: WindowIdentity['rankById']
 ): void {
@@ -118,7 +118,7 @@ export function remapCursorByIdentity<Row>(
 }
 
 /** Keep the roving cursor and the range anchor on rows of the result, which may have shrunk. */
-export function clampCursor<Row>(s: VListState<Row>): void {
+export function clampCursor<Row>(s: VirtualListState<Row>): void {
   const last = Math.max(0, s.count - 1);
   s.anchor = Math.min(s.anchor, last);
   if (s.selected.peek() <= last) return;
@@ -132,7 +132,7 @@ export function clampCursor<Row>(s: VListState<Row>): void {
  * caller fires it once.
  */
 export function trackSelectionByIdentity<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   prev: WindowIdentity,
   next: WindowIdentity
 ): boolean {
@@ -145,7 +145,7 @@ export function trackSelectionByIdentity<Row>(
  * The same without `rowId`: a selection by rank keeps its ranks across a delta, but for those past the end of
  * the result.
  */
-export function clipSelection<Row>(s: VListState<Row>): boolean {
+export function clipSelection<Row>(s: VirtualListState<Row>): boolean {
   const sel = s.selection.peek();
   const ranks = ranksBefore(sel.ranks, s.count);
   if (ranks === sel.ranks) return false;
@@ -154,7 +154,7 @@ export function clipSelection<Row>(s: VListState<Row>): boolean {
 }
 
 /** Take over what a delta left of the selection. */
-function shrinkSelection<Row>(s: VListState<Row>, selection: SelectionModel): void {
+function shrinkSelection<Row>(s: VirtualListState<Row>, selection: SelectionModel): void {
   s.selection.set(selection);
   // The delta removed every row the user picked; the cursor fallback would now mark the
   // neighbour the cursor clamped onto as selected. Suspend it until the next selection gesture.
@@ -165,7 +165,7 @@ function shrinkSelection<Row>(s: VListState<Row>, selection: SelectionModel): vo
  * Move the cursor to `rank`, scroll/announce it, and collapse any explicit multi-selection (unless
  * the keymap keeps it).
  */
-export function selectIndex<Row>(s: VListState<Row>, rank: number): void {
+export function selectIndex<Row>(s: VirtualListState<Row>, rank: number): void {
   if (s.count === 0) return;
   const next = clamp(rank, 0, s.count - 1);
   s.selected.set(next);
@@ -184,7 +184,7 @@ export function selectIndex<Row>(s: VListState<Row>, rank: number): void {
 }
 
 /** Move the cursor without disturbing the selection set (used by range-extend). */
-function moveCursor<Row>(s: VListState<Row>, rank: number): void {
+function moveCursor<Row>(s: VirtualListState<Row>, rank: number): void {
   // A single signal write here (`selected.set`), but batch() so a caller that wraps this
   // in its own batch (e.g. toggleSelection/selectRange) nests into one outer flush instead of an
   // extra intermediate one.
@@ -206,7 +206,7 @@ function moveCursor<Row>(s: VListState<Row>, rank: number): void {
  * move neither unselects it nor selects the row the cursor lands on. In a list nothing selects in,
  * where `aria-selected` only marks the cursor row, this is a plain move.
  */
-export function moveFocus<Row>(s: VListState<Row>, rank: number): void {
+export function moveFocus<Row>(s: VirtualListState<Row>, rank: number): void {
   if (s.count === 0) return;
   if (!s.selectable) {
     selectIndex(s, rank);
@@ -224,7 +224,7 @@ export function moveFocus<Row>(s: VListState<Row>, rank: number): void {
  * write that row into the selection, so a move or toggle elsewhere does not drop it. Returns true
  * when it wrote the row, in which case the caller emits the selection change. Does not emit itself.
  */
-function keepCursorRow<Row>(s: VListState<Row>): boolean {
+function keepCursorRow<Row>(s: VirtualListState<Row>): boolean {
   const sel = s.selection.peek();
   const from = s.selected.peek();
   if (s.keepsSelection || !isSelectionEmpty(sel) || !s.cursorSelects.peek() || from >= s.count) {
@@ -242,7 +242,7 @@ function keepCursorRow<Row>(s: VListState<Row>): boolean {
  * the cursor row stays selected, as it does for Ctrl/Cmd+Arrow ({@link moveFocus}). A click on the
  * cursor row itself only toggles it.
  */
-export function toggleSelectionFromPointer<Row>(s: VListState<Row>, rank: number): void {
+export function toggleSelectionFromPointer<Row>(s: VirtualListState<Row>, rank: number): void {
   if (s.count === 0) return;
   batch(() => {
     if (rank !== s.selected.peek()) keepCursorRow(s);
@@ -251,7 +251,11 @@ export function toggleSelectionFromPointer<Row>(s: VListState<Row>, rank: number
 }
 
 /** The id of the row at `rank`: its windowed row's, else a selected id last seen there. */
-function idAt<Row>(s: VListState<Row>, sel: SelectionModel, rank: number): string | undefined {
+function idAt<Row>(
+  s: VirtualListState<Row>,
+  sel: SelectionModel,
+  rank: number
+): string | undefined {
   const rowId = s.options.rowId;
   if (!rowId) return undefined;
   const row = rowAt(s, rank);
@@ -260,7 +264,7 @@ function idAt<Row>(s: VListState<Row>, sel: SelectionModel, rank: number): strin
   return undefined;
 }
 
-export function toggleSelection<Row>(s: VListState<Row>, rank?: number): void {
+export function toggleSelection<Row>(s: VirtualListState<Row>, rank?: number): void {
   if (s.count === 0) return;
   // `selection.set` then `moveCursor`'s `selected.set` are two writes that, un-batched, would each
   // flush the affected rows' render effect, rendering the new selection against the old cursor.
@@ -284,7 +288,7 @@ export function toggleSelection<Row>(s: VListState<Row>, rank?: number): void {
   });
 }
 
-export function selectRange<Row>(s: VListState<Row>, rank: number): void {
+export function selectRange<Row>(s: VirtualListState<Row>, rank: number): void {
   if (s.count === 0) return;
   // Same torn-render hazard as toggleSelection: the range write and the cursor-follow
   // write are coalesced into one flush.
@@ -303,13 +307,13 @@ export function selectRange<Row>(s: VListState<Row>, rank: number): void {
   });
 }
 
-export function extendSelection<Row>(s: VListState<Row>, delta: number): void {
+export function extendSelection<Row>(s: VirtualListState<Row>, delta: number): void {
   if (s.count === 0) return;
   selectRange(s, s.selected.peek() + delta); // selectRange is itself batched
 }
 
 /** Select every row of the result as a flag: no per-rank entries, whatever the count. */
-export function selectAll<Row>(s: VListState<Row>): void {
+export function selectAll<Row>(s: VirtualListState<Row>): void {
   if (s.count === 0) return;
   batch(() => {
     s.selection.set({ ...EMPTY_SELECTION, all: true });
@@ -319,7 +323,7 @@ export function selectAll<Row>(s: VListState<Row>): void {
 }
 
 /** Replace the selection without a gesture (see `VirtualList.setSelection`). */
-export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection): void {
+export function setSelection<Row>(s: VirtualListState<Row>, next: VirtualListSelection): void {
   const { rowId } = s.options;
   if (!rowId) return;
   const all = 'except' in next;
@@ -343,7 +347,7 @@ export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection
   });
 }
 
-export function clearSelection<Row>(s: VListState<Row>): void {
+export function clearSelection<Row>(s: VirtualListState<Row>): void {
   if (isSelectionEmpty(s.selection.peek())) return;
   batch(() => {
     s.selection.set(EMPTY_SELECTION);

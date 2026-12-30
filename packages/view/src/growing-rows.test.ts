@@ -6,7 +6,7 @@ import { capture } from './diagnostics.js';
 import { enableGrowingRows } from './growing-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import { createVirtualList, type VirtualList, type VirtualListOptions } from './virtual-list.js';
-import { MAX_GROWING_ROWS } from './vlist-row-height.js';
+import { MAX_GROWING_ROWS } from './virtual-list-row-height.js';
 
 interface Task {
   readonly id: string;

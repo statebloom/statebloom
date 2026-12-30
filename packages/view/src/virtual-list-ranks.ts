@@ -1,5 +1,5 @@
 // Sets of ranks as ranges, so that a selection of a million rows that were never loaded is two numbers.
-import type { SelectedRange } from './vlist-types.js';
+import type { SelectedRange } from './virtual-list-types.js';
 
 /**
  * A set of ranks, as the edges where membership changes, ascending: the ranks from the first edge up to

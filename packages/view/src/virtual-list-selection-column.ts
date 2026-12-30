@@ -14,13 +14,13 @@ import { emitDiagnostic } from './diagnostics.js';
 import { render } from './render.js';
 import { effect, unowned } from './signals.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
-import { addHeaderControl } from './vlist-header.js';
-import { selectionHas } from './vlist-identity.js';
-import { countRanks } from './vlist-ranks.js';
-import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { clearSelection, selectAll, toggleSelection } from './vlist-selection.js';
-import { gridTag, gridText, type VListState } from './vlist-state.js';
-import type { Column } from './vlist-types.js';
+import { addHeaderControl } from './virtual-list-header.js';
+import { selectionHas } from './virtual-list-identity.js';
+import { countRanks } from './virtual-list-ranks.js';
+import { SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import { clearSelection, selectAll, toggleSelection } from './virtual-list-selection.js';
+import { gridTag, gridText, type VirtualListState } from './virtual-list-state.js';
+import type { VirtualListColumn } from './virtual-list-types.js';
 
 /** What the list calls on its selection column. */
 export interface SelectionColumn<Row> {
@@ -42,7 +42,7 @@ const boxTemplate = () =>
   html`<label ${styleProperties(LABEL_STYLE)}><input type="checkbox" /></label>`;
 
 /** The column, put before those of the application. */
-export const SELECTION_COLUMN: Column<unknown> = {
+export const SELECTION_COLUMN: VirtualListColumn<unknown> = {
   cell: boxTemplate,
   key: SELECTION_COLUMN_KEY,
 };
@@ -71,7 +71,7 @@ function reportSetup(container: HTMLElement, missing: keyof typeof reported): vo
   });
 }
 
-// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// As in virtual-list-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
 /** {@link reportSetup} where development checks run. */
 export let selectionColumnReport: typeof reportSetup | undefined;
@@ -85,7 +85,7 @@ try {
 }
 
 /** How much of the result is selected. */
-function selectedPart<Row>(s: VListState<Row>): 'all' | 'none' | 'some' {
+function selectedPart<Row>(s: VirtualListState<Row>): 'all' | 'none' | 'some' {
   const sel = s.selection.peek();
   const keys = sel.ids.size + countRanks(sel.ranks);
   if (keys === 0) return sel.all ? 'all' : 'none';
@@ -116,13 +116,13 @@ function fillCell(cell: HTMLElement): void {
 let boxSeq = 0;
 
 /** Set up the column on a list whose first column is {@link SELECTION_COLUMN}. */
-export function mountSelectionColumn<Row>(s: VListState<Row>): SelectionColumn<Row> {
+export function mountSelectionColumn<Row>(s: VirtualListState<Row>): SelectionColumn<Row> {
   const headerCell = s.header.firstElementChild as HTMLElement;
   fillCell(headerCell);
   render(boxTemplate(), headerCell);
   const headerBox = headerCell.querySelector('input')!;
   // Not the prefix of the rows' ids, which the list takes for a reference of its own.
-  headerBox.id = `sb-vlist-select-all-${(boxSeq += 1)}`;
+  headerBox.id = `sb-virtual-list-select-all-${(boxSeq += 1)}`;
   headerBox.tabIndex = -1;
 
   const sync = (): void => {

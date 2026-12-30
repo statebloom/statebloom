@@ -10,7 +10,7 @@ import {
   remapEditingIdentity,
   trackSelection,
   windowIdentity,
-} from './vlist-identity.js';
+} from './virtual-list-identity.js';
 
 // Helper: a row is just its id string here; rowId is identity.
 const rowId = (r: string): string => r;

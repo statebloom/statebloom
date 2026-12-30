@@ -17,7 +17,7 @@ import { applyTableQuery } from './table-query.js';
 import { type TableColumn, createTable } from './table.js';
 import { defineVirtualList, type VirtualListElement } from './virtual-list-element.js';
 import {
-  type Column,
+  type VirtualListColumn,
   type VirtualList,
   type VirtualListOptions,
   createVirtualList,
@@ -51,7 +51,7 @@ describe('VirtualList — render-apply is O(changed rows)', () => {
     // Count cell renders: a row's per-row effect calls every column `cell` when (and only when)
     // its data signal changes, so this tracks exactly how many rows actually re-rendered.
     let cellRenders = 0;
-    const columns: Column<Row>[] = [
+    const columns: VirtualListColumn<Row>[] = [
       {
         key: 'id',
         cell: (r) => {
@@ -106,7 +106,7 @@ describe('VirtualList — render work per interaction', () => {
   function mount(): { rendered: string[]; windows: Array<[number, number]> } {
     const rendered: string[] = [];
     const windows: Array<[number, number]> = [];
-    const columns: Column<Row>[] = [
+    const columns: VirtualListColumn<Row>[] = [
       {
         key: 'title',
         cell: (r) => {

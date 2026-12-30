@@ -6,7 +6,7 @@
 export {
   createVirtualList,
   type CellEditor,
-  type Column,
+  type VirtualListColumn,
   type EditCommit,
   type SelectedRange,
   type VirtualList,
@@ -31,7 +31,7 @@ export type {
   SelectionChangeDetail,
   WindowChangeDetail,
 } from './grid-view.js';
-export { bindProjection, type BindOptions, type DeltaSink } from './bind.js';
+export { bindProjection, type BindProjectionOptions, type DeltaSink } from './bind.js';
 // What `bindProjection` does with a burst, for a sink that schedules its own frames.
 export { coalesce } from './coalesce.js';
 // The delta type that `VirtualList.apply` and `DeltaSink.apply` take, so that typing one needs no

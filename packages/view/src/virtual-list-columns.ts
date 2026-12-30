@@ -6,7 +6,7 @@
 //
 // Rows that grow render every column: the height of a row would otherwise change with a scroll sideways.
 //
-// The pinned columns (`Column.pinned`) are the first ones, and stick to the start edge in the header and in the
+// The pinned columns (`VirtualListColumn.pinned`) are the first ones, and stick to the start edge in the header and in the
 // rows. They stick side by side whatever gap or padding the rows have, so nothing shows between them, and the
 // scroll padding of the grid is the room they cover: what scrolls a cell or a control into view, here or in the
 // browser, keeps it clear of them.
@@ -14,10 +14,10 @@ import { PINNED_COLUMN_ORDER } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import type { StyleProperties } from './style-properties.js';
 import { resolveTextDirection } from './text-direction.js';
-import { reserveEdge, scrollActiveCellIntoView } from './vlist-cells.js';
-import { CELL_STYLE, SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { gridTag, type VListState } from './vlist-state.js';
-import type { Column } from './vlist-types.js';
+import { reserveEdge, scrollActiveCellIntoView } from './virtual-list-cells.js';
+import { CELL_STYLE, SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import { gridTag, type VirtualListState } from './virtual-list-state.js';
+import type { VirtualListColumn } from './virtual-list-types.js';
 
 /** How many columns are rendered beyond each edge of the part in view. */
 const MORE_COLUMNS = 2;
@@ -26,7 +26,7 @@ const MORE_COLUMNS = 2;
 export interface ColumnEdges {
   /** The width that the pinned columns cover at the start edge. */
   readonly covered: number;
-  /** The pinned columns that have a track, by their place in `VListState.columns`. */
+  /** The pinned columns that have a track, by their place in `VirtualListState.columns`. */
   readonly pinned: readonly number[];
   /** The other columns that have a track, with the distance of both edges from the start of the row. */
   readonly shown: ReadonlyArray<{
@@ -42,7 +42,7 @@ export interface ColumnEdges {
 export interface ColumnView {
   /** Their range in `ColumnEdges.shown`. */
   readonly from: number;
-  /** Their places in `VListState.columns`, ascending. */
+  /** Their places in `VirtualListState.columns`, ascending. */
   readonly indexes: readonly number[];
   /** `ColumnEdges.styles`, or null while every column is rendered and none sticks. */
   readonly styles: readonly StyleProperties[] | null;
@@ -60,7 +60,7 @@ export const everyColumn = (count: number): ColumnView => ({
 /** How many of `columns` stick to the start edge when there is room: the pinned ones that come first, and the
  * checkboxes before them. */
 export function countPinnable(
-  columns: ReadonlyArray<Pick<Column<never>, 'key' | 'pinned'>>
+  columns: ReadonlyArray<Pick<VirtualListColumn<never>, 'key' | 'pinned'>>
 ): number {
   const first = columns[0]?.key === SELECTION_COLUMN_KEY ? 1 : 0;
   const end = columns.findIndex(({ pinned }, index) => index >= first && !pinned);
@@ -83,7 +83,7 @@ const pinnedAt = (inset: number) => ({
 
 /** Give the header cells that can stick the height they need for it. Once, since a cell that changes its
  * height while the resize observer reports is reported as an error. */
-export function mountPinnedHeaders<Row>({ header, pinnable }: VListState<Row>): void {
+export function mountPinnedHeaders<Row>({ header, pinnable }: VirtualListState<Row>): void {
   for (const cell of [...header.children].slice(0, pinnable) as HTMLElement[]) {
     for (const [name, value] of Object.entries(FULL_HEIGHT)) cell.style.setProperty(name, value);
   }
@@ -94,7 +94,7 @@ export function mountPinnedHeaders<Row>({ header, pinnable }: VListState<Row>): 
  * these take no more than half of it. Returns the width they cover, and the style of each.
  */
 function pinHeaders<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   overflows: boolean
 ): { readonly covered: number; readonly styles: ReadonlyArray<ReturnType<typeof pinnedAt>> } {
   const { container, header, pinnable } = s;
@@ -120,7 +120,7 @@ function pinHeaders<Row>(
 }
 
 /** Read from the header where the columns are, after the browser laid them out again. */
-export function measureColumns<Row>(s: VListState<Row>): void {
+export function measureColumns<Row>(s: VirtualListState<Row>): void {
   const { container, header } = s;
   const before = s.columnEdges;
   if (before && container.clientWidth === 0) return; // hidden: it comes back as it was
@@ -159,7 +159,7 @@ export function measureColumns<Row>(s: VListState<Row>): void {
 
 /** Choose the columns for how far the grid is scrolled sideways. Rows that show a row render again when
  * they are others. */
-export function followColumns<Row>(s: VListState<Row>): void {
+export function followColumns<Row>(s: VirtualListState<Row>): void {
   if (s.columnEdges === undefined) measureColumns(s);
   const before = s.columnView.peek();
   const count = s.columns.length;
@@ -195,7 +195,7 @@ export function rowColumns(view: ColumnView, ...kept: number[]): readonly number
 // By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
 const reported = new WeakSet<HTMLElement>();
 
-function reportOrder<Row>({ columns, container, pinnable }: VListState<Row>): void {
+function reportOrder<Row>({ columns, container, pinnable }: VirtualListState<Row>): void {
   const late = columns.slice(pinnable).filter(({ pinned }) => pinned);
   if (late.length === 0 || reported.has(container)) return;
   reported.add(container);
@@ -212,7 +212,7 @@ function reportOrder<Row>({ columns, container, pinnable }: VListState<Row>): vo
   });
 }
 
-// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// As in virtual-list-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
 /** {@link reportOrder} where development checks run. */
 export let pinnedOrderReport: typeof reportOrder | undefined;

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { html } from 'lit-html';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -34,7 +34,7 @@ customElements.define('x-cell-shadow-button', ShadowButton);
 
 const clicked = vi.fn<(id: string) => void>();
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   {
     key: 'title',
@@ -311,7 +311,7 @@ describe('VirtualList cell controls: entering and leaving a cell', () => {
 });
 
 describe('VirtualList cell controls: a mouse press belongs to the control', () => {
-  const controlColumns: Column<Row>[] = [
+  const controlColumns: VirtualListColumn<Row>[] = [
     { key: 'id', cell: (r) => r.id },
     {
       key: 'title',

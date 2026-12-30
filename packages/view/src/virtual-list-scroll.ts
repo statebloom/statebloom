@@ -21,10 +21,10 @@
 // view moves, and `scrollTop` follows once the scroll is quiet.
 //
 // The position counts from the first row. A sticky header lies over the rows and has no part in it. One that
-// scrolls away (`VListState.headerSticks`) lies above the first row, where the position is below 0.
+// scrolls away (`VirtualListState.headerSticks`) lies above the first row, where the position is below 0.
 //
 // Nothing here knows the height of a row, and every other module asks here for the position.
-import { clamp } from './vlist-layout.js';
+import { clamp } from './virtual-list-layout.js';
 
 /**
  * The most the spacer is high, in CSS pixels. Measured on 2026-12-27 with the builds of Playwright 1.65.2

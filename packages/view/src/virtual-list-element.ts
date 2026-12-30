@@ -15,8 +15,8 @@ import {
   gridProps,
   GridView,
 } from './grid-view.js';
-import { type Column, createVirtualList, type VirtualList } from './virtual-list.js';
-import { gridText } from './vlist-state.js';
+import { type VirtualListColumn, createVirtualList, type VirtualList } from './virtual-list.js';
+import { gridText } from './virtual-list-state.js';
 
 /** What `<sb-virtual-list>` takes. */
 export const virtualListDeclaration = /* @__PURE__ */ declareElement({
@@ -28,7 +28,7 @@ export const virtualListDeclaration = /* @__PURE__ */ declareElement({
   properties: {
     /** The columns. Rendered cells run again when this is a new array, so keep it across renders when
      * nothing in it changed. */
-    columns: undefined as ReadonlyArray<Column<never>> | undefined,
+    columns: undefined as ReadonlyArray<VirtualListColumn<never>> | undefined,
     ...gridProperties,
   },
   events: { ...gridEvents },
@@ -45,13 +45,13 @@ export const virtualListDeclaration = /* @__PURE__ */ declareElement({
 export class VirtualListElement<Row = unknown>
   extends /* @__PURE__ */ declaredElement(virtualListDeclaration)
 {
-  declare columns: ReadonlyArray<Column<Row>> | undefined;
+  declare columns: ReadonlyArray<VirtualListColumn<Row>> | undefined;
   declare rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
   declare rowId: ((row: Row) => string) | undefined;
   declare rowLabel: ((row: Row) => string) | undefined;
   declare rows: ReadonlyArray<Row | null> | undefined;
   declare rowTestId: ((row: Row) => string | undefined) | undefined;
-  #grid: GridView<Row, Column<Row>, GridParts<Row>> | undefined;
+  #grid: GridView<Row, VirtualListColumn<Row>, GridParts<Row>> | undefined;
 
   public override connectedCallback(): void {
     setDefaultDisplay(this, 'flex');
@@ -92,7 +92,7 @@ export class VirtualListElement<Row = unknown>
   }
 
   protected override template(): HTMLElement {
-    this.#grid ??= new GridView<Row, Column<Row>, GridParts<Row>>({
+    this.#grid ??= new GridView<Row, VirtualListColumn<Row>, GridParts<Row>>({
       create: (options) => {
         const list = createVirtualList(options);
         return { apply: (delta) => list.apply(delta), dispose: () => list.dispose(), list };
@@ -113,7 +113,7 @@ export class VirtualListElement<Row = unknown>
 export type VirtualListFactoryOptions<Row> = GridFactoryOptions<
   typeof virtualListDeclaration,
   Row,
-  Column<Row>
+  VirtualListColumn<Row>
 >;
 const create = /* @__PURE__ */ elementFactory(VirtualListElement, 'virtual-list');
 

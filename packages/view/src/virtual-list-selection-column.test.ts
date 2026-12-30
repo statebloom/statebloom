@@ -1,6 +1,6 @@
 // The selection column of `<sb-table>`, `<sb-virtual-list>` and `createVirtualList`: the rows'
 // `aria-selected`, the checkboxes and `selection` always say the same. Touch is in
-// `vlist-selection-column.browser.test.ts`.
+// `virtual-list-selection-column.browser.test.ts`.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { capture } from './diagnostics.js';
@@ -260,7 +260,7 @@ describe.each([
 
   it('gives each box a target of 24px or more whatever the theme pads', async () => {
     const style = document.createElement('style');
-    style.textContent = '[data-vlist] [role="gridcell"] { padding: 10px }';
+    style.textContent = '[data-virtual-list] [role="gridcell"] { padding: 10px }';
     const element = await mount(markup, { rowHeight: 24 });
     element.append(style);
     for (const input of element.querySelectorAll('input')) {

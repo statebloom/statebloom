@@ -145,7 +145,7 @@
     "reason": "Points to another library for features this one lacks."
   },
   {
-    "file": "packages/view/src/vlist-input.ts",
+    "file": "packages/view/src/virtual-list-input.ts",
     "text": "Focus entering the grid names the cursor row (or its active cell) and announces it, so a screen reader hears where it is before the first arrow key.",
     "reason": "Explains why a function writes to the live region."
   },

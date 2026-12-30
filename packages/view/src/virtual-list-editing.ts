@@ -1,4 +1,4 @@
-// Inline cell editing for `createVirtualList`. The editor itself renders in vlist-rows.ts; this
+// Inline cell editing for `createVirtualList`. The editor itself renders in virtual-list-rows.ts; this
 // module owns opening, closing, committing, and re-keying an open edit across deltas.
 import {
   focusedElement,
@@ -6,18 +6,18 @@ import {
   releaseCell,
   reserveEdge,
   scrollActiveCellIntoView,
-} from './vlist-cells.js';
-import { remapEditingIdentity, type WindowIdentity } from './vlist-identity.js';
-import { isShown, nearestShown, shownIndex } from './vlist-shown.js';
+} from './virtual-list-cells.js';
+import { remapEditingIdentity, type WindowIdentity } from './virtual-list-identity.js';
+import { isShown, nearestShown, shownIndex } from './virtual-list-shown.js';
 import {
   isRendered,
   nameCursor,
   rowAt,
   rowCells,
   syncCursorReference,
-  type VListState,
-} from './vlist-state.js';
-import type { Column } from './vlist-types.js';
+  type VirtualListState,
+} from './virtual-list-state.js';
+import type { VirtualListColumn } from './virtual-list-types.js';
 
 /**
  * Begin editing a cell of the focused row; the row effect focuses the editor. The cell is the
@@ -26,7 +26,7 @@ import type { Column } from './vlist-types.js';
  * focus), and a row that is not rendered (outside the window, or past the viewport's slice of it, so
  * there is no host to edit in), make this a no-op.
  */
-export function beginEdit<Row>(s: VListState<Row>, columnKey?: string): void {
+export function beginEdit<Row>(s: VirtualListState<Row>, columnKey?: string): void {
   if (s.count === 0 || s.editing.peek()) return;
   const rank = s.selected.peek();
   const key = columnKey ?? s.activeColumn.peek();
@@ -44,7 +44,7 @@ export function beginEdit<Row>(s: VListState<Row>, columnKey?: string): void {
  * Make the column `columnKey` the cursor row's active cell, or give focus back to the row with null.
  * `aria-activedescendant` follows.
  */
-export function setActiveColumn<Row>(s: VListState<Row>, columnKey: string | null): void {
+export function setActiveColumn<Row>(s: VirtualListState<Row>, columnKey: string | null): void {
   s.activeColumn.set(columnKey);
   if (s.count === 0) return;
   nameCursor(s);
@@ -55,7 +55,7 @@ export function setActiveColumn<Row>(s: VListState<Row>, columnKey: string | nul
  * Move the active cell to the previous (`step` -1) or next (+1) shown column of the cursor row. Back
  * from the first one gives focus to the row, and on from the last stays put.
  */
-export function moveActiveColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
+export function moveActiveColumn<Row>(s: VirtualListState<Row>, step: -1 | 1): void {
   const current = s.activeColumn.peek();
   const at = current === null ? -1 : s.columns.findIndex((c) => c.key === current);
   const next = shownIndex(rowCells(s, s.selected.peek()), at + step, step);
@@ -64,7 +64,7 @@ export function moveActiveColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
 }
 
 /** Make the first (`step` 1) or last (-1) shown cell of the cursor row the active one. */
-export function moveToEndColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
+export function moveToEndColumn<Row>(s: VirtualListState<Row>, step: -1 | 1): void {
   const from = step === 1 ? 0 : s.columns.length - 1;
   const at = shownIndex(rowCells(s, s.selected.peek()), from, step);
   setActiveColumn(s, s.columns[at]?.key ?? null);
@@ -76,7 +76,7 @@ export function moveToEndColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
  * editor commits, as when it loses focus, and a control in a cell gives focus back to the grid: the
  * browser may drop focus from a hidden element without telling anyone.
  */
-export function leaveHiddenColumn<Row>(s: VListState<Row>): void {
+export function leaveHiddenColumn<Row>(s: VirtualListState<Row>): void {
   const active = s.activeColumn.peek();
   if (active !== null) {
     const at = s.columns.findIndex((c) => c.key === active);
@@ -100,7 +100,7 @@ export function leaveHiddenColumn<Row>(s: VListState<Row>): void {
  * a browser fires `blur` for a focused element that is removed or hidden differs. Without the row or the
  * editor there is nothing to commit.
  */
-export function leaveEditor<Row>(s: VListState<Row>): void {
+export function leaveEditor<Row>(s: VirtualListState<Row>): void {
   const edit = s.editing.peek();
   if (edit === null) return;
   const editor = s.layer.querySelector<HTMLSelectElement>('select.cell-editor');
@@ -116,7 +116,7 @@ export function leaveEditor<Row>(s: VListState<Row>): void {
  * resumes; the editor's blur passes false when focus is already moving to another element (Tab, or
  * a click on another control), which must keep it.
  */
-export function endEdit<Row>(s: VListState<Row>, refocus = true): void {
+export function endEdit<Row>(s: VirtualListState<Row>, refocus = true): void {
   if (s.editing.peek() === null) return;
   s.editDraft = null;
   s.keptRows = -Infinity;
@@ -125,7 +125,7 @@ export function endEdit<Row>(s: VListState<Row>, refocus = true): void {
   if (refocus) s.container.focus();
 }
 
-export function cancelEdit<Row>(s: VListState<Row>): void {
+export function cancelEdit<Row>(s: VirtualListState<Row>): void {
   endEdit(s);
 }
 
@@ -134,10 +134,10 @@ export function cancelEdit<Row>(s: VListState<Row>): void {
  * `refocus` is passed to {@link endEdit}.
  */
 export function commitEdit<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   rank: number,
   row: Row,
-  col: Column<Row>,
+  col: VirtualListColumn<Row>,
   value: string,
   refocus = true
 ): void {
@@ -155,7 +155,7 @@ export function commitEdit<Row>(
  * at a replacement.
  */
 export function remapEditingByIdentity<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   prevIdByRank: WindowIdentity['idByRank'],
   nextRankById: WindowIdentity['rankById']
 ): void {

@@ -1,11 +1,11 @@
-// A list of more rows than a browser can lay out keeps a scroll position of its own (vlist-scroll.ts).
+// A list of more rows than a browser can lay out keeps a scroll position of its own (virtual-list-scroll.ts).
 // Here: what must not move that position, and that a shorter list has none. The wheel, the scrollbar and
-// the keys are in vlist-scroll.browser.test.ts. No test holds millions of rows: the lists get a window.
+// the keys are in virtual-list-scroll.browser.test.ts. No test holds millions of rows: the lists get a window.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { defineTable, type TableElement } from './table-element.js';
 import { createVirtualList, type VirtualList, type VirtualListOptions } from './virtual-list.js';
-import { SPACER_LIMIT } from './vlist-scroll.js';
+import { SPACER_LIMIT } from './virtual-list-scroll.js';
 
 interface Task {
   readonly rank: number;

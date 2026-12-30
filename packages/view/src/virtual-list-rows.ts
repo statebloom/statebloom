@@ -13,19 +13,24 @@ import { processValue, render } from './render.js';
 import { repeat } from './repeat.js';
 import { setCheckedAttribute } from './script-sinks.js';
 import { batch, computed, effect, signal, unowned } from './signals.js';
-import { releaseCell, reserveEdge } from './vlist-cells.js';
-import { followColumns, rowColumns } from './vlist-columns.js';
-import { cancelEdit, commitEdit, endEdit, leaveEditor } from './vlist-editing.js';
+import { releaseCell, reserveEdge } from './virtual-list-cells.js';
+import { followColumns, rowColumns } from './virtual-list-columns.js';
+import { cancelEdit, commitEdit, endEdit, leaveEditor } from './virtual-list-editing.js';
 import {
   findRanks,
   isSelectionEmpty,
   selectionHas,
   type WindowIdentity,
-} from './vlist-identity.js';
-import { computeRenderRange, offsetAt, type RowModel, type VisibleRange } from './vlist-layout.js';
+} from './virtual-list-identity.js';
+import {
+  computeRenderRange,
+  offsetAt,
+  type RowModel,
+  type VisibleRange,
+} from './virtual-list-layout.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
-import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
-import { columnOf } from './vlist-shown.js';
+import { CELL_STYLE, layoutGridRow } from './virtual-list-scaffold.js';
+import { columnOf } from './virtual-list-shown.js';
 import {
   cellDomId,
   coveredHeight,
@@ -39,9 +44,9 @@ import {
   syncCursorReference,
   type PoolEntry,
   type Viewport,
-  type VListState,
-} from './vlist-state.js';
-import type { Column } from './vlist-types.js';
+  type VirtualListState,
+} from './virtual-list-state.js';
+import type { VirtualListColumn } from './virtual-list-types.js';
 
 /** The base motion token (`--transition-duration-base`, `--ease-standard`) as Web Animations
  * timing. */
@@ -58,8 +63,8 @@ const SLIDE_TIMING: KeyframeAnimationOptions = {
  * selection on the element itself, so Enter/blur simply read `e.target.value` at commit time.
  */
 function editorTemplate<Row>(
-  s: VListState<Row>,
-  c: Column<Row>,
+  s: VirtualListState<Row>,
+  c: VirtualListColumn<Row>,
   row: Row,
   rank: number,
   colIndex: number,
@@ -138,9 +143,9 @@ function cellContent(value: unknown): unknown {
     : value;
 }
 
-/** The cells of a row in `columns`, which are places in `VListState.columns`. */
+/** The cells of a row in `columns`, which are places in `VirtualListState.columns`. */
 function rowTemplate<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   row: Row,
   rank: number,
   editingKey: string | null,
@@ -179,7 +184,7 @@ function rowTemplate<Row>(
  * writing them here never fights lit-html, and a hidden host sheds them as it sheds its row id.
  */
 function markActiveCell<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   host: HTMLElement,
   rank: number,
   colIndex: number
@@ -197,17 +202,17 @@ function markActiveCell<Row>(
 
 /** Give `host` the height of row `rank`, or let it have that of its content. Outside the row effect: a host
  * needs either once. */
-function sizeHost<Row>(s: VListState<Row>, host: HTMLElement, rank: number): void {
+function sizeHost<Row>(s: VirtualListState<Row>, host: HTMLElement, rank: number): void {
   if (s.growth) s.growth.addHost(host);
   else host.style.height = `${s.layout.heightOf(rank)}px`;
 }
 
 /** The transform that puts a host at the place of row `rank`. */
-const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
+const placeOf = <Row>(s: VirtualListState<Row>, rank: number): string =>
   `translateY(${s.layout.offsetOf(rank) - s.scroll.shift}px)`;
 
 /** Give every host the size and place the present layout has for its row. */
-export function placeHosts<Row>(s: VListState<Row>): void {
+export function placeHosts<Row>(s: VirtualListState<Row>): void {
   placeHeader(s);
   for (const { host, pos } of s.pool) {
     const rank = pos.peek();
@@ -216,7 +221,7 @@ export function placeHosts<Row>(s: VListState<Row>): void {
   }
 }
 
-function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
+function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
   const { options } = s;
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
@@ -247,7 +252,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
     return edit !== null && edit.rank === entry.pos() ? edit.columnKey : null;
   });
   // The column index of this row's active cell: -1 unless the row has the cursor and a cell of it
-  // is active (see `VListState.activeColumn`).
+  // is active (see `VirtualListState.activeColumn`).
   const activeCell = computed(() => {
     if (!isCursor()) return -1;
     const key = s.activeColumn();
@@ -352,13 +357,13 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
   return entry;
 }
 
-export function syncCount<Row>(s: VListState<Row>): void {
+export function syncCount<Row>(s: VirtualListState<Row>): void {
   s.scroll.resize(s.layout.offsetOf(s.count));
   s.container.setAttribute('aria-rowcount', String(s.count + 1));
 }
 
 /** Re-render the window after a delta: the row count, then the rows (see {@link renderRows}). */
-export function renderWindow<Row>(s: VListState<Row>): void {
+export function renderWindow<Row>(s: VirtualListState<Row>): void {
   syncCount(s);
   const place = s.restoresScroll;
   if (place !== null && s.count > 0) {
@@ -373,7 +378,7 @@ export function renderWindow<Row>(s: VListState<Row>): void {
  * The viewport moved (a scroll, or a cursor move that scrolled): re-slice the rendered rows from
  * the data the list already holds, then tell the host the window it now needs.
  */
-export function followViewport<Row>(s: VListState<Row>): void {
+export function followViewport<Row>(s: VirtualListState<Row>): void {
   const view = readViewport(s);
   renderRows(s, view);
   // Rows measured while they rendered can have moved the position, which the list then knows itself.
@@ -381,13 +386,16 @@ export function followViewport<Row>(s: VListState<Row>): void {
 }
 
 /** Scroll to the position `offset`, and render the rows there without waiting for the event. */
-export function scrollTo<Row>(s: VListState<Row>, offset: number): void {
+export function scrollTo<Row>(s: VirtualListState<Row>, offset: number): void {
   s.scroll.to(offset);
   followViewport(s);
 }
 
 /** The ranks to render now: the part of the data window the viewport shows, plus overscan. */
-function renderRange<Row>(s: VListState<Row>, view: Viewport = readViewport(s)): VisibleRange {
+function renderRange<Row>(
+  s: VirtualListState<Row>,
+  view: Viewport = readViewport(s)
+): VisibleRange {
   return computeRenderRange(
     { start: s.windowStart, end: s.windowStart + s.rows.length },
     view.offset,
@@ -404,7 +412,7 @@ function renderRange<Row>(s: VListState<Row>, view: Viewport = readViewport(s)):
  * or another row takes the rank. Rows are compared by `rowId`. Without one, a new object at the same
  * rank is taken for an edit of the same row, unless either object shows that the rows shifted.
  */
-function enteredRowLeaves<Row>(s: VListState<Row>, { start, end }: VisibleRange): boolean {
+function enteredRowLeaves<Row>(s: VirtualListState<Row>, { start, end }: VisibleRange): boolean {
   const host = s.entered?.parentElement;
   const entry = host && s.pool.find((e) => e.host === host);
   if (!entry) return false;
@@ -425,7 +433,7 @@ const CELL_LIMIT = 4000;
 // By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
 const reportedCells = new WeakSet<HTMLElement>();
 
-function reportCellCount<Row>(s: VListState<Row>): void {
+function reportCellCount<Row>(s: VirtualListState<Row>): void {
   // Without a width, as in a hidden grid, it is not known which columns are in view.
   if (s.container.clientWidth === 0) return;
   const rows = s.pool.filter((entry) => entry.pos.peek() >= 0).length;
@@ -447,7 +455,7 @@ function reportCellCount<Row>(s: VListState<Row>): void {
   });
 }
 
-// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// As in virtual-list-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
 export let cellCountReport: typeof reportCellCount | undefined;
 try {
@@ -463,7 +471,7 @@ try {
  * Grow the pool to `size` hosts. A host is bound to a rank modulo the pool's size, so each rendered
  * row's host moves to its rank's new slot: the row stays in the element it is in, with its focus.
  */
-function growPool<Row>(s: VListState<Row>, size: number, { start, end }: VisibleRange): void {
+function growPool<Row>(s: VirtualListState<Row>, size: number, { start, end }: VisibleRange): void {
   const kept = new Map<number, PoolEntry<Row>>();
   const spare: PoolEntry<Row>[] = [];
   for (const entry of s.pool) {
@@ -484,7 +492,7 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
  * cursor, the selection, an editor, a measured height) reaches the hosts without this function, and other
  * data is another `rows` array.
  */
-export function renderRows<Row>(s: VListState<Row>, view?: Viewport): void {
+export function renderRows<Row>(s: VirtualListState<Row>, view?: Viewport): void {
   const range = renderRange(s, view);
   const { bound } = s;
   if (bound?.rows === s.rows && bound.start === range.start && bound.end === range.end) {
@@ -504,7 +512,7 @@ export function renderRows<Row>(s: VListState<Row>, view?: Viewport): void {
  * does not run. A range never holds more contiguous ranks than the pool has hosts, so no two of
  * them share one.
  */
-function bindRows<Row>(s: VListState<Row>, range: VisibleRange): void {
+function bindRows<Row>(s: VirtualListState<Row>, range: VisibleRange): void {
   // A cell in use is left before any host changes, so that the control's own blur and change handlers
   // still see its row, and so that every browser commits an edit once. The handlers may apply a delta, so
   // the range is read again.
@@ -579,7 +587,7 @@ function bindRows<Row>(s: VListState<Row>, range: VisibleRange): void {
  * fill, an ended slide leaves its host at its committed slot; `finish()` rather than `cancel()`
  * because a cancel rejects the animation's `finished` promise.
  */
-export function finishReorderAnimations<Row>(s: VListState<Row>): void {
+export function finishReorderAnimations<Row>(s: VirtualListState<Row>): void {
   for (const animation of s.reorderAnimations) animation.finish();
   s.reorderAnimations = [];
 }
@@ -596,7 +604,7 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
  * rank from the hit host.
  */
 export function slideReorderedRows<Row>(
-  s: VListState<Row>,
+  s: VirtualListState<Row>,
   prev: WindowIdentity,
   prevLayout: RowModel,
   prevShift: number,

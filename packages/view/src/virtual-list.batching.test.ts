@@ -11,7 +11,7 @@
 // identity — counts exactly how many times that row's effect ran for a given gesture.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -44,7 +44,7 @@ afterEach(() => {
 function mountWithCellSpies(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {}) {
   const idCell = vi.fn((r: Row) => r.id);
   const titleCell = vi.fn((r: Row) => r.title);
-  const columns: Column<Row>[] = [
+  const columns: VirtualListColumn<Row>[] = [
     { key: 'id', cell: idCell },
     { key: 'title', cell: titleCell },
   ];
@@ -100,7 +100,7 @@ describe('VirtualList — batched multi-write gestures render each row once', ()
   it('renderWindow renders each shifted row exactly once on a scroll (not old-data-at-new-pos then new-data)', () => {
     const idCell = vi.fn((r: Row) => r.id);
     const titleCell = vi.fn((r: Row) => r.title);
-    const columns: Column<Row>[] = [
+    const columns: VirtualListColumn<Row>[] = [
       { key: 'id', cell: idCell },
       { key: 'title', cell: titleCell },
     ];

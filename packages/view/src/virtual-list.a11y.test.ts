@@ -8,14 +8,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
   { key: 'status', cell: () => 'todo' },
@@ -53,7 +53,7 @@ const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> 
 
 /**
  * The DOM id of the row host at `rank`. Row ids are namespaced per list instance
- * (`sb-vlist-<n>-row-<pos>`), and `virtual-list.ts` documents that scheme as internal with
+ * (`sb-virtual-list-<n>-row-<pos>`), and `virtual-list.ts` documents that scheme as internal with
  * `data-rowindex` as the stable selector — so assertions resolve the id through the DOM instead of
  * pinning a literal.
  */
@@ -111,7 +111,7 @@ describe('VirtualList — ARIA grid multiselect + column identity', () => {
   });
 
   it('keeps aria-colindex correct on the inline-edit branch (editing cell replaces the read cell)', () => {
-    const editableColumns: Column<Row>[] = [
+    const editableColumns: VirtualListColumn<Row>[] = [
       { key: 'id', cell: (r) => r.id },
       {
         key: 'status',
@@ -281,7 +281,7 @@ describe('VirtualList — the row that has focus is named by its content', () =>
 
 describe('VirtualList — labeled columnheader row', () => {
   it('renders a role="row" header of role="columnheader" cells above the data rows, aria-rowindex 1', () => {
-    const labeled: Column<Row>[] = [
+    const labeled: VirtualListColumn<Row>[] = [
       { key: 'id', header: 'ID', cell: (r) => r.id },
       { key: 'title', header: 'Title', cell: (r) => r.title },
       { key: 'status', cell: () => 'todo' }, // no header label — structural cell still renders

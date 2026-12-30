@@ -6,15 +6,15 @@
 // projection boundary. Keyboard-first + pointer selection + ARIA grid semantics included.
 //
 // Module layout. This file is the entry point (`index.ts` re-exports all of it): the public
-// types (declared in `vlist-types.ts`), `createVirtualList`, and the delta-apply step. The rest of the
-// renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
-// the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
-// (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// the columns in view and the pinned ones (vlist-columns.ts), the row height (vlist-row-height.ts, and growing-rows.ts for
-// rows that grow), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the
-// header row's keys (vlist-header.ts), the opt-in checkbox column (vlist-selection-column.ts), the
-// opt-in keymap and row preview (vlist-keymap.ts), plus
-// the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
+// types (declared in `virtual-list-types.ts`), `createVirtualList`, and the delta-apply step. The rest of the
+// renderer lives in the `virtual-list-*` modules, each taking the per-instance `VirtualListState` (virtual-list-state.ts):
+// the DOM scaffold (virtual-list-scaffold.ts), the row pool (virtual-list-rows.ts), the cursor and selection
+// (virtual-list-selection.ts), inline editing (virtual-list-editing.ts), controls inside cells (virtual-list-cells.ts),
+// the columns in view and the pinned ones (virtual-list-columns.ts), the row height (virtual-list-row-height.ts, and growing-rows.ts for
+// rows that grow), the scroll position (virtual-list-scroll.ts), keyboard/pointer input (virtual-list-input.ts), the
+// header row's keys (virtual-list-header.ts), the opt-in checkbox column (virtual-list-selection-column.ts), the
+// opt-in keymap and row preview (virtual-list-keymap.ts), plus
+// the pure layout (virtual-list-layout.ts) and identity-remap (virtual-list-identity.ts) cores.
 
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { VIRTUAL_LIST_ROW_IDENTITY } from './diagnostic-registry.js';
@@ -27,7 +27,7 @@ import {
   handleCellFocus,
   handleCellMutations,
   observeCells,
-} from './vlist-cells.js';
+} from './virtual-list-cells.js';
 import {
   countPinnable,
   everyColumn,
@@ -35,28 +35,28 @@ import {
   measureColumns,
   mountPinnedHeaders,
   pinnedOrderReport,
-} from './vlist-columns.js';
+} from './virtual-list-columns.js';
 import {
   beginEdit,
   cancelEdit,
   leaveHiddenColumn,
   remapEditingByIdentity,
-} from './vlist-editing.js';
+} from './virtual-list-editing.js';
 import {
   createPointerInput,
   handleDoubleClick,
   handleFocus,
   handleKeydown,
-} from './vlist-input.js';
+} from './virtual-list-input.js';
 import {
   EMPTY_SELECTION,
   findRanks,
   isReordered,
   type WindowIdentity,
   windowIdentity,
-} from './vlist-identity.js';
-import { constantRows, placeAt } from './vlist-layout.js';
-import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js';
+} from './virtual-list-identity.js';
+import { constantRows, placeAt } from './virtual-list-layout.js';
+import { closePreview, endPreviewPress, followPreview } from './virtual-list-keymap.js';
 import {
   cellCountReport,
   finishReorderAnimations,
@@ -64,7 +64,7 @@ import {
   placeHosts,
   renderWindow,
   slideReorderedRows,
-} from './vlist-rows.js';
+} from './virtual-list-rows.js';
 import {
   followGrowth,
   followPushedPosition,
@@ -72,14 +72,14 @@ import {
   mountRowHeight,
   remeasureRowHeight,
   setRowHeight,
-} from './vlist-row-height.js';
-import { mountVirtualListScaffold } from './vlist-scaffold.js';
-import { createScrollPosition } from './vlist-scroll.js';
+} from './virtual-list-row-height.js';
+import { mountVirtualListScaffold } from './virtual-list-scaffold.js';
+import { createScrollPosition } from './virtual-list-scroll.js';
 import {
   mountSelectionColumn,
   SELECTION_COLUMN,
   selectionColumnReport,
-} from './vlist-selection-column.js';
+} from './virtual-list-selection-column.js';
 import {
   clampCursor,
   clearSelection,
@@ -94,13 +94,13 @@ import {
   setSelection,
   toggleSelection,
   trackSelectionByIdentity,
-} from './vlist-selection.js';
-import { type EditingCell, isAtStart, type VListState } from './vlist-state.js';
-import type { VirtualList, VirtualListOptions } from './vlist-types.js';
+} from './virtual-list-selection.js';
+import { type EditingCell, isAtStart, type VirtualListState } from './virtual-list-state.js';
+import type { VirtualList, VirtualListOptions } from './virtual-list-types.js';
 
 export type {
   CellEditor,
-  Column,
+  VirtualListColumn,
   EditCommit,
   SelectedRange,
   VirtualList,
@@ -108,7 +108,7 @@ export type {
   VirtualListOptions,
   VirtualListSelection,
   VirtualListSnapshot,
-} from './vlist-types.js';
+} from './virtual-list-types.js';
 
 /**
  * True when a patch put a different row identity at any rank it changed (a re-rank, an insert, a
@@ -129,7 +129,7 @@ function patchMovesRows(
  * Per-instance sequence for row DOM ids, the same module-counter idiom this package uses for other
  * generated ids (`comboboxSeq`, `commandSeq`, `menuSeq`, …).
  */
-let vlistSeq = 0;
+let virtualListSeq = 0;
 
 /** Builds the recycled, keyed, virtualized row pool described in {@link VirtualListOptions} and
  * returns the {@link VirtualList} handle a host drives it through. */
@@ -141,7 +141,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
  * the package's interface. */
 export function createList<Row>(options: VirtualListOptions<Row>): {
   readonly list: VirtualList<Row>;
-  readonly state: VListState<Row>;
+  readonly state: VirtualListState<Row>;
 } {
   const { container, keymap } = options;
 
@@ -152,12 +152,12 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   // order, i.e. possibly the other grid. A screen reader follows the id, not the DOM subtree, so a
   // user moving the cursor in the second grid would be told about a row in the first. Within one
   // list, at most one element carries a given row id (see the pool-host shedding block in
-  // vlist-rows.ts). axe's `duplicate-id` rule is deprecated and `duplicate-id-aria` does not catch
+  // virtual-list-rows.ts). axe's `duplicate-id` rule is deprecated and `duplicate-id-aria` does not catch
   // this, so do not rely on an axe pass to detect a regression.
   //
   // `aria-activedescendant` is derived from the same helper as `host.id` so the two cannot drift
   // apart.
-  const rowIdPrefix = `sb-vlist-${(vlistSeq += 1)}`;
+  const rowIdPrefix = `sb-virtual-list-${(virtualListSeq += 1)}`;
   // Without `rowId`, selection and an open editor are keyed by rank, so a live reorder can
   // move a selection or commit an edit against a different row. Tell the adopter once per list (dev
   // builds only; the bare NODE_ENV branch drops this from production bundles). A host with no
@@ -190,7 +190,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   const scaffold = mountVirtualListScaffold(container, columns, selectable, options.label);
   const { restore } = options;
   const activeColumn = restore?.activeColumn ?? null;
-  const s: VListState<Row> = {
+  const s: VirtualListState<Row> = {
     options,
     container,
     columns,
@@ -387,7 +387,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
 }
 
 /** Fold one projection delta into the window and re-render it (`VirtualList.apply`). */
-function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void {
+function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>): void {
   const { rowId } = s.options;
   // The window as it was before this delta, whenever `rowId` opts into identity tracking.
   // `applyDeltaToWindow` always returns a fresh `rows` array and never mutates the one it is given,
@@ -439,7 +439,7 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
     followGrowth(s, prev, next);
     if (reports) emitSelection(s); // last, since the host may apply another delta from it
   } else if (!rowId && clipSelection(s)) emitSelection(s);
-  // Also closes the editor if its row is no longer rendered (see vlist-rows.ts `renderRows`).
+  // Also closes the editor if its row is no longer rendered (see virtual-list-rows.ts `renderRows`).
   renderWindow(s);
   // The re-rank is already committed; the slide only animates it, so input is never held back.
   if (reranked && rowId && !prefersReducedMotion()) {

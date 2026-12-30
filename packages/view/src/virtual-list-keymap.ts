@@ -1,7 +1,7 @@
 // The opt-in `VirtualListOptions.keymap`: its key names, and the row preview its preview key drives.
-// `runKeymapKey` in vlist-input.ts runs its keys.
-import { rowAt, type VListState } from './vlist-state.js';
-import type { VirtualListKeymap } from './vlist-types.js';
+// `runKeymapKey` in virtual-list-input.ts runs its keys.
+import { rowAt, type VirtualListState } from './virtual-list-state.js';
+import type { VirtualListKeymap } from './virtual-list-types.js';
 
 /** A press of the preview key at least this long (ms) is a hold; a shorter one is a tap. */
 const HOLD_MS = 400;
@@ -23,13 +23,13 @@ export function keymapAction<Row>(
 }
 
 /** The preview key went down: open the preview, or start the press that closes the open one. */
-export function pressPreview<Row>(s: VListState<Row>, e: KeyboardEvent): void {
+export function pressPreview<Row>(s: VirtualListState<Row>, e: KeyboardEvent): void {
   if (s.count === 0) return;
   s.previewPress = { at: e.timeStamp, code: e.code, held: s.preview !== null };
   if (!s.preview) showPreview(s);
 }
 
-function showPreview<Row>(s: VListState<Row>): void {
+function showPreview<Row>(s: VirtualListState<Row>): void {
   const rank = s.selected.peek();
   const row = rowAt(s, rank);
   s.preview = { rank, row };
@@ -40,7 +40,7 @@ function showPreview<Row>(s: VListState<Row>): void {
  * Point an open preview at the cursor after the cursor moved or a delta was applied. A row that only
  * left the data window (the list was scrolled away from it) stays previewed.
  */
-export function followPreview<Row>(s: VListState<Row>): void {
+export function followPreview<Row>(s: VirtualListState<Row>): void {
   if (!s.preview) return;
   const rank = s.selected.peek();
   const row = rowAt(s, rank);
@@ -52,7 +52,7 @@ export function followPreview<Row>(s: VListState<Row>): void {
  * Close the preview, if one is open. A key still holding it stays recorded until it goes up, so its
  * auto-repeat is still swallowed.
  */
-export function closePreview<Row>(s: VListState<Row>): void {
+export function closePreview<Row>(s: VirtualListState<Row>): void {
   const shown = s.preview;
   s.preview = null;
   if (shown) s.options.keymap?.preview?.onPreview(shown.rank, shown.row, false);
@@ -62,7 +62,10 @@ export function closePreview<Row>(s: VListState<Row>): void {
  * The preview key went up, or (a blur) the grid lost focus while it was down. A tap that opened the
  * preview leaves it open; the end of a hold, and a tap on an open preview, close it.
  */
-export function endPreviewPress<Row>(s: VListState<Row>, e: FocusEvent | KeyboardEvent): void {
+export function endPreviewPress<Row>(
+  s: VirtualListState<Row>,
+  e: FocusEvent | KeyboardEvent
+): void {
   const press = s.previewPress;
   if (!press) return;
   // By physical key: `key` changes when Shift goes up before the key it modified.

@@ -7,12 +7,17 @@
 // focused header. Without a header to operate there are no listeners.
 import { listenPress } from './press-start.js';
 import { resolveTextDirection } from './text-direction.js';
-import { scrollActiveCellIntoView, scrollCellIntoView } from './vlist-cells.js';
-import { keymapAction } from './vlist-keymap.js';
-import { followViewport, scrollTo } from './vlist-rows.js';
-import { selectIndex } from './vlist-selection.js';
-import { nearestShown, shownIndex } from './vlist-shown.js';
-import { isRendered, nameCursor, scrollIntoView, type VListState } from './vlist-state.js';
+import { scrollActiveCellIntoView, scrollCellIntoView } from './virtual-list-cells.js';
+import { keymapAction } from './virtual-list-keymap.js';
+import { followViewport, scrollTo } from './virtual-list-rows.js';
+import { selectIndex } from './virtual-list-selection.js';
+import { nearestShown, shownIndex } from './virtual-list-shown.js';
+import {
+  isRendered,
+  nameCursor,
+  scrollIntoView,
+  type VirtualListState,
+} from './virtual-list-state.js';
 
 /** A header that can be operated. */
 export interface HeaderControl {
@@ -62,12 +67,12 @@ const HEADER_CHORD_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set([
 ]);
 
 /** Make a header of the list operable, by its keys and by a click. */
-export function addHeaderControl<Row>(s: VListState<Row>, control: HeaderControl): void {
+export function addHeaderControl<Row>(s: VirtualListState<Row>, control: HeaderControl): void {
   s.headerRow ??= createHeaderRow(s);
   s.headerRow.add(control);
 }
 
-function createHeaderRow<Row>(s: VListState<Row>): HeaderRow {
+function createHeaderRow<Row>(s: VirtualListState<Row>): HeaderRow {
   const { container } = s;
   const controls: HeaderControl[] = [];
   /** The `cell` of each of `controls`. */

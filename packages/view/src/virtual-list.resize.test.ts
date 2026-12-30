@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import {
-  type Column,
+  type VirtualListColumn,
   type VirtualList,
   type VirtualListOptions,
   createVirtualList,
@@ -91,7 +91,7 @@ function mount(initialHeight: number, extra: Partial<VirtualListOptions<Row>> = 
   Object.defineProperty(container, 'clientHeight', { configurable: true, get: () => height });
   document.body.append(container);
   const idCell = vi.fn((r: Row) => r.id);
-  const columns: Column<Row>[] = [{ key: 'id', cell: idCell }];
+  const columns: VirtualListColumn<Row>[] = [{ key: 'id', cell: idCell }];
   const list = createVirtualList<Row>({
     container,
     rowHeight: ROW_H,

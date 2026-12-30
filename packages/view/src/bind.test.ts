@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta, ProjectionSource } from '@statebloom/boundaries';
 import { bindProjection } from './bind.js';
 import { coalesce } from './coalesce.js';
-import { type Column, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, createVirtualList } from './virtual-list.js';
 
 // Instrumentation: wrap the real `coalesce` (still delegating to it, so every test's observable
 // behaviour is unchanged) and record how many deltas each call receives. This is the one call-site
@@ -136,7 +136,7 @@ describe('bindProjection', () => {
     const sched = manualScheduler();
     const container = document.createElement('div');
     document.body.append(container);
-    const columns: Column<Row>[] = [{ key: 'id', cell: (r) => r.id }];
+    const columns: VirtualListColumn<Row>[] = [{ key: 'id', cell: (r) => r.id }];
     const list = createVirtualList<Row>({ container, rowHeight: 20, columns, viewportHeight: 100 });
     bindProjection(source, { workspaceId: 'ws' }, list, { schedule: sched.schedule });
     emit({ kind: 'reset', result: { rows: [{ id: 'a' }, { id: 'b' }], start: 0, count: 2 } });

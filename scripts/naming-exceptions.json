@@ -78,12 +78,6 @@
   ],
   "exceptions": [
     {
-      "rule": "custom-property",
-      "names": ["--vlist-cols", "--vlist-white-space"],
-      "issue": 839,
-      "reason": "Become `--sb-virtual-list-columns` and `--sb-virtual-list-white-space`."
-    },
-    {
       "rule": "event",
       "names": [
         "sb-table row-activate",
