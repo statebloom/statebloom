@@ -29,11 +29,11 @@ export interface SyncError {
  * never silently applied — it is surfaced here.
  */
 export interface ConflictError {
-  actualRevision: number;
   entityId: EntityId;
   expectedRevision: number;
   kind: 'conflict';
   message: string;
+  serverRevision: number;
 }
 
 /** Access was revoked or never granted; a projection must not surface this row. */
@@ -70,10 +70,10 @@ export function syncError(message: string, cause?: unknown): SyncError {
 export function conflictError(
   entityId: EntityId,
   expectedRevision: number,
-  actualRevision: number,
-  message = `revision conflict: expected ${expectedRevision}, found ${actualRevision}`
+  serverRevision: number,
+  message = `revision conflict: expected ${expectedRevision}, found ${serverRevision}`
 ): ConflictError {
-  return { kind: 'conflict', message, entityId, expectedRevision, actualRevision };
+  return { kind: 'conflict', message, entityId, expectedRevision, serverRevision };
 }
 
 /** Construct a {@link PermissionError}. `message` is fixed text (see {@link DomainError}). */

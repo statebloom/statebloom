@@ -10,10 +10,10 @@ import type { Intent, IntentOp } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { rowKey } from '../id-key.js';
-import { createIntent, createLog, project, submit, type IntentLog } from '../intent/machine.js';
+import { appendIntent, createLog, project, submit, type IntentLog } from '../intent/machine.js';
 import { CREATE_INTENTS_TABLE } from '../intent/table.js';
 import { findEquivalenceMismatches } from './equivalence.js';
-import { type EntityOverlayDescriptor, optimisticEntity } from './entity-overlay.js';
+import { type EntityOverlayDefinition, optimisticEntity } from './entity-overlay.js';
 import type { ProjectionQuery } from './source.js';
 
 const NOTES_DDL = `CREATE TABLE notes (
@@ -30,7 +30,7 @@ const WS = '22222222-2222-4222-8222-222222222222';
 const nid = (n: number): string => `${`${n}`.padStart(8, '0')}-1111-4111-8111-111111111111`;
 const iid = (n: number): string => `${`${n}`.padStart(8, '0')}-2222-4222-8222-222222222222`;
 
-const noteOverlay: EntityOverlayDescriptor<never> = {
+const noteOverlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
   passthroughTypes: {} as Record<never, never>,
@@ -486,7 +486,7 @@ describe('overlay null and non-text columns', () => {
 
 // The SQL overlay and the machine `project` must decide two things the same way: what counts as a
 // create (`op` in both, not the audit label), and the fold order of equal-`createdAt`
-// intents. Each case builds the machine's log the way the coordinator does (`createIntent`, then
+// intents. Each case builds the machine's log the way the coordinator does (`appendIntent`, then
 // `submit`, so a later write to the entity layers on the first instead of superseding it) and feeds
 // the same resulting intents (ids, labels, revisions, statuses, createdAt) to the SQL overlay.
 describe('differential: create detection and equal-ts order', () => {
@@ -541,7 +541,7 @@ describe('differential: create detection and equal-ts order', () => {
     );
     for (const it of c.intents) {
       const id = asIntentId(iid(entity * 100 + it.n));
-      log = createIntent(log, {
+      log = appendIntent(log, {
         id,
         entityTable: 'notes',
         entityId,

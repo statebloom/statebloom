@@ -22,7 +22,7 @@ import {
   traceParent,
   withTracing,
   type BeginRequest,
-  type TraceSettings,
+  type TraceOptions,
 } from './trace.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -63,7 +63,7 @@ function rig(): {
   /** The page's `trace` option. */
   page: { buffer: TraceBuffer; clock: () => number; now: () => number };
   /** The worker's settings. */
-  worker: TraceSettings;
+  worker: TraceOptions;
 } {
   const buffer = createTraceBuffer();
   let tick = 0;
@@ -120,7 +120,7 @@ async function boot(
   return { store, worker, received };
 }
 
-const tracedCore = (settings: TraceSettings) => withTracing(makeCore, settings);
+const tracedCore = (settings: TraceOptions) => withTracing(makeCore, settings);
 
 const label = (e: TraceEvent): string => `${e.boundary}/${e.op}`;
 const isGauge = (e: TraceEvent): boolean => e.ok && e.gauge !== undefined;
@@ -355,7 +355,7 @@ describe('tracing off', () => {
 
   it('does not stamp events when the worker is not tracing', async () => {
     const events: StoreEvent[] = [];
-    const settings: TraceSettings = { sink: () => {}, enabled: false };
+    const settings: TraceOptions = { sink: () => {}, enabled: false };
     const core = withTracing(makeCore, settings)((event) => events.push(event));
     await core.handle({ kind: 'subscribe', subscriptionId: 's', projection: 'p', params: {} });
     expect(events.map((e) => 'trace' in e)).toEqual([false]);
@@ -516,7 +516,7 @@ describe('the write path', () => {
   const ENTITY = asEntityId('A');
   const intentId = asIntentId('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
-  function coordinatorOver(trace: TraceSettings) {
+  function coordinatorOver(trace: TraceOptions) {
     const inserted: Array<Intent<Partial<{ title: string }>>> = [];
     const submit: IntentSubmitPort<{ title: string }> = {
       submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
@@ -562,7 +562,7 @@ describe('the write path', () => {
   it('reports an intent\u2019s wait in the queue as the submit\u2019s queuedMs, from emit or from its requeue (injected clock)', async () => {
     let now = 0;
     const buffer = createTraceBuffer();
-    const settings: TraceSettings = { sink: buffer.sink, clock: () => now, now: () => now };
+    const settings: TraceOptions = { sink: buffer.sink, clock: () => now, now: () => now };
     let offline = true;
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },

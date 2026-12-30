@@ -443,7 +443,7 @@ export interface EvictedWrites {
  * Delete every row belonging to one project, every intent for its entities, and every conflict and
  * dependent row not known to be another project's, leaving the rest of the workspace in place.
  *
- * The narrow sibling of {@link deleteWorkspace}, for `evictProject` (`revoke.ts`). It reads
+ * The narrow sibling of {@link deleteWorkspace}, for `revokeProject` (`revoke.ts`). It reads
  * the project's entities (see {@link ProjectScopedResolution}): with a map of `projects`, `tasks` and
  * `comments`, the project itself, its tasks and the comments on them. It deletes their rows in the
  * store's `statebloom_intents`

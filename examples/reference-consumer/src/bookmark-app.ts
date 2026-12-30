@@ -8,7 +8,7 @@
 // file's own source.
 //
 // It wires the `bookmarks` entity through every generic seam:
-//   - EntityOverlayDescriptor  — describes the entity's overlay shape;
+//   - EntityOverlayDefinition  — describes the entity's overlay shape;
 //   - EntityMutationAdapter    — teaches the generic submit port this app's routes + response
 // envelope (intentionally not a `{ data: { revision } }` shape, to show the
 //                                envelope readers are injected, not assumed);
@@ -23,7 +23,7 @@ import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import {
   createHttpIntentSubmitPort,
   type EntityMutationAdapter,
-  type EntityOverlayDescriptor,
+  type EntityOverlayDefinition,
   type IntentSubmitPort,
   type MutationSender,
   type NewIntent,
@@ -57,12 +57,12 @@ export interface BookmarkRow {
 }
 
 /**
- * The entity's overlay descriptor. Unlike `tasks`, a bookmark is scoped by workspace and
+ * The entity's overlay definition. Unlike `tasks`, a bookmark is scoped by workspace and
  * folder (two uuid scope columns), overlays two text columns (title/url), and carries an integer
  * `sort_order` passthrough. The default id/revision/deleted_at columns apply. Instantiating the
  * overlay is pure config; no SQL is forked.
  */
-export const bookmarkOverlay: EntityOverlayDescriptor<'sort_order'> = {
+export const bookmarkOverlay: EntityOverlayDefinition<'sort_order'> = {
   baseTable: 'bookmarks',
   scopeColumns: [
     { name: 'workspace_id', pgType: 'uuid' },
@@ -111,13 +111,13 @@ function readOkAck(body: unknown): { rebaseSiblings: boolean; serverRevision: nu
 
 function readStaleConflict(
   body: unknown
-): { currentRevision: number; currentValue: unknown } | undefined {
+): { serverRevision: number; serverValue: unknown } | undefined {
   if (typeof body !== 'object' || body === null || !('ok' in body)) return undefined;
   const b = body as Partial<BookmarkConflictBody>;
   if (b.ok !== false || b.reason !== 'stale_revision' || typeof b.head?.rev !== 'number') {
     return undefined;
   }
-  return { currentRevision: b.head.rev, currentValue: b.head.record };
+  return { serverRevision: b.head.rev, serverValue: b.head.record };
 }
 
 /**

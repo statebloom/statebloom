@@ -1,4 +1,4 @@
-// `evictProject` on an open store: after it the rows, the writes and the conflicts of the project are gone
+// `revokeProject` on an open store: after it the rows, the writes and the conflicts of the project are gone
 // from the store and from memory, and when it fails everything is as it was. `evict.test.ts` has how the
 // rows and the writes of a project are found.
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import type { EvictProjectScopedTables } from './evict.js';
 import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
-import { evictProject } from './revoke.js';
+import { revokeProject } from './revoke.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
 
 type Row = Record<string, unknown>;
@@ -70,7 +70,7 @@ const evict = (
   engine: PgliteEngine,
   coordinator: Coordinator,
   scopedTables: EvictProjectScopedTables = TABLES
-) => evictProject({ coordinator, engine, projectId: REVOKED, scopedTables });
+) => revokeProject({ coordinator, engine, projectId: REVOKED, scopedTables });
 
 const ids = async (
   engine: PgliteEngine,
@@ -85,12 +85,12 @@ const pending = (coordinator: Pick<Coordinator, 'snapshot'>) =>
     .intents.map((it) => it.id)
     .sort();
 const conflictOver = (id: string, project: string): ServerResult<Row> => ({
-  currentRevision: 5,
-  currentValue: { id, project_id: project, title: 'secret' },
+  serverRevision: 5,
+  serverValue: { id, project_id: project, title: 'secret' },
   type: 'conflict',
 });
 
-describe('evictProject on an open store', () => {
+describe('revokeProject on an open store', () => {
   it('removes the rows, the unsent writes and the conflicts of the project alone', async () => {
     const { answer, coordinator, engine } = await seed({ conflicted: '1', other: '2' });
     answer('conflicted', conflictOver('1', REVOKED));
@@ -127,7 +127,7 @@ describe('evictProject on an open store', () => {
     await rename('unsent', REVOKED);
     await rename('other', 'project-2');
 
-    await evictProject({
+    await revokeProject({
       coordinator,
       engine,
       projectId: REVOKED,
@@ -163,7 +163,7 @@ CREATE TABLE links (
       ('1', '${WS}', '${REVOKED}', 'secret'), ('2', '${WS}', 'project-2', 'kept');`);
     const sink = createSyncBackSinks(
       createBaseTableSink(engine, [{ columns: ['from_id', 'to_id', 'title'], table: 'links' }]),
-      [{ coordinator, overlayTable: 'links' }]
+      [{ coordinator, baseTable: 'links' }]
     );
     const link = (id: string, to: string) =>
       ({ op: 'upsert', row: { from_id: '2', id, revision: 1, title: id, to_id: to } }) as const;
@@ -172,7 +172,7 @@ CREATE TABLE links (
       await coordinator.emit({ ...edit(`edit of ${id}`, id), entityTable: 'links' });
     }
 
-    await evictProject({
+    await revokeProject({
       coordinator,
       engine,
       projectId: REVOKED,
@@ -258,14 +258,14 @@ CREATE TABLE links (
         sql: `${SCHEMA.sql}\nCREATE TABLE labels (\n  id text PRIMARY KEY\n);\n`,
       },
       submit: {
-        submit: async () => ({ currentRevision: 5, currentValue: { id: 'l' }, type: 'conflict' }),
+        submit: async () => ({ serverRevision: 5, serverValue: { id: 'l' }, type: 'conflict' }),
       },
       workspaceId: WS,
     });
     await coordinator.emit({ ...edit('label', 'l'), entityTable: 'labels' });
     await coordinator.flush();
 
-    await evictProject({ coordinator, engine, projectId: REVOKED, scopedTables: TABLES });
+    await revokeProject({ coordinator, engine, projectId: REVOKED, scopedTables: TABLES });
 
     expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['label']);
     expect(await ids(engine, 'statebloom_intents')).toEqual(['label']);
@@ -313,13 +313,13 @@ CREATE TABLE comments (
       await engine.exec(`INSERT INTO tasks VALUES ('2', '${WS}', 'project-2', 'kept');`);
       const sink = createSyncBackSinks(
         createBaseTableSink(engine, [{ columns: ['task_id'], table: 'comments' }]),
-        Object.keys(entities).map((overlayTable) => ({ coordinator, overlayTable })),
+        Object.keys(entities).map((baseTable) => ({ coordinator, baseTable })),
         coordinator
       );
       const comment = (id: string, task: string) =>
         ({ op: 'upsert', row: { id, revision: 1, task_id: task } }) as const;
       const evictAll = () =>
-        evictProject({
+        revokeProject({
           coordinator,
           engine,
           projectId: REVOKED,

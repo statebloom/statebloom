@@ -66,7 +66,7 @@ function told(answer: SubmitAnswer): string {
     case 'ack':
       return `accepted at revision ${answer.serverRevision}`;
     case 'conflict':
-      return `a conflict at revision ${answer.currentRevision}`;
+      return `a conflict at revision ${answer.serverRevision}`;
     case 'reject':
       return 'refused';
     case 'retry':
@@ -261,14 +261,14 @@ class Check {
   /** `answer` has to be a conflict that holds the row as `last` left it. */
   expectConflict(answer: SubmitAnswer, last: { change: unknown; revision: number }): void {
     if (answer.type !== 'conflict') throw new Error('it should have been answered with a conflict');
-    if (answer.currentRevision !== last.revision) {
+    if (answer.serverRevision !== last.revision) {
       throw new Error(`the conflict should have said that the row is at ${last.revision}`);
     }
-    const { currentValue } = answer;
-    if (typeof currentValue !== 'object' || currentValue === null || Array.isArray(currentValue)) {
+    const { serverValue } = answer;
+    if (typeof serverValue !== 'object' || serverValue === null || Array.isArray(serverValue)) {
       throw new Error('the conflict holds no row');
     }
-    const held = currentValue as Fields;
+    const held = serverValue as Fields;
     for (const [field, value] of Object.entries(last.change as Fields)) {
       if (JSON.stringify(held[field]) !== JSON.stringify(value)) {
         throw new Error(

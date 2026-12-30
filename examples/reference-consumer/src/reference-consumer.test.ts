@@ -1,4 +1,4 @@
-// End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (descriptor →
+// End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (overlay definition →
 // projection → optimism overlay → mutation adapter → coordinator), driven entirely through the
 // kernel's public API for a second, hypothetical app ("Marks"). This goes beyond the synthetic
 // overlay unit test (`@statebloom/store`'s `entity-overlay.test.ts`, raw SQL only): it exercises the write path
@@ -221,7 +221,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     expect(projected.rows[0]).toMatchObject({ title: 'Renamed by peer', optimistic: false });
 
     // Resolving the conflict clears it and GCs the rejected intent.
-    app.resolveConflict(conflict.intentId);
+    app.clearConflict(conflict.intentId);
     expect(await conflictsOf(app)).toEqual([]);
     expect(await intentsOf(app)).toEqual([]);
   });
@@ -411,7 +411,7 @@ describe('reference consumer: losing access to the workspace', () => {
     );
     expect((await shown(app)).rows).toHaveLength(2);
 
-    await app.evict(asWorkspaceId(WS));
+    await app.evictWorkspace(asWorkspaceId(WS));
 
     expect(await intentsOf(app)).toEqual([]);
     expect((await shown(app)).rows).toEqual([]);

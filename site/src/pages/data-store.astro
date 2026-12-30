@@ -125,11 +125,11 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
   <h2 id="conflict">Handle a conflict</h2>
 
   <p>
-    A server answers each write with one of four results, and <code>store.resolve(intentId,
+    A server answers each write with one of four results, and <code>store.applyServerResult(intentId,
     result)</code> applies it: <code>ack</code> confirms the write at the revision the server stored,
     <code>reject</code> refuses it, <code>conflict</code> refuses it because the row changed since the
     write was made and carries the server's row, and <code>retry</code> sends it again later.
-    With no server, your code calls <code>resolve</code>: the store above acknowledges its writes,
+    With no server, your code calls <code>applyServerResult</code>: the store above acknowledges its writes,
     and a test refuses one:
   </p>
 
@@ -148,7 +148,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       argument. <code>store.clearConflict(intentId)</code> dismisses the conflict and keeps the
       base; <code>store.adoptConflict(intentId)</code> makes the server's row the base, then
       clears it. The synced store's coordinator removes a conflict with
-      <code>resolveConflict(intentId)</code>. <code>conflictNotice</code> from
+      <code>clearConflict(intentId)</code>. <code>conflictNotice</code> from
       <code>@statebloom/ui</code> shows both values and gives the user the choice.
     </li>
     <li>

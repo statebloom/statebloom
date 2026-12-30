@@ -1,5 +1,5 @@
 // Tests for the kernel-lite tier, `createLocalStore`: an in-memory intent-log store that packages
-// the existing pure machine (`createLog`/`createIntent`/`submit`/`project`) plus the time-travel
+// the existing pure machine (`createLog`/`appendIntent`/`submit`/`project`) plus the time-travel
 // utilities (`stepCount`/`logAtStep`), with no Postgres/worker and no `@statebloom/view`
 // dependency. These tests assert the four things the tier promises:
 //   1. create/seed + `update` advances the projection (AC1: the packaged reconciliation);
@@ -37,7 +37,7 @@ const DOC = asEntityId('doc-1');
 // A trivial, `@statebloom/view`-free structural signal: it holds a value, `.set` replaces it, and
 // calling it reads the current value. It has none of a real signal's dependency tracking, which is
 // enough to show the store treats its state as an injected `WritableSignal` (writes go through
-// `.set`, reads go through the call). Checking that a computed re-runs on dispatch needs a real
+// `.set`, reads go through the call). Checking that a computed re-runs on emit needs a real
 // signal and lives in the example package (which may depend on `@statebloom/view`); the kernel
 // stays library-agnostic.
 function fakeSignalFactory(): SignalFactory {
@@ -150,7 +150,7 @@ describe('createLocalStore — signalFactory is required', () => {
 });
 
 describe('createLocalStore — reactivity', () => {
-  it('notifies subscribers with the new log on every dispatch, and stops after unsubscribe', () => {
+  it('notifies subscribers with the new log on every emit, and stops after unsubscribe', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const seen: IntentLog<Doc>[] = [];
     const unsubscribe = store.subscribe((log) => seen.push(log));
@@ -222,7 +222,7 @@ describe('createLocalStore — reactivity', () => {
     effect(() => {
       runs += 1;
       const id = store.update(DOC, { title: 'seed', status: 'todo' });
-      store.resolve(id, { type: 'reject' });
+      store.applyServerResult(id, { type: 'reject' });
       store.acknowledgeReject(id);
     });
     expect(runs).toBe(1);
@@ -271,9 +271,9 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
       },
     ];
 
-    // Tier 2, the in-memory local store: dispatch the shared specs, no transport at all.
+    // Tier 2, the in-memory local store: emit the shared specs, no transport at all.
     const local = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
-    for (const spec of specs) local.dispatch(spec);
+    for (const spec of specs) local.emit(spec);
     const localProjection = local.project(DOC, 'docs');
 
     // Tier 3, the same specs through the durable write-path coordinator (transport added). The
@@ -301,7 +301,7 @@ function neverSettlingPort<V extends object>(): IntentSubmitPort<V> {
   return { submit: () => new Promise<never>(() => {}) };
 }
 
-// The server-result seam: `resolve`/`acknowledgeReject` surface the pure machine's confirm/reject
+// The server-result seam: `applyServerResult`/`acknowledgeReject` surface the pure machine's confirm/reject
 // transitions on the kernel-lite shell, so the local tier can model the full optimistic lifecycle
 // (used by examples/react-kernel-demo).
 describe('server-result seam (resolve / acknowledgeReject)', () => {
@@ -314,7 +314,7 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
   it('resolve ack confirms a pending intent and its change stays, folded into base', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'v1' });
-    store.resolve(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(store.project(DOC)).toEqual({
       value: { title: 'v1', status: 'open' },
       revision: 2,
@@ -328,7 +328,7 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
     expect(store.project(DOC)?.value.title).toBe('optimistic'); // optimistic overlay visible
-    store.resolve(id, { type: 'reject' });
+    store.applyServerResult(id, { type: 'reject' });
     expect(store.project(DOC)?.value.title).toBe('base'); // reverted...
     expect(store.log.rejects).toHaveLength(1); // ...but recorded, not silent
     expect(store.log.rejects[0]?.change).toEqual({ title: 'optimistic' });
@@ -337,16 +337,16 @@ describe('server-result seam (resolve / acknowledgeReject)', () => {
   it('resolve is a no-op on a non-pending intent', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
-    store.resolve(id, { type: 'reject' }); // pending -> rejected
+    store.applyServerResult(id, { type: 'reject' }); // pending -> rejected
     const before = store.log;
-    store.resolve(id, { type: 'ack', serverRevision: 9, rebaseSiblings: true }); // no longer pending
+    store.applyServerResult(id, { type: 'ack', serverRevision: 9, rebaseSiblings: true }); // no longer pending
     expect(store.log).toBe(before);
   });
 
   it('acknowledgeReject clears the surfaced reject and leaves the projection at base', () => {
     const store = seeded();
     const id = store.update(DOC, { title: 'optimistic' });
-    store.resolve(id, { type: 'reject' });
+    store.applyServerResult(id, { type: 'reject' });
     store.acknowledgeReject(id);
     expect(store.log.rejects).toHaveLength(0);
     expect(store.project(DOC)?.value.title).toBe('base');
@@ -378,10 +378,10 @@ describe('queued intents and edits of a local create', () => {
     const edit = store.update(DOC, { status: 'done' });
     expect(store.log.intents.find((it) => it.id === edit)?.status).toBe('queued');
 
-    store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@0', 'pending@1']);
 
-    store.resolve(edit, { type: 'reject' });
+    store.applyServerResult(edit, { type: 'reject' });
     expect(store.log.rejects.map((r) => r.intentId)).toEqual([edit]);
     expect(store.project(DOC)?.value).toEqual({ title: 'Write the docs', status: 'todo' });
   });
@@ -390,10 +390,10 @@ describe('queued intents and edits of a local create', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.resolve(create, { type: 'ack', serverRevision: 3, rebaseSiblings: true });
+    store.applyServerResult(create, { type: 'ack', serverRevision: 3, rebaseSiblings: true });
     // The ack rebases the held edit onto the revision the create produced, then submits it.
     expect(statuses(store)).toEqual(['confirmed@0', 'pending@3']);
-    store.resolve(edit, { type: 'ack', serverRevision: 4, rebaseSiblings: true });
+    store.applyServerResult(edit, { type: 'ack', serverRevision: 4, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@0', 'confirmed@3']);
     expect(store.project(DOC)?.value).toEqual({ title: 'Write the docs', status: 'done' });
   });
@@ -402,7 +402,7 @@ describe('queued intents and edits of a local create', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.resolve(create, { type: 'reject' });
+    store.applyServerResult(create, { type: 'reject' });
     expect(store.log.rejects.map((r) => r.intentId)).toEqual([create, edit]);
   });
 
@@ -412,9 +412,9 @@ describe('queued intents and edits of a local create', () => {
       base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } },
     });
     const id = store.update(DOC, { status: 'done' });
-    store.resolve(id, { type: 'retry', retryAfterMs: 100 });
+    store.applyServerResult(id, { type: 'retry', retryAfterMs: 100 });
     expect(statuses(store)).toEqual(['pending@1']);
-    store.resolve(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(id, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(statuses(store)).toEqual(['confirmed@1']);
   });
 
@@ -424,7 +424,7 @@ describe('queued intents and edits of a local create', () => {
     store.update(DOC, { status: 'done' });
     const seen: string[][] = [];
     store.subscribe((log) => seen.push(log.intents.map((it) => it.status)));
-    store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
     // The create's ack folds it into base and lets it go; the released edit is what remains.
     expect(seen).toEqual([['pending']]);
   });
@@ -476,7 +476,7 @@ describe('queued intents and edits of a local create', () => {
     });
     const a = store.update(DOC, { title: 'A' });
     store.update(DOC, { status: 'done' });
-    store.resolve(a, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+    store.applyServerResult(a, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
     expect(store.log.intents).toHaveLength(1);
     expect(store.log.intents[0]?.change).toEqual({ status: 'done' });
   });
@@ -534,7 +534,7 @@ describe('the live log lets go of settled intents', () => {
     const store = seeded();
     for (let i = 0; i < N; i++) {
       const id = store.update(DOC, { title: `t${i}` });
-      store.resolve(id, { type: 'ack', serverRevision: i + 2, rebaseSiblings: true });
+      store.applyServerResult(id, { type: 'ack', serverRevision: i + 2, rebaseSiblings: true });
     }
     expect(store.log.intents).toHaveLength(0);
     expect(store.project(DOC)).toEqual({
@@ -549,12 +549,12 @@ describe('the live log lets go of settled intents', () => {
       signalFactory: plainSignalFactory,
       base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } },
     });
-    store.resolve(store.update(DOC, { title: 'Final' }), {
+    store.applyServerResult(store.update(DOC, { title: 'Final' }), {
       type: 'ack',
       serverRevision: 1,
       rebaseSiblings: true,
     });
-    store.resolve(store.update(DOC, { status: 'done' }), {
+    store.applyServerResult(store.update(DOC, { status: 'done' }), {
       type: 'ack',
       serverRevision: 1,
       rebaseSiblings: true,
@@ -571,7 +571,7 @@ describe('the live log lets go of settled intents', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
-    store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
     expect(store.log.base.get(rowKey('local', DOC))).toMatchObject({
       value: { title: 'Write the docs', status: 'todo' },
       revision: 1,
@@ -593,7 +593,7 @@ describe('the live log lets go of settled intents', () => {
 
   it('stepCount/logAt/projectionAt read every step of the retained history', () => {
     const store = seeded();
-    store.resolve(store.update(DOC, { title: 'a' }), {
+    store.applyServerResult(store.update(DOC, { title: 'a' }), {
       type: 'ack',
       serverRevision: 2,
       rebaseSiblings: true,
@@ -621,7 +621,7 @@ describe('the live log lets go of settled intents', () => {
   it('historyLimit keeps the newest steps, the oldest settled one folded into the history base', () => {
     const store = seeded({ historyLimit: 2 });
     for (let i = 0; i < 5; i++) {
-      store.resolve(store.update(DOC, { title: `t${i}` }), {
+      store.applyServerResult(store.update(DOC, { title: `t${i}` }), {
         type: 'ack',
         serverRevision: i + 2,
         rebaseSiblings: true,
@@ -682,10 +682,10 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     });
   const conflict = (store: LocalStore<Doc>, title = 'mine') => {
     const id = store.update(DOC, { title });
-    store.resolve(id, {
+    store.applyServerResult(id, {
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { title: 'theirs', status: 'done' },
+      serverRevision: 5,
+      serverValue: { title: 'theirs', status: 'done' },
     });
     return id;
   };
@@ -706,13 +706,13 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
   });
 
   it('adoptConflict keeps the base when the conflict holds no server row', () => {
-    for (const currentValue of [null, undefined, 'theirs', []]) {
+    for (const serverValue of [null, undefined, 'theirs', []]) {
       const store = seeded();
       const id = store.update(DOC, { title: 'mine' });
-      store.resolve(id, {
+      store.applyServerResult(id, {
         type: 'conflict',
-        currentRevision: 5,
-        currentValue: currentValue as never,
+        serverRevision: 5,
+        serverValue: serverValue as never,
       });
       store.adoptConflict(id);
       expect(store.log.conflicts).toHaveLength(0);
@@ -744,7 +744,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     const mine = store.update(DOC, { title: 'mine' }, { expectedRevision: 5 });
     expect(store.project(DOC)?.value).toEqual({ title: 'mine', status: 'done' });
     store.clearConflict(id);
-    store.resolve(mine, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    store.applyServerResult(mine, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
     expect(store.project(DOC)).toEqual({
       value: { title: 'mine', status: 'done' },
       revision: 6,
@@ -756,7 +756,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
   it('adoptConflict brings back no row that was deleted since', () => {
     const store = seeded();
     const id = conflict(store);
-    const remove = store.dispatch({
+    const remove = store.emit({
       auditLabel: 'doc.delete',
       change: {},
       entityId: DOC,
@@ -766,7 +766,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
       op: 'delete',
       createdAt: 1,
     });
-    store.resolve(remove, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
+    store.applyServerResult(remove, { type: 'ack', serverRevision: 6, rebaseSiblings: true });
     store.adoptConflict(id);
     expect(store.log.conflicts).toEqual([]);
     expect(store.project(DOC)).toBeUndefined();
@@ -797,7 +797,7 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     const id = conflict(store);
     // Move doc-1 past the conflict's revision through a confirmed write.
     const ahead = store.update(DOC, { status: 'later' }, { expectedRevision: 1 });
-    store.resolve(ahead, { type: 'ack', serverRevision: 7, rebaseSiblings: false });
+    store.applyServerResult(ahead, { type: 'ack', serverRevision: 7, rebaseSiblings: false });
     store.adoptConflict(id);
     expect(store.log.conflicts).toHaveLength(0);
     expect(store.project(DOC)?.revision).toBe(7);

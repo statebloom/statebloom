@@ -2,7 +2,7 @@
 // The server is a stand-in that accepts every write at once, in this worker.
 import {
   optimisticEntity,
-  type EntityOverlayDescriptor,
+  type EntityOverlayDefinition,
   type ProjectionDefinition,
 } from '@statebloom/store';
 import {
@@ -13,7 +13,7 @@ import {
 } from '@statebloom/store/worker';
 import { schema, type Note, type NotesParams } from './note.js';
 
-const overlay: EntityOverlayDescriptor<never> = {
+const overlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],

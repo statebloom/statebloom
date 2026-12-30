@@ -144,7 +144,7 @@ const rows: readonly Row[] = [
     options: {
       conflicts: [{ fields: [], intentId: 'a' }],
       keepMine: () => {},
-      store: { resolveConflict: () => {} },
+      store: { clearConflict: () => {} },
     },
     english: 'Use theirs',
     german: 'Andere übernehmen',

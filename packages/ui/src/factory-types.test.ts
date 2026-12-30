@@ -263,7 +263,7 @@ const trail = { items: [] };
 const conflicts = {
   conflicts: [],
   keepMine: () => {},
-  store: { resolveConflict: () => {} },
+  store: { clearConflict: () => {} },
 };
 const rejects = {
   reapply: () => {},
@@ -438,8 +438,8 @@ const rejected: { [F in Factory]: () => void } = {
     conflictNotice({ ...conflicts, nope: 1 });
     // @ts-expect-error -- not a function
     conflictNotice({ ...conflicts, keepMine: 1 });
-    // @ts-expect-error -- a local store needs both of its methods
-    conflictNotice({ ...conflicts, store: { clearConflict: () => {} } });
+    // @ts-expect-error -- a store has to clear a conflict
+    conflictNotice({ ...conflicts, store: { adoptConflict: () => {} } });
     // @ts-expect-error -- `store` is required
     conflictNotice({ conflicts: [], keepMine: conflicts.keepMine });
   },

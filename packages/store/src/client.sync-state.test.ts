@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator } from './intent/bindings.js';
-import { resolveConflict } from './intent/conflict.js';
+import { describeConflict } from './intent/conflict.js';
 import type { SyncState, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
 import { runStoreCore } from './run-store-core.js';
@@ -112,8 +112,8 @@ function harness() {
           } else if (req.kind === 'flush') await coordinator.flush();
           else if (req.kind === 'acknowledgeReject') {
             await coordinator.acknowledgeReject(asIntentId(req.intentId));
-          } else if (req.kind === 'resolveConflict') {
-            await coordinator.resolveConflict(asIntentId(req.intentId));
+          } else if (req.kind === 'clearConflict') {
+            await coordinator.clearConflict(asIntentId(req.intentId));
           } else if (req.kind === 'retryUnanswered') {
             coordinator.retryUnanswered(asIntentId(req.intentId));
           } else if (req.kind === 'discardUnanswered') {
@@ -258,9 +258,9 @@ describe('StoreHandle sync state', () => {
   it('lists a conflict until it is settled, and a second one of the change written again', async () => {
     const { store, verdicts } = await open();
     const seen = watch(store);
-    const conflict = (title: string, currentRevision: number): ServerResult<Note> => ({
-      currentRevision,
-      currentValue: { title },
+    const conflict = (title: string, serverRevision: number): ServerResult<Note> => ({
+      serverRevision,
+      serverValue: { title },
       type: 'conflict',
     });
     await store.emit(note(W1));
@@ -270,16 +270,16 @@ describe('StoreHandle sync state', () => {
     const [lost] = seen.states.at(-1)?.conflicts ?? [];
     if (lost === undefined) throw new Error('no conflict was listed');
     // All that keeping the change over the server's row takes.
-    const { change, fields, serverRevision } = resolveConflict(lost);
+    const { change, fields, serverRevision } = describeConflict(lost);
     expect(fields).toEqual([{ attempted: 'typed', current: 'theirs', field: 'title' }]);
     await store.emit({ ...note(W2), change, expectedRevision: serverRevision });
-    store.resolveConflict(W1);
+    store.clearConflict(W1);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1)));
 
     verdicts.push(conflict('theirs again', 6));
     store.flush();
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0, [], [], [`${W2}:6`])));
-    store.resolveConflict(W2);
+    store.clearConflict(W2);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
   });
 

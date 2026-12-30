@@ -33,7 +33,7 @@ import {
   traceParent,
   traceSetup,
   type StoreTraceOptions,
-  type TraceSettings,
+  type TraceOptions,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
 import { ClientSchemaError } from './client-schema-error.js';
@@ -89,7 +89,7 @@ export class EmitError extends Error {
   }
 }
 
-/** Why {@link StoreAdmin.evict} or {@link StoreAdmin.evictProject} rejected; see {@link EvictError}. */
+/** Why {@link StoreAdmin.evictWorkspace} or {@link StoreAdmin.evictProject} rejected; see {@link EvictError}. */
 export type EvictFailure = 'closed' | 'not-deleted';
 
 const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
@@ -98,7 +98,7 @@ const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
 };
 
 /**
- * The rejection of {@link StoreAdmin.evict} and {@link StoreAdmin.evictProject}, with fixed text.
+ * The rejection of {@link StoreAdmin.evictWorkspace} and {@link StoreAdmin.evictProject}, with fixed text.
  * `failure` says what is known:
  * - `'not-deleted'`: the store core could not do it, and the data is still in the store. Ask again, or
  *   close the store with {@link StoreAdmin.destroy}, which ends all of it.
@@ -188,6 +188,8 @@ export interface ProjectionReader {
 export interface WritePath<Table extends string = never> {
   /** Acknowledge a surfaced plain reject once its notice has shown. */
   acknowledgeReject(intentId: string): void; // parse-once-exempt: postMessage wire boundary
+  /** Clear a surfaced conflict by its intent id once the user has decided. */
+  clearConflict(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /**
    * The user's choice to drop a write surfaced as unanswered: the worker's coordinator removes it
    * and reverts its overlay (`WritePathCoordinator.discardUnanswered`).
@@ -212,8 +214,6 @@ export interface WritePath<Table extends string = never> {
    * is reported through {@link StoreAdmin.onWorkerError} with `context.request` `'flush'`.
    */
   flush(): void;
-  /** Clear a surfaced conflict by its intent id once the user has decided. */
-  resolveConflict(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /**
    * The user's choice to send a write surfaced as unanswered again
    * (`WritePathCoordinator.retryUnanswered`); the next {@link flush} sends it.
@@ -246,26 +246,27 @@ export interface StoreAdmin {
    */
   destroy(): Promise<void>;
   /**
-   * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
-   * ones included, and its conflicts. Call it for a confirmed withdrawal of access alone; to leave a
-   * workspace, {@link destroy} the store. Stop the sync feed first: a batch applied afterwards writes its
-   * rows again.
-   *
-   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
-   * subscriptions have been read again. It rejects with
-   * {@link EvictError} when that failed or the store closed first.
-   */
-  evict(workspaceId: WorkspaceId): Promise<void>;
-  /**
    * Remove one project the user lost access to: its rows and the writes for its entities (the project
-   * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. Stop
-   * the project's sync feed first. It resolves and rejects as {@link evict} does.
+   * itself included), unsent ones and conflicts included, leaving the rest of the workspace intact. The store
+   * core does it with `revokeProject`. Stop
+   * the project's sync feed first. It resolves and rejects as {@link evictWorkspace} does.
    *
    * What depends on a row the store does not have, such as a comment whose task has not arrived, may be
    * the project's and goes too, with the writes to it. Start the feed again afterwards, from a snapshot, for
    * the rows of other projects among them. `applyChanges` rejects changes to their table until a `reset`.
    */
   evictProject(projectId: ProjectId): Promise<void>;
+  /**
+   * Remove a workspace the user lost access to from the open store: its synced rows, its writes, unsent
+   * ones included, and its conflicts. The store core does it with `revokeWorkspace`. Call it for a confirmed
+   * withdrawal of access alone; to leave a workspace, {@link destroy} the store. Stop the sync feed first:
+   * a batch applied afterwards writes its rows again.
+   *
+   * It resolves once nothing of the workspace is left in the store, which stays open, and the open
+   * subscriptions have been read again. It rejects with
+   * {@link EvictError} when that failed or the store closed first.
+   */
+  evictWorkspace(workspaceId: WorkspaceId): Promise<void>;
   /**
    * Liveness signal: fires when the worker misses `missThreshold` consecutive `pong`s, i.e. a hung
    * or crashed worker. Generic (no telemetry/beacon vocabulary): the consuming app decides what a
@@ -279,7 +280,7 @@ export interface StoreAdmin {
    * Generic like {@link onWatchdogMiss}: the app decides the reaction.
    *
    * `context` is the emitting handler's optional self-attribution (e.g. `{ failure: 'request',
-   * request: 'evict' }`), so a consumer can tell a security-relevant failure from ordinary worker noise
+   * request: 'evictWorkspace' }`), so a consumer can tell a security-relevant failure from ordinary worker noise
    * without parsing the message string. Absent for handlers that do not attribute themselves; a
    * one-parameter listener stays valid.
    */
@@ -311,7 +312,7 @@ export interface StoreDiagnostics {
    * the store, such as a sync adapter, records into the same buffer. Present only while the store
    * traces (see {@link StoreTraceOptions}).
    */
-  readonly trace?: TraceSettings;
+  readonly trace?: TraceOptions;
 }
 
 /**
@@ -398,7 +399,7 @@ export function createSyncedStore<Table extends string = never>(
   const schedule = options.schedule ?? nextFrame;
   const channels = new Map<string, Channel>();
   const setup = traceSetup(options.trace);
-  const tracing: TraceSettings | null = setup?.settings ?? null;
+  const tracing: TraceOptions | null = setup?.settings ?? null;
   // `inspect()` calls waiting for the core's answer, by request id, oldest first.
   const pendingInspections = new Map<
     string,
@@ -430,7 +431,7 @@ export function createSyncedStore<Table extends string = never>(
   // The writes the worker has not told the outcome of, for the unload guard: a watchdog miss ends the wait of
   // an `emit()`, and the write is still in the worker's queue.
   const unheard = new Set<string>();
-  // `evict()` and `evictProject()` calls waiting for the core's answer, by request
+  // `evictWorkspace()` and `evictProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
   // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
   const pendingAnswers = new Map<
@@ -685,7 +686,9 @@ export function createSyncedStore<Table extends string = never>(
   }
 
   /** Post `req` and wait for its `answered`. */
-  function ask(req: Extract<StoreRequest, { kind: 'evict' | 'evict-project' }>): Promise<void> {
+  function ask(
+    req: Extract<StoreRequest, { kind: 'evictWorkspace' | 'evict-project' }>
+  ): Promise<void> {
     if (destroyed) return Promise.reject(new EvictError('closed'));
     const requestId = newRequestId();
     const { promise, reject, resolve } = Promise.withResolvers<void>();
@@ -738,7 +741,7 @@ export function createSyncedStore<Table extends string = never>(
     context: Record<string, unknown>
   ): void {
     const { intentId, request, subscriptionId } = context;
-    if (request === 'evict' || request === 'evict-project') {
+    if (request === 'evictWorkspace' || request === 'evict-project') {
       if (requestId !== undefined) settleAnswer(requestId, 'not-deleted');
     } else if (request === 'emit' && typeof intentId === 'string') {
       settleEmit(intentId, new EmitError(intentId, 'not-stored'));
@@ -1053,8 +1056,8 @@ export function createSyncedStore<Table extends string = never>(
         workerErrorListeners.add(listener);
         return () => workerErrorListeners.delete(listener);
       },
-      resolveConflict(intentId) {
-        send('store', { kind: 'resolveConflict', intentId });
+      clearConflict(intentId) {
+        send('store', { kind: 'clearConflict', intentId });
       },
       acknowledgeReject(intentId) {
         send('store', { kind: 'acknowledgeReject', intentId });
@@ -1087,7 +1090,7 @@ export function createSyncedStore<Table extends string = never>(
       setAuth(auth) {
         send('store', { kind: 'setAuth', ...auth });
       },
-      evict: (workspaceId) => ask({ kind: 'evict', scope: { workspaceId } }),
+      evictWorkspace: (workspaceId) => ask({ kind: 'evictWorkspace', scope: { workspaceId } }),
       evictProject: (projectId) => ask({ kind: 'evict-project', scope: { projectId } }),
       destroy: () => (closing ??= shutDown()),
     };

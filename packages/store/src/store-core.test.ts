@@ -8,7 +8,7 @@ import { compileTables, type StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type {
   CoordinatorProjectionDefinition,
   ProjectionDefinition,
@@ -37,7 +37,7 @@ CREATE TABLE labels (
 `,
 };
 
-const notesOverlay: EntityOverlayDescriptor<never> = {
+const notesOverlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [
@@ -408,12 +408,12 @@ describe('createStoreCore', () => {
       acknowledgeReject: { intentId: id },
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
-      evict: { scope: { workspaceId: WS } },
+      evictWorkspace: { scope: { workspaceId: WS } },
       'evict-project': { scope: { projectId: PROJECT } },
       flush: {},
       inspect: {},
       ping: {},
-      resolveConflict: { intentId: id },
+      clearConflict: { intentId: id },
       retryUnanswered: { intentId: id },
       setAuth: { apiBaseUrl: '/api', token: null, userId: 'user-a', workspaceId: WS },
       setWindow: { end: 1, start: 0, subscriptionId: 'notes' },
@@ -508,7 +508,7 @@ describe('createStoreCore', () => {
     it.events.length = 0;
 
     it.verdicts.push(
-      { currentRevision: 5, currentValue: { title: 'theirs' }, type: 'conflict' },
+      { serverRevision: 5, serverValue: { title: 'theirs' }, type: 'conflict' },
       { retryAfterMs: 10, type: 'retry' }
     );
     await it.core.handle({ kind: 'flush', requestId: 'flush' });
@@ -693,7 +693,11 @@ describe('createStoreCore', () => {
       scope: { projectId: PROJECT },
     });
     expect(await stored()).toEqual([['kept'], ['urgent']]);
-    await it.core.handle({ kind: 'evict', requestId: 'workspace', scope: { workspaceId: WS } });
+    await it.core.handle({
+      kind: 'evictWorkspace',
+      requestId: 'workspace',
+      scope: { workspaceId: WS },
+    });
     expect(await stored()).toEqual([[], ['urgent']]);
     expect(it.ofKind('answered').map((e) => e.requestId)).toEqual(['project', 'workspace']);
     await it.core.dispose();
@@ -729,7 +733,9 @@ describe('createStoreCore', () => {
     });
     parked.resolve();
     await evicted;
-    const answer = it.events.findIndex((e) => e.kind === 'answered' && e.requestId === 'evict');
+    const answer = it.events.findIndex(
+      (e) => e.kind === 'answered' && e.requestId === 'evictWorkspace'
+    );
     const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
     // The page has the window without the row before it has the answer.
     expect(before.findLast((e) => e.kind === 'delta')).toMatchObject({
@@ -869,7 +875,7 @@ describe('an address used as an id', () => {
   async function inspected(more: { showRawIds?: true }) {
     const events: StoreEvent[] = [];
     const answers = [
-      () => ({ type: 'conflict', currentRevision: 2, currentValue: { title: EMAIL } }) as const,
+      () => ({ type: 'conflict', serverRevision: 2, serverValue: { title: EMAIL } }) as const,
       () => {
         const error = Object.assign(new Error(EMAIL), { code: EMAIL, kind: EMAIL, name: EMAIL });
         throw error;
@@ -981,8 +987,8 @@ describe('the table map of a store core', () => {
     const pivot = { idColumn: 'key', projectColumn: 'project_id', table: 'tasks' };
     expect(compileTables(schema, tables)).toEqual({
       entities: [
-        { idColumn: 'id', overlayTable: 'projects', revisionColumn: 'revision' },
-        { idColumn: 'key', overlayTable: 'tasks', revisionColumn: 'version' },
+        { idColumn: 'id', baseTable: 'projects', revisionColumn: 'revision' },
+        { idColumn: 'key', baseTable: 'tasks', revisionColumn: 'version' },
       ],
       projectTables: {
         comments: { column: 'task_key', idColumn: null, kind: 'via-pivot', pivot },

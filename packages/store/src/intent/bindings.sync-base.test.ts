@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from '../projection/entity-overlay.js';
 import { rowKey } from '../id-key.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange, SyncSink, TransactionalSyncSink } from '../sync/sync-source.js';
@@ -42,7 +42,7 @@ ${table('comments')}
 
 const ENTITIES = { comments: 'id', tasks: 'id' };
 
-const taskOverlay: EntityOverlayDescriptor<never> = {
+const taskOverlay: EntityOverlayDefinition<never> = {
   baseTable: 'tasks',
   passthroughTypes: {} as Record<never, never>,
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
@@ -152,8 +152,8 @@ describe.each([
       });
       const base = baseTables(engine, transactional);
       const sink = createSyncBackSinks<Item>(base.sink, [
-        { coordinator, overlayTable: 'tasks' },
-        { coordinator, overlayTable: 'comments' },
+        { coordinator, baseTable: 'tasks' },
+        { coordinator, baseTable: 'comments' },
       ]);
       await coordinator.emit(create(INTENT_A, A));
       await coordinator.emit(create(INTENT_B, B, 'comments'));
@@ -290,8 +290,8 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
     });
     const base = baseTables(engine, true);
     const sink = createSyncBackSinks<Item>(base.sink, [
-      { coordinator, overlayTable: 'tasks' },
-      { coordinator, overlayTable: 'comments' },
+      { coordinator, baseTable: 'tasks' },
+      { coordinator, baseTable: 'comments' },
     ]);
     const title = (name: string, id: string) =>
       coordinator.project(name, asEntityId(id))?.value.title;

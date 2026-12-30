@@ -41,7 +41,7 @@ const rejects: never[] = [];
 const store = { acknowledgeReject: () => {} };
 const reapply = () => {};
 const conflicts: never[] = [];
-const conflictStore = { resolveConflict: () => {} };
+const conflictStore = { clearConflict: () => {} };
 const keepMine = () => {};
 const series = [3, 5, 4, 8, 9];
 const columns = [{ cell: (row: typeof task) => row.title, header: 'Task', key: 'title' }];

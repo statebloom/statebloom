@@ -12,7 +12,7 @@ together only when somebody reads it (#595). Before, the log was one value in on
 and searched the writes of every entity, and woke every reader.
 
 The table counts the elements of arrays, maps and sets that the code visits. Each entity was created and
-edited once and no write was answered, so an application without a server, which never calls `resolve`, is
+edited once and no write was answered, so an application without a server, which never calls `applyServerResult`, is
 the worst case. "One write, every row read" is a write followed by `project` of each entity that has to be
 read again. Both columns of a pair were counted with the same test helper, `test/count-visits.ts`.
 

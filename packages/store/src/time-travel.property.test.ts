@@ -10,8 +10,8 @@ import fc from 'fast-check';
 import { asEntityId, asIntentId, type IntentId } from '@statebloom/core';
 import {
   applyServerResult,
-  cancel,
-  createIntent,
+  abandonIntent,
+  appendIntent,
   createLog,
   project,
   requeue,
@@ -37,7 +37,7 @@ type Action =
   | { readonly entity: 'A' | 'B'; readonly type: 'requeue' }
   | { readonly entity: 'A' | 'B'; readonly serverRevision: number; readonly type: 'ack' }
   | { readonly entity: 'A' | 'B'; readonly type: 'reject' }
-  | { readonly currentRevision: number; readonly entity: 'A' | 'B'; readonly type: 'conflict' }
+  | { readonly entity: 'A' | 'B'; readonly serverRevision: number; readonly type: 'conflict' }
   | { readonly entity: 'A' | 'B'; readonly type: 'cancel' }
   | { readonly entity: 'A' | 'B'; readonly revision: number; readonly type: 'sync' };
 
@@ -58,7 +58,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({
     type: fc.constant('conflict' as const),
     entity: fc.constantFrom('A', 'B'),
-    currentRevision: fc.integer({ min: 1, max: 6 }),
+    serverRevision: fc.integer({ min: 1, max: 6 }),
   }),
   fc.record({ type: fc.constant('cancel' as const), entity: fc.constantFrom('A', 'B') }),
   fc.record({
@@ -85,7 +85,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
     switch (action.type) {
       case 'create': {
         const id = asIntentId(`gen-${seq++}`);
-        log = createIntent(log, {
+        log = appendIntent(log, {
           id,
           entityTable: 'tasks',
           entityId,
@@ -128,14 +128,14 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
         if (id)
           log = applyServerResult(log, id, {
             type: 'conflict',
-            currentRevision: action.currentRevision,
-            currentValue: { status: 'srv' },
+            serverRevision: action.serverRevision,
+            serverValue: { status: 'srv' },
           });
         break;
       }
       case 'cancel': {
         const id = current.get(action.entity);
-        if (id) log = cancel(log, id);
+        if (id) log = abandonIntent(log, id);
         break;
       }
       case 'sync': {

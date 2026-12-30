@@ -73,7 +73,7 @@ const fixture = <K extends Tag>(
 });
 
 const store = { acknowledgeReject: () => {} };
-const conflictStore = { resolveConflict: () => {} };
+const conflictStore = { clearConflict: () => {} };
 const crumbs = [
   { href: '#home', label: 'Home' },
   { href: '#reports', label: 'Reports' },

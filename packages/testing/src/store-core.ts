@@ -331,7 +331,7 @@ export async function expectStoreCore(
       broken.push('`setWindow` is answered with the `delta` it causes, or with `answered`');
     }
     for (const kind of [
-      'resolveConflict',
+      'clearConflict',
       'acknowledgeReject',
       'retryUnanswered',
       'discardUnanswered',
@@ -367,7 +367,7 @@ export async function expectStoreCore(
     }
     await expectAnswer({ kind: 'inspect' }, 'inspection'); // and the next one is served
 
-    await expectAnswer({ kind: 'evict', scope: { workspaceId } }, 'answered');
+    await expectAnswer({ kind: 'evictWorkspace', scope: { workspaceId } }, 'answered');
     if ((await subscribe('revoked')) !== before) {
       broken.push('a revoked workspace leaves none of its rows and writes in a window');
     }

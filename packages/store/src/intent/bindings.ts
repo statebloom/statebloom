@@ -11,7 +11,7 @@
 //    table to the coordinator as well (sync handoff: reconcile base + GC confirmed intents), in the
 //    transaction in which the underlying store sink writes the batch when it has one.
 //  - createSyncBackSinks: the list form of createSyncBackSink; folds N per-entity entries (each
-//    with its own coordinator + overlayTable) over a single base sink, so a consumer with multiple
+//    with its own coordinator + baseTable) over a single base sink, so a consumer with multiple
 //    optimistic entities does not hand-nest createSyncBackSink calls one level per entity.
 //  - bootCoordinator: load the schema and build the coordinator over its engine.
 //
@@ -39,7 +39,7 @@ import {
   type SyncedBatch,
   type WritePathCoordinator,
 } from './coordinator.js';
-import { loadSchema, type ClientSchema } from '../schema-loader.js';
+import { applySchema, type ClientSchema } from '../schema-loader.js';
 import { idKey } from '../id-key.js';
 import { createPgliteIntentPersistence } from './store.js';
 
@@ -83,7 +83,7 @@ export type MutationSender = (request: {
   signal?: AbortSignal;
 }) => Promise<MutationResponse>;
 
-export interface HttpSubmitPortOptions {
+export interface HttpIntentSubmitPortOptions {
   /** Entity-specific mutation API shape: the concrete adapter the consumer supplies. */
   mutation: EntityMutationAdapter;
   send: MutationSender;
@@ -115,7 +115,7 @@ export interface EntityMutationAdapter {
    */
   readAck?(body: unknown): { rebaseSiblings: boolean; serverRevision: number } | undefined;
   /** Read an optimistic-lock conflict's authoritative snapshot from a non-2xx body; `undefined` means not a recognized conflict. */
-  readConflict(body: unknown): { currentRevision: number; currentValue: unknown } | undefined;
+  readConflict(body: unknown): { serverRevision: number; serverValue: unknown } | undefined;
   /**
    * Read the new server revision from a 2xx body when `readAck` is absent or returns `undefined`;
    * the ack does not rebase (`rebaseSiblings: false`). `undefined` means the machine cannot
@@ -143,7 +143,7 @@ export interface EntityMutationAdapter {
  * | 401                                   | never reaches this table: `submit` throws it        |
  * | any other                             | `reject`                                            |
  *
- * A conflict snapshot whose `currentValue` is not an object is not readable.
+ * A conflict snapshot whose `serverValue` is not an object is not readable.
  *
  * An `ack` read by `readRevision` carries `rebaseSiblings: false`: only `readAck` can prove the
  * revision is the one this write produced.
@@ -185,14 +185,14 @@ export function toServerResult<V>(
       : undefined;
   if (conflict !== undefined) {
     // A snapshot that is not a row cannot be shown or resolved: an unrecognised conflict.
-    const { currentValue } = conflict;
-    if (typeof currentValue !== 'object' || currentValue === null || Array.isArray(currentValue)) {
+    const { serverValue } = conflict;
+    if (typeof serverValue !== 'object' || serverValue === null || Array.isArray(serverValue)) {
       return { type: 'reject' };
     }
     return {
       type: 'conflict',
-      currentRevision: conflict.currentRevision,
-      currentValue: currentValue as V,
+      serverRevision: conflict.serverRevision,
+      serverValue: serverValue as V,
     };
   }
 
@@ -215,7 +215,7 @@ export function toServerResult<V>(
  * outcome to ServerResult is `toServerResult` above.
  */
 export function createHttpIntentSubmitPort<V extends object>(
-  options: HttpSubmitPortOptions
+  options: HttpIntentSubmitPortOptions
 ): IntentSubmitPort<V> {
   const { send, workspaceId, mutation } = options;
   return {
@@ -306,7 +306,7 @@ function reportAdapter(
  * owns one intent log for every optimistic entity, so the only entity-specific seam at submit time is
  * which API the intent speaks to: `byTable[table]` when present, else `fallback`.
  */
-export function createDispatchingSubmitPort<V extends object>(
+export function createDispatchingIntentSubmitPort<V extends object>(
   fallback: IntentSubmitPort<V>,
   byTable: Readonly<Record<string, IntentSubmitPort<V>>>
 ): IntentSubmitPort<V> {
@@ -319,14 +319,14 @@ export function createDispatchingSubmitPort<V extends object>(
 }
 
 export interface SyncBackSinkOptions {
-  /** The overlaid table's entity key column; match `EntityOverlayDescriptor.idColumn`. Default `'id'`. */
-  idColumn?: string;
   /**
    * The store table whose authoritative upserts drive the overlay handoff. A completed snapshot
    * (`snapshot-end`) collects only confirmed creates and deletes whose `entityTable` it is.
    */
-  overlayTable: string;
-  /** The overlaid table's monotonic version column; match `EntityOverlayDescriptor.revisionColumn`. Default `'revision'`. */
+  baseTable: string;
+  /** The overlaid table's entity key column; match `EntityOverlayDefinition.idColumn`. Default `'id'`. */
+  idColumn?: string;
+  /** The overlaid table's monotonic version column; match `EntityOverlayDefinition.revisionColumn`. Default `'revision'`. */
   revisionColumn?: string;
 }
 
@@ -387,7 +387,7 @@ interface SnapshotTracking {
  * which of the entities with a create or a delete confirmed before the `reset` arrived the snapshot
  * delivers, and its `snapshot-end` collects the confirmed intents of every one it did not deliver, as a
  * delete would. After a second `reset` only the snapshot it started is judged (see
- * `RowChange`). Other tables pass straight through. The overlaid table is the caller's to name (`overlayTable`).
+ * `RowChange`). Other tables pass straight through. The overlaid table is the caller's to name (`baseTable`).
  *
  * `base` writes the table the SQL overlay reads; `createBaseTableSink` is a `base` that applies the
  * coordinator's revision, delete and reset rules to that table. It is a `ChunkedSyncSink`: it splits a
@@ -427,7 +427,7 @@ export function createSyncBackSink<V extends object>(
   coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>,
   options: SyncBackSinkOptions
 ): SyncSink {
-  const entityTable = options.overlayTable;
+  const entityTable = options.baseTable;
   const idColumn = options.idColumn ?? 'id';
   const revisionColumn = options.revisionColumn ?? 'revision';
   const own = findInternals(coordinator);
@@ -628,12 +628,12 @@ function inTurn(
 
 /** One overlaid entity's slot in a `createSyncBackSinks` list: its own coordinator plus the
  * store table its authoritative upserts land in. Unlike the single-entity `SyncBackSinkOptions`,
- * `overlayTable` is required here: a list of N entities has no sensible "default" table. */
+ * `baseTable` is required here: a list of N entities has no sensible "default" table. */
 export interface SyncBackSinkEntry<V extends object> {
+  baseTable: string;
   coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>;
   /** Entity key column of this table; default `'id'`. */
   idColumn?: string;
-  overlayTable: string;
   /** Version column of this table; default `'revision'`. */
   revisionColumn?: string;
 }
@@ -643,14 +643,14 @@ export interface SyncBackSinkEntry<V extends object> {
  * `base` once per entry instead of hand-nesting `createSyncBackSink(createSyncBackSink(...))` at the
  * call site. Each entry carries its own coordinator reference. Entries may share one coordinator
  * instance (an app's tasks and comments can: one coordinator owns one intent log for every
- * optimistic entity, per `createDispatchingSubmitPort`'s doc comment above), but the list shape
+ * optimistic entity, per `createDispatchingIntentSubmitPort`'s doc comment above), but the list shape
  * stays per-entity so an entity with a distinct coordinator needs no new API.
  *
  * The fold preserves every invariant of the single-entity sink: the underlying `base` sink always
  * sits at the bottom of the resulting closure chain, so the authoritative row is written to PGlite
  * exactly once per `applyChanges` call, and with a `TransactionalSyncSink` in one transaction with the
  * intents it collects (no neither-overlay-nor-base flicker). Each entry only reacts to its own
- * `overlayTable`, so entries never race or interfere with each other and list order is semantically
+ * `baseTable`, so entries never race or interfere with each other and list order is semantically
  * irrelevant. Name a table once per coordinator.
  *
  * Over a {@link ChunkedSyncSink}, a batch for a table that no entry names is stored in turn with the
@@ -673,11 +673,11 @@ export function createSyncBackSinks<V extends object>(
   coordinator = entries[0]?.coordinator
 ): SyncSink {
   const own = coordinator && findInternals(coordinator);
-  const overlaid = new Set(entries.map((entry) => entry.overlayTable));
+  const overlaid = new Set(entries.map((entry) => entry.baseTable));
   return entries.reduce<SyncSink>(
     (sink, entry) =>
       createSyncBackSink(sink, entry.coordinator, {
-        overlayTable: entry.overlayTable,
+        baseTable: entry.baseTable,
         ...(entry.idColumn !== undefined && { idColumn: entry.idColumn }),
         ...(entry.revisionColumn !== undefined && { revisionColumn: entry.revisionColumn }),
       }),
@@ -708,7 +708,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
   options: BootCoordinatorOptions<V, Table>
 ): Promise<WritePathCoordinator<V, Table>> {
   const { base, engine, schema, ...rest } = options;
-  await loadSchema(engine, schema);
+  await applySchema(engine, schema);
   const { entities } = schema;
   return createWritePathCoordinator<V, Table>({
     ...rest,

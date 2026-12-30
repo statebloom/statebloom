@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   applyServerResult,
-  createIntent,
+  appendIntent,
   createLog,
   project,
   submit,
@@ -23,7 +23,7 @@ const A = asEntityId('A');
 function buildLog(): IntentLog<Task> {
   let log = createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i1'),
     entityTable: 'tasks',
     entityId: A,
@@ -42,7 +42,7 @@ function buildLog(): IntentLog<Task> {
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i2'),
     entityTable: 'tasks',
     entityId: A,
@@ -59,7 +59,7 @@ function buildLog(): IntentLog<Task> {
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i3'),
     entityTable: 'tasks',
     entityId: A,
@@ -76,7 +76,7 @@ function buildLog(): IntentLog<Task> {
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i4'),
     entityTable: 'tasks',
     entityId: A,

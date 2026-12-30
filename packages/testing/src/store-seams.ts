@@ -20,7 +20,7 @@ export interface SubmittedWrite<Change = unknown> {
 export type SubmitAnswer<V = unknown> =
   | { readonly rebaseSiblings: boolean; readonly serverRevision: number; readonly type: 'ack' }
   | { readonly type: 'reject' }
-  | { readonly currentRevision: number; readonly currentValue: V; readonly type: 'conflict' }
+  | { readonly serverRevision: number; readonly serverValue: V; readonly type: 'conflict' }
   | { readonly rateLimited?: true; readonly retryAfterMs: number; readonly type: 'retry' };
 
 /** One change of a sync batch: the `RowChange` of `@statebloom/store`. */

@@ -34,10 +34,10 @@ function mountApp() {
   });
   return {
     /** The server's answer to `id`: somebody else has renamed the todo. */
-    conflict: (id: IntentId, title: string, currentRevision: number) =>
-      store.resolve(id, {
-        currentRevision,
-        currentValue: { done: false, title },
+    conflict: (id: IntentId, title: string, serverRevision: number) =>
+      store.applyServerResult(id, {
+        serverRevision,
+        serverValue: { done: false, title },
         type: 'conflict',
       }),
     listed: () =>

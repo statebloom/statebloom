@@ -641,8 +641,8 @@ class Run {
       return op === 'delete' ? accept(expectedRevision + 1) : { type: 'reject' };
     if (row.revision !== expectedRevision) {
       return {
-        currentRevision: row.revision,
-        currentValue: this.syncedRow(row) as Fields,
+        serverRevision: row.revision,
+        serverValue: this.syncedRow(row) as Fields,
         type: 'conflict',
       };
     }
@@ -947,7 +947,7 @@ class Run {
         ? 'discardUnanswered'
         : conflict === undefined
           ? 'acknowledgeReject'
-          : 'resolveConflict';
+          : 'clearConflict';
       if (!(await this.ask({ intentId, kind }))) return;
       written.removed ??= 'dropped';
       if (op === 'create' && !this.isShown(entity)) this.orphans.add(keyOf(entity));
@@ -968,7 +968,7 @@ class Run {
     this.chore(async () => {
       const isDone = await this.ask(
         scope === 'workspace'
-          ? { kind: 'evict', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
+          ? { kind: 'evictWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
           : {
               kind: 'evict-project',
               scope: { projectId: asProjectId(String(this.idOf('projects', scope))) },

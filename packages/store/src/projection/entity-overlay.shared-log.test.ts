@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { CREATE_INTENTS_TABLE } from '../intent/table.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './entity-overlay.js';
 
 const WS = '22222222-2222-4222-8222-222222222222';
 const OTHER_WS = '99999999-9999-4999-8999-999999999999';
@@ -28,12 +28,12 @@ CREATE TABLE lists (
 );
 CREATE TABLE cards (LIKE lists INCLUDING ALL);`;
 
-const notes: EntityOverlayDescriptor<'priority'> = {
+const notes: EntityOverlayDefinition<'priority'> = {
   baseTable: 'notes',
   passthroughTypes: { priority: 'integer' },
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
 };
-const comments: EntityOverlayDescriptor<'priority'> = {
+const comments: EntityOverlayDefinition<'priority'> = {
   ...notes,
   baseTable: 'comments',
   passthroughTypes: { priority: 'text' },
@@ -49,9 +49,9 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
   beforeEach(() => engine.exec('TRUNCATE statebloom_intents, notes, comments, lists, cards;'));
   afterAll(() => engine.close());
 
-  async function rows(descriptor: EntityOverlayDescriptor<'priority'>, workspace = WS) {
+  async function rows(definition: EntityOverlayDefinition<'priority'>, workspace = WS) {
     const query = createQueryBuilder<object>()
-      .selectFrom((qb) => optimisticEntity(qb as never, descriptor, ['body'], ['priority']).as('t'))
+      .selectFrom((qb) => optimisticEntity(qb as never, definition, ['body'], ['priority']).as('t'))
       .selectAll()
       .compile();
     const result = await engine.query<Record<string, unknown>>(query.sql, query.parameters);
@@ -152,8 +152,8 @@ describe('optimisticEntity on an intent log shared by two tables', () => {
   });
 
   it('keeps the writes of two tables apart when their integer ids are equal', async () => {
-    const lists: EntityOverlayDescriptor<'priority'> = { ...notes, baseTable: 'lists' };
-    const cards: EntityOverlayDescriptor<'priority'> = { ...notes, baseTable: 'cards' };
+    const lists: EntityOverlayDefinition<'priority'> = { ...notes, baseTable: 'lists' };
+    const cards: EntityOverlayDefinition<'priority'> = { ...notes, baseTable: 'cards' };
     await engine.exec(`INSERT INTO lists VALUES (8, '${WS}', 'list 8', 1, 1, NULL);`);
     // A create of card 8 and an edit of list 8, under one label.
     await store({ body: 'card 8', entity: '8', label: 'item.save', table: 'cards', createdAt: 1 });

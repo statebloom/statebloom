@@ -8,9 +8,9 @@ import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import type { ServerResult } from './intent/machine.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import type { StoreEvent } from './protocol.js';
-import { evictProject } from './revoke.js';
+import { revokeProject } from './revoke.js';
 import { runStoreCore } from './run-store-core.js';
-import { loadSchema } from './schema-loader.js';
+import { applySchema } from './schema-loader.js';
 import { createStoreCore } from './store-core.js';
 import { createBaseTableSink, SYNC_CHUNK_ROWS } from './sync/base-table-sink.js';
 import type { RowChange } from './sync/sync-source.js';
@@ -217,8 +217,8 @@ describe('every order the lanes allow', () => {
     a: { rebaseSiblings: true, serverRevision: 2, type: 'ack' },
     b: { type: 'reject' },
     c: {
-      currentRevision: 3,
-      currentValue: { project_id: 'r', title: 'theirs', workspace_id: WS },
+      serverRevision: 3,
+      serverValue: { project_id: 'r', title: 'theirs', workspace_id: WS },
       type: 'conflict',
     },
     d: { rebaseSiblings: true, serverRevision: 3, type: 'ack' },
@@ -361,7 +361,7 @@ describe('every order the lanes allow', () => {
     });
     const sink = createSyncBackSinks<Note>(
       createBaseTableSink(engine, [{ columns: COLUMNS, table: 'notes' }], { chunkRows: 2 }),
-      [{ coordinator, overlayTable: 'notes' }]
+      [{ coordinator, baseTable: 'notes' }]
     );
     const users = program.filter(isUsers);
     const others = program.filter((op) => !isUsers(op));
@@ -401,7 +401,7 @@ describe('every order the lanes allow', () => {
         await sink.applyChanges('notes', op.changes, () => runUsers(step, (chunk += 1)));
       } else if (op.kind === 'answers') await coordinator.flush();
       else if (op.kind === 'evict') {
-        await evictProject({
+        await revokeProject({
           coordinator,
           engine,
           projectId: asProjectId(op.project),
@@ -505,7 +505,7 @@ describe('every order the lanes allow', () => {
     onTestFailed(() => console.error('the lane orders tried until the test failed:', tried));
     const engine = await openEngine();
     engines.push(engine);
-    await loadSchema(engine, SCHEMA);
+    await applySchema(engine, SCHEMA);
     await fc.assert(
       fc.asyncProperty(programArb, async (generated) => {
         tried.programs += 1;

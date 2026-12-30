@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   applyServerResult,
-  createIntent,
+  appendIntent,
   createLog,
   submit,
   type IntentConflict,
 } from './machine.js';
-import { hasConflict, listConflicts, resolveConflict } from './conflict.js';
+import { hasConflict, listConflicts, describeConflict } from './conflict.js';
 
 interface Task {
   status: string;
@@ -29,7 +29,7 @@ function conflictFrom(
   let log = createLog<Task>({
     tasks: { A: { value: { status: 'todo', title: 'A' }, revision: 1 } },
   });
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i1'),
     entityTable: 'tasks',
     entityId: A,
@@ -42,8 +42,8 @@ function conflictFrom(
   log = submit(log, asIntentId('i1'));
   log = applyServerResult(log, asIntentId('i1'), {
     type: 'conflict',
-    currentRevision: serverRevision,
-    currentValue: serverValue,
+    serverRevision,
+    serverValue,
   });
   const recorded = log.conflicts[0];
   if (recorded === undefined) throw new Error('expected a recorded conflict');
@@ -64,7 +64,7 @@ describe('listConflicts', () => {
   });
 });
 
-describe('resolveConflict', () => {
+describe('describeConflict', () => {
   it('reports only fields whose attempted value diverges from the server', () => {
     // status diverges (blocked vs active); title is unchanged from the server's 'A'.
     const conflict = conflictFrom(
@@ -72,13 +72,13 @@ describe('resolveConflict', () => {
       { status: 'active', title: 'A' },
       2
     );
-    const res = resolveConflict(conflict);
+    const res = describeConflict(conflict);
     expect(res.fields).toEqual([{ field: 'status', attempted: 'blocked', current: 'active' }]);
   });
 
   it('computes the revision gap between the intent base and the server', () => {
     const conflict = conflictFrom({ status: 'blocked' }, { status: 'active', title: 'A' }, 5);
-    const res = resolveConflict(conflict);
+    const res = describeConflict(conflict);
     expect(res.revisionGap).toBe(4); // serverRevision 5 − expectedRevision 1
     expect(res.expectedRevision).toBe(1);
     expect(res.serverRevision).toBe(5);
@@ -86,16 +86,16 @@ describe('resolveConflict', () => {
 
   it('surfaces a ConflictError carrying the causal revisions (taxonomy)', () => {
     const conflict = conflictFrom({ status: 'blocked' }, { status: 'active', title: 'A' }, 3);
-    const res = resolveConflict(conflict);
+    const res = describeConflict(conflict);
     expect(res.error.kind).toBe('conflict');
     expect(res.error.entityId).toBe(A);
     expect(res.error.expectedRevision).toBe(1);
-    expect(res.error.actualRevision).toBe(3);
+    expect(res.error.serverRevision).toBe(3);
   });
 
   it('reports an empty field set when the change matches the server (no real divergence)', () => {
     const conflict = conflictFrom({ status: 'active' }, { status: 'active', title: 'A' }, 2);
-    expect(resolveConflict(conflict).fields).toEqual([]);
+    expect(describeConflict(conflict).fields).toEqual([]);
   });
 
   it('compares arrays and objects by what they hold, whatever the order of their keys', () => {
@@ -103,7 +103,7 @@ describe('resolveConflict', () => {
       meta: unknown;
     }
     const differs = (attempted: unknown, current: unknown): boolean =>
-      resolveConflict<Doc>({
+      describeConflict<Doc>({
         change: { meta: attempted },
         entityId: A,
         entityTable: 'tasks',
@@ -133,7 +133,7 @@ describe('listConflicts / hasConflict', () => {
     let log = createLog<Task>({
       tasks: { A: { value: { status: 'todo', title: 'A' }, revision: 1 } },
     });
-    log = createIntent(log, {
+    log = appendIntent(log, {
       id: asIntentId('i1'),
       entityTable: 'tasks',
       entityId: A,
@@ -146,8 +146,8 @@ describe('listConflicts / hasConflict', () => {
     log = submit(log, asIntentId('i1'));
     log = applyServerResult(log, asIntentId('i1'), {
       type: 'conflict',
-      currentRevision: 2,
-      currentValue: { status: 'active', title: 'A' },
+      serverRevision: 2,
+      serverValue: { status: 'active', title: 'A' },
     });
 
     expect(hasConflict(log, 'tasks', A)).toBe(true);

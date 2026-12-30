@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject } from '../revoke.js';
+import { revokeProject } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import { bootCoordinator, createSyncBackSinks } from './bindings.js';
 import type { NewIntent, ServerResult } from './machine.js';
@@ -78,8 +78,8 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
       { columns: ['project_id', 'title'], table: 'notes' },
     ]),
     [
-      { coordinator: c, overlayTable: 'tasks' },
-      { coordinator: c, overlayTable: 'notes' },
+      { coordinator: c, baseTable: 'tasks' },
+      { coordinator: c, baseTable: 'notes' },
     ]
   );
   const titles = () => ({
@@ -145,7 +145,7 @@ describe('two tables with an entity of the same id', () => {
   it('revoking the project of one drops nothing of the other', async () => {
     const { c, engine, statuses, titles } = await setup();
     await c.emit(write('i1', 'tasks', 'my task'));
-    await evictProject({
+    await revokeProject({
       coordinator: c,
       engine,
       projectId: asProjectId('1'),

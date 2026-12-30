@@ -3,7 +3,7 @@
 // optional `trace` field of a message (`TraceCarrier`, protocol.ts); the receiver decodes it with
 // `traceParent` and opens its spans as children, so one `criticalPath()` covers both sides.
 //
-// Off costs a null check: every call site holds an optional `TraceSettings` and does nothing when it
+// Off costs a null check: every call site holds an optional `TraceOptions` and does nothing when it
 // is absent or `enabled: false`. With `enabled` omitted, `traced()`'s own gate applies (on outside
 // production, off in production).
 import {
@@ -25,7 +25,7 @@ import type { BootTiming } from './boot.js';
 import type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
 
 /** Where spans go and how they are gated; the injectable clocks and id source are for tests. */
-export interface TraceSettings extends Pick<
+export interface TraceOptions extends Pick<
   InstrumentOptions,
   'clock' | 'enabled' | 'newId' | 'now'
 > {
@@ -42,7 +42,7 @@ export interface TraceSettings extends Pick<
  * traced and each call site costs one null check; with `enabled` omitted, the dev/production gate of
  * `traced()` applies.
  */
-export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
+export interface StoreTraceOptions extends Omit<TraceOptions, 'sink'> {
   buffer?: TraceBuffer;
 }
 
@@ -50,7 +50,7 @@ export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
 // `enabled: false`).
 export function traceSetup(
   trace: StoreTraceOptions | undefined
-): { buffer: TraceBuffer; settings: TraceSettings } | null {
+): { buffer: TraceBuffer; settings: TraceOptions } | null {
   if (trace === undefined || trace.enabled === false) return null;
   const { buffer = createTraceBuffer(), ...rest } = trace;
   return { buffer, settings: { ...rest, sink: buffer.sink } };
@@ -77,7 +77,7 @@ export function traceField(ctx: TraceContext): TraceCarrier {
 
 /** The settings as `traced()` options, parented on `parent` when there is one. */
 export function spanOptions<T = unknown>(
-  settings: TraceSettings,
+  settings: TraceOptions,
   parent?: TraceContext,
   enqueuedAt?: number
 ): TracedOptions<T> {
@@ -92,7 +92,7 @@ export function spanOptions<T = unknown>(
 }
 
 /** Now on the clock the settings' spans use, for an `enqueuedAt` taken now and read at run start. */
-export function spanClock(settings: TraceSettings): number {
+export function spanClock(settings: TraceOptions): number {
   if (settings.clock !== undefined) return settings.clock();
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
@@ -103,7 +103,7 @@ export function spanClock(settings: TraceSettings): number {
  * `fn` before its first await, which is what makes the synchronous run possible.
  */
 export function spanSync(
-  settings: TraceSettings,
+  settings: TraceOptions,
   boundary: string,
   op: string,
   params: unknown,
@@ -159,7 +159,7 @@ function elapsedClock(durationMs: number): () => number {
  * and the sequence ends now, when the `ready` that carried the timing arrived.
  */
 export async function recordBootPhases(
-  settings: TraceSettings,
+  settings: TraceOptions,
   timing: BootTiming,
   parent: TraceContext
 ): Promise<void> {
@@ -201,7 +201,7 @@ function requestParams(req: StoreRequest): Record<string, number> {
  *
  * `enabled: false` hands the core a `begin` that returns the request unchanged and records nothing.
  */
-export function withTracing(createCore: TracedCoreFactory, settings: TraceSettings): CoreFactory {
+export function withTracing(createCore: TracedCoreFactory, settings: TraceOptions): CoreFactory {
   if (settings.enabled === false) return (emit) => createCore(emit, untraced);
   return (emit) => {
     interface Entry {
@@ -334,7 +334,7 @@ export interface NetworkTrace {
 }
 
 /** {@link NetworkTrace} recording into `settings`; the caller holds none when not tracing. */
-export function traceNetwork(settings: TraceSettings): NetworkTrace {
+export function traceNetwork(settings: TraceOptions): NetworkTrace {
   let stream: Span | undefined;
   let waitingSince: number | undefined;
   let connectedBefore = false;

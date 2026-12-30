@@ -106,7 +106,7 @@ const todo = asEntityId('todo-write-docs');
 
 const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
 // There is no server here, so the app answers its own writes, or each one stays in the log for good.
-store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
 
 const title = computed(() => store.project(todo)?.value.title ?? '(none)');
 const done = computed(() => store.project(todo)?.value.done ?? false);
@@ -117,7 +117,7 @@ const done = computed(() => store.project(todo)?.value.done ?? false);
 the same subscribe-on-read behavior as the counter's `count()` above, just sourced from a store
 round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavior it's tested
 against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
-conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
+conflict: `store.applyServerResult` answers a write as a server would, and the refused write is listed by
 `listConflicts(store.log)`. Its last test scripts the answers of a server with `scriptedSubmitPort`
 from `@statebloom/testing` and waits for them with `storeSettled`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
 [Data store guide](https://docs.statebloom.dev/data-store/) walks through these files

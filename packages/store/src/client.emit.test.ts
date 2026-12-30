@@ -1,7 +1,7 @@
 // `emit()` settles on the store core's answer for that write: `emitted` once it is stored, the
 // `'request'` error naming it when it was not. Every other way the answer can no longer come
 // (destroy, a worker that stopped answering) rejects it, so no caller waits
-// forever. An `evict()` or `evictProject()` settles the same way, on `answered`, and so does a
+// forever. An `evictWorkspace()` or `evictProject()` settles the same way, on `answered`, and so does a
 // `query()` or `inspect()` whose request the core rejected. Fully headless: a fake `WorkerLike` holds
 // every request and the test answers it.
 import { describe, expect, it } from 'vitest';
@@ -165,26 +165,28 @@ describe('StoreHandle.emit', () => {
   });
 });
 
-describe('StoreHandle.evict and evictProject', () => {
+describe('StoreHandle.evictWorkspace and evictProject', () => {
   const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
   const PROJECT = asProjectId('33333333-3333-4333-8333-333333333333');
   const evictions = (fake: FakeWorker) =>
-    fake.requests.flatMap((r) => (r.kind === 'evict' || r.kind === 'evict-project' ? [r] : []));
+    fake.requests.flatMap((r) =>
+      r.kind === 'evictWorkspace' || r.kind === 'evict-project' ? [r] : []
+    );
 
   it('settle each on the answer to its own request', async () => {
     const fake = makeWorker();
     const store = await boot(fake);
-    const failing = store.evict(WS);
+    const failing = store.evictWorkspace(WS);
     const project = track(store.evictProject(PROJECT));
-    const again = track(store.evict(WS));
+    const again = track(store.evictWorkspace(WS));
     const [first, second, third] = evictions(fake);
     expect([first, second, third]).toMatchObject([
-      { kind: 'evict', scope: { workspaceId: WS } },
+      { kind: 'evictWorkspace', scope: { workspaceId: WS } },
       { kind: 'evict-project', scope: { projectId: PROJECT } },
-      { kind: 'evict', scope: { workspaceId: WS } },
+      { kind: 'evictWorkspace', scope: { workspaceId: WS } },
     ]);
 
-    fake.emit(rejected({ request: 'evict' }, first?.requestId));
+    fake.emit(rejected({ request: 'evictWorkspace' }, first?.requestId));
     const error = await failing.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(EvictError);
     expect(error).toMatchObject({
@@ -205,7 +207,7 @@ describe('StoreHandle.evict and evictProject', () => {
     const fake = makeWorker();
     const store = await boot(fake);
     const answered = track(store.evictProject(PROJECT));
-    const unanswered = track(store.evict(WS));
+    const unanswered = track(store.evictWorkspace(WS));
     const id = evictions(fake).at(-2)?.requestId ?? '';
     fake.worker.postMessage = (req) => {
       if (req.kind !== 'dispose') return;

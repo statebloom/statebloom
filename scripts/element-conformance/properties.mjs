@@ -30,7 +30,7 @@ export const PROPERTIES = {
       { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'Title' }], intentId: 'a' },
     ],
     keepMine: noop,
-    store: { resolveConflict: noop },
+    store: { clearConflict: noop },
   },
   'sb-data-list:attributes': { items: [{ term: 'Owner', values: ['Ada'] }] },
   'sb-declarative-form:attributes': {

@@ -6,7 +6,7 @@ import type { IntentOp } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { optimisticEntity } from '../projection/entity-overlay.js';
-import { evictProject, revokeWorkspace } from '../revoke.js';
+import { revokeProject, revokeWorkspace } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange } from '../sync/sync-source.js';
 import {
@@ -15,7 +15,7 @@ import {
   createSyncBackSink,
   type MutationResponse,
 } from './bindings.js';
-import { resolveConflict } from './conflict.js';
+import { describeConflict } from './conflict.js';
 import type { WritePathCoordinator } from './coordinator.js';
 
 interface Note {
@@ -81,7 +81,7 @@ async function open(...answers: Answer[]) {
         readRevision: () => undefined,
         readConflict(body) {
           const { current } = body as { current?: { revision: number } };
-          return current && { currentRevision: current.revision, currentValue: current };
+          return current && { serverRevision: current.revision, serverValue: current };
         },
       },
       send: ({ body, method, path }) => {
@@ -97,7 +97,7 @@ async function open(...answers: Answer[]) {
       { columns: ['workspace_id', 'project_id', 'title'], table: 'notes' },
     ]),
     coordinator,
-    { overlayTable: 'notes' }
+    { baseTable: 'notes' }
   );
   const qb = createQueryBuilder<object>();
   const overlay = {
@@ -237,10 +237,10 @@ describe('a delete the server does not accept', () => {
     await t.feed(synced(2, 'theirs'));
     expect(await t.shown()).toBe('theirs');
 
-    const [conflict] = t.coordinator.listConflicts().map(resolveConflict);
+    const [conflict] = t.coordinator.listConflicts().map(describeConflict);
     expect(conflict).toMatchObject({ fields: [], op: 'delete', serverRevision: 2 });
     await t.write('again', conflict!.op, conflict!.change, conflict!.serverRevision);
-    await t.coordinator.resolveConflict(asIntentId('d'));
+    await t.coordinator.clearConflict(asIntentId('d'));
     expect(await t.shown()).toBeUndefined();
     await t.coordinator.flush();
     expect(t.sent.at(-1)).toMatchObject({ body: { expected_revision: 2 }, method: 'DELETE' });
@@ -259,7 +259,7 @@ describe('a delete the server does not accept', () => {
       expect(t.coordinator.listRetrying()).toMatchObject([{ attempt, op: 'delete' }]);
       t.retry();
       await expect.poll(() => t.sent.length).toBe(attempt + 1);
-      await t.coordinator.gc();
+      await t.coordinator.collectGarbage();
     }
     await expect.poll(() => t.coordinator.syncState().pending).toBe(0);
     expect(t.sent.map((it) => it['body'])).toEqual(
@@ -357,7 +357,7 @@ describe('access withdrawn while a delete is on the wire', () => {
     [
       'the project',
       (coordinator) =>
-        evictProject({
+        revokeProject({
           coordinator,
           engine,
           projectId: asProjectId(PROJECT),

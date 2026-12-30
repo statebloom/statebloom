@@ -183,7 +183,7 @@ describe('<sb-sync-status>', () => {
 
 describe('<sb-conflict-notice>', () => {
   const conflict = (intentId: string) => ({ fields: [], intentId });
-  const options = { keepMine: () => {}, store: { resolveConflict: () => {} } };
+  const options = { keepMine: () => {}, store: { clearConflict: () => {} } };
 
   it('speaks once per new conflict, not when it moves', async () => {
     const element = mountElement('sb-conflict-notice', { ...options, conflicts: [conflict('a')] });

@@ -2,7 +2,7 @@ import type { ClientSchema } from '@statebloom/store';
 // The reference consumer's own client DDL, handed to the kernel at boot (the schema is an injected
 // parameter, so the kernel carries no app tables). It holds the app's domain tables only: here a
 // single `bookmarks` table for a hypothetical bookmark manager ("Marks"), the non-task entity whose
-// full descriptor → projection → overlay → mutation path this example exercises. The kernel creates
+// full overlay definition → projection → overlay → mutation path this example exercises. The kernel creates
 // its own tables, `statebloom_intents` (the write-path log) among them, and refuses a schema that declares
 // one.
 //

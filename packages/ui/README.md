@@ -2245,9 +2245,9 @@ that differ, with the user's value and the server's, and two buttons:
   `store.flush()` when the store has one. When `keepMine` throws or its promise rejects, the conflict
   stays listed. When the new write loses too, it is listed as a conflict of its own.
 - **Use theirs** writes nothing. A local store takes the server's row (`adoptConflict`); the synced store
-  clears the conflict (`resolveConflict`) and gets the row from its feed.
+  clears the conflict (`clearConflict`) and gets the row from its feed.
 
-`conflicts` takes what `resolveConflict()` of `@statebloom/store` returns for a conflict: `intentId`, and
+`conflicts` takes what `describeConflict()` of `@statebloom/store` returns for a conflict: `intentId`, and
 `fields` with the values that differ. Data of your own fits with those two. `describe(conflict)` says
 what the conflict is about and `fieldLabel(field, conflict)` names a field. Text, numbers and booleans are
 shown as they are. For a date, a list or an id that stands for something, give
@@ -2308,7 +2308,7 @@ const stop = store.subscribeSyncState<Task>((state) =>
       returnFocus: () => taskList,
     })}
     ${conflictNotice({
-      conflicts: state.conflicts.map(resolveConflict),
+      conflicts: state.conflicts.map(describeConflict),
       store,
       keepMine: (c) => store.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
       describe: (c) =>

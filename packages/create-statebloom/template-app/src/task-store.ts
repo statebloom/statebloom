@@ -22,9 +22,9 @@ export async function saveTask(id: string, edit: TaskEdit): Promise<void> {
   const write = store.update(asEntityId(id), edit);
   try {
     const serverRevision = await putTask(id, edit);
-    store.resolve(write, { rebaseSiblings: true, serverRevision, type: 'ack' });
+    store.applyServerResult(write, { rebaseSiblings: true, serverRevision, type: 'ack' });
   } catch (error) {
-    store.resolve(write, { type: 'reject' });
+    store.applyServerResult(write, { type: 'reject' });
     // The caller tells the user, so the store need not keep the refusal for a list of them.
     store.acknowledgeReject(write);
     throw error;

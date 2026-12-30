@@ -3,7 +3,7 @@ import { openEngine, type PgliteEngine } from './engine.js';
 import {
   buildTableBlocks,
   guardDdl,
-  loadSchema,
+  applySchema,
   parseTableName,
   partitionSchemaDdl,
   splitSchemaBlocks,
@@ -29,7 +29,7 @@ describe('schema-loader DDL shapes', () => {
   /** The tables and indexes of the application that a boot of `sql` leaves. */
   async function relations(sql: string): Promise<string[]> {
     const engine = await openEngine();
-    await loadSchema(engine, { entities: {}, sql });
+    await applySchema(engine, { entities: {}, sql });
     const { rows } = await engine.query<{ name: string }>(
       `SELECT relname::text AS name FROM pg_class
        WHERE relnamespace = 'public'::regnamespace AND relname ~ '^[ab](_|$)' ORDER BY relname`
@@ -66,7 +66,7 @@ describe('schema-loader DDL shapes', () => {
   });
 });
 
-describe('loadSchema', () => {
+describe('applySchema', () => {
   const withIndexes = (count: number): ClientSchema => ({
     entities: {},
     sql: `CREATE TABLE t (id text PRIMARY KEY, n integer);
@@ -90,7 +90,7 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
         return engine.transaction(fn);
       },
     };
-    await loadSchema(counted, withIndexes(20));
+    await applySchema(counted, withIndexes(20));
     expect(transactions).toBe(2);
     expect(await indexes(engine)).toBe(20);
     await engine.close();
@@ -98,9 +98,9 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
 
   it('leaves the rows of an engine that has the schema already', async () => {
     const engine = await openEngine();
-    await loadSchema(engine, withIndexes(2));
+    await applySchema(engine, withIndexes(2));
     await engine.exec("INSERT INTO t VALUES ('a', 1);");
-    await loadSchema(engine, withIndexes(2));
+    await applySchema(engine, withIndexes(2));
     expect((await engine.query('SELECT id FROM t')).rows).toEqual([{ id: 'a' }]);
     expect(await indexes(engine)).toBe(2);
     await engine.close();
@@ -109,7 +109,7 @@ ${Array.from({ length: count }, (_, i) => `CREATE INDEX "T ${i}" ON t (n);`).joi
   it('creates nothing when a statement fails', async () => {
     const engine = await openEngine();
     const sql = 'CREATE TABLE a (id text);\n\nCREATE TABLE b (id missing_type);\n';
-    await expect(loadSchema(engine, { entities: {}, sql })).rejects.toThrow('missing_type');
+    await expect(applySchema(engine, { entities: {}, sql })).rejects.toThrow('missing_type');
     const { rows } = await engine.query(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
     );

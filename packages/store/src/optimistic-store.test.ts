@@ -11,7 +11,7 @@ import { openEngine, type PgliteEngine } from './engine.js';
 import type { ServerResult } from './intent/machine.js';
 import { runStoreCore } from './run-store-core.js';
 import { createOptimisticStore } from './optimistic-store.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { OptimisticProjection } from './projection/optimistic.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
@@ -42,12 +42,12 @@ CREATE TABLE labels (
 type Table = keyof typeof SCHEMA.entities;
 
 const workspaceColumn = { name: 'workspace_id', pgType: 'uuid' } as const;
-const notesOverlay: EntityOverlayDescriptor<'rank'> = {
+const notesOverlay: EntityOverlayDefinition<'rank'> = {
   baseTable: 'notes',
   passthroughTypes: { rank: 'integer' },
   scopeColumns: [workspaceColumn],
 };
-const labelsOverlay: EntityOverlayDescriptor<never> = {
+const labelsOverlay: EntityOverlayDefinition<never> = {
   baseTable: 'labels',
   passthroughTypes: {},
   scopeColumns: [workspaceColumn],
@@ -318,7 +318,7 @@ describe('a write the worker has not answered', () => {
 
   it('shows no row of what was revoked before it', async () => {
     const { block, notes, store } = await opened();
-    await store.evict(WS);
+    await store.evictWorkspace(WS);
     expect(notes.rows()).toEqual([]);
     block();
     void store.emit(write({ title: 'mine' })).catch(() => {});

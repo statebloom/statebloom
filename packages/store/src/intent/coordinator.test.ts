@@ -6,7 +6,13 @@ import { scaledTimeout } from '../test/timeout-scale.js';
 import { flushAsync } from '../test/wait.js';
 import { asEntityId, asIntentId, asWorkspaceId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
-import { cancel, createIntent, createLog, type IntentLog, type ServerResult } from './machine.js';
+import {
+  abandonIntent,
+  appendIntent,
+  createLog,
+  type IntentLog,
+  type ServerResult,
+} from './machine.js';
 import { rowKey } from '../id-key.js';
 import { describeWrite, insertedBy, statusWritten, writeStatuses } from '../test/intent-writes.js';
 import type { IntentPersistence } from './store.js';
@@ -340,8 +346,8 @@ describe('write-path coordinator loop', () => {
     const { ops, persistence } = fakePersistence();
     const submit = portReturning({
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { status: 'active' },
+      serverRevision: 5,
+      serverValue: { status: 'active' },
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -364,8 +370,8 @@ describe('write-path coordinator loop', () => {
     const { ops, persistence } = fakePersistence();
     const submit = portReturning({
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { status: 'active' },
+      serverRevision: 5,
+      serverValue: { status: 'active' },
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -389,7 +395,7 @@ describe('write-path coordinator loop', () => {
       serverValue: { status: 'active' },
     });
 
-    await c.resolveConflict(asIntentId('i1'));
+    await c.clearConflict(asIntentId('i1'));
 
     expect(c.hasConflict()).toBe(false);
     expect(c.listConflicts()).toHaveLength(0);
@@ -398,7 +404,7 @@ describe('write-path coordinator loop', () => {
 
     // Idempotent: a redundant resolve issues no further DELETE.
     const opsLen = ops.length;
-    await c.resolveConflict(asIntentId('i1'));
+    await c.clearConflict(asIntentId('i1'));
     expect(ops).toHaveLength(opsLen);
   });
 
@@ -445,8 +451,8 @@ describe('write-path coordinator loop', () => {
     const { persistence } = fakePersistence();
     const submit = portReturning({
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { status: 'active' },
+      serverRevision: 5,
+      serverValue: { status: 'active' },
     });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
@@ -705,7 +711,7 @@ describe('emit while an intent is pending', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === I1) return held.promise; // parked, so I2 is emitted mid-flight
       if (intent.expectedRevision !== serverRevision) {
-        return { type: 'conflict', currentRevision: serverRevision, currentValue: serverValue };
+        return { type: 'conflict', serverRevision, serverValue };
       }
       serverRevision += 1;
       return { type: 'ack', serverRevision, rebaseSiblings: true };
@@ -757,7 +763,7 @@ describe('emit while an intent is pending', () => {
     const submit = recordingPort(ops, (intent) => {
       if (intent.id === I1) return held.promise;
       if (intent.expectedRevision !== serverRevision) {
-        return { type: 'conflict', currentRevision: serverRevision, currentValue: serverValue };
+        return { type: 'conflict', serverRevision, serverValue };
       }
       serverRevision += 1;
       return { type: 'ack', serverRevision, rebaseSiblings: true };
@@ -836,7 +842,7 @@ describe('emit while an intent is pending', () => {
         const current = field(error, 'current_revision');
         const snapshot = field(error, 'server_snapshot');
         return typeof current === 'number' && snapshot !== undefined
-          ? { currentRevision: current, currentValue: snapshot }
+          ? { serverRevision: current, serverValue: snapshot }
           : undefined;
       },
     };
@@ -908,7 +914,7 @@ describe('emit while an intent is pending', () => {
 // entity's own acked write captures `expectedRevision` from the base revision (the optimistic
 // overlay does not advance it), and while the changelog stream lags or reconnects, base is still
 // the pre-write revision, so without a rebase that edit would send the old revision and 409
-// against the user's own save. `createIntent` rebases it onto the confirmed write that still
+// against the user's own save. `appendIntent` rebases it onto the confirmed write that still
 // overlays. The same argument as `rebaseOnAck` bounds it: an ack the adapter can prove produced its
 // revision is a revision this client authored, and a foreign write landing after it still 409s.
 describe('emit after the entity own acked write while the stream lags', () => {
@@ -930,7 +936,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
     return recordingPort(ops, (intent) => {
       const current = revisions[intent.entityId] ?? 0;
       if (intent.expectedRevision !== current) {
-        return { type: 'conflict', currentRevision: current, currentValue: { status: 'foreign' } };
+        return { type: 'conflict', serverRevision: current, serverValue: { status: 'foreign' } };
       }
       revisions[intent.entityId] = current + 1;
       return { type: 'ack', serverRevision: current + 1, rebaseSiblings: true };
@@ -1109,8 +1115,8 @@ describe('what a coordinator drops when its workspace is revoked', () => {
         async () =>
           ({
             type: 'conflict',
-            currentRevision: 5,
-            currentValue: { status: 'active', workspace_id: WS_A },
+            serverRevision: 5,
+            serverValue: { status: 'active', workspace_id: WS_A },
           }) satisfies ServerResult<Scoped>
       ),
     };
@@ -1372,10 +1378,10 @@ describe('eviction while a flush is parked mid-submit', () => {
   });
 });
 
-// gc() prunes superseded/abandoned/confirmed-below-base rows from both the in-memory log
+// collectGarbage() prunes superseded/abandoned/confirmed-below-base rows from both the in-memory log
 // (consistency with durable state) and the persisted `statebloom_intents` table, and never touches an intent
 // still overlaying a projection.
-describe('coordinator.gc', () => {
+describe('coordinator.collectGarbage', () => {
   it('prunes a superseded row from the in-memory log and persists the removal', async () => {
     const { ops, persistence } = fakePersistence();
     const c = createWritePathCoordinator<Task, string>({
@@ -1408,7 +1414,7 @@ describe('coordinator.gc', () => {
     });
     expect(c.snapshot().intents).toHaveLength(2); // i1 superseded, i2 queued
 
-    await c.gc();
+    await c.collectGarbage();
 
     expect(c.snapshot().intents).toHaveLength(1);
     expect(c.snapshot().intents[0]?.id).toBe(asIntentId('i2')); // the active queued overlay survives
@@ -1436,11 +1442,11 @@ describe('coordinator.gc', () => {
     });
     const opsBefore = ops.length;
 
-    await c.gc(); // i1 is queued: still overlaying, nothing to collect
+    await c.collectGarbage(); // i1 is queued: still overlaying, nothing to collect
     expect(c.snapshot().intents).toHaveLength(1);
     expect(ops).toHaveLength(opsBefore); // no redundant remove() call
 
-    await c.gc(); // calling again is a no-op
+    await c.collectGarbage(); // calling again is a no-op
     expect(ops).toHaveLength(opsBefore);
   });
 
@@ -1456,7 +1462,7 @@ describe('coordinator.gc', () => {
     await c.emit(emitSpec());
     await c.flush(); // confirmed, but base still at rev 1 → still overlays (no-flicker)
 
-    await c.gc();
+    await c.collectGarbage();
 
     expect(c.snapshot().intents).toHaveLength(1); // confirmed-above-base survives
     expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
@@ -1464,7 +1470,7 @@ describe('coordinator.gc', () => {
 });
 
 // The coordinator collects garbage by itself: at the end of every flush and sync batch, so a log of superseded writes does not grow for an application that
-// never calls `gc()`.
+// never calls `collectGarbage()`.
 describe('automatic garbage collection', () => {
   const write = (id: string, entityId: string, status: string, createdAt: number) => ({
     id: asIntentId(id),
@@ -1500,8 +1506,8 @@ describe('automatic garbage collection', () => {
 
   it('a sync batch reclaims superseded and abandoned writes in its durable delete', async () => {
     const { ops, persistence } = fakePersistence();
-    const abandoned = cancel(
-      createIntent(base(), write('gone', 'A', 'cancelled', 1)),
+    const abandoned = abandonIntent(
+      appendIntent(base(), write('gone', 'A', 'cancelled', 1)),
       asIntentId('gone')
     );
     const c = createWritePathCoordinator<Task, string>({
@@ -1533,7 +1539,7 @@ describe('automatic garbage collection', () => {
         submit: async (intent) => {
           if (intent.entityId === 'refused') return { type: 'reject' };
           if (intent.entityId === 'stale') {
-            return { type: 'conflict', currentRevision: 5, currentValue: { status: 'theirs' } };
+            return { type: 'conflict', serverRevision: 5, serverValue: { status: 'theirs' } };
           }
           if (intent.entityId === 'offline') throw new Error('connection lost');
           return inFlight.promise;
@@ -1554,7 +1560,7 @@ describe('automatic garbage collection', () => {
     await c.applySyncBatch([
       { entityTable: 'tasks', entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 },
     ]);
-    await c.gc();
+    await c.collectGarbage();
 
     expect(ids(c)).toEqual([
       'refused1:rejected',
@@ -1602,7 +1608,7 @@ describe('automatic garbage collection', () => {
     const replacing = c.emit(write('i2', 'A', 'in_progress', 2));
     expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
 
-    await c.gc();
+    await c.collectGarbage();
     // One step at a time: the sync waits its turn behind the emit.
     const synced = c.applySyncBatch([
       { entityTable: 'tasks', entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 },
@@ -1730,7 +1736,7 @@ describe('a queued create followed by an update of the same entity', () => {
       const current = revisions.get(intent.entityId);
       if (intent.expectedRevision === 0) {
         if (current !== undefined) {
-          return { type: 'conflict', currentRevision: current, currentValue: { status: '' } };
+          return { type: 'conflict', serverRevision: current, serverValue: { status: '' } };
         }
         revisions.set(intent.entityId, 1);
         return { type: 'ack', serverRevision: 1, rebaseSiblings: true };
@@ -1740,7 +1746,7 @@ describe('a queued create followed by an update of the same entity', () => {
         return { type: 'reject' };
       }
       if (current !== intent.expectedRevision) {
-        return { type: 'conflict', currentRevision: current, currentValue: { status: '' } };
+        return { type: 'conflict', serverRevision: current, serverValue: { status: '' } };
       }
       revisions.set(intent.entityId, current + 1);
       return { type: 'ack', serverRevision: current + 1, rebaseSiblings: true };
@@ -2125,8 +2131,8 @@ describe('queued intents that write different fields', () => {
         if (intent.expectedRevision !== revision) {
           return {
             type: 'conflict',
-            currentRevision: revision,
-            currentValue: bulkBase().base.get(rowKey('tasks', A))!.value,
+            serverRevision: revision,
+            serverValue: bulkBase().base.get(rowKey('tasks', A))!.value,
           };
         }
         revision += 1;
@@ -2640,7 +2646,7 @@ describe('overlapping flushes and one entity', () => {
         if (intent.id === 'a1') await parked.promise;
         const current = revisions.get(intent.entityId) ?? 0;
         if (intent.expectedRevision !== current) {
-          return { type: 'conflict', currentRevision: current, currentValue: { status: 'theirs' } };
+          return { type: 'conflict', serverRevision: current, serverValue: { status: 'theirs' } };
         }
         revisions.set(intent.entityId, current + 1);
         if (intent.id === 'a1' && options.foreignAfterA1 === true) {
@@ -3520,7 +3526,7 @@ describe('the coordinator base map under sync', () => {
       }),
     });
     const sink = createSyncBackSink<Task>({ applyChanges: async () => {} }, c, {
-      overlayTable: 'tasks',
+      baseTable: 'tasks',
     });
 
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: 'A' } }]);
@@ -3539,7 +3545,7 @@ describe('the coordinator base map under sync', () => {
       initial: createLog<Task>({ tasks: { D: { value: { status: 'old' }, revision: 3 } } }),
     });
     const sink = createSyncBackSink<Task>({ applyChanges: async () => {} }, c, {
-      overlayTable: 'tasks',
+      baseTable: 'tasks',
     });
 
     await sink.applyChanges('tasks', [
@@ -3667,8 +3673,8 @@ describe('overlapping flushes settling different entities', () => {
   it('a conflict settled by the second flush keeps its conflict snapshot', async () => {
     const ops = await run({
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { status: 'theirs' },
+      serverRevision: 5,
+      serverValue: { status: 'theirs' },
     });
     expect(ops.filter((op) => op.startsWith('update:b1:') && !op.includes(':pending:'))).toEqual([
       'update:b1:rejected:-:conflict',

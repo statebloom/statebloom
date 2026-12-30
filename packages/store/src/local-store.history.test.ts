@@ -30,7 +30,7 @@ const store = (historyLimit?: number, seeded = false): LocalStore<Doc> =>
 const newest = (s: LocalStore<Doc>, id: EntityId = DOC): Doc | undefined =>
   s.projectionAt(id, s.stepCount())?.value;
 const remove = (s: LocalStore<Doc>, id: EntityId = DOC): IntentId =>
-  s.dispatch({
+  s.emit({
     auditLabel: 'doc.delete',
     change: {},
     entityId: id,
@@ -46,16 +46,16 @@ const titles = (s: LocalStore<Doc>): Array<string | undefined> =>
 describe('an acknowledged step', () => {
   it.each(LIMITS)('shows its change when the ack repeats the held revision (limit %s)', (limit) => {
     const s = store(limit, true);
-    s.resolve(s.update(DOC, { title: 'Final' }), ack(1));
+    s.applyServerResult(s.update(DOC, { title: 'Final' }), ack(1));
     expect(s.project(DOC)?.value).toEqual({ title: 'Final', status: 'todo' });
     expect(newest(s)).toEqual({ title: 'Final', status: 'todo' });
   });
 
   it('shows its change when the ack is older than the held revision, which stays', () => {
     const s = store(1, true);
-    s.resolve(s.update(DOC, { title: 'a' }), ack(5));
-    s.resolve(s.update(DOC, { title: 'b' }), ack(3));
-    s.resolve(s.update(DOC, { status: 'done' }), ack(3));
+    s.applyServerResult(s.update(DOC, { title: 'a' }), ack(5));
+    s.applyServerResult(s.update(DOC, { title: 'b' }), ack(3));
+    s.applyServerResult(s.update(DOC, { status: 'done' }), ack(3));
     expect(s.project(DOC)).toMatchObject({ value: { title: 'b', status: 'done' }, revision: 5 });
     expect(newest(s)).toEqual({ title: 'b', status: 'done' });
     // The steps that aged out keep the highest revision they reached.
@@ -64,17 +64,17 @@ describe('an acknowledged step', () => {
 
   it('leaves the steps before it as they were until it ages out', () => {
     const s = store(2, true);
-    s.resolve(s.update(DOC, { title: 'a' }), ack(1));
-    s.resolve(s.update(DOC, { title: 'b' }), ack(1));
+    s.applyServerResult(s.update(DOC, { title: 'a' }), ack(1));
+    s.applyServerResult(s.update(DOC, { title: 'b' }), ack(1));
     expect(titles(s)).toEqual(['Draft', 'a', 'b']);
-    s.resolve(s.update(DOC, { title: 'c' }), ack(2));
+    s.applyServerResult(s.update(DOC, { title: 'c' }), ack(2));
     expect(titles(s)).toEqual(['a', 'b', 'c']);
   });
 
   it('reports the same value through project(logAt(step))', () => {
     const s = store(undefined, true);
     const id = s.update(DOC, { title: 'Final' });
-    s.resolve(id, ack(1));
+    s.applyServerResult(id, ack(1));
     const log = s.logAt(1);
     expect(log.intents).toMatchObject([{ id, status: 'confirmed', change: { title: 'Final' } }]);
     expect(project(log, 'local', DOC)).toEqual(s.projectionAt(DOC, 1));
@@ -83,30 +83,30 @@ describe('an acknowledged step', () => {
 
   it('does not come back over a server row adopted after it', () => {
     const s = store(undefined, true);
-    s.resolve(s.update(DOC, { title: 'mine' }), ack(1));
+    s.applyServerResult(s.update(DOC, { title: 'mine' }), ack(1));
     const refused = s.update(DOC, { status: 'open' });
-    s.resolve(refused, {
+    s.applyServerResult(refused, {
       type: 'conflict',
-      currentRevision: 1,
-      currentValue: { title: 'theirs', status: 'done' },
+      serverRevision: 1,
+      serverValue: { title: 'theirs', status: 'done' },
     });
     s.adoptConflict(refused);
     expect(s.project(DOC)?.value).toEqual({ title: 'theirs', status: 'done' });
     expect(newest(s)).toEqual({ title: 'theirs', status: 'done' });
     // A write acknowledged after the adoption shows again, at the same revision.
-    s.resolve(s.update(DOC, { title: 'later' }), ack(1));
+    s.applyServerResult(s.update(DOC, { title: 'later' }), ack(1));
     expect(newest(s)).toEqual({ title: 'later', status: 'done' });
   });
 
   it('a conflict row the live base refuses as older stays out of the history too', () => {
     const s = store(undefined, true);
     const refused = s.update(DOC, { title: 'mine' });
-    s.resolve(refused, {
+    s.applyServerResult(refused, {
       type: 'conflict',
-      currentRevision: 5,
-      currentValue: { title: 'theirs', status: 'done' },
+      serverRevision: 5,
+      serverValue: { title: 'theirs', status: 'done' },
     });
-    s.resolve(s.update(DOC, { status: 'later' }), ack(7));
+    s.applyServerResult(s.update(DOC, { status: 'later' }), ack(7));
     s.adoptConflict(refused);
     expect(s.project(DOC)?.value).toEqual({ title: 'Draft', status: 'later' });
     expect(newest(s)).toEqual({ title: 'Draft', status: 'later' });
@@ -120,7 +120,7 @@ describe('a delete', () => {
     expect(s.project(DOC)).toBeUndefined();
     expect(newest(s)).toBeUndefined();
     expect(() => s.update(DOC, { title: 'x' })).toThrow('a row that is being deleted');
-    s.resolve(refused, { type: 'reject' });
+    s.applyServerResult(refused, { type: 'reject' });
     expect(s.log.rejects).toMatchObject([{ intentId: refused, op: 'delete' }]);
     expect(s.project(DOC)?.value.title).toBe('Draft');
     expect(newest(s)?.title).toBe('Draft');
@@ -128,14 +128,14 @@ describe('a delete', () => {
 
   it.each(LIMITS)('takes the row out of the store, which can be made again (limit %s)', (limit) => {
     const s = store(limit, true);
-    s.resolve(remove(s), ack(1));
+    s.applyServerResult(remove(s), ack(1));
     expect(s.log.base.size).toBe(0);
     expect(s.log.intents).toEqual([]);
     expect(newest(s)).toBeUndefined();
 
     const again = s.update(DOC, { title: 'Again', status: 'todo' });
     expect(s.log.intents).toMatchObject([{ id: again, op: 'create' }]);
-    s.resolve(again, ack(1));
+    s.applyServerResult(again, ack(1));
     expect(s.project(DOC)?.value.title).toBe('Again');
     expect(newest(s)?.title).toBe('Again');
     if (limit === undefined) expect(titles(s)).toEqual(['Draft', undefined, 'Again']);
@@ -158,17 +158,17 @@ describe('an edit queued behind a create', () => {
 
   it.each([0, 1])('survives the create’s ack, and the limit holds again (limit %s)', (limit) => {
     const { create, edit, s } = createAndEdit(limit);
-    s.resolve(create, ack(1));
+    s.applyServerResult(create, ack(1));
     expect(s.logAt(s.stepCount()).intents.map((it) => it.id)).toEqual([edit]);
     expect(newest(s)).toEqual({ title: 'New', status: 'done' });
-    s.resolve(edit, ack(2));
+    s.applyServerResult(edit, ack(2));
     expect(s.stepCount()).toBe(limit);
     expect(newest(s)).toEqual({ title: 'New', status: 'done' });
   });
 
   it('goes with a refused create, and the limit holds again', () => {
     const { create, s } = createAndEdit(1);
-    s.resolve(create, { type: 'reject' });
+    s.applyServerResult(create, { type: 'reject' });
     expect(s.project(DOC)).toBeUndefined();
     expect(newest(s)).toBeUndefined();
     expect(s.stepCount()).toBeLessThanOrEqual(1);
@@ -280,14 +280,14 @@ describe('the newest step', () => {
     held: number,
     i: number
   ): void {
-    if (act.kind === 'ack') s.resolve(id, ack(Math.max(held + act.offset, 1)));
-    else if (act.kind === 'reject') s.resolve(id, { type: 'reject' });
-    else if (act.kind === 'retry') s.resolve(id, { type: 'retry', retryAfterMs: 0 });
+    if (act.kind === 'ack') s.applyServerResult(id, ack(Math.max(held + act.offset, 1)));
+    else if (act.kind === 'reject') s.applyServerResult(id, { type: 'reject' });
+    else if (act.kind === 'retry') s.applyServerResult(id, { type: 'retry', retryAfterMs: 0 });
     else {
-      s.resolve(id, {
+      s.applyServerResult(id, {
         type: 'conflict',
-        currentRevision: Math.max(held + act.offset, 1),
-        currentValue: { title: `s${i}`, status: `s${i}` },
+        serverRevision: Math.max(held + act.offset, 1),
+        serverValue: { title: `s${i}`, status: `s${i}` },
       });
       if (act.then === 'adopt') s.adoptConflict(id);
       if (act.then === 'clear') s.clearConflict(id);

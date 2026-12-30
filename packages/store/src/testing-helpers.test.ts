@@ -73,7 +73,7 @@ describe('the store helpers with a store handle', () => {
     const server = scriptedSubmitPort<Note>(
       { retryAfterMs: 1, type: 'retry' },
       { delayMs: 20, rebaseSiblings: true, serverRevision: 2, type: 'ack' },
-      { currentRevision: 4, currentValue: { title: 'Theirs' }, type: 'conflict' },
+      { serverRevision: 4, serverValue: { title: 'Theirs' }, type: 'conflict' },
       { type: 'reject' }
     );
     const store = await open(server);
@@ -138,7 +138,7 @@ describe('the store helpers with createLocalStore', () => {
 
     server.answer(
       { rebaseSiblings: true, serverRevision: 1, type: 'ack' },
-      { currentRevision: 5, currentValue: { title: 'Theirs' }, type: 'conflict' }
+      { serverRevision: 5, serverValue: { title: 'Theirs' }, type: 'conflict' }
     );
     await storeSettled(store);
     expect(store.project(N1)).toMatchObject({ revision: 1, value: { title: 'Before the port' } });

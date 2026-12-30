@@ -105,8 +105,8 @@ const revoke = (
 describe('revokeWorkspace', () => {
   it('deletes the writes, the conflicts and the scoped rows, in the store and in memory', async () => {
     const { coordinator, engine } = await seed(async () => ({
-      currentRevision: 5,
-      currentValue: { title: 'secret' },
+      serverRevision: 5,
+      serverValue: { title: 'secret' },
       type: 'conflict',
     }));
     await coordinator.flush();
@@ -244,7 +244,7 @@ describe('revokeWorkspace', () => {
     ['an ack', async () => ({ type: 'ack', rebaseSiblings: true, serverRevision: 2 })],
     [
       'a conflict',
-      async () => ({ type: 'conflict', currentRevision: 5, currentValue: { title: 'secret' } }),
+      async () => ({ type: 'conflict', serverRevision: 5, serverValue: { title: 'secret' } }),
     ],
     ['a retry', async () => ({ type: 'retry', retryAfterMs: 5 })],
     ['a failed submit', () => Promise.reject(new Error('offline'))],

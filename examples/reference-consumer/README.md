@@ -21,7 +21,7 @@ If the same generic engine drives this correctly, the seam is app-agnostic by co
 ## The path it exercises
 
 `createOptimisticStore` in the page → `runStoreCore` in the worker → `createStoreCore`, given the app's
-`EntityOverlayDescriptor`, `ProjectionDefinition` and, for `createHttpIntentSubmitPort`,
+`EntityOverlayDefinition`, `ProjectionDefinition` and, for `createHttpIntentSubmitPort`,
 `EntityMutationAdapter`.
 
 The app opens no engine and calls no coordinator. The store core boots the store, writes the sync feed,
@@ -37,14 +37,14 @@ a write changes a row on the page, and the worker's rows take over once they con
 
 The store is in memory and belongs to one tab, one user (`userId`) and one workspace. A reload starts
 empty and syncs again. `destroy()` closes it, at sign-out or when the user changes workspace.
-`evict(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
+`evictWorkspace(workspaceId)` is for access that was withdrawn: it deletes the workspace's bookmarks, unsent
 writes and conflicts from the open store.
 
 ## The boundaries
 
 | File                    | Imports                                          | Role                                                                                                                                           |
 | ----------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only** | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                                     |
+| `src/bookmark-app.ts`   | `@statebloom/store`, `@statebloom/core` **only** | The app: overlay definition, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                             |
 | `src/bookmark-rows.ts`  | `@statebloom/store` (types)                      | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.                        |
 | `src/bookmark-store.ts` | `@statebloom/store` + `@statebloom/store/worker` | The store core: the projections, the table map and `createStoreCore`.                                                                          |
 | `src/store.worker.ts`   | the same                                         | The store worker of a tab: `runStoreCore` with that core, and the HTTP transport.                                                              |

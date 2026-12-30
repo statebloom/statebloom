@@ -695,7 +695,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     focus: 'button',
     read: (element) => String(element.querySelectorAll('[data-conflict-id]').length),
     states: (report) => {
-      const store = { resolveConflict: noop };
+      const store = { clearConflict: noop };
       const conflict = (intentId: string) => ({ fields: [], intentId });
       return [
         { properties: { conflicts: [conflict('a')], keepMine: report, store }, shows: '1' },

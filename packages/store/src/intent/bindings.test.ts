@@ -13,7 +13,7 @@ import {
 } from './coordinator.js';
 import {
   bootCoordinator,
-  createDispatchingSubmitPort,
+  createDispatchingIntentSubmitPort,
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
@@ -76,7 +76,7 @@ describe('toServerResult', () => {
       updatePath: (_ws, entityId) => `/x/${entityId}`,
       readRevision: (body) => (body as { revision?: number }).revision,
       readConflict: (body) =>
-        (body as { conflict?: { currentRevision: number; currentValue: unknown } }).conflict,
+        (body as { conflict?: { serverRevision: number; serverValue: unknown } }).conflict,
       ...over,
     };
   }
@@ -103,19 +103,19 @@ describe('toServerResult', () => {
   it('409 + allowConflict + a readable conflict -> conflict', () => {
     const response: MutationResponse = {
       status: 409,
-      body: { conflict: { currentRevision: 3, currentValue: { status: 'active' } } },
+      body: { conflict: { serverRevision: 3, serverValue: { status: 'active' } } },
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: true })).toEqual({
       type: 'conflict',
-      currentRevision: 3,
-      currentValue: { status: 'active' },
+      serverRevision: 3,
+      serverValue: { status: 'active' },
     });
   });
 
   it('409 + !allowConflict -> reject (the create-branch asymmetry)', () => {
     const response: MutationResponse = {
       status: 409,
-      body: { conflict: { currentRevision: 3, currentValue: { status: 'active' } } },
+      body: { conflict: { serverRevision: 3, serverValue: { status: 'active' } } },
     };
     expect(toServerResult(response, fakeAdapter(), { allowConflict: false })).toEqual({
       type: 'reject',
@@ -132,9 +132,9 @@ describe('toServerResult', () => {
   // The server evaluated the write and refused it. 403 here is a generic 403; the
   // `session_user_mismatch` 403 is thrown by the host's transport before it reaches this table.
   it('409 + a conflict snapshot that is not an object -> reject', () => {
-    for (const currentValue of [null, undefined, 'active', 7, []]) {
+    for (const serverValue of [null, undefined, 'active', 7, []]) {
       const result = toServerResult<Task>(
-        { status: 409, body: { conflict: { currentRevision: 3, currentValue } } },
+        { status: 409, body: { conflict: { serverRevision: 3, serverValue } } },
         fakeAdapter(),
         { allowConflict: true }
       );
@@ -303,8 +303,8 @@ describe('createSyncBackSinks', () => {
     const base: SyncSink = { applyChanges: baseApply };
 
     const sink = createSyncBackSinks<Task>(base, [
-      { coordinator: tasks.coordinator, overlayTable: 'tasks' },
-      { coordinator: comments.coordinator, overlayTable: 'comments' },
+      { coordinator: tasks.coordinator, baseTable: 'tasks' },
+      { coordinator: comments.coordinator, baseTable: 'comments' },
     ]);
 
     await sink.applyChanges('tasks', [
@@ -343,9 +343,9 @@ describe('createSyncBackSinks', () => {
     const base: SyncSink = { applyChanges: baseApply };
 
     const sink = createSyncBackSinks<Task>(base, [
-      { coordinator: a.coordinator, overlayTable: 'alpha' },
-      { coordinator: b.coordinator, overlayTable: 'beta' },
-      { coordinator: c.coordinator, overlayTable: 'gamma' },
+      { coordinator: a.coordinator, baseTable: 'alpha' },
+      { coordinator: b.coordinator, baseTable: 'beta' },
+      { coordinator: c.coordinator, baseTable: 'gamma' },
     ]);
 
     await sink.applyChanges('gamma', [
@@ -371,8 +371,8 @@ describe('createSyncBackSinks', () => {
     const base: SyncSink = { applyChanges: baseApply };
 
     const sink = createSyncBackSinks<Task>(base, [
-      { coordinator: tasks.coordinator, overlayTable: 'tasks' },
-      { coordinator: comments.coordinator, overlayTable: 'comments' },
+      { coordinator: tasks.coordinator, baseTable: 'tasks' },
+      { coordinator: comments.coordinator, baseTable: 'comments' },
     ]);
 
     await sink.applyChanges('projects', [{ op: 'upsert', row: { id: 'p1' } }]);
@@ -391,8 +391,8 @@ describe('createSyncBackSinks', () => {
     // List order is comments-then-tasks here, which is semantically irrelevant: each entry
     // only reacts to its own table, so ordering the list differently must not change behavior.
     const sink = createSyncBackSinks<Task>(base, [
-      { coordinator: comments.coordinator, overlayTable: 'comments' },
-      { coordinator: tasks.coordinator, overlayTable: 'tasks' },
+      { coordinator: comments.coordinator, baseTable: 'comments' },
+      { coordinator: tasks.coordinator, baseTable: 'tasks' },
     ]);
 
     await sink.applyChanges('tasks', [
@@ -422,8 +422,8 @@ describe('createSyncBackSinks', () => {
     const base: SyncSink = { applyChanges: vi.fn(async () => {}) };
 
     const sink = createSyncBackSinks<Task>(base, [
-      { coordinator: tasks.coordinator, overlayTable: 'tasks' },
-      { coordinator: comments.coordinator, overlayTable: 'comments' },
+      { coordinator: tasks.coordinator, baseTable: 'tasks' },
+      { coordinator: comments.coordinator, baseTable: 'comments' },
     ]);
 
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }]);
@@ -512,7 +512,7 @@ describe('bootCoordinator', () => {
       const coordinator = await bootCoordinator<Task, string>({
         schema: SCHEMA,
         engine,
-        submit: createDispatchingSubmitPort(port, {}),
+        submit: createDispatchingIntentSubmitPort(port, {}),
         submitTimeoutMs: 1000,
         workspaceId,
       });
@@ -701,7 +701,7 @@ describe('replacing an unsent write', () => {
       'superseded',
       'queued',
     ]);
-    await coordinator.gc();
+    await coordinator.collectGarbage();
     expect((await stored(engine)).map((row) => row['id'])).toEqual([REPLACEMENT]);
     await engine.close();
   });
@@ -727,8 +727,8 @@ describe('a stale edit beside an own acked write', () => {
         if (intent.expectedRevision !== server.revision) {
           return {
             type: 'conflict',
-            currentRevision: server.revision,
-            currentValue: server.value,
+            serverRevision: server.revision,
+            serverValue: server.value,
           };
         }
         server.revision += 1;
@@ -875,8 +875,8 @@ describe('an answer that is not stored', () => {
       name: 'conflict',
       verdict: {
         type: 'conflict',
-        currentRevision: 4,
-        currentValue: { status: 'open', title: 'theirs' },
+        serverRevision: 4,
+        serverValue: { status: 'open', title: 'theirs' },
       } as Verdict,
       settled: [
         [EDIT_1, 'rejected', 1],
@@ -939,7 +939,7 @@ describe('an answer that is not stored', () => {
     const title = 'a\u0000b \ud83d \\u0000 \u{1f600}';
     const coordinator = await boot(engine, async ({ id }) =>
       id === EDIT_1
-        ? { currentRevision: 2, currentValue: { status: 'open', title }, type: 'conflict' }
+        ? { serverRevision: 2, serverValue: { status: 'open', title }, type: 'conflict' }
         : { rebaseSiblings: false, serverRevision: 2, type: 'ack' }
     );
     await coordinator.emit(write(EDIT_1, TASK, { title: 'mine' }, 1, 1));
@@ -1144,7 +1144,7 @@ describe('a dismissal the store does not take', () => {
     await gated.reached;
     // While the delete is under way nothing sends the write, or the one held behind it.
     coordinator.retryUnanswered(FIRST);
-    await coordinator.gc();
+    await coordinator.collectGarbage();
     // One step at a time: a sync waits its turn behind the delete.
     const synced = coordinator.applySync(
       'tasks',
@@ -1190,8 +1190,8 @@ describe('a dismissal the store does not take', () => {
               ? { type: 'reject' }
               : {
                   type: 'conflict',
-                  currentRevision: 4,
-                  currentValue: { status: 'open', title: 'theirs' },
+                  serverRevision: 4,
+                  serverValue: { status: 'open', title: 'theirs' },
                 },
         },
         workspaceId: WS,
@@ -1201,9 +1201,7 @@ describe('a dismissal the store does not take', () => {
       const listed = () =>
         [...coordinator.listRejects(), ...coordinator.listConflicts()].map((it) => it.intentId);
       const dismiss = () =>
-        kind === 'reject'
-          ? coordinator.acknowledgeReject(FIRST)
-          : coordinator.resolveConflict(FIRST);
+        kind === 'reject' ? coordinator.acknowledgeReject(FIRST) : coordinator.clearConflict(FIRST);
 
       const dismissed = dismiss();
       await gated.reached;
@@ -1260,7 +1258,7 @@ describe('a write queued behind another write to its entity', () => {
       : {}),
     readConflict: (body) =>
       typeof body === 'object' && body !== null && 'conflict' in body
-        ? (body.conflict as { currentRevision: number; currentValue: unknown })
+        ? (body.conflict as { serverRevision: number; serverValue: unknown })
         : undefined,
   });
   /** The server, with the first request parked until `release` so the second edit is made then. */
@@ -1280,7 +1278,7 @@ describe('a write queued behind another write to its entity', () => {
         return {
           status: 409,
           body: {
-            conflict: { currentRevision: revision, currentValue: { status: 'open', title } },
+            conflict: { serverRevision: revision, serverValue: { status: 'open', title } },
           },
         };
       }
@@ -1355,7 +1353,7 @@ describe('a write queued behind another write to its entity', () => {
       { intentId: SECOND, expectedRevision: 1, serverRevision: 2, serverValue: { title: 'first' } },
     ]);
     expect(coordinator.project('tasks', asEntityId(TASK))?.value.title).toBe('first');
-    await coordinator.resolveConflict(SECOND);
+    await coordinator.clearConflict(SECOND);
     expect(coordinator.hasConflict()).toBe(false);
     expect((await engine.query('SELECT id FROM statebloom_intents')).rows).not.toContainEqual({
       id: SECOND,
@@ -1381,7 +1379,7 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
         submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
       },
     });
-    const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
+    const sink = createSyncBackSink<Task>(noopBase, coordinator, { baseTable: 'tasks' });
     return { coordinator, sink };
   }
   const baseIds = (c: WritePathCoordinator<Task>) =>
@@ -1412,8 +1410,8 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
   it('a reset of one table leaves the base rows of another table on the same coordinator', async () => {
     const { coordinator } = setup();
     const sink = createSyncBackSinks<Task>(noopBase, [
-      { coordinator, overlayTable: 'tasks' },
-      { coordinator, overlayTable: 'comments' },
+      { coordinator, baseTable: 'tasks' },
+      { coordinator, baseTable: 'comments' },
     ]);
     await sink.applyChanges('tasks', [
       { op: 'upsert', row: row('A', 1) },
@@ -1485,7 +1483,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
       persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit,
     });
-    const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
+    const sink = createSyncBackSink<Task>(noopBase, coordinator, { baseTable: 'tasks' });
     return { coordinator, engine, sink };
   }
 
@@ -1575,7 +1573,7 @@ describe('createSyncBackSink and the end of a snapshot', () => {
       persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit,
     });
-    const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
+    const sink = createSyncBackSink<Task>(noopBase, coordinator, { baseTable: 'tasks' });
     const statuses = () => coordinator.snapshot().intents.map((it) => it.status);
     return { coordinator, engine, sink, statuses };
   }
@@ -1700,8 +1698,8 @@ describe('createSyncBackSink and the end of a snapshot', () => {
     await coordinator.emit(create(SECOND_ID, COMMENT, 'comments'));
     await coordinator.flush();
     const sink = createSyncBackSinks<Task>(noopBase, [
-      { coordinator, overlayTable: 'tasks' },
-      { coordinator, overlayTable: 'comments' },
+      { coordinator, baseTable: 'tasks' },
+      { coordinator, baseTable: 'comments' },
     ]);
 
     await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'snapshot-end' }]);
@@ -1738,7 +1736,7 @@ describe('createSyncBackSink and the spelling of an id', () => {
     });
     await coordinator.flush();
     const base: SyncSink = { applyChanges: async () => {} };
-    const sink = createSyncBackSink<Task>(base, coordinator, { overlayTable: 'tasks' });
+    const sink = createSyncBackSink<Task>(base, coordinator, { baseTable: 'tasks' });
     return { coordinator, sink };
   }
 
@@ -1786,7 +1784,7 @@ describe('a delete that arrives while the create is unanswered', () => {
       persistence: createPgliteIntentPersistence<Task>(engine, WS, ENTITIES),
       submit: { submit: () => held.promise },
     });
-    const sink = createSyncBackSink<Task>(noopBase, coordinator, { overlayTable: 'tasks' });
+    const sink = createSyncBackSink<Task>(noopBase, coordinator, { baseTable: 'tasks' });
     await coordinator.emit({
       id: CREATE_ID,
       entityTable: 'tasks',
@@ -1841,7 +1839,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       submit: { submit: async () => ({ type: 'ack', serverRevision: 6, rebaseSiblings: true }) },
     });
   }
-  const options = { overlayTable: 'notes', idColumn: 'note_id', revisionColumn: 'version' };
+  const options = { baseTable: 'notes', idColumn: 'note_id', revisionColumn: 'version' };
 
   it('createSyncBackSink lets a confirmed intent go for a table with custom id/revision columns', async () => {
     const c = realCoordinator();
@@ -1860,7 +1858,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     await c.flush();
     expect(c.snapshot().intents.map((i) => i.status)).toEqual(['confirmed']);
     await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n1', 6) }]);
-    await c.gc();
+    await c.collectGarbage();
     expect(c.snapshot().intents).toEqual([]);
   });
 
@@ -1898,7 +1896,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     const tasks = fakeCoordinator();
     const sink = createSyncBackSinks<Task>(noopBase, [
       { coordinator: notes.coordinator, ...options },
-      { coordinator: tasks.coordinator, overlayTable: 'tasks' },
+      { coordinator: tasks.coordinator, baseTable: 'tasks' },
     ]);
     await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n1', 3) }]);
     await sink.applyChanges('tasks', [

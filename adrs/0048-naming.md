@@ -66,14 +66,29 @@ Zustand is synchronous and in memory. Prose uses the same word, "the synced stor
 
 **Other verbs each have one meaning.**
 
-| Name               | Meaning                                                      | Example                      |
-| ------------------ | ------------------------------------------------------------ | ---------------------------- |
-| `get<X>`, `set<X>` | Read and write a setting of the whole module                 | `getBudgetMode`              |
-| `subscribe<X>`     | Call the listener on each change; returns what ends it       | `subscribeToasts`            |
-| `install<X>`       | Hook into something global                                   | `installStatebloomDevtools`  |
-| `register<X>`      | Add to a registry                                            | `registerIcons`              |
-| `observe<X>`       | Measure what the platform reports, until the result is ended | `observeMainThread`          |
-| `dispose()`        | Release what a handle holds and end its use                  | `dispose()` on `AbortHandle` |
+| Name               | Meaning                                                                                                                                          | Example                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `get<X>`, `set<X>` | Read and write a setting of the whole module                                                                                                     | `getBudgetMode`              |
+| `subscribe<X>`     | Call the listener with the state on each change; returns what ends it. Its comment says whether the listener also gets the current state at once | `subscribeSyncState`         |
+| `on<X>`            | Report events only, and nothing at the start                                                                                                     | `onWatchdogMiss`             |
+| `load<X>`          | Read what is stored or remote into memory                                                                                                        | `loadExportIndex`            |
+| `list<X>`          | Return several of what is held                                                                                                                   | `listRejects`                |
+| `apply<X>`         | Bring a given change or schema into a store or a log                                                                                             | `applySchema`                |
+| `append<X>`        | Return the log with one more                                                                                                                     | `appendIntent`               |
+| `clear<X>`         | Remove what the user has dealt with                                                                                                              | `clearConflict`              |
+| `describe<X>`      | Return what to show of a thing, and change nothing                                                                                               | `describeConflict`           |
+| `evict<X>`         | On the page: have everything of it leave the open store                                                                                          | `evictWorkspace`             |
+| `revoke<X>`        | In the store core: carry that out, for good                                                                                                      | `revokeWorkspace`            |
+| `install<X>`       | Hook into something global                                                                                                                       | `installStatebloomDevtools`  |
+| `register<X>`      | Add to a registry                                                                                                                                | `registerIcons`              |
+| `observe<X>`       | Measure what the platform reports, until the result is ended                                                                                     | `observeMainThread`          |
+| `dispose()`        | Release what a handle holds and end its use                                                                                                      | `dispose()` on `AbortHandle` |
+
+**One operation has one name on every layer.** The page's handle, the message to the worker, the coordinator, the
+local store and the pure function over the log all say `clearConflict`, `emit`, `applyServerResult`,
+`acknowledgeReject`. A pure function names the kind of thing it changes, since it stands alone in an import:
+`emit` appends with `appendIntent`, and `abandonIntent` is not `cancel`. What the server says of a row is
+`serverRevision` and `serverValue` everywhere, and the table under an overlay is its `baseTable` (#847).
 
 `dispose` is also the word of TC39's explicit resource management (`Symbol.dispose`). A handle has no
 `destroy()`; the ones that still do are exceptions until #835.

@@ -97,8 +97,8 @@ export type StoreRequest = Message &
       }
     // Access to the workspace was withdrawn. The store core runs `revokeWorkspace`, which deletes its rows
     // and its intents, unsent writes and conflicts included. The store stays open.
-    | { kind: 'evict'; scope: { workspaceId: WorkspaceId } }
-    // Access to one project was withdrawn. The store core runs `evictProject`, which deletes the project's
+    | { kind: 'evictWorkspace'; scope: { workspaceId: WorkspaceId } }
+    // Access to one project was withdrawn. The store core runs `revokeProject`, which deletes the project's
     // rows, the intents for its entities, unsent writes included, and the conflicts not known to be another
     // project's.
     | {
@@ -118,7 +118,7 @@ export type StoreRequest = Message &
     | { kind: 'emit'; spec: WireNewIntent }
     | { kind: 'flush' }
     // Clear a surfaced conflict once the user has decided (overwrite re-emits first, then clears).
-    | { intentId: WireId; kind: 'resolveConflict' }
+    | { intentId: WireId; kind: 'clearConflict' }
     // Acknowledge a surfaced plain reject once the UI has shown its notice.
     | { intentId: WireId; kind: 'acknowledgeReject' }
     // The user's choice for a write surfaced as unanswered (the coordinator's `listRejects`, `reason`
@@ -195,7 +195,7 @@ export type StoreEvent = Message &
     // `emit()` resolves on it. A write the core did not store is answered with the `'request'`
     // `error` naming the intent instead.
     | { intentId: WireId; kind: 'emitted' }
-    // The store core handled a request that has no answer of its own: for an `evict` or an
+    // The store core handled a request that has no answer of its own: for an `evictWorkspace` or an
     // `evict-project`, what it deletes is gone from the store. Sent by the core before its `handle` of that
     // request resolves, except for a `flush`, whose answer may come once the server has replied. A request
     // the core rejected is answered with the `'request'` `error` instead.
@@ -229,7 +229,7 @@ export interface StoreCore {
    * request of each at a time, in the order they arrived in that lane:
    *
    * - `sync` and `flush` are in the sync's lane;
-   * - `boot`, `evict`, `evict-project`, `setAuth` and `dispose` are handled alone, with no other
+   * - `boot`, `evictWorkspace`, `evict-project`, `setAuth` and `dispose` are handled alone, with no other
    *   call under way;
    * - every other request is in the user's lane, and may be handled while a `sync` or a `flush` is.
    *
@@ -257,8 +257,8 @@ export interface StoreCore {
    * - `subscribeSyncState`: a `syncState`, then one more after each change until the
    *   `unsubscribeSyncState` of its id: `createSyncStateFeed` does both from the core's coordinator.
    * - `dispose`: `closed`, once the engine is closed. Nothing is sent after it.
-   * - any other: `answered`. For an `evict` or an `evict-project`, once `revokeWorkspace` or
-   *   `evictProject` resolved. For a `flush` the call may resolve
+   * - any other: `answered`. For an `evictWorkspace` or an `evict-project`, once `revokeWorkspace` or
+   *   `revokeProject` resolved. For a `flush` the call may resolve
    *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
    *
    * A `setAuth` for another user or workspace than the boot's must not reach the submit port. Answer it
@@ -274,7 +274,7 @@ export interface StoreCore {
    * request, and tells the page with an `error` event of fixed text, never the
    * rejection's own message: `requestId` is the request's, `context.failure` is `'request'` and
    * `context.request` the request's kind, with `context.intentId` for an `emit` and
-   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the page's `emit()`, `evict()`,
+   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the page's `emit()`, `evictWorkspace()`,
    * `evictProject()`, `query()`, `syncState()` or `inspect()` waiting on it rejects. A
    * `boot` rejected with a `WasmBlockedError`, `WasmDownloadError` or `ClientSchemaError` is answered with
    * that error's message and `failure`, and any other rejected `boot` with

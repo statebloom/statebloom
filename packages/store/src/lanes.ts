@@ -10,7 +10,7 @@
 // chunk alone. A `flush` never passes a user request that arrived before it: `emit` then `flush` sends
 // the write.
 //
-// What removes data or says who may send it (`evict`, `evict-project` and `setAuth`), and `boot` and
+// What removes data or says who may send it (`evictWorkspace`, `evict-project` and `setAuth`), and `boot` and
 // `dispose`, runs alone: after every request before it and before every one after it, of both lanes.
 import type { StoreRequest } from './protocol.js';
 
@@ -29,7 +29,7 @@ export function laneOf(kind: StoreRequest['kind']): Lane {
   switch (kind) {
     case 'boot':
     case 'dispose':
-    case 'evict':
+    case 'evictWorkspace':
     case 'evict-project':
     case 'setAuth':
       return 'both';
@@ -41,7 +41,7 @@ export function laneOf(kind: StoreRequest['kind']): Lane {
     case 'emit':
     case 'inspect':
     case 'ping':
-    case 'resolveConflict':
+    case 'clearConflict':
     case 'retryUnanswered':
     case 'setWindow':
     case 'subscribe':

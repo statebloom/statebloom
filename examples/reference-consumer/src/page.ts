@@ -6,7 +6,7 @@
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
-  resolveConflict,
+  describeConflict,
   type IntentConflict,
   type ProjectionDelta,
   type ProjectionSource,
@@ -69,7 +69,7 @@ function showBookmarks(source: ProjectionSource<BookmarksParams, BookmarkRow>): 
 function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): void {
   render(
     conflictNotice({
-      conflicts: listed.map((it) => resolveConflict(it)),
+      conflicts: listed.map((it) => describeConflict(it)),
       describe: ({ fields }) =>
         `The ${fields.map(({ field }) => field).join(' and ')} of a bookmark was changed by somebody else.`,
       keepMine: ({ change, entityId, serverRevision }) =>

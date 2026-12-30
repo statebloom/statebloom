@@ -81,7 +81,7 @@ export function entitiesInLog<V extends object>(log: IntentLog<V>): ReadonlyArra
 /**
  * Full-fidelity source over a {@link LocalStore}. `getLog` reads its step history (the live
  * `log` lets go of settled intents, so the history is what the scrubber steps through) and
- * `subscribe` fires on every `update`/`dispatch`, so the scrubber tracks new intents as they land.
+ * `subscribe` fires on every `update`/`emit`, so the scrubber tracks new intents as they land.
  */
 export function localStoreIntentLogSource<V extends object>(
   store: LocalStore<V>

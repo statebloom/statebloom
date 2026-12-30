@@ -74,7 +74,7 @@ function work(count: number): { project: number; resolve: number; update: number
   return {
     update: countVisits(() => store.update(id, { title: 'once more' })),
     resolve: countVisits(() =>
-      store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true })
+      store.applyServerResult(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true })
     ),
     project: countVisits(() => store.project(id)),
   };
@@ -99,11 +99,11 @@ describe('the work of clearing a notice', () => {
     for (let i = 0; i < count; i++) store.update(asEntityId(`doc-${i}`), { title: 'created' });
     const refused = store.update(asEntityId('refused'), { title: 'x' });
     const conflicting = store.update(asEntityId('conflicting'), { title: 'x' });
-    store.resolve(refused, { type: 'reject' });
-    store.resolve(conflicting, {
+    store.applyServerResult(refused, { type: 'reject' });
+    store.applyServerResult(conflicting, {
       type: 'conflict',
-      currentRevision: 2,
-      currentValue: { title: 'theirs' },
+      serverRevision: 2,
+      serverValue: { title: 'theirs' },
     });
     const visits = {
       acknowledge: countVisits(() => store.acknowledgeReject(refused)),
@@ -159,7 +159,11 @@ describe('the log over several entities', () => {
   it('lists the writes in the order they were made, after some left it', () => {
     const { store, ids, creates } = unanswered(2);
     const [first] = ids as [EntityId];
-    store.resolve(creates[0] as IntentId, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(creates[0] as IntentId, {
+      type: 'ack',
+      serverRevision: 1,
+      rebaseSiblings: true,
+    });
     store.update(first, { title: 'later' });
 
     expect(titles(store)).toEqual(['doc-0:edited', 'doc-1:created', 'doc-1:edited', 'doc-0:later']);

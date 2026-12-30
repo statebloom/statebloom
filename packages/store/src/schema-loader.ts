@@ -229,7 +229,7 @@ export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred
  * Tables are exec'd as per-table blocks, never one giant exec (see splitSchemaBlocks); inside a
  * transaction too, where the same stack limit applies. `engine` may be a `PgliteTransaction`.
  */
-export async function loadSchemaBoot(
+export async function applyBootSchema(
   engine: Pick<PgliteEngine, 'exec'>,
   schema: ClientSchema
 ): Promise<string[]> {
@@ -244,7 +244,7 @@ export async function loadSchemaBoot(
  * Create the deferred non-unique read-path indexes of `partitionSchemaDdl` in one transaction, each in
  * its own small exec (see `splitSchemaBlocks`).
  */
-export async function loadDeferredIndexes(
+export async function createDeferredIndexes(
   engine: PgliteEngine,
   statements: ReadonlyArray<string>
 ): Promise<void> {
@@ -258,7 +258,7 @@ export async function loadDeferredIndexes(
  * Load the full client schema: the boot-critical part in one transaction, then the deferred indexes.
  * A mistake in the schema throws `ClientSchemaError` before anything is created.
  */
-export async function loadSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
-  const deferred = await engine.transaction((tx) => loadSchemaBoot(tx, schema));
-  await loadDeferredIndexes(engine, deferred);
+export async function applySchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
+  const deferred = await engine.transaction((tx) => applyBootSchema(tx, schema));
+  await createDeferredIndexes(engine, deferred);
 }

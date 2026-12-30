@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject, revokeWorkspace } from '../revoke.js';
+import { revokeProject, revokeWorkspace } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange } from '../sync/sync-source.js';
 import { bootCoordinator, createSyncBackSink } from './bindings.js';
@@ -97,7 +97,7 @@ async function setup() {
       { columns: ['workspace_id', 'project_id', 'title'], table: 'tasks' },
     ]),
     c,
-    { overlayTable: 'tasks' }
+    { baseTable: 'tasks' }
   );
   const told: Committed[] = [];
   internalsOf(c).onCommit((committed) => told.push(committed));
@@ -137,7 +137,7 @@ describe('the cost of a step', () => {
     );
     costs['an emit'] = await cost(() => c.emit(write('i1', 'a')));
     costs['an emit that replaces an unsent write'] = await cost(() => c.emit(write('i2', 'a')));
-    costs['a collection'] = await cost(() => c.gc());
+    costs['a collection'] = await cost(() => c.collectGarbage());
     costs['a claim'] = await cost(send);
     await c.emit(write('i3', 'a', { change: { project_id: 'project-1' } }));
     costs['an ack that rebases a later write'] = await cost(() => settle(ACK));
@@ -188,7 +188,7 @@ describe('the listener of the coordinator', () => {
     expect(next()).toEqual([
       { entities: [{ id: 'c', table: 'tasks' }], tables: ['tasks'], transition: 'sync' },
     ]);
-    await evictProject({
+    await revokeProject({
       coordinator: c,
       engine,
       projectId: asProjectId('project-1'),

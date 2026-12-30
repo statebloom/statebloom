@@ -10,11 +10,11 @@ export type ScriptedAnswer<V> = SubmitAnswer<V> & { readonly delayMs?: number };
 
 /** The part of `LocalStore` the helpers use. */
 export interface LocalStoreLike<V> {
-  readonly log: { readonly intents: ReadonlyArray<SubmittedWrite<Partial<V>>> };
-  resolve(
+  applyServerResult(
     intentId: string, // parse-once-exempt: compared for equality only
     result: SubmitAnswer<V>
   ): void;
+  readonly log: { readonly intents: ReadonlyArray<SubmittedWrite<Partial<V>>> };
   subscribe(listener: () => void): () => void;
 }
 
@@ -81,7 +81,7 @@ export function scriptedSubmitPort<V extends object>(
         while (isServing) {
           const answer = await port.submit(write);
           if (!isServing) return;
-          store.resolve(write.id, answer);
+          store.applyServerResult(write.id, answer);
           if (answer.type !== 'retry') return;
           await pause(answer.retryAfterMs);
         }

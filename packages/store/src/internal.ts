@@ -21,10 +21,10 @@ export {
   type ProjectScopedResolution,
 } from './evict.js';
 export {
-  evictProject,
+  revokeProject,
   revokeWorkspace,
   RevokeWorkspaceError,
-  type EvictProjectOptions,
+  type RevokeProjectOptions,
   type RevokeWorkspaceFailure,
   type RevokeWorkspaceOptions,
 } from './revoke.js';

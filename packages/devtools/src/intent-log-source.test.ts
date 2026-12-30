@@ -83,7 +83,7 @@ describe('entitiesInLog', () => {
 
   it('lists an id once for each table that has it', () => {
     const store = seededStore();
-    store.dispatch({
+    store.emit({
       auditLabel: 'note.create',
       change: { status: 'new' },
       entityId: TASK_A,

@@ -150,7 +150,7 @@ describe('@statebloom/store — generic core surface', () => {
     // kernel-lite in-memory intent-log store
     expect(typeof kernel.createLocalStore).toBe('function');
     // schema loader + store handle + sync
-    expect(typeof kernel.loadSchema).toBe('function');
+    expect(typeof kernel.applySchema).toBe('function');
     expect(typeof kernel.createSyncedStore).toBe('function');
   });
 

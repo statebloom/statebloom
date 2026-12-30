@@ -66,7 +66,7 @@ async function open(submit: IntentSubmitPort<Task>['submit']) {
   const sink = createSyncBackSink(
     createBaseTableSink(engine, [{ columns: ['title'], table: 'tasks' }]),
     coordinator,
-    { overlayTable: 'tasks' }
+    { baseTable: 'tasks' }
   );
   return { coordinator, feed: (...rows: RowChange[]) => sink.applyChanges('tasks', rows) };
 }
@@ -100,7 +100,7 @@ describe('a confirmed write', () => {
     await coordinator.emit(edit('i1'));
     await coordinator.emit(edit('i2', { entityId: OTHER, expectedRevision: 0 }));
     await coordinator.flush();
-    await coordinator.gc();
+    await coordinator.collectGarbage();
     expect(await stored()).toEqual([
       { id: 'i1', server_revision: 2, status: 'confirmed' },
       { id: 'i2', server_revision: 2, status: 'confirmed' },

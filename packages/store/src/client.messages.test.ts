@@ -10,7 +10,7 @@ import { createQueryBuilder } from './client-db.js';
 import { createSyncedStore, type StoreHandle } from './client.js';
 import type { StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import { createStoreCore } from './store-core.js';
 
@@ -29,7 +29,7 @@ const SCHEMA = {
 `,
   version: 1,
 };
-const overlay: EntityOverlayDescriptor<never> = {
+const overlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [

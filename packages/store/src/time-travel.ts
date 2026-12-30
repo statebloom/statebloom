@@ -17,7 +17,7 @@ export function stepCount<V extends object>(log: IntentLog<V>): number {
 
 /**
  * Return `log` as it stood after exactly `step` intents had been appended: `intents` truncated to
- * its first `step` entries (in existing array order, which `createIntent` keeps
+ * its first `step` entries (in existing array order, which `appendIntent` keeps
  * `createdAt`-monotonic), `base` and `conflicts` unchanged. `step` is clamped to `[0, log.intents.length]`
  * so an out-of-range value (e.g. a stale slider position after the log grows or shrinks) degrades to
  * the nearest valid step instead of throwing. Pure: `log` itself is never mutated.

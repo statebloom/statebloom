@@ -371,7 +371,7 @@ describe('createBaseTableSink under createSyncBackSink', () => {
       submit: { submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: false }) },
     });
     const sink = createSyncBackSink<Note>(createBaseTableSink(db, [NOTES]), coordinator, {
-      overlayTable: 'notes',
+      baseTable: 'notes',
     });
     const coordinatorBase = () =>
       [...coordinator.snapshot().base.values()].map((row) => ({

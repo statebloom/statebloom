@@ -633,7 +633,7 @@ const scenes: Record<string, Scene> = {
     const conflicts = (intentId: string) => [
       { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'title' }], intentId },
     ];
-    const options = { keepMine: () => undefined, store: { resolveConflict: () => undefined } };
+    const options = { keepMine: () => undefined, store: { clearConflict: () => undefined } };
     render(conflictNotice({ ...options, conflicts: conflicts('one') }), host);
     host.append(element('sb-conflict-notice', { ...options, conflicts: conflicts('two') }));
   },

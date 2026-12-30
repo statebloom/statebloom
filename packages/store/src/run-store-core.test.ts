@@ -100,7 +100,7 @@ describe('a sync under way', () => {
   });
 
   it.each<StoreRequest>([
-    { kind: 'evict', scope: { workspaceId: WS } },
+    { kind: 'evictWorkspace', scope: { workspaceId: WS } },
     { kind: 'evict-project', scope: { projectId: asProjectId('project-1') } },
     { apiBaseUrl: '', kind: 'setAuth', token: null, userId: 'user-a', workspaceId: WS },
     { kind: 'dispose' },
@@ -127,7 +127,7 @@ describe('a sync under way', () => {
     await send(sync('batch'));
     await send(write('overwrite'), {
       intentId: 'i1',
-      kind: 'resolveConflict',
+      kind: 'clearConflict',
       requestId: 'resolve',
     });
     await end('overwrite');
@@ -209,7 +209,11 @@ describe('a request the core rejects', () => {
     ['emit', write('i1'), { intentId: 'i1' }],
     ['flush', { kind: 'flush', requestId: 'flush' }, {}],
     ['subscribe', subscribe('a'), { subscriptionId: 'a' }],
-    ['evict', { kind: 'evict', requestId: 'evict', scope: { workspaceId: WS } }, {}],
+    [
+      'evictWorkspace',
+      { kind: 'evictWorkspace', requestId: 'evict', scope: { workspaceId: WS } },
+      {},
+    ],
   ])('is reported without the thrown text, and the next one runs: %s', async (_, req, more) => {
     const { end, events, send, started } = setup();
     await send(req, sync('next'));

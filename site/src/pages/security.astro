@@ -346,7 +346,7 @@ const value = policyHeader({
     </li>
     <li>
       A page that stays open without a connection does not learn that access was withdrawn, and goes on
-      showing its rows. Rows leave the store when your application calls <code>evict</code> or
+      showing its rows. Rows leave the store when your application calls <code>evictWorkspace</code> or
       <code>evictProject</code>, or when your sync feed deletes them
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>StoreAdmin</code>).
     </li>
@@ -404,13 +404,13 @@ const value = policyHeader({
     </li>
     <li>
       A revocation happens when your application asks for it, so it reaches a page that is connected.
-      <code>evict(workspaceId)</code> deletes the rows, the unsent writes and the conflicts of the
+      <code>evictWorkspace(workspaceId)</code> deletes the rows, the unsent writes and the conflicts of the
       workspace from the open store
       (<a href={at('store/src/revoke-workspace.test.ts')}><code>revoke-workspace.test.ts</code></a>,
       "deletes the writes, the conflicts and the scoped rows"), and
       <code>evictProject(projectId)</code> those of one project
       (<a href={at('store/src/evict.test.ts')}><code>evict.test.ts</code></a>, suites
-      "evictProject" and "evictProject and the conflicts of the project").
+      "revokeProject" and "revokeProject and the conflicts of the project").
       <a href={storeReadme('when-access-is-withdrawn')}>When access is withdrawn</a> says what to do when a
       deletion fails.
     </li>

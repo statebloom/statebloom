@@ -6,8 +6,8 @@ import { createSyncedStore, type StoreHandle, type StoreOptions } from '../clien
 import { createQueryBuilder } from '../client-db.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
-import { loadSchema, type ClientSchema } from '../schema-loader.js';
+import { optimisticEntity, type EntityOverlayDefinition } from '../projection/entity-overlay.js';
+import { applySchema, type ClientSchema } from '../schema-loader.js';
 import { bootCoordinator } from './bindings.js';
 import type { WritePathCoordinator } from './coordinator.js';
 import type { NewIntent } from './machine.js';
@@ -69,7 +69,7 @@ describe('an application schema with a mistake about the tables', () => {
     readonly [string, (engine: PgliteEngine, schema: ClientSchema) => Promise<unknown>]
   > = [
     ['bootCoordinator', boot],
-    ['loadSchema', loadSchema],
+    ['applySchema', applySchema],
   ];
 
   it.each(loaders)(
@@ -184,7 +184,7 @@ describe('the table of a write', () => {
 // `entity_id` is text whatever the application uses, so the id column of the entity's table is what
 // still decides the scheme.
 describe('the ids of a write', () => {
-  const overlay: EntityOverlayDescriptor<never> = {
+  const overlay: EntityOverlayDefinition<never> = {
     baseTable: 'items',
     passthroughTypes: {} as Record<never, never>,
     scopeColumns: [],

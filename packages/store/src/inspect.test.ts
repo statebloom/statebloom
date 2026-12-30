@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
-import { createIntent, createLog } from './intent/machine.js';
+import { appendIntent, createLog } from './intent/machine.js';
 import { buildInspectionSnapshot, createIdTags, type SubscriptionInfo } from './inspect.js';
 
 const E = asEntityId('11111111-1111-1111-1111-111111111111');
 
 describe('buildInspectionSnapshot', () => {
   it('maps intents, redacting the change payload and tagging identifiers', () => {
-    const log = createIntent(createLog<Record<string, unknown>>(), {
+    const log = appendIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-1'),
       entityTable: 'tasks',
       entityId: E,
@@ -27,7 +27,7 @@ describe('buildInspectionSnapshot', () => {
   });
 
   it('keeps no number or string from an intent change, but keeps numeric params', () => {
-    const log = createIntent(createLog<Record<string, unknown>>(), {
+    const log = appendIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-2'),
       entityTable: 'tasks',
       entityId: E,
@@ -55,7 +55,7 @@ describe('buildInspectionSnapshot', () => {
   it('shows the same change whichever way its booleans are set, but keeps boolean params', () => {
     const inspect = (flag: boolean) => {
       const change = { consent: flag, nested: { flags: [flag, { deep: flag }] }, note: null };
-      const log = createIntent(createLog<Record<string, unknown>>(), {
+      const log = appendIntent(createLog<Record<string, unknown>>(), {
         id: asIntentId('intent-3'),
         entityTable: 'tasks',
         entityId: E,
@@ -155,7 +155,7 @@ describe('the tags of a session', () => {
     createdAt,
   });
   const logOf = (...writes: ReturnType<typeof write>[]) =>
-    writes.reduce(createIntent<Record<string, unknown>>, createLog<Record<string, unknown>>());
+    writes.reduce(appendIntent<Record<string, unknown>>, createLog<Record<string, unknown>>());
   const upper = E.toUpperCase().replace('1111', 'ABCD');
 
   it('tell one entity from another, in every snapshot', () => {

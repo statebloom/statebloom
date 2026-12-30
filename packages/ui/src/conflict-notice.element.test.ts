@@ -54,7 +54,7 @@ function mountApp(
         keepMine: ({ intentId }) => void calls.push(`write ${intentId}`),
         store: {
           flush: () => void calls.push('flush'),
-          resolveConflict: settle,
+          clearConflict: settle,
         },
         ...extra,
       }),
@@ -229,7 +229,7 @@ describe('announcements and focus', () => {
         keepMine: () => {},
         returnFocus: () => origin,
         store: {
-          resolveConflict: () => {
+          clearConflict: () => {
             if (whenEmpty === 'remove') element.remove();
             else element.conflicts = [];
           },

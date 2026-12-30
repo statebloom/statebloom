@@ -33,7 +33,7 @@ describe('error taxonomy', () => {
         case 'sync':
           return 'sync';
         case 'conflict':
-          return `conflict(${e.expectedRevision}->${e.actualRevision})`;
+          return `conflict(${e.expectedRevision}->${e.serverRevision})`;
         case 'permission':
           return `permission(${e.resource ?? '?'})`;
         default: {

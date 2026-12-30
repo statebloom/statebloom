@@ -152,7 +152,7 @@ describe('a write that names a parent the server does not have yet', () => {
 describe('a parent the server refuses', () => {
   it.each<[string, Answer]>([
     ['a refusal', REFUSED],
-    ['a conflict', { type: 'conflict', currentRevision: 4, currentValue: { title: 'theirs' } }],
+    ['a conflict', { type: 'conflict', serverRevision: 4, serverValue: { title: 'theirs' } }],
   ])('takes what was made under it down with it, in one write: %s', async (_kind, answer) => {
     const { c, sent, stored } = setup((id) => (id === 'tasks 1' ? answer : CREATED));
     await c.emit(create('tasks', '1'));

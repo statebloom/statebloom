@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { CREATE_INTENTS_TABLE } from '../intent/table.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './entity-overlay.js';
 
 const WS = '22222222-2222-4222-8222-222222222222';
 const BASE_ROWS = 200;
@@ -32,7 +32,7 @@ INSERT INTO statebloom_intents (id, entity_table, entity_id, workspace_id, op, c
     0, 'note.create', 'queued', 100 + n
   FROM generate_series(1, 2) AS n;`;
 
-const notes: EntityOverlayDescriptor<'priority'> = {
+const notes: EntityOverlayDefinition<'priority'> = {
   baseTable: 'notes',
   passthroughTypes: { priority: 'integer' },
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
